@@ -143,11 +143,14 @@ function parseCompletion(body: string): ModelResponse {
 	};
 }
 
+/** Ollama 0.40 forwards llama-server's 400, or its own 413, with one of these phrases. */
+const CONTEXT_OVERFLOW = /context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
+
 function errorForStatus(status: number, body: string): ModelError {
 	if (status === 401 || status === 403) {
 		return new ModelError(`The model endpoint rejected the API key (${status})`, 'auth', status);
 	}
-	if (status === 400 && /context length|context size|maximum context|too many tokens|context window/i.test(body)) {
+	if ((status === 400 || status === 413) && CONTEXT_OVERFLOW.test(body)) {
 		return new ModelError('The request exceeded the model context window', 'overflow', status);
 	}
 	if (status === 408 || status === 429 || status >= 500) {

@@ -91,6 +91,14 @@ describe('chat completions model', () => {
 			(error: unknown) => error instanceof ModelError && error.kind === 'overflow',
 		);
 		await assert.rejects(
+			() => modelFor(400, { detail: 'request (140000 tokens) exceeds the available context size (131072 tokens), try increasing it' }).complete(emptyRequest()),
+			(error: unknown) => error instanceof ModelError && error.kind === 'overflow',
+		);
+		await assert.rejects(
+			() => modelFor(413, { detail: 'the input length exceeds the context length' }).complete(emptyRequest()),
+			(error: unknown) => error instanceof ModelError && error.kind === 'overflow',
+		);
+		await assert.rejects(
 			() => modelFor(503, { error: 'unavailable' }).complete(emptyRequest()),
 			(error: unknown) => error instanceof ModelError && error.kind === 'retryable',
 		);
