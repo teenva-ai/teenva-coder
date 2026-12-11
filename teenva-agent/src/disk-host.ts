@@ -52,6 +52,15 @@ export class DiskHost implements TeenvaHost {
 	}
 
 	async search(input: { query: string; glob?: string; path?: string }): Promise<string> {
+		if (input.path) {
+			try {
+				const target = this.inside(input.path);
+				const content = await readFile(target, 'utf8');
+				return searchLines(path.relative(this.workspaceRoot, target), content, input.query);
+			} catch {
+				// A directory, or a missing file, falls through to the workspace walk.
+			}
+		}
 		const files = await this.listFiles();
 		const hits: string[] = [];
 		for (const file of files) {
@@ -164,6 +173,17 @@ async function walk(directory: string, found: Array<{ path: string; content: str
 			continue;
 		}
 	}
+}
+
+function searchLines(filePath: string, content: string, query: string): string {
+	const hits: string[] = [];
+	const lines = content.split('\n');
+	for (let index = 0; index < lines.length && hits.length < 80; index++) {
+		if (lines[index].includes(query)) {
+			hits.push(`${filePath}:${index + 1}: ${lines[index].trim()}`);
+		}
+	}
+	return hits.length > 0 ? hits.join('\n') : 'No matches.';
 }
 
 function commandFailure(error: unknown): { exitCode: number; output: string } {

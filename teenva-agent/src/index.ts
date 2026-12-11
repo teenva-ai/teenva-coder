@@ -13,7 +13,7 @@ export { runCli } from './cli.ts';
 export { prepareCloudRun } from './cloud.ts';
 export { DiskHost } from './disk-host.ts';
 export { parseAllowlist, parseSchedule, scheduleBlockReason } from './schedule.ts';
-export { compactMessages, estimateTokens } from './compaction.ts';
+export { compactionBudget, estimateTokens, INPUT_WINDOW, parseCompactCommand, parseSessionLog, SESSION_SUMMARY_PREFIX, sessionLogRelative } from './compaction.ts';
 export { inspectRepeatedCall, toolCallSignature } from './loop-detection.ts';
 export { MemoryHost } from './memory-host.ts';
 export { goalFromPrompt, goalPrompt } from './goals.ts';

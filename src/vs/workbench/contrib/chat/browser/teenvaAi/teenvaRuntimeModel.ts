@@ -57,7 +57,7 @@ async function toRuntimeModel(languageModelsService: ILanguageModelsService, gro
 		modelId,
 		apiKey,
 		vision: model.vision === true,
-		maxInputTokens: positiveNumber(model.maxInputTokens, 128_000),
+		maxInputTokens: positiveNumber(model.maxInputTokens, 131_072),
 		maxOutputTokens: positiveNumber(model.maxOutputTokens, 16_000),
 	};
 }

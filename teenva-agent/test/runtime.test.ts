@@ -127,8 +127,9 @@ describe('agent loop', () => {
 	it('compacts on overflow and keeps the latest user message', async () => {
 		const seen: ModelRequest[] = [];
 		let calls = 0;
+		const workspace = host();
 		const result = await run({
-			host: host(),
+			host: workspace,
 			mode: 'ask',
 			initialMessages: [
 				{ role: 'user', content: 'OLD_TOPIC' },
@@ -142,15 +143,109 @@ describe('agent loop', () => {
 					if (calls === 1) {
 						throw new ModelError('context length exceeded', 'overflow');
 					}
+					if (request.purpose === 'summarize') {
+						return { text: 'Request: OLD_TOPIC\nFiles: (none)' };
+					}
 					return { text: 'ok' };
 				},
 			},
 		});
 		assert.equal(result.stopReason, 'model_stop');
-		const second = JSON.stringify(seen[1].messages);
-		assert.match(second, /LATEST_REQUEST/);
-		assert.match(second, /<summary>/);
-		assert.match(second, /OLD_TOPIC/);
+		const summaryCall = seen.find(request => request.purpose === 'summarize');
+		assert.match(JSON.stringify(summaryCall?.messages), /OLD_TOPIC/);
+		const retry = seen.find(request => request.purpose !== 'summarize' && request !== seen[0]);
+		const retryText = JSON.stringify(retry?.messages);
+		assert.match(retryText, /LATEST_REQUEST/);
+		assert.match(retryText, /Session summary\. Not a new request/);
+		assert.match(retryText, /OLD_TOPIC/);
+		assert.match([...workspace.files.keys()].join('\n'), /\.teenva\/sessions\/session-\d+\.jsonl/);
+	});
+
+	it('summarizes a tool result from the current turn instead of leaving it in the tail', async () => {
+		const seen: ModelRequest[] = [];
+		const result = await run({
+			host: host(),
+			mode: 'ask',
+			initialMessages: [
+				{ role: 'user', content: 'LATEST_REQUEST' },
+				{
+					role: 'assistant',
+					content: '',
+					toolCalls: [{ id: 't', name: 'read_files', input: { files: [{ path: 'a.ts' }] } }],
+				},
+				{ role: 'tool', name: 'read_files', toolCallId: 't', content: `HUGE_TOOL_BODY ${'x'.repeat(300_000)}` },
+			],
+			model: {
+				async complete(request): Promise<ModelResponse> {
+					seen.push(request);
+					if (request.purpose === 'summarize') {
+						return { text: 'Request: LATEST_REQUEST\nFiles: a.ts — read' };
+					}
+					return { text: 'ok' };
+				},
+			},
+		});
+		assert.equal(result.stopReason, 'model_stop');
+		const agent = seen.find(request => request.purpose !== 'summarize');
+		const body = JSON.stringify(agent?.messages);
+		assert.match(body, /LATEST_REQUEST/);
+		assert.match(body, /Session summary\. Not a new request/);
+		assert.match(body, /a\.ts/);
+		assert.doesNotMatch(body, /HUGE_TOOL_BODY/);
+		assert.match(JSON.stringify(seen.find(request => request.purpose === 'summarize')?.messages), /HUGE_TOOL_BODY/);
+	});
+
+	it('stops when a second overflow still cannot shrink the prompt', async () => {
+		let overflows = 0;
+		const result = await run({
+			host: host(),
+			mode: 'ask',
+			initialMessages: [
+				{ role: 'user', content: 'OLD_TOPIC' },
+				{ role: 'assistant', content: 'ack' },
+			],
+			userMessage: 'LATEST_REQUEST',
+			model: {
+				async complete(request): Promise<ModelResponse> {
+					if (request.purpose === 'summarize') {
+						return { text: 'Request: OLD_TOPIC' };
+					}
+					overflows++;
+					throw new ModelError('the context size is too large', 'overflow');
+				},
+			},
+		});
+		assert.equal(overflows, 3);
+		assert.equal(result.stopReason, 'error');
+		assert.match(result.stopDetail ?? '', /re-read from the history file/);
+	});
+
+	it('folds the tail when the user sends /compact done', async () => {
+		let focus = '';
+		const result = await run({
+			host: host(),
+			mode: 'ask',
+			initialMessages: [
+				{ role: 'user', content: 'OLD_TOPIC' },
+				{ role: 'assistant', content: 'ack' },
+			],
+			userMessage: '/compact done auth bug',
+			model: {
+				async complete(request): Promise<ModelResponse> {
+					if (request.purpose === 'summarize') {
+						focus = request.system;
+						return { text: 'Request: OLD_TOPIC\nNext step: auth bug' };
+					}
+					return { text: 'continued' };
+				},
+			},
+		});
+		assert.match(focus, /auth bug/);
+		assert.equal(result.stopReason, 'model_stop');
+		const body = JSON.stringify(result.messages);
+		assert.match(body, /Session summary\. Not a new request/);
+		assert.match(body, /\/compact done auth bug/);
+		assert.match(body, /OLD_TOPIC/);
 	});
 
 	it('refuses a non-unique edit and leaves the file unchanged', async () => {

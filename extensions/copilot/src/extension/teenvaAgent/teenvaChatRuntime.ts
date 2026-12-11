@@ -4,10 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { exec, execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
-import { agentModeFromChatMode, createChatCompletionsModel, goalFromPrompt, isTeenvaModelSelection, probeModel, runAgent, type Diagnostic, type Message, type RunResult, type TeenvaHost, type ToolEvent } from '../../../../../teenva-agent/src/index.ts';
+import { agentModeFromChatMode, createChatCompletionsModel, goalFromPrompt, isTeenvaModelSelection, parseSessionLog, probeModel, runAgent, sessionLogRelative, type Diagnostic, type Message, type RunResult, type TeenvaHost, type ToolEvent } from '../../../../../teenva-agent/src/index.ts';
 import { ChatQuestion, ChatQuestionType, ChatToolInvocationPart } from '../../vscodeTypes';
 import { createWorkspaceHook } from './workspaceHooks';
 import { beginCheckpoint, checkpointFileCount, persistCheckpoint, restoreCheckpoint } from './checkpointLedger';
@@ -67,6 +68,7 @@ export async function runTeenvaChat(request: vscode.ChatRequest, context: vscode
 	const hook = await createWorkspaceHook(root);
 	const searchIndex = await loadWorkspaceSearchIndex(root);
 	const steer = openSteerQueue();
+	const prior = await priorSession(root, context.history);
 	const host = createWorkspaceHost(root, requestId, mode, stream, token);
 	const model = createChatCompletionsModel({
 		url: resolved.url,
@@ -86,7 +88,8 @@ export async function runTeenvaChat(request: vscode.ChatRequest, context: vscode
 		profile: model.profile,
 		mode,
 		userMessage: request.prompt,
-		initialMessages: historyMessages(context.history),
+		sessionId: prior.sessionId,
+		initialMessages: prior.messages ?? historyMessages(context.history),
 		rules: workspaceContext.rules,
 		repoMap: workspaceContext.repoMap,
 		skills: workspaceContext.skills,
@@ -134,9 +137,34 @@ async function resolveModel(modelId: string): Promise<ResolvedTeenvaModel | unde
 		modelId: record.modelId,
 		apiKey: typeof record.apiKey === 'string' && record.apiKey ? record.apiKey : undefined,
 		vision: record.vision === true,
-		maxInputTokens: positiveNumber(record.maxInputTokens, 128_000),
+		maxInputTokens: positiveNumber(record.maxInputTokens, 131_072),
 		maxOutputTokens: positiveNumber(record.maxOutputTokens, 16_000),
 	};
+}
+
+async function priorSession(root: string, history: ReadonlyArray<vscode.ChatRequestTurn | vscode.ChatResponseTurn>): Promise<{ sessionId?: string; messages?: Message[] }> {
+	let sessionId: string | undefined;
+	for (let index = history.length - 1; index >= 0; index--) {
+		const turn = history[index];
+		if (!(turn instanceof vscode.ChatResponseTurn)) {
+			continue;
+		}
+		const id = turn.result?.metadata?.teenvaSessionId;
+		if (typeof id === 'string' && /^session-\d+$/.test(id)) {
+			sessionId = id;
+			break;
+		}
+	}
+	if (!sessionId) {
+		return {};
+	}
+	try {
+		const text = await readFile(path.join(root, sessionLogRelative(sessionId)), 'utf8');
+		const messages = parseSessionLog(text);
+		return messages.length > 0 ? { sessionId, messages } : { sessionId };
+	} catch {
+		return { sessionId };
+	}
 }
 
 function historyMessages(history: ReadonlyArray<vscode.ChatRequestTurn | vscode.ChatResponseTurn>): Message[] {
@@ -175,7 +203,7 @@ function showTool(stream: TeenvaChatStream, event: ToolEvent): void {
 
 function renderResult(stream: TeenvaChatStream, token: vscode.CancellationToken, result: RunResult): vscode.ChatResult {
 	if (token.isCancellationRequested || /abort/i.test(result.stopDetail ?? '')) {
-		return {};
+		return { metadata: resultMetadata(result) };
 	}
 	if (result.checkpointId && checkpointFileCount(result.checkpointId) > 0) {
 		const arg = encodeURIComponent(JSON.stringify(result.checkpointId));
@@ -185,10 +213,10 @@ function renderResult(stream: TeenvaChatStream, token: vscode.CancellationToken,
 		if (result.finalText) {
 			stream.markdown(result.finalText);
 		}
-		return { metadata: { teenvaStopReason: result.stopReason } };
+		return { metadata: resultMetadata(result) };
 	}
 	if (result.stopReason === 'model_stop') {
-		return { metadata: { teenvaStopReason: result.stopReason } };
+		return { metadata: resultMetadata(result) };
 	}
 	const detail = result.stopDetail ?? `Teenva AI stopped (${result.stopReason}).`;
 	if (stream.warning) {
@@ -200,8 +228,15 @@ function renderResult(stream: TeenvaChatStream, token: vscode.CancellationToken,
 		stream.markdown('Run **Teenva AI: Set Up Model** and save an API key for this endpoint.');
 	}
 	return {
-		metadata: { teenvaStopReason: result.stopReason },
+		metadata: resultMetadata(result),
 		errorDetails: result.stopReason === 'error' || result.stopReason === 'auth' ? { message: detail } : undefined,
+	};
+}
+
+function resultMetadata(result: RunResult): { teenvaStopReason: string; teenvaSessionId?: string } {
+	return {
+		teenvaStopReason: result.stopReason,
+		...(result.sessionId ? { teenvaSessionId: result.sessionId } : {}),
 	};
 }
 
@@ -336,6 +371,19 @@ async function searchWorkspace(root: string, input: { query: string; glob?: stri
 	if (!folder) {
 		return 'No matches.';
 	}
+	if (input.path && !input.path.includes('..')) {
+		const target = path.resolve(root, input.path);
+		if (isInside(root, target)) {
+			try {
+				const stat = await vscode.workspace.fs.stat(vscode.Uri.file(target));
+				if (stat.type === vscode.FileType.File && !isBinaryName(target)) {
+					return searchLines(path.relative(root, target), await readText(target), input.query);
+				}
+			} catch {
+				// A directory, or a missing file, falls through to the workspace search.
+			}
+		}
+	}
 	const pattern = input.glob && !input.glob.includes('..') ? input.glob : '**/*';
 	const uris = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, pattern), '{**/node_modules/**,**/.git/**,**/out/**,**/dist/**}', 80);
 	const hits: string[] = [];
@@ -358,6 +406,17 @@ async function searchWorkspace(root: string, input: { query: string; glob?: stri
 		}
 		if (hits.length >= 80) {
 			break;
+		}
+	}
+	return hits.length > 0 ? hits.join('\n') : 'No matches.';
+}
+
+function searchLines(filePath: string, content: string, query: string): string {
+	const hits: string[] = [];
+	const lines = content.split('\n');
+	for (let index = 0; index < lines.length && hits.length < 80; index++) {
+		if (lines[index].includes(query)) {
+			hits.push(`${filePath}:${index + 1}: ${lines[index].trim()}`);
 		}
 	}
 	return hits.length > 0 ? hits.join('\n') : 'No matches.';

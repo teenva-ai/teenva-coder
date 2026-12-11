@@ -14,7 +14,7 @@ export function teenvaProfile(partial?: Partial<ModelProfile>): ModelProfile {
 	return {
 		id: partial?.id ?? 'teenva-ai',
 		vision: partial?.vision ?? false,
-		maxInputTokens: partial?.maxInputTokens ?? 128_000,
+		maxInputTokens: partial?.maxInputTokens ?? 131_072,
 		maxOutputTokens: partial?.maxOutputTokens ?? 16_000,
 	};
 }
@@ -32,6 +32,7 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 	return {
 		profile,
 		async complete(request: ModelRequest): Promise<ModelResponse> {
+			const summarizing = request.purpose === 'summarize';
 			const response = await fetchImpl(options.url, {
 				method: 'POST',
 				headers: {
@@ -41,14 +42,20 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 				body: JSON.stringify({
 					model: options.modelId,
 					messages: toApiMessages(request),
-					tools: request.tools.map(tool => ({
-						type: 'function',
-						function: {
-							name: tool.name,
-							description: tool.description,
-							parameters: tool.inputSchema,
-						},
-					})),
+					...(summarizing ? { max_tokens: request.maxOutputTokens ?? 2048 } : {
+						tools: request.tools.map(tool => ({
+							type: 'function',
+							function: {
+								name: tool.name,
+								description: tool.description,
+								parameters: tool.inputSchema,
+							},
+						})),
+					}),
+					metadata: {
+						client: 'teenva-coder',
+						...(summarizing ? { task: 'context_compaction' } : {}),
+					},
 				}),
 			});
 			const body = await response.text();
@@ -137,7 +144,7 @@ function errorForStatus(status: number, body: string): ModelError {
 	if (status === 401 || status === 403) {
 		return new ModelError(`The model endpoint rejected the API key (${status})`, 'auth', status);
 	}
-	if (status === 400 && /context length|maximum context|too many tokens|context window/i.test(body)) {
+	if (status === 400 && /context length|context size|maximum context|too many tokens|context window/i.test(body)) {
 		return new ModelError('The request exceeded the model context window', 'overflow', status);
 	}
 	if (status === 408 || status === 429 || status >= 500) {

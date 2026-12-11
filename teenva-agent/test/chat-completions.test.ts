@@ -85,6 +85,10 @@ describe('chat completions model', () => {
 			(error: unknown) => error instanceof ModelError && error.kind === 'overflow',
 		);
 		await assert.rejects(
+			() => modelFor(400, { error: 'the model context size was exceeded' }).complete(emptyRequest()),
+			(error: unknown) => error instanceof ModelError && error.kind === 'overflow',
+		);
+		await assert.rejects(
 			() => modelFor(503, { error: 'unavailable' }).complete(emptyRequest()),
 			(error: unknown) => error instanceof ModelError && error.kind === 'retryable',
 		);

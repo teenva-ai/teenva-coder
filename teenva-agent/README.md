@@ -2,7 +2,7 @@
 
 Headless Teenva agent runtime. The VS Code fork hosts it. This package does not import `vscode`.
 
-A session of messages outlives one model call. Tools are data plus an executor. Plan mode blocks mutating shell commands before they run. Overflow compaction does not call the model.
+A session of messages outlives one model call. Tools are data plus an executor. Plan mode blocks mutating shell commands before they run. When the transcript nears the window, the same model writes a structured summary, a recent tail stays verbatim, and the full transcript is kept in `.teenva/sessions`.
 
 ## Run the tests
 
@@ -20,7 +20,7 @@ The tests use a stub model and an in-memory workspace. They cover the runtime ch
 - the 5th identical `read_files` stops the run
 - three output-limit nudges, then stop
 - two retryable provider errors, then success
-- overflow compacts once and keeps the latest user message
+- overflow asks the model for a structured summary, keeps the latest user message, and stops if a smaller tail still does not fit
 - a non-unique edit does not write
 - `finish` refuses a file that was never written
 - debug `finish` refuses a tree that still contains `TEENVA_DEBUG`

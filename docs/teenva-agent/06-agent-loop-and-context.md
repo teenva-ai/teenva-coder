@@ -126,13 +126,17 @@ When the mode changes, add a one-line notice so the model does not keep obeying 
 
 ```text
 prepareTurn:
-  estimate = max(charEstimate(messages), previousProviderInputTokens)
-  if estimate > 0.7 * inputWindow or lastError was overflow:
-    strategy = overflow ? basic : configured   # default basic
-    summary = strategy.summarize(messages except the last ~12k tokens)
-    replace the old span with one summary message
-    keep tool-result previews; drop full bodies already in the cache
+  estimate = characters / 2, including tool-call arguments
+  if estimate > 0.7 * min(profile window, 131072), or the user sent /compact, or the last error was overflow:
+    summary = the same model, thinking off, capped near 2048 tokens
+    replace messages outside the last ~12000 tokens with one summary
+    keep tool-call groups whole
+    never drop the latest user message
+    reload todos, git status, and files written this run
+    leave the full transcript in .teenva/sessions/<id>.jsonl
 ```
+
+`/compact` keeps that tail. `/compact done` folds the tail and summarizes everything before the latest user message. A second overflow uses a smaller tail. A third, or a compact that cannot change the payload, stops and tells the user to re-read the history file. The API fitter does not summarize a Teenva Coder request and does not drop its tools.
 
 The summary must keep:
 
@@ -148,7 +152,7 @@ The summary must drop:
 - Successful command output longer than a few lines.
 - Abandoned approaches, except one line on why they were abandoned.
 
-If the summary itself does not fit, drop the oldest summary and summarize again. Never drop the latest user message.
+A later compact merges the previous summary into the new one instead of clipping it. Never drop the latest user message.
 
 `ToolResultCache`: store the full tool output by id. The transcript gets the first ~8 KB and a line that says the rest is cached. A later read of that id returns the rest, capped again. That is how a test log larger than the window stays out of the transcript.
 

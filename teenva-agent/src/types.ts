@@ -61,6 +61,10 @@ export interface ModelRequest {
 	modelId: string;
 	/** Parent requests use `parent`. Subagents use their profile so a stub can tell them apart. */
 	profile: 'parent' | 'explore' | 'review';
+	/** `summarize` writes the session summary and must not run tools. */
+	purpose?: 'turn' | 'summarize';
+	/** Caps a summary. Ordinary turns omit this and leave the reply cap to the server. */
+	maxOutputTokens?: number;
 }
 
 export interface ModelResponse {
@@ -174,6 +178,8 @@ export interface RunOptions {
 	isChild?: boolean;
 	/** Re-entering the same root is allowed. A different id is refused. */
 	sessionId?: string;
+	/** History file id. Children use their own so they do not overwrite the parent transcript. */
+	sessionLogId?: string;
 	/** Checked between turns and before the next tool. Does not cancel the tool already running. */
 	aborted?: () => boolean;
 	/** User notes delivered at the next tool boundary. */
@@ -196,6 +202,8 @@ export interface RunResult {
 	messages: Message[];
 	finalText?: string;
 	checkpointId?: string;
+	/** Stable id for `.teenva/sessions/<id>.jsonl`. The editor sends it back on the next turn. */
+	sessionId?: string;
 }
 
 export interface ToolOutcome {

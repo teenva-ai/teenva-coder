@@ -1,34 +1,325 @@
-import type { Message } from './types.ts';
+import path from 'node:path';
+import type { AgentModel, Message, ToolCall } from './types.ts';
 
-const CHARS_PER_TOKEN = 4;
+/** Code is denser than prose. Two characters per token matches the API fitter. */
+const CHARS_PER_TOKEN = 2;
+/** Ollama's real window for this server. A 1M client assumption must not delay compaction. */
+export const INPUT_WINDOW = 131_072;
+const COMPACT_RATIO = 0.7;
+/** Verbatim tail kept beside a summary. Whole tool groups only. */
+export const TAIL_TOKENS = 12_000;
+export const SMALL_TAIL_TOKENS = 4_000;
+const SUMMARIZER_PROMPT_CHARS = 80_000;
+const SUMMARY_OUTPUT_TOKENS = 2_048;
 
-export function estimateTokens(messages: Message[], system: string): number {
-	const messageChars = messages.reduce((sum, message) => sum + message.content.length, 0);
-	return Math.ceil((messageChars + system.length) / CHARS_PER_TOKEN);
+export const SESSION_SUMMARY_PREFIX = '[Session summary. Not a new request.]';
+
+export const SUMMARY_SYSTEM = `You compress a coding-agent transcript so the same agent can continue.
+Write only these sections. Copy paths, commands, and error strings verbatim.
+Do not paste file bodies or successful logs. For an abandoned approach, keep one line on why it failed.
+
+Request:
+Corrections from the user:
+Files: path — why it was read or edited
+Commands: command — exit — one-line result
+Errors still open:
+Decisions:
+Approvals and rejected plans:
+Todos:
+Current step:
+Next step: quote the latest user message. Do not invent a step.
+
+If a previous session summary is included, merge it. Do not drop its paths, commands, or errors unless a later message supersedes them.`;
+
+export function compactionBudget(maxInputTokens: number): number {
+	const window = maxInputTokens > 0 && maxInputTokens < INPUT_WINDOW ? maxInputTokens : INPUT_WINDOW;
+	return Math.floor(window * COMPACT_RATIO);
+}
+
+export function isSessionSummary(message: Message): boolean {
+	return message.role === 'user' && message.content.startsWith(SESSION_SUMMARY_PREFIX);
+}
+
+export function messageChars(message: Message): number {
+	let chars = message.content.length;
+	if (message.name) {
+		chars += message.name.length;
+	}
+	if (message.toolCalls && message.toolCalls.length > 0) {
+		chars += JSON.stringify(message.toolCalls).length;
+	}
+	return chars;
+}
+
+export function estimateTokens(messages: Message[], system = ''): number {
+	const chars = system.length + messages.reduce((sum, message) => sum + messageChars(message), 0);
+	return Math.ceil(chars / CHARS_PER_TOKEN);
+}
+
+/** `/compact` and `compact:` force a summary. "done" or "fold" also drops the verbatim tail. */
+export function parseCompactCommand(text: string): { focus: string; fold: boolean } | undefined {
+	const match = text.trim().match(/^(?:\/compact|compact:)\s*([\s\S]*)$/i);
+	if (!match) {
+		return undefined;
+	}
+	const focus = match[1].trim();
+	return { focus, fold: /\b(done|fold)\b/i.test(focus) };
+}
+
+export function sessionLogRelative(sessionId: string): string {
+	return `.teenva/sessions/${sessionId}.jsonl`;
+}
+
+export function sessionLogPath(workspaceRoot: string, sessionId: string): string {
+	return path.join(workspaceRoot, '.teenva', 'sessions', `${sessionId}.jsonl`);
+}
+
+interface Group {
+	messages: Message[];
+	tokens: number;
+}
+
+function groupMessages(messages: Message[]): Group[] {
+	const groups: Group[] = [];
+	let index = 0;
+	while (index < messages.length) {
+		const message = messages[index];
+		if (message.role === 'assistant' && message.toolCalls && message.toolCalls.length > 0) {
+			const ids = new Set(message.toolCalls.map(call => call.id));
+			const chunk = [message];
+			let next = index + 1;
+			while (next < messages.length && messages[next].role === 'tool') {
+				const id = messages[next].toolCallId;
+				if (id !== undefined && !ids.has(id)) {
+					break;
+				}
+				chunk.push(messages[next]);
+				next++;
+			}
+			groups.push({ messages: chunk, tokens: estimateTokens(chunk) });
+			index = next;
+			continue;
+		}
+		groups.push({ messages: [message], tokens: estimateTokens([message]) });
+		index++;
+	}
+	return groups;
 }
 
 /**
- * Deterministic summary used for overflow recovery. It must not call the model.
- * The latest user message is kept verbatim.
+ * Head is summarized. Tail is a verbatim suffix of whole tool groups, about `tailTokens` long.
+ * The latest real user message stays even when it sits outside that suffix.
  */
-export function compactMessages(messages: Message[]): Message[] {
-	let lastUser = -1;
-	for (let i = messages.length - 1; i >= 0; i--) {
-		if (messages[i].role === 'user') {
-			lastUser = i;
+export function partitionTranscript(messages: Message[], tailTokens: number): { head: Message[]; tail: Message[] } {
+	const groups = groupMessages(messages);
+	let start = groups.length;
+	let used = 0;
+	while (start > 0) {
+		const next = groups[start - 1];
+		if (used + next.tokens > tailTokens && start < groups.length) {
+			break;
+		}
+		if (used + next.tokens > tailTokens) {
+			if (next.messages.some(message => message.role === 'user' && !isSessionSummary(message))) {
+				start -= 1;
+			}
+			break;
+		}
+		used += next.tokens;
+		start -= 1;
+	}
+	let latestUser = -1;
+	for (let index = groups.length - 1; index >= 0; index--) {
+		if (groups[index].messages.some(message => message.role === 'user' && !isSessionSummary(message))) {
+			latestUser = index;
 			break;
 		}
 	}
-	if (lastUser <= 0) {
-		return messages;
+	const head: Message[] = [];
+	const tail: Message[] = [];
+	for (let index = 0; index < groups.length; index++) {
+		const chunk = groups[index].messages;
+		const protectedUser = latestUser >= 0 && index === latestUser && index < start;
+		const steer = latestUser >= 0 && index > latestUser && index < start && chunk.some(message => message.role === 'user');
+		if (index >= start || protectedUser || steer) {
+			tail.push(...chunk);
+		} else {
+			head.push(...chunk);
+		}
 	}
-	const head = messages.slice(0, lastUser);
-	const tail = messages.slice(lastUser);
-	const summary = head
-		.map(message => `${message.role}: ${message.content.replace(/\s+/g, ' ').slice(0, 240)}`)
-		.join('\n');
-	return [
-		{ role: 'user', content: `<summary>\n${summary}\n</summary>` },
-		...tail,
+	return { head, tail };
+}
+
+export function renderTranscript(messages: Message[]): string {
+	return messages.map(message => {
+		const calls = (message.toolCalls ?? []).map(call => `${call.name} ${JSON.stringify(call.input ?? {})}`).join('\n');
+		const body = [message.content, calls].filter(part => part.length > 0).join('\n');
+		const limit = message.role === 'user' ? 8_000 : 1_500;
+		const clipped = body.length > limit ? `${body.slice(0, limit)}\n…` : body;
+		const name = message.name ? ` ${message.name}` : '';
+		return `${message.role}${name}: ${clipped}`;
+	}).join('\n\n');
+}
+
+function shrinkForSummarizer(messages: Message[]): Message[] {
+	return messages.map(message => {
+		if (message.role !== 'tool' || message.content.length < 500) {
+			return message;
+		}
+		const first = message.content.split('\n')[0]?.slice(0, 200) ?? '';
+		return { ...message, content: `${first}\n[tool output omitted from the summary prompt; it remains in the history file]` };
+	});
+}
+
+function summarizerPrompt(head: Message[]): string {
+	const text = renderTranscript(shrinkForSummarizer(head));
+	if (text.length <= SUMMARIZER_PROMPT_CHARS) {
+		return text;
+	}
+	return `${text.slice(0, 20_000)}\n\n…[middle omitted; the full transcript is in the history file]…\n\n${text.slice(-50_000)}`;
+}
+
+export function fallbackSummary(messages: Message[]): string {
+	const users = messages.filter(message => message.role === 'user' && !isSessionSummary(message));
+	const previous = messages.find(isSessionSummary);
+	const files: string[] = [];
+	const commands: string[] = [];
+	for (const message of messages) {
+		for (const call of message.toolCalls ?? []) {
+			collectCall(call, files, commands);
+		}
+	}
+	const lines = [
+		'Request:',
+		clipLine(users[0]?.content),
+		'Corrections from the user:',
+		users.slice(1).map(message => clipLine(message.content, 500)).filter(Boolean).join('\n') || '(none)',
+		'Files:',
+		files.slice(0, 40).join('\n') || '(none)',
+		'Commands:',
+		commands.slice(0, 40).join('\n') || '(none)',
+		'Errors still open:',
+		'(see the history file)',
+		'Decisions:',
+		'(see the history file)',
+		'Current step:',
+		'Continue from the latest user message.',
+		'Next step:',
+		clipLine(users.at(-1)?.content, 500),
 	];
+	if (previous) {
+		lines.unshift('Previous summary to merge:', previous.content.slice(0, 4_000), '');
+	}
+	return lines.join('\n');
+}
+
+function collectCall(call: ToolCall, files: string[], commands: string[]): void {
+	const input = call.input && typeof call.input === 'object' ? call.input as Record<string, unknown> : {};
+	if (call.name === 'run_terminal' && typeof input.command === 'string') {
+		commands.push(input.command);
+	}
+	if (typeof input.path === 'string') {
+		files.push(`${input.path} — ${call.name}`);
+	}
+	if (Array.isArray(input.files)) {
+		for (const file of input.files) {
+			if (file && typeof file === 'object' && typeof (file as { path?: unknown }).path === 'string') {
+				files.push(`${(file as { path: string }).path} — ${call.name}`);
+			}
+		}
+	}
+}
+
+function clipLine(text: string | undefined, limit = 1000): string {
+	if (!text) {
+		return '';
+	}
+	return text.replace(/\s+/g, ' ').slice(0, limit);
+}
+
+export function sessionSummaryMessage(summary: string, historyPath: string): Message {
+	return {
+		role: 'user',
+		content: [
+			SESSION_SUMMARY_PREFIX,
+			'',
+			summary.trim(),
+			'',
+			`History: ${historyPath}`,
+			'Search that file with the search tool if a path, command, or error string is missing from this summary.',
+		].join('\n'),
+	};
+}
+
+export async function compactConversation(input: {
+	model: AgentModel;
+	messages: Message[];
+	tailTokens: number;
+	modelId: string;
+	historyPath: string;
+	focus?: string;
+}): Promise<Message[] | undefined> {
+	const { head, tail } = partitionTranscript(input.messages, input.tailTokens);
+	if (head.length === 0) {
+		return undefined;
+	}
+	let summaryText = '';
+	try {
+		const focus = input.focus ? `\n\nFocus on: ${input.focus}` : '';
+		const response = await input.model.complete({
+			system: SUMMARY_SYSTEM + focus,
+			messages: [{ role: 'user', content: summarizerPrompt(head) }],
+			tools: [],
+			modelId: input.modelId,
+			profile: 'parent',
+			purpose: 'summarize',
+			maxOutputTokens: SUMMARY_OUTPUT_TOKENS,
+		});
+		summaryText = (response.text ?? '').trim();
+	} catch {
+		summaryText = '';
+	}
+	if (!summaryText) {
+		summaryText = fallbackSummary(head);
+	}
+	return [sessionSummaryMessage(summaryText, input.historyPath), ...tail];
+}
+
+export function serializeSessionLog(messages: Message[]): string {
+	return messages.map(message => JSON.stringify({
+		role: message.role,
+		content: message.content,
+		...(message.name ? { name: message.name } : {}),
+		...(message.toolCallId ? { toolCallId: message.toolCallId } : {}),
+		...(message.toolCalls ? { toolCalls: message.toolCalls } : {}),
+	})).join('\n') + '\n';
+}
+
+export function parseSessionLog(text: string): Message[] {
+	const messages: Message[] = [];
+	for (const line of text.split('\n')) {
+		if (!line.trim()) {
+			continue;
+		}
+		let value: Partial<Message>;
+		try {
+			value = JSON.parse(line) as Partial<Message>;
+		} catch {
+			continue;
+		}
+		if (value.role !== 'user' && value.role !== 'assistant' && value.role !== 'tool') {
+			continue;
+		}
+		if (typeof value.content !== 'string') {
+			continue;
+		}
+		messages.push({
+			role: value.role,
+			content: value.content,
+			name: typeof value.name === 'string' ? value.name : undefined,
+			toolCallId: typeof value.toolCallId === 'string' ? value.toolCallId : undefined,
+			toolCalls: Array.isArray(value.toolCalls) ? value.toolCalls as ToolCall[] : undefined,
+		});
+	}
+	return messages;
 }

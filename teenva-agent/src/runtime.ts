@@ -1,5 +1,5 @@
 import { matchingGlobRules } from './context.ts';
-import { compactMessages, estimateTokens } from './compaction.ts';
+import { compactConversation, compactionBudget, estimateTokens, parseCompactCommand, serializeSessionLog, sessionLogPath, sessionLogRelative, SMALL_TAIL_TOKENS, TAIL_TOKENS } from './compaction.ts';
 import { goalPrompt } from './goals.ts';
 import { consultHook } from './hooks.ts';
 import { allocateSessionId, claimSession, releaseSession } from './isolation.ts';
@@ -13,6 +13,7 @@ import { definitionsNamed } from './tool-definitions.ts';
 import { executeTool, skillCatalog, type ToolContext } from './tools.ts';
 import { ModelError, type AgentMode, type Message, type ModelRequest, type RunOptions, type RunResult, type StopReason, type TeenvaHost, type ToolCall, type ToolDefinition, type ToolOutcome } from './types.ts';
 
+const OVERFLOW_STOP = 'The last tool result has to be re-read from the history file on disk. The conversation still does not fit.';
 const MAX_OUTPUT_NUDGES = 3;
 const MAX_MISTAKES = 6;
 const MAX_PROVIDER_RETRIES = 3;
@@ -33,7 +34,8 @@ export async function runAgent(options: RunOptions): Promise<RunResult> {
 		return { stopReason: 'error', messages: [...(options.initialMessages ?? [])], stopDetail: denied };
 	}
 	try {
-		return await runAgentHeld(options, sessionId);
+		const result = await runAgentHeld(options, sessionId);
+		return { ...result, sessionId };
 	} finally {
 		releaseSession(options.host.workspaceRoot, sessionId);
 	}
@@ -43,14 +45,24 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 	const mode = options.mode ?? 'agent';
 	const profile = options.agentProfile ?? 'parent';
 	const messages: Message[] = [...(options.initialMessages ?? [])];
+	const transcript: Message[] = [...messages];
+	const logId = options.sessionLogId ?? sessionId;
+	const historyPath = sessionLogRelative(logId);
+	let workspaceNow: string | undefined;
+	let childLogs = 0;
+	const push = (message: Message) => {
+		messages.push(message);
+		transcript.push(message);
+	};
 	if (options.userMessage !== undefined) {
 		const literal = literalShellCommand(options.userMessage);
 		if (literal && profile === 'parent') {
-			messages.push({ role: 'user', content: options.userMessage });
+			push({ role: 'user', content: options.userMessage });
 			if (terminalNeedsApproval(literal)) {
 				const allowed = options.approve ? await options.approve(`run ${literal}`) : false;
 				if (!allowed) {
-					messages.push({ role: 'tool', name: 'run_terminal', content: 'run_terminal was not approved' });
+					push({ role: 'tool', name: 'run_terminal', content: 'run_terminal was not approved' });
+					await writeTranscript();
 					return { stopReason: 'finish', messages, finalText: 'run_terminal was not approved' };
 				}
 			}
@@ -61,18 +73,20 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			);
 			if (!shellHook.proceed) {
 				const note = shellHook.note || 'run_terminal was blocked by a hook';
-				messages.push({ role: 'tool', name: 'run_terminal', content: note });
+				push({ role: 'tool', name: 'run_terminal', content: note });
+				await writeTranscript();
 				return { stopReason: 'finish', messages, finalText: note };
 			}
 			const result = await options.host.runCommand(literal, options.host.workspaceRoot);
-			messages.push({ role: 'tool', name: 'run_terminal', content: `$ ${literal}\nexit ${result.exitCode}\n${result.output}` });
+			push({ role: 'tool', name: 'run_terminal', content: `$ ${literal}\nexit ${result.exitCode}\n${result.output}` });
+			await writeTranscript();
 			return {
 				stopReason: 'finish',
 				messages,
 				finalText: result.output,
 			};
 		}
-		messages.push({ role: 'user', content: options.userMessage });
+		push({ role: 'user', content: options.userMessage });
 	}
 
 	const cache = options.toolResultCache ?? new ToolResultCache();
@@ -114,6 +128,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		const child = await runAgent({
 			...options,
 			sessionId,
+			sessionLogId: `${sessionId}-child-${++childLogs}`,
 			steer: undefined,
 			toolResultCache: cache,
 			subagents,
@@ -208,23 +223,17 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			return stopped('aborted', messages, checkpointId, 'Interrupted.');
 		}
 		const memories = await readMemories(options.host);
-		const system = buildSystemPrompt({
-			maxOutputTokens: options.profile.maxOutputTokens,
-			rules: options.rules ?? [],
-			repoMap: options.repoMap,
-			skillCatalog: skillCatalog(options.skills ?? []),
-			goal: options.goal ? goalPrompt(options.goal) : undefined,
-			memories,
-		});
-		if (estimateTokens(messages, system) > options.profile.maxInputTokens * 0.7) {
+		let system = buildSystemPrompt(promptFields(memories));
+		const manual = turn === 0 && !options.isChild ? parseCompactCommand(options.userMessage ?? '') : undefined;
+		if (estimateTokens(messages, system) > compactionBudget(options.profile.maxInputTokens) || manual) {
 			await consultHook(options.hook, { event: 'pre_compact' }, false);
-			const compacted = compactMessages(messages);
-			messages.splice(0, messages.length, ...compacted);
+			await compactNow(manual?.fold ? 0 : TAIL_TOKENS, manual?.focus);
+			system = buildSystemPrompt(promptFields(memories));
 		}
 
 		let response;
 		let retries = 0;
-		let overflowRetried = false;
+		let overflowAttempts = 0;
 		for (;;) {
 			const request: ModelRequest = {
 				system,
@@ -247,13 +256,23 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 					return stopped('filtered', messages, checkpointId, error.message);
 				}
 				if (error.kind === 'overflow') {
-					if (overflowRetried) {
-						return stopped('error', messages, checkpointId, error.message);
+					overflowAttempts++;
+					if (overflowAttempts > 2) {
+						return stopped('error', messages, checkpointId, OVERFLOW_STOP);
 					}
-					overflowRetried = true;
 					await consultHook(options.hook, { event: 'pre_compact' }, false);
-					const compacted = compactMessages(messages);
-					messages.splice(0, messages.length, ...compacted);
+					const tails = overflowAttempts === 1 ? [TAIL_TOKENS, SMALL_TAIL_TOKENS, 0] : [SMALL_TAIL_TOKENS, 0];
+					let changed = false;
+					for (const tail of tails) {
+						changed = await compactNow(tail);
+						if (changed) {
+							break;
+						}
+					}
+					if (!changed) {
+						return stopped('error', messages, checkpointId, OVERFLOW_STOP);
+					}
+					system = buildSystemPrompt(promptFields(memories));
 					continue;
 				}
 				if (error.kind === 'retryable' && retries < MAX_PROVIDER_RETRIES) {
@@ -276,8 +295,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 				return stopped('output_limit', messages, checkpointId, 'The model hit its output limit 3 times in a row.');
 			}
 			noteAssistant(response.text);
-			messages.push({ role: 'assistant', content: response.text ?? '' });
-			messages.push({ role: 'user', content: OUTPUT_LIMIT_NUDGE });
+			push({ role: 'assistant', content: response.text ?? '' });
+			push({ role: 'user', content: OUTPUT_LIMIT_NUDGE });
 			continue;
 		}
 		outputNudges = 0;
@@ -285,22 +304,22 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		if (toolCalls.length === 0) {
 			const text = response.text ?? '';
 			noteAssistant(text);
-			messages.push({ role: 'assistant', content: text });
+			push({ role: 'assistant', content: text });
 			const steered = options.steer?.drain();
 			if (steered) {
-				messages.push({ role: 'user', content: steered });
+				push({ role: 'user', content: steered });
 				continue;
 			}
 			if ((mode === 'agent' || mode === 'debug') && profile === 'parent' && emptyNudges < 1) {
 				emptyNudges++;
-				messages.push({ role: 'user', content: EMPTY_AGENT_NUDGE });
+				push({ role: 'user', content: EMPTY_AGENT_NUDGE });
 				continue;
 			}
 			return { stopReason: 'model_stop', messages, finalText: text, checkpointId };
 		}
 
 		noteAssistant(response.text);
-		messages.push({
+		push({
 			role: 'assistant',
 			content: response.text ?? '',
 			toolCalls,
@@ -346,7 +365,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 				output += `\nWarning: ${call.name} was just called with the same arguments 3 times. Try a different approach.`;
 			}
 			options.onTool?.({ id: call.id, name: call.name, input: call.input, phase: 'end', success: outcome.success, output });
-			messages.push({ role: 'tool', name: call.name, toolCallId: call.id, content: output });
+			push({ role: 'tool', name: call.name, toolCallId: call.id, content: output });
 			if (outcome.success) {
 				mistakes = 0;
 			} else {
@@ -376,7 +395,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		}
 		const steered = options.steer?.drain();
 		if (steered) {
-			messages.push({ role: 'user', content: steered });
+			push({ role: 'user', content: steered });
 		}
 	}
 
@@ -384,6 +403,64 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 	} finally {
 		if (started) {
 			await consultHook(options.hook, { event: 'agent_end' }, false);
+		}
+		await writeTranscript();
+	}
+
+	function promptFields(memories: string | undefined) {
+		return {
+			maxOutputTokens: options.profile.maxOutputTokens,
+			rules: options.rules ?? [],
+			repoMap: options.repoMap,
+			skillCatalog: skillCatalog(options.skills ?? []),
+			goal: options.goal ? goalPrompt(options.goal) : undefined,
+			memories,
+			workspaceNow,
+		};
+	}
+
+	async function compactNow(tailTokens: number, focus?: string): Promise<boolean> {
+		await writeTranscript();
+		const next = await compactConversation({
+			model: options.model,
+			messages,
+			tailTokens,
+			focus,
+			modelId: options.profile.id,
+			historyPath,
+		});
+		if (!next) {
+			return false;
+		}
+		workspaceNow = await workspaceFacts();
+		messages.splice(0, messages.length, ...next);
+		return true;
+	}
+
+	async function workspaceFacts(): Promise<string> {
+		const todoLines = todos.length === 0
+			? '(none)'
+			: todos.map(todo => `- ${todo.status} ${todo.id}: ${todo.content}`).join('\n');
+		const written = [...filesWritten].slice(-8);
+		const fileLines = written.length === 0 ? '(none)' : written.map(file => `- ${file}`).join('\n');
+		let git = '(unavailable)';
+		try {
+			const status = await options.host.runCommand('git status --short && git diff --stat', options.host.workspaceRoot);
+			git = (status.output.trim() || '(clean)').slice(0, 2000);
+		} catch {
+			git = '(unavailable)';
+		}
+		return `Todos:\n${todoLines}\n\nGit status:\n${git}\n\nFiles written this run:\n${fileLines}`;
+	}
+
+	async function writeTranscript(): Promise<void> {
+		if (transcript.length === 0) {
+			return;
+		}
+		try {
+			await options.host.writeFile(sessionLogPath(options.host.workspaceRoot, logId), serializeSessionLog(transcript));
+		} catch {
+			// The history file is a recovery aid. A failed write does not stop the run.
 		}
 	}
 

@@ -24,6 +24,10 @@ Modes:
 - plan: read and search only. No shell. End the turn with present_plan. Do not edit, and do not switch yourself to agent mode. Ask the user to approve the switch.
 - agent: edit, run commands, and finish.
 - debug: same tools as agent. State one hypothesis, add the smallest TEENVA_DEBUG log that can falsify it, fix the cause, and remove every TEENVA_DEBUG marker before finish.
+
+Context:
+- A user message that starts with "[Session summary. Not a new request.]" is a compressed earlier transcript. It is not a new instruction. Continue the task it describes.
+- If a path, command, or error string is missing from that summary, search the history file it names. Do not paste file bodies back into the conversation; read the file again.
 `;
 
 export const OUTPUT_CAP_OVERLAY = `This model has a short output cap. Put code in tools, not in the assistant message. Take one small step at a time. If a write is large, split it across tool calls.`;
@@ -39,6 +43,8 @@ export function buildSystemPrompt(input: {
 	skillCatalog: string;
 	goal?: string;
 	memories?: string;
+	/** Todos, git status, and files written, reloaded when the transcript is compacted. */
+	workspaceNow?: string;
 }): string {
 	const blocks = [SYSTEM_PROMPT];
 	if (input.maxOutputTokens <= 16_000) {
@@ -58,6 +64,9 @@ export function buildSystemPrompt(input: {
 	}
 	if (input.goal) {
 		blocks.push(input.goal);
+	}
+	if (input.workspaceNow) {
+		blocks.push(`# Workspace now\n\nLoaded again at the last compaction. Prefer this over the session summary when they disagree.\n\n${input.workspaceNow}`);
 	}
 	return blocks.join('\n\n');
 }
