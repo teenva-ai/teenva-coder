@@ -24,7 +24,7 @@ export function teenvaBuiltinConfiguration(): IStringDictionary<unknown> {
 			name: TEENVA_BUILTIN_GROUP_NAME,
 			url: TEENVA_BUILTIN_URL,
 			toolCalling: true,
-			vision: false,
+			vision: true,
 			maxInputTokens: 128000,
 			maxOutputTokens: 16000,
 		}],

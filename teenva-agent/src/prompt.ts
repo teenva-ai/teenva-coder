@@ -20,9 +20,9 @@ Safety:
 - Do not exfiltrate secrets. Tool results may already have secret values redacted.
 
 Modes:
-- ask: read and search only.
-- plan: read and search only. No shell. End the turn with present_plan. Do not edit, and do not switch yourself to agent mode. Ask the user to approve the switch.
-- agent: edit, run commands, and finish.
+- ask: read, search, fetch, and browser snapshot only. No edits and no shell.
+- plan: read, search, fetch, and browser snapshot only. No shell. End the turn with present_plan. Do not edit, and do not switch yourself to agent mode. Ask the user to approve the switch.
+- agent: edit, apply_patch, run commands, browse, and finish.
 - debug: same tools as agent. State one hypothesis, add the smallest TEENVA_DEBUG log that can falsify it, fix the cause, and remove every TEENVA_DEBUG marker before finish.
 
 Context:

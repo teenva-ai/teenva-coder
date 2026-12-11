@@ -2,7 +2,9 @@ import { execFile } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { TerminalBook, type TerminalRunOptions } from './terminal-sessions.ts';
 import type { Diagnostic, TeenvaHost } from './types.ts';
+import { addGitWorktree, removeGitWorktree } from './worktree.ts';
 
 const execFileAsync = promisify(execFile);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'dist', 'build']);
@@ -13,6 +15,7 @@ export class DiskHost implements TeenvaHost {
 	readonly workspaceRoot: string;
 	private checkpoints = new Map<string, Map<string, string | null>>();
 	private checkpointCount = 0;
+	private terminals = new TerminalBook();
 
 	constructor(workspaceRoot: string) {
 		this.workspaceRoot = path.resolve(workspaceRoot);
@@ -20,6 +23,10 @@ export class DiskHost implements TeenvaHost {
 
 	async readFile(filePath: string): Promise<string> {
 		return readFile(this.inside(filePath), 'utf8');
+	}
+
+	async readBytes(filePath: string): Promise<Uint8Array> {
+		return readFile(this.inside(filePath));
 	}
 
 	async writeFile(filePath: string, content: string): Promise<void> {
@@ -30,6 +37,12 @@ export class DiskHost implements TeenvaHost {
 		}
 		await mkdir(path.dirname(target), { recursive: true });
 		await writeFile(target, content, 'utf8');
+	}
+
+	async writeBytes(filePath: string, bytes: Uint8Array): Promise<void> {
+		const target = this.inside(filePath);
+		await mkdir(path.dirname(target), { recursive: true });
+		await writeFile(target, bytes);
 	}
 
 	async fileExists(filePath: string): Promise<boolean> {
@@ -90,14 +103,26 @@ export class DiskHost implements TeenvaHost {
 		}
 	}
 
-	async runCommand(command: string, cwd: string): Promise<{ exitCode: number; output: string }> {
+	async runCommand(command: string, cwd: string, options?: TerminalRunOptions): Promise<{ exitCode: number; output: string; sessionId?: string }> {
 		const directory = this.inside(cwd || this.workspaceRoot, true);
-		try {
-			const result = await execFileAsync('sh', ['-c', command], { cwd: directory, timeout: 60_000, maxBuffer: 500_000 });
-			return { exitCode: 0, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
-		} catch (error) {
-			return commandFailure(error);
-		}
+		return this.terminals.run(command, directory, options);
+	}
+
+	async readTerminal(sessionId: string): Promise<{ running: boolean; output: string } | undefined> {
+		return this.terminals.read(sessionId);
+	}
+
+	async killTerminal(sessionId: string): Promise<string | undefined> {
+		return this.terminals.kill(sessionId);
+	}
+
+	async createWorktree(label: string): Promise<TeenvaHost> {
+		const dir = await addGitWorktree(this.workspaceRoot, label);
+		return new DiskHost(dir);
+	}
+
+	async removeWorktree(host: TeenvaHost): Promise<void> {
+		await removeGitWorktree(this.workspaceRoot, host.workspaceRoot);
 	}
 
 	async checkpoint(): Promise<string> {

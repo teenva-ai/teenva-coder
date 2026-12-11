@@ -33,6 +33,11 @@ export class ModelError extends Error {
 	}
 }
 
+export interface MessageImage {
+	mediaType: string;
+	base64: string;
+}
+
 export interface Message {
 	role: 'user' | 'assistant' | 'tool';
 	content: string;
@@ -40,6 +45,8 @@ export interface Message {
 	toolCallId?: string;
 	/** Present on assistant messages that requested tools. Required to replay the turn to a chat-completions API. */
 	toolCalls?: ToolCall[];
+	/** Image bytes for the vision model. The session log does not store these. */
+	images?: MessageImage[];
 }
 
 export interface ToolDefinition {
@@ -83,14 +90,38 @@ export interface Diagnostic {
 	message: string;
 }
 
+export interface CommandResult {
+	exitCode: number;
+	output: string;
+	sessionId?: string;
+}
+
+export interface BrowserRequest {
+	action: 'open' | 'snapshot' | 'click' | 'type' | 'navigate' | 'screenshot';
+	url?: string;
+	selector?: string;
+	text?: string;
+}
+
+export interface BrowserResult {
+	output: string;
+	image?: MessageImage;
+}
+
 export interface TeenvaHost {
 	workspaceRoot: string;
 	readFile(path: string): Promise<string>;
+	/** Raw file bytes. Image reads use this instead of UTF-8 text. */
+	readBytes?(path: string): Promise<Uint8Array>;
 	writeFile(path: string, content: string): Promise<void>;
+	/** Binary write for speech audio. Text writes stay on writeFile. */
+	writeBytes?(path: string, bytes: Uint8Array): Promise<void>;
 	fileExists(path: string): Promise<boolean>;
 	listFiles(): Promise<Array<{ path: string; content: string }>>;
 	search(input: { query: string; glob?: string; path?: string }): Promise<string>;
-	runCommand(command: string, cwd: string): Promise<{ exitCode: number; output: string }>;
+	runCommand(command: string, cwd: string, options?: { timeoutMs?: number; background?: boolean }): Promise<CommandResult>;
+	readTerminal?(sessionId: string): Promise<{ running: boolean; output: string } | undefined>;
+	killTerminal?(sessionId: string): Promise<string | undefined>;
 	/** Runs one program with an argument list. Forge tools use this so titles and paths are not shell text. */
 	runArgv?(file: string, args: string[], cwd: string): Promise<{ exitCode: number; output: string }>;
 	checkpoint(): Promise<string>;
@@ -99,6 +130,9 @@ export interface TeenvaHost {
 	getDiagnostics?(): Promise<Diagnostic[]>;
 	/** Isolated checkout for one attempt. Absent hosts cannot run best_of_n. */
 	createWorktree?(label: string): Promise<TeenvaHost>;
+	removeWorktree?(host: TeenvaHost): Promise<void>;
+	/** Local browser. Ask and plan call snapshot only. */
+	browser?(request: BrowserRequest): Promise<BrowserResult>;
 }
 
 export interface Skill {
@@ -167,6 +201,8 @@ export interface RunOptions {
 	requiredHookTools?: string[];
 	/** Stays armed until every check matches a file in the workspace. */
 	goal?: Goal;
+	/** Chat API origin, without `/chat/completions`. Voice, OCR, and web tools call it. */
+	remote?: { baseUrl: string; apiKey?: string; fetchImpl?: typeof fetch };
 	/** Chunk index. Semantic search runs only when `trustworthy` is true. */
 	searchIndex?: SearchIndex;
 	/** Fired around each tool call so the editor can show it while the run is in progress. */
@@ -213,4 +249,6 @@ export interface ToolOutcome {
 	endRun?: boolean;
 	/** Workspace paths the tool read or changed. Used to attach glob rules. */
 	paths?: string[];
+	/** Shown to the vision model. Not written into the session log. */
+	images?: MessageImage[];
 }

@@ -77,7 +77,15 @@ function toApiMessages(request: ModelRequest): unknown[] {
 			messages.push({
 				role: 'tool',
 				tool_call_id: message.toolCallId,
-				content: message.content,
+				content: message.images && message.images.length > 0
+					? [
+						{ type: 'text', text: message.content },
+						...message.images.map(image => ({
+							type: 'image_url',
+							image_url: { url: `data:${image.mediaType};base64,${image.base64}` },
+						})),
+					]
+					: message.content,
 			});
 			continue;
 		}

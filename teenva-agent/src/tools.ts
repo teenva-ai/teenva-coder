@@ -1,15 +1,26 @@
 import path from 'node:path';
+import { applyUpdate, parseApplyPatch } from './apply-patch.ts';
 import { capForgeOutput, diffPathArg, failingCheckLines, forgeHeader, pullRequestBase } from './forge.ts';
 import { consultHook, type HookHandler } from './hooks.ts';
 import { terminalNeedsApproval } from './plan-guard.ts';
 import { appendMemory, MEMORY_PATH } from './memories.ts';
 import { rankChunks, resolveSearchKind, type SearchIndex } from './search-index.ts';
+import { remoteJson, remoteText, remoteUpload, type RemoteClient } from './remote.ts';
 import type { PendingChild, SubagentRegistry } from './subagents.ts';
 import { redactSecrets } from './secrets.ts';
 import type { ToolResultCache } from './tool-cache.ts';
-import type { AgentMode, Goal, Message, RunOptions, Skill, TeenvaHost, ToolOutcome } from './types.ts';
+import type { AgentMode, BrowserRequest, Goal, Message, MessageImage, RunOptions, Skill, TeenvaHost, ToolOutcome } from './types.ts';
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp']);
+const MAX_IMAGE_BYTES = 1_500_000;
+const AUDIO_TYPES: Record<string, string> = {
+	'.mp3': 'audio/mpeg',
+	'.wav': 'audio/wav',
+	'.m4a': 'audio/mp4',
+	'.ogg': 'audio/ogg',
+	'.webm': 'audio/webm',
+	'.flac': 'audio/flac',
+};
 const MAX_READ_LINES = 400;
 const MAX_READ_CHARS = 32_000;
 const MAX_FILES = 10;
@@ -66,6 +77,7 @@ export interface ToolContext {
 	hook?: HookHandler;
 	goal?: Goal;
 	searchIndex?: SearchIndex;
+	remote?: RemoteClient;
 }
 
 async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
@@ -78,10 +90,16 @@ async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolC
 			return readCachedOutput(input, ctx);
 		case 'edit':
 			return edit(input, ctx);
+		case 'apply_patch':
+			return applyPatch(input, ctx);
 		case 'delete_file':
 			return deleteFile(input, ctx);
 		case 'run_terminal':
 			return runTerminal(input, ctx);
+		case 'read_terminal':
+			return readTerminal(input, ctx);
+		case 'kill_terminal':
+			return killTerminal(input, ctx);
 		case 'git_status':
 			return gitStatus(ctx);
 		case 'diff_stat':
@@ -108,6 +126,18 @@ async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolC
 			return interruptTask(input, ctx);
 		case 'best_of_n':
 			return bestOfN(input, ctx);
+		case 'ocr_image':
+			return ocrImage(input, ctx);
+		case 'fetch_url':
+			return fetchUrl(input, ctx);
+		case 'web_search':
+			return webSearch(input, ctx);
+		case 'transcribe_audio':
+			return transcribeAudio(input, ctx);
+		case 'speak':
+			return speak(input, ctx);
+		case 'browser':
+			return browser(input, ctx);
 		case 'remember':
 			return remember(input, ctx);
 		case 'submit_review':
@@ -127,6 +157,7 @@ async function readFiles(input: Record<string, unknown>, ctx: ToolContext): Prom
 	}
 	const parts: string[] = [];
 	const paths: string[] = [];
+	const images: MessageImage[] = [];
 	let success = true;
 	for (const entry of files) {
 		const record = asRecord(entry);
@@ -140,9 +171,20 @@ async function readFiles(input: Record<string, unknown>, ctx: ToolContext): Prom
 			parts.push(resolved.error);
 			continue;
 		}
-		if (IMAGE_EXTENSIONS.has(path.extname(resolved).toLowerCase()) && !ctx.vision) {
-			success = false;
-			parts.push(`${filePath}: This model cannot see images. Use a vision-capable model or ask for a text description.`);
+		if (IMAGE_EXTENSIONS.has(path.extname(resolved).toLowerCase())) {
+			if (!ctx.vision) {
+				success = false;
+				parts.push(`${filePath}: This model cannot see images. Use a vision-capable model or ask for a text description.`);
+				continue;
+			}
+			const attached = await attachImage(filePath, resolved, ctx);
+			if ('error' in attached) {
+				success = false;
+				parts.push(attached.error);
+				continue;
+			}
+			parts.push(attached.note);
+			images.push(attached.image);
 			continue;
 		}
 		const readHook = await consultHook(ctx.hook, { event: 'beforeReadFile', tool: 'read_files', path: filePath }, false);
@@ -159,7 +201,7 @@ async function readFiles(input: Record<string, unknown>, ctx: ToolContext): Prom
 			parts.push(`${filePath}: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
-	return { success, output: parts.join('\n\n'), paths };
+	return { success, output: parts.join('\n\n'), paths, ...(images.length > 0 ? { images } : {}) };
 }
 
 function formatRead(filePath: string, content: string, startLine: number | undefined, endLine: number | undefined): string {
@@ -366,7 +408,17 @@ async function runTerminal(input: Record<string, unknown>, ctx: ToolContext): Pr
 	}
 	await ctx.ensureCheckpoint();
 	const cwd = typeof input.cwd === 'string' ? input.cwd : ctx.host.workspaceRoot;
-	const result = await ctx.host.runCommand(command, cwd);
+	const requested = Number(input.timeout_ms);
+	const result = await ctx.host.runCommand(command, cwd, {
+		timeoutMs: Number.isFinite(requested) && requested > 0 ? requested : undefined,
+		background: input.background === true,
+	});
+	if (input.background === true) {
+		if (!result.sessionId) {
+			return { success: false, output: 'This host cannot keep a background terminal session.' };
+		}
+		return { success: true, output: `$ ${command}\nbackground session ${result.sessionId}\n${result.output}` };
+	}
 	const success = result.exitCode === 0;
 	return {
 		success,
@@ -581,12 +633,21 @@ async function bestOfN(input: Record<string, unknown>, ctx: ToolContext): Promis
 		return { success: false, output: 'best_of_n needs a host that can create a worktree. This session stays on the current tree.' };
 	}
 	const attempts = await Promise.all(Array.from({ length: count }, async (_item, index) => {
-		const host = await ctx.host.createWorktree?.(String(index + 1));
+		let host: TeenvaHost | undefined;
+		try {
+			host = await ctx.host.createWorktree?.(String(index + 1));
+		} catch (error) {
+			return `Attempt ${index + 1}: ${error instanceof Error ? error.message : String(error)}`;
+		}
 		if (!host) {
 			return `Attempt ${index + 1}: worktree was not created.`;
 		}
-		const summary = await ctx.runAttempt(host, `${prompt}\n\nAttempt ${index + 1} of ${count}. Write only inside this worktree.`);
-		return `Attempt ${index + 1}: ${summary}`;
+		try {
+			const summary = await ctx.runAttempt(host, `${prompt}\n\nAttempt ${index + 1} of ${count}. Write only inside this worktree.`);
+			return `Attempt ${index + 1}: ${summary}`;
+		} finally {
+			await ctx.host.removeWorktree?.(host);
+		}
 	}));
 	return { success: true, output: attempts.join('\n\n') };
 }
@@ -643,6 +704,266 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function numberOrUndefined(value: unknown): number | undefined {
 	return typeof value === 'number' ? value : undefined;
+}
+
+const IMAGE_TYPES: Record<string, string> = {
+	'.png': 'image/png',
+	'.jpg': 'image/jpeg',
+	'.jpeg': 'image/jpeg',
+	'.gif': 'image/gif',
+	'.webp': 'image/webp',
+};
+
+async function attachImage(filePath: string, resolved: string, ctx: ToolContext): Promise<{ note: string; image: MessageImage } | { error: string }> {
+	if (!ctx.host.readBytes) {
+		return { error: `${filePath}: this host cannot read image bytes` };
+	}
+	let bytes: Uint8Array;
+	try {
+		bytes = await ctx.host.readBytes(resolved);
+	} catch (error) {
+		return { error: `${filePath}: ${error instanceof Error ? error.message : String(error)}` };
+	}
+	if (bytes.byteLength > MAX_IMAGE_BYTES) {
+		return { error: `${filePath}: image is larger than 1.5 MB` };
+	}
+	const mediaType = IMAGE_TYPES[path.extname(resolved).toLowerCase()] ?? 'application/octet-stream';
+	return {
+		note: `${filePath}: image attached (${bytes.byteLength} bytes, ${mediaType}).`,
+		image: { mediaType, base64: Buffer.from(bytes).toString('base64') },
+	};
+}
+
+async function applyPatch(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (ctx.mode === 'ask' || ctx.mode === 'plan') {
+		return { success: false, output: `apply_patch is not available in ${ctx.mode} mode` };
+	}
+	const parsed = parseApplyPatch(String(input.patch ?? ''));
+	if ('error' in parsed) {
+		return { success: false, output: parsed.error };
+	}
+	const prepared: Array<{ path: string; resolved: string; next: string | null; note: string }> = [];
+	for (const file of parsed.files) {
+		const resolved = resolveInWorkspace(ctx.host.workspaceRoot, file.path);
+		if (typeof resolved !== 'string') {
+			return { success: false, output: resolved.error };
+		}
+		if (file.action === 'delete') {
+			if (!ctx.approve || !(await ctx.approve(`delete ${file.path}`))) {
+				return { success: false, output: 'apply_patch delete was not approved. No files were changed.' };
+			}
+			prepared.push({ path: file.path, resolved, next: null, note: `Deleted ${file.path}` });
+			continue;
+		}
+		if (file.action === 'add') {
+			if (await ctx.host.fileExists(resolved)) {
+				return { success: false, output: `apply_patch refused: ${file.path} already exists. The file was not changed.` };
+			}
+			const body = file.hunks.map(hunk => hunk.newText).join('\n');
+			prepared.push({ path: file.path, resolved, next: body, note: `Created ${file.path}` });
+			continue;
+		}
+		if (file.hunks.length === 0) {
+			return { success: false, output: `apply_patch refused: ${file.path} has no hunks. The file was not changed.` };
+		}
+		const current = await ctx.host.fileExists(resolved) ? await ctx.host.readFile(resolved) : '';
+		const updated = applyUpdate(current, file.hunks);
+		if ('error' in updated) {
+			return { success: false, output: `apply_patch refused: ${file.path} ${updated.error}. The file was not changed.` };
+		}
+		prepared.push({ path: file.path, resolved, next: updated.content, note: `Updated ${file.path}` });
+	}
+	await ctx.ensureCheckpoint();
+	for (const file of prepared) {
+		if (file.next === null) {
+			await ctx.host.deleteFile(file.resolved);
+		} else {
+			await ctx.host.writeFile(file.resolved, file.next);
+			ctx.filesWritten.add(file.resolved);
+		}
+	}
+	return { success: true, output: prepared.map(file => file.note).join('\n'), paths: prepared.map(file => file.path) };
+}
+
+async function readTerminal(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const sessionId = String(input.session_id ?? '');
+	if (!sessionId) {
+		return { success: false, output: 'read_terminal requires a session_id' };
+	}
+	if (!ctx.host.readTerminal) {
+		return { success: false, output: 'This host has no terminal sessions.' };
+	}
+	const result = await ctx.host.readTerminal(sessionId);
+	if (!result) {
+		return { success: false, output: `Unknown terminal session ${sessionId}.` };
+	}
+	return { success: true, output: `${result.running ? 'running' : 'exited'}\n${result.output}` };
+}
+
+async function killTerminal(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const sessionId = String(input.session_id ?? '');
+	if (!sessionId) {
+		return { success: false, output: 'kill_terminal requires a session_id' };
+	}
+	if (!ctx.host.killTerminal) {
+		return { success: false, output: 'This host has no terminal sessions.' };
+	}
+	const output = await ctx.host.killTerminal(sessionId);
+	if (output === undefined) {
+		return { success: false, output: `Unknown terminal session ${sessionId}.` };
+	}
+	return { success: true, output: `Stopped ${sessionId}\n${output}` };
+}
+
+async function ocrImage(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const filePath = String(input.path ?? '');
+	const loaded = await loadWorkspaceBytes(filePath, ctx);
+	if ('error' in loaded) {
+		return { success: false, output: loaded.error };
+	}
+	const response = await postRemoteFile(ctx, '/agent-tools/ocr', loaded.name, loaded.type, loaded.bytes);
+	if (!response.ok) {
+		return { success: false, output: response.error };
+	}
+	return { success: true, output: response.text || '(no text)' };
+}
+
+async function fetchUrl(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const url = String(input.url ?? '').trim();
+	if (!url) {
+		return { success: false, output: 'fetch_url requires a url' };
+	}
+	const response = await postRemoteJson(ctx, '/agent-tools/fetch', { url });
+	if (!response.ok) {
+		return { success: false, output: response.error };
+	}
+	return { success: true, output: response.text || '(empty page)' };
+}
+
+async function webSearch(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const query = String(input.query ?? '').trim();
+	if (!query) {
+		return { success: false, output: 'web_search requires a query' };
+	}
+	const count = Number(input.count);
+	const response = await postRemoteJson(ctx, '/agent-tools/search', {
+		query,
+		...(Number.isFinite(count) && count > 0 ? { count } : {}),
+	});
+	if (!response.ok) {
+		return { success: false, output: response.error };
+	}
+	return { success: true, output: response.text || '(no results)' };
+}
+
+async function transcribeAudio(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const filePath = String(input.path ?? '');
+	const loaded = await loadWorkspaceBytes(filePath, ctx);
+	if ('error' in loaded) {
+		return { success: false, output: loaded.error };
+	}
+	const response = await postRemoteFile(ctx, '/audio/transcriptions', loaded.name, loaded.type, loaded.bytes);
+	if (!response.ok) {
+		return { success: false, output: response.error };
+	}
+	return { success: true, output: response.text || '(empty transcript)' };
+}
+
+async function speak(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (ctx.mode === 'ask' || ctx.mode === 'plan') {
+		return { success: false, output: `speak is not available in ${ctx.mode} mode` };
+	}
+	const text = String(input.text ?? '').trim();
+	if (!text) {
+		return { success: false, output: 'speak requires text' };
+	}
+	if (!ctx.remote) {
+		return { success: false, output: 'This session has no API address for speech.' };
+	}
+	if (!ctx.host.writeBytes) {
+		return { success: false, output: 'This host cannot write audio files.' };
+	}
+	const response = await remoteJson(ctx.remote, '/audio/speech', { input: text });
+	const parsed = remoteText(response);
+	if (!parsed.ok && response.status >= 400) {
+		return { success: false, output: parsed.error };
+	}
+	if (response.status < 200 || response.status >= 300) {
+		return { success: false, output: `The server returned ${response.status}` };
+	}
+	const extension = response.contentType.includes('wav') ? 'wav' : 'mp3';
+	const relative = `.teenva/audio/speech-${Date.now()}.${extension}`;
+	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, relative);
+	if (typeof resolved !== 'string') {
+		return { success: false, output: resolved.error };
+	}
+	await ctx.host.writeBytes(resolved, response.bytes);
+	return { success: true, output: `Wrote ${relative} (${response.bytes.byteLength} bytes).`, paths: [relative] };
+}
+
+async function browser(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const action = String(input.action ?? '') as BrowserRequest['action'];
+	const allowed = new Set(['open', 'snapshot', 'click', 'type', 'navigate', 'screenshot']);
+	if (!allowed.has(action)) {
+		return { success: false, output: 'browser requires action open, snapshot, click, type, navigate, or screenshot' };
+	}
+	if ((ctx.mode === 'ask' || ctx.mode === 'plan') && action !== 'snapshot') {
+		return { success: false, output: `browser ${action} is not available in ${ctx.mode} mode. snapshot is allowed.` };
+	}
+	if (!ctx.host.browser) {
+		return { success: false, output: 'This host has no browser.' };
+	}
+	const result = await ctx.host.browser({
+		action,
+		url: typeof input.url === 'string' ? input.url : undefined,
+		selector: typeof input.selector === 'string' ? input.selector : undefined,
+		text: typeof input.text === 'string' ? input.text : undefined,
+	});
+	return {
+		success: !result.output.startsWith('browser failed'),
+		output: result.output,
+		...(result.image ? { images: [result.image] } : {}),
+	};
+}
+
+async function loadWorkspaceBytes(filePath: string, ctx: ToolContext): Promise<{ name: string; type: string; bytes: Uint8Array } | { error: string }> {
+	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, filePath);
+	if (typeof resolved !== 'string') {
+		return { error: resolved.error };
+	}
+	if (!ctx.host.readBytes) {
+		return { error: 'This host cannot read file bytes.' };
+	}
+	try {
+		const bytes = await ctx.host.readBytes(resolved);
+		const extension = path.extname(resolved).toLowerCase();
+		const type = IMAGE_TYPES[extension] ?? AUDIO_TYPES[extension] ?? 'application/octet-stream';
+		return { name: path.basename(resolved), type, bytes };
+	} catch (error) {
+		return { error: error instanceof Error ? error.message : String(error) };
+	}
+}
+
+async function postRemoteJson(ctx: ToolContext, route: string, body: unknown): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+	if (!ctx.remote) {
+		return { ok: false, error: 'This session has no API address for server tools.' };
+	}
+	try {
+		return remoteText(await remoteJson(ctx.remote, route, body));
+	} catch (error) {
+		return { ok: false, error: error instanceof Error ? error.message : String(error) };
+	}
+}
+
+async function postRemoteFile(ctx: ToolContext, route: string, name: string, type: string, bytes: Uint8Array): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+	if (!ctx.remote) {
+		return { ok: false, error: 'This session has no API address for server tools.' };
+	}
+	try {
+		return remoteText(await remoteUpload(ctx.remote, route, { name, type, bytes }));
+	} catch (error) {
+		return { ok: false, error: error instanceof Error ? error.message : String(error) };
+	}
 }
 
 export function skillCatalog(skills: Skill[]): string {

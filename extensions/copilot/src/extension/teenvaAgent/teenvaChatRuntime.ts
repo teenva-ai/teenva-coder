@@ -3,12 +3,15 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { exec, execFile } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import * as vscode from 'vscode';
 import { agentModeFromChatMode, createChatCompletionsModel, goalFromPrompt, isTeenvaModelSelection, parseSessionLog, probeModel, runAgent, sessionLogRelative, type Diagnostic, type Message, type RunResult, type TeenvaHost, type ToolEvent } from '../../../../../teenva-agent/src/index.ts';
+import { TerminalBook } from '../../../../../teenva-agent/src/terminal-sessions.ts';
+import { addGitWorktree, removeGitWorktree } from '../../../../../teenva-agent/src/worktree.ts';
+import { BrowserSession } from './browserSession';
 import { ChatQuestion, ChatQuestionType, ChatToolInvocationPart } from '../../vscodeTypes';
 import { createWorkspaceHook } from './workspaceHooks';
 import { beginCheckpoint, checkpointFileCount, persistCheckpoint, restoreCheckpoint } from './checkpointLedger';
@@ -17,7 +20,6 @@ import { loadWorkspaceSearchIndex } from './workspaceSearchIndex';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 import './teenvaTab';
 
-const execCommand = promisify(exec);
 const execArgv = promisify(execFile);
 const RESOLVE_COMMAND = 'teenva.ai.resolveRuntimeModel';
 
@@ -68,8 +70,9 @@ export async function runTeenvaChat(request: vscode.ChatRequest, context: vscode
 	const hook = await createWorkspaceHook(root);
 	const searchIndex = await loadWorkspaceSearchIndex(root);
 	const steer = openSteerQueue();
+	const browser = new BrowserSession();
 	const prior = await priorSession(root, context.history);
-	const host = createWorkspaceHost(root, requestId, mode, stream, token);
+	const host = createWorkspaceHost(root, requestId, mode, stream, token, browser);
 	const model = createChatCompletionsModel({
 		url: resolved.url,
 		modelId: resolved.modelId,
@@ -85,6 +88,11 @@ export async function runTeenvaChat(request: vscode.ChatRequest, context: vscode
 		result = await runAgent({
 		model,
 		host,
+		remote: {
+			baseUrl: resolved.url.replace(/\/chat\/completions\/?$/, ''),
+			apiKey: resolved.apiKey,
+			fetchImpl: (input, init) => fetchWithCancellation(input, init, token),
+		},
 		profile: model.profile,
 		mode,
 		userMessage: request.prompt,
@@ -110,6 +118,7 @@ export async function runTeenvaChat(request: vscode.ChatRequest, context: vscode
 		});
 	} finally {
 		closeSteerQueue(steer);
+		await browser.close();
 	}
 
 	if (result.checkpointId) {
@@ -240,8 +249,9 @@ function resultMetadata(result: RunResult): { teenvaStopReason: string; teenvaSe
 	};
 }
 
-function createWorkspaceHost(root: string, requestId: string | undefined, mode: string, stream: TeenvaChatStream, token: vscode.CancellationToken): TeenvaHost {
+function createWorkspaceHost(root: string, requestId: string | undefined, mode: string, stream: TeenvaChatStream, token: vscode.CancellationToken, browser: BrowserSession): TeenvaHost {
 	let current: Map<string, string | null> | undefined;
+	const terminals = new TerminalBook();
 
 	const remember = async (filePath: string) => {
 		if (!current || current.has(filePath)) {
@@ -270,7 +280,20 @@ function createWorkspaceHost(root: string, requestId: string | undefined, mode: 
 	return {
 		workspaceRoot: root,
 		readFile: readText,
+		readBytes: async filePath => vscode.workspace.fs.readFile(vscode.Uri.file(filePath)),
 		writeFile: write,
+		writeBytes: async (filePath, bytes) => {
+			await remember(filePath);
+			const uri = vscode.Uri.file(filePath);
+			const apply = async () => {
+				await vscode.workspace.fs.writeFile(uri, bytes);
+			};
+			if (stream.externalEdit) {
+				await stream.externalEdit(uri, apply);
+			} else {
+				await apply();
+			}
+		},
 		fileExists: async filePath => {
 			try {
 				await vscode.workspace.fs.stat(vscode.Uri.file(filePath));
@@ -281,13 +304,21 @@ function createWorkspaceHost(root: string, requestId: string | undefined, mode: 
 		},
 		listFiles: () => listWorkspaceFiles(root, mode === 'debug'),
 		search: input => searchWorkspace(root, input),
-		runCommand: async (command, cwd) => {
+		runCommand: async (command, cwd, options) => {
 			const directory = path.resolve(root, cwd || root);
 			if (!isInside(root, directory)) {
 				return { exitCode: 1, output: 'cwd is outside the workspace' };
 			}
-			return runShell(command, directory);
+			return terminals.run(command, directory, options);
 		},
+		readTerminal: sessionId => Promise.resolve(terminals.read(sessionId)),
+		killTerminal: sessionId => Promise.resolve(terminals.kill(sessionId)),
+		createWorktree: async label => {
+			const dir = await addGitWorktree(root, label);
+			return createWorkspaceHost(dir, requestId, mode, stream, token, browser);
+		},
+		removeWorktree: host => removeGitWorktree(root, host.workspaceRoot),
+		browser: request => browser.run(request),
 		runArgv: (file, args, cwd) => {
 			const directory = path.resolve(root, cwd || root);
 			if (!isInside(root, directory)) {
@@ -425,17 +456,6 @@ function searchLines(filePath: string, content: string, query: string): string {
 async function runArgv(file: string, args: string[], cwd: string): Promise<{ exitCode: number; output: string }> {
 	try {
 		const result = await execArgv(file, args, { cwd, timeout: 60_000, maxBuffer: 500_000 });
-		return { exitCode: 0, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
-	} catch (error) {
-		const failed = error as { code?: number; stdout?: string; stderr?: string; message?: string };
-		const output = `${failed.stdout ?? ''}${failed.stderr ?? ''}`;
-		return { exitCode: typeof failed.code === 'number' ? failed.code : 1, output: output || failed.message || 'command failed' };
-	}
-}
-
-async function runShell(command: string, cwd: string): Promise<{ exitCode: number; output: string }> {
-	try {
-		const result = await execCommand(command, { cwd, timeout: 60_000, maxBuffer: 500_000 });
 		return { exitCode: 0, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
 	} catch (error) {
 		const failed = error as { code?: number; stdout?: string; stderr?: string; message?: string };

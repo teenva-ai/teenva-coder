@@ -14,7 +14,7 @@ const objectSchema = (properties: Record<string, unknown>, required: string[]): 
 export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	{
 		name: 'read_files',
-		description: 'Read up to 10 text files. Each result is capped at 400 lines. Pass start_line and end_line (1-based, inclusive) to page a long file. Use this instead of cat, head, or tail. Image files are refused when the model has vision disabled, and the bytes are not returned.',
+		description: 'Read up to 10 files. Each text result is capped at 400 lines. Pass start_line and end_line (1-based, inclusive) to page a long file. Use this instead of cat, head, or tail. Image files are attached for the vision model when vision is on, and refused when it is off. Images larger than 1.5 MB are refused.',
 		inputSchema: objectSchema({
 			files: {
 				type: 'array',
@@ -46,7 +46,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	},
 	{
 		name: 'edit',
-		description: 'Replace exact text in a file, or create a file by setting old to an empty string when the file does not exist. old must match exactly once. If it matches zero or many times the file is left unchanged and the result reports the match count. Do not widen old to force a match. Read the file first.',
+		description: 'Replace exact text in a file, or create a file by setting old to an empty string when the file does not exist. old must match exactly once. If it matches zero or many times the file is left unchanged and the result reports the match count. Do not widen old to force a match. Read the file first. For a multi-file diff, use apply_patch.',
 		inputSchema: objectSchema({
 			path: { type: 'string' },
 			replacements: {
@@ -59,6 +59,13 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 		}, ['path', 'replacements']),
 	},
 	{
+		name: 'apply_patch',
+		description: 'Apply a *** Begin Patch / *** End Patch diff. Use *** Update File, *** Add File, or *** Delete File. Hunks start with @@. A context line starts with a space, a removal with -, and an addition with +. Each hunk must match once. On failure the file is left unchanged. Do not fall back to edit for the same change.',
+		inputSchema: objectSchema({
+			patch: { type: 'string' },
+		}, ['patch']),
+	},
+	{
 		name: 'delete_file',
 		description: 'Delete one file inside the workspace. Always requires approval. Prefer edit when the user asked to change a file rather than remove it.',
 		inputSchema: objectSchema({
@@ -67,11 +74,27 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	},
 	{
 		name: 'run_terminal',
-		description: 'Run one program such as a test or typecheck. Do not use it to read files (use read_files), to search (use search), to write files (use edit), or for GitHub status, diff stat, pull requests, or checks (use the forge tools). Not available in plan mode. Plan mode is read-only: do not try to inspect the repo through the shell.',
+		description: 'Run one program such as a test or typecheck. Do not use it to read files (use read_files), to search (use search), to write files (use edit), or for GitHub status, diff stat, pull requests, or checks (use the forge tools). Not available in plan mode. Plan mode is read-only: do not try to inspect the repo through the shell. timeout_ms defaults to 120000 and cannot exceed 600000. background true returns a session id and leaves the process running for read_terminal and kill_terminal.',
 		inputSchema: objectSchema({
 			command: { type: 'string' },
 			cwd: { type: 'string' },
+			timeout_ms: { type: 'integer' },
+			background: { type: 'boolean' },
 		}, ['command']),
+	},
+	{
+		name: 'read_terminal',
+		description: 'Read new output from a background run_terminal session. Pass the session id. Does not restart the command.',
+		inputSchema: objectSchema({
+			session_id: { type: 'string' },
+		}, ['session_id']),
+	},
+	{
+		name: 'kill_terminal',
+		description: 'Stop a background run_terminal session. Pass the session id from run_terminal.',
+		inputSchema: objectSchema({
+			session_id: { type: 'string' },
+		}, ['session_id']),
 	},
 	{
 		name: 'git_status',
@@ -181,6 +204,52 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 			prompt: { type: 'string' },
 			n: { type: 'integer' },
 		}, ['prompt']),
+	},
+	{
+		name: 'ocr_image',
+		description: 'Extract text from one image with the server OCR library. This does not use the GPU vision model. Pass a workspace path to a png, jpg, gif, or webp file.',
+		inputSchema: objectSchema({
+			path: { type: 'string' },
+		}, ['path']),
+	},
+	{
+		name: 'fetch_url',
+		description: 'Fetch the text of one public http or https page through the Teenva API. Use this for documentation and issues. Do not use the shell to curl a page.',
+		inputSchema: objectSchema({
+			url: { type: 'string' },
+		}, ['url']),
+	},
+	{
+		name: 'web_search',
+		description: 'Search the public web through the Teenva API. Returns titles, links, and snippets. Use fetch_url to read one result.',
+		inputSchema: objectSchema({
+			query: { type: 'string' },
+			count: { type: 'integer' },
+		}, ['query']),
+	},
+	{
+		name: 'transcribe_audio',
+		description: 'Transcribe one workspace audio file on the server CPU. Returns text. Does not put the audio bytes into the conversation.',
+		inputSchema: objectSchema({
+			path: { type: 'string' },
+		}, ['path']),
+	},
+	{
+		name: 'speak',
+		description: 'Synthesize speech on the server CPU and write the audio under .teenva/audio/. Returns the file path. Does not put the audio bytes into the conversation.',
+		inputSchema: objectSchema({
+			text: { type: 'string' },
+		}, ['text']),
+	},
+	{
+		name: 'browser',
+		description: 'Drive one local browser page. action is open, snapshot, click, type, navigate, or screenshot. snapshot returns accessibility text. screenshot attaches an image for the vision model. Ask and plan may only snapshot. Clicks stay inside the page.',
+		inputSchema: objectSchema({
+			action: { type: 'string', enum: ['open', 'snapshot', 'click', 'type', 'navigate', 'screenshot'] },
+			url: { type: 'string' },
+			selector: { type: 'string' },
+			text: { type: 'string' },
+		}, ['action']),
 	},
 	{
 		name: 'remember',

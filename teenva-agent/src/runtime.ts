@@ -20,11 +20,12 @@ const MAX_PROVIDER_RETRIES = 3;
 const DEFAULT_MAX_TURNS = 40;
 const EXPLORE_MAX_TURNS = 8;
 
+const READ_SIDE = ['read_files', 'search', 'read_cached_output', 'ask_user', 'load_skill', 'git_status', 'diff_stat', 'failing_checks', 'fetch_url', 'web_search', 'ocr_image', 'transcribe_audio', 'browser'];
 const PARENT_TOOLS: Record<AgentMode, string[]> = {
-	ask: ['read_files', 'search', 'read_cached_output', 'ask_user', 'load_skill', 'git_status', 'diff_stat', 'failing_checks'],
-	plan: ['read_files', 'search', 'read_cached_output', 'ask_user', 'load_skill', 'todo_write', 'present_plan', 'git_status', 'diff_stat', 'failing_checks'],
-	agent: ['read_files', 'search', 'read_cached_output', 'edit', 'delete_file', 'run_terminal', 'git_status', 'diff_stat', 'create_pull_request', 'failing_checks', 'ask_user', 'todo_write', 'load_skill', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'remember'],
-	debug: ['read_files', 'search', 'read_cached_output', 'edit', 'delete_file', 'run_terminal', 'git_status', 'diff_stat', 'create_pull_request', 'failing_checks', 'ask_user', 'todo_write', 'load_skill', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'remember'],
+	ask: READ_SIDE,
+	plan: [...READ_SIDE, 'todo_write', 'present_plan'],
+	agent: [...READ_SIDE, 'edit', 'apply_patch', 'delete_file', 'run_terminal', 'read_terminal', 'kill_terminal', 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
+	debug: [...READ_SIDE, 'edit', 'apply_patch', 'delete_file', 'run_terminal', 'read_terminal', 'kill_terminal', 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
 };
 
 export async function runAgent(options: RunOptions): Promise<RunResult> {
@@ -194,6 +195,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		hook: options.hook,
 		goal: options.goal,
 		searchIndex: options.searchIndex,
+		remote: options.remote,
 	};
 
 	let started = false;
@@ -365,7 +367,13 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 				output += `\nWarning: ${call.name} was just called with the same arguments 3 times. Try a different approach.`;
 			}
 			options.onTool?.({ id: call.id, name: call.name, input: call.input, phase: 'end', success: outcome.success, output });
-			push({ role: 'tool', name: call.name, toolCallId: call.id, content: output });
+			push({
+				role: 'tool',
+				name: call.name,
+				toolCallId: call.id,
+				content: output,
+				...(outcome.images && outcome.images.length > 0 ? { images: outcome.images } : {}),
+			});
 			if (outcome.success) {
 				mistakes = 0;
 			} else {

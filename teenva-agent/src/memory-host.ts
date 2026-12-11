@@ -3,6 +3,7 @@ import type { Diagnostic, TeenvaHost } from './types.ts';
 /** In-memory workspace for tests and for hosts that have not mounted a disk. */
 export class MemoryHost implements TeenvaHost {
 	readonly files = new Map<string, string>();
+	readonly bytes = new Map<string, Uint8Array>();
 	readonly commands: string[] = [];
 	readonly argv: Array<{ file: string; args: string[] }> = [];
 	argvResults: Array<{ exitCode: number; output: string }> = [];
@@ -14,6 +15,18 @@ export class MemoryHost implements TeenvaHost {
 
 	constructor(workspaceRoot: string) {
 		this.workspaceRoot = workspaceRoot;
+	}
+
+	async readBytes(filePath: string): Promise<Uint8Array> {
+		const found = this.bytes.get(filePath);
+		if (!found) {
+			throw new Error(`file not found: ${filePath}`);
+		}
+		return found;
+	}
+
+	async writeBytes(filePath: string, bytes: Uint8Array): Promise<void> {
+		this.bytes.set(filePath, bytes);
 	}
 
 	async readFile(filePath: string): Promise<string> {

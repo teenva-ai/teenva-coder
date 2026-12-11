@@ -390,6 +390,26 @@ export async function ensureTeenvaBuiltinModel(languageModelsService: ILanguageM
 	}
 	if (!teenvaBuiltinGroupIsIntact(existing)) {
 		await languageModelsConfigurationService.updateLanguageModelsProviderGroup(existing, restoreTeenvaBuiltinGroup(existing));
+		return;
+	}
+	await ensureBuiltinVision(languageModelsConfigurationService, existing);
+}
+
+async function ensureBuiltinVision(languageModelsConfigurationService: ILanguageModelsConfigurationService, group: ILanguageModelsProviderGroup): Promise<void> {
+	const models = Array.isArray(group['models']) ? group['models'] : [];
+	let changed = false;
+	const next = models.map(model => {
+		if (!model || typeof model !== 'object' || (model as { id?: unknown }).id !== TEENVA_BUILTIN_MODEL_ID) {
+			return model;
+		}
+		if ((model as { vision?: unknown }).vision === true) {
+			return model;
+		}
+		changed = true;
+		return { ...model, vision: true };
+	});
+	if (changed) {
+		await languageModelsConfigurationService.updateLanguageModelsProviderGroup(group, { ...group, models: next });
 	}
 }
 
