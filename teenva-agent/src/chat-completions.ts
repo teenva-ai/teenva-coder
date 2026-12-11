@@ -33,6 +33,7 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 		profile,
 		async complete(request: ModelRequest): Promise<ModelResponse> {
 			const summarizing = request.purpose === 'summarize';
+			const replyCap = options.maxOutputTokens > 0 ? options.maxOutputTokens : 16_000;
 			const response = await fetchImpl(options.url, {
 				method: 'POST',
 				headers: {
@@ -42,7 +43,9 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 				body: JSON.stringify({
 					model: options.modelId,
 					messages: toApiMessages(request),
-					...(summarizing ? { max_tokens: request.maxOutputTokens ?? 2048 } : {
+					// The server maps this to Ollama num_predict. Without it, finish_reason is never "length".
+					max_tokens: summarizing ? (request.maxOutputTokens ?? 2048) : replyCap,
+					...(summarizing ? {} : {
 						tools: request.tools.map(tool => ({
 							type: 'function',
 							function: {

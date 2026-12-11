@@ -59,6 +59,8 @@ describe('chat completions model', () => {
 		assert.equal(result.finalText, 'done');
 		const first = bodies[0];
 		assert.equal(first.model, 'teenva-ai');
+		assert.equal(first.max_tokens, 16_000);
+		assert.equal(bodies[1].max_tokens, 16_000);
 		const tools = first.tools as Array<{ function: { name: string; description: string } }>;
 		assert.ok(tools.some(tool => tool.function.name === 'read_files' && tool.function.description.length > 40));
 		const secondMessages = bodies[1].messages as Array<Record<string, unknown>>;
@@ -96,6 +98,27 @@ describe('chat completions model', () => {
 			choices: [{ finish_reason: 'length', message: { content: 'partial' } }],
 		}).complete(emptyRequest());
 		assert.equal(limited.hitOutputLimit, true);
+	});
+
+	it('sends the profile output cap, and a shorter cap for a summary', async () => {
+		const bodies: Array<Record<string, unknown>> = [];
+		const model = createChatCompletionsModel({
+			url,
+			modelId: 'teenva-ai',
+			vision: false,
+			maxInputTokens: 131_072,
+			maxOutputTokens: 16_000,
+			fetchImpl: async (_input, init) => {
+				bodies.push(JSON.parse(String(init?.body)));
+				return jsonResponse(200, { choices: [{ finish_reason: 'stop', message: { content: 'ok' } }] });
+			},
+		});
+		await model.complete(emptyRequest());
+		await model.complete({ ...emptyRequest(), purpose: 'summarize', maxOutputTokens: 2048 });
+		assert.equal(bodies[0].max_tokens, 16_000);
+		assert.ok(Array.isArray(bodies[0].tools));
+		assert.equal(bodies[1].max_tokens, 2048);
+		assert.equal(bodies[1].tools, undefined);
 	});
 });
 
