@@ -1,0 +1,208 @@
+import type { HookHandler } from './hooks.ts';
+import type { SearchIndex } from './search-index.ts';
+import type { SteerQueue } from './steer.ts';
+import type { SubagentRegistry } from './subagents.ts';
+import type { ToolResultCache } from './tool-cache.ts';
+
+export type AgentMode = 'ask' | 'plan' | 'agent' | 'debug';
+
+export type StopReason =
+	| 'finish'
+	| 'plan'
+	| 'model_stop'
+	| 'aborted'
+	| 'loop_detected'
+	| 'mistake_limit'
+	| 'output_limit'
+	| 'auth'
+	| 'filtered'
+	| 'max_turns'
+	| 'error';
+
+export type ModelErrorKind = 'retryable' | 'auth' | 'overflow' | 'filtered' | 'fatal';
+
+export class ModelError extends Error {
+	readonly kind: ModelErrorKind;
+	readonly status: number | undefined;
+
+	constructor(message: string, kind: ModelErrorKind, status?: number) {
+		super(message);
+		this.name = 'ModelError';
+		this.kind = kind;
+		this.status = status;
+	}
+}
+
+export interface Message {
+	role: 'user' | 'assistant' | 'tool';
+	content: string;
+	name?: string;
+	toolCallId?: string;
+	/** Present on assistant messages that requested tools. Required to replay the turn to a chat-completions API. */
+	toolCalls?: ToolCall[];
+}
+
+export interface ToolDefinition {
+	name: string;
+	description: string;
+	inputSchema: Record<string, unknown>;
+}
+
+export interface ToolCall {
+	id: string;
+	name: string;
+	input: unknown;
+}
+
+export interface ModelRequest {
+	system: string;
+	messages: Message[];
+	tools: ToolDefinition[];
+	modelId: string;
+	/** Parent requests use `parent`. Subagents use their profile so a stub can tell them apart. */
+	profile: 'parent' | 'explore' | 'review';
+}
+
+export interface ModelResponse {
+	text?: string;
+	toolCalls?: ToolCall[];
+	hitOutputLimit?: boolean;
+	inputTokens?: number;
+}
+
+export interface AgentModel {
+	complete(request: ModelRequest): Promise<ModelResponse>;
+}
+
+export interface Diagnostic {
+	path: string;
+	message: string;
+}
+
+export interface TeenvaHost {
+	workspaceRoot: string;
+	readFile(path: string): Promise<string>;
+	writeFile(path: string, content: string): Promise<void>;
+	fileExists(path: string): Promise<boolean>;
+	listFiles(): Promise<Array<{ path: string; content: string }>>;
+	search(input: { query: string; glob?: string; path?: string }): Promise<string>;
+	runCommand(command: string, cwd: string): Promise<{ exitCode: number; output: string }>;
+	/** Runs one program with an argument list. Forge tools use this so titles and paths are not shell text. */
+	runArgv?(file: string, args: string[], cwd: string): Promise<{ exitCode: number; output: string }>;
+	checkpoint(): Promise<string>;
+	restore(checkpointId: string): Promise<void>;
+	deleteFile(path: string): Promise<void>;
+	getDiagnostics?(): Promise<Diagnostic[]>;
+	/** Isolated checkout for one attempt. Absent hosts cannot run best_of_n. */
+	createWorktree?(label: string): Promise<TeenvaHost>;
+}
+
+export interface Skill {
+	name: string;
+	description: string;
+	body: string;
+	/** When true, `load_skill` works only if the user invoked `/name`. */
+	userInvokedOnly?: boolean;
+}
+
+/** A rule that is attached to a tool result when the tool touches a matching path. */
+export interface GlobRule {
+	source: string;
+	globs: string[];
+	body: string;
+}
+
+/** Evidence the runtime checks against the workspace. A summary does not complete a goal. */
+export interface GoalCheck {
+	id: string;
+	requirement: string;
+	path: string;
+	contains?: string;
+}
+
+export interface Goal {
+	objective: string;
+	checks: GoalCheck[];
+}
+
+export interface ModelProfile {
+	id: string;
+	vision: boolean;
+	maxInputTokens: number;
+	maxOutputTokens: number;
+}
+
+export interface RunOptions {
+	model: AgentModel;
+	host: TeenvaHost;
+	profile: ModelProfile;
+	mode?: AgentMode;
+	userMessage?: string;
+	initialMessages?: Message[];
+	skills?: Skill[];
+	invokedSkills?: string[];
+	rules?: string[];
+	repoMap?: string;
+	/** Path-scoped rules. The runtime appends a match to the tool result. */
+	globRules?: GlobRule[];
+	/** Shared with subagents so a cached tool result can be read later in the same run. */
+	toolResultCache?: ToolResultCache;
+	ignoreLints?: boolean;
+	maxTurns?: number;
+	subagentModels?: string[];
+	exploreModelId?: string;
+	backoff?: (attempt: number) => Promise<void>;
+	/**
+	 * Asked before a delete, a non-allowlisted command, and `ask_user`.
+	 * The editor renders this in the chat approval UI. The runtime decides when to ask.
+	 */
+	approve?: (action: string) => Promise<boolean>;
+	/** Team policy. The runtime calls this around tools, reads, edits, and subagents. */
+	hook?: HookHandler;
+	/** Tool names whose `tool_call` hook fails closed when the hook throws. */
+	requiredHookTools?: string[];
+	/** Stays armed until every check matches a file in the workspace. */
+	goal?: Goal;
+	/** Chunk index. Semantic search runs only when `trustworthy` is true. */
+	searchIndex?: SearchIndex;
+	/** Fired around each tool call so the editor can show it while the run is in progress. */
+	onTool?: (event: ToolEvent) => void;
+	/** Assistant text from a model turn, before the run has finished. */
+	onAssistantText?: (text: string) => void;
+	/** Internal: subagent runs do not see the parent transcript. */
+	agentProfile?: 'parent' | 'explore' | 'review';
+	isChild?: boolean;
+	/** Re-entering the same root is allowed. A different id is refused. */
+	sessionId?: string;
+	/** Checked between turns and before the next tool. Does not cancel the tool already running. */
+	aborted?: () => boolean;
+	/** User notes delivered at the next tool boundary. */
+	steer?: SteerQueue;
+	subagents?: SubagentRegistry;
+}
+
+export interface ToolEvent {
+	id: string;
+	name: string;
+	input: unknown;
+	phase: 'start' | 'end';
+	success?: boolean;
+	output?: string;
+}
+
+export interface RunResult {
+	stopReason: StopReason;
+	stopDetail?: string;
+	messages: Message[];
+	finalText?: string;
+	checkpointId?: string;
+}
+
+export interface ToolOutcome {
+	output: string;
+	success: boolean;
+	/** A successful finish, plan, or review ends the run. */
+	endRun?: boolean;
+	/** Workspace paths the tool read or changed. Used to attach glob rules. */
+	paths?: string[];
+}

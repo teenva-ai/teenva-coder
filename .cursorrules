@@ -1,0 +1,89 @@
+# Teenva Coder - AI-Powered Coding Tool
+
+This repository contains the source code for **Teenva Coder**, an advanced IDE that combines VS Code's robustness with deep AI integration.
+
+## Project Overview
+
+Teenva Coder is built on top of the open-source VS Code (Code OSS) foundation, with significant enhancements:
+
+- **AI Integration**: Deep MCP (Model Context Protocol) support for flexible AI providers
+- **LSP Foundation**: Comprehensive language server protocol implementation
+- **Agent Collaboration**: Teenva Studio window for human-AI collaborative workflows
+- **Custom Themes**: Beautiful Teenva-branded dark and light color schemes
+
+## Architecture
+
+```
+Teenva-Coder/
+├── src/vs/                    # Core TypeScript source
+│   ├── base/                 # Foundation utilities
+│   ├── platform/             # Platform services, DI
+│   ├── editor/               # Editor implementation
+│   ├── workbench/            # UI layer
+│   │   ├── browser/          # Browser-specific UI
+│   │   ├── contrib/          # Feature contributions
+│   │   └── api/              # Extension host API
+│   ├── code/                 # Electron-specific code
+│   └── sessions/             # Teenva Studio (Agent windows)
+├── extensions/                # Built-in VS Code extensions
+├── resources/                 # Assets, icons, themes
+├── test/                      # Test infrastructure
+└── build/                     # Build scripts & tooling
+```
+
+## Key Rebranding Changes
+
+1. **Product Identity**: All references changed from "Code - OSS" to "Teenva Coder"
+2. **App Data**: Changed from `.vscode-oss` to `.teenvacoder`
+3. **Platform Identifiers**: New AppId, bundle identifiers, registry keys
+4. **Theming**: Custom Teenva dark/light themes added
+
+## Building & Development
+
+### Prerequisites
+- Node.js 24.x
+- pnpm (v12.26.0+)
+- Git LFS
+- Xcode command line tools (macOS) / Build tools (Windows/Linux)
+
+### Common Commands
+
+```bash
+# Install dependencies
+pnpm install
+
+# Compile TypeScript
+pnpm run compile-client
+
+# Run in development mode
+./scripts/code.sh --no-cached
+
+# Run tests
+pnpm run test-node
+
+# Type checking
+pnpm run typecheck-client
+```
+
+## Coding Guidelines
+
+- Use **tabs**, not spaces for indentation
+- Follow [TypeScript style guide](https://github.com/Microsoft/TypeScript/wiki/Coding-guidelines)
+- Write meaningful commit messages
+- All user-facing strings must be externalized with `vs/nls`
+- Prefer `async/await` over `.then()` chains
+- Use `DisposableStore` for resource management
+
+## Security Considerations
+
+- All API credentials stored securely via native credential managers
+- Telemetry is optional and privacy-preserving
+- No hardcoded secrets or tokens in source code
+
+## License
+
+MIT License - See LICENSE.txt for details.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Teenva Coder Build Plan](TEENVACODER_BUILD_PLAN.md) for detailed contribution guidelines.

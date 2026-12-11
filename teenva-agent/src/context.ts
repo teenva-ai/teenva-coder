@@ -1,0 +1,539 @@
+import type { GlobRule, Skill } from './types.ts';
+
+const MAP_CAP = 12_000;
+const README_LINES = 40;
+const AGENTS_EXCERPT_LINES = 40;
+const RULE_CAP = 4_000;
+const RULES_TOTAL_CAP = 16_000;
+const SKILL_BODY_CAP = 24_000;
+const DESCRIPTION_CAP = 240;
+
+const SKIP_DIR = new Set(['node_modules', '.git', 'out', 'dist', 'build', 'coverage']);
+
+const LOCKFILES = new Set([
+	'package-lock.json',
+	'yarn.lock',
+	'pnpm-lock.yaml',
+	'bun.lock',
+	'cargo.lock',
+	'go.sum',
+	'composer.lock',
+	'gemfile.lock',
+	'poetry.lock',
+]);
+
+const LANGUAGE_BY_EXT: Record<string, string> = {
+	'.ts': 'TypeScript',
+	'.tsx': 'TypeScript',
+	'.js': 'JavaScript',
+	'.jsx': 'JavaScript',
+	'.mjs': 'JavaScript',
+	'.cjs': 'JavaScript',
+	'.py': 'Python',
+	'.go': 'Go',
+	'.rs': 'Rust',
+	'.java': 'Java',
+	'.kt': 'Kotlin',
+	'.swift': 'Swift',
+	'.rb': 'Ruby',
+	'.php': 'PHP',
+	'.cs': 'C#',
+	'.cpp': 'C++',
+	'.c': 'C',
+	'.h': 'C/C++',
+	'.json': 'JSON',
+	'.md': 'Markdown',
+	'.yml': 'YAML',
+	'.yaml': 'YAML',
+	'.html': 'HTML',
+	'.css': 'CSS',
+	'.scss': 'CSS',
+	'.sql': 'SQL',
+	'.sh': 'Shell',
+};
+
+export interface WorkspaceListing {
+	directories: string[];
+	/** Workspace-relative file paths. Lockfile bodies must not be included. */
+	files: string[];
+	manifests: Array<{ path: string; content: string }>;
+	readme?: string;
+	/** Root AGENTS.md, capped by the caller. Nested files are passed separately as rules. */
+	agentsExcerpt?: string;
+	lockfiles: string[];
+}
+
+export interface ContextSource {
+	/** Display path. User rules use `~/.teenva/rules.md`. */
+	path: string;
+	content: string;
+	role: 'user-rule' | 'project-rule' | 'agents' | 'skill';
+}
+
+export interface TeenvaContext {
+	repoMap: string;
+	rules: string[];
+	skills: Skill[];
+	globRules: GlobRule[];
+}
+
+export function assembleContext(listing: WorkspaceListing, sources: ContextSource[]): TeenvaContext {
+	const rules: string[] = [];
+	const skills: Skill[] = [];
+	const globRules: GlobRule[] = [];
+	const ordered = [...sources].sort((a, b) => sourceRank(a) - sourceRank(b) || a.path.localeCompare(b.path));
+	for (const source of ordered) {
+		const forced = source.role === 'agents' ? agentsForce(source.path) : undefined;
+		const classified = classifyInstruction(source.path, source.content, source.role === 'skill' ? 'skill' : 'rule', forced);
+		if (classified.kind === 'rule') {
+			rules.push(classified.text);
+		} else if (classified.kind === 'glob') {
+			globRules.push(classified.rule);
+		} else {
+			skills.push(classified.skill);
+		}
+	}
+	return {
+		repoMap: buildRepoMap(listing),
+		rules: capRules(rules),
+		skills,
+		globRules,
+	};
+}
+
+export function buildRepoMap(listing: WorkspaceListing): string {
+	const lines: string[] = ['Workspace layout (one level). This is not a file listing.'];
+	const directories = listing.directories
+		.map(name => name.replace(/\\/g, '/').replace(/\/$/, ''))
+		.filter(name => name && !name.includes('/') && !SKIP_DIR.has(name));
+	if (directories.length === 0) {
+		lines.push('Top level: (no subfolders)');
+	} else {
+		lines.push('Top level:');
+		for (const name of directories.sort()) {
+			lines.push(`- ${name}/ — ${folderRole(name)}`);
+		}
+	}
+
+	const languages = languageCounts(listing.files);
+	if (languages.length > 0) {
+		lines.push('', 'Languages by file count:');
+		for (const [language, count] of languages) {
+			lines.push(`- ${language}: ${count}`);
+		}
+	}
+
+	if (listing.lockfiles.length > 0) {
+		lines.push('', `Lockfiles (names only): ${listing.lockfiles.join(', ')}`);
+	}
+
+	const manifestNotes = listing.manifests
+		.filter(manifest => !isSkippedPath(manifest.path))
+		.slice(0, 20)
+		.map(summarizeManifest)
+		.filter((note): note is string => note !== undefined);
+	if (manifestNotes.length > 0) {
+		lines.push('', 'Manifests:');
+		lines.push(...manifestNotes);
+	}
+
+	const readme = firstLines(listing.readme ?? '', README_LINES);
+	if (readme) {
+		lines.push('', 'README (first screen):', readme);
+	}
+	const agents = firstLines(listing.agentsExcerpt ?? '', AGENTS_EXCERPT_LINES);
+	if (agents) {
+		lines.push('', 'AGENTS.md (excerpt; the rules block has the copy the agent must follow):', agents);
+	}
+
+	const map = lines.join('\n');
+	if (map.length <= MAP_CAP) {
+		return map;
+	}
+	return `${map.slice(0, MAP_CAP)}\n…[repository map truncated]`;
+}
+
+export function globMatches(pattern: string, filePath: string): boolean {
+	const normalizedPattern = pattern.replace(/\\/g, '/').replace(/^\.\//, '').trim();
+	const normalizedPath = filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+	if (!normalizedPattern || !normalizedPath) {
+		return false;
+	}
+	const expressions = normalizedPattern.includes('/')
+		? [globToRegExp(normalizedPattern)]
+		: [globToRegExp(normalizedPattern), globToRegExp(`**/${normalizedPattern}`)];
+	return expressions.some(expression => expression.test(normalizedPath) || expression.test(baseName(normalizedPath)));
+}
+
+export function matchingGlobRules(paths: string[], rules: GlobRule[], workspaceRoot: string): string {
+	const relativePaths = paths.map(filePath => toWorkspaceRelative(workspaceRoot, filePath)).filter(filePath => filePath.length > 0);
+	const blocks: string[] = [];
+	for (const rule of rules) {
+		const hit = relativePaths.some(filePath => rule.globs.some(pattern => globMatches(pattern, filePath)));
+		if (!hit) {
+			continue;
+		}
+		blocks.push(`## ${rule.source}\n\n${rule.body}`);
+	}
+	if (blocks.length === 0) {
+		return '';
+	}
+	return `\n\n# Rules for this path\n\n${blocks.join('\n\n')}`;
+}
+
+function classifyInstruction(
+	source: string,
+	content: string,
+	role: 'rule' | 'skill',
+	force?: { apply: 'always' } | { apply: 'globs'; globs: string[] },
+): { kind: 'rule'; text: string } | { kind: 'glob'; rule: GlobRule } | { kind: 'skill'; skill: Skill } {
+	const { data, body, hasFrontMatter } = splitFrontMatter(content);
+	const text = cap(body.trim() || content.trim(), role === 'skill' ? SKILL_BODY_CAP : RULE_CAP);
+	const description = cap(stringField(data, 'description') || firstLines(text, 2), DESCRIPTION_CAP);
+	const name = stringField(data, 'name') || instructionName(source);
+	const manual = force === undefined && (boolField(data, 'disable-model-invocation') || stringField(data, 'apply') === 'manual');
+	if (role === 'skill' || stringField(data, 'apply') === 'auto' || stringField(data, 'apply') === 'manual' || manual) {
+		if (role === 'rule' && applyOf(data, force, hasFrontMatter) === 'always') {
+			return { kind: 'rule', text: formatRule(source, text) };
+		}
+		if (role === 'rule' && applyOf(data, force, hasFrontMatter) === 'globs') {
+			return { kind: 'glob', rule: { source, globs: globsOf(data, force), body: text } };
+		}
+		return { kind: 'skill', skill: toSkill(name, description, text, manual || stringField(data, 'apply') === 'manual') };
+	}
+	const apply = applyOf(data, force, hasFrontMatter);
+	if (apply === 'globs') {
+		return { kind: 'glob', rule: { source, globs: globsOf(data, force), body: text } };
+	}
+	if (apply === 'auto') {
+		return { kind: 'skill', skill: toSkill(name, description, text, false) };
+	}
+	return { kind: 'rule', text: formatRule(source, text) };
+}
+
+function applyOf(data: Record<string, string | boolean | string[]>, force: { apply: 'always' } | { apply: 'globs'; globs: string[] } | undefined, hasFrontMatter: boolean): 'always' | 'auto' | 'globs' {
+	if (force?.apply === 'always') {
+		return 'always';
+	}
+	if (force?.apply === 'globs') {
+		return 'globs';
+	}
+	const apply = stringField(data, 'apply');
+	if (apply === 'always' || boolField(data, 'alwaysApply')) {
+		return 'always';
+	}
+	if (apply === 'auto') {
+		return 'auto';
+	}
+	if (globsOf(data, force).length > 0) {
+		return 'globs';
+	}
+	if (hasFrontMatter) {
+		return 'auto';
+	}
+	return 'always';
+}
+
+function globsOf(data: Record<string, string | boolean | string[]>, force?: { apply: 'always' } | { apply: 'globs'; globs: string[] }): string[] {
+	if (force?.apply === 'globs') {
+		return force.globs;
+	}
+	const value = data.globs;
+	if (Array.isArray(value)) {
+		return value.map(entry => entry.trim()).filter(entry => entry.length > 0);
+	}
+	if (typeof value === 'string') {
+		return value.split(',').map(entry => entry.trim()).filter(entry => entry.length > 0);
+	}
+	return [];
+}
+
+function agentsForce(filePath: string): { apply: 'always' } | { apply: 'globs'; globs: string[] } {
+	const normalized = filePath.replace(/\\/g, '/');
+	const slash = normalized.lastIndexOf('/');
+	const dir = slash === -1 ? '' : normalized.slice(0, slash);
+	if (!dir || dir === '.') {
+		return { apply: 'always' };
+	}
+	return { apply: 'globs', globs: [`${dir}/**`] };
+}
+
+function sourceRank(source: ContextSource): number {
+	if (source.role === 'user-rule') {
+		return 0;
+	}
+	if (source.role === 'project-rule' && source.path.replace(/\\/g, '/').includes('.cursor/rules')) {
+		return 1;
+	}
+	if (source.role === 'project-rule') {
+		return 2;
+	}
+	if (source.role === 'agents') {
+		return 3;
+	}
+	return 4;
+}
+
+function toSkill(name: string, description: string, body: string, userInvokedOnly: boolean): Skill {
+	const skill: Skill = { name, description: description || name, body };
+	if (userInvokedOnly) {
+		skill.userInvokedOnly = true;
+	}
+	return skill;
+}
+
+function formatRule(source: string, body: string): string {
+	return `Source: ${source}\n\n${body}`;
+}
+
+function capRules(rules: string[]): string[] {
+	const kept: string[] = [];
+	let used = 0;
+	for (const rule of rules) {
+		if (used >= RULES_TOTAL_CAP) {
+			break;
+		}
+		const room = RULES_TOTAL_CAP - used;
+		const text = rule.length <= room ? rule : `${rule.slice(0, room)}\n…[rule truncated]`;
+		kept.push(text);
+		used += text.length;
+	}
+	return kept;
+}
+
+function languageCounts(files: string[]): Array<[string, number]> {
+	const counts = new Map<string, number>();
+	for (const file of files) {
+		if (isSkippedPath(file) || isLockfile(file)) {
+			continue;
+		}
+		const extension = extensionOf(file);
+		const language = LANGUAGE_BY_EXT[extension];
+		if (!language) {
+			continue;
+		}
+		counts.set(language, (counts.get(language) ?? 0) + 1);
+	}
+	return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+function summarizeManifest(manifest: { path: string; content: string }): string | undefined {
+	const filePath = manifest.path.replace(/\\/g, '/');
+	const base = baseName(filePath);
+	if (base === 'package.json') {
+		return summarizePackageJson(filePath, manifest.content);
+	}
+	if (base === 'go.mod') {
+		const moduleLine = manifest.content.split('\n').find(line => line.startsWith('module '));
+		return moduleLine ? `${filePath}: ${moduleLine.trim()}` : `${filePath}: Go module`;
+	}
+	if (base === 'Cargo.toml') {
+		const name = manifest.content.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1];
+		return name ? `${filePath}: Rust package ${name}` : `${filePath}: Rust package`;
+	}
+	if (base === 'pyproject.toml') {
+		const name = manifest.content.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1];
+		return name ? `${filePath}: Python project ${name}` : `${filePath}: Python project`;
+	}
+	return `${filePath}: manifest`;
+}
+
+function jsonRecord(content: string): Record<string, unknown> {
+	return jsonRecordValue(JSON.parse(content));
+}
+
+function jsonRecordValue(value: unknown): Record<string, unknown> {
+	if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+		return Object.fromEntries(Object.entries(value));
+	}
+	return {};
+}
+
+function summarizePackageJson(filePath: string, content: string): string {
+	try {
+		const parsed = jsonRecord(content);
+		const name = typeof parsed.name === 'string' ? parsed.name : filePath;
+		const scripts = jsonRecordValue(parsed.scripts);
+		const lines = Object.entries(scripts).slice(0, 20).map(([key, value]) => `  - ${key}: ${String(value).slice(0, 120)}`);
+		return lines.length > 0 ? `${filePath} (${name}) scripts:\n${lines.join('\n')}` : `${filePath} (${name}): no scripts`;
+	} catch {
+		return `${filePath}: package.json could not be parsed`;
+	}
+}
+
+function folderRole(name: string): string {
+	const lower = name.toLowerCase();
+	const known: Record<string, string> = {
+		src: 'source',
+		source: 'source',
+		lib: 'library',
+		app: 'application',
+		apps: 'applications',
+		packages: 'packages',
+		extensions: 'extensions',
+		test: 'tests',
+		tests: 'tests',
+		docs: 'documentation',
+		doc: 'documentation',
+		scripts: 'scripts',
+		script: 'scripts',
+		'teenva-agent': 'agent runtime',
+	};
+	if (known[lower]) {
+		return known[lower];
+	}
+	if (lower.includes('test')) {
+		return 'tests';
+	}
+	if (lower.includes('doc')) {
+		return 'documentation';
+	}
+	return 'folder';
+}
+
+interface FrontMatter {
+	data: Record<string, string | boolean | Array<string>>;
+	body: string;
+	hasFrontMatter: boolean;
+}
+
+function splitFrontMatter(content: string): FrontMatter {
+	const text = content.replace(/^\uFEFF/, '');
+	if (!text.startsWith('---')) {
+		return { data: {}, body: text, hasFrontMatter: false };
+	}
+	const end = text.indexOf('\n---', 3);
+	if (end === -1) {
+		return { data: {}, body: text, hasFrontMatter: false };
+	}
+	const raw = text.slice(text.indexOf('\n', 0) + 1, end);
+	const body = text.slice(end + '\n---'.length).replace(/^\r?\n/, '');
+	return { data: parseFrontMatter(raw), body, hasFrontMatter: true };
+}
+
+function parseFrontMatter(raw: string): Record<string, string | boolean | string[]> {
+	const data: Record<string, string | boolean | string[]> = {};
+	const lines = raw.split('\n');
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index];
+		const match = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line.trim());
+		if (!match) {
+			continue;
+		}
+		const key = match[1];
+		const inline = match[2].trim();
+		if (inline === '' || inline === '|' || inline === '>') {
+			const items: string[] = [];
+			while (index + 1 < lines.length && /^\s*-\s+/.test(lines[index + 1])) {
+				index++;
+				items.push(unquote(lines[index].replace(/^\s*-\s+/, '').trim()));
+			}
+			if (items.length > 0) {
+				data[key] = items;
+			}
+			continue;
+		}
+		if (inline === 'true' || inline === 'false') {
+			data[key] = inline === 'true';
+			continue;
+		}
+		data[key] = unquote(inline);
+	}
+	return data;
+}
+
+function stringField(data: Record<string, string | boolean | string[]>, key: string): string {
+	const value = data[key];
+	return typeof value === 'string' ? value : '';
+}
+
+function boolField(data: Record<string, string | boolean | string[]>, key: string): boolean {
+	return data[key] === true;
+}
+
+function unquote(value: string): string {
+	if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+		return value.slice(1, -1);
+	}
+	return value;
+}
+
+function instructionName(filePath: string): string {
+	const normalized = filePath.replace(/\\/g, '/').replace(/\/SKILL\.md$/i, '');
+	const base = baseName(normalized).replace(/\.mdc?$/i, '');
+	return base || 'skill';
+}
+
+function globToRegExp(pattern: string): RegExp {
+	let source = '';
+	for (let index = 0; index < pattern.length; index++) {
+		if (pattern.startsWith('**/', index)) {
+			source += '(?:.*/)?';
+			index += 2;
+			continue;
+		}
+		const char = pattern[index];
+		if (char === '*' && pattern[index + 1] === '*') {
+			source += '.*';
+			index++;
+			continue;
+		}
+		if (char === '*') {
+			source += '[^/]*';
+			continue;
+		}
+		if (char === '?') {
+			source += '[^/]';
+			continue;
+		}
+		source += char.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
+	}
+	return new RegExp(`^${source}$`);
+}
+
+function toWorkspaceRelative(root: string, filePath: string): string {
+	const normalizedRoot = root.replace(/\\/g, '/').replace(/\/$/, '');
+	const normalized = filePath.replace(/\\/g, '/');
+	if (normalized === normalizedRoot) {
+		return '';
+	}
+	if (normalized.startsWith(`${normalizedRoot}/`)) {
+		return normalized.slice(normalizedRoot.length + 1);
+	}
+	return normalized.replace(/^\.\//, '');
+}
+
+function firstLines(text: string, count: number): string {
+	const trimmed = text.trim();
+	if (!trimmed) {
+		return '';
+	}
+	return trimmed.split('\n').slice(0, count).join('\n');
+}
+
+function cap(text: string, limit: number): string {
+	if (text.length <= limit) {
+		return text;
+	}
+	return `${text.slice(0, limit)}\n…[truncated]`;
+}
+
+function isSkippedPath(filePath: string): boolean {
+	return filePath.replace(/\\/g, '/').split('/').some(part => SKIP_DIR.has(part));
+}
+
+function isLockfile(filePath: string): boolean {
+	return LOCKFILES.has(baseName(filePath).toLowerCase());
+}
+
+function extensionOf(filePath: string): string {
+	const base = baseName(filePath);
+	const dot = base.lastIndexOf('.');
+	return dot <= 0 ? '' : base.slice(dot).toLowerCase();
+}
+
+function baseName(filePath: string): string {
+	const normalized = filePath.replace(/\\/g, '/');
+	const slash = normalized.lastIndexOf('/');
+	return slash === -1 ? normalized : normalized.slice(slash + 1);
+}

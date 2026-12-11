@@ -1,0 +1,10 @@
+[
+	{ "query": "where do we open the database?", "path": "src/db.ts", "symbol": "openDatabase" },
+	{ "query": "where is the session restored?", "path": "src/session.ts", "symbol": "restoreSession" },
+	{ "query": "where do we redact a secret?", "path": "src/secrets.ts", "symbol": "redactSecrets" },
+	{ "query": "how is the hook result interpreted?", "path": "src/hooks.ts", "symbol": "interpretHookStdout" },
+	{ "query": "where do we persist the checkpoint?", "path": "src/checkpoint.ts", "symbol": "persistCheckpoint" },
+	{ "query": "where do we count a unique match?", "path": "src/edit.ts", "symbol": "uniqueMatchCount" },
+	{ "query": "where do we persist rows?", "path": "src/rows.ts", "symbol": "saveRows" },
+	{ "query": "where is the icon rendered?", "path": "src/ui.ts", "symbol": "renderIcon" }
+]

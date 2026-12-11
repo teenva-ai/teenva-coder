@@ -1,0 +1,483 @@
+[
+  {
+    "name": "read_files",
+    "description": "Read up to 10 text files. Each result is capped at 400 lines. Pass start_line and end_line (1-based, inclusive) to page a long file. Use this instead of cat, head, or tail. Image files are refused when the model has vision disabled, and the bytes are not returned.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "start_line": {
+                "type": "integer"
+              },
+              "end_line": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "search",
+    "description": "Search workspace files. kind \"lexical\" is a literal search and is the default. kind \"semantic\" is used for a question only when the chunk index is trustworthy. If it is not, the tool searches lexically and says so. Results are capped. Prefer a specific query and glob over dumping a directory. Use this instead of grep or rg in the shell.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "glob": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "lexical",
+            "semantic"
+          ]
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_cached_output",
+    "description": "Read the rest of a tool result that was cached. Use the id from the line that says \"cached as\". Pass offset to continue. Do not re-run the original tool just to see the truncated part.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "edit",
+    "description": "Replace exact text in a file, or create a file by setting old to an empty string when the file does not exist. old must match exactly once. If it matches zero or many times the file is left unchanged and the result reports the match count. Do not widen old to force a match. Read the file first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "replacements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "old": {
+                "type": "string"
+              },
+              "new": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "path",
+        "replacements"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "delete_file",
+    "description": "Delete one file inside the workspace. Always requires approval. Prefer edit when the user asked to change a file rather than remove it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "run_terminal",
+    "description": "Run one program such as a test or typecheck. Do not use it to read files (use read_files), to search (use search), to write files (use edit), or for GitHub status, diff stat, pull requests, or checks (use the forge tools). Not available in plan mode. Plan mode is read-only: do not try to inspect the repo through the shell.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "git_status",
+    "description": "GitHub forge. Show the current branch and a short git status. Read-only. Output is capped. Use this instead of git status in the shell.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "diff_stat",
+    "description": "GitHub forge. Show git diff --stat for the working tree and the index. Pass path to limit the stat to one workspace file. Read-only. Output is capped. Use this instead of git diff in the shell.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_pull_request",
+    "description": "GitHub forge. Open a pull request with gh for the current branch. Requires approval. Does not push. The branch must already be on the remote. title and body are arguments, not shell text. Output is capped.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "failing_checks",
+    "description": "GitHub forge. List failing checks on the current pull request. Passing checks are omitted. Read-only. Output is capped. Use this instead of gh pr checks in the shell.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ask_user",
+    "description": "Ask the user a structured question when you are blocked on a choice only they can make. Provide at least two options. Do not invent their answer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "prompt",
+              "options"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "questions"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "todo_write",
+    "description": "Replace the session checklist. One item is in_progress at a time.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "todos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "done"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "content",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "todos"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "load_skill",
+    "description": "Load a skill by name. Skills marked user-invoked return an error unless the user typed /name. Do not guess the body of a skill you have not loaded.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "finish",
+    "description": "End the run when the task is done. files must be paths you wrote in this run or that already existed. Finish is refused while workspace diagnostics are dirty, and in debug mode while any file still contains TEENVA_DEBUG.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "present_plan",
+    "description": "Plan mode only. Present the plan and stop. Do not edit in the same turn. Wait for the user to approve.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "task",
+    "description": "Delegate to a subagent that does not see this conversation. explore reads and searches only, for at most 8 turns. review returns a findings table. Pass a self-contained prompt. modelId must be on the allowlist. background true returns an id immediately so the run can be interrupted.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "string",
+          "enum": [
+            "explore",
+            "review"
+          ]
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "background": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "profile",
+        "prompt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "resume_task",
+    "description": "Continue a finished subagent by id. The child still does not see this conversation. Pass the id from the task result and a new prompt.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "prompt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "interrupt_task",
+    "description": "Stop a subagent before its next tool. The tool already running is left to finish. Pass the id from the task result.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "best_of_n",
+    "description": "Run 2 or 3 attempts of one prompt, each in its own worktree. The attempts do not edit this workspace. Use this when you want to compare approaches. Refuses when the host cannot create a worktree.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "n": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "remember",
+    "description": "Append one durable fact to .teenva/memories.md. A fact is something still true next week, such as a port or a build flag. Do not store a todo list or the current task. The write is shown in the transcript so the user can delete it. The file caps at 200 lines.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "fact": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fact"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "submit_review",
+    "description": "Review subagent only. Submit findings as severity, location (file:line), and finding. This ends the review.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "finding": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "severity",
+              "location",
+              "finding"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "findings"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

@@ -1,0 +1,72 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-dialog-box.teenva-model-dialog {
+	width: 560px;
+}
+
+.teenva-model-form {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-height: min(60vh, 480px);
+	overflow: auto;
+	padding-right: 4px;
+}
+
+.teenva-model-form .teenva-model-hint,
+.teenva-model-form .teenva-model-message {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--vscode-descriptionForeground);
+}
+
+.teenva-model-form label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 12px;
+	color: var(--vscode-foreground);
+}
+
+.teenva-model-form input[type="text"],
+.teenva-model-form input[type="password"],
+.teenva-model-form select {
+	background: var(--vscode-input-background);
+	color: var(--vscode-input-foreground);
+	border: 1px solid var(--vscode-input-border, transparent);
+	border-radius: 2px;
+	padding: 4px 6px;
+	font-family: var(--vscode-font-family);
+	font-size: 13px;
+}
+
+.teenva-model-form input:focus,
+.teenva-model-form select:focus {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: -1px;
+}
+
+.teenva-model-form input:disabled,
+.teenva-model-form select:disabled {
+	opacity: 0.7;
+}
+
+.teenva-model-form .teenva-model-row,
+.teenva-model-form .teenva-model-checks {
+	display: flex;
+	gap: 12px;
+}
+
+.teenva-model-form .teenva-model-row label {
+	flex: 1;
+}
+
+.teenva-model-form .teenva-model-check {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+}

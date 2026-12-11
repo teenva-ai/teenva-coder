@@ -1,0 +1,11 @@
+{
+  "name": "@teenva/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Teenva agent runtime. The editor hosts it. The loop does not import VS Code.",
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "teenva": "node --experimental-strip-types src/cli.ts"
+  }
+}

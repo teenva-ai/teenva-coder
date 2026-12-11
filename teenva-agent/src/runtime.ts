@@ -1,0 +1,432 @@
+import { matchingGlobRules } from './context.ts';
+import { compactMessages, estimateTokens } from './compaction.ts';
+import { goalPrompt } from './goals.ts';
+import { consultHook } from './hooks.ts';
+import { allocateSessionId, claimSession, releaseSession } from './isolation.ts';
+import { inspectRepeatedCall, createLoopDetectionState } from './loop-detection.ts';
+import { readMemories } from './memories.ts';
+import { terminalNeedsApproval } from './plan-guard.ts';
+import { SubagentRegistry, type PendingChild } from './subagents.ts';
+import { ToolResultCache } from './tool-cache.ts';
+import { buildSystemPrompt, EMPTY_AGENT_NUDGE, OUTPUT_LIMIT_NUDGE } from './prompt.ts';
+import { definitionsNamed } from './tool-definitions.ts';
+import { executeTool, skillCatalog, type ToolContext } from './tools.ts';
+import { ModelError, type AgentMode, type Message, type ModelRequest, type RunOptions, type RunResult, type StopReason, type TeenvaHost, type ToolCall, type ToolDefinition, type ToolOutcome } from './types.ts';
+
+const MAX_OUTPUT_NUDGES = 3;
+const MAX_MISTAKES = 6;
+const MAX_PROVIDER_RETRIES = 3;
+const DEFAULT_MAX_TURNS = 40;
+const EXPLORE_MAX_TURNS = 8;
+
+const PARENT_TOOLS: Record<AgentMode, string[]> = {
+	ask: ['read_files', 'search', 'read_cached_output', 'ask_user', 'load_skill', 'git_status', 'diff_stat', 'failing_checks'],
+	plan: ['read_files', 'search', 'read_cached_output', 'ask_user', 'load_skill', 'todo_write', 'present_plan', 'git_status', 'diff_stat', 'failing_checks'],
+	agent: ['read_files', 'search', 'read_cached_output', 'edit', 'delete_file', 'run_terminal', 'git_status', 'diff_stat', 'create_pull_request', 'failing_checks', 'ask_user', 'todo_write', 'load_skill', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'remember'],
+	debug: ['read_files', 'search', 'read_cached_output', 'edit', 'delete_file', 'run_terminal', 'git_status', 'diff_stat', 'create_pull_request', 'failing_checks', 'ask_user', 'todo_write', 'load_skill', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'remember'],
+};
+
+export async function runAgent(options: RunOptions): Promise<RunResult> {
+	const sessionId = options.sessionId ?? allocateSessionId();
+	const denied = claimSession(options.host.workspaceRoot, sessionId);
+	if (denied) {
+		return { stopReason: 'error', messages: [...(options.initialMessages ?? [])], stopDetail: denied };
+	}
+	try {
+		return await runAgentHeld(options, sessionId);
+	} finally {
+		releaseSession(options.host.workspaceRoot, sessionId);
+	}
+}
+
+async function runAgentHeld(options: RunOptions, sessionId: string): Promise<RunResult> {
+	const mode = options.mode ?? 'agent';
+	const profile = options.agentProfile ?? 'parent';
+	const messages: Message[] = [...(options.initialMessages ?? [])];
+	if (options.userMessage !== undefined) {
+		const literal = literalShellCommand(options.userMessage);
+		if (literal && profile === 'parent') {
+			messages.push({ role: 'user', content: options.userMessage });
+			if (terminalNeedsApproval(literal)) {
+				const allowed = options.approve ? await options.approve(`run ${literal}`) : false;
+				if (!allowed) {
+					messages.push({ role: 'tool', name: 'run_terminal', content: 'run_terminal was not approved' });
+					return { stopReason: 'finish', messages, finalText: 'run_terminal was not approved' };
+				}
+			}
+			const shellHook = await consultHook(
+				options.hook,
+				{ event: 'tool_call', tool: 'run_terminal', command: literal },
+				(options.requiredHookTools ?? []).includes('run_terminal'),
+			);
+			if (!shellHook.proceed) {
+				const note = shellHook.note || 'run_terminal was blocked by a hook';
+				messages.push({ role: 'tool', name: 'run_terminal', content: note });
+				return { stopReason: 'finish', messages, finalText: note };
+			}
+			const result = await options.host.runCommand(literal, options.host.workspaceRoot);
+			messages.push({ role: 'tool', name: 'run_terminal', content: `$ ${literal}\nexit ${result.exitCode}\n${result.output}` });
+			return {
+				stopReason: 'finish',
+				messages,
+				finalText: result.output,
+			};
+		}
+		messages.push({ role: 'user', content: options.userMessage });
+	}
+
+	const cache = options.toolResultCache ?? new ToolResultCache();
+	const filesAtStart = new Set((await options.host.listFiles()).map(file => file.path));
+	const filesWritten = new Set<string>();
+	const todos: ToolContext['todos'] = [];
+	let checkpointId: string | undefined;
+	let checkpointed = false;
+	const loop = createLoopDetectionState();
+	let mistakes = 0;
+	let outputNudges = 0;
+	let emptyNudges = 0;
+	const maxTurns = options.maxTurns ?? (profile === 'explore' ? EXPLORE_MAX_TURNS : DEFAULT_MAX_TURNS);
+	const tools = toolsFor(mode, profile);
+	const subagentModels = options.subagentModels ?? [options.profile.id];
+	const subagents = options.subagents ?? new SubagentRegistry();
+	const pendingChildren: PendingChild[] = [];
+
+	const ensureCheckpoint = async () => {
+		if (checkpointed) {
+			return;
+		}
+		checkpointId = await options.host.checkpoint();
+		checkpointed = true;
+	};
+
+	const runChild = async (input: { profile: 'explore' | 'review'; prompt: string; modelId?: string; resume?: Message[]; recordId: string }) => {
+		const record = subagents.get(input.recordId);
+		const start = await consultHook(options.hook, { event: 'subagentStart', tool: input.profile }, false);
+		if (!start.proceed) {
+			return start.note || 'subagent blocked by a hook';
+		}
+		const childPrompt = start.note ? `${start.note}\n\n${input.prompt}` : input.prompt;
+		const prior = input.resume ?? [];
+		try {
+		if (record) {
+			record.running = true;
+		}
+		const child = await runAgent({
+			...options,
+			sessionId,
+			steer: undefined,
+			toolResultCache: cache,
+			subagents,
+			mode: 'ask',
+			userMessage: undefined,
+			initialMessages: [...prior, { role: 'user', content: childPrompt }],
+			agentProfile: input.profile,
+			isChild: true,
+			aborted: () => record?.aborted === true,
+			maxTurns: input.profile === 'explore' ? EXPLORE_MAX_TURNS : 12,
+			profile: {
+				...options.profile,
+				id: input.modelId ?? (input.profile === 'explore' && options.exploreModelId ? options.exploreModelId : options.profile.id),
+			},
+		});
+		if (record) {
+			record.messages = child.messages;
+			record.done = Promise.resolve(child);
+		}
+		return child.finalText ?? child.stopDetail ?? child.stopReason;
+		} finally {
+			if (record) {
+				record.running = false;
+			}
+			await consultHook(options.hook, { event: 'subagentStop', tool: input.profile }, false);
+		}
+	};
+
+	const runAttempt = async (host: TeenvaHost, prompt: string) => {
+		const child = await runAgent({
+			...options,
+			host,
+			sessionId: allocateSessionId(),
+			steer: undefined,
+			userMessage: prompt,
+			initialMessages: undefined,
+			isChild: true,
+			agentProfile: 'parent',
+			mode: 'agent',
+			maxTurns: 6,
+		});
+		return `${host.workspaceRoot}\n${child.finalText ?? child.stopDetail ?? child.stopReason}`;
+	};
+
+	const ctx: ToolContext = {
+		host: options.host,
+		mode,
+		vision: options.profile.vision,
+		skills: options.skills ?? [],
+		invokedSkills: new Set(options.invokedSkills ?? []),
+		filesWritten,
+		filesAtStart,
+		ignoreLints: options.ignoreLints ?? false,
+		todos,
+		subagentModels,
+		subagents,
+		pendingChildren,
+		runChild,
+		runAttempt,
+		ensureCheckpoint,
+		approve: options.approve,
+		cache,
+		hook: options.hook,
+		goal: options.goal,
+		searchIndex: options.searchIndex,
+	};
+
+	let started = false;
+	try {
+		if (!options.isChild) {
+			const start = await consultHook(options.hook, { event: 'agent_start' }, false);
+			if (!start.proceed) {
+				return stopped('error', messages, checkpointId, start.note || 'agent_start blocked the run');
+			}
+			started = true;
+			if (options.userMessage !== undefined) {
+				const submitted = await consultHook(options.hook, { event: 'prompt_submit' }, false);
+				if (!submitted.proceed) {
+					return stopped('error', messages, checkpointId, submitted.note || 'prompt_submit blocked the run');
+				}
+				if (submitted.note) {
+					const last = messages[messages.length - 1];
+					if (last && last.role === 'user') {
+						last.content = `${last.content}\n\n${submitted.note}`;
+					}
+				}
+			}
+		}
+
+	for (let turn = 0; turn < maxTurns; turn++) {
+		if (options.aborted?.()) {
+			return stopped('aborted', messages, checkpointId, 'Interrupted.');
+		}
+		const memories = await readMemories(options.host);
+		const system = buildSystemPrompt({
+			maxOutputTokens: options.profile.maxOutputTokens,
+			rules: options.rules ?? [],
+			repoMap: options.repoMap,
+			skillCatalog: skillCatalog(options.skills ?? []),
+			goal: options.goal ? goalPrompt(options.goal) : undefined,
+			memories,
+		});
+		if (estimateTokens(messages, system) > options.profile.maxInputTokens * 0.7) {
+			await consultHook(options.hook, { event: 'pre_compact' }, false);
+			const compacted = compactMessages(messages);
+			messages.splice(0, messages.length, ...compacted);
+		}
+
+		let response;
+		let retries = 0;
+		let overflowRetried = false;
+		for (;;) {
+			const request: ModelRequest = {
+				system,
+				messages: [...messages],
+				tools,
+				modelId: options.profile.id,
+				profile,
+			};
+			try {
+				response = await options.model.complete(request);
+				break;
+			} catch (error) {
+				if (!(error instanceof ModelError)) {
+					return stopped('error', messages, checkpointId, error instanceof Error ? error.message : String(error));
+				}
+				if (error.kind === 'auth') {
+					return stopped('auth', messages, checkpointId, error.message);
+				}
+				if (error.kind === 'filtered') {
+					return stopped('filtered', messages, checkpointId, error.message);
+				}
+				if (error.kind === 'overflow') {
+					if (overflowRetried) {
+						return stopped('error', messages, checkpointId, error.message);
+					}
+					overflowRetried = true;
+					await consultHook(options.hook, { event: 'pre_compact' }, false);
+					const compacted = compactMessages(messages);
+					messages.splice(0, messages.length, ...compacted);
+					continue;
+				}
+				if (error.kind === 'retryable' && retries < MAX_PROVIDER_RETRIES) {
+					retries++;
+					await (options.backoff ?? defaultBackoff)(retries);
+					continue;
+				}
+				return stopped('error', messages, checkpointId, error.message);
+			}
+		}
+
+		if (options.aborted?.()) {
+			return stopped('aborted', messages, checkpointId, 'Interrupted.');
+		}
+
+		const toolCalls = response.toolCalls ?? [];
+		if (response.hitOutputLimit && toolCalls.length === 0) {
+			outputNudges++;
+			if (outputNudges > MAX_OUTPUT_NUDGES) {
+				return stopped('output_limit', messages, checkpointId, 'The model hit its output limit 3 times in a row.');
+			}
+			noteAssistant(response.text);
+			messages.push({ role: 'assistant', content: response.text ?? '' });
+			messages.push({ role: 'user', content: OUTPUT_LIMIT_NUDGE });
+			continue;
+		}
+		outputNudges = 0;
+
+		if (toolCalls.length === 0) {
+			const text = response.text ?? '';
+			noteAssistant(text);
+			messages.push({ role: 'assistant', content: text });
+			const steered = options.steer?.drain();
+			if (steered) {
+				messages.push({ role: 'user', content: steered });
+				continue;
+			}
+			if ((mode === 'agent' || mode === 'debug') && profile === 'parent' && emptyNudges < 1) {
+				emptyNudges++;
+				messages.push({ role: 'user', content: EMPTY_AGENT_NUDGE });
+				continue;
+			}
+			return { stopReason: 'model_stop', messages, finalText: text, checkpointId };
+		}
+
+		noteAssistant(response.text);
+		messages.push({
+			role: 'assistant',
+			content: response.text ?? '',
+			toolCalls,
+		});
+
+		for (const call of toolCalls) {
+			const verdict = inspectRepeatedCall(loop, call.name, call.input);
+			if (verdict === 'hard') {
+				return stopped('loop_detected', messages, checkpointId, `Stopped after 5 identical ${call.name} calls.`);
+			}
+			const subject = hookSubject(call);
+			const required = (options.requiredHookTools ?? []).includes(call.name);
+			const decision = await consultHook(options.hook, {
+				event: 'tool_call',
+				tool: call.name,
+				input: call.input,
+				command: subject.command,
+				path: subject.path,
+			}, required);
+			options.onTool?.({ id: call.id, name: call.name, input: call.input, phase: 'start' });
+			let outcome: ToolOutcome;
+			if (!decision.proceed) {
+				outcome = { success: false, output: decision.note || `${call.name} was blocked by a hook` };
+			} else {
+				outcome = await executeTool(call.name, call.input, ctx);
+				if (decision.note) {
+					outcome = { ...outcome, output: `${decision.note}\n${outcome.output}` };
+				}
+				const after = await consultHook(options.hook, {
+					event: 'tool_result',
+					tool: call.name,
+					input: call.input,
+					command: subject.command,
+					path: subject.path,
+				}, false);
+				if (after.note) {
+					outcome = { ...outcome, output: `${outcome.output}\n${after.note}` };
+				}
+			}
+			let output = cache.preview(call.id, outcome.output);
+			output += matchingGlobRules(outcome.paths ?? [], options.globRules ?? [], options.host.workspaceRoot);
+			if (verdict === 'soft') {
+				output += `\nWarning: ${call.name} was just called with the same arguments 3 times. Try a different approach.`;
+			}
+			options.onTool?.({ id: call.id, name: call.name, input: call.input, phase: 'end', success: outcome.success, output });
+			messages.push({ role: 'tool', name: call.name, toolCallId: call.id, content: output });
+			if (outcome.success) {
+				mistakes = 0;
+			} else {
+				mistakes++;
+				if (mistakes >= MAX_MISTAKES) {
+					return stopped('mistake_limit', messages, checkpointId, `${MAX_MISTAKES} tool calls failed in a row.`);
+				}
+			}
+			if (outcome.endRun && outcome.success && (call.name === 'finish' || call.name === 'present_plan' || call.name === 'submit_review')) {
+				const reason: StopReason = call.name === 'present_plan' ? 'plan' : 'finish';
+				return { stopReason: reason, messages, finalText: outcome.output, checkpointId };
+			}
+		}
+		for (const child of pendingChildren.splice(0)) {
+			const promise = runChild({
+				profile: child.record.profile,
+				prompt: child.prompt,
+				modelId: child.modelId,
+				resume: child.resume,
+				recordId: child.record.id,
+			});
+			child.record.done = promise.then(text => ({
+				stopReason: child.record.aborted ? 'aborted' : 'model_stop',
+				messages: child.record.messages,
+				finalText: text,
+			}));
+		}
+		const steered = options.steer?.drain();
+		if (steered) {
+			messages.push({ role: 'user', content: steered });
+		}
+	}
+
+	return stopped('max_turns', messages, checkpointId, `Stopped after ${maxTurns} turns.`);
+	} finally {
+		if (started) {
+			await consultHook(options.hook, { event: 'agent_end' }, false);
+		}
+	}
+
+	function noteAssistant(text: string | undefined) {
+		if (text) {
+			options.onAssistantText?.(text);
+		}
+	}
+}
+
+function toolsFor(mode: AgentMode, profile: RunOptions['agentProfile']): ToolDefinition[] {
+	if (profile === 'explore') {
+		return definitionsNamed(['read_files', 'search', 'read_cached_output', 'git_status', 'diff_stat', 'failing_checks']);
+	}
+	if (profile === 'review') {
+		return definitionsNamed(['read_files', 'search', 'read_cached_output', 'submit_review']);
+	}
+	return definitionsNamed(PARENT_TOOLS[mode]);
+}
+
+function hookSubject(call: ToolCall): { command?: string; path?: string } {
+	if (!call.input || typeof call.input !== 'object') {
+		return {};
+	}
+	const record = Object.fromEntries(Object.entries(call.input));
+	const command = typeof record.command === 'string' ? record.command : undefined;
+	const filePath = typeof record.path === 'string' ? record.path : undefined;
+	return { command, path: filePath };
+}
+
+function literalShellCommand(message: string): string | undefined {
+	if (!message.startsWith('/shell')) {
+		return undefined;
+	}
+	const command = message.slice('/shell'.length).trim();
+	return command.length > 0 ? command : undefined;
+}
+
+function stopped(stopReason: StopReason, messages: Message[], checkpointId: string | undefined, stopDetail: string): RunResult {
+	return { stopReason, stopDetail, messages, checkpointId };
+}
+
+async function defaultBackoff(attempt: number): Promise<void> {
+	const ms = Math.min(1000 * 2 ** (attempt - 1), 15_000);
+	await new Promise(resolve => setTimeout(resolve, ms));
+}
