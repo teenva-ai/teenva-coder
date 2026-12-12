@@ -45,7 +45,7 @@ describe('phase 6 distribution', () => {
 				async complete(request) {
 					const tool = request.messages.find(message => message.toolCallId);
 					if (tool) {
-						assert.match(tool.content, /not available in plan mode/);
+						assert.match(tool.content, /Unknown tool run_terminal/);
 						return { text: 'blocked' };
 					}
 					return { toolCalls: [{ id: 't', name: 'run_terminal', input: { command: 'rm -rf /' } }] };

@@ -13,6 +13,8 @@ import { ChatEndpoint, normalizeKimiToolCallIds } from '../../../platform/endpoi
 import { ILogService } from '../../../platform/log/common/logService';
 import { isOpenAiFunctionTool } from '../../../platform/networking/common/fetch';
 import { createCapiRequestBody, IChatEndpoint, ICreateEndpointBodyOptions, IEndpointBody, IMakeChatRequestOptions } from '../../../platform/networking/common/networking';
+import { codingAgentMetadata } from '../../../../../../teenva-agent/src/chat-selection.ts';
+import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { RawMessageConversionCallback } from '../../../platform/networking/common/openai';
 import { IChatWebSocketManager } from '../../../platform/networking/node/chatWebSocketManager';
 import { IExperimentationService } from '../../../platform/telemetry/common/nullExperimentationService';
@@ -326,8 +328,18 @@ export class OpenAIEndpoint extends ChatEndpoint {
 				body.messages = normalizeKimiToolCallIds(body.messages);
 			}
 			this._applyReasoningEffort(body, options);
-			return this._applyConfiguredModelOptions(body, options);
+			return this._applyConfiguredModelOptions(this._stampCodingAgent(body, options), options);
 		}
+	}
+
+	/** Chat-completions bodies for the coding agent. The marker does not name a model. */
+	private _stampCodingAgent(body: IEndpointBody, options: ICreateEndpointBodyOptions): IEndpointBody {
+		if (!useCopilotAgentLoop()) {
+			return body;
+		}
+		const summarizing = options.debugName === 'summarize' || options.interactionTypeOverride === 'conversation-compaction';
+		body.metadata = codingAgentMetadata(summarizing);
+		return body;
 	}
 
 	private _applyConfiguredModelOptions(body: IEndpointBody, options: ICreateEndpointBodyOptions): IEndpointBody {

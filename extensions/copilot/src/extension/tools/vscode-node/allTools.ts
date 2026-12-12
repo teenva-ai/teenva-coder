@@ -7,4 +7,5 @@
 
 import './fetchWebPageTool';
 import './switchAgentTool';
+import '../../teenvaAgent/extraTools/register';
 

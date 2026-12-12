@@ -21,12 +21,12 @@ const MAX_PROVIDER_RETRIES = 3;
 const DEFAULT_MAX_TURNS = 40;
 const EXPLORE_MAX_TURNS = 8;
 
-const READ_SIDE = ['read_files', 'search', 'read_cached_output', 'ask_user', 'load_skill', 'git_status', 'diff_stat', 'failing_checks', 'fetch_url', 'web_search', 'ocr_image', 'transcribe_audio', 'browser'];
+const READ_SIDE = ['search', 'read_cached_output', 'ask_user', 'load_skill', 'git_status', 'diff_stat', 'failing_checks', 'fetch_url', 'web_search', 'ocr_image', 'transcribe_audio'];
 const PARENT_TOOLS: Record<AgentMode, string[]> = {
 	ask: READ_SIDE,
 	plan: [...READ_SIDE, 'todo_write', 'present_plan'],
-	agent: [...READ_SIDE, 'edit', 'apply_patch', 'delete_file', 'run_terminal', 'read_terminal', 'kill_terminal', 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
-	debug: [...READ_SIDE, 'edit', 'apply_patch', 'delete_file', 'run_terminal', 'read_terminal', 'kill_terminal', 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
+	agent: [...READ_SIDE, 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
+	debug: [...READ_SIDE, 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
 };
 
 export async function runAgent(options: RunOptions): Promise<RunResult> {
@@ -505,10 +505,10 @@ async function toolsForTurn(
 
 function toolsFor(mode: AgentMode, profile: RunOptions['agentProfile']): ToolDefinition[] {
 	if (profile === 'explore') {
-		return definitionsNamed(['read_files', 'search', 'read_cached_output', 'git_status', 'diff_stat', 'failing_checks']);
+		return definitionsNamed(['search', 'read_cached_output', 'git_status', 'diff_stat', 'failing_checks']);
 	}
 	if (profile === 'review') {
-		return definitionsNamed(['read_files', 'search', 'read_cached_output', 'submit_review']);
+		return definitionsNamed(['search', 'read_cached_output', 'submit_review']);
 	}
 	return definitionsNamed(PARENT_TOOLS[mode]);
 }

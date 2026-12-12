@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { agentModeFromChatMode, isTeenvaModelSelection } from '../src/chat-selection.ts';
+import { agentModeFromChatMode, codingAgentMetadata, isTeenvaModelSelection, teenvaLoopOwnsTurn } from '../src/chat-selection.ts';
 import { MemoryHost } from '../src/memory-host.ts';
 import { planModeBlockReason } from '../src/plan-guard.ts';
 import { OUTPUT_LIMIT_NUDGE, SYSTEM_PROMPT } from '../src/prompt.ts';
@@ -59,31 +59,30 @@ describe('plan mode command guard', () => {
 		assert.deepEqual(workspace.commands, []);
 		assert.equal(workspace.files.get('/repo/a.ts'), 'keep');
 		assert.equal(result.stopReason, 'plan');
-		assert.match(result.messages.map(message => message.content).join('\n'), /not available in plan mode/);
+		assert.match(result.messages.map(message => message.content).join('\n'), /Unknown tool run_terminal/);
 	});
 });
 
 describe('agent loop', () => {
-	it('stops on the 5th identical read_files call without a 5th read', async () => {
+	it('stops on the 5th identical search call without a 5th search', async () => {
 		const workspace = host();
-		workspace.files.set('/repo/a.ts', 'alpha');
-		let reads = 0;
-		const original = workspace.readFile.bind(workspace);
-		workspace.readFile = async filePath => {
-			reads++;
-			return original(filePath);
+		let searches = 0;
+		const original = workspace.search.bind(workspace);
+		workspace.search = async input => {
+			searches++;
+			return original(input);
 		};
 		const result = await run({
 			host: workspace,
-			userMessage: 'read it',
+			userMessage: 'find it',
 			model: {
 				async complete(): Promise<ModelResponse> {
-					return { toolCalls: [{ id: 'r', name: 'read_files', input: { files: [{ path: 'a.ts' }] } }] };
+					return { toolCalls: [{ id: 'r', name: 'search', input: { query: 'session' } }] };
 				},
 			},
 		});
 		assert.equal(result.stopReason, 'loop_detected');
-		assert.equal(reads, 4);
+		assert.equal(searches, 4);
 	});
 
 	it('stops after 3 output-limit nudges', async () => {
@@ -262,7 +261,7 @@ describe('agent loop', () => {
 			]),
 		});
 		assert.equal(workspace.files.get('/repo/a.ts'), 'one\ntwo\none\n');
-		assert.match(result.messages.map(message => message.content).join('\n'), /matched 2 time/);
+		assert.match(result.messages.map(message => message.content).join('\n'), /Unknown tool edit/);
 		assert.notEqual(result.stopReason, 'finish');
 	});
 
@@ -304,14 +303,15 @@ describe('agent loop', () => {
 			host: workspace,
 			userMessage: 'change the file',
 			model: script([
-				{ toolCalls: [{ id: 'e', name: 'edit', input: { path: 'a.ts', replacements: [{ old: 'before', new: 'after' }] } }] },
-				{ toolCalls: [{ id: 'f', name: 'finish', input: { summary: 'updated', files: ['a.ts'] } }] },
+				{ toolCalls: [{ id: 'e', name: 'remember', input: { fact: 'the port is 8080' } }] },
+				{ text: 'remembered' },
 			]),
 		});
-		assert.equal(result.stopReason, 'finish');
-		assert.equal(workspace.files.get('/repo/a.ts'), 'after');
+		assert.equal(result.stopReason, 'model_stop');
+		assert.match(workspace.files.get('/repo/.teenva/memories.md') ?? '', /8080/);
 		assert.ok(result.checkpointId);
 		await workspace.restore(result.checkpointId);
+		assert.equal(workspace.files.get('/repo/.teenva/memories.md'), undefined);
 		assert.equal(workspace.files.get('/repo/a.ts'), 'before');
 		assert.match(result.messages.map(message => message.content).join('\n'), /change the file/);
 	});
@@ -365,7 +365,7 @@ describe('cursor-shaped phase 1 behavior', () => {
 		});
 		assert.equal(reads, 0);
 		const transcript = result.messages.map(message => message.content).join('\n');
-		assert.match(transcript, /cannot see images/);
+		assert.match(transcript, /Unknown tool read_files/);
 		assert.doesNotMatch(transcript, /SECRET_BYTES/);
 	});
 
@@ -424,7 +424,7 @@ describe('cursor-shaped phase 1 behavior', () => {
 						return { text: 'found it' };
 					}
 					assert.equal(request.modelId, 'teenva-ai-small');
-					assert.deepEqual(request.tools.map(tool => tool.name), ['read_files', 'search', 'read_cached_output', 'git_status', 'diff_stat', 'failing_checks']);
+					assert.deepEqual(request.tools.map(tool => tool.name), ['search', 'read_cached_output', 'git_status', 'diff_stat', 'failing_checks']);
 					assert.doesNotMatch(JSON.stringify(request.messages), /PARENT_SECRET/);
 					return { text: 'session.ts' };
 				},
@@ -492,20 +492,9 @@ describe('cursor-shaped phase 1 behavior', () => {
 			]),
 		});
 		assert.equal(workspace.files.get('/repo/old.ts'), 'gone');
-		assert.match(denied.messages.map(message => message.content).join('\n'), /not approved/);
+		assert.match(denied.messages.map(message => message.content).join('\n'), /Unknown tool delete_file/);
 		assert.deepEqual(events, ['start:delete_file', 'end:delete_file']);
-
-		const allowed = await run({
-			host: workspace,
-			userMessage: 'delete it',
-			approve: async () => true,
-			model: script([
-				{ toolCalls: [{ id: 'd', name: 'delete_file', input: { path: 'old.ts' } }] },
-				{ text: 'removed' },
-			]),
-		});
-		assert.equal(allowed.messages.some(message => message.content.includes('Deleted')), true);
-		assert.equal(workspace.files.has('/repo/old.ts'), false);
+		assert.equal(workspace.files.has('/repo/old.ts'), true);
 	});
 
 	it('attaches a glob rule only when the tool touches a matching path', async () => {
@@ -519,8 +508,8 @@ describe('cursor-shaped phase 1 behavior', () => {
 			model: script([
 				{
 					toolCalls: [
-						{ id: 'db', name: 'edit', input: { path: 'src/db/a.ts', replacements: [{ old: 'alpha', new: 'beta' }] } },
-						{ id: 'other', name: 'edit', input: { path: 'src/other.ts', replacements: [{ old: 'keep', new: 'kept' }] } },
+						{ id: 'db', name: 'search', input: { query: 'alpha', path: 'src/db/a.ts' } },
+						{ id: 'other', name: 'search', input: { query: 'keep', path: 'src/other.ts' } },
 					],
 				},
 				{ text: 'done' },
@@ -543,7 +532,7 @@ describe('cursor-shaped phase 1 behavior', () => {
 				async complete(request): Promise<ModelResponse> {
 					step++;
 					if (step === 1) {
-						return { toolCalls: [{ id: 'read1', name: 'read_files', input: { files: [{ path: 'big.ts' }] } }] };
+						return { toolCalls: [{ id: 'read1', name: 'search', input: { query: 'x', path: 'big.ts' } }] };
 					}
 					if (step === 2) {
 						const preview = request.messages.find(message => message.toolCallId === 'read1')?.content ?? '';
@@ -634,6 +623,12 @@ describe('Teenva model selection', () => {
 		assert.equal(agentModeFromChatMode('Debug'), 'debug');
 		assert.equal(agentModeFromChatMode('Edit'), 'agent');
 		assert.equal(agentModeFromChatMode(undefined), 'agent');
+		assert.equal(teenvaLoopOwnsTurn({ id: 'other-model', vendor: 'customendpoint', name: 'Other' }, false), false);
+		assert.equal(teenvaLoopOwnsTurn({ id: 'teenva-ai', vendor: 'customendpoint' }, false), true);
+		assert.equal(teenvaLoopOwnsTurn({ id: 'other-model', vendor: 'customendpoint', name: 'Other' }, true), false);
+		assert.equal(teenvaLoopOwnsTurn({ id: 'teenva-ai', vendor: 'customendpoint' }, true), false);
+		assert.deepEqual(codingAgentMetadata(false), { client: 'teenva-coder' });
+		assert.deepEqual(codingAgentMetadata(true), { client: 'teenva-coder', task: 'context_compaction' });
 	});
 });
 

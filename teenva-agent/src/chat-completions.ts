@@ -1,3 +1,4 @@
+import { codingAgentMetadata } from './chat-selection.ts';
 import { ModelError, type AgentModel, type ModelProfile, type ModelRequest, type ModelResponse, type ToolCall } from './types.ts';
 
 export interface ChatCompletionsModelOptions {
@@ -55,10 +56,7 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 							},
 						})),
 					}),
-					metadata: {
-						client: 'teenva-coder',
-						...(summarizing ? { task: 'context_compaction' } : {}),
-					},
+					metadata: codingAgentMetadata(summarizing),
 				}),
 			});
 			const body = await response.text();

@@ -44,6 +44,8 @@ import { NotebookSummaryChange } from '../panel/notebookSummaryChangePrompt';
 import { UserPreferences } from '../panel/preferences';
 import { ChatToolCalls } from '../panel/toolCalling';
 import { AgentMultirootWorkspaceStructure } from '../panel/workspace/workspaceStructure';
+import { TeenvaCodingAgentContext, teenvaCodingAgentContextText, workspaceRootFromToken } from '../../../teenvaAgent/codingAgentContextPrompt';
+import { useCopilotAgentLoop } from '../../../teenvaAgent/copilotLoopSetting';
 import { AgentConversationHistory, AgentUserMessageInHistory } from './agentConversationHistory';
 import './allAgentPrompts';
 import { AlternateGPTPrompt, DefaultReminderInstructions, DefaultToolReferencesHint, ReminderInstructionsProps, ToolReferencesHintProps } from './defaultAgentInstructions';
@@ -113,6 +115,9 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 		const instructions = await this.getSystemPrompt(customizations);
 		const CopilotIdentityRules = customizations.CopilotIdentityRulesClass;
 		const SafetyRules = customizations.SafetyRulesClass;
+		const teenvaContext = useCopilotAgentLoop()
+			? await teenvaCodingAgentContextText(workspaceRootFromToken(this.props.promptContext.tools?.toolInvocationToken))
+			: '';
 
 		const omitBaseAgentInstructions = this.configurationService.getConfig(ConfigKey.Advanced.OmitBaseAgentInstructions);
 		const hasMemoryTool = !!this.props.promptContext.tools?.availableTools?.find(tool => tool.name === ToolName.Memory);
@@ -123,6 +128,9 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 				<SafetyRules />
 			</SystemMessage>
 			{instructions}
+			{useCopilotAgentLoop() && teenvaContext && <SystemMessage>
+				<TeenvaCodingAgentContext text={teenvaContext} />
+			</SystemMessage>}
 			{hasMemoryTool && <SystemMessage>
 				<MemoryInstructionsPrompt />
 			</SystemMessage>}

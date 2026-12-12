@@ -30,7 +30,7 @@ describe('secret redaction', () => {
 
 	it('redacts secret assignments inside tool output', async () => {
 		const workspace = new MemoryHost('/repo');
-		workspace.files.set('/repo/env.ts', 'export const api_key = "sk-live";\n');
+		workspace.search = async () => 'export const api_key = "sk-live";\n';
 		const result = await runAgent({
 			profile,
 			host: workspace,
@@ -39,7 +39,7 @@ describe('secret redaction', () => {
 			model: model(async request => {
 				const read = request.messages.find(message => message.toolCallId === 'r');
 				if (!read) {
-					return { toolCalls: [{ id: 'r', name: 'read_files', input: { files: [{ path: 'env.ts' }] } }] };
+					return { toolCalls: [{ id: 'r', name: 'search', input: { query: 'api_key' } }] };
 				}
 				assert.doesNotMatch(read.content, /sk-live/);
 				assert.match(read.content, /api_key=\[redacted\]/);
@@ -192,10 +192,10 @@ describe('hooks', () => {
 				if (request.messages.some(message => message.toolCallId === 'p')) {
 					return { text: 'stopped' };
 				}
-				return { toolCalls: [{ id: 'p', name: 'run_terminal', input: { command: 'npm test' } }] };
+				return { toolCalls: [{ id: 'p', name: 'remember', input: { fact: 'port is 8080' } }] };
 			}),
 		});
-		assert.deepEqual(opened.commands, ['npm test']);
+		assert.match(await opened.readFile('/repo/.teenva/memories.md'), /port is 8080/);
 	});
 
 	it('blocks a file read and a subagent before either one runs', async () => {
@@ -214,7 +214,7 @@ describe('hooks', () => {
 			model: model(async request => {
 				const tool = request.messages.find(message => message.toolCallId === 'r');
 				if (tool) {
-					assert.match(tool.content, /private file/);
+					assert.match(tool.content, /Unknown tool read_files/);
 					assert.doesNotMatch(tool.content, /top secret body/);
 					return { text: 'stopped' };
 				}

@@ -62,7 +62,8 @@ describe('chat completions model', () => {
 		assert.equal(first.max_tokens, 16_000);
 		assert.equal(bodies[1].max_tokens, 16_000);
 		const tools = first.tools as Array<{ function: { name: string; description: string } }>;
-		assert.ok(tools.some(tool => tool.function.name === 'read_files' && tool.function.description.length > 40));
+		assert.ok(tools.some(tool => tool.function.name === 'search' && tool.function.description.length > 40));
+		assert.equal(tools.some(tool => tool.function.name === 'read_files'), false);
 		const secondMessages = bodies[1].messages as Array<Record<string, unknown>>;
 		const assistant = secondMessages.find(message => message.role === 'assistant');
 		assert.ok(Array.isArray(assistant?.tool_calls));
@@ -112,7 +113,7 @@ describe('chat completions model', () => {
 		const bodies: Array<Record<string, unknown>> = [];
 		const model = createChatCompletionsModel({
 			url,
-			modelId: 'teenva-ai',
+			modelId: 'other-model',
 			vision: false,
 			maxInputTokens: 131_072,
 			maxOutputTokens: 16_000,
@@ -123,10 +124,13 @@ describe('chat completions model', () => {
 		});
 		await model.complete(emptyRequest());
 		await model.complete({ ...emptyRequest(), purpose: 'summarize', maxOutputTokens: 2048 });
+		assert.equal(bodies[0].model, 'other-model');
 		assert.equal(bodies[0].max_tokens, 16_000);
+		assert.deepEqual(bodies[0].metadata, { client: 'teenva-coder' });
 		assert.ok(Array.isArray(bodies[0].tools));
 		assert.equal(bodies[1].max_tokens, 2048);
 		assert.equal(bodies[1].tools, undefined);
+		assert.deepEqual(bodies[1].metadata, { client: 'teenva-coder', task: 'context_compaction' });
 	});
 });
 

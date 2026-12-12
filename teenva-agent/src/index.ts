@@ -1,4 +1,5 @@
-export { agentModeFromChatMode, isTeenvaModelSelection } from './chat-selection.ts';
+export { agentModeFromChatMode, codingAgentMetadata, isTeenvaModelSelection, teenvaLoopOwnsTurn } from './chat-selection.ts';
+export type { CodingAgentMetadata } from './chat-selection.ts';
 export { chunkSource, describeSearchIndex, emptyStoredIndex, parseStoredIndex, queryLooksLikeQuestion, rankChunks, resolveSearchKind, searchIndexFromStored, serializeStoredIndex, trustedIndex, upsertStoredFile, withEmbeddings } from './search-index.ts';
 export type { SearchChunk, SearchIndex, StoredSearchIndex } from './search-index.ts';
 export { EMBED_DIMS, LOCAL_EMBEDDER } from './search-index.ts';

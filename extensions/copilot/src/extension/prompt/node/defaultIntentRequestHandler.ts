@@ -58,6 +58,7 @@ import { IntentInvocationMetadata } from './conversation';
 import { IDocumentContext } from './documentContext';
 import { IBuildPromptResult, IIntent, IIntentInvocation, IResponseProcessor } from './intents';
 import { ConversationalBaseTelemetryData, createTelemetryWithId, getModeNameForTelemetry, sendModelMessageTelemetry } from './telemetry';
+import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 
 export interface IDefaultIntentRequestHandlerOptions {
 	maxToolCallIterations: number;
@@ -568,6 +569,12 @@ export class DefaultIntentRequestHandler {
 				return chatResult;
 			}
 			case ChatFetchResponseType.Length: {
+				if (useCopilotAgentLoop() && this._loop.codingAgentOutputLimitNudges >= 3) {
+					const message = l10n.t('The model hit its output limit 3 times in a row.');
+					const chatResult = { errorDetails: { message }, metadata: metadataFragment };
+					this.turn.setResponse(TurnStatus.Error, { message, type: 'server' }, baseModelTelemetry.properties.messageId, chatResult);
+					return chatResult;
+				}
 				const errorDetails = await this.getErrorDetails(fetchResult);
 				const chatResult = { errorDetails, metadata: metadataFragment };
 				this.turn.setResponse(TurnStatus.Error, undefined, baseModelTelemetry.properties.messageId, chatResult);
@@ -707,8 +714,10 @@ class DefaultToolCallingLoop extends ToolCallingLoop<IDefaultToolLoopOptions> {
 		const reasoningEffort = typeof rawEffort === 'string' ? rawEffort : undefined;
 		const isSubagent = !!this.options.request.subAgentInvocationId;
 		const modeChanged = this.didModeChangeSincePreviousRequest();
-		return this.options.invocation.endpoint.makeChatRequest2({
+		const endpoint = this.options.invocation.endpoint;
+		const send = (messages: Raw.ChatMessage[]) => endpoint.makeChatRequest2({
 			...opts,
+			messages,
 			modeChanged,
 			modelCapabilities: {
 				...opts.modelCapabilities,
@@ -749,6 +758,7 @@ class DefaultToolCallingLoop extends ToolCallingLoop<IDefaultToolLoopOptions> {
 			interactionTypeOverride: this.options.request.subAgentInvocationId ? 'conversation-subagent' : undefined,
 			enableRetryOnFilter: true
 		}, token);
+		return this.finishCodingAgentFetch(opts.messages, endpoint, location, token, send);
 	}
 
 	private didModeChangeSincePreviousRequest(): boolean {

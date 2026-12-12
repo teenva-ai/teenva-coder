@@ -1192,6 +1192,161 @@
             "description"
           ]
         }
+      },
+      {
+        "name": "web_search",
+        "toolReferenceName": "web_search",
+        "displayName": "Web Search",
+        "icon": "$(globe)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Search the public web through the Teenva API",
+        "modelDescription": "Search the public web through the Teenva API. Returns titles, links, and snippets. Use fetch to read one result.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The search query."
+            },
+            "count": {
+              "type": "integer",
+              "description": "Optional number of results to return."
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      },
+      {
+        "name": "ocr_image",
+        "toolReferenceName": "ocr_image",
+        "displayName": "OCR Image",
+        "icon": "$(file-media)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Extract text from an image with server OCR",
+        "modelDescription": "Extract text from one image with the server OCR library. This does not use the GPU vision model. Pass a workspace path to a png, jpg, gif, or webp file. A 503 means the tesseract binary is not installed on the server.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Workspace path to a png, jpg, gif, or webp file."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      },
+      {
+        "name": "transcribe_audio",
+        "toolReferenceName": "transcribe_audio",
+        "displayName": "Transcribe Audio",
+        "icon": "$(unmute)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Transcribe a workspace audio file on the server",
+        "modelDescription": "Transcribe one workspace audio file on the server CPU. Returns text. Does not put the audio bytes into the conversation.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Workspace path to an audio file."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      },
+      {
+        "name": "speak",
+        "toolReferenceName": "speak",
+        "displayName": "Speak",
+        "icon": "$(megaphone)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Synthesize speech and write it under .teenva/audio",
+        "modelDescription": "Synthesize speech on the server CPU and write the audio under .teenva/audio/. Returns the file path. Does not put the audio bytes into the conversation or send them to the GPU.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "The text to speak."
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      },
+      {
+        "name": "best_of_n",
+        "toolReferenceName": "best_of_n",
+        "displayName": "Best of N",
+        "icon": "$(git-branch)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Create isolated git worktrees for 2 or 3 attempts",
+        "modelDescription": "Run 2 or 3 attempts of one prompt, each in its own detached git worktree. The attempts do not edit this workspace. The parent working tree is not the attempt checkout. Refuses when the folder is not a git repository. Does not push.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "type": "string",
+              "description": "The prompt each isolated attempt is for."
+            },
+            "n": {
+              "type": "integer",
+              "description": "Number of attempts. Must be 2 or 3. Defaults to 2."
+            }
+          },
+          "required": [
+            "prompt"
+          ]
+        }
+      },
+      {
+        "name": "create_pull_request",
+        "toolReferenceName": "create_pull_request",
+        "displayName": "Create Pull Request",
+        "icon": "$(git-pull-request)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Open a pull request with gh. Requires approval and does not push.",
+        "modelDescription": "GitHub forge. Open a pull request with gh for the current branch. Requires approval. Does not push. The branch must already be on the remote. title and body are arguments, not shell text. Output is capped.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "description": "Single-line pull request title."
+            },
+            "body": {
+              "type": "string",
+              "description": "Pull request body."
+            },
+            "base": {
+              "type": "string",
+              "description": "Optional base branch name."
+            }
+          },
+          "required": [
+            "title",
+            "body"
+          ]
+        }
       }
     ],
     "languageModelToolSets": [
@@ -2942,6 +3097,16 @@
       }
     ],
     "configuration": [
+      {
+        "title": "Teenva AI",
+        "properties": {
+          "teenva.agent.useCopilotLoop": {
+            "type": "boolean",
+            "default": true,
+            "description": "Apply Teenva coding-agent policies inside Copilot's loop for whichever model is selected. Chat always uses Copilot's loop."
+          }
+        }
+      },
       {
         "title": "Teenva AI Chat",
         "id": "stable",

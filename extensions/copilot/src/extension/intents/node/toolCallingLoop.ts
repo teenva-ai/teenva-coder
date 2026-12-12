@@ -43,7 +43,7 @@ import { Mutable } from '../../../util/vs/base/common/types';
 import { URI } from '../../../util/vs/base/common/uri';
 import { generateUuid } from '../../../util/vs/base/common/uuid';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
-import { ChatResponsePullRequestPart, LanguageModelDataPart2, LanguageModelPartAudience, LanguageModelTextPart, LanguageModelToolResult2, MarkdownString } from '../../../vscodeTypes';
+import { ChatResponsePullRequestPart, LanguageModelDataPart2, LanguageModelPartAudience, LanguageModelTextPart, LanguageModelTextPart2, LanguageModelToolResult2, MarkdownString } from '../../../vscodeTypes';
 import { InteractionOutcomeComputer } from '../../inlineChat/node/promptCraftingTypes';
 import { ChatVariablesCollection } from '../../prompt/common/chatVariablesCollection';
 import { Conversation, IResultMetadata, ResponseStreamParticipant, TurnStatus, TurnTokenUsageMetadata } from '../../prompt/common/conversation';
@@ -59,6 +59,8 @@ import { getToolName, ToolName } from '../../tools/common/toolNames';
 import { IToolsService, ToolCallCancelledError } from '../../tools/common/toolsService';
 import { ReadFileParams } from '../../tools/node/readFileTool';
 import { isHookAbortError, processHookResults } from './hookResultProcessor';
+import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
+import { codingAgentOverflowStop, createCodingAgentTurn, isCodingAgentContextOverflow, OUTPUT_LIMIT_NUDGE, redactCodingAgentToolText, type CodingAgentToolResultNotes, type CodingAgentTurn } from '../../teenvaAgent/codingAgentLoopPolicy';
 
 export const enum ToolCallLimitBehavior {
 	Confirm,
@@ -353,6 +355,17 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	private readonly reportedVoiceProgress = new Set<VoiceProgressPhase>();
 
 	/**
+	 * Output-limit nudges appended in this turn. The turn stops after three.
+	 * Stays at 0 when `teenva.agent.useCopilotLoop` is off.
+	 */
+	public codingAgentOutputLimitNudges = 0;
+	private static readonly maxCodingAgentOutputLimitNudges = 3;
+	private codingAgentNudge: string | undefined;
+	private codingAgentHardStop: string | undefined;
+	private codingAgentTurnState: CodingAgentTurn | undefined;
+	private codingAgentResultIdsBeforeBuild = new Set<string>();
+
+	/**
 	 * Running total of Copilot credits across every model call in the current
 	 * turn. Each fetch reports the credits for that single call, but the context
 	 * usage widget and `IChatModel.sessionCost` treat the per-request value as the
@@ -431,7 +444,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		const { request } = this.options;
 		const chatVariables = new ChatVariablesCollection(request.references);
 
-		const isContinuation = this.turn.isContinuation || !!this.stopHookReason;
+		const isContinuation = this.turn.isContinuation || !!this.stopHookReason || !!this.codingAgentNudge;
 		let query: string;
 		let hasStopHookQuery = false;
 		if (this.stopHookReason) {
@@ -440,6 +453,10 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			query = formatHookContext([this.stopHookReason]);
 			this._logService.info(`[ToolCallingLoop] Using stop hook reason as query: ${query}`);
 			this.stopHookReason = undefined; // Clear after use
+			hasStopHookQuery = true;
+		} else if (this.codingAgentNudge) {
+			query = this.codingAgentNudge;
+			this.codingAgentNudge = undefined;
 			hasStopHookQuery = true;
 		} else if (isContinuation) {
 			query = 'Please continue';
@@ -992,6 +1009,9 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (isVisionAttachmentInaccessibleError(response)) {
 			return false;
 		}
+		if (useCopilotAgentLoop() && isCodingAgentContextOverflow(response)) {
+			return false;
+		}
 		switch (response.type) {
 			case ChatFetchResponseType.RateLimited:
 			case ChatFetchResponseType.QuotaExceeded:
@@ -1441,6 +1461,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		this.reportedVoiceProgress.clear();
 		this._logService.info(`[VoiceProgress] loop request=${this.options.request.id} configured=${Boolean(this.options.enableVoiceProgress)} voice=${Boolean(this.options.request.isVoiceModeInput)} subagent=${Boolean(this.options.request.subAgentInvocationId)} stream=${Boolean(outputStream)}`);
 
+		try {
 		while (true) {
 			if (lastResult && i++ >= this.options.toolCallLimit) {
 				// In Autopilot mode, silently increase the limit and continue
@@ -1493,6 +1514,19 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					// If cancelled, don't run stop hooks - just break immediately
 					if (token.isCancellationRequested) {
 						break;
+					}
+
+					if (this.codingAgentHardStop) {
+						break;
+					}
+
+					if (useCopilotAgentLoop() && result.response.type === ChatFetchResponseType.Length) {
+						if (this.codingAgentOutputLimitNudges >= ToolCallingLoop.maxCodingAgentOutputLimitNudges) {
+							break;
+						}
+						this.codingAgentOutputLimitNudges++;
+						this.codingAgentNudge = OUTPUT_LIMIT_NUDGE;
+						continue;
 					}
 
 					// In auto-approve modes, auto-retry on transient errors (not rate-limited or quota-exceeded)
@@ -1603,6 +1637,9 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			round: this.withoutVoiceProgressToolCalls(lastResult.round),
 			...persistableState,
 		};
+		} finally {
+			await this.finishCodingAgentTurn(lastResult);
+		}
 	}
 
 	private async emitReadFileTrajectories() {
@@ -1760,6 +1797,21 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			markChatExt(this.options.conversation.sessionId, ChatExtPerfMark.DidBuildPrompt);
 		}
 		this.throwIfCancelled(token);
+		if (this.codingAgentHardStop) {
+			const reason = this.codingAgentHardStop;
+			return {
+				response: {
+					type: ChatFetchResponseType.Failed,
+					reason,
+					requestId: this.options.request.id,
+					serverRequestId: undefined,
+				},
+				round: new ToolCallRound(reason, []),
+				hadIgnoredFiles: buildPromptResult.hasIgnoredFiles,
+				lastRequestMessages: buildPromptResult.messages,
+				availableTools,
+			};
+		}
 		this.turn.addReferences(buildPromptResult.references);
 		// Possible the tool call resulted in new tools getting added.
 		availableTools = await this.getAvailableTools(outputStream, token);
@@ -2060,12 +2112,15 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			};
 		}
 
+		const lengthText = useCopilotAgentLoop() && fetchResult.type === ChatFetchResponseType.Length
+			? fetchResult.truncatedValue
+			: '';
 		return {
 			response: fetchResult,
 			hadIgnoredFiles: buildPromptResult.hasIgnoredFiles,
 			lastRequestMessages: buildPromptResult.messages,
 			availableTools,
-			round: new ToolCallRound('', toolCalls, toolInputRetry),
+			round: new ToolCallRound(lengthText, toolCalls, toolInputRetry),
 		};
 	}
 
@@ -2361,6 +2416,141 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		};
 	}
 
+	/** Coding-agent policies for this turn. Undefined while `teenva.agent.useCopilotLoop` is off. */
+	protected codingAgentPolicies(): CodingAgentTurn | undefined {
+		if (!useCopilotAgentLoop()) {
+			return undefined;
+		}
+		if (!this.codingAgentTurnState) {
+			this.codingAgentTurnState = createCodingAgentTurn(
+				this.options.conversation.sessionId,
+				this.options.interactionContext?.fsPath,
+				line => this._logService.info(line),
+			);
+		}
+		return this.codingAgentTurnState;
+	}
+
+	/**
+	 * Compacts an over-budget prompt before the request, and retries once after a context overflow.
+	 * When the coding-agent loop is off this is a single send.
+	 */
+	protected async finishCodingAgentFetch(
+		messages: Raw.ChatMessage[],
+		endpoint: IChatEndpoint,
+		location: ChatLocation,
+		token: CancellationToken,
+		send: (messages: Raw.ChatMessage[]) => Promise<ChatResponse>,
+	): Promise<ChatResponse> {
+		const agent = this.codingAgentPolicies();
+		if (!agent) {
+			return send(messages);
+		}
+		let next = messages;
+		const compacted = await agent.compactIfNeeded(messages, endpoint, location, token);
+		if (compacted) {
+			next = compacted;
+		}
+		let response = await send(next);
+		if (!isCodingAgentContextOverflow(response)) {
+			return response;
+		}
+		if (agent.overflowRetried()) {
+			return codingAgentOverflowStop(response);
+		}
+		agent.markOverflowRetried();
+		const retried = await agent.compactAfterOverflow(next, endpoint, location, token);
+		if (!retried) {
+			return codingAgentOverflowStop(response);
+		}
+		response = await send(retried);
+		if (isCodingAgentContextOverflow(response)) {
+			return codingAgentOverflowStop(response);
+		}
+		return response;
+	}
+
+	private async finishCodingAgentTurn(last: IToolCallSingleResult | undefined): Promise<void> {
+		const agent = this.codingAgentTurnState ?? this.codingAgentPolicies();
+		if (!agent) {
+			return;
+		}
+		try {
+			await agent.archivePrompt(last?.lastRequestMessages ?? [], last?.round.response || undefined);
+		} catch (err) {
+			this._logService.warn(`[ToolCallingLoop] Coding-agent session archive failed: ${err instanceof Error ? err.message : String(err)}`);
+		} finally {
+			agent.release();
+		}
+	}
+
+	/** Loop detection, hooks, and the edit-session claim. Runs before prompt build invokes tools. */
+	private async gateCodingAgentToolCalls(outputStream: ChatResponseStream | undefined): Promise<void> {
+		const agent = this.codingAgentPolicies();
+		if (!agent) {
+			return;
+		}
+		const last = this.toolCallRounds.at(-1);
+		if (!last) {
+			return;
+		}
+		let stopped = false;
+		for (const call of last.toolCalls) {
+			if (call.name === ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME || this.toolCallResults[call.id]) {
+				continue;
+			}
+			if (stopped) {
+				this.seedCodingAgentToolResult(call.id, this.codingAgentHardStop ?? 'Stopped.');
+				continue;
+			}
+			const decision = await agent.decideToolCall({
+				id: call.id,
+				name: call.name,
+				arguments: call.arguments,
+				isEdit: isEditingTool(call.name),
+			});
+			if (!decision.blockMessage) {
+				continue;
+			}
+			this.seedCodingAgentToolResult(call.id, decision.blockMessage);
+			if (decision.surface) {
+				outputStream?.markdown(decision.blockMessage);
+			}
+			if (decision.stopTurn) {
+				this.codingAgentHardStop = decision.blockMessage;
+				stopped = true;
+			}
+		}
+	}
+
+	/** Redacts tool text and appends hook notes before the messages are sent. */
+	private async decorateCodingAgentToolResults(messages: Raw.ChatMessage[]): Promise<void> {
+		const agent = this.codingAgentPolicies();
+		if (!agent) {
+			return;
+		}
+		const last = this.toolCallRounds.at(-1);
+		if (!last) {
+			return;
+		}
+		for (const call of last.toolCalls) {
+			if (this.codingAgentResultIdsBeforeBuild.has(call.id)) {
+				continue;
+			}
+			const result = this.toolCallResults[call.id];
+			if (!result) {
+				continue;
+			}
+			const notes = await agent.toolResultNotes({ id: call.id, name: call.name, arguments: call.arguments });
+			applyCodingAgentToolResultText(result, notes);
+			applyCodingAgentToolMessageText(messages, call.id, notes);
+		}
+	}
+
+	private seedCodingAgentToolResult(id: string, text: string): void {
+		this.toolCallResults[id] = new LanguageModelToolResult2([new LanguageModelTextPart(text)]);
+	}
+
 	private async buildPrompt2(buildPromptContext: IBuildPromptContext, stream: ChatResponseStream | undefined, token: CancellationToken): Promise<IBuildPromptResult> {
 		const progress: Progress<ChatResponseReferencePart | ChatResponseProgressPart> = {
 			report(obj) {
@@ -2368,10 +2558,28 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			}
 		};
 
+		if (useCopilotAgentLoop()) {
+			await this.gateCodingAgentToolCalls(stream);
+			this.codingAgentResultIdsBeforeBuild = new Set(Object.keys(this.toolCallResults));
+		}
+
 		const buildPromptResult = await this.buildPrompt(buildPromptContext, progress, token);
+		const alreadyLogged = new Set(Object.keys(this.toolCallResults));
 		for (const metadata of buildPromptResult.metadata.getAll(ToolResultMetadata)) {
-			this.logToolResult(buildPromptContext, metadata);
 			this.toolCallResults[metadata.toolCallId] = metadata.result;
+		}
+
+		if (useCopilotAgentLoop()) {
+			await this.decorateCodingAgentToolResults(buildPromptResult.messages);
+		}
+
+		const logged = new Set(alreadyLogged);
+		for (const metadata of buildPromptResult.metadata.getAll(ToolResultMetadata)) {
+			if (logged.has(metadata.toolCallId)) {
+				continue;
+			}
+			logged.add(metadata.toolCallId);
+			this.logToolResult(buildPromptContext, metadata);
 		}
 
 		if (buildPromptResult.metadata.getAll(ToolResultMetadata).some(r => r.isCancelled)) {
@@ -2383,10 +2591,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 
 
 	private logToolResult(buildPromptContext: IBuildPromptContext, metadata: ToolResultMetadata) {
-		if (this.toolCallResults[metadata.toolCallId]) {
-			return; // already logged this on a previous turn
-		}
-
 		const lastTurn = this.toolCallRounds.at(-1);
 		let originalCall = lastTurn?.toolCalls.find(tc => tc.id === metadata.toolCallId);
 		if (!originalCall) {
@@ -2406,6 +2610,62 @@ async function finalizeStreams(streams: readonly ChatResponseStream[]) {
 	for (const stream of streams) {
 		await tryFinalizeResponseStream(stream);
 	}
+}
+
+function applyCodingAgentToolResultText(result: LanguageModelToolResult2, notes: CodingAgentToolResultNotes): void {
+	const parts = result.content.filter(isCodingAgentTextPart);
+	if (parts.length === 0) {
+		if (notes.prefix || notes.suffix) {
+			result.content.push(new LanguageModelTextPart(`${notes.prefix}${notes.suffix}`));
+		}
+		return;
+	}
+	for (const part of parts) {
+		part.value = redactCodingAgentToolText(part.value);
+	}
+	if (notes.prefix) {
+		parts[0].value = notes.prefix + parts[0].value;
+	}
+	if (notes.suffix) {
+		const last = parts[parts.length - 1];
+		last.value += notes.suffix;
+	}
+}
+
+function applyCodingAgentToolMessageText(messages: Raw.ChatMessage[], toolCallId: string, notes: CodingAgentToolResultNotes): void {
+	for (const message of messages) {
+		if (message.role !== Raw.ChatRole.Tool || !sameCodingAgentToolCallId(message.toolCallId, toolCallId) || !Array.isArray(message.content)) {
+			continue;
+		}
+		const parts = message.content.filter((part): part is Raw.ChatCompletionContentPartText => part.type === Raw.ChatCompletionContentPartKind.Text);
+		if (parts.length === 0) {
+			if (notes.prefix || notes.suffix) {
+				message.content.push({ type: Raw.ChatCompletionContentPartKind.Text, text: `${notes.prefix}${notes.suffix}` });
+			}
+			continue;
+		}
+		for (const part of parts) {
+			part.text = redactCodingAgentToolText(part.text);
+		}
+		if (notes.prefix) {
+			parts[0].text = notes.prefix + parts[0].text;
+		}
+		if (notes.suffix) {
+			const last = parts[parts.length - 1];
+			last.text += notes.suffix;
+		}
+	}
+}
+
+function isCodingAgentTextPart(part: unknown): part is LanguageModelTextPart | LanguageModelTextPart2 {
+	return part instanceof LanguageModelTextPart || part instanceof LanguageModelTextPart2;
+}
+
+function sameCodingAgentToolCallId(left: string | undefined, right: string): boolean {
+	if (!left) {
+		return false;
+	}
+	return left === right || left.split('__vscode-')[0] === right.split('__vscode-')[0];
 }
 
 export class EmptyPromptError extends Error {

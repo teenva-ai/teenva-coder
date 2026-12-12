@@ -10,26 +10,28 @@ const COMPACT_RATIO = 0.7;
 export const TAIL_TOKENS = 12_000;
 export const SMALL_TAIL_TOKENS = 4_000;
 const SUMMARIZER_PROMPT_CHARS = 80_000;
-const SUMMARY_OUTPUT_TOKENS = 2_048;
+/** A dozen sections need room. The published tuned-prompt baseline is about 5,000 tokens. */
+export const SUMMARY_OUTPUT_TOKENS = 5_000;
 
 export const SESSION_SUMMARY_PREFIX = '[Session summary. Not a new request.]';
 
 export const SUMMARY_SYSTEM = `You compress a coding-agent transcript so the same agent can continue.
-Write only these sections. Copy paths, commands, and error strings verbatim.
-Do not paste file bodies or successful logs. For an abandoned approach, keep one line on why it failed.
+Write only the sections below. Copy paths, commands, error strings, and user constraints verbatim.
+Do not paste file bodies or successful logs. A snippet is allowed only when the next edit needs those exact lines.
+For an abandoned approach, keep one line on why it failed.
+If a previous session summary is included, merge it. Do not drop its paths, commands, or errors unless a later message supersedes them.
 
-Request:
-Corrections from the user:
-Files: path — why it was read or edited
+1. Primary request and intent.
+2. Key technical concepts.
+3. Files and code sections. For each path, why it mattered.
+4. Errors and fixes, including a user correction such as "do it differently."
+5. Problem solving so far.
+6. Every user message that was not a tool result.
+7. Pending tasks.
+8. Current work, tied to the latest messages.
+9. Next step: quote the latest user message. Do not invent a step.
 Commands: command — exit — one-line result
-Errors still open:
-Decisions:
-Approvals and rejected plans:
-Todos:
-Current step:
-Next step: quote the latest user message. Do not invent a step.
-
-If a previous session summary is included, merge it. Do not drop its paths, commands, or errors unless a later message supersedes them.`;
+Approvals and rejected plans:`;
 
 export function compactionBudget(maxInputTokens: number): number {
 	const window = maxInputTokens > 0 && maxInputTokens < INPUT_WINDOW ? maxInputTokens : INPUT_WINDOW;
@@ -171,6 +173,16 @@ function shrinkForSummarizer(messages: Message[]): Message[] {
 	});
 }
 
+export function summarySystem(focus?: string): string {
+	const trimmed = focus?.trim();
+	return trimmed ? `${SUMMARY_SYSTEM}\n\nFocus on: ${trimmed}` : SUMMARY_SYSTEM;
+}
+
+/** Transcript sent to the summary model. Bulky tool output stays in the history file. */
+export function summaryTranscript(messages: Message[]): string {
+	return summarizerPrompt(messages);
+}
+
 function summarizerPrompt(head: Message[]): string {
 	const text = renderTranscript(shrinkForSummarizer(head));
 	if (text.length <= SUMMARIZER_PROMPT_CHARS) {
@@ -246,7 +258,7 @@ export function sessionSummaryMessage(summary: string, historyPath: string): Mes
 			summary.trim(),
 			'',
 			`History: ${historyPath}`,
-			'Search that file with the search tool if a path, command, or error string is missing from this summary.',
+			'If a path, command, or error string is missing, read that file with the read tool or search it. Do not invent the missing line.',
 		].join('\n'),
 	};
 }
@@ -265,10 +277,9 @@ export async function compactConversation(input: {
 	}
 	let summaryText = '';
 	try {
-		const focus = input.focus ? `\n\nFocus on: ${input.focus}` : '';
 		const response = await input.model.complete({
-			system: SUMMARY_SYSTEM + focus,
-			messages: [{ role: 'user', content: summarizerPrompt(head) }],
+			system: summarySystem(input.focus),
+			messages: [{ role: 'user', content: summaryTranscript(head) }],
 			tools: [],
 			modelId: input.modelId,
 			profile: 'parent',

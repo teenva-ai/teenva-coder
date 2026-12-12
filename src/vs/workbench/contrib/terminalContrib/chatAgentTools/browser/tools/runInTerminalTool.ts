@@ -19,6 +19,7 @@ import { count } from '../../../../../../base/common/strings.js';
 import { generateUuid } from '../../../../../../base/common/uuid.js';
 import { localize } from '../../../../../../nls.js';
 import { ConfirmationOptionKind } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
+import { ICommandService } from '../../../../../../platform/commands/common/commands.js';
 import { IConfigurationService } from '../../../../../../platform/configuration/common/configuration.js';
 import { IFileService } from '../../../../../../platform/files/common/files.js';
 import { IInstantiationService, type ServicesAccessor } from '../../../../../../platform/instantiation/common/instantiation.js';
@@ -1751,6 +1752,38 @@ export class RunInTerminalTool extends Disposable implements IToolImpl {
 		}
 
 		const args = invocation.parameters as IRunInTerminalInputParams;
+		// Same switch as useCopilotAgentLoop() in copilotLoopSetting.ts. The command applies that flag again.
+		if (this._configurationService.getValue<boolean>('teenva.agent.useCopilotLoop') === true) {
+			const session = this._chatService.getSession(invocation.context.sessionResource);
+			const requests = session?.getRequests() ?? [];
+			const requestId = invocation.context.requestId ?? invocation.chatRequestId;
+			const request = requests.find(candidate => candidate.id === requestId) ?? requests.at(-1);
+			const modeName = request?.modeInfo?.modeInstructions?.name;
+			const commandLine = toolSpecificData.commandLine;
+			const command = commandLine?.userEdited
+				?? (commandLine?.isSandboxWrapped ? undefined : commandLine?.toolEdited)
+				?? commandLine?.original
+				?? args.command;
+			const commandService = this._instantiationService.invokeFunction(accessor => accessor.get(ICommandService));
+			let block: string | undefined;
+			try {
+				const result = await commandService.executeCommand<string | undefined>('teenva.ai.planModeTerminalBlock', command, modeName);
+				if (typeof result === 'string' && result.length > 0) {
+					block = result;
+				}
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				block = localize('runInTerminal.planModeGuardUnreachable', "The command was not executed because the plan-mode guard could not be reached: {0}", message);
+			}
+			if (block) {
+				return {
+					content: [{
+						kind: 'text',
+						value: block,
+					}],
+				};
+			}
+		}
 		const allowUnsandboxedCommands = this._getAllowToRunUnsandboxedCommands(args);
 		const sandboxPrecheckInputs = this._getSandboxPrecheckInputs(invocation.context.sessionResource, invocation.chatRequestId);
 		const isSandboxEnabled = await this._terminalSandboxService.isEnabled(sandboxPrecheckInputs);

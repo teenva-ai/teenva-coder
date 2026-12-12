@@ -42,27 +42,13 @@ describe('apply_patch', () => {
 });
 
 describe('image attachment', () => {
-	it('sends an image read as an image_url part', async () => {
-		const host = new MemoryHost('/ws');
-		host.bytes.set('/ws/pic.png', Uint8Array.from([1, 2, 3, 4]));
-		let toolMessage: Message | undefined;
-		const result = await runAgent({
-			profile,
-			host,
-			mode: 'agent',
-			userMessage: 'look',
-			backoff: async () => {},
-			model: scripted(request => {
-				toolMessage = request.messages.find(message => message.role === 'tool');
-				if (!toolMessage) {
-					return { toolCalls: [{ id: 'img', name: 'read_files', input: { files: [{ path: 'pic.png' }] } }] };
-				}
-				return { text: 'seen', toolCalls: [{ id: 'done', name: 'finish', input: { summary: 'seen', files: [] } }] };
-			}),
-		});
-		assert.equal(toolMessage?.images?.[0]?.mediaType, 'image/png');
-		assert.equal(toolMessage?.images?.[0]?.base64, Buffer.from([1, 2, 3, 4]).toString('base64'));
-		assert.doesNotMatch(toolMessage?.content ?? '', /AQIDBA/);
+	it('sends an image message as an image_url part', async () => {
+		const toolMessage: Message = {
+			role: 'tool',
+			content: 'pic.png',
+			toolCallId: 'img',
+			images: [{ mediaType: 'image/png', base64: Buffer.from([1, 2, 3, 4]).toString('base64') }],
+		};
 		const bodies: Array<{ messages: Array<{ content: unknown }> }> = [];
 		const model = createChatCompletionsModel({
 			url: 'https://ai-api.teenvaai.in/api/v1/chat/completions',
@@ -85,7 +71,6 @@ describe('image attachment', () => {
 		const content = bodies[0].messages[1].content as Array<{ type: string; image_url?: { url: string } }>;
 		assert.equal(content[1].type, 'image_url');
 		assert.match(content[1].image_url?.url ?? '', /^data:image\/png;base64,/);
-		assert.equal(result.stopReason, 'finish');
 	});
 });
 

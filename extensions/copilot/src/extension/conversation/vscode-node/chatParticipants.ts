@@ -30,7 +30,7 @@ import { ChatSummarizerProvider } from '../../prompt/node/summarizer';
 import { ChatTitleProvider } from '../../prompt/node/title';
 import { IUserFeedbackService } from './userActions';
 import { getAdditionalWelcomeMessage } from './welcomeMessageProvider';
-import { runTeenvaChat, shouldHandleTeenvaChat } from '../../teenvaAgent/teenvaChatRuntime';
+import '../../teenvaAgent/teenvaChatRuntime';
 
 export class ChatAgentService implements IChatAgentService {
 	declare readonly _serviceBrand: undefined;
@@ -196,9 +196,6 @@ Learn more about [GitHub Copilot](https://docs.github.com/copilot/using-github-c
 
 	private getChatParticipantHandler(id: string, name: string, defaultIntentIdOrGetter: IntentOrGetter): vscode.ChatExtendedRequestHandler {
 		return async (request, context, stream, token): Promise<vscode.ChatResult> => {
-			if (shouldHandleTeenvaChat(request)) {
-				return runTeenvaChat(request, context, stream, token);
-			}
 			markChatExt(request.sessionId, ChatExtPerfMark.WillHandleParticipant);
 			// Tier attribution is needed even when the routing row is hidden.
 			const autoRouting = reportAutoModeRouting(request, stream, this.automodeService, token, request.location2 === undefined && !isAutoExplainabilityHidden(this.experimentationService));
