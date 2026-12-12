@@ -1,6 +1,6 @@
 # Publish Teenva Coder installers
 
-These scripts build Teenva Coder on the machine you run them on, then copy the installer to the Teenva server over SSH. The login page at `https://ai.teenvaai.in/auth` reads `/ai-storage/downloads/teenva-coder` and turns each OS button on when a matching file is present.
+These scripts build Teenva Coder on the machine you run them on, then copy the installer to the Teenva server over SSH with a **password**. The login page at `https://ai.teenvaai.in/auth` reads `/ai-storage/downloads/teenva-coder` and turns each OS button on when a matching file is present.
 
 | Script | Run on | Produces |
 | --- | --- | --- |
@@ -9,49 +9,49 @@ These scripts build Teenva Coder on the machine you run them on, then copy the i
 
 Ubuntu packages are built on the Linux server itself (not with these scripts).
 
-## Shared settings
+## What you will be asked
 
-```bash
-export TEENVA_DEPLOY_HOST=192.168.29.137   # SSH host of this Teenva server
-export TEENVA_DEPLOY_USER=teenva           # optional, default teenva
-export TEENVA_DEPLOY_PORT=22               # optional
-export TEENVA_DEPLOY_DIR=/ai-storage/downloads/teenva-coder
-# export TEENVA_DEPLOY_KEY=~/.ssh/id_ed25519
-```
+When you run either script it asks for:
 
-Use an SSH key that can log in as `teenva` and write to that folder. Password prompts also work if your `ssh`/`scp` allow them.
+1. SSH username (press Enter for `teenva`)
+2. Server IP or host
+3. SSH password (hidden)
+
+No SSH key is used. Login is password-only.
 
 ## macOS
 
 ```bash
 cd /path/to/teenva-coder
 chmod +x scripts/deploy/publish-macos.sh
-export TEENVA_DEPLOY_HOST=192.168.29.137
 ./scripts/deploy/publish-macos.sh
 ```
 
-Needs Node.js 24 (see `.nvmrc`), pnpm 10+, Xcode command-line tools, and Python 3.10+ for the DMG step.
+Needs Node.js 24 (see `.nvmrc`), pnpm, Xcode command-line tools, and Python 3.10+ for the DMG step.
 
-Upload an already-built DMG without rebuilding:
+Optional: install `sshpass` so the password helper is simpler:
 
 ```bash
-TEENVA_SKIP_BUILD=1 TEENVA_DMG_PATH=./out/TeenvaCoder.dmg ./scripts/deploy/publish-macos.sh
+brew install hudochenkov/sshpass/sshpass
 ```
 
 ## Windows
 
 ```powershell
 cd C:\path\to\teenva-coder
-$env:TEENVA_DEPLOY_HOST = "192.168.29.137"
 .\scripts\deploy\publish-windows.ps1
 ```
 
 Needs Node.js 24, pnpm, Visual Studio with the Desktop C++ workload, and OpenSSH Client (`scp` / `ssh`).
 
-Upload an already-built installer without rebuilding:
+## Optional overrides
 
-```powershell
-$env:TEENVA_SKIP_BUILD = "1"
-$env:TEENVA_EXE_PATH = "C:\path\to\TeenvaCoder-setup.exe"
-.\scripts\deploy\publish-windows.ps1
+You can set these before running to skip a prompt:
+
+```bash
+export TEENVA_DEPLOY_USER=teenva
+export TEENVA_DEPLOY_HOST=192.168.29.137
+export TEENVA_DEPLOY_PASSWORD='your-password'
 ```
+
+Other options: `TEENVA_DEPLOY_PORT` (default `22`), `TEENVA_DEPLOY_DIR` (default `/ai-storage/downloads/teenva-coder`), `TEENVA_SKIP_BUILD=1` with `TEENVA_DMG_PATH` / `TEENVA_EXE_PATH` to upload an existing installer without rebuilding.

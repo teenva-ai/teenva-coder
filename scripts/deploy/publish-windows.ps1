@@ -1,23 +1,23 @@
 # Build Teenva Coder on this Windows machine, then copy the installer to the download server.
 #
 # Usage (PowerShell):
-#   $env:TEENVA_DEPLOY_HOST = "192.168.29.137"   # or your public SSH host
 #   .\scripts\deploy\publish-windows.ps1
 #
-# Optional environment:
-#   TEENVA_DEPLOY_USER   default: teenva
+# The script asks for:
+#   1) SSH username
+#   2) Server IP or host
+#   3) SSH password
+#
+# Optional environment (skips the matching prompt when set):
+#   TEENVA_DEPLOY_USER, TEENVA_DEPLOY_HOST, TEENVA_DEPLOY_PASSWORD
 #   TEENVA_DEPLOY_PORT   default: 22
 #   TEENVA_DEPLOY_DIR    default: /ai-storage/downloads/teenva-coder
-#   TEENVA_DEPLOY_KEY    optional path to an SSH private key (-i)
 #   TEENVA_ARCH          x64 or arm64 (default: this PC's CPU)
 #   TEENVA_SKIP_INSTALL  set to 1 to skip pnpm install
 #   TEENVA_SKIP_BUILD    set to 1 to upload an existing .exe only
 #   TEENVA_EXE_PATH      path to an existing .exe when TEENVA_SKIP_BUILD=1
 #
-# Needs: Node.js 24, pnpm 12.26, Visual Studio C++ tools, OpenSSH Client (scp/ssh).
-# The login page at https://ai.teenvaai.in/auth turns the Windows button on
-# as soon as an .exe/.msi (or a file with windows/win32 in the name) lands in
-# TEENVA_DEPLOY_DIR.
+# Uses password login only (no SSH key) through OpenSSH's SSH_ASKPASS.
 
 $ErrorActionPreference = "Stop"
 
@@ -36,17 +36,119 @@ $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $ParentDir = Split-Path $RepoRoot -Parent
 Set-Location $RepoRoot
 
-$DeployHost = $env:TEENVA_DEPLOY_HOST
-$DeployUser = if ($env:TEENVA_DEPLOY_USER) { $env:TEENVA_DEPLOY_USER } else { "teenva" }
 $DeployPort = if ($env:TEENVA_DEPLOY_PORT) { $env:TEENVA_DEPLOY_PORT } else { "22" }
 $DeployDir = if ($env:TEENVA_DEPLOY_DIR) { $env:TEENVA_DEPLOY_DIR } else { "/ai-storage/downloads/teenva-coder" }
-$DeployKey = $env:TEENVA_DEPLOY_KEY
+$PassFile = $null
+$AskPassFile = $null
+
+function Clear-DeploySecrets {
+	if ($PassFile -and (Test-Path $PassFile)) {
+		Remove-Item -Force $PassFile -ErrorAction SilentlyContinue
+	}
+	if ($AskPassFile -and (Test-Path $AskPassFile)) {
+		Remove-Item -Force $AskPassFile -ErrorAction SilentlyContinue
+	}
+	Remove-Item Env:TEENVA_SSH_PASSWORD -ErrorAction SilentlyContinue
+	Remove-Item Env:SSH_ASKPASS -ErrorAction SilentlyContinue
+	Remove-Item Env:SSH_ASKPASS_REQUIRE -ErrorAction SilentlyContinue
+}
+
+trap {
+	Clear-DeploySecrets
+	break
+}
+
+function Read-DeployLogin {
+	if ($env:TEENVA_DEPLOY_USER) {
+		$script:DeployUser = $env:TEENVA_DEPLOY_USER
+	} else {
+		$entered = Read-Host "SSH username [teenva]"
+		if ([string]::IsNullOrWhiteSpace($entered)) {
+			$script:DeployUser = "teenva"
+		} else {
+			$script:DeployUser = $entered
+		}
+	}
+
+	if ($env:TEENVA_DEPLOY_HOST) {
+		$script:DeployHost = $env:TEENVA_DEPLOY_HOST
+	} else {
+		$script:DeployHost = Read-Host "Server IP or host"
+	}
+	if ([string]::IsNullOrWhiteSpace($script:DeployHost)) {
+		Die "server IP or host is required"
+	}
+
+	if ($env:TEENVA_DEPLOY_PASSWORD) {
+		$script:DeployPassword = $env:TEENVA_DEPLOY_PASSWORD
+	} else {
+		$secure = Read-Host "SSH password" -AsSecureString
+		$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+		try {
+			$script:DeployPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+		} finally {
+			[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+		}
+	}
+	if ([string]::IsNullOrEmpty($script:DeployPassword)) {
+		Die "SSH password is required"
+	}
+}
+
+function Setup-PasswordSsh {
+	$script:SshTarget = "$DeployUser@$DeployHost"
+	$script:SshArgs = @(
+		"-p", $DeployPort,
+		"-o", "StrictHostKeyChecking=accept-new",
+		"-o", "PreferredAuthentications=password",
+		"-o", "PubkeyAuthentication=no",
+		"-o", "NumberOfPasswordPrompts=1",
+		"-o", "IdentitiesOnly=yes"
+	)
+	$script:ScpArgs = @(
+		"-P", $DeployPort,
+		"-o", "StrictHostKeyChecking=accept-new",
+		"-o", "PreferredAuthentications=password",
+		"-o", "PubkeyAuthentication=no",
+		"-o", "NumberOfPasswordPrompts=1",
+		"-o", "IdentitiesOnly=yes"
+	)
+
+	$script:PassFile = Join-Path $env:TEMP ("teenva-ssh-pass-" + $PID + ".txt")
+	$script:AskPassFile = Join-Path $env:TEMP ("teenva-ssh-askpass-" + $PID + ".cmd")
+	[System.IO.File]::WriteAllText($PassFile, $DeployPassword)
+	$cmd = "@echo off`r`ntype `"$PassFile`""
+	[System.IO.File]::WriteAllText($AskPassFile, $cmd)
+	$env:SSH_ASKPASS = $AskPassFile
+	$env:SSH_ASKPASS_REQUIRE = "force"
+	# OpenSSH on Windows only calls ASKPASS when it believes a display exists.
+	if (-not $env:DISPLAY) {
+		$env:DISPLAY = "1"
+	}
+}
+
+function Invoke-Remote([string]$RemoteCommand) {
+	# Redirect stdin so ssh will not try an interactive password prompt.
+	$null | & ssh @SshArgs $SshTarget $RemoteCommand
+	if ($LASTEXITCODE -ne 0) {
+		Die "ssh failed: $RemoteCommand"
+	}
+}
+
+function Upload-File([string]$Source, [string]$DestName) {
+	Write-Host "==> ensuring remote download folder exists"
+	Invoke-Remote "mkdir -p '$DeployDir'"
+	Write-Host "==> uploading $DestName"
+	$null | & scp @ScpArgs $Source "${SshTarget}:${DeployDir}/${DestName}.partial"
+	if ($LASTEXITCODE -ne 0) {
+		Die "scp failed"
+	}
+	Invoke-Remote "mv '${DeployDir}/${DestName}.partial' '${DeployDir}/${DestName}'"
+	Invoke-Remote "ls -lh '${DeployDir}/${DestName}'"
+}
 
 if (-not $IsWindows -and $env:OS -notlike "*Windows*") {
 	Die "run this script on Windows"
-}
-if (-not $DeployHost) {
-	Die "set TEENVA_DEPLOY_HOST to the SSH host of the Teenva server"
 }
 
 Need scp
@@ -60,6 +162,11 @@ if ($Arch -ne "x64" -and $Arch -ne "arm64") {
 	Die "TEENVA_ARCH must be x64 or arm64 (got $Arch)"
 }
 
+Write-Host "Teenva Coder Windows publish"
+Write-Host "Enter the SSH login for the download server."
+Read-DeployLogin
+Setup-PasswordSsh
+
 $Version = node -p "require('./package.json').version"
 $RemoteName = "TeenvaCoder-windows-$Arch-$Version.exe"
 $StagingDir = Join-Path $RepoRoot ".build\teenva-publish\windows"
@@ -68,79 +175,56 @@ $SetupDir = Join-Path $RepoRoot ".build\win32-$Arch\user-setup"
 $SetupExe = Join-Path $SetupDir "VSCodeSetup.exe"
 $LocalExe = Join-Path $StagingDir $RemoteName
 
-$SshTarget = "$DeployUser@$DeployHost"
-$SshArgs = @("-p", $DeployPort, "-o", "StrictHostKeyChecking=accept-new")
-$ScpArgs = @("-P", $DeployPort, "-o", "StrictHostKeyChecking=accept-new")
-if ($DeployKey) {
-	$SshArgs += @("-i", $DeployKey)
-	$ScpArgs += @("-i", $DeployKey)
-}
+try {
+	if ($env:TEENVA_SKIP_BUILD -eq "1") {
+		$SrcExe = $env:TEENVA_EXE_PATH
+		if (-not $SrcExe) {
+			Die "TEENVA_SKIP_BUILD=1 needs TEENVA_EXE_PATH"
+		}
+		if (-not (Test-Path $SrcExe)) {
+			Die "installer not found: $SrcExe"
+		}
+		Upload-File $SrcExe $RemoteName
+		Write-Host "==> done. Open https://ai.teenvaai.in/auth — Windows should be downloadable."
+		exit 0
+	}
 
-function Invoke-Remote([string]$RemoteCommand) {
-	& ssh @SshArgs $SshTarget $RemoteCommand
+	$NodeMajor = node -p "process.versions.node.split('.')[0]"
+	if ($NodeMajor -ne "24") {
+		Die "Node.js 24 is required (see .nvmrc). Current: $(node -v)"
+	}
+
+	if ($env:TEENVA_SKIP_INSTALL -ne "1") {
+		Write-Host "==> pnpm install"
+		pnpm install
+		if ($LASTEXITCODE -ne 0) {
+			Die "pnpm install failed"
+		}
+	}
+
+	Write-Host "==> building Teenva Coder for win32-$Arch"
+	pnpm run gulp "vscode-win32-$Arch-min"
 	if ($LASTEXITCODE -ne 0) {
-		Die "ssh failed: $RemoteCommand"
+		Die "gulp package failed"
 	}
-}
+	if (-not (Test-Path $AppDir)) {
+		Die "build finished but the app folder is missing: $AppDir"
+	}
 
-function Upload-File([string]$Source, [string]$DestName) {
-	Write-Host "==> ensuring remote download folder exists"
-	Invoke-Remote "mkdir -p '$DeployDir'"
-	Write-Host "==> uploading $DestName"
-	& scp @ScpArgs $Source "${SshTarget}:${DeployDir}/${DestName}.partial"
+	Write-Host "==> building Windows user installer"
+	pnpm run gulp "vscode-win32-$Arch-user-setup"
 	if ($LASTEXITCODE -ne 0) {
-		Die "scp failed"
+		Die "Windows setup packaging failed"
 	}
-	Invoke-Remote "mv '${DeployDir}/${DestName}.partial' '${DeployDir}/${DestName}'"
-	Invoke-Remote "ls -lh '${DeployDir}/${DestName}'"
-}
+	if (-not (Test-Path $SetupExe)) {
+		Die "installer was not created at $SetupExe"
+	}
 
-if ($env:TEENVA_SKIP_BUILD -eq "1") {
-	$SrcExe = $env:TEENVA_EXE_PATH
-	if (-not $SrcExe) {
-		Die "TEENVA_SKIP_BUILD=1 needs TEENVA_EXE_PATH"
-	}
-	if (-not (Test-Path $SrcExe)) {
-		Die "installer not found: $SrcExe"
-	}
-	Upload-File $SrcExe $RemoteName
+	New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null
+	Copy-Item -Force $SetupExe $LocalExe
+
+	Upload-File $LocalExe $RemoteName
 	Write-Host "==> done. Open https://ai.teenvaai.in/auth — Windows should be downloadable."
-	exit 0
+} finally {
+	Clear-DeploySecrets
 }
-
-$NodeMajor = node -p "process.versions.node.split('.')[0]"
-if ($NodeMajor -ne "24") {
-	Die "Node.js 24 is required (see .nvmrc). Current: $(node -v)"
-}
-
-if ($env:TEENVA_SKIP_INSTALL -ne "1") {
-	Write-Host "==> pnpm install"
-	pnpm install
-	if ($LASTEXITCODE -ne 0) {
-		Die "pnpm install failed"
-	}
-}
-
-Write-Host "==> building Teenva Coder for win32-$Arch"
-pnpm run gulp "vscode-win32-$Arch-min"
-if ($LASTEXITCODE -ne 0) {
-	Die "gulp package failed"
-}
-if (-not (Test-Path $AppDir)) {
-	Die "build finished but the app folder is missing: $AppDir"
-}
-
-Write-Host "==> building Windows user installer"
-pnpm run gulp "vscode-win32-$Arch-user-setup"
-if ($LASTEXITCODE -ne 0) {
-	Die "Windows setup packaging failed"
-}
-if (-not (Test-Path $SetupExe)) {
-	Die "installer was not created at $SetupExe"
-}
-
-New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null
-Copy-Item -Force $SetupExe $LocalExe
-
-Upload-File $LocalExe $RemoteName
-Write-Host "==> done. Open https://ai.teenvaai.in/auth — Windows should be downloadable."
