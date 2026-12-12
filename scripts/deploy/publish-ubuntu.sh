@@ -216,6 +216,9 @@ APP_DIR="${PARENT_DIR}/VSCode-linux-${ARCH}"
 LOCAL_DEB="${STAGING_DIR}/${REMOTE_NAME}"
 DEB_OUT_DIR="${REPO_ROOT}/.build/linux/deb/${DEB_ARCH}/deb"
 
+# Avoid the Microsoft sysroot download that often times out on prepare-deb.
+export TEENVA_USE_REFERENCE_LINUX_DEPS="${TEENVA_USE_REFERENCE_LINUX_DEPS:-1}"
+
 if [[ "${TEENVA_SKIP_BUILD:-0}" == "1" ]]; then
 	SRC_DEB="${TEENVA_DEB_PATH:-}"
 	[[ -n "${SRC_DEB}" ]] || die "TEENVA_SKIP_BUILD=1 needs TEENVA_DEB_PATH"
@@ -233,11 +236,16 @@ if [[ "${TEENVA_SKIP_INSTALL:-0}" != "1" ]]; then
 	pnpm install
 fi
 
-echo "==> building Teenva Coder for linux-${ARCH}"
-pnpm run gulp "vscode-linux-${ARCH}-min"
+if [[ -d "${APP_DIR}" && "${TEENVA_FORCE_APP_BUILD:-0}" != "1" ]]; then
+	echo "==> reusing existing app at ${APP_DIR}"
+	echo "    (set TEENVA_FORCE_APP_BUILD=1 to rebuild it)"
+else
+	echo "==> building Teenva Coder for linux-${ARCH}"
+	pnpm run gulp "vscode-linux-${ARCH}-min"
+fi
 [[ -d "${APP_DIR}" ]] || die "build finished but the app folder is missing: ${APP_DIR}"
 
-echo "==> preparing .deb"
+echo "==> preparing .deb (reference Linux dependencies; no sysroot download)"
 pnpm run gulp "vscode-linux-${ARCH}-prepare-deb"
 echo "==> building .deb"
 pnpm run gulp "vscode-linux-${ARCH}-build-deb"

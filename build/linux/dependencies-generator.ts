@@ -43,6 +43,16 @@ export async function getDependencies(packageType: 'deb' | 'rpm', buildDir: stri
 		throw new Error('Invalid RPM arch string ' + arch);
 	}
 
+	// Teenva publish path: skip the Microsoft/Electron sysroot download when the
+	// network times out. Use the checked-in reference dependency list instead.
+	if (process.env['TEENVA_USE_REFERENCE_LINUX_DEPS'] === '1') {
+		const reference = packageType === 'deb'
+			? debianGeneratedDeps[arch as DebianArchString]
+			: rpmGeneratedDeps[arch as RpmArchString];
+		console.log(`TEENVA_USE_REFERENCE_LINUX_DEPS=1: using ${reference.length} reference ${packageType} dependencies for ${arch}`);
+		return reference;
+	}
+
 	// Get the files for which we want to find dependencies.
 	// Native modules are unpacked next to the ASAR archive in `node_modules.asar.unpacked`.
 	const nativeModulesPath = path.join(buildDir, 'resources', 'app', 'node_modules.asar.unpacked');
