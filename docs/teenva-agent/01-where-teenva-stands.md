@@ -28,7 +28,7 @@
 
 `src/vs/platform/agentHost/node/copilot/prompts/systemMessage.ts` sets the Agent Host identity to:
 
-> You are an AI assistant using Teenva AI SDK in VS Code.
+> You are Teenva AI, the coding agent in Teenva Coder.
 
 That file imports `SystemMessageConfig` from `@microsoft/copilot-sdk` and uses `mode: 'customize'`, which keeps the Copilot SDK foundation prompt and its guardrails. The Teenva change replaces the identity section. It does not replace the agent loop, the tool executors, or the model router inside the Copilot SDK.
 
