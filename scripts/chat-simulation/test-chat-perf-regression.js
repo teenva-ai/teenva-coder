@@ -164,7 +164,7 @@ function detectBuildMode(electronPath) {
 	if (electronPath.includes('.vscode-test')) {
 		return 'release';
 	}
-	if (electronPath.includes('VSCode-')) {
+	if (electronPath.includes('Teenva-Coder-') || electronPath.includes('VSCode-')) {
 		return 'production';
 	}
 	return 'dev';
@@ -190,14 +190,14 @@ function buildModeLabel(mode) {
  * Returns the path to the Electron executable in the packaged output.
  *
  * The gulp task compiles TypeScript, bundles JS, and packages with Electron
- * into `../VSCode-<platform>-<arch>/`.  This is the same process used for
+ * into `../Teenva-Coder-<platform>-<arch>/`.  This is the same process used for
  * release builds, minus minification and mangling.
  */
 function buildProductionBuild() {
 	const product = require(path.join(ROOT, 'product.json'));
 	const platform = process.platform;
 	const arch = process.arch;
-	const destDir = path.join(ROOT, '..', `VSCode-${platform}-${arch}`);
+	const destDir = path.join(ROOT, '..', `Teenva-Coder-${platform}-${arch}`);
 
 	console.log('[chat-simulation] Building local production package (gulp vscode)...');
 	console.log('[chat-simulation] This may take a few minutes on the first run.');
@@ -370,17 +370,17 @@ function exceedsThreshold(threshold, change, absoluteDelta) {
 async function runOnce(electronPath, scenario, mockServer, verbose, runIndex, runDir, role, settingsOverrides, runOpts) {
 	const takeHeapSnapshots = runOpts?.heapSnapshots ?? false;
 	const { userDataDir, extDir, logsDir } = prepareRunDir(runIndex, mockServer, settingsOverrides);
-	const isDevBuild = !electronPath.includes('.vscode-test') && !electronPath.includes('VSCode-');
+	const isDevBuild = !electronPath.includes('.vscode-test') && !electronPath.includes('Teenva-Coder-') && !electronPath.includes('VSCode-');
 	// Extract a clean build label from the path.
-	// Dev:          .build/electron/Code - OSS.app/.../Code - OSS  → "dev"
+	// Dev:          .build/electron/Teenva Coder.app/.../Teenva Coder  → "dev"
 	// Stable:       .vscode-test/vscode-darwin-arm64-1.115.0/Visual Studio Code.app/.../Electron → "1.115.0"
-	// Production:   ../VSCode-darwin-arm64/Code - OSS.app/.../Code - OSS → "production"
+	// Production:   ../Teenva-Coder-darwin-arm64/Teenva Coder.app/.../Teenva Coder → "production"
 	let buildLabel = 'dev';
 	if (!isDevBuild) {
 		const vscodeTestMatch = electronPath.match(/vscode-test\/vscode-[^/]*?-(\d+\.\d+\.\d+)/);
 		if (vscodeTestMatch) {
 			buildLabel = vscodeTestMatch[1];
-		} else if (electronPath.includes('VSCode-')) {
+		} else if (electronPath.includes('Teenva-Coder-') || electronPath.includes('VSCode-')) {
 			buildLabel = 'production';
 		} else {
 			buildLabel = path.basename(electronPath);

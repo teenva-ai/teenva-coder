@@ -39,9 +39,9 @@ steps:
   - script: |
       set -e
       tar -xzf $(Build.ArtifactStagingDirectory)/copilot-shim/*.tar.gz -C $(Build.ArtifactStagingDirectory)/copilot-shim
-      install -D -m 755 $(Build.ArtifactStagingDirectory)/copilot-shim/copilot $(agent.builddirectory)/VSCode-linux-$(VSCODE_ARCH)/bin/copilot-shim/copilot
-      if [ -d "$(agent.builddirectory)/vscode-server-linux-$(VSCODE_ARCH)" ]; then
-        install -D -m 755 $(Build.ArtifactStagingDirectory)/copilot-shim/copilot $(agent.builddirectory)/vscode-server-linux-$(VSCODE_ARCH)/bin/copilot-shim/copilot
+      install -D -m 755 $(Build.ArtifactStagingDirectory)/copilot-shim/copilot $(agent.builddirectory)/Teenva-Coder-linux-$(VSCODE_ARCH)/bin/copilot-shim/copilot
+      if [ -d "$(agent.builddirectory)/Teenva-Coder-server-linux-$(VSCODE_ARCH)" ]; then
+        install -D -m 755 $(Build.ArtifactStagingDirectory)/copilot-shim/copilot $(agent.builddirectory)/Teenva-Coder-server-linux-$(VSCODE_ARCH)/bin/copilot-shim/copilot
       fi
     displayName: Mix in Copilot shim
 
@@ -49,7 +49,7 @@ steps:
       set -e
       ARCHIVE_PATH=".build/linux/client/code-${{ parameters.VSCODE_QUALITY }}-$(VSCODE_ARCH)-$(date +%s).tar.gz"
       mkdir -p $(dirname $ARCHIVE_PATH)
-      tar -czf $ARCHIVE_PATH -C .. VSCode-linux-$(VSCODE_ARCH)
+      tar -czf $ARCHIVE_PATH -C .. Teenva-Coder-linux-$(VSCODE_ARCH)
       echo "##vso[task.setvariable variable=CLIENT_PATH]$ARCHIVE_PATH"
       echo "##vso[task.setvariable variable=CLIENT_ARCHIVE_NAME]$(basename $ARCHIVE_PATH)"
     displayName: Archive client
@@ -57,17 +57,17 @@ steps:
   - ${{ if ne(parameters.VSCODE_ARCH, 'armhf') }}:
     - script: |
         set -e
-        ARCHIVE_PATH=".build/linux/server/vscode-server-linux-$(VSCODE_ARCH).tar.gz"
+        ARCHIVE_PATH=".build/linux/server/Teenva-Coder-server-linux-$(VSCODE_ARCH).tar.gz"
         mkdir -p $(dirname $ARCHIVE_PATH)
-        tar --owner=0 --group=0 -czf $ARCHIVE_PATH -C .. vscode-server-linux-$(VSCODE_ARCH)
+        tar --owner=0 --group=0 -czf $ARCHIVE_PATH -C .. Teenva-Coder-server-linux-$(VSCODE_ARCH)
         echo "##vso[task.setvariable variable=SERVER_PATH]$ARCHIVE_PATH"
       displayName: Archive server
 
     - script: |
         set -e
-        ARCHIVE_PATH=".build/linux/web/vscode-server-linux-$(VSCODE_ARCH)-web.tar.gz"
+        ARCHIVE_PATH=".build/linux/web/Teenva-Coder-server-linux-$(VSCODE_ARCH)-web.tar.gz"
         mkdir -p $(dirname $ARCHIVE_PATH)
-        tar --owner=0 --group=0 -czf $ARCHIVE_PATH -C .. vscode-server-linux-$(VSCODE_ARCH)-web
+        tar --owner=0 --group=0 -czf $ARCHIVE_PATH -C .. Teenva-Coder-server-linux-$(VSCODE_ARCH)-web
         echo "##vso[task.setvariable variable=WEB_PATH]$ARCHIVE_PATH"
       displayName: Archive server (web)
 

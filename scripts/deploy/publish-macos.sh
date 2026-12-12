@@ -174,8 +174,8 @@ setup_password_ssh
 VERSION="$(node -p "require('./package.json').version")"
 REMOTE_NAME="TeenvaCoder-macos-${ARCH}-${VERSION}.dmg"
 STAGING_DIR="${REPO_ROOT}/.build/teenva-publish/macos"
-APP_DIR="${PARENT_DIR}/VSCode-darwin-${ARCH}"
-APP_PATH="${APP_DIR}/Teenva Coder - AI-Powered Coding Tool.app"
+APP_DIR="${PARENT_DIR}/Teenva-Coder-darwin-${ARCH}"
+APP_PATH="${APP_DIR}/Teenva Coder.app"
 LOCAL_DMG="${STAGING_DIR}/${REMOTE_NAME}"
 
 if [[ "${TEENVA_SKIP_BUILD:-0}" == "1" ]]; then
@@ -201,14 +201,14 @@ pnpm run gulp "vscode-darwin-${ARCH}-min"
 [[ -d "${APP_PATH}" ]] || die "build finished but the app is missing: ${APP_PATH}"
 
 mkdir -p "${STAGING_DIR}"
-rm -f "${LOCAL_DMG}" "${STAGING_DIR}/VSCode-darwin-${ARCH}.dmg"
+rm -f "${LOCAL_DMG}" "${STAGING_DIR}/Teenva-Coder-darwin-${ARCH}.dmg"
 
 echo "==> creating DMG"
 export VSCODE_ARCH="${ARCH}"
 export VSCODE_QUALITY="${VSCODE_QUALITY:-stable}"
 node build/darwin/create-dmg.ts "${PARENT_DIR}" "${STAGING_DIR}"
 
-RAW_DMG="${STAGING_DIR}/VSCode-darwin-${ARCH}.dmg"
+RAW_DMG="${STAGING_DIR}/Teenva-Coder-darwin-${ARCH}.dmg"
 [[ -f "${RAW_DMG}" ]] || die "DMG was not created at ${RAW_DMG}"
 mv "${RAW_DMG}" "${LOCAL_DMG}"
 

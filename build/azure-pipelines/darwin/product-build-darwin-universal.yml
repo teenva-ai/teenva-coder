@@ -8,19 +8,19 @@ jobs:
     templateContext:
       outputs:
         - output: pipelineArtifact
-          targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/VSCode-darwin-universal.zip
+          targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-darwin-universal.zip
           artifactName: vscode_client_darwin_$(VSCODE_ARCH)_archive
           displayName: Publish client archive
           condition: and(succeeded(), ne(variables['CLIENT_ARCHIVE_PUBLISHED'], 'true'))
-          sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/VSCode-darwin-$(VSCODE_ARCH)
+          sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH)
           sbomPackageName: "VS Code macOS $(VSCODE_ARCH)"
           sbomPackageVersion: $(Build.SourceVersion)
         - output: pipelineArtifact
-          targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_dmg/VSCode-darwin-$(VSCODE_ARCH).dmg
+          targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_dmg/Teenva-Coder-darwin-$(VSCODE_ARCH).dmg
           artifactName: vscode_client_darwin_$(VSCODE_ARCH)_dmg
           displayName: Publish client DMG
           condition: and(succeeded(), ne(variables['CLIENT_DMG_PUBLISHED'], 'true'))
-          sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/VSCode-darwin-$(VSCODE_ARCH)
+          sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH)
           sbomPackageName: "VS Code macOS $(VSCODE_ARCH)"
           sbomPackageVersion: $(Build.SourceVersion)
     steps:
@@ -102,15 +102,15 @@ jobs:
 
       - script: |
           set -e
-          unzip $(Pipeline.Workspace)/unsigned_vscode_client_darwin_x64_archive/VSCode-darwin-x64.zip -d $(agent.builddirectory)/VSCode-darwin-x64 &
-          unzip $(Pipeline.Workspace)/unsigned_vscode_client_darwin_arm64_archive/VSCode-darwin-arm64.zip -d $(agent.builddirectory)/VSCode-darwin-arm64 &
+          unzip $(Pipeline.Workspace)/unsigned_vscode_client_darwin_x64_archive/Teenva-Coder-darwin-x64.zip -d $(agent.builddirectory)/Teenva-Coder-darwin-x64 &
+          unzip $(Pipeline.Workspace)/unsigned_vscode_client_darwin_arm64_archive/Teenva-Coder-darwin-arm64.zip -d $(agent.builddirectory)/Teenva-Coder-darwin-arm64 &
           wait
           DEBUG=* node build/darwin/create-universal-app.ts $(agent.builddirectory)
         displayName: Create Universal App
 
       - script: |
           set -e
-          APP_ROOT="$(Agent.BuildDirectory)/VSCode-darwin-$(VSCODE_ARCH)"
+          APP_ROOT="$(Agent.BuildDirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH)"
           APP_NAME="`ls $APP_ROOT | head -n 1`"
           APP_PATH="$APP_ROOT/$APP_NAME" node build/darwin/verify-macho.ts universal
         displayName: Verify arch of Mach-O objects
@@ -137,14 +137,14 @@ jobs:
           DMG_OUT="$(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_dmg"
           mkdir -p $DMG_OUT
           node build/darwin/create-dmg.ts $(agent.builddirectory) $DMG_OUT
-          python3 build/darwin/patch-dmg.py $DMG_OUT/VSCode-darwin-$(VSCODE_ARCH).dmg resources/darwin/disk.icns
-          echo "##vso[task.setvariable variable=DMG_PATH]$DMG_OUT/VSCode-darwin-$(VSCODE_ARCH).dmg"
+          python3 build/darwin/patch-dmg.py $DMG_OUT/Teenva-Coder-darwin-$(VSCODE_ARCH).dmg resources/darwin/disk.icns
+          echo "##vso[task.setvariable variable=DMG_PATH]$DMG_OUT/Teenva-Coder-darwin-$(VSCODE_ARCH).dmg"
         displayName: Create DMG installer
 
       - script: |
           set -e
           mkdir -p $(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_archive
-          pushd $(agent.builddirectory)/VSCode-darwin-$(VSCODE_ARCH) && zip -r -X -y $(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_archive/VSCode-darwin-$(VSCODE_ARCH).zip * && popd
+          pushd $(agent.builddirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH) && zip -r -X -y $(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-darwin-$(VSCODE_ARCH).zip * && popd
         displayName: Archive build
 
       - task: UseDotNet@2
@@ -177,12 +177,12 @@ jobs:
           SYSTEM_ACCESSTOKEN: $(System.AccessToken)
         displayName: ✍️ Codesign & Notarize
 
-      - script: unzip $(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_archive/VSCode-darwin-$(VSCODE_ARCH).zip -d $(Build.ArtifactStagingDirectory)/VSCode-darwin-$(VSCODE_ARCH)
+      - script: unzip $(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-darwin-$(VSCODE_ARCH).zip -d $(Build.ArtifactStagingDirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH)
         displayName: Extract signed app
 
       - script: |
           set -e
-          APP_ROOT="$(Build.ArtifactStagingDirectory)/VSCode-darwin-$(VSCODE_ARCH)"
+          APP_ROOT="$(Build.ArtifactStagingDirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH)"
           APP_NAME="`ls $APP_ROOT | head -n 1`"
           APP_PATH="$APP_ROOT/$APP_NAME"
           codesign -dv --deep --verbose=4 "$APP_PATH"
@@ -208,10 +208,10 @@ jobs:
       - script: |
           set -e
           mkdir -p $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive
-          mv $(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_archive/VSCode-darwin-$(VSCODE_ARCH).zip $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/VSCode-darwin-$(VSCODE_ARCH).zip
+          mv $(Pipeline.Workspace)/vscode_client_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-darwin-$(VSCODE_ARCH).zip $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-darwin-$(VSCODE_ARCH).zip
 
           mkdir -p $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_dmg
-          mv $(DMG_PATH) $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_dmg/VSCode-darwin-$(VSCODE_ARCH).dmg
+          mv $(DMG_PATH) $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_dmg/Teenva-Coder-darwin-$(VSCODE_ARCH).dmg
         displayName: Move artifact to out directory
 
       # Pipeline artifacts can't be overwritten, so a retry of this job must skip

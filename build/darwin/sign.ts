@@ -145,7 +145,7 @@ async function main(buildDir?: string): Promise<void> {
 		throw new Error('$VSCODE_ARCH not set');
 	}
 
-	const appRoot = path.join(buildDir, `VSCode-darwin-${arch}`);
+	const appRoot = path.join(buildDir, `Teenva-Coder-darwin-${arch}`);
 	const appName = product.nameLong + '.app';
 	const infoPlistPath = path.resolve(appRoot, appName, 'Contents', 'Info.plist');
 

@@ -129,9 +129,9 @@ steps:
         $ErrorActionPreference = "Stop"
         $TestDir = "$(agent.builddirectory)\test"
         New-Item -ItemType Directory -Path $TestDir -Force
-        ${{ iif(eq(parameters.VSCODE_BUILD_CLIENT, true), 'Copy-Item -Path "$(agent.builddirectory)\VSCode-win32-$(VSCODE_ARCH)" -Destination "$TestDir\VSCode-win32-$(VSCODE_ARCH)" -Recurse -Force', '') }}
-        ${{ iif(eq(parameters.VSCODE_BUILD_SERVER, true), 'Copy-Item -Path "$(agent.builddirectory)\vscode-server-win32-$(VSCODE_ARCH)" -Destination "$TestDir\vscode-server-win32-$(VSCODE_ARCH)" -Recurse -Force', '') }}
-        ${{ iif(eq(parameters.VSCODE_BUILD_SERVER_WEB, true), 'Copy-Item -Path "$(agent.builddirectory)\vscode-server-win32-$(VSCODE_ARCH)-web" -Destination "$TestDir\vscode-server-win32-$(VSCODE_ARCH)-web" -Recurse -Force', '') }}
+        ${{ iif(eq(parameters.VSCODE_BUILD_CLIENT, true), 'Copy-Item -Path "$(agent.builddirectory)\Teenva-Coder-win32-$(VSCODE_ARCH)" -Destination "$TestDir\Teenva-Coder-win32-$(VSCODE_ARCH)" -Recurse -Force', '') }}
+        ${{ iif(eq(parameters.VSCODE_BUILD_SERVER, true), 'Copy-Item -Path "$(agent.builddirectory)\Teenva-Coder-server-win32-$(VSCODE_ARCH)" -Destination "$TestDir\Teenva-Coder-server-win32-$(VSCODE_ARCH)" -Recurse -Force', '') }}
+        ${{ iif(eq(parameters.VSCODE_BUILD_SERVER_WEB, true), 'Copy-Item -Path "$(agent.builddirectory)\Teenva-Coder-server-win32-$(VSCODE_ARCH)-web" -Destination "$TestDir\Teenva-Coder-server-win32-$(VSCODE_ARCH)-web" -Recurse -Force', '') }}
       displayName: Copy builds to test directory
 
   - ${{ if containsValue(parameters.VSCODE_TEST_IDS, 'integration-agent-host-e2e') }}:
@@ -146,12 +146,12 @@ steps:
               # to run with these builds instead of running out of sources.
               . build/azure-pipelines/win32/exec.ps1
               $ErrorActionPreference = "Stop"
-              $AppRoot = "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)"
+              $AppRoot = "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)"
               $ProductJsonPath = (Get-ChildItem -Path "$AppRoot" -Name "product.json" -Recurse | Select-Object -First 1)
               $AppProductJson = Get-Content -Raw -Path "$AppRoot\$ProductJsonPath" | ConvertFrom-Json
               $AppNameShort = $AppProductJson.nameShort
               $env:INTEGRATION_TEST_ELECTRON_PATH = "$AppRoot\$AppNameShort.exe"
-              $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\vscode-server-win32-$(VSCODE_ARCH)"
+              $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\Teenva-Coder-server-win32-$(VSCODE_ARCH)"
               exec { .\scripts\test-agent-host-e2e.bat --build --tfs "Integration Tests"${{ iif(eq(parameters.VSCODE_RERUN_FAILED_TESTS, true), ' --rerun-failed-files 2', '') }} }
           # The runner only uses out-build and .build\electron, so it doesn't need the packaged client
           ${{ else }}:
@@ -175,12 +175,12 @@ steps:
             # to run with these builds instead of running out of sources.
             . build/azure-pipelines/win32/exec.ps1
             $ErrorActionPreference = "Stop"
-            $AppRoot = "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)"
+            $AppRoot = "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)"
             $ProductJsonPath = (Get-ChildItem -Path "$AppRoot" -Name "product.json" -Recurse | Select-Object -First 1)
             $AppProductJson = Get-Content -Raw -Path "$AppRoot\$ProductJsonPath" | ConvertFrom-Json
             $AppNameShort = $AppProductJson.nameShort
             $env:INTEGRATION_TEST_ELECTRON_PATH = "$AppRoot\$AppNameShort.exe"
-            $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\vscode-server-win32-$(VSCODE_ARCH)"
+            $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\Teenva-Coder-server-win32-$(VSCODE_ARCH)"
             exec { .\scripts\test-integration.bat --build --tfs "Integration Tests"${{ iif(eq(parameters.VSCODE_RERUN_FAILED_TESTS, true), ' --rerun-failed-files 2', '') }} }
           env:
             VSCODE_SKIP_PRELAUNCH: '1'
@@ -195,7 +195,7 @@ steps:
           powershell: |
             . build/azure-pipelines/win32/exec.ps1
             $ErrorActionPreference = "Stop"
-            $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\vscode-server-win32-$(VSCODE_ARCH)-web"
+            $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\Teenva-Coder-server-win32-$(VSCODE_ARCH)-web"
             exec { .\scripts\test-web-integration.bat --browser firefox }
           displayName: 🧪 Run integration tests (Browser, Firefox)
           timeoutInMinutes: 30
@@ -208,12 +208,12 @@ steps:
           powershell: |
             . build/azure-pipelines/win32/exec.ps1
             $ErrorActionPreference = "Stop"
-            $AppRoot = "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)"
+            $AppRoot = "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)"
             $ProductJsonPath = (Get-ChildItem -Path "$AppRoot" -Name "product.json" -Recurse | Select-Object -First 1)
             $AppProductJson = Get-Content -Raw -Path "$AppRoot\$ProductJsonPath" | ConvertFrom-Json
             $AppNameShort = $AppProductJson.nameShort
             $env:INTEGRATION_TEST_ELECTRON_PATH = "$AppRoot\$AppNameShort.exe"
-            $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\vscode-server-win32-$(VSCODE_ARCH)"
+            $env:VSCODE_REMOTE_SERVER_PATH = "$(agent.builddirectory)\test\Teenva-Coder-server-win32-$(VSCODE_ARCH)"
             exec { .\scripts\test-remote-integration.bat }
           env:
             VSCODE_SKIP_PRELAUNCH: '1'
@@ -300,7 +300,7 @@ steps:
         testId: smoke-electron
         testStep:
           powershell: |
-            pnpm run smoketest-no-compile --tracing --build "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)"
+            pnpm run smoketest-no-compile --tracing --build "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)"
           env:
             VSCODE_SMOKE_TEST_POLICY: '1'
             ${{ if eq(parameters.VSCODE_ARCH, 'x64') }}:
@@ -345,9 +345,9 @@ steps:
         testId: smoke-wsl-kerberos-proxy
         testStep:
           pwsh: |
-            .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_KERBEROS_SERVER_PATH -Suites $env:WSL_KERBEROS_SUITES --build "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)" --skip-stable-build
+            .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_KERBEROS_SERVER_PATH -Suites $env:WSL_KERBEROS_SUITES --build "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)" --skip-stable-build
             if ($env:WSL_KERBEROS_SANDBOX) {
-              .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_KERBEROS_SERVER_PATH -Suites AgentsWindow -Sandbox --build "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)" --skip-stable-build
+              .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_KERBEROS_SERVER_PATH -Suites AgentsWindow -Sandbox --build "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)" --skip-stable-build
             }
           env:
             WSL_SMOKE_DISTRO: $(WSL_SMOKE_DISTRO)
@@ -368,7 +368,7 @@ steps:
       parameters:
         testId: smoke-wsl-basic-proxy
         testStep:
-          pwsh: .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -ProxyAuth Basic -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_SMOKE_BUILD_SERVER_PATH --build "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)" --skip-stable-build
+          pwsh: .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -ProxyAuth Basic -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_SMOKE_BUILD_SERVER_PATH --build "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)" --skip-stable-build
           env:
             WSL_SMOKE_DISTRO: $(WSL_SMOKE_DISTRO)
             WSL_SMOKE_BUILD_SERVER_PATH: $(WSL_SMOKE_BUILD_SERVER_PATH)
@@ -385,9 +385,9 @@ steps:
         testId: smoke-wsl-basic-pac-proxy
         testStep:
           pwsh: |
-            .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -ProxyAuth BasicPac -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_BASIC_PAC_SERVER_PATH --build "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)" --skip-stable-build
+            .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -ProxyAuth BasicPac -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_BASIC_PAC_SERVER_PATH --build "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)" --skip-stable-build
             if ($env:WSL_BASIC_PAC_SANDBOX) {
-              .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -ProxyAuth BasicPac -Sandbox -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_BASIC_PAC_SERVER_PATH --build "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)" --skip-stable-build
+              .\test\smoke\scripts\run-agents-window-wsl-kerberos-proxy.ps1 -ProxyAuth BasicPac -Sandbox -Distribution $env:WSL_SMOKE_DISTRO -WslServerPath $env:WSL_BASIC_PAC_SERVER_PATH --build "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)" --skip-stable-build
             }
           env:
             WSL_SMOKE_DISTRO: $(WSL_SMOKE_DISTRO)
@@ -415,7 +415,7 @@ steps:
         testStep:
           powershell: pnpm run smoketest-no-compile --web --tracing --headless
           env:
-            VSCODE_REMOTE_SERVER_PATH: $(agent.builddirectory)\test\vscode-server-win32-$(VSCODE_ARCH)-web
+            VSCODE_REMOTE_SERVER_PATH: $(agent.builddirectory)\test\Teenva-Coder-server-win32-$(VSCODE_ARCH)-web
           displayName: 🧪 Run smoke tests (Browser, Chromium)
           timeoutInMinutes: 30
 
@@ -424,9 +424,9 @@ steps:
       parameters:
         testId: smoke-remote
         testStep:
-          powershell: pnpm run smoketest-no-compile --tracing --remote --build "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)"
+          powershell: pnpm run smoketest-no-compile --tracing --remote --build "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)"
           env:
-            VSCODE_REMOTE_SERVER_PATH: $(agent.builddirectory)\test\vscode-server-win32-$(VSCODE_ARCH)
+            VSCODE_REMOTE_SERVER_PATH: $(agent.builddirectory)\test\Teenva-Coder-server-win32-$(VSCODE_ARCH)
           displayName: 🧪 Run smoke tests (Remote)
           timeoutInMinutes: 30
 

@@ -61,10 +61,10 @@ suite('ESRP macOS download stall guard', () => {
 	test('finds only the .tmp files of the pattern', () => {
 		const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'esrp-download-'));
 		try {
-			fs.writeFileSync(path.join(folder, 'vscode-server-darwin-arm64.zip.tmp'), 'abc');
-			fs.writeFileSync(path.join(folder, 'vscode-server-darwin-arm64-web.zip.tmp'), 'abcdef');
-			fs.writeFileSync(path.join(folder, 'vscode-server-darwin-arm64.zip'), 'unsigned');
-			assert.deepEqual([...getEsrpDownloadTempFiles(folder, 'vscode-server-darwin-arm64.zip')], [[path.join(folder, 'vscode-server-darwin-arm64.zip.tmp'), 3]]);
+			fs.writeFileSync(path.join(folder, 'Teenva-Coder-server-darwin-arm64.zip.tmp'), 'abc');
+			fs.writeFileSync(path.join(folder, 'Teenva-Coder-server-darwin-arm64-web.zip.tmp'), 'abcdef');
+			fs.writeFileSync(path.join(folder, 'Teenva-Coder-server-darwin-arm64.zip'), 'unsigned');
+			assert.deepEqual([...getEsrpDownloadTempFiles(folder, 'Teenva-Coder-server-darwin-arm64.zip')], [[path.join(folder, 'Teenva-Coder-server-darwin-arm64.zip.tmp'), 3]]);
 			assert.equal(getEsrpDownloadTempFiles(folder, '*.zip').size, 2);
 			assert.equal(getEsrpDownloadTempFiles(path.join(folder, 'missing'), '*.zip').size, 0);
 		} finally {
@@ -96,12 +96,12 @@ suite('ESRP macOS download stall guard', () => {
 		console.log('ESRP_AUTH_INPUT_READY');
 		const session = fs.existsSync(counterFile) ? Number(fs.readFileSync(counterFile, 'utf8')) + 1 : 1;
 		fs.writeFileSync(counterFile, String(session));
-		const tmp = path.join(folder, 'VSCode-darwin-arm64.zip.tmp');
+		const tmp = path.join(folder, 'Teenva-Coder-darwin-arm64.zip.tmp');
 		fs.appendFileSync(tmp, 'x');
 		if (stallingSessions.split(',').includes(String(session))) {
 			setInterval(() => fs.appendFileSync(tmp, 'x'), 20);
 		} else {
-			fs.renameSync(tmp, path.join(folder, 'VSCode-darwin-arm64.zip'));
+			fs.renameSync(tmp, path.join(folder, 'Teenva-Coder-darwin-arm64.zip'));
 			process.exit(0);
 		}
 	`;
@@ -111,12 +111,12 @@ suite('ESRP macOS download stall guard', () => {
 		const counterFile = path.join(folder, 'sessions');
 		const stalls: number[] = [];
 		try {
-			fs.writeFileSync(path.join(folder, 'VSCode-darwin-arm64.zip'), 'unsigned');
+			fs.writeFileSync(path.join(folder, 'Teenva-Coder-darwin-arm64.zip'), 'unsigned');
 			// A leftover .tmp from an earlier, killed run
-			fs.writeFileSync(path.join(folder, 'VSCode-darwin-arm64.zip.tmp'), 'leftover');
+			fs.writeFileSync(path.join(folder, 'Teenva-Coder-darwin-arm64.zip.tmp'), 'leftover');
 			const createArgs = () => ['-e', fakeEsrpcli, folder, counterFile, stallingSessions];
-			const exitCode = await runWithEsrpDownloadResubmission(process.execPath, createArgs, folder, 'VSCode-darwin-arm64.zip', { windowMs: 150, minBytesPerSecond: MB }, (_stall, attempt) => stalls.push(attempt), 50, 'synthetic-esrp-token');
-			return { exitCode, stalls, sessions: Number(fs.readFileSync(counterFile, 'utf8')), signed: fs.readFileSync(path.join(folder, 'VSCode-darwin-arm64.zip'), 'utf8'), leftover: fs.existsSync(path.join(folder, 'VSCode-darwin-arm64.zip.tmp')) };
+			const exitCode = await runWithEsrpDownloadResubmission(process.execPath, createArgs, folder, 'Teenva-Coder-darwin-arm64.zip', { windowMs: 150, minBytesPerSecond: MB }, (_stall, attempt) => stalls.push(attempt), 50, 'synthetic-esrp-token');
+			return { exitCode, stalls, sessions: Number(fs.readFileSync(counterFile, 'utf8')), signed: fs.readFileSync(path.join(folder, 'Teenva-Coder-darwin-arm64.zip'), 'utf8'), leftover: fs.existsSync(path.join(folder, 'Teenva-Coder-darwin-arm64.zip.tmp')) };
 		} finally {
 			fs.rmSync(folder, { recursive: true, force: true });
 		}
@@ -144,7 +144,7 @@ suite('ESRP macOS download stall guard', () => {
 		try {
 			let sessions = 0;
 			const stalls: number[] = [];
-			const exitCode = await runWithEsrpDownloadResubmission(process.execPath, () => (sessions++, ['-e', 'process.exit(3)']), folder, 'VSCode-darwin-arm64.zip', options, (_stall, attempt) => stalls.push(attempt), 50);
+			const exitCode = await runWithEsrpDownloadResubmission(process.execPath, () => (sessions++, ['-e', 'process.exit(3)']), folder, 'Teenva-Coder-darwin-arm64.zip', options, (_stall, attempt) => stalls.push(attempt), 50);
 			assert.equal(exitCode, 3);
 			assert.equal(sessions, 1);
 			assert.deepEqual(stalls, []);

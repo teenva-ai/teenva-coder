@@ -21,11 +21,11 @@ steps:
       $ErrorActionPreference = "Stop"
       $ArtifactName = (gci -Path "$(Build.ArtifactStagingDirectory)/cli" | Select-Object -last 1).FullName
       Expand-Archive -Path $ArtifactName -DestinationPath "$(Build.ArtifactStagingDirectory)/cli"
-      $ProductJsonPath = (Get-ChildItem -Path "$(Agent.BuildDirectory)\VSCode-win32-$(VSCODE_ARCH)" -Name "product.json" -Recurse | Select-Object -First 1)
-      $AppProductJson = Get-Content -Raw -Path "$(Agent.BuildDirectory)\VSCode-win32-$(VSCODE_ARCH)\$ProductJsonPath" | ConvertFrom-Json
+      $ProductJsonPath = (Get-ChildItem -Path "$(Agent.BuildDirectory)\Teenva-Coder-win32-$(VSCODE_ARCH)" -Name "product.json" -Recurse | Select-Object -First 1)
+      $AppProductJson = Get-Content -Raw -Path "$(Agent.BuildDirectory)\Teenva-Coder-win32-$(VSCODE_ARCH)\$ProductJsonPath" | ConvertFrom-Json
       $CliAppName = $AppProductJson.tunnelApplicationName
       $AppName = $AppProductJson.applicationName
-      Move-Item -Path "$(Build.ArtifactStagingDirectory)/cli/$AppName.exe" -Destination "$(Agent.BuildDirectory)/VSCode-win32-$(VSCODE_ARCH)/bin/$CliAppName.exe"
+      Move-Item -Path "$(Build.ArtifactStagingDirectory)/cli/$AppName.exe" -Destination "$(Agent.BuildDirectory)/Teenva-Coder-win32-$(VSCODE_ARCH)/bin/$CliAppName.exe"
     displayName: Move VS Code CLI
 
   - task: DownloadPipelineArtifact@2
@@ -40,7 +40,7 @@ steps:
       . build/azure-pipelines/win32/exec.ps1
       $ErrorActionPreference = "Stop"
       Expand-Archive -Path "$(Build.ArtifactStagingDirectory)/copilot-shim/unsigned_copilot_shim_win32_$(VSCODE_ARCH).zip" -DestinationPath "$(Build.ArtifactStagingDirectory)/copilot-shim"
-      foreach ($Build in "VSCode-win32-$(VSCODE_ARCH)", "vscode-server-win32-$(VSCODE_ARCH)") {
+      foreach ($Build in "Teenva-Coder-win32-$(VSCODE_ARCH)", "Teenva-Coder-server-win32-$(VSCODE_ARCH)") {
         $ShimDirectory = "$(Agent.BuildDirectory)/$Build/bin/copilot-shim"
         New-Item -ItemType Directory -Path $ShimDirectory -Force | Out-Null
         Copy-Item -Path "$(Build.ArtifactStagingDirectory)/copilot-shim/copilot.exe" -Destination "$ShimDirectory/copilot.exe"
@@ -82,7 +82,7 @@ steps:
       BUILT_CLIENT: "true"
       BUILT_SERVER: "true"
       BUILT_WEB: "true"
-      CodeSigningFolderPath: $(Agent.BuildDirectory)/VSCode-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/vscode-server-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/vscode-server-win32-$(VSCODE_ARCH)-web
+      CodeSigningFolderPath: $(Agent.BuildDirectory)/Teenva-Coder-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/Teenva-Coder-server-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/Teenva-Coder-server-win32-$(VSCODE_ARCH)-web
       # Only ESRP signing (common/sign.ts) uses the job access token
       ${{ if eq(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
@@ -98,12 +98,12 @@ steps:
     - powershell: |
         . build/azure-pipelines/win32/exec.ps1
         $ErrorActionPreference = "Stop"
-        $ProductJsonPath = (Get-ChildItem -Path "$(Agent.BuildDirectory)\VSCode-win32-$(VSCODE_ARCH)" -Name "product.json" -Recurse | Select-Object -First 1)
-        $AppProductJson = Get-Content -Raw -Path "$(Agent.BuildDirectory)\VSCode-win32-$(VSCODE_ARCH)\$ProductJsonPath" | ConvertFrom-Json
+        $ProductJsonPath = (Get-ChildItem -Path "$(Agent.BuildDirectory)\Teenva-Coder-win32-$(VSCODE_ARCH)" -Name "product.json" -Recurse | Select-Object -First 1)
+        $AppProductJson = Get-Content -Raw -Path "$(Agent.BuildDirectory)\Teenva-Coder-win32-$(VSCODE_ARCH)\$ProductJsonPath" | ConvertFrom-Json
         $CliAppName = $AppProductJson.tunnelApplicationName
         $AppName = $AppProductJson.applicationName
         New-Item -ItemType Directory -Path "$(Build.ArtifactStagingDirectory)/cli-standalone" -Force | Out-Null
-        Copy-Item -Path "$(Agent.BuildDirectory)/VSCode-win32-$(VSCODE_ARCH)/bin/$CliAppName.exe" -Destination "$(Build.ArtifactStagingDirectory)/cli-standalone/$AppName.exe"
+        Copy-Item -Path "$(Agent.BuildDirectory)/Teenva-Coder-win32-$(VSCODE_ARCH)/bin/$CliAppName.exe" -Destination "$(Build.ArtifactStagingDirectory)/cli-standalone/$AppName.exe"
       displayName: Stage standalone CLI
 
     - task: ArchiveFiles@2
@@ -118,24 +118,24 @@ steps:
   - powershell: |
       $ErrorActionPreference = "Stop"
 
-      $PackageJsonPath = (Get-ChildItem -Path "..\VSCode-win32-$(VSCODE_ARCH)" -Name "package.json" -Recurse | Select-Object -First 1)
-      $PackageJson = Get-Content -Raw -Path ..\VSCode-win32-$(VSCODE_ARCH)\$PackageJsonPath | ConvertFrom-Json
+      $PackageJsonPath = (Get-ChildItem -Path "..\Teenva-Coder-win32-$(VSCODE_ARCH)" -Name "package.json" -Recurse | Select-Object -First 1)
+      $PackageJson = Get-Content -Raw -Path ..\Teenva-Coder-win32-$(VSCODE_ARCH)\$PackageJsonPath | ConvertFrom-Json
       $Version = $PackageJson.version
 
       mkdir $(Build.ArtifactStagingDirectory)\out\system-setup -Force
-      mv .build\win32-$(VSCODE_ARCH)\system-setup\VSCodeSetup.exe $(Build.ArtifactStagingDirectory)\out\system-setup\VSCodeSetup-$(VSCODE_ARCH)-$Version.exe
+      mv .build\win32-$(VSCODE_ARCH)\system-setup\TeenvaCoderSetup.exe $(Build.ArtifactStagingDirectory)\out\system-setup\TeenvaCoderSetup-$(VSCODE_ARCH)-$Version.exe
 
       mkdir $(Build.ArtifactStagingDirectory)\out\user-setup -Force
-      mv .build\win32-$(VSCODE_ARCH)\user-setup\VSCodeSetup.exe $(Build.ArtifactStagingDirectory)\out\user-setup\VSCodeUserSetup-$(VSCODE_ARCH)-$Version.exe
+      mv .build\win32-$(VSCODE_ARCH)\user-setup\TeenvaCoderSetup.exe $(Build.ArtifactStagingDirectory)\out\user-setup\TeenvaCoderUserSetup-$(VSCODE_ARCH)-$Version.exe
 
       mkdir $(Build.ArtifactStagingDirectory)\out\archive -Force
-      mv .build\win32-$(VSCODE_ARCH)\VSCode-win32-$(VSCODE_ARCH).zip $(Build.ArtifactStagingDirectory)\out\archive\VSCode-win32-$(VSCODE_ARCH)-$Version.zip
+      mv .build\win32-$(VSCODE_ARCH)\Teenva-Coder-win32-$(VSCODE_ARCH).zip $(Build.ArtifactStagingDirectory)\out\archive\Teenva-Coder-win32-$(VSCODE_ARCH)-$Version.zip
 
       mkdir $(Build.ArtifactStagingDirectory)\out\server -Force
-      mv .build\win32-$(VSCODE_ARCH)\vscode-server-win32-$(VSCODE_ARCH).zip $(Build.ArtifactStagingDirectory)\out\server\vscode-server-win32-$(VSCODE_ARCH).zip
+      mv .build\win32-$(VSCODE_ARCH)\Teenva-Coder-server-win32-$(VSCODE_ARCH).zip $(Build.ArtifactStagingDirectory)\out\server\Teenva-Coder-server-win32-$(VSCODE_ARCH).zip
 
       mkdir $(Build.ArtifactStagingDirectory)\out\web -Force
-      mv .build\win32-$(VSCODE_ARCH)\vscode-server-win32-$(VSCODE_ARCH)-web.zip $(Build.ArtifactStagingDirectory)\out\web\vscode-server-win32-$(VSCODE_ARCH)-web.zip
+      mv .build\win32-$(VSCODE_ARCH)\Teenva-Coder-server-win32-$(VSCODE_ARCH)-web.zip $(Build.ArtifactStagingDirectory)\out\web\Teenva-Coder-server-win32-$(VSCODE_ARCH)-web.zip
 
       echo "##vso[task.setvariable variable=VSCODE_VERSION]$Version"
     displayName: Move artifacts to out directory

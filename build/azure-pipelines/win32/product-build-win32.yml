@@ -88,7 +88,7 @@ jobs:
           New-Item -ItemType Directory -Path $ArtifactPath -Force | Out-Null
           Push-Location "$(Agent.BuildDirectory)"
           try {
-            exec { 7z.exe a -mx1 "$ArtifactPath\builds.7z" "VSCode-win32-$(VSCODE_ARCH)" "vscode-server-win32-$(VSCODE_ARCH)" "vscode-server-win32-$(VSCODE_ARCH)-web" }
+            exec { 7z.exe a -mx1 "$ArtifactPath\builds.7z" "Teenva-Coder-win32-$(VSCODE_ARCH)" "Teenva-Coder-server-win32-$(VSCODE_ARCH)" "Teenva-Coder-server-win32-$(VSCODE_ARCH)-web" }
           } finally {
             Pop-Location
           }
@@ -135,55 +135,55 @@ jobs:
         outputParentDirectory: $(Build.ArtifactStagingDirectory)/out
         outputs:
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/system-setup/VSCodeSetup-$(VSCODE_ARCH)-$(VSCODE_VERSION).exe
+            targetPath: $(Build.ArtifactStagingDirectory)/out/system-setup/TeenvaCoderSetup-$(VSCODE_ARCH)-$(VSCODE_VERSION).exe
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_client_win32_$(VSCODE_ARCH)_setup
             condition: and(succeeded(), ne(variables['SETUP_PUBLISHED'], 'true'))
             displayName: Publish system setup
-            sbomBuildDropPath: $(Agent.BuildDirectory)/VSCode-win32-$(VSCODE_ARCH)
+            sbomBuildDropPath: $(Agent.BuildDirectory)/Teenva-Coder-win32-$(VSCODE_ARCH)
             sbomPackageName: "VS Code Windows $(VSCODE_ARCH) System Setup"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
               sbomEnabled: false
               isProduction: false
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/user-setup/VSCodeUserSetup-$(VSCODE_ARCH)-$(VSCODE_VERSION).exe
+            targetPath: $(Build.ArtifactStagingDirectory)/out/user-setup/TeenvaCoderUserSetup-$(VSCODE_ARCH)-$(VSCODE_VERSION).exe
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_client_win32_$(VSCODE_ARCH)_user-setup
             condition: and(succeeded(), ne(variables['USER_SETUP_PUBLISHED'], 'true'))
             displayName: Publish user setup
-            sbomBuildDropPath: $(Agent.BuildDirectory)/VSCode-win32-$(VSCODE_ARCH)
+            sbomBuildDropPath: $(Agent.BuildDirectory)/Teenva-Coder-win32-$(VSCODE_ARCH)
             sbomPackageName: "VS Code Windows $(VSCODE_ARCH) User Setup"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
               sbomEnabled: false
               isProduction: false
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/archive/VSCode-win32-$(VSCODE_ARCH)-$(VSCODE_VERSION).zip
+            targetPath: $(Build.ArtifactStagingDirectory)/out/archive/Teenva-Coder-win32-$(VSCODE_ARCH)-$(VSCODE_VERSION).zip
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_client_win32_$(VSCODE_ARCH)_archive
             condition: and(succeeded(), ne(variables['ARCHIVE_PUBLISHED'], 'true'))
             displayName: Publish archive
-            sbomBuildDropPath: $(Agent.BuildDirectory)/VSCode-win32-$(VSCODE_ARCH)
+            sbomBuildDropPath: $(Agent.BuildDirectory)/Teenva-Coder-win32-$(VSCODE_ARCH)
             sbomPackageName: "VS Code Windows $(VSCODE_ARCH)"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
               sbomEnabled: false
               isProduction: false
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/server/vscode-server-win32-$(VSCODE_ARCH).zip
+            targetPath: $(Build.ArtifactStagingDirectory)/out/server/Teenva-Coder-server-win32-$(VSCODE_ARCH).zip
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_server_win32_$(VSCODE_ARCH)_archive
             condition: and(succeeded(), ne(variables['SERVER_ARCHIVE_PUBLISHED'], 'true'))
             displayName: Publish server archive
-            sbomBuildDropPath: $(Agent.BuildDirectory)/vscode-server-win32-$(VSCODE_ARCH)
+            sbomBuildDropPath: $(Agent.BuildDirectory)/Teenva-Coder-server-win32-$(VSCODE_ARCH)
             sbomPackageName: "VS Code Windows $(VSCODE_ARCH) Server"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
               sbomEnabled: false
               isProduction: false
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/web/vscode-server-win32-$(VSCODE_ARCH)-web.zip
+            targetPath: $(Build.ArtifactStagingDirectory)/out/web/Teenva-Coder-server-win32-$(VSCODE_ARCH)-web.zip
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_web_win32_$(VSCODE_ARCH)_archive
             condition: and(succeeded(), ne(variables['WEB_ARCHIVE_PUBLISHED'], 'true'))
             displayName: Publish web server archive
-            sbomBuildDropPath: $(Agent.BuildDirectory)/vscode-server-win32-$(VSCODE_ARCH)-web
+            sbomBuildDropPath: $(Agent.BuildDirectory)/Teenva-Coder-server-win32-$(VSCODE_ARCH)-web
             sbomPackageName: "VS Code Windows $(VSCODE_ARCH) Web"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:

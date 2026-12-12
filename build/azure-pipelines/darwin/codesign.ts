@@ -54,12 +54,12 @@ async function main() {
 
 	const clientFolder = `${pipelineWorkspace}/vscode_client_darwin_${arch}_archive`;
 	const dmgFolder = `${pipelineWorkspace}/vscode_client_darwin_${arch}_dmg`;
-	const clientGlob = `VSCode-darwin-${arch}.zip`;
-	const dmgGlob = `VSCode-darwin-${arch}.dmg`;
+	const clientGlob = `Teenva-Coder-darwin-${arch}.zip`;
+	const dmgGlob = `Teenva-Coder-darwin-${arch}.dmg`;
 
 	const serverFolder = `${buildSourcesDirectory}/.build/darwin/server`;
-	const serverGlob = `vscode-server-darwin-${arch}.zip`;
-	const webGlob = `vscode-server-darwin-${arch}-web.zip`;
+	const serverGlob = `Teenva-Coder-server-darwin-${arch}.zip`;
+	const webGlob = `Teenva-Coder-server-darwin-${arch}-web.zip`;
 
 	const tasks = [
 		codesignAndNotarize(esrpCliDLLPath, 'client', clientFolder, clientGlob),

@@ -1,6 +1,6 @@
 {
 	"nameShort": "Teenva Coder",
-	"nameLong": "Teenva Coder - AI-Powered Coding Tool",
+	"nameLong": "Teenva Coder",
 	"applicationName": "teenvacoder",
 	"dataFolderName": ".teenvacoder",
 	"sharedDataFolderName": ".teenvacoder-shared",
@@ -29,8 +29,8 @@
 	"darwinBundleIdentifier": "com.teenva.coder",
 	"darwinProfileUUID": "47827DD9-4734-49A0-AF80-7E19B11495CC",
 	"darwinProfilePayloadUUID": "CF808BE7-53F3-46C6-A7E2-7EDB98A5E959",
-	"linuxDesktopName": "com.visualstudio.CodeOSS",
-	"linuxIconName": "code-oss",
+	"linuxDesktopName": "com.teenva.coder",
+	"linuxIconName": "teenvacoder",
 	"licenseFileName": "LICENSE.txt",
 	"reportIssueUrl": "https://github.com/Teenva-Team/teenvacoder/issues/new",
 	"nodejsArtifactFeed": "",

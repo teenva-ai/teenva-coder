@@ -102,7 +102,7 @@ export function generateFixtureSet(planPath: string, outputDirectory: string): v
 			throw new Error(`Fixture ${entry.id} has an OSS role but a non-OSS identity.`);
 		}
 
-		const preparedPayload = path.resolve(entry.sourceRoot, '..', `VSCode-linux-${plan.architecture}`);
+		const preparedPayload = path.resolve(entry.sourceRoot, '..', `Teenva-Coder-linux-${plan.architecture}`);
 		validatePreparedPayload(entry, preparedPayload);
 		const sourceHelperPath = path.join(entry.sourceRoot, 'resources', 'linux', 'copilot-link.sh');
 		if (entry.role !== 'legacy-no-shim') {

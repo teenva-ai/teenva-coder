@@ -530,7 +530,9 @@ function patchWin32DependenciesTask(destinationFolderName: string) {
 
 		['', 'min'].forEach(minified => {
 			const sourceFolderName = `out-vscode-${type}${dashed(minified)}`;
-			const destinationFolderName = `vscode-${type}${dashed(platform)}${dashed(arch)}`;
+			const destinationFolderName = type === 'reh-web'
+				? `Teenva-Coder-server${dashed(platform)}${dashed(arch)}-web`
+				: `Teenva-Coder-server${dashed(platform)}${dashed(arch)}`;
 
 			const packageTasks: task.Task[] = [
 				compileNativeExtensionsBuildTask,

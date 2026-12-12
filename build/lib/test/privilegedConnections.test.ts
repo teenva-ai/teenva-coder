@@ -127,7 +127,7 @@ test('the Windows package step gets the job access token only when it signs', as
 			BUILT_CLIENT: 'true',
 			BUILT_SERVER: 'true',
 			BUILT_WEB: 'true',
-			CodeSigningFolderPath: '$(Agent.BuildDirectory)/VSCode-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/vscode-server-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/vscode-server-win32-$(VSCODE_ARCH)-web',
+			CodeSigningFolderPath: '$(Agent.BuildDirectory)/Teenva-Coder-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/Teenva-Coder-server-win32-$(VSCODE_ARCH),$(Agent.BuildDirectory)/Teenva-Coder-server-win32-$(VSCODE_ARCH)-web',
 			[`\${{ if eq(parameters.${parameter}, true) }}`]: {
 				SYSTEM_ACCESSTOKEN: '$(System.AccessToken)',
 				VSCODE_SIGN: 'true',

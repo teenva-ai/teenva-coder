@@ -52,7 +52,7 @@ These items from this plan are still open.
 
 - The VS Code OSS tree is this workspace. `pnpm run compile-client` builds the client. Development launch is `./scripts/code.sh`.
 - Node.js 24 and pnpm 12.26.0+ are the required toolchain. Upstream lint and TypeScript checks remain (`oxlint`, Stylelint, `pnpm run typecheck-client`).
-- `product.json` identifies the app as Teenva Coder: `nameShort`, `nameLong` (“Teenva Coder - AI-Powered Coding Tool”), `applicationName` `teenvacoder`, `dataFolderName` `.teenvacoder`, `urlProtocol` `teenvacoder`, Windows AppUserModelId `Teenva.Coder`, macOS bundle id `com.teenva.coder`.
+- `product.json` identifies the app as Teenva Coder: `nameShort` and `nameLong` are both Teenva Coder, `applicationName` `teenvacoder`, `dataFolderName` `.teenvacoder`, `urlProtocol` `teenvacoder`, Windows AppUserModelId `Teenva.Coder`, macOS bundle id `com.teenva.coder`. Packaged builds are written to `Teenva-Coder-<platform>-<arch>`.
 - `README.md` describes Teenva Coder. The license stays MIT, and `licenseUrl` points at the Teenva license file.
 
 ### Brand and first-run UI

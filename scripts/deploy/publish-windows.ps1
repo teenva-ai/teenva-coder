@@ -170,9 +170,9 @@ Setup-PasswordSsh
 $Version = node -p "require('./package.json').version"
 $RemoteName = "TeenvaCoder-windows-$Arch-$Version.exe"
 $StagingDir = Join-Path $RepoRoot ".build\teenva-publish\windows"
-$AppDir = Join-Path $ParentDir "VSCode-win32-$Arch"
+$AppDir = Join-Path $ParentDir "Teenva-Coder-win32-$Arch"
 $SetupDir = Join-Path $RepoRoot ".build\win32-$Arch\user-setup"
-$SetupExe = Join-Path $SetupDir "VSCodeSetup.exe"
+$SetupExe = Join-Path $SetupDir "TeenvaCoderSetup.exe"
 $LocalExe = Join-Path $StagingDir $RemoteName
 
 try {

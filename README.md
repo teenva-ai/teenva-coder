@@ -32,7 +32,7 @@ These are the product changes Teenva made on top of Code - OSS.
 
 ### Teenva product identity
 
-The application identifies itself as Teenva Coder. `product.json` sets the short name, the long name “Teenva Coder - AI-Powered Coding Tool”, the application name `teenvacoder`, the user data folder `.teenvacoder`, the shared data folder `.teenvacoder-shared`, the protocol `teenvacoder`, the Windows AppUserModelId `Teenva.Coder`, and the macOS bundle id `com.teenva.coder`.
+The application identifies itself as Teenva Coder. `product.json` sets the short name and the long name to Teenva Coder, the application name `teenvacoder`, the user data folder `.teenvacoder`, the shared data folder `.teenvacoder-shared`, the protocol `teenvacoder`, the Windows AppUserModelId `Teenva.Coder`, and the macOS bundle id `com.teenva.coder`.
 
 The dock icon, title bar, banner, walkthrough, update tooltip, and welcome tab use the Teenva logo.
 

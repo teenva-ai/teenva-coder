@@ -63,9 +63,9 @@ jobs:
           mkdir -p $(Build.ArtifactStagingDirectory)/compilation
           tar -czf $(Build.ArtifactStagingDirectory)/compilation/builds.tar.gz \
             -C $(Agent.BuildDirectory) \
-            VSCode-darwin-$(VSCODE_ARCH) \
-            vscode-server-darwin-$(VSCODE_ARCH) \
-            vscode-server-darwin-$(VSCODE_ARCH)-web
+            Teenva-Coder-darwin-$(VSCODE_ARCH) \
+            Teenva-Coder-server-darwin-$(VSCODE_ARCH) \
+            Teenva-Coder-server-darwin-$(VSCODE_ARCH)-web
         displayName: Archive client, server and web server builds
 
       - ${{ if eq(parameters.VSCODE_RUN_TESTS, true) }}:
@@ -111,43 +111,43 @@ jobs:
           - ${{ if eq(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
             - output: pipelineArtifact
               ${{ if eq(parameters.VSCODE_ARCH, 'x64') }}:
-                targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/VSCode-darwin.zip
+                targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-darwin.zip
               ${{ if eq(parameters.VSCODE_ARCH, 'arm64') }}:
-                targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/VSCode-darwin-arm64.zip
+                targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-darwin-arm64.zip
               artifactName: vscode_client_darwin_$(VSCODE_ARCH)_archive
               condition: and(succeeded(), ne(variables['CLIENT_ARCHIVE_PUBLISHED'], 'true'))
               displayName: Publish client archive
-              sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/VSCode-darwin-$(VSCODE_ARCH)
+              sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH)
               sbomPackageName: "VS Code macOS $(VSCODE_ARCH)"
               sbomPackageVersion: $(Build.SourceVersion)
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_server_darwin_$(VSCODE_ARCH)_archive/vscode-server-darwin-$(VSCODE_ARCH).zip
+            targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_server_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-server-darwin-$(VSCODE_ARCH).zip
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_server_darwin_$(VSCODE_ARCH)_archive
             condition: and(succeeded(), ne(variables['SERVER_ARCHIVE_PUBLISHED'], 'true'))
             displayName: Publish server archive
-            sbomBuildDropPath: $(Agent.BuildDirectory)/vscode-server-darwin-$(VSCODE_ARCH)
+            sbomBuildDropPath: $(Agent.BuildDirectory)/Teenva-Coder-server-darwin-$(VSCODE_ARCH)
             sbomPackageName: "VS Code macOS $(VSCODE_ARCH) Server"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
               sbomEnabled: false
               isProduction: false
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_web_darwin_$(VSCODE_ARCH)_archive/vscode-server-darwin-$(VSCODE_ARCH)-web.zip
+            targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_web_darwin_$(VSCODE_ARCH)_archive/Teenva-Coder-server-darwin-$(VSCODE_ARCH)-web.zip
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_web_darwin_$(VSCODE_ARCH)_archive
             condition: and(succeeded(), ne(variables['WEB_ARCHIVE_PUBLISHED'], 'true'))
             displayName: Publish web server archive
-            sbomBuildDropPath: $(Agent.BuildDirectory)/vscode-server-darwin-$(VSCODE_ARCH)-web
+            sbomBuildDropPath: $(Agent.BuildDirectory)/Teenva-Coder-server-darwin-$(VSCODE_ARCH)-web
             sbomPackageName: "VS Code macOS $(VSCODE_ARCH) Web"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:
               sbomEnabled: false
               isProduction: false
           - output: pipelineArtifact
-            targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_dmg/VSCode-darwin-$(VSCODE_ARCH).dmg
+            targetPath: $(Build.ArtifactStagingDirectory)/out/vscode_client_darwin_$(VSCODE_ARCH)_dmg/Teenva-Coder-darwin-$(VSCODE_ARCH).dmg
             artifactName: ${{ iif(parameters.VSCODE_PRIVILEGED_CONNECTIONS, '', 'unsigned_') }}vscode_client_darwin_$(VSCODE_ARCH)_dmg
             condition: and(succeeded(), ne(variables['CLIENT_DMG_PUBLISHED'], 'true'))
             displayName: Publish client DMG
-            sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/VSCode-darwin-$(VSCODE_ARCH)
+            sbomBuildDropPath: $(Build.ArtifactStagingDirectory)/Teenva-Coder-darwin-$(VSCODE_ARCH)
             sbomPackageName: "VS Code macOS $(VSCODE_ARCH)"
             sbomPackageVersion: $(Build.SourceVersion)
             ${{ if ne(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:

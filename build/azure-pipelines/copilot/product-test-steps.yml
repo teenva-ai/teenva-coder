@@ -36,14 +36,14 @@ steps:
   - ${{ if eq(parameters.OS, 'linux') }}:
     - script: |
         set -e
-        APP_ROOT=$(agent.builddirectory)/VSCode-linux-$(VSCODE_ARCH)
+        APP_ROOT=$(agent.builddirectory)/Teenva-Coder-linux-$(VSCODE_ARCH)
         APP_NAME=$(node -p "require(\"$APP_ROOT/resources/app/product.json\").applicationName")
         echo "##vso[task.setvariable variable=VSCODE_UNDER_TEST]$APP_ROOT/$APP_NAME"
       displayName: Compute VS Code build path
 
   - ${{ if eq(parameters.OS, 'win32') }}:
     - powershell: |
-        $AppRoot = "$(agent.builddirectory)\test\VSCode-win32-$(VSCODE_ARCH)"
+        $AppRoot = "$(agent.builddirectory)\test\Teenva-Coder-win32-$(VSCODE_ARCH)"
         $ProductJsonPath = (Get-ChildItem -Path "$AppRoot" -Name "product.json" -Recurse | Select-Object -First 1)
         $AppProductJson = Get-Content -Raw -Path "$AppRoot\$ProductJsonPath" | ConvertFrom-Json
         $AppNameShort = $AppProductJson.nameShort

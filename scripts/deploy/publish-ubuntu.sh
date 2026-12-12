@@ -212,7 +212,7 @@ fi
 VERSION="$(node -p "require('./package.json').version")"
 REMOTE_NAME="TeenvaCoder-ubuntu-${ARCH}-${VERSION}.deb"
 STAGING_DIR="${REPO_ROOT}/.build/teenva-publish/ubuntu"
-APP_DIR="${PARENT_DIR}/VSCode-linux-${ARCH}"
+APP_DIR="${PARENT_DIR}/Teenva-Coder-linux-${ARCH}"
 LOCAL_DEB="${STAGING_DIR}/${REMOTE_NAME}"
 DEB_OUT_DIR="${REPO_ROOT}/.build/linux/deb/${DEB_ARCH}/deb"
 

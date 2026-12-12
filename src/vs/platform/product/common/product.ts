@@ -79,7 +79,7 @@ else {
 		Object.assign(product, {
 			version: '1.152.0',
 			nameShort: 'Teenva Coder Dev',
-			nameLong: 'Teenva Coder - AI-Powered Coding Tool Dev',
+			nameLong: 'Teenva Coder Dev',
 			applicationName: 'teenvacoder-dev',
 			dataFolderName: '.teenvacoder-dev',
 			urlProtocol: 'teenvacoder-dev',
