@@ -10,7 +10,6 @@ export type { CheckpointFile } from './checkpoint.ts';
 export { assembleContext, buildRepoMap, globMatches, matchingGlobRules } from './context.ts';
 export type { ContextSource, TeenvaContext, WorkspaceListing } from './context.ts';
 export { createChatCompletionsModel, teenvaProfile } from './chat-completions.ts';
-export { runCli } from './cli.ts';
 export { prepareCloudRun } from './cloud.ts';
 export { DiskHost } from './disk-host.ts';
 export { parseAllowlist, parseSchedule, scheduleBlockReason } from './schedule.ts';

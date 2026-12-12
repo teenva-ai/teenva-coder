@@ -7,9 +7,9 @@ import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Raw } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
-import { ChatFetchResponseType, ChatLocation, ChatResponse } from '../../../platform/chat/common/commonTypes';
-import { getTextPart, toTextPart } from '../../../platform/chat/common/globalStringUtils';
-import type { IChatEndpoint } from '../../../platform/networking/common/networking';
+import { ChatFetchResponseType, ChatLocation, ChatResponse } from '../../platform/chat/common/commonTypes';
+import { getTextPart, toTextPart } from '../../platform/chat/common/globalStringUtils';
+import type { IChatEndpoint } from '../../platform/networking/common/networking';
 import {
 	compactionBudget,
 	estimateTokens,
