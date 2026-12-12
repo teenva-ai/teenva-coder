@@ -9,10 +9,6 @@ import type { MessageImage, ToolDefinition } from '../../../../../teenva-agent/s
 const TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const START_WAIT_MS = 12_000;
 
-interface McpToolInfo extends vscode.LanguageModelToolInformation {
-	source?: { label?: string; name?: string };
-}
-
 /** Starts configured MCP servers when none of their tools are visible yet. */
 export async function prepareMcpServers(token: vscode.CancellationToken): Promise<void> {
 	if (token.isCancellationRequested || listedMcpTools().length > 0) {
@@ -31,11 +27,14 @@ export async function prepareMcpServers(token: vscode.CancellationToken): Promis
 
 export function listedMcpTools(): ToolDefinition[] {
 	const tools: ToolDefinition[] = [];
-	for (const tool of vscode.lm.tools as readonly McpToolInfo[]) {
+	for (const tool of vscode.lm.tools) {
 		if (!tool.tags?.includes('mcp') || !TOOL_NAME.test(tool.name)) {
 			continue;
 		}
-		const server = tool.source?.label || tool.source?.name;
+		const source = tool.source;
+		const server = source instanceof vscode.LanguageModelToolMCPSource
+			? (source.label || source.name)
+			: source?.label;
 		const description = server ? `${tool.description}\nMCP server: ${server}` : tool.description;
 		const schema = tool.inputSchema;
 		tools.push({

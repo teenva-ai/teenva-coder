@@ -35,10 +35,7 @@ function fireModelInfo(): void {
 	}
 }
 
-interface TabModelInfo {
-	readonly models: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-	readonly currentModelId: string;
-}
+type TabModelInfo = vscode.InlineCompletionModelInfo;
 
 interface ResolvedTeenvaModel {
 	url: string;
@@ -196,7 +193,7 @@ async function refreshTabModelInfo(): Promise<void> {
 		}
 		return;
 	}
-	let models: Array<{ id: string; name: string }> = [];
+	let models: vscode.InlineCompletionModel[] = [];
 	try {
 		const listed = await vscode.lm.selectChatModels({ vendor: CUSTOM_ENDPOINT_VENDOR });
 		models = listed.filter(model => model.id.length > 0).map(model => ({ id: model.id, name: model.name || model.id }));

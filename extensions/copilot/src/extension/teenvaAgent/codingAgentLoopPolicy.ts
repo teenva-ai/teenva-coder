@@ -950,7 +950,6 @@ export function codingAgentRetryClass(response: ChatResponse): string {
 		case ChatFetchResponseType.AgentUnauthorized:
 			return 'auth';
 		case ChatFetchResponseType.Filtered:
-		case ChatFetchResponseType.FilteredRetry:
 		case ChatFetchResponseType.PromptFiltered:
 		case ChatFetchResponseType.Refusal:
 			return 'filtered';

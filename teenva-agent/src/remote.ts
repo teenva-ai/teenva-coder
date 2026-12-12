@@ -27,7 +27,7 @@ export async function remoteUpload(
 	return remoteSend(remote, path, {}, form);
 }
 
-async function remoteSend(remote: RemoteClient, path: string, headers: Record<string, string>, body: BodyInit): Promise<RemoteResponse> {
+async function remoteSend(remote: RemoteClient, path: string, headers: Record<string, string>, body: string | FormData): Promise<RemoteResponse> {
 	const fetchImpl = remote.fetchImpl ?? fetch;
 	const response = await fetchImpl(`${remote.baseUrl.replace(/\/$/, '')}${path}`, {
 		method: 'POST',

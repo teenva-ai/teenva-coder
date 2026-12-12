@@ -294,11 +294,11 @@ export class ChatSummarizerProvider implements vscode.ChatSummarizer {
 	}
 }
 
-function textMessage(role: Raw.ChatRole, text: string): Raw.ChatMessage {
-	return {
-		role,
-		content: [{ type: Raw.ChatCompletionContentPartKind.Text, text }],
-	};
+function textMessage(role: Raw.ChatRole.System | Raw.ChatRole.User, text: string): Raw.ChatMessage {
+	if (role === Raw.ChatRole.System) {
+		return { role: Raw.ChatRole.System, content: [{ type: Raw.ChatCompletionContentPartKind.Text, text }] };
+	}
+	return { role: Raw.ChatRole.User, content: [{ type: Raw.ChatCompletionContentPartKind.Text, text }] };
 }
 
 function compactCommandFromHistory(messages: readonly Message[]): { focus: string; fold: boolean } | undefined {

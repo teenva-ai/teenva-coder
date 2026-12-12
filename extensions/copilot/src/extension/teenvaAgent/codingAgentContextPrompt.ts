@@ -5,7 +5,7 @@
 
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { BasePromptElementProps, PromptElement } from '@vscode/prompt-tsx';
+import { BasePromptElementProps, PromptElement, TextChunk, type PromptPiece } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
 import { readMemories } from '../../../../../teenva-agent/src/memories.ts';
 import { skillCatalog } from '../../../../../teenva-agent/src/tools.ts';
@@ -32,12 +32,15 @@ export interface TeenvaCodingAgentContextProps extends BasePromptElementProps {
  * RULES_TOTAL_CAP (16000), and MAP_CAP (12000). Those caps are not raised here.
  */
 export class TeenvaCodingAgentContext extends PromptElement<TeenvaCodingAgentContextProps> {
-	override render(): string | undefined {
+	override render(): PromptPiece | undefined {
 		if (!useCopilotAgentLoop()) {
 			return undefined;
 		}
 		const text = this.props.text.trim();
-		return text.length > 0 ? text : undefined;
+		if (text.length === 0) {
+			return undefined;
+		}
+		return { ctor: TextChunk, props: {}, children: [text] };
 	}
 }
 

@@ -7,8 +7,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { open, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { BasePromptElementProps, PromptElement } from '@vscode/prompt-tsx';
-import { CancellationToken, LanguageModelToolInvocationOptions, LanguageModelToolInvocationPrepareOptions, LanguageModelToolResult, PreparedToolInvocation } from 'vscode';
+import { BasePromptElementProps, PromptElement, TextChunk, type PromptPiece } from '@vscode/prompt-tsx';
+import { CancellationToken, LanguageModelTextPart, LanguageModelToolInvocationOptions, LanguageModelToolInvocationPrepareOptions, LanguageModelToolResult, PreparedToolInvocation } from 'vscode';
 import { ToolName } from '../tools/common/toolNames';
 import { ICopilotTool, ToolRegistry } from '../tools/common/toolsRegistry';
 import { IToolsService } from '../tools/common/toolsService';
@@ -49,12 +49,15 @@ export interface TeenvaCustomAgentPromptProps extends BasePromptElementProps {
  * Rendered only when {@link useCopilotAgentLoop} is on.
  */
 export class TeenvaCustomAgentPrompt extends PromptElement<TeenvaCustomAgentPromptProps> {
-	override render(): string | undefined {
+	override render(): PromptPiece | undefined {
 		if (!useCopilotAgentLoop()) {
 			return undefined;
 		}
 		const text = this.props.text.trim();
-		return text.length > 0 ? text : undefined;
+		if (text.length === 0) {
+			return undefined;
+		}
+		return { ctor: TextChunk, props: {}, children: [text] };
 	}
 }
 
@@ -348,10 +351,10 @@ function workspaceFromInvocation(options: { workingDirectory?: unknown }): strin
 	return workspaceRoot();
 }
 
-function toolResultText(result: { content: ReadonlyArray<{ value?: unknown }> }): string {
+function toolResultText(result: { content: readonly unknown[] }): string {
 	const parts: string[] = [];
 	for (const part of result.content) {
-		if (typeof part.value === 'string' && part.value.length > 0) {
+		if (part instanceof LanguageModelTextPart && part.value.length > 0) {
 			parts.push(part.value);
 		}
 	}
