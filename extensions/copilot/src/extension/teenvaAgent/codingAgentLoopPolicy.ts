@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { Raw } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
 import { ChatFetchResponseType, ChatLocation, ChatResponse } from '../../../platform/chat/common/commonTypes';
@@ -24,12 +24,14 @@ import {
 	summarySystem,
 	summaryTranscript,
 } from '../../../../../teenva-agent/src/compaction.ts';
-import { consultHook, type HookHandler } from '../../../../../teenva-agent/src/hooks.ts';
+import { matchingGlobRules } from '../../../../../teenva-agent/src/context.ts';
+import { consultHook, type HookEvent, type HookHandler } from '../../../../../teenva-agent/src/hooks.ts';
 import { claimSession, releaseSession } from '../../../../../teenva-agent/src/isolation.ts';
 import { createLoopDetectionState, inspectRepeatedCall, type LoopDetectionState } from '../../../../../teenva-agent/src/loop-detection.ts';
 import { OUTPUT_LIMIT_NUDGE } from '../../../../../teenva-agent/src/prompt.ts';
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
-import type { Message } from '../../../../../teenva-agent/src/types.ts';
+import { ToolResultCache } from '../../../../../teenva-agent/src/tool-cache.ts';
+import type { GlobRule, Message } from '../../../../../teenva-agent/src/types.ts';
 import {
 	CODING_AGENT_SUMMARY_MAX_TOKENS,
 	codingAgentMessagesToSummarize,
@@ -38,9 +40,29 @@ import {
 	workspaceSnapshotFromMessages,
 } from './codingAgentCompaction';
 import { rebuildWorkspaceNow, teenvaCodingAgentContextText } from './codingAgentContextPrompt';
+import { beginCheckpoint, persistCheckpoint } from './checkpointLedger';
+import { loadTeenvaWorkspaceContext } from './workspaceContext';
 import { createWorkspaceHook } from './workspaceHooks';
 
 export { OUTPUT_LIMIT_NUDGE };
+
+/** Tool the model calls to page a result kept by {@link ToolResultCache}. */
+export const CACHED_OUTPUT_TOOL_NAME = 'read_cached_output';
+
+const CONSECUTIVE_TOOL_FAILURES = 6;
+
+export const CACHED_OUTPUT_TOOL = {
+	name: CACHED_OUTPUT_TOOL_NAME,
+	description: 'Read the rest of a tool result that was cached. Use the id from the line that says "cached as". Pass offset to continue. Do not re-run the original tool just to see the truncated part.',
+	inputSchema: {
+		type: 'object',
+		properties: {
+			id: { type: 'string', description: 'The id from the cached-as line.' },
+			offset: { type: 'integer', description: 'Character offset to continue from. Omit to read the first page after the preview.' },
+		},
+		required: ['id'],
+	},
+};
 
 const CONTEXT_OVERFLOW = /context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
 
@@ -51,13 +73,22 @@ export interface CodingAgentToolCall {
 	readonly name: string;
 	readonly arguments: string;
 	readonly isEdit: boolean;
+	readonly isRead?: boolean;
+	readonly isSubagent?: boolean;
 }
 
 export interface CodingAgentToolDecision {
 	readonly blockMessage?: string;
 	readonly stopTurn?: boolean;
+	/** Short label written to the metrics line when `stopTurn` is set. */
+	readonly stopReason?: string;
 	/** Claim refusals are shown in the chat stream as well as returned to the model. */
 	readonly surface?: boolean;
+}
+
+export interface CodingAgentSettledToolResult {
+	readonly text: string;
+	readonly stopMessage?: string;
 }
 
 export interface CodingAgentToolResultNotes {
@@ -124,6 +155,19 @@ export class CodingAgentTurn {
 	private didOverflowRetry = false;
 	private archive: Message[] = [];
 	private readonly workspaceRoot: string | undefined;
+	private consecutiveFailures = 0;
+	private checkpointId: string | undefined;
+	private readonly cache = new ToolResultCache();
+	/** Full redacted tool text, keyed by the call id the session archive stores. The model transcript keeps the preview. */
+	private readonly fullToolText = new Map<string, string>();
+	private globRules: GlobRule[] | undefined;
+	private globRulesLoaded = false;
+	private agentStarted = false;
+	private promptSubmitted = false;
+	private promptNote = '';
+	private readonly subagentsStarted = new Set<string>();
+	private compactionCount = 0;
+	private lastTokenEstimate = 0;
 
 	constructor(
 		private readonly sessionId: string,
@@ -141,15 +185,10 @@ export class CodingAgentTurn {
 		const parsed = parseToolInput(call.arguments);
 		const verdict = inspectRepeatedCall(this.loop, call.name, parsed.input);
 		if (verdict === 'hard') {
-			return { blockMessage: `Stopped after 5 identical ${call.name} calls.`, stopTurn: true };
+			return { blockMessage: `Stopped after 5 identical ${call.name} calls.`, stopTurn: true, stopReason: 'loop_detected' };
 		}
 
-		const handler = await this.loadHook();
-		if (this.hookFailed) {
-			return { blockMessage: 'required tool_call hook failed' };
-		}
-		const decision = await consultHook(handler, {
-			event: 'tool_call',
+		const decision = await this.fireHook('tool_call', {
 			tool: call.name,
 			input: parsed.input,
 			command: parsed.command,
@@ -162,7 +201,33 @@ export class CodingAgentTurn {
 			this.prefixes.set(call.id, decision.note);
 		}
 
+		if (call.isRead) {
+			const read = await this.fireHook('beforeReadFile', {
+				tool: call.name,
+				path: parsed.path,
+				input: parsed.input,
+			}, false);
+			if (!read.proceed) {
+				return { blockMessage: read.note || 'beforeReadFile blocked the read' };
+			}
+			this.rememberPrefix(call.id, read.note);
+		}
+
+		if (call.isSubagent) {
+			const start = await this.fireHook('subagentStart', {
+				tool: call.name,
+				input: parsed.input,
+				path: parsed.path,
+			}, false);
+			if (!start.proceed) {
+				return { blockMessage: start.note || 'subagentStart blocked the subagent' };
+			}
+			this.subagentsStarted.add(coreToolCallId(call.id));
+			this.rememberPrefix(call.id, start.note);
+		}
+
 		if (call.isEdit) {
+			await this.checkpointBeforeFirstEdit(parsed);
 			const refusal = this.claimForEdit();
 			if (refusal) {
 				const note = this.prefixes.get(call.id);
@@ -180,23 +245,184 @@ export class CodingAgentTurn {
 	async toolResultNotes(call: Pick<CodingAgentToolCall, 'id' | 'name' | 'arguments'>): Promise<CodingAgentToolResultNotes> {
 		const prefix = this.prefixes.get(call.id) ?? '';
 		let hookNote = '';
-		if (!this.hookFailed) {
-			const parsed = parseToolInput(call.arguments);
-			const after = await consultHook(await this.loadHook(), {
-				event: 'tool_result',
-				tool: call.name,
-				input: parsed.input,
-				command: parsed.command,
-				path: parsed.path,
-			}, false);
-			hookNote = after.note;
-		}
+		const parsed = parseToolInput(call.arguments);
+		const after = await this.fireHook('tool_result', {
+			tool: call.name,
+			input: parsed.input,
+			command: parsed.command,
+			path: parsed.path,
+		}, false);
+		hookNote = after.note;
 		const warning = this.warnings.get(call.id) ?? '';
 		const suffixParts = [hookNote, warning].filter(part => part.length > 0);
 		return {
 			prefix: prefix ? `${prefix}\n` : '',
 			suffix: suffixParts.length ? `\n${suffixParts.join('\n')}` : '',
 		};
+	}
+
+	/**
+	 * A success clears the streak. The sixth failure in a row stops the turn.
+	 * The caller shows `stopMessage` to the user.
+	 */
+	noteToolSuccess(): void {
+		this.consecutiveFailures = 0;
+	}
+
+	noteToolFailure(): string | undefined {
+		this.consecutiveFailures++;
+		if (this.consecutiveFailures >= CONSECUTIVE_TOOL_FAILURES) {
+			return `Stopped after ${CONSECUTIVE_TOOL_FAILURES} consecutive tool failures.`;
+		}
+		return undefined;
+	}
+
+	/** `agent_start`. A block stops the turn. A missing hook does not. */
+	async beginTurn(): Promise<string | undefined> {
+		if (this.agentStarted) {
+			return undefined;
+		}
+		const start = await this.fireHook('agent_start', {}, false);
+		if (!start.proceed) {
+			return start.note || 'agent_start blocked the run';
+		}
+		this.agentStarted = true;
+		return undefined;
+	}
+
+	/** `prompt_submit`, once, before the first model call. */
+	async submitPromptOnce(): Promise<string | undefined> {
+		if (this.promptSubmitted) {
+			return undefined;
+		}
+		this.promptSubmitted = true;
+		const submitted = await this.fireHook('prompt_submit', {}, false);
+		if (!submitted.proceed) {
+			return submitted.note || 'prompt_submit blocked the run';
+		}
+		this.promptNote = submitted.note;
+		return undefined;
+	}
+
+	takePromptNote(): string {
+		const note = this.promptNote;
+		this.promptNote = '';
+		return note;
+	}
+
+	/** `agent_end`, `agent_abort`, or `agent_error`. Only after `agent_start` proceeded. */
+	async endTurn(kind: 'end' | 'abort' | 'error'): Promise<void> {
+		if (!this.agentStarted) {
+			return;
+		}
+		this.agentStarted = false;
+		const event: HookEvent = kind === 'abort' ? 'agent_abort' : kind === 'error' ? 'agent_error' : 'agent_end';
+		await this.fireHook(event, {}, false);
+	}
+
+	/** Pages a cached tool result. The id is the one printed in the preview. */
+	readCachedOutput(args: string): string {
+		const parsed = parseToolInput(args);
+		const record = parsed.input && typeof parsed.input === 'object' && !Array.isArray(parsed.input)
+			? parsed.input as Record<string, unknown>
+			: {};
+		const id = typeof record.id === 'string' ? record.id : '';
+		if (!id) {
+			return 'read_cached_output requires an id from a cached tool result';
+		}
+		const offset = typeof record.offset === 'number' ? record.offset : undefined;
+		return this.cache.read(id, offset);
+	}
+
+	/**
+	 * Redacts, caches a long result, appends matching glob rules, and fires
+	 * `afterFileEdit` / `subagentStop`. The returned text is what the model sees.
+	 */
+	async settleToolResult(
+		call: Pick<CodingAgentToolCall, 'id' | 'name' | 'arguments' | 'isEdit' | 'isSubagent'>,
+		text: string,
+		explicitFailure: boolean,
+		cancelled: boolean,
+	): Promise<CodingAgentSettledToolResult> {
+		const redacted = redactCodingAgentToolText(text);
+		const body = this.previewForTranscript(call.id, redacted);
+		const glob = await this.globRuleSuffix(call.arguments);
+		const notes = await this.toolResultNotes({ id: call.id, name: call.name, arguments: call.arguments });
+		let afterEdit = '';
+		const failed = !cancelled && codingAgentToolResultFailed(redacted, explicitFailure);
+		if (call.isEdit && !failed && !cancelled) {
+			const parsed = parseToolInput(call.arguments);
+			const edited = await this.fireHook('afterFileEdit', {
+				tool: call.name,
+				path: parsed.path,
+				input: parsed.input,
+			}, false);
+			afterEdit = edited.note;
+		}
+		let subagentNote = '';
+		if (call.isSubagent && this.subagentsStarted.has(coreToolCallId(call.id))) {
+			this.subagentsStarted.delete(coreToolCallId(call.id));
+			const parsed = parseToolInput(call.arguments);
+			const stopped = await this.fireHook('subagentStop', {
+				tool: call.name,
+				path: parsed.path,
+				input: parsed.input,
+			}, false);
+			subagentNote = stopped.note;
+		}
+		let stopMessage: string | undefined;
+		if (!cancelled) {
+			stopMessage = failed ? this.noteToolFailure() : undefined;
+			if (!failed) {
+				this.noteToolSuccess();
+			}
+		}
+		const extra = [afterEdit, subagentNote].filter(part => part.length > 0).join('\n');
+		return {
+			text: `${notes.prefix}${body}${notes.suffix}${glob}${extra ? `\n${extra}` : ''}`,
+			stopMessage,
+		};
+	}
+
+	/** One JSON line for this model turn. Counts and ids only — no file or command text. */
+	async appendTurnMetrics(record: {
+		model: string;
+		turn: number;
+		toolNames: readonly string[];
+		stopReason: string;
+		retryClass: string;
+		providerInputTokens?: number;
+	}): Promise<void> {
+		if (!this.workspaceRoot || !this.sessionId) {
+			return;
+		}
+		const toolCounts: Record<string, number> = {};
+		for (const name of record.toolNames) {
+			const key = name.slice(0, 64);
+			if (!key || key === 'report_voice_progress') {
+				continue;
+			}
+			toolCounts[key] = (toolCounts[key] ?? 0) + 1;
+		}
+		const line: Record<string, unknown> = {
+			model: record.model.slice(0, 120),
+			turn: record.turn,
+			toolCounts,
+			compactions: this.compactionCount,
+			stopReason: record.stopReason,
+			tokenEstimate: this.lastTokenEstimate,
+			retryClass: record.retryClass,
+		};
+		if (typeof record.providerInputTokens === 'number') {
+			line.providerInputTokens = record.providerInputTokens;
+		}
+		const file = path.join(this.workspaceRoot, '.teenva', 'sessions', `${this.sessionId}.metrics.jsonl`);
+		try {
+			await mkdir(path.dirname(file), { recursive: true });
+			await appendFile(file, `${JSON.stringify(line)}\n`, 'utf8');
+		} catch (err) {
+			this.log(`[CodingAgent] metrics write failed: ${errorText(err)}`);
+		}
 	}
 
 	overflowRetried(): boolean {
@@ -213,6 +439,7 @@ export class CodingAgentTurn {
 			const converted = convertPrompt(messages);
 			const manual = compactCommandFrom(converted.agents);
 			const estimated = estimateTokens(converted.agents, converted.systemText);
+			this.lastTokenEstimate = estimated;
 			const should = codingAgentShouldCompact(estimated) || manual !== undefined;
 			this.log(`[CodingAgent] tokens=${estimated} budget=${compactionBudget(0)} shouldCompact=${should} manual=${manual !== undefined}`);
 			if (!should) {
@@ -280,11 +507,132 @@ export class CodingAgentTurn {
 		}
 		try {
 			this.hook = await createWorkspaceHook(this.workspaceRoot);
-		} catch {
-			this.hookFailed = true;
+		} catch (err) {
+			// A missing hook file must not stop the turn. A handler that throws on
+			// tool_call still fails closed inside consultHook.
+			const missing = isMissingFile(err);
+			if (!missing) {
+				this.hookFailed = true;
+			}
+			this.log(`[CodingAgent] hook load ${missing ? 'missing, failed open' : 'failed'}: ${errorText(err)}`);
 			this.hook = undefined;
 		}
 		return this.hook;
+	}
+
+	/**
+	 * `tool_call` fails closed. Every other event fails open, including a missing hook file.
+	 */
+	private async fireHook(
+		event: HookEvent,
+		fields: { tool?: string; path?: string; command?: string; input?: unknown },
+		failClosed: boolean,
+	): Promise<{ proceed: boolean; note: string }> {
+		if (this.hookFailed) {
+			return failClosed
+				? { proceed: false, note: 'required tool_call hook failed' }
+				: { proceed: true, note: '' };
+		}
+		try {
+			return await consultHook(await this.loadHook(), { event, ...fields }, failClosed);
+		} catch {
+			return failClosed
+				? { proceed: false, note: `required ${event} hook failed` }
+				: { proceed: true, note: '' };
+		}
+	}
+
+	private rememberPrefix(id: string, note: string): void {
+		if (!note) {
+			return;
+		}
+		const existing = this.prefixes.get(id);
+		this.prefixes.set(id, existing ? `${existing}\n${note}` : note);
+	}
+
+	/** Stores the full redacted output and returns the 8 KB preview when the result is longer. */
+	private previewForTranscript(id: string, text: string): string {
+		const preview = this.cache.preview(id, text);
+		if (preview !== text) {
+			this.fullToolText.set(coreToolCallId(id), text);
+		}
+		return preview;
+	}
+
+	/** Glob rules whose patterns match a path this call named. Always-on rules stay in the prompt. */
+	private async globRuleSuffix(args: string): Promise<string> {
+		if (!this.workspaceRoot) {
+			return '';
+		}
+		const parsed = parseToolInput(args);
+		const paths = toolTouchedPaths(parsed.input);
+		if (parsed.path && !paths.includes(parsed.path)) {
+			paths.push(parsed.path);
+		}
+		if (paths.length === 0) {
+			return '';
+		}
+		const rules = await this.loadGlobRules();
+		return matchingGlobRules(paths, rules, this.workspaceRoot);
+	}
+
+	private async loadGlobRules(): Promise<GlobRule[]> {
+		if (this.globRulesLoaded) {
+			return this.globRules ?? [];
+		}
+		this.globRulesLoaded = true;
+		if (!this.workspaceRoot) {
+			this.globRules = [];
+			return [];
+		}
+		try {
+			const context = await loadTeenvaWorkspaceContext(this.workspaceRoot);
+			this.globRules = context.globRules;
+		} catch (err) {
+			this.log(`[CodingAgent] glob rules failed open: ${errorText(err)}`);
+			this.globRules = [];
+		}
+		return this.globRules;
+	}
+
+	/** Snapshots the named files once, before the first mutating tool. Does not touch git. */
+	private async checkpointBeforeFirstEdit(parsed: { input: unknown; path?: string }): Promise<void> {
+		if (this.checkpointId || !this.workspaceRoot) {
+			return;
+		}
+		const begun = beginCheckpoint(this.workspaceRoot, this.sessionId);
+		this.checkpointId = begun.id;
+		const paths = toolTouchedPaths(parsed.input);
+		if (parsed.path && !paths.includes(parsed.path)) {
+			paths.push(parsed.path);
+		}
+		const seen = new Set<string>();
+		for (const filePath of paths) {
+			const absolute = absoluteInsideWorkspace(this.workspaceRoot, filePath);
+			if (!absolute || seen.has(absolute)) {
+				continue;
+			}
+			seen.add(absolute);
+			try {
+				begun.files.set(absolute, await readFile(absolute, 'utf8'));
+			} catch (err) {
+				const code = err && typeof err === 'object' && 'code' in err ? (err as { code?: string }).code : undefined;
+				if (code === 'ENOENT') {
+					begun.files.set(absolute, null);
+				}
+			}
+		}
+		await persistCheckpoint(begun.id);
+	}
+
+	/** Session jsonl keeps the full tool text. The summary is built from the preview messages. */
+	private archiveMessage(message: Message): Message {
+		const cloned = cloneMessage(message);
+		const full = cloned.toolCallId ? this.fullToolText.get(cloned.toolCallId) : undefined;
+		if (!full || cloned.role !== 'tool') {
+			return cloned;
+		}
+		return { ...cloned, content: full };
 	}
 
 	private async compact(converted: ConvertedPrompt, endpoint: IChatEndpoint, location: ChatLocation, token: vscode.CancellationToken, manual?: { focus: string; fold: boolean }): Promise<Raw.ChatMessage[] | undefined> {
@@ -307,6 +655,7 @@ export class CodingAgentTurn {
 			this.log(`[CodingAgent] compaction attempt ${attempt} kept the whole transcript (tail ${tailTokens})`);
 			return undefined;
 		}
+		await this.fireHook('pre_compact', {}, false);
 		await this.remember(converted.agents);
 		const summarySource = attempt === 0 ? codingAgentMessagesToSummarize(agents) : summaryHead(head, tail);
 		const summaryText = await this.summarize(summarySource, endpoint, location, token, manual?.focus);
@@ -324,6 +673,7 @@ export class CodingAgentTurn {
 			}
 		}
 		this.tailAttempt++;
+		this.compactionCount++;
 		this.log(`[CodingAgent] compacted attempt ${attempt} head=${head.length} tail=${tailRaw.length} tailTokens=${tailTokens}`);
 		const now = await this.workspaceNow(converted.agents);
 		return [...converted.system, ...(now ? [systemMessage(now)] : []), userMessage(summary.content), ...tailRaw];
@@ -388,7 +738,7 @@ export class CodingAgentTurn {
 	}
 
 	private async remember(messages: Message[]): Promise<void> {
-		const fresh = messages.filter(message => !isSessionSummary(message)).map(cloneMessage);
+		const fresh = messages.filter(message => !isSessionSummary(message)).map(message => this.archiveMessage(message));
 		if (this.archive.length === 0) {
 			this.archive = fresh;
 		} else {
@@ -411,7 +761,7 @@ export class CodingAgentTurn {
 		}
 		const file = sessionLogPath(this.workspaceRoot, this.sessionId);
 		try {
-			await mkdir(dirname(file), { recursive: true });
+			await mkdir(path.dirname(file), { recursive: true });
 			await writeFile(file, serializeSessionLog(this.archive), 'utf8');
 		} catch (err) {
 			this.log(`[CodingAgent] session archive write failed: ${errorText(err)}`);
@@ -553,4 +903,141 @@ function messageSignature(message: Message): string {
 
 function errorText(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
+}
+
+function isMissingFile(err: unknown): boolean {
+	const code = err && typeof err === 'object' && 'code' in err ? (err as { code?: string }).code : undefined;
+	return code === 'ENOENT' || /ENOENT|no such file/i.test(errorText(err));
+}
+
+/** Thrown tool errors and the short failure strings Copilot tools return. File bodies are not failures. */
+export function codingAgentToolResultFailed(text: string, explicitFailure: boolean): boolean {
+	if (explicitFailure) {
+		return true;
+	}
+	const head = text.trim().slice(0, 400);
+	if (!head) {
+		return false;
+	}
+	if (/^(?:ERROR\b|Error:|Applying patch failed|String replacement failed|No cached output\b|read_cached_output requires\b|required tool_call hook failed|beforeReadFile blocked|subagentStart blocked)/i.test(head)) {
+		return true;
+	}
+	if (/\bwas blocked by a hook\b/.test(head) && head.length < 400) {
+		return true;
+	}
+	return head.length < 500 && head.includes('Please check your input and try again.');
+}
+
+/** Provider retry class for the metrics line. The response body is not copied. */
+export function codingAgentRetryClass(response: ChatResponse): string {
+	if (isCodingAgentContextOverflow(response)) {
+		return 'overflow';
+	}
+	const reason = 'reason' in response ? `${response.reason ?? ''}` : '';
+	if (/\b401\b|\b403\b|unauthorized/i.test(reason)) {
+		return 'auth';
+	}
+	switch (response.type) {
+		case ChatFetchResponseType.RateLimited:
+		case ChatFetchResponseType.QuotaExceeded:
+		case ChatFetchResponseType.NetworkError:
+		case ChatFetchResponseType.Failed:
+		case ChatFetchResponseType.Unknown:
+		case ChatFetchResponseType.NotFound:
+		case ChatFetchResponseType.BadRequest:
+		case ChatFetchResponseType.AgentFailedDependency:
+			return 'retryable';
+		case ChatFetchResponseType.AgentUnauthorized:
+			return 'auth';
+		case ChatFetchResponseType.Filtered:
+		case ChatFetchResponseType.FilteredRetry:
+		case ChatFetchResponseType.PromptFiltered:
+		case ChatFetchResponseType.Refusal:
+			return 'filtered';
+		case ChatFetchResponseType.Length:
+			return 'output_limit';
+		default:
+			return 'none';
+	}
+}
+
+const TOOL_PATH_KEYS = new Set(['path', 'filePath', 'file', 'uri', 'target_file', 'notebookPath']);
+const TOOL_SKIP_KEYS = new Set(['command', 'oldString', 'newString', 'content', 'query', 'body', 'explanation', 'text', 'prompt', 'arguments', 'stdout', 'stderr', 'replacement', 'replacements']);
+
+/** Paths named by a tool call. Skips command text and edit bodies. Patch headers are file names only. */
+export function toolTouchedPaths(input: unknown): string[] {
+	const found: string[] = [];
+	walkToolPaths(input, 0, found);
+	return found;
+}
+
+function walkToolPaths(value: unknown, depth: number, found: string[]): void {
+	if (depth > 5 || value === null || value === undefined) {
+		return;
+	}
+	if (typeof value === 'string' || typeof value !== 'object') {
+		return;
+	}
+	if (Array.isArray(value)) {
+		for (const item of value) {
+			walkToolPaths(item, depth + 1, found);
+		}
+		return;
+	}
+	for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+		if (key === 'input' || key === 'patch') {
+			if (typeof child === 'string') {
+				found.push(...patchFilePaths(child));
+			}
+			continue;
+		}
+		if (key === 'replacements' && Array.isArray(child)) {
+			for (const item of child) {
+				walkToolPaths(item, depth + 1, found);
+			}
+			continue;
+		}
+		if (TOOL_SKIP_KEYS.has(key)) {
+			continue;
+		}
+		if (TOOL_PATH_KEYS.has(key) && typeof child === 'string' && child.trim()) {
+			found.push(child.trim());
+			continue;
+		}
+		walkToolPaths(child, depth + 1, found);
+	}
+}
+
+function patchFilePaths(text: string): string[] {
+	const paths: string[] = [];
+	for (const match of text.matchAll(/^\*\*\*\s+(?:Update|Add|Delete) File:\s+(.+?)\s*$/gm)) {
+		const file = match[1]?.trim();
+		if (file) {
+			paths.push(file);
+		}
+	}
+	for (const match of text.matchAll(/^\*\*\*\s+Move to:\s+(.+?)\s*$/gm)) {
+		const file = match[1]?.trim();
+		if (file) {
+			paths.push(file);
+		}
+	}
+	return paths;
+}
+
+function absoluteInsideWorkspace(root: string, filePath: string): string | undefined {
+	const trimmed = filePath.trim();
+	if (!trimmed || trimmed.includes('\n') || trimmed.includes('\0')) {
+		return undefined;
+	}
+	const absolute = path.isAbsolute(trimmed) ? path.normalize(trimmed) : path.resolve(root, trimmed);
+	const relative = path.relative(root, absolute);
+	if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+		return undefined;
+	}
+	return absolute;
+}
+
+function coreToolCallId(id: string): string {
+	return id.split('__vscode-')[0];
 }

@@ -45,7 +45,10 @@ You take action when possible- the user is expecting YOU to take action and go t
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 hello
+</user_input>
+
 </userRequest>
 
 

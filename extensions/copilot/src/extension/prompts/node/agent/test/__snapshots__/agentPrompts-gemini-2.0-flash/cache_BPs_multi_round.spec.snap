@@ -123,7 +123,10 @@ I am working in a workspace with the following folders:
 ### User
 ~~~md
 <userRequest>
+<user_input mode="agent">
 previous turn
+</user_input>
+
 </userRequest>
 
 ~~~
@@ -200,7 +203,10 @@ IMPORTANT: You MUST use the tool-calling mechanism to invoke tools. Do NOT descr
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 edit this file
+</user_input>
+
 </userRequest>
 
 

@@ -23,10 +23,12 @@ import { count } from '../../../util/vs/base/common/strings';
 import { URI } from '../../../util/vs/base/common/uri';
 import { Position as EditorPosition } from '../../../util/vs/editor/common/core/position';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
-import { ExcludeSettingOptions, ExtendedLanguageModelToolResult, LanguageModelPromptTsxPart, Location, MarkdownString, Range } from '../../../vscodeTypes';
+import { ExcludeSettingOptions, ExtendedLanguageModelToolResult, LanguageModelPromptTsxPart, LanguageModelTextPart, Location, MarkdownString, Range } from '../../../vscodeTypes';
 import { IBuildPromptContext } from '../../prompt/common/intents';
 import { renderPromptElementJSON } from '../../prompts/node/base/promptRenderer';
 import { Tag } from '../../prompts/node/base/tag';
+import { isHashedSearchQuestion } from '../../teenvaAgent/hashedQuestionRank';
+import { hashedQuestionHits } from '../../teenvaAgent/workspaceSearchIndex';
 import { ToolName } from '../common/toolNames';
 import { CopilotToolMode, ICopilotTool, ToolRegistry } from '../common/toolsRegistry';
 import { checkCancellation, InputGlobResult, inputGlobToPattern, patternContainsWorkspaceFolderPath } from './toolUtils';
@@ -156,11 +158,28 @@ If you believe that it should have results, you can check into the .*ignore file
 Then if you want to include those files you can call the tool again by setting "includeIgnoredFiles" to true.`;
 		}
 
-		if (useGrepStyle) {
-			return this.renderGrepStyle(results, options, maxResults, globResult, isRegExp, noMatchInstructions, token);
-		} else {
-			return this.renderTagStyle(results, options, maxResults, maxResultsCap, globResult, askedForTooManyResults, isRegExp, noMatchInstructions, token);
+		const root = this.workspaceService.getWorkspaceFolders()[0]?.fsPath;
+		let hashed: string | undefined;
+		if (isHashedSearchQuestion(options.input.query)) {
+			try {
+				hashed = await hashedQuestionHits(options.input.query, root);
+			} catch {
+				hashed = undefined;
+			}
 		}
+		if (hashed && results.length === 0) {
+			const result = new ExtendedLanguageModelToolResult([new LanguageModelTextPart(hashed)]);
+			result.toolResultMessage = new MarkdownString(l10n.t`Searched the local index`);
+			return result;
+		}
+
+		const rendered = useGrepStyle ?
+			await this.renderGrepStyle(results, options, maxResults, globResult, isRegExp, noMatchInstructions, token) :
+			await this.renderTagStyle(results, options, maxResults, maxResultsCap, globResult, askedForTooManyResults, isRegExp, noMatchInstructions, token);
+		if (hashed) {
+			rendered.content.unshift(new LanguageModelTextPart(`${hashed}\n`));
+		}
+		return rendered;
 	}
 
 	private async renderTagStyle(results: vscode.TextSearchResult2[], options: vscode.LanguageModelToolInvocationOptions<IFindTextInFilesToolParams>, maxResults: number, maxResultsCap: number, globResult: InputGlobResult | undefined, askedForTooManyResults: boolean | number | undefined, isRegExp: boolean, noMatchInstructions: string | undefined, token: CancellationToken): Promise<vscode.ExtendedLanguageModelToolResult> {

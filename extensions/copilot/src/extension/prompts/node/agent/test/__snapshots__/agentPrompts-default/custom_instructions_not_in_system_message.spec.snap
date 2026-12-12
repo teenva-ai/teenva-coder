@@ -121,7 +121,10 @@ Repository memory (/memories/repo/) is empty. No workspace-scoped notes have bee
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="plan">
 hello
+</user_input>
+
 </userRequest>
 
 

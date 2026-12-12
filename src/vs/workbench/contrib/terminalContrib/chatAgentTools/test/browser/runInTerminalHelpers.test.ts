@@ -7,7 +7,9 @@ import { ok, strictEqual } from 'assert';
 import * as marked from '../../../../../../base/common/marked/marked.js';
 import { appendEscapedMarkdownInlineCode } from '../../../../../../base/common/htmlContent.js';
 import { generateAutoApproveActions, TRUNCATION_MESSAGE, dedupeRules, isPowerShell, truncateOutputKeepingTail, extractCdPrefix, normalizeTerminalCommandForDisplay, normalizeCommandForExecution, isMultilineCommand, buildCommandDisplayText } from '../../browser/runInTerminalHelpers.js';
-import { buildCompletionNotificationCommand } from '../../browser/tools/runInTerminalTool.js';
+import { buildCompletionNotificationCommand, compileNotifyOnPattern, firstMatchingOutputLine, formatNotifyOnToolResult, waitForNotifyOnOutput } from '../../browser/tools/runInTerminalTool.js';
+import { CancellationToken, CancellationTokenSource } from '../../../../../../base/common/cancellation.js';
+import { Emitter } from '../../../../../../base/common/event.js';
 import { OperatingSystem } from '../../../../../../base/common/platform.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 import { ConfigurationTarget } from '../../../../../../platform/configuration/common/configuration.js';
@@ -646,5 +648,119 @@ suite('buildCompletionNotificationCommand', () => {
 
 		ok(html.includes('<code>'), `expected a code span, got: ${html}`);
 		ok(!/<p>`/.test(html), `expected no literal leading backtick, got: ${html}`);
+	});
+});
+
+suite('notify_on', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('invalid regex is an error and does not throw', () => {
+		const invalid = compileNotifyOnPattern('[');
+		const empty = compileNotifyOnPattern('');
+		ok('error' in invalid, 'expected an invalid pattern to be a tool error');
+		ok(invalid && 'error' in invalid && invalid.error.includes('not a valid regular expression'));
+		ok('error' in empty && empty.error.includes('non-empty'));
+		const valid = compileNotifyOnPattern('ready');
+		ok('regex' in valid && valid.regex.test('Server ready'));
+	});
+
+	test('matches a complete line and ignores a partial tail', () => {
+		const pattern = /listening on port \d+/;
+		strictEqual(firstMatchingOutputLine('boot\nlistening on port 3000\n', pattern), 'listening on port 3000');
+		strictEqual(firstMatchingOutputLine('boot\nlistening on port 3000', pattern), undefined);
+		strictEqual(firstMatchingOutputLine('boot\nlistening on port 3000', pattern, true), 'listening on port 3000');
+		strictEqual(firstMatchingOutputLine('\x1b[32mready\x1b[0m\r\nnext\n', /ready/), 'ready');
+	});
+
+	test('waits until a new output line matches', async () => {
+		const data = new Emitter<string>();
+		try {
+			const pattern = compileNotifyOnPattern('port \\d+');
+			ok('regex' in pattern);
+			if (!('regex' in pattern)) {
+				return;
+			}
+			const pending = waitForNotifyOnOutput({
+				pattern: pattern.regex,
+				onData: data.event,
+				token: CancellationToken.None,
+			});
+			data.fire('boot\nlisten');
+			data.fire('ing on port 4321\n');
+			const outcome = await pending;
+			strictEqual(outcome.kind, 'match');
+			if (outcome.kind === 'match') {
+				strictEqual(outcome.line, 'listening on port 4321');
+			}
+		} finally {
+			data.dispose();
+		}
+	});
+
+	test('reports timeout when the existing timeout fires first', async () => {
+		const data = new Emitter<string>();
+		try {
+			const outcome = await waitForNotifyOnOutput({
+				pattern: /ready/,
+				onData: data.event,
+				token: CancellationToken.None,
+				timeout: Promise.resolve(),
+			});
+			if (outcome.kind !== 'timeout') {
+				throw new Error(`expected timeout, got ${outcome.kind}`);
+			}
+			const text = formatNotifyOnToolResult(outcome, 'term-1', 'ready');
+			ok(text.includes('notify_on timed out before a matching line.'));
+			ok(text.includes('Terminal ID: term-1'));
+			ok(text.includes('Do not poll.'));
+			ok(!text.includes('Matching line:'));
+		} finally {
+			data.dispose();
+		}
+	});
+
+	test('reports the matching line and terminal id', () => {
+		const text = formatNotifyOnToolResult({ kind: 'match', line: 'Server ready' }, 'term-9', 'ready');
+		ok(text.startsWith('notify_on matched.'));
+		ok(text.includes('Matching line: Server ready'));
+		ok(text.includes('Terminal ID: term-9'));
+		ok(text.includes('Pattern: ready'));
+	});
+
+	test('a line already printed matches without waiting', async () => {
+		const data = new Emitter<string>();
+		try {
+			const outcome = await waitForNotifyOnOutput({
+				pattern: /ready/,
+				onData: data.event,
+				alreadyPrinted: 'boot\nServer ready\n',
+				token: CancellationToken.None,
+				timeout: new Promise(() => { }),
+			});
+			strictEqual(outcome.kind, 'match');
+			if (outcome.kind === 'match') {
+				strictEqual(outcome.line, 'Server ready');
+			}
+		} finally {
+			data.dispose();
+		}
+	});
+
+	test('cancellation ends the wait', async () => {
+		const data = new Emitter<string>();
+		const source = new CancellationTokenSource();
+		try {
+			const pending = waitForNotifyOnOutput({
+				pattern: /ready/,
+				onData: data.event,
+				token: source.token,
+			});
+			source.cancel();
+			const outcome = await pending;
+			strictEqual(outcome.kind, 'cancelled');
+		} finally {
+			data.dispose();
+			source.dispose();
+		}
 	});
 });

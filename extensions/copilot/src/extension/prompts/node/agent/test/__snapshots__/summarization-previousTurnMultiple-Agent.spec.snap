@@ -61,7 +61,10 @@ line 5
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 edit this file
+</user_input>
+
 </userRequest>
 
 

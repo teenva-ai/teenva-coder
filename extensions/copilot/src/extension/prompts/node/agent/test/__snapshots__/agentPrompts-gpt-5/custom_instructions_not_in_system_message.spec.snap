@@ -339,7 +339,10 @@ When referring to a filename or symbol in the user's workspace, wrap it in backt
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="plan">
 hello
+</user_input>
+
 </userRequest>
 
 

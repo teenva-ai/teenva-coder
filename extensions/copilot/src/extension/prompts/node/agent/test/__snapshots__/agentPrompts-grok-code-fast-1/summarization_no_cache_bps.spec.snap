@@ -156,7 +156,10 @@ line 5
 
 </reminderInstructions>
 <user_query>
+<user_input mode="agent">
 edit this file
+</user_input>
+
 </user_query>
 
 

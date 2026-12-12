@@ -124,7 +124,10 @@ I am working in a workspace with the following folders:
 ### User
 ~~~md
 <userRequest>
+<user_input mode="agent">
 previous turn
+</user_input>
+
 </userRequest>
 
 ~~~
@@ -201,7 +204,10 @@ You take action when possible- the user is expecting YOU to take action and go t
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 edit this file
+</user_input>
+
 </userRequest>
 
 

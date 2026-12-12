@@ -435,7 +435,8 @@ export class OpenAIEndpoint extends ChatEndpoint {
 			}
 			// Chat Completions: drop `max_tokens` so the server defaults to its maximum (preferred for BYOK).
 			// Responses uses `max_output_tokens`, so this delete is a no-op there. Messages requires `max_tokens`, so leave it alone.
-			if (!this.useMessagesApi) {
+			// The coding-agent loop keeps `max_tokens` so teenva-web can map it to Ollama num_predict.
+			if (!this.useMessagesApi && !useCopilotAgentLoop()) {
 				delete body.max_tokens;
 			}
 			if (!this.useResponsesApi && !this.useMessagesApi && body.stream) {

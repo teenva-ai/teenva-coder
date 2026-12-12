@@ -357,7 +357,10 @@ Requirements coverage: Read the user's ask in full and think carefully. Do not o
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 hello
+</user_input>
+
 </userRequest>
 
 

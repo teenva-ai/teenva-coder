@@ -167,7 +167,10 @@ For maximum efficiency, whenever you plan to perform multiple independent edit o
 It is much faster to edit using the replace_string_in_file or multi_replace_string_in_file tools. Prefer the replace_string_in_file or multi_replace_string_in_file tools for making edits and only fall back to insert_edit_into_file if it fails.
 </reminderInstructions>
 <user_query>
+<user_input mode="agent">
 hello
+</user_input>
+
 </user_query>
 
 

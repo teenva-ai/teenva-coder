@@ -28,6 +28,8 @@ import { IFeedbackReporter } from '../../prompt/node/feedbackReporter';
 import { IPromptCategorizerService } from '../../prompt/node/promptCategorizer';
 import { ChatSummarizerProvider } from '../../prompt/node/summarizer';
 import { ChatTitleProvider } from '../../prompt/node/title';
+import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
+import { literalShellCommand, runLiteralShellCommand } from '../../teenvaAgent/literalShell';
 import { IUserFeedbackService } from './userActions';
 import { getAdditionalWelcomeMessage } from './welcomeMessageProvider';
 import '../../teenvaAgent/teenvaChatRuntime';
@@ -197,6 +199,17 @@ Learn more about [GitHub Copilot](https://docs.github.com/copilot/using-github-c
 	private getChatParticipantHandler(id: string, name: string, defaultIntentIdOrGetter: IntentOrGetter): vscode.ChatExtendedRequestHandler {
 		return async (request, context, stream, token): Promise<vscode.ChatResult> => {
 			markChatExt(request.sessionId, ChatExtPerfMark.WillHandleParticipant);
+			const shell = !request.subAgentInvocationId && !request.isSystemInitiated && useCopilotAgentLoop()
+				? literalShellCommand(request.prompt)
+				: undefined;
+			if (shell) {
+				try {
+					return await runLiteralShellCommand(request, token, shell);
+				} finally {
+					markChatExt(request.sessionId, ChatExtPerfMark.DidHandleParticipant);
+					clearChatExtMarks(request.sessionId);
+				}
+			}
 			// Tier attribution is needed even when the routing row is hidden.
 			const autoRouting = reportAutoModeRouting(request, stream, this.automodeService, token, request.location2 === undefined && !isAutoExplainabilityHidden(this.experimentationService));
 			stream = autoRouting.stream;

@@ -16,7 +16,10 @@ I am working in a workspace with the following folders:
 ### User
 ~~~md
 <userRequest>
+<user_input mode="agent">
 previous turn 1
+</user_input>
+
 </userRequest>
 
 ~~~
@@ -31,7 +34,10 @@ response
 ### User
 ~~~md
 <userRequest>
+<user_input mode="agent">
 previous turn 2
+</user_input>
+
 </userRequest>
 
 
@@ -66,7 +72,10 @@ line 5
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 hello
+</user_input>
+
 </userRequest>
 
 

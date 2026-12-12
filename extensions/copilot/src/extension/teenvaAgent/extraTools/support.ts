@@ -178,3 +178,30 @@ export async function directoryIsGitRepository(root: string): Promise<boolean> {
 		return false;
 	}
 }
+
+/** True when `file` can be spawned. Missing or unexecutable binaries are false. */
+export async function commandIsAvailable(file: string): Promise<boolean> {
+	try {
+		await execFileAsync(file, ['--version'], { timeout: 15_000, maxBuffer: 100_000, encoding: 'utf8' });
+		return true;
+	} catch (error) {
+		const failed = error as { code?: unknown; message?: string };
+		if (failed.code === 'ENOENT' || failed.code === 'EACCES' || failed.code === 'EPERM') {
+			return false;
+		}
+		return !/ENOENT/.test(failed.message ?? '');
+	}
+}
+
+/** A git checkout with a remote that points at github.com. */
+export async function directoryIsGitHubRepository(root: string): Promise<boolean> {
+	if (!await directoryIsGitRepository(root)) {
+		return false;
+	}
+	try {
+		const result = await execFileAsync('git', ['-C', root, 'remote', '-v'], { timeout: 15_000, maxBuffer: 100_000, encoding: 'utf8' });
+		return /github\.com[:/]/i.test(result.stdout);
+	} catch {
+		return false;
+	}
+}

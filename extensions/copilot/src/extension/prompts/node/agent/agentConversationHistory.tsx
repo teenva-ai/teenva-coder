@@ -6,6 +6,7 @@
 import { AssistantMessage, BasePromptElementProps, Chunk, PrioritizedList, PromptElement, PromptSizing, UserMessage } from '@vscode/prompt-tsx';
 import { getCurrentTaskHistoryStart, IResultMetadata, Turn } from '../../../prompt/common/conversation';
 import { IBuildPromptContext } from '../../../prompt/common/intents';
+import { CodingAgentUserInputStamp } from '../../../teenvaAgent/codingAgentUserInput';
 import { Tag } from '../base/tag';
 import { ChatVariables } from '../panel/chatVariables';
 import { ChatToolCalls } from '../panel/toolCalling';
@@ -15,6 +16,10 @@ export interface AgentUserMessageInHistoryProps extends BasePromptElementProps {
 	readonly turn: Turn;
 	/** Tag name used to wrap the user query (e.g., 'userRequest' or 'user_query'). Defaults to 'userRequest'. */
 	readonly userQueryTagName?: string;
+	/** True when an earlier turn exists, so a mode change can be announced on this message. */
+	readonly hasPreviousTurn?: boolean;
+	/** Chat mode name stored on the previous turn. */
+	readonly previousModeName?: string;
 }
 
 export class AgentUserMessageInHistory extends PromptElement<AgentUserMessageInHistoryProps> {
@@ -32,7 +37,17 @@ export class AgentUserMessageInHistory extends PromptElement<AgentUserMessageInH
 				<Tag name='context'>
 					<EditedFileEvents flexGrow={2} editedFileEvents={turn.editedFileEvents} />
 				</Tag>}
-			<Tag name={this.props.userQueryTagName ?? 'userRequest'}>{turn.request.message}</Tag>
+			<Tag name={this.props.userQueryTagName ?? 'userRequest'}>
+				{turn.isSystemInitiated
+					? turn.request.message
+					: <CodingAgentUserInputStamp
+						modeName={turn.modeInstructions?.name}
+						hasPreviousTurn={this.props.hasPreviousTurn}
+						previousModeName={this.props.previousModeName}
+					>
+						{turn.request.message}
+					</CodingAgentUserInputStamp>}
+			</Tag>
 		</UserMessage>;
 	}
 }
@@ -94,7 +109,12 @@ export class AgentConversationHistory extends PromptElement<AgentConversationHis
 			} else if (metadata?.renderedUserMessage) {
 				history.push(<UserMessage><Chunk>{renderedMessageToTsxChildren(metadata.renderedUserMessage, false)}</Chunk></UserMessage>);
 			} else {
-				history.push(<AgentUserMessageInHistory turn={turn} userQueryTagName={this.props.userQueryTagName} />);
+				history.push(<AgentUserMessageInHistory
+					turn={turn}
+					userQueryTagName={this.props.userQueryTagName}
+					hasPreviousTurn={i > 0}
+					previousModeName={i > 0 ? contextHistory[i - 1]?.modeInstructions?.name : undefined}
+				/>);
 			}
 
 			if (Array.isArray(metadata?.toolCallRounds) && metadata.toolCallRounds?.length > 0) {

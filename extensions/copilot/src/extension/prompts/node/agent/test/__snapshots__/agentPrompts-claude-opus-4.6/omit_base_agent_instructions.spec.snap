@@ -41,7 +41,10 @@ Do NOT create markdown files to document changes unless requested.
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 hello
+</user_input>
+
 </userRequest>
 
 ~~~

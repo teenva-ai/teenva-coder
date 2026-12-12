@@ -1347,6 +1347,49 @@
             "body"
           ]
         }
+      },
+      {
+        "name": "failing_checks",
+        "toolReferenceName": "failing_checks",
+        "displayName": "Failing Checks",
+        "icon": "$(github)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "List failing GitHub checks on the current pull request. Read-only.",
+        "modelDescription": "GitHub forge. List failing checks on the current pull request. Passing checks are omitted. Read-only. Output is capped. Use this instead of gh pr checks in the shell.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "teenva_agent",
+        "toolReferenceName": "teenva_agent",
+        "displayName": "Custom Agent",
+        "icon": "$(person)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Run a custom agent from .teenva/agents",
+        "modelDescription": "Delegate to a custom agent whose markdown file is .teenva/agents/<name>.md in the workspace or ~/.teenva/agents/<name>.md. Pass the agent name and a self-contained prompt. The child does not see this conversation. The file body is the child's system prompt. Use explore_subagent, search_subagent, or execution_subagent for those jobs.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Agent name from the custom agent catalog."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Self-contained task for the child. The child does not see the parent conversation."
+            }
+          },
+          "required": [
+            "name",
+            "prompt"
+          ]
+        }
       }
     ],
     "languageModelToolSets": [

@@ -10,6 +10,7 @@ import * as vscode from 'vscode';
 import { readMemories } from '../../../../../teenva-agent/src/memories.ts';
 import { skillCatalog } from '../../../../../teenva-agent/src/tools.ts';
 import type { TeenvaHost } from '../../../../../teenva-agent/src/types.ts';
+import { appendCodingAgentDebugOverlay } from './codingAgentModePrompt';
 import { useCopilotAgentLoop } from './copilotLoopSetting';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 
@@ -40,12 +41,20 @@ export class TeenvaCodingAgentContext extends PromptElement<TeenvaCodingAgentCon
 	}
 }
 
-/** Capped workspace block. Returns empty when {@link useCopilotAgentLoop} is off. */
-export async function teenvaCodingAgentContextText(workspaceRoot?: string): Promise<string> {
+/**
+ * Capped workspace block, plus the debug contract when `modeName` is debug.
+ * Returns empty when {@link useCopilotAgentLoop} is off. A debug chat with no
+ * workspace root still returns the debug contract.
+ */
+export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeName?: string): Promise<string> {
 	if (!useCopilotAgentLoop()) {
 		return '';
 	}
-	const root = workspaceRoot || vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+	return appendCodingAgentDebugOverlay(await loadWorkspaceCodingContext(workspaceRoot), modeName);
+}
+
+async function loadWorkspaceCodingContext(workspaceRoot?: string): Promise<string> {
+	const root = workspaceRoot || vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
 	if (!root) {
 		return '';
 	}

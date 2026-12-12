@@ -177,7 +177,10 @@ I am working in a workspace with the following folders:
 ### User
 ~~~md
 <userRequest>
+<user_input mode="agent">
 previous turn
+</user_input>
+
 </userRequest>
 
 ~~~
@@ -252,7 +255,10 @@ success
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 edit this file
+</user_input>
+
 </userRequest>
 
 

@@ -1,7 +1,10 @@
 ### User
 ~~~md
 <userRequest>
+<user_input mode="agent">
 previous turn 1
+</user_input>
+
 </userRequest>
 
 ~~~
@@ -18,7 +21,10 @@ response
 ### User
 ~~~md
 <userRequest>
+<user_input mode="agent">
 previous turn 2
+</user_input>
+
 </userRequest>
 
 ~~~

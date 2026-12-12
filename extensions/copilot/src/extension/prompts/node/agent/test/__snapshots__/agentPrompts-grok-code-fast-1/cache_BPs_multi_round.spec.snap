@@ -129,7 +129,10 @@ I am working in a workspace with the following folders:
 ### User
 ~~~md
 <user_query>
+<user_input mode="agent">
 previous turn
+</user_input>
+
 </user_query>
 
 ~~~
@@ -204,7 +207,10 @@ success
 
 </reminderInstructions>
 <user_query>
+<user_input mode="agent">
 edit this file
+</user_input>
+
 </user_query>
 
 

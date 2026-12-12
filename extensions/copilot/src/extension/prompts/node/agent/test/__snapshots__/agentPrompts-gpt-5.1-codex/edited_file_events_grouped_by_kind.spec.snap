@@ -49,7 +49,10 @@ So be sure to check the current file contents before making any new edits.
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 hello
+</user_input>
+
 </userRequest>
 
 

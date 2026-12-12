@@ -15,7 +15,7 @@ import { ResourceMap } from '../../../../../../base/common/map.js';
 import { getMediaMime } from '../../../../../../base/common/mime.js';
 import { basename, posix, win32 } from '../../../../../../base/common/path.js';
 import { OperatingSystem, OS } from '../../../../../../base/common/platform.js';
-import { count } from '../../../../../../base/common/strings.js';
+import { count, removeAnsiEscapeCodes } from '../../../../../../base/common/strings.js';
 import { generateUuid } from '../../../../../../base/common/uuid.js';
 import { localize } from '../../../../../../nls.js';
 import { ConfirmationOptionKind } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
@@ -140,7 +140,7 @@ function createPowerShellModelDescription(shell: string, sandboxingOptions: ISan
 		'',
 		'Execution Mode:',
 		'- For ALL one-shot commands (builds, tests, installs, compilation, linting, downloads, scripts), use mode=sync and omit timeout. The tool waits for the command to complete and returns full output inline. This is the default and strongly preferred mode.',
-		`- Use mode=async ONLY for processes that must keep running indefinitely while you do other work (servers, watchers, dev daemons). Async waits for an initial idle/output signal, then returns a terminal ID and output snapshot while the process continues running.`,
+		`- Use mode=async ONLY for processes that must keep running indefinitely while you do other work (servers, watchers, dev daemons). Async waits for an initial idle/output signal, then returns a terminal ID and output snapshot while the process continues running. Set notify_on to a regular expression to wait for a matching output line instead of polling; timeout caps that wait.`,
 		`- In sync mode, the full output is returned when the command completes — you do NOT need to call ${TerminalToolId.GetTerminalOutput} afterward. Only use ${TerminalToolId.GetTerminalOutput} if the tool result explicitly says the command was moved to background, timed out, or needs input.`,
 		'- Returns a terminal ID for checking status and runtime later',
 		'- Use Start-Job for background PowerShell jobs',
@@ -296,7 +296,7 @@ Program Execution:
 
 Execution Mode:
 - For ALL one-shot commands (builds, tests, installs, compilation, linting, downloads, scripts), use mode='sync' and omit timeout. The tool waits for the command to complete and returns full output inline. This is the default and strongly preferred mode.
-- Use mode='async' ONLY for processes that must keep running indefinitely while you do other work (servers, watchers, dev daemons). Async waits for an initial idle/output signal, then returns a terminal ID and output snapshot while the process continues running.
+- Use mode='async' ONLY for processes that must keep running indefinitely while you do other work (servers, watchers, dev daemons). Async waits for an initial idle/output signal, then returns a terminal ID and output snapshot while the process continues running. Set notify_on to a regular expression to wait for a matching output line instead of polling; timeout caps that wait.
 - In sync mode, the full output is returned when the command completes — you do NOT need to call ${TerminalToolId.GetTerminalOutput} afterward. Only use ${TerminalToolId.GetTerminalOutput} if the tool result explicitly says the command was moved to background, timed out, or needs input.
 
 Use ${TerminalToolId.SendToTerminal} to send commands or input to a terminal session.`];
@@ -452,7 +452,7 @@ export async function createRunInTerminalToolData(
 		toolReferenceName: TOOL_REFERENCE_NAME,
 		legacyToolReferenceFullNames: LEGACY_TOOL_REFERENCE_FULL_NAMES,
 		displayName: localize('runInTerminalTool.displayName', 'Run in Terminal'),
-		modelDescription: `${modelDescription}\n\nExecution mode:\n- mode='sync' (strongly preferred): waits for the command to complete and returns full output inline. Use for ALL one-shot commands (builds, tests, installs, compilation, scripts). Omit timeout to let the command run to completion — the tool handles idle detection and input prompts automatically.\n- mode='async': waits for an initial idle/output signal from the command, then returns a terminal ID and output snapshot while the process continues running. Use ONLY for processes that must keep running indefinitely (servers, watchers, daemons). Timeout caps how long to wait for the initial idle/output signal.\n\nTimeout parameter: Usually omit timeout entirely for sync commands — the tool returns automatically on completion, input-needed, or cancellation. Only set a timeout as a safety net for commands you suspect might hang. Use 0 to explicitly indicate no timeout.\n\nSync output is final: When a sync command completes, the full output is returned inline — do NOT call ${TerminalToolId.GetTerminalOutput} afterward. Only use ${TerminalToolId.GetTerminalOutput} if the tool result explicitly indicates the command was moved to background, timed out, or needs input. Do NOT tell the user to check the terminal panel — all command output is already included in the tool result.\n\nTerminal notifications: When an async command finishes or a sync command times out, you will be automatically notified on your next turn with the exit code and terminal output. You will also be notified if the terminal needs input. Do NOT poll or sleep to wait for completion.`,
+		modelDescription: `${modelDescription}\n\nExecution mode:\n- mode='sync' (strongly preferred): waits for the command to complete and returns full output inline. Use for ALL one-shot commands (builds, tests, installs, compilation, scripts). Omit timeout to let the command run to completion — the tool handles idle detection and input prompts automatically.\n- mode='async': waits for an initial idle/output signal from the command, then returns a terminal ID and output snapshot while the process continues running. Use ONLY for processes that must keep running indefinitely (servers, watchers, daemons). Timeout caps how long to wait for the initial idle/output signal. Optional notify_on is a JavaScript regular expression used with mode='async': the tool waits until a new output line matches or that timeout elapses, then returns the matching line and the terminal ID. Do not poll ${TerminalToolId.GetTerminalOutput} for a pattern passed as notify_on.\n\nTimeout parameter: Usually omit timeout entirely for sync commands — the tool returns automatically on completion, input-needed, or cancellation. Only set a timeout as a safety net for commands you suspect might hang. Use 0 to explicitly indicate no timeout.\n\nSync output is final: When a sync command completes, the full output is returned inline — do NOT call ${TerminalToolId.GetTerminalOutput} afterward. Only use ${TerminalToolId.GetTerminalOutput} if the tool result explicitly indicates the command was moved to background, timed out, or needs input. Do NOT tell the user to check the terminal panel — all command output is already included in the tool result.\n\nTerminal notifications: When an async command finishes or a sync command times out, you will be automatically notified on your next turn with the exit code and terminal output. You will also be notified if the terminal needs input. Do NOT poll or sleep to wait for completion.`,
 		userDescription: localize('runInTerminalTool.userDescription', 'Run commands in the terminal'),
 		source: ToolDataSource.Internal,
 		icon: Codicon.terminal,
@@ -466,7 +466,7 @@ export async function createRunInTerminalToolData(
 					enum: ['sync', 'async'],
 					enumDescriptions: [
 						'Wait for command completion and return full output inline. Strongly preferred for all one-shot commands (builds, tests, installs, scripts).',
-						'Wait for an initial idle/output signal, then return a terminal ID and output snapshot while the process continues running. Timeout caps how long to wait for the initial signal. Use ONLY for processes that must keep running indefinitely (servers, watchers, daemons).'
+						'Wait for an initial idle/output signal, then return a terminal ID and output snapshot while the process continues running. Timeout caps how long to wait for the initial signal. Set notify_on to a regular expression to wait for a matching output line instead of idle. Use ONLY for processes that must keep running indefinitely (servers, watchers, daemons).'
 					],
 					description: 'Execution mode for this command. Use sync (default) for nearly all commands.'
 				},
@@ -476,7 +476,11 @@ export async function createRunInTerminalToolData(
 				},
 				timeout: {
 					type: 'number',
-					description: 'Optional. Usually omit entirely for sync commands — the tool waits for completion automatically. Only set a timeout (in milliseconds) as a safety net if you suspect the command might hang. If the timeout elapses, the command continues in the background and you get a terminal ID to check output later. Use 0 to explicitly indicate no timeout.',
+					description: 'Optional. Usually omit entirely for sync commands — the tool waits for completion automatically. Only set a timeout (in milliseconds) as a safety net if you suspect the command might hang. If the timeout elapses, the command continues in the background and you get a terminal ID to check output later. Use 0 to explicitly indicate no timeout. When notify_on is set, this same timeout caps how long to wait for a matching output line.',
+				},
+				notify_on: {
+					type: 'string',
+					description: 'Optional. Async mode only (mode=async, or legacy isBackground=true). A JavaScript regular expression. The tool starts the command, then waits until a new output line matches or the timeout elapses. It returns the matching line and the terminal ID; the process keeps running. When timeout is omitted or 0, the wait still ends if the command exits or becomes idle without a match. An invalid pattern is an error and the command is not started. Do not poll get_terminal_output for a pattern passed here.',
 				},
 			},
 			required: ['command', 'explanation', 'goal', 'mode']
@@ -509,6 +513,12 @@ export interface IRunInTerminalInputParams {
 	 */
 	isBackground?: boolean;
 	timeout?: number;
+	/**
+	 * Async only. JavaScript regular expression. The tool waits until a new
+	 * output line matches, or the existing timeout elapses, then returns the
+	 * matching line and the terminal id.
+	 */
+	notify_on?: string;
 	requestUnsandboxedExecution?: boolean;
 	requestUnsandboxedExecutionReason?: string;
 	requestAllowNetwork?: boolean;
@@ -665,6 +675,261 @@ export function buildCompletionNotificationCommand(command: string): string {
 	return hasMoreLines ? normalized + '…' : normalized;
 }
 
+
+export type NotifyOnPattern = { readonly regex: RegExp } | { readonly error: string };
+
+/**
+ * Compiles `notify_on`. An invalid pattern returns an error message and does not throw.
+ */
+export function compileNotifyOnPattern(pattern: string): NotifyOnPattern {
+	if (pattern.length === 0) {
+		return { error: 'Error: notify_on must be a non-empty regular expression.' };
+	}
+	try {
+		const compiled = new RegExp(pattern);
+		// `g` and `y` make RegExp.test skip later lines. Match each line from the start.
+		if (compiled.global || compiled.sticky) {
+			return { regex: new RegExp(compiled.source, compiled.flags.replace(/[gy]/g, '')) };
+		}
+		return { regex: compiled };
+	} catch (e) {
+		const message = e instanceof Error ? e.message : String(e);
+		return { error: `Error: notify_on is not a valid regular expression (${message}).` };
+	}
+}
+
+function resolveNotifyOn(args: IRunInTerminalInputParams, mode: 'sync' | 'async'): { regex: RegExp; source: string } | { error: string } | undefined {
+	if (args.notify_on === undefined) {
+		return undefined;
+	}
+	if (typeof args.notify_on !== 'string') {
+		return { error: 'Error: notify_on must be a regular expression string.' };
+	}
+	const compiled = compileNotifyOnPattern(args.notify_on);
+	if ('error' in compiled) {
+		return compiled;
+	}
+	if (mode !== 'async') {
+		return { error: 'Error: notify_on is only supported when mode is async. The command was not started.' };
+	}
+	return { regex: compiled.regex, source: args.notify_on };
+}
+
+function notifyOnToolError(command: string, message: string): IToolResult {
+	return {
+		toolResultError: message,
+		toolResultDetails: {
+			input: command,
+			output: [{ type: 'embed', isText: true, value: message }],
+			isError: true,
+		},
+		content: [{
+			kind: 'text',
+			value: message,
+		}],
+	};
+}
+
+function testNotifyOnLine(pattern: RegExp, line: string): boolean {
+	pattern.lastIndex = 0;
+	return pattern.test(line);
+}
+
+/** Visible text of one terminal line, after ANSI stripping and carriage-return overwrite. */
+function visibleNotifyOnLine(rawLine: string): string {
+	const withoutTrailingCr = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+	const stripped = removeAnsiEscapeCodes(withoutTrailingCr);
+	const cr = stripped.lastIndexOf('\r');
+	return cr === -1 ? stripped : stripped.slice(cr + 1);
+}
+
+/**
+ * First complete output line that matches. The trailing partial line is included
+ * only when `includePartialTail` is set (used when the wait is about to end).
+ */
+export function firstMatchingOutputLine(output: string, pattern: RegExp, includePartialTail = false): string | undefined {
+	if (!output) {
+		return undefined;
+	}
+	const parts = output.split('\n');
+	const endsWithNewline = output.endsWith('\n');
+	const limit = endsWithNewline
+		? parts.length - 1
+		: (includePartialTail ? parts.length : parts.length - 1);
+	for (let i = 0; i < limit; i++) {
+		const line = visibleNotifyOnLine(parts[i]);
+		if (testNotifyOnLine(pattern, line)) {
+			return line;
+		}
+	}
+	return undefined;
+}
+
+function incompleteOutputTail(output: string): string {
+	if (!output || output.endsWith('\n')) {
+		return '';
+	}
+	const newlineAt = output.lastIndexOf('\n');
+	return newlineAt === -1 ? output : output.slice(newlineAt + 1);
+}
+
+class NotifyOnLineBuffer {
+	private _pending = '';
+
+	constructor(private readonly _pattern: RegExp) { }
+
+	push(chunk: string): string | undefined {
+		this._pending += chunk;
+		for (;;) {
+			const newlineAt = this._pending.indexOf('\n');
+			if (newlineAt === -1) {
+				return undefined;
+			}
+			const raw = this._pending.slice(0, newlineAt);
+			this._pending = this._pending.slice(newlineAt + 1);
+			const line = visibleNotifyOnLine(raw);
+			if (testNotifyOnLine(this._pattern, line)) {
+				return line;
+			}
+		}
+	}
+
+	matchPending(): string | undefined {
+		if (this._pending.length === 0) {
+			return undefined;
+		}
+		const line = visibleNotifyOnLine(this._pending);
+		return testNotifyOnLine(this._pattern, line) ? line : undefined;
+	}
+}
+
+export type NotifyOnWaitOutcome =
+	| { readonly kind: 'match'; readonly line: string }
+	| { readonly kind: 'timeout' }
+	| { readonly kind: 'completed'; readonly exitCode: number | undefined }
+	| { readonly kind: 'idle' }
+	| { readonly kind: 'cancelled' };
+
+/**
+ * Suspends until a new output line matches `pattern`, the existing timeout fires,
+ * the command exits, or (when no timeout is set) the command becomes idle.
+ * Listens to terminal data events. It does not poll.
+ */
+export function waitForNotifyOnOutput(options: {
+	pattern: RegExp;
+	onData: Event<string>;
+	alreadyPrinted?: string;
+	readOutput?: () => string;
+	token: CancellationToken;
+	/** Resolves with the exit code when the command finishes. */
+	completed?: Promise<number | undefined>;
+	/** Existing tool timeout. When it settles, the wait ends as a timeout after a final match check. */
+	timeout?: Promise<unknown>;
+	/** Existing async idle signal. Used only when no timeout is set. */
+	idle?: Event<void>;
+}): Promise<NotifyOnWaitOutcome> {
+	if (options.token.isCancellationRequested) {
+		return Promise.resolve({ kind: 'cancelled' });
+	}
+	const already = options.alreadyPrinted
+		? firstMatchingOutputLine(options.alreadyPrinted, options.pattern, false)
+		: undefined;
+	if (already !== undefined) {
+		return Promise.resolve({ kind: 'match', line: already });
+	}
+
+	return new Promise(resolve => {
+		const store = new DisposableStore();
+		const buffer = new NotifyOnLineBuffer(options.pattern);
+		let settled = false;
+		const finish = (outcome: NotifyOnWaitOutcome) => {
+			if (settled) {
+				return;
+			}
+			settled = true;
+			try {
+				store.dispose();
+			} finally {
+				resolve(outcome);
+			}
+		};
+		const endWithoutMatch = (outcome: Exclude<NotifyOnWaitOutcome, { kind: 'match' } | { kind: 'cancelled' }>) => {
+			if (settled) {
+				return;
+			}
+			const pendingLine = buffer.matchPending();
+			if (pendingLine !== undefined) {
+				finish({ kind: 'match', line: pendingLine });
+				return;
+			}
+			if (options.readOutput) {
+				try {
+					const scanned = firstMatchingOutputLine(options.readOutput(), options.pattern, true);
+					if (scanned !== undefined) {
+						finish({ kind: 'match', line: scanned });
+						return;
+					}
+				} catch {
+					// The terminal buffer may already be gone. Fall through to the ending.
+				}
+			}
+			finish(outcome);
+		};
+
+		const tail = incompleteOutputTail(options.alreadyPrinted ?? '');
+		if (tail) {
+			buffer.push(tail);
+		}
+
+		store.add(options.token.onCancellationRequested(() => finish({ kind: 'cancelled' })));
+		store.add(options.onData(chunk => {
+			if (settled) {
+				return;
+			}
+			const line = buffer.push(chunk);
+			if (line !== undefined) {
+				finish({ kind: 'match', line });
+			}
+		}));
+		options.completed?.then(exitCode => {
+			endWithoutMatch({ kind: 'completed', exitCode });
+		}, () => {
+			endWithoutMatch({ kind: 'completed', exitCode: undefined });
+		});
+		options.timeout?.then(() => {
+			endWithoutMatch({ kind: 'timeout' });
+		}, () => {
+			if (options.token.isCancellationRequested) {
+				finish({ kind: 'cancelled' });
+			}
+		});
+		if (options.idle) {
+			store.add(options.idle(() => endWithoutMatch({ kind: 'idle' })));
+		}
+	});
+}
+
+function clipNotifyOnText(text: string, max: number): string {
+	return text.length <= max ? text : text.slice(0, max) + '…';
+}
+
+/** Model-facing text for a finished notify_on wait. Cancelled waits throw instead. */
+export function formatNotifyOnToolResult(outcome: Exclude<NotifyOnWaitOutcome, { kind: 'cancelled' }>, termId: string, pattern: string): string {
+	const patternLine = `Pattern: ${clipNotifyOnText(pattern, 500)}`;
+	const terminalLine = `Terminal ID: ${termId}`;
+	switch (outcome.kind) {
+		case 'match':
+			return `notify_on matched.\n${patternLine}\nMatching line: ${clipNotifyOnText(outcome.line, 8000)}\n${terminalLine}`;
+		case 'timeout':
+			return `notify_on timed out before a matching line.\n${patternLine}\n${terminalLine}\nThe command is still running. Do not poll.`;
+		case 'completed': {
+			const exit = outcome.exitCode === undefined ? '' : `\nExit code: ${outcome.exitCode}`;
+			return `notify_on: the command finished before a matching line.\n${patternLine}\n${terminalLine}${exit}`;
+		}
+		case 'idle':
+			return `notify_on: the command became idle before a matching line.\n${patternLine}\n${terminalLine}\nThe command is still running. Do not poll.`;
+	}
+}
 
 export class RunInTerminalTool extends Disposable implements IToolImpl {
 
@@ -1752,6 +2017,11 @@ export class RunInTerminalTool extends Disposable implements IToolImpl {
 		}
 
 		const args = invocation.parameters as IRunInTerminalInputParams;
+		const notifyOnCheck = resolveNotifyOn(args, this._resolveExecutionOptions(args).mode);
+		if (notifyOnCheck && 'error' in notifyOnCheck) {
+			return notifyOnToolError(args.command, notifyOnCheck.error);
+		}
+		const notifyOn = notifyOnCheck;
 		// Same switch as useCopilotAgentLoop() in copilotLoopSetting.ts. The command applies that flag again.
 		if (this._configurationService.getValue<boolean>('teenva.agent.useCopilotLoop') === true) {
 			const session = this._chatService.getSession(invocation.context.sessionResource);
@@ -2109,10 +2379,64 @@ export class RunInTerminalTool extends Disposable implements IToolImpl {
 
 			// Start execution (non-blocking - runs in background)
 			executionPromise = execution.start(command, executeCancellation.token, commandId, commandLineForMetadata);
+			const startedExecution = executionPromise;
 
 			if (executionOptions.waitStrategy === 'idle') {
 				this._logService.debug(`RunInTerminalTool: Starting persistent execution with idle wait strategy \`${command}\``);
 				await startMarkerPromise;
+				if (notifyOn) {
+					this._logService.debug(`RunInTerminalTool: Waiting for notify_on \`${notifyOn.source}\``);
+					const outcome = await waitForNotifyOnOutput({
+						pattern: notifyOn.regex,
+						onData: toolTerminal.instance.onData,
+						alreadyPrinted: execution.getOutput(),
+						readOutput: () => execution.getOutput(),
+						token,
+						completed: startedExecution.then(result => result.exitCode, () => undefined),
+						timeout: timeoutRacePromise,
+						idle: timeoutRacePromise ? undefined : outputMonitor?.onDidFinishCommand,
+					});
+					if (outcome.kind === 'cancelled' || token.isCancellationRequested) {
+						throw new CancellationError();
+					}
+					await this._commandArtifactCollector.capture(toolSpecificData, toolTerminal.instance, commandId);
+					if (token.isCancellationRequested) {
+						throw new CancellationError();
+					}
+					const state = toolSpecificData.terminalCommandState ?? {};
+					state.timestamp = state.timestamp ?? timingStart;
+					if (outcome.kind === 'completed' && outcome.exitCode !== undefined) {
+						state.exitCode = outcome.exitCode;
+						if (state.timestamp !== undefined) {
+							state.duration = state.duration ?? Math.max(0, Date.now() - state.timestamp);
+						}
+					}
+					toolSpecificData.terminalCommandState = state;
+					if (outcome.kind === 'timeout') {
+						error = 'notifyOnTimeout';
+						didTimeout = true;
+					} else if (outcome.kind === 'completed') {
+						error = 'notifyOnCompleted';
+					} else if (outcome.kind === 'idle') {
+						error = 'notifyOnIdle';
+					}
+					outputLineCount = outcome.kind === 'match' ? 1 : 0;
+					const endCwd = await toolTerminal.instance.getCwdResource();
+					return {
+						toolMetadata: {
+							exitCode: outcome.kind === 'completed' ? outcome.exitCode : undefined,
+							id: termId,
+							terminalId: toolTerminal.instance.instanceId,
+							cwd: endCwd?.toString(),
+							notifyOnMatched: outcome.kind === 'match',
+							notifyOnTimedOut: outcome.kind === 'timeout',
+						},
+						content: [{
+							kind: 'text',
+							value: formatNotifyOnToolResult(outcome, termId, notifyOn.source),
+						}],
+					};
+				}
 				let idleTimedOut = false;
 				if (outputMonitor) {
 					if (timeoutRacePromise) {

@@ -6,6 +6,8 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { describeSearchIndex, emptyStoredIndex, searchIndexFromStored, serializeStoredIndex, upsertStoredFile, type SearchIndex, type StoredSearchIndex } from '../../../../../teenva-agent/src/index.ts';
+import { useCopilotAgentLoop } from './copilotLoopSetting';
+import { formatHashedQuestionHits, isHashedSearchQuestion } from './hashedQuestionRank';
 
 const MAX_FILES = 40;
 const MAX_CHARS = 24_000;
@@ -31,6 +33,23 @@ export function workspaceSearchIndexStatus(root: string | undefined): string {
 		return 'Index: empty. Search is lexical.';
 	}
 	return describeSearchIndex(searchIndexFromStored(stored));
+}
+
+/**
+ * Hits to prepend to grep when the Copilot loop is on, the query is a question,
+ * and the stored index passes `resolveSearchKind`. Otherwise undefined, so grep
+ * stays lexical. The index is the local 40-file hash, not a GPU embedding.
+ */
+export async function hashedQuestionHits(query: string, root: string | undefined): Promise<string | undefined> {
+	if (!isHashedSearchQuestion(query) || !useCopilotAgentLoop() || !root) {
+		return undefined;
+	}
+	try {
+		const index = await loadWorkspaceSearchIndex(root);
+		return formatHashedQuestionHits(query, index);
+	} catch {
+		return undefined;
+	}
 }
 
 function ensureSaveListener(): void {

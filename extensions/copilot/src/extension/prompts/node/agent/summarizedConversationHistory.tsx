@@ -339,7 +339,7 @@ class ConversationHistory extends PromptElement<SummarizedAgentHistoryProps> {
 					userQueryTagName: this.props.userQueryTagName,
 					ReminderInstructionsClass: this.props.ReminderInstructionsClass,
 					ToolReferencesHintClass: this.props.ToolReferencesHintClass,
-				})} />);
+				})} codingAgentHasPreviousTurn={i > 0} codingAgentPreviousModeName={i > 0 ? this.props.promptContext.history[i - 1]?.modeInstructions?.name : undefined} />);
 			}
 
 			// Reverse the tool call rounds so they are in chronological order

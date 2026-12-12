@@ -178,7 +178,10 @@ IMPORTANT: Before calling any deferred tool that was not previously returned by 
 
 </reminderInstructions>
 <userRequest>
+<user_input mode="agent">
 hello
+</user_input>
+
 </userRequest>
 
 ~~~

@@ -45,6 +45,8 @@ import { UserPreferences } from '../panel/preferences';
 import { ChatToolCalls } from '../panel/toolCalling';
 import { AgentMultirootWorkspaceStructure } from '../panel/workspace/workspaceStructure';
 import { TeenvaCodingAgentContext, teenvaCodingAgentContextText, workspaceRootFromToken } from '../../../teenvaAgent/codingAgentContextPrompt';
+import { CodingAgentUserInputStamp } from '../../../teenvaAgent/codingAgentUserInput';
+import { customAgentPromptForContext, loadCustomAgents, TeenvaCustomAgentPrompt } from '../../../teenvaAgent/customAgents';
 import { useCopilotAgentLoop } from '../../../teenvaAgent/copilotLoopSetting';
 import { AgentConversationHistory, AgentUserMessageInHistory } from './agentConversationHistory';
 import './allAgentPrompts';
@@ -115,9 +117,22 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 		const instructions = await this.getSystemPrompt(customizations);
 		const CopilotIdentityRules = customizations.CopilotIdentityRulesClass;
 		const SafetyRules = customizations.SafetyRulesClass;
-		const teenvaContext = useCopilotAgentLoop()
-			? await teenvaCodingAgentContextText(workspaceRootFromToken(this.props.promptContext.tools?.toolInvocationToken))
-			: '';
+		const workspaceRoot = workspaceRootFromToken(this.props.promptContext.tools?.toolInvocationToken);
+		let teenvaContext = '';
+		let customAgentPrompt = '';
+		if (useCopilotAgentLoop()) {
+			const [contextText, agents] = await Promise.all([
+				teenvaCodingAgentContextText(workspaceRoot, this.props.promptContext.modeInstructions?.name),
+				loadCustomAgents(workspaceRoot),
+			]);
+			teenvaContext = contextText;
+			customAgentPrompt = customAgentPromptForContext(agents, {
+				request: this.props.promptContext.request,
+				tools: this.props.promptContext.tools,
+				query: this.props.promptContext.query,
+				conversation: this.props.promptContext.conversation,
+			});
+		}
 
 		const omitBaseAgentInstructions = this.configurationService.getConfig(ConfigKey.Advanced.OmitBaseAgentInstructions);
 		const hasMemoryTool = !!this.props.promptContext.tools?.availableTools?.find(tool => tool.name === ToolName.Memory);
@@ -145,6 +160,9 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 		const baseInstructions = <>
 			{!omitBaseAgentInstructions && baseAgentInstructions}
 			{await this.getAgentCustomInstructions(customizationsSnapshot?.frozen)}
+			{useCopilotAgentLoop() && customAgentPrompt && <SystemMessage>
+				<TeenvaCustomAgentPrompt text={customAgentPrompt} />
+			</SystemMessage>}
 			{isAutopilot && <SystemMessage priority={80}>
 				When you have fully completed the task, call the task_complete tool to signal that you are done.<br />
 				IMPORTANT: Before calling task_complete, you MUST provide a brief text summary of what was accomplished in your message. The task is not complete until both the summary and the task_complete call are present.
@@ -405,6 +423,15 @@ export interface AgentUserMessageProps extends BasePromptElementProps, AgentUser
 	/** When true, this request was system-initiated (e.g. terminal completion notification) and should skip context/wrapping. */
 	readonly isSystemInitiated?: boolean;
 	/**
+	 * Chat mode name for the coding-agent `<user_input>` stamp.
+	 * The current request uses `promptContext.modeInstructions`. Historical turns use the turn.
+	 */
+	readonly codingAgentModeName?: string;
+	/** True when a previous user turn exists, so a mode change can be announced. */
+	readonly codingAgentHasPreviousTurn?: boolean;
+	/** Mode name stored on the previous turn. Omitted when that turn did not record one. */
+	readonly codingAgentPreviousModeName?: string;
+	/**
 	 * Live customizations-index text rendered into the latest user message
 	 * when it has drifted from the frozen snapshot in the system prompt.
 	 * Lets the model see mid-conversation updates (new skill, mode swap, etc.)
@@ -439,6 +466,8 @@ export function getUserMessagePropsFromTurn(turn: Turn, endpoint: IChatEndpoint,
 }
 
 export function getUserMessagePropsFromAgentProps(agentProps: AgentPromptProps, customizations?: AgentUserMessageCustomizations): AgentUserMessageProps {
+	const history = agentProps.promptContext.history ?? [];
+	const previousTurn = history.at(-1);
 	return {
 		request: agentProps.promptContext.query,
 		// Will pull frozenContent off the Turn if available
@@ -456,6 +485,9 @@ export function getUserMessagePropsFromAgentProps(agentProps: AgentPromptProps, 
 		sessionId: (agentProps.promptContext.tools?.toolInvocationToken as any)?.sessionId,
 		sessionResource: (agentProps.promptContext.tools?.toolInvocationToken as any)?.sessionResource,
 		...customizations,
+		codingAgentModeName: agentProps.promptContext.modeInstructions?.name,
+		codingAgentHasPreviousTurn: history.length > 0,
+		codingAgentPreviousModeName: previousTurn?.modeInstructions?.name,
 	};
 }
 
@@ -489,7 +521,12 @@ export class AgentUserMessage extends PromptElement<AgentUserMessageProps> {
 		// cache-stable body that AgentUserMessageInHistory uses instead.
 		if (this.props.isHistorical && this.props.turn) {
 			this.logService.trace('Re-rendering historical user message without frozen content; using minimal body');
-			return <AgentUserMessageInHistory turn={this.props.turn} userQueryTagName={this.props.userQueryTagName} />;
+			return <AgentUserMessageInHistory
+				turn={this.props.turn}
+				userQueryTagName={this.props.userQueryTagName}
+				hasPreviousTurn={this.props.codingAgentHasPreviousTurn}
+				previousModeName={this.props.codingAgentPreviousModeName}
+			/>;
 		}
 
 		// System-initiated messages (e.g. terminal completion notifications) are
@@ -550,7 +587,13 @@ export class AgentUserMessage extends PromptElement<AgentUserMessageProps> {
 						{this.configurationService.getNonExtensionConfig<boolean>(USE_SKILL_ADHERENCE_PROMPT_SETTING) && <SkillAdherenceReminder chatVariables={this.props.chatVariables} />}
 					</Tag>
 					{query && <Tag name={userQueryTagName} priority={900} flexGrow={7}>
-						<UserQuery chatVariables={this.props.chatVariables} query={query} />
+						<CodingAgentUserInputStamp
+							modeName={this.props.codingAgentModeName}
+							hasPreviousTurn={this.props.codingAgentHasPreviousTurn}
+							previousModeName={this.props.codingAgentPreviousModeName}
+						>
+							<UserQuery chatVariables={this.props.chatVariables} query={query} />
+						</CodingAgentUserInputStamp>
 					</Tag>}
 					{this.props.enableCacheBreakpoints && <cacheBreakpoint type={CacheType} />}
 				</UserMessage>
