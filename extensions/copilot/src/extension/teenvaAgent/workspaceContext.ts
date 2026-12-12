@@ -14,7 +14,7 @@ const MANIFESTS = ['package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml'];
 
 const EMPTY_CONTEXT: TeenvaContext = { repoMap: '', rules: [], skills: [], globRules: [] };
 
-/** Reads the workspace map, AGENTS.md, and Teenva/Cursor rules once per turn. */
+/** Reads the workspace map and Teenva, Cursor, and Claude instruction files once per turn. */
 export async function loadTeenvaWorkspaceContext(root: string): Promise<TeenvaContext> {
 	try {
 		const [listing, sources] = await Promise.all([loadListing(root), loadSources(root)]);
@@ -49,10 +49,7 @@ async function loadListing(root: string): Promise<WorkspaceListing> {
 
 async function loadSources(root: string): Promise<ContextSource[]> {
 	const sources: ContextSource[] = [];
-	const userRule = await readText(path.join(homedir(), '.teenva', 'rules.md'));
-	if (userRule) {
-		sources.push({ path: '~/.teenva/rules.md', content: userRule, role: 'user-rule' });
-	}
+	sources.push(...await loadUserSources());
 	const folder = folderFor(root);
 	if (!folder) {
 		return sources;
@@ -62,9 +59,15 @@ async function loadSources(root: string): Promise<ContextSource[]> {
 		relativeFiles(folder, '.teenva/rules/**/*.mdc', 40),
 		relativeFiles(folder, '.cursor/rules/**/*.md', 40),
 		relativeFiles(folder, '.cursor/rules/**/*.mdc', 40),
+		relativeFiles(folder, '.claude/rules/**/*.md', 40),
+		relativeFiles(folder, '.claude/rules/**/*.mdc', 40),
+		relativeFiles(folder, '.cursorrules', 1),
 		relativeFiles(folder, '**/AGENTS.md', 20),
+		relativeFiles(folder, '**/CLAUDE.md', 20),
+		relativeFiles(folder, '**/CLAUDE.local.md', 20),
 		relativeFiles(folder, '.teenva/skills/**/SKILL.md', 30),
 		relativeFiles(folder, '.cursor/skills/**/SKILL.md', 30),
+		relativeFiles(folder, '.claude/skills/**/SKILL.md', 30),
 	])).flat();
 	for (const relative of relativePaths) {
 		const role = roleFor(relative);
@@ -79,16 +82,100 @@ async function loadSources(root: string): Promise<ContextSource[]> {
 	return sources;
 }
 
+const USER_RULE_CAP = 40;
+
+async function loadUserSources(): Promise<ContextSource[]> {
+	const sources: ContextSource[] = [];
+	const home = homedir();
+	const userRule = await readText(path.join(home, '.teenva', 'rules.md'));
+	if (userRule) {
+		sources.push({ path: '~/.teenva/rules.md', content: userRule, role: 'user-rule' });
+	}
+	for (const name of ['CLAUDE.md', 'CLAUDE.local.md']) {
+		const content = await readText(path.join(home, '.claude', name));
+		if (content) {
+			sources.push({ path: `~/.claude/${name}`, content, role: 'user-rule' });
+		}
+	}
+	for (const filePath of await listMarkdownFiles(path.join(home, '.claude', 'rules'), USER_RULE_CAP)) {
+		const content = await readText(filePath);
+		if (!content) {
+			continue;
+		}
+		const relative = path.relative(path.join(home, '.claude'), filePath).split(path.sep).join('/');
+		sources.push({ path: `~/.claude/${relative}`, content, role: 'user-rule' });
+	}
+	for (const filePath of await listMarkdownFiles(path.join(home, '.cursor', 'rules'), USER_RULE_CAP)) {
+		const content = await readText(filePath);
+		if (!content) {
+			continue;
+		}
+		const relative = path.relative(path.join(home, '.cursor'), filePath).split(path.sep).join('/');
+		sources.push({ path: `~/.cursor/${relative}`, content, role: 'user-rule' });
+	}
+	for (const filePath of await listMarkdownFiles(path.join(home, '.teenva', 'rules'), USER_RULE_CAP)) {
+		const content = await readText(filePath);
+		if (!content) {
+			continue;
+		}
+		const relative = path.relative(path.join(home, '.teenva'), filePath).split(path.sep).join('/');
+		sources.push({ path: `~/.teenva/${relative}`, content, role: 'user-rule' });
+	}
+	return sources;
+}
+
+async function listMarkdownFiles(directory: string, max: number): Promise<string[]> {
+	const found: string[] = [];
+	const pending = [directory];
+	while (pending.length > 0 && found.length < max) {
+		const current = pending.pop();
+		if (!current) {
+			break;
+		}
+		let entries: [string, vscode.FileType][];
+		try {
+			entries = await vscode.workspace.fs.readDirectory(vscode.Uri.file(current));
+		} catch {
+			continue;
+		}
+		for (const [name, kind] of entries) {
+			if (found.length >= max) {
+				break;
+			}
+			if (kind & vscode.FileType.SymbolicLink) {
+				continue;
+			}
+			const child = path.join(current, name);
+			if (kind & vscode.FileType.Directory) {
+				if (name !== 'node_modules' && name !== '.git') {
+					pending.push(child);
+				}
+				continue;
+			}
+			if ((kind & vscode.FileType.File) && (name.endsWith('.md') || name.endsWith('.mdc'))) {
+				found.push(child);
+			}
+		}
+	}
+	return found;
+}
+
 function roleFor(relative: string): ContextSource['role'] | undefined {
 	const normalized = relative.split(path.sep).join('/');
-	if (normalized === 'AGENTS.md' || normalized.endsWith('/AGENTS.md')) {
-		return 'agents';
-	}
-	if (normalized.startsWith('.teenva/skills/') || normalized.startsWith('.cursor/skills/')) {
+	const base = normalized.split('/').pop() ?? '';
+	if (normalized.startsWith('.teenva/skills/') || normalized.startsWith('.cursor/skills/') || normalized.startsWith('.claude/skills/')) {
 		return 'skill';
 	}
-	if (normalized.startsWith('.teenva/rules/') || normalized.startsWith('.cursor/rules/')) {
+	if (
+		normalized.startsWith('.teenva/rules/')
+		|| normalized.startsWith('.cursor/rules/')
+		|| normalized.startsWith('.claude/rules/')
+		|| normalized === '.cursorrules'
+	) {
 		return 'project-rule';
+	}
+	if (base === 'AGENTS.md' || base === 'CLAUDE.md' || base === 'CLAUDE.local.md') {
+		return 'agents';
 	}
 	return undefined;
 }

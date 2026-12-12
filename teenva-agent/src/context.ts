@@ -193,15 +193,15 @@ function classifyInstruction(
 	const name = stringField(data, 'name') || instructionName(source);
 	const manual = force === undefined && (boolField(data, 'disable-model-invocation') || stringField(data, 'apply') === 'manual');
 	if (role === 'skill' || stringField(data, 'apply') === 'auto' || stringField(data, 'apply') === 'manual' || manual) {
-		if (role === 'rule' && applyOf(data, force, hasFrontMatter) === 'always') {
+		if (role === 'rule' && applyOf(source, data, force, hasFrontMatter) === 'always') {
 			return { kind: 'rule', text: formatRule(source, text) };
 		}
-		if (role === 'rule' && applyOf(data, force, hasFrontMatter) === 'globs') {
+		if (role === 'rule' && applyOf(source, data, force, hasFrontMatter) === 'globs') {
 			return { kind: 'glob', rule: { source, globs: globsOf(data, force), body: text } };
 		}
 		return { kind: 'skill', skill: toSkill(name, description, text, manual || stringField(data, 'apply') === 'manual') };
 	}
-	const apply = applyOf(data, force, hasFrontMatter);
+	const apply = applyOf(source, data, force, hasFrontMatter);
 	if (apply === 'globs') {
 		return { kind: 'glob', rule: { source, globs: globsOf(data, force), body: text } };
 	}
@@ -211,7 +211,7 @@ function classifyInstruction(
 	return { kind: 'rule', text: formatRule(source, text) };
 }
 
-function applyOf(data: Record<string, string | boolean | string[]>, force: { apply: 'always' } | { apply: 'globs'; globs: string[] } | undefined, hasFrontMatter: boolean): 'always' | 'auto' | 'globs' {
+function applyOf(source: string, data: Record<string, string | boolean | string[]>, force: { apply: 'always' } | { apply: 'globs'; globs: string[] } | undefined, hasFrontMatter: boolean): 'always' | 'auto' | 'globs' {
 	if (force?.apply === 'always') {
 		return 'always';
 	}
@@ -228,17 +228,28 @@ function applyOf(data: Record<string, string | boolean | string[]>, force: { app
 	if (globsOf(data, force).length > 0) {
 		return 'globs';
 	}
-	if (hasFrontMatter) {
+	// Cursor and Teenva files with a description and no globs are intelligent (a skill).
+	// Claude rules with no `paths` apply to every file.
+	if (hasFrontMatter && !isClaudeRulesFile(source)) {
 		return 'auto';
 	}
 	return 'always';
+}
+
+/** `.claude/rules` and `~/.claude/rules`, including nested folders. */
+function isClaudeRulesFile(source: string): boolean {
+	const path = source.replace(/\\/g, '/');
+	return path.startsWith('.claude/rules/') || path.includes('/.claude/rules/');
 }
 
 function globsOf(data: Record<string, string | boolean | string[]>, force?: { apply: 'always' } | { apply: 'globs'; globs: string[] }): string[] {
 	if (force?.apply === 'globs') {
 		return force.globs;
 	}
-	const value = data.globs;
+	return [...patternList(data.globs), ...patternList(data.paths)];
+}
+
+function patternList(value: string | boolean | string[] | undefined): string[] {
 	if (Array.isArray(value)) {
 		return value.map(entry => entry.trim()).filter(entry => entry.length > 0);
 	}
@@ -252,7 +263,9 @@ function agentsForce(filePath: string): { apply: 'always' } | { apply: 'globs'; 
 	const normalized = filePath.replace(/\\/g, '/');
 	const slash = normalized.lastIndexOf('/');
 	const dir = slash === -1 ? '' : normalized.slice(0, slash);
-	if (!dir || dir === '.') {
+	const parent = dir.split('/').pop() ?? '';
+	// `.claude/CLAUDE.md` is the project file, not a rule for the `.claude` folder.
+	if (!dir || dir === '.' || parent === '.claude') {
 		return { apply: 'always' };
 	}
 	return { apply: 'globs', globs: [`${dir}/**`] };
@@ -262,7 +275,7 @@ function sourceRank(source: ContextSource): number {
 	if (source.role === 'user-rule') {
 		return 0;
 	}
-	if (source.role === 'project-rule' && source.path.replace(/\\/g, '/').includes('.cursor/rules')) {
+	if (source.role === 'project-rule' && isCursorRule(source.path)) {
 		return 1;
 	}
 	if (source.role === 'project-rule') {
@@ -272,6 +285,11 @@ function sourceRank(source: ContextSource): number {
 		return 3;
 	}
 	return 4;
+}
+
+function isCursorRule(filePath: string): boolean {
+	const path = filePath.replace(/\\/g, '/');
+	return path.includes('.cursor/rules') || path === '.cursorrules' || path.endsWith('/.cursorrules');
 }
 
 function toSkill(name: string, description: string, body: string, userInvokedOnly: boolean): Skill {
@@ -437,6 +455,13 @@ function parseFrontMatter(raw: string): Record<string, string | boolean | string
 			data[key] = inline === 'true';
 			continue;
 		}
+		if (inline.startsWith('[')) {
+			const items = jsonStringList(inline);
+			if (items) {
+				data[key] = items;
+				continue;
+			}
+		}
 		data[key] = unquote(inline);
 	}
 	return data;
@@ -449,6 +474,18 @@ function stringField(data: Record<string, string | boolean | string[]>, key: str
 
 function boolField(data: Record<string, string | boolean | string[]>, key: string): boolean {
 	return data[key] === true;
+}
+
+function jsonStringList(value: string): string[] | undefined {
+	try {
+		const parsed = JSON.parse(value);
+		if (!Array.isArray(parsed)) {
+			return undefined;
+		}
+		return parsed.map(entry => String(entry).trim()).filter(entry => entry.length > 0);
+	} catch {
+		return undefined;
+	}
 }
 
 function unquote(value: string): string {

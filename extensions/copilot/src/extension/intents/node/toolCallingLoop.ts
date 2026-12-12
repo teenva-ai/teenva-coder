@@ -43,7 +43,7 @@ import { Mutable } from '../../../util/vs/base/common/types';
 import { URI } from '../../../util/vs/base/common/uri';
 import { generateUuid } from '../../../util/vs/base/common/uuid';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
-import { ChatResponsePullRequestPart, LanguageModelDataPart, LanguageModelDataPart2, LanguageModelPartAudience, LanguageModelPromptTsxPart, LanguageModelTextPart, LanguageModelTextPart2, LanguageModelToolResult2, MarkdownString } from '../../../vscodeTypes';
+import { ChatResponsePullRequestPart, LanguageModelDataPart, LanguageModelDataPart2, LanguageModelPartAudience, LanguageModelTextPart, LanguageModelTextPart2, LanguageModelToolResult2, MarkdownString } from '../../../vscodeTypes';
 import { InteractionOutcomeComputer } from '../../inlineChat/node/promptCraftingTypes';
 import { ChatVariablesCollection } from '../../prompt/common/chatVariablesCollection';
 import { Conversation, IResultMetadata, ResponseStreamParticipant, TurnStatus, TurnTokenUsageMetadata } from '../../prompt/common/conversation';
@@ -386,6 +386,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	private codingAgentTurnState: CodingAgentTurn | undefined;
 	private codingAgentResultIdsBeforeBuild = new Set<string>();
 	private codingAgentPendingMetrics: { result: IToolCallSingleResult; retryClass: string } | undefined;
+	private codingAgentTurnFailed = false;
 
 	/**
 	 * Running total of Copilot credits across every model call in the current
@@ -1523,7 +1524,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			}
 
 			try {
-				await this.commitCodingAgentMetrics('continue');
 				const turnId = String(i);
 				this._sessionTranscriptService.logAssistantTurnStart(sessionId, turnId);
 				agentSpan?.addEvent('turn_start', { turnId, ...(chatSessionId ? { [CopilotChatAttr.CHAT_SESSION_ID]: chatSessionId } : {}) });
@@ -1538,8 +1538,16 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					hadIgnoredFiles: lastResult?.hadIgnoredFiles || result.hadIgnoredFiles
 				};
 
+				if (this.codingAgentHardStop) {
+					if (!this.codingAgentPendingMetrics) {
+						this.queueCodingAgentMetrics(result);
+					}
+					await this.commitCodingAgentMetrics(this.codingAgentStopReason ?? 'error', 'none');
+				} else {
+					await this.commitCodingAgentMetrics('continue');
+					this.queueCodingAgentMetrics(result);
+				}
 				this.toolCallRounds.push(result.round);
-				this.queueCodingAgentMetrics(result);
 				this._sessionTranscriptService.logAssistantTurnEnd(sessionId, turnId);
 				agentSpan?.addEvent('turn_end', { turnId, ...(chatSessionId ? { [CopilotChatAttr.CHAT_SESSION_ID]: chatSessionId } : {}) });
 
@@ -1558,7 +1566,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					}
 
 					if (this.codingAgentHardStop) {
-						await this.commitCodingAgentMetrics(this.codingAgentStopReason ?? 'error', 'none');
 						break;
 					}
 
@@ -1657,11 +1664,15 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					break;
 				}
 			} catch (e) {
-				if (isCancellationError(e) && lastResult) {
+				if (isCancellationError(e)) {
 					await this.commitCodingAgentMetrics('aborted', 'none');
-					break;
+					if (lastResult) {
+						break;
+					}
+					throw e;
 				}
 
+				this.codingAgentTurnFailed = true;
 				await this.commitCodingAgentMetrics('error', 'retryable');
 				throw e;
 			}
@@ -1695,7 +1706,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			if (this.codingAgentPendingMetrics) {
 				await this.commitCodingAgentMetrics(token.isCancellationRequested ? 'aborted' : 'error');
 			}
-			await this.finishCodingAgentTurn(lastResult, token);
+			await this.finishCodingAgentTurn(lastResult, token, this.codingAgentTurnFailed);
 		}
 	}
 
@@ -2523,6 +2534,8 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		}
 		const blocked = await agent.submitPromptOnce();
 		if (blocked) {
+			this.codingAgentHardStop = blocked;
+			this.codingAgentStopReason = 'error';
 			return {
 				type: ChatFetchResponseType.Failed,
 				reason: blocked,
@@ -2555,13 +2568,13 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		return response;
 	}
 
-	private async finishCodingAgentTurn(last: IToolCallSingleResult | undefined, token: CancellationToken): Promise<void> {
+	private async finishCodingAgentTurn(last: IToolCallSingleResult | undefined, token: CancellationToken, failed: boolean): Promise<void> {
 		const agent = this.codingAgentTurnState ?? this.codingAgentPolicies();
 		if (!agent) {
 			return;
 		}
 		try {
-			await agent.endTurn(codingAgentTurnKind(token, last));
+			await agent.endTurn(codingAgentTurnKind(token, last, failed));
 			await agent.archivePrompt(last?.lastRequestMessages ?? [], last?.round.response || undefined);
 		} catch (err) {
 			this._logService.warn(`[ToolCallingLoop] Coding-agent session archive failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -2784,9 +2797,12 @@ async function finalizeStreams(streams: readonly ChatResponseStream[]) {
 	}
 }
 
-function codingAgentTurnKind(token: CancellationToken, last: IToolCallSingleResult | undefined): 'end' | 'abort' | 'error' {
+function codingAgentTurnKind(token: CancellationToken, last: IToolCallSingleResult | undefined, failed: boolean): 'end' | 'abort' | 'error' {
 	if (token.isCancellationRequested) {
 		return 'abort';
+	}
+	if (failed) {
+		return 'error';
 	}
 	if (!last) {
 		return 'end';

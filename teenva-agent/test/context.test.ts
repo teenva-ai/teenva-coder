@@ -75,6 +75,55 @@ describe('rules and skills', () => {
 		assert.match(prompt, /review: When to review/);
 	});
 
+	it('follows Cursor, Teenva, and Claude rule files', () => {
+		const sources: ContextSource[] = [
+			{ path: '.cursorrules', content: 'Legacy cursor rule.', role: 'project-rule' },
+			{
+				path: '.cursor/rules/react.mdc',
+				content: '---\ndescription: When editing React\nalwaysApply: false\n---\nPrefer functions.',
+				role: 'project-rule',
+			},
+			{
+				path: '.cursor/rules/ts.mdc',
+				content: '---\nglobs: ["src/**/*.ts", "lib/**/*.ts"]\n---\nTyped.',
+				role: 'project-rule',
+			},
+			{
+				path: '.claude/rules/api.md',
+				content: '---\ndescription: API\npaths:\n  - "src/api/**/*.ts"\n  - "lib/**/*.ts"\n---\nAPI development rules.',
+				role: 'project-rule',
+			},
+			{
+				path: '.claude/rules/style.md',
+				content: '---\ndescription: Code style\n---\nUse the project formatter.',
+				role: 'project-rule',
+			},
+			{ path: 'CLAUDE.md', content: 'Claude project instructions.', role: 'agents' },
+			{ path: '.claude/CLAUDE.md', content: 'Claude config instructions.', role: 'agents' },
+			{ path: 'packages/web/CLAUDE.md', content: 'Web subtree.', role: 'agents' },
+			{ path: 'CLAUDE.local.md', content: 'Local claude notes.', role: 'agents' },
+		];
+		const context = assembleContext({ ...listing, files: ['src/a.ts'] }, sources);
+		assert.match(context.rules.join('\n'), /Legacy cursor rule/);
+		assert.match(context.rules.join('\n'), /Use the project formatter/);
+		assert.match(context.rules.join('\n'), /Claude project instructions/);
+		assert.match(context.rules.join('\n'), /Claude config instructions/);
+		assert.match(context.rules.join('\n'), /Local claude notes/);
+		assert.equal(context.rules.some(rule => rule.includes('API development rules')), false);
+		assert.equal(context.rules.some(rule => rule.includes('Web subtree')), false);
+		assert.equal(context.rules.some(rule => rule.includes('Prefer functions')), false);
+		assert.equal(context.rules.some(rule => rule.includes('Typed.')), false);
+		const api = context.globRules.find(rule => rule.source === '.claude/rules/api.md');
+		assert.deepEqual(api?.globs, ['src/api/**/*.ts', 'lib/**/*.ts']);
+		assert.match(api?.body ?? '', /API development rules/);
+		assert.equal(context.globRules.some(rule => rule.globs[0] === 'packages/web/**' && rule.body.includes('Web subtree')), true);
+		assert.equal(context.globRules.some(rule => rule.globs.join(',') === 'src/**/*.ts,lib/**/*.ts'), true);
+		assert.equal(context.skills.some(skill => skill.name === 'react' && skill.userInvokedOnly !== true), true);
+		assert.equal(context.skills.some(skill => skill.name === 'style'), false);
+		assert.equal(globMatches('src/api/**/*.ts', 'src/api/handler.ts'), true);
+		assert.equal(globMatches('src/frontend/**/*.tsx', 'src/api/handler.ts'), false);
+	});
+
 	it('matches path globs and a bare extension', () => {
 		assert.equal(globMatches('src/db/**/*.ts', 'src/db/migrations/a.ts'), true);
 		assert.equal(globMatches('src/db/**/*.ts', 'src/web/a.ts'), false);
