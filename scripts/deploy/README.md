@@ -6,8 +6,7 @@ These scripts build Teenva Coder on the machine you run them on, then copy the i
 | --- | --- | --- |
 | `publish-macos.sh` | macOS | `TeenvaCoder-macos-{arch}-{version}.dmg` |
 | `publish-windows.ps1` | Windows | `TeenvaCoder-windows-{arch}-{version}.exe` |
-
-Ubuntu packages are built on the Linux server itself (not with these scripts).
+| `publish-ubuntu.sh` | Ubuntu/Linux | `TeenvaCoder-ubuntu-{arch}-{version}.deb` |
 
 ## What you will be asked
 
@@ -43,6 +42,18 @@ cd C:\path\to\teenva-coder
 ```
 
 Needs Node.js 24, pnpm, Visual Studio with the Desktop C++ workload, and OpenSSH Client (`scp` / `ssh`).
+
+## Ubuntu
+
+```bash
+cd /path/to/teenva-coder
+chmod +x scripts/deploy/publish-ubuntu.sh
+./scripts/deploy/publish-ubuntu.sh
+```
+
+Needs Node.js 24, pnpm, `fakeroot`, and `dpkg-deb`. When the host is `127.0.0.1` or `localhost`, the script copies the `.deb` into `/ai-storage/downloads/teenva-coder` with no SSH. That is the usual path when you build on this Teenva server.
+
+Optional: `sudo apt install sshpass` when uploading to a remote host.
 
 ## Optional overrides
 
