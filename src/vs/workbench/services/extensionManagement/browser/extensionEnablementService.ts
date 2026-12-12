@@ -166,34 +166,35 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 
 		const builtinChatExtensionEnablementMigrationKey = 'builtinChatExtensionEnablementMigration';
 		const builtinChatExtensionEnablementMigration = this.storageService.getBoolean(builtinChatExtensionEnablementMigrationKey, StorageScope.PROFILE) === true;
-		if (builtinChatExtensionEnablementMigration) {
-			return;
-		}
-
-		this.logService.debug('Running builtin chat extension enablement migration');
-		this.storageService.store(builtinChatExtensionEnablementMigrationKey, true, StorageScope.PROFILE, StorageTarget.MACHINE);
-		const context = (this.chatEntitlementService as ChatEntitlementService).context;
-		if (context) {
-			if (context.value.state.completed) {
-				// User has used chat features before
-				if (this._isDisabledGlobally({ id: this._chatExtensionId })) {
-					// User had specifically disabled the chat extension to disable AI features
-					if (this.configurationService.getValue(ChatAIDisabledSettingId) !== true) {
-						// Honor that choice by disabling AI features
-						this.logService.debug('Disabling AI features because builtin chat extension is disabled');
-						this.configurationService.updateValue(ChatAIDisabledSettingId, true)
-							.catch(err => this.logService.error('Failed to update chat.disableAIFeatures setting during builtin chat extension enablement migration', err));
-					}
-				}
-			} else {
-				try {
-					// User has not used chat features before so avoid activating the chat extension by disabling it
-					this.logService.debug('Disabling builtin chat extension as chat set up is not completed');
-					this._disableExtension({ id: this._chatExtensionId });
-				} catch (error) {
-					this.logService.error('Failed to disable builtin chat extension during enablement migration', error);
+		if (!builtinChatExtensionEnablementMigration) {
+			this.logService.debug('Running builtin chat extension enablement migration');
+			this.storageService.store(builtinChatExtensionEnablementMigrationKey, true, StorageScope.PROFILE, StorageTarget.MACHINE);
+			const context = (this.chatEntitlementService as ChatEntitlementService).context;
+			if (context?.value.state.completed && this._isDisabledGlobally({ id: this._chatExtensionId })) {
+				// User had specifically disabled the chat extension to disable AI features
+				if (this.configurationService.getValue(ChatAIDisabledSettingId) !== true) {
+					// Honor that choice by disabling AI features
+					this.logService.debug('Disabling AI features because builtin chat extension is disabled');
+					this.configurationService.updateValue(ChatAIDisabledSettingId, true)
+						.catch(err => this.logService.error('Failed to update chat.disableAIFeatures setting during builtin chat extension enablement migration', err));
 				}
 			}
+		}
+
+		// The first migration disabled this extension until GitHub chat setup finished.
+		// Teenva AI saves API keys through the customendpoint vendor it contributes, so the
+		// extension has to stay enabled unless the user turned AI features off.
+		const teenvaChatExtensionKey = 'teenvaBuiltinChatExtensionEnabled';
+		if (this.storageService.getBoolean(teenvaChatExtensionKey, StorageScope.PROFILE) === true) {
+			return;
+		}
+		this.storageService.store(teenvaChatExtensionKey, true, StorageScope.PROFILE, StorageTarget.MACHINE);
+		if (this.configurationService.getValue(ChatAIDisabledSettingId) === true) {
+			return;
+		}
+		if (this._isDisabledGlobally({ id: this._chatExtensionId })) {
+			this.logService.info('Enabling the built-in Teenva AI extension so model API keys can be saved.');
+			this._enableExtension({ id: this._chatExtensionId }).catch(error => this.logService.error('Failed to enable the built-in Teenva AI extension', error));
 		}
 	}
 

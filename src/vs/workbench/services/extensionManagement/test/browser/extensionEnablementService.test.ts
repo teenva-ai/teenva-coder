@@ -1297,7 +1297,7 @@ suite('ExtensionEnablementService Test', () => {
 		assert.deepStrictEqual((<IExtension>target.args[0][0][0]).identifier, { id: 'pub.a' });
 	});
 
-	test('test chat extension is disabled on profile switch when setup is not completed', async () => {
+	test('test chat extension stays enabled when setup is not completed', async () => {
 		const chatExtensionId = productService.defaultChatAgent!.chatExtensionId;
 		const chatExtension = aLocalExtension(chatExtensionId, undefined, ExtensionType.System);
 		installed.push(chatExtension);
@@ -1305,6 +1305,7 @@ suite('ExtensionEnablementService Test', () => {
 		// Clear migration flag set by the setup() instance so the migration runs fresh
 		let storageService = instantiationService.get(IStorageService);
 		storageService.store('builtinChatExtensionEnablementMigration', false, StorageScope.PROFILE, StorageTarget.MACHINE);
+		storageService.store('teenvaBuiltinChatExtensionEnabled', false, StorageScope.PROFILE, StorageTarget.MACHINE);
 
 		// Create a chat entitlement service with context where setup is not completed
 		const chatEntitlementService = new TestChatEntitlementService();
@@ -1313,19 +1314,14 @@ suite('ExtensionEnablementService Test', () => {
 		testObject = disposableStore.add(new TestExtensionEnablementService(instantiationService, chatEntitlementService));
 		await testObject.waitUntilInitialized();
 
-		// Chat extension should be disabled after initial setup
-		assert.strictEqual(testObject.getEnablementState(chatExtension), EnablementState.DisabledGlobally);
-
-		// Enable the chat extension to simulate it being enabled in a previous profile
-		await testObject.setEnablement([chatExtension], EnablementState.EnabledGlobally);
+		// Incomplete GitHub setup must not hide the vendor used to save API keys
 		assert.strictEqual(testObject.getEnablementState(chatExtension), EnablementState.EnabledGlobally);
 
-		// Simulate switching to a fresh profile by clearing the migration flag
+		// A profile that already had the extension disabled by the old migration gets it back
+		await testObject.setEnablement([chatExtension], EnablementState.DisabledGlobally);
 		storageService = instantiationService.get(IStorageService);
-		storageService.store('builtinChatExtensionEnablementMigration', false, StorageScope.PROFILE, StorageTarget.MACHINE);
-
-		// Chat extension should be disabled again after computing enablement state
-		assert.strictEqual(testObject.getEnablementState(chatExtension), EnablementState.DisabledGlobally);
+		storageService.store('teenvaBuiltinChatExtensionEnabled', false, StorageScope.PROFILE, StorageTarget.MACHINE);
+		assert.strictEqual(testObject.getEnablementState(chatExtension), EnablementState.EnabledGlobally);
 	});
 
 	test('test extension is disabled by allowed list', async () => {
