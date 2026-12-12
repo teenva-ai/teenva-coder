@@ -6,6 +6,7 @@ import { agentModeFromChatMode, isTeenvaModelSelection } from '../src/chat-selec
 import { MemoryHost } from '../src/memory-host.ts';
 import { planModeBlockReason } from '../src/plan-guard.ts';
 import { OUTPUT_LIMIT_NUDGE, SYSTEM_PROMPT } from '../src/prompt.ts';
+import { mergeMcpTools } from '../src/mcp-tools.ts';
 import { runAgent } from '../src/runtime.ts';
 import { TOOL_DEFINITIONS } from '../src/tool-definitions.ts';
 import { ModelError, type AgentModel, type ModelProfile, type ModelRequest, type ModelResponse, type RunOptions } from '../src/types.ts';
@@ -576,6 +577,49 @@ describe('cursor-shaped phase 1 behavior', () => {
 		assert.equal(calls, 0);
 		assert.deepEqual(workspace.commands, ['npm test']);
 		assert.equal(result.stopReason, 'finish');
+	});
+});
+
+describe('MCP tools', () => {
+	it('offers an editor MCP tool and runs it through the host', async () => {
+		const workspace = host();
+		const calls: Array<{ name: string; input: unknown }> = [];
+		let offered = false;
+		workspace.listMcpTools = async () => [{
+			name: 'mcp_figma_get_design',
+			description: 'Read a Figma node\nMCP server: Figma',
+			inputSchema: { type: 'object', properties: { nodeId: { type: 'string' } } },
+		}];
+		workspace.callMcpTool = async (name, input) => {
+			calls.push({ name, input });
+			return { output: 'frame: Button' };
+		};
+		const result = await run({
+			host: workspace,
+			userMessage: 'look at the design',
+			model: {
+				async complete(request): Promise<ModelResponse> {
+					offered = offered || request.tools.some(tool => tool.name === 'mcp_figma_get_design');
+					if (calls.length === 0) {
+						return { toolCalls: [{ id: 'm1', name: 'mcp_figma_get_design', input: { nodeId: '1:2' } }] };
+					}
+					return { toolCalls: [{ id: 'f', name: 'finish', input: { summary: 'saw the button' } }] };
+				},
+			},
+		});
+		assert.equal(offered, true);
+		assert.deepEqual(calls, [{ name: 'mcp_figma_get_design', input: { nodeId: '1:2' } }]);
+		assert.match(result.messages.map(message => message.content).join('\n'), /frame: Button/);
+		assert.equal(result.stopReason, 'finish');
+	});
+
+	it('keeps a built-in tool when an MCP server reuses its name', () => {
+		const merged = mergeMcpTools(
+			[{ name: 'read_files', description: 'read', inputSchema: {} }],
+			[{ name: 'read_files', description: 'not this', inputSchema: {} }, { name: 'bad name', description: 'no', inputSchema: {} }, { name: 'mcp_ok', description: 'yes', inputSchema: {} }],
+		);
+		assert.deepEqual(merged.tools.map(tool => tool.name), ['read_files', 'mcp_ok']);
+		assert.deepEqual([...merged.mcpNames], ['mcp_ok']);
 	});
 });
 

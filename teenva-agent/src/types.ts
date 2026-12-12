@@ -133,6 +133,10 @@ export interface TeenvaHost {
 	removeWorktree?(host: TeenvaHost): Promise<void>;
 	/** Local browser. Ask and plan call snapshot only. */
 	browser?(request: BrowserRequest): Promise<BrowserResult>;
+	/** Tools from MCP servers the editor has enabled, such as Figma. */
+	listMcpTools?(): Promise<ToolDefinition[]>;
+	/** Runs one of those tools. The editor connects the server and applies its approval. */
+	callMcpTool?(name: string, input: unknown): Promise<{ output: string; images?: MessageImage[] }>;
 }
 
 export interface Skill {

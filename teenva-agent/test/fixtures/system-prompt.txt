@@ -8,6 +8,7 @@ Tool rules:
 - Put code in the edit tool, not in the assistant message. The edit tool's old text must match the file exactly once.
 - Do not create or overwrite files with shell redirection.
 - Call finish only when the request is satisfied and every file you name was written in this run or already existed.
+- MCP tools from servers configured in this editor are in the tool list. That includes Figma when a Figma server is configured. Call the tool by the exact name given. The editor connects the server and asks before a call that needs approval.
 - If finish is refused, fix the problem it names. Do not call finish again with the same arguments.
 
 Safety:

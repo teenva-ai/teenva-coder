@@ -78,6 +78,8 @@ export interface ToolContext {
 	goal?: Goal;
 	searchIndex?: SearchIndex;
 	remote?: RemoteClient;
+	/** Names added from the editor's MCP servers for this turn. */
+	mcpToolNames: ReadonlySet<string>;
 }
 
 async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
@@ -143,7 +145,27 @@ async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolC
 		case 'submit_review':
 			return submitReview(input);
 		default:
+			if (ctx.mcpToolNames.has(name)) {
+				return callMcpTool(name, input, ctx);
+			}
 			return { success: false, output: `Unknown tool ${name}` };
+	}
+}
+
+async function callMcpTool(name: string, input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (!ctx.host.callMcpTool) {
+		return { success: false, output: `${name} is an MCP tool, and this host cannot call MCP servers.` };
+	}
+	try {
+		const result = await ctx.host.callMcpTool(name, input);
+		return {
+			success: true,
+			output: result.output || 'The MCP tool returned no text.',
+			images: result.images,
+		};
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { success: false, output: message };
 	}
 }
 

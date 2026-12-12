@@ -9,6 +9,7 @@ import { terminalNeedsApproval } from './plan-guard.ts';
 import { SubagentRegistry, type PendingChild } from './subagents.ts';
 import { ToolResultCache } from './tool-cache.ts';
 import { buildSystemPrompt, EMPTY_AGENT_NUDGE, OUTPUT_LIMIT_NUDGE } from './prompt.ts';
+import { mergeMcpTools } from './mcp-tools.ts';
 import { definitionsNamed } from './tool-definitions.ts';
 import { executeTool, skillCatalog, type ToolContext } from './tools.ts';
 import { ModelError, type AgentMode, type Message, type ModelRequest, type RunOptions, type RunResult, type StopReason, type TeenvaHost, type ToolCall, type ToolDefinition, type ToolOutcome } from './types.ts';
@@ -101,7 +102,6 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 	let outputNudges = 0;
 	let emptyNudges = 0;
 	const maxTurns = options.maxTurns ?? (profile === 'explore' ? EXPLORE_MAX_TURNS : DEFAULT_MAX_TURNS);
-	const tools = toolsFor(mode, profile);
 	const subagentModels = options.subagentModels ?? [options.profile.id];
 	const subagents = options.subagents ?? new SubagentRegistry();
 	const pendingChildren: PendingChild[] = [];
@@ -174,6 +174,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		return `${host.workspaceRoot}\n${child.finalText ?? child.stopDetail ?? child.stopReason}`;
 	};
 
+	const mcpToolNames = new Set<string>();
 	const ctx: ToolContext = {
 		host: options.host,
 		mode,
@@ -196,6 +197,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		goal: options.goal,
 		searchIndex: options.searchIndex,
 		remote: options.remote,
+		mcpToolNames,
 	};
 
 	let started = false;
@@ -236,6 +238,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		let response;
 		let retries = 0;
 		let overflowAttempts = 0;
+		const tools = await toolsForTurn(options.host, mode, profile, mcpToolNames);
 		for (;;) {
 			const request: ModelRequest = {
 				system,
@@ -477,6 +480,27 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			options.onAssistantText?.(text);
 		}
 	}
+}
+
+async function toolsForTurn(
+	host: RunOptions['host'],
+	mode: AgentMode,
+	profile: RunOptions['agentProfile'],
+	mcpToolNames: Set<string>,
+): Promise<ToolDefinition[]> {
+	const builtin = toolsFor(mode, profile);
+	let extra: ToolDefinition[] = [];
+	try {
+		extra = (await host.listMcpTools?.()) ?? [];
+	} catch {
+		extra = [];
+	}
+	const merged = mergeMcpTools(builtin, extra);
+	mcpToolNames.clear();
+	for (const name of merged.mcpNames) {
+		mcpToolNames.add(name);
+	}
+	return merged.tools;
 }
 
 function toolsFor(mode: AgentMode, profile: RunOptions['agentProfile']): ToolDefinition[] {

@@ -12,6 +12,7 @@ import { agentModeFromChatMode, createChatCompletionsModel, goalFromPrompt, isTe
 import { TerminalBook } from '../../../../../teenva-agent/src/terminal-sessions.ts';
 import { addGitWorktree, removeGitWorktree } from '../../../../../teenva-agent/src/worktree.ts';
 import { BrowserSession } from './browserSession';
+import { callEditorMcpTool, listedMcpTools, prepareMcpServers } from './mcpBridge';
 import { ChatQuestion, ChatQuestionType, ChatToolInvocationPart } from '../../vscodeTypes';
 import { createWorkspaceHook } from './workspaceHooks';
 import { beginCheckpoint, checkpointFileCount, persistCheckpoint, restoreCheckpoint } from './checkpointLedger';
@@ -72,7 +73,8 @@ export async function runTeenvaChat(request: vscode.ChatRequest, context: vscode
 	const steer = openSteerQueue();
 	const browser = new BrowserSession();
 	const prior = await priorSession(root, context.history);
-	const host = createWorkspaceHost(root, requestId, mode, stream, token, browser);
+	await prepareMcpServers(token);
+	const host = createWorkspaceHost(root, requestId, mode, stream, token, browser, request.toolInvocationToken);
 	const model = createChatCompletionsModel({
 		url: resolved.url,
 		modelId: resolved.modelId,
@@ -249,7 +251,15 @@ function resultMetadata(result: RunResult): { teenvaStopReason: string; teenvaSe
 	};
 }
 
-function createWorkspaceHost(root: string, requestId: string | undefined, mode: string, stream: TeenvaChatStream, token: vscode.CancellationToken, browser: BrowserSession): TeenvaHost {
+function createWorkspaceHost(
+	root: string,
+	requestId: string | undefined,
+	mode: string,
+	stream: TeenvaChatStream,
+	token: vscode.CancellationToken,
+	browser: BrowserSession,
+	toolInvocationToken: vscode.ChatRequest['toolInvocationToken'],
+): TeenvaHost {
 	let current: Map<string, string | null> | undefined;
 	const terminals = new TerminalBook();
 
@@ -315,10 +325,12 @@ function createWorkspaceHost(root: string, requestId: string | undefined, mode: 
 		killTerminal: sessionId => Promise.resolve(terminals.kill(sessionId)),
 		createWorktree: async label => {
 			const dir = await addGitWorktree(root, label);
-			return createWorkspaceHost(dir, requestId, mode, stream, token, browser);
+			return createWorkspaceHost(dir, requestId, mode, stream, token, browser, toolInvocationToken);
 		},
 		removeWorktree: host => removeGitWorktree(root, host.workspaceRoot),
 		browser: request => browser.run(request),
+		listMcpTools: async () => listedMcpTools(),
+		callMcpTool: (name, input) => callEditorMcpTool(name, input, toolInvocationToken, token),
 		runArgv: (file, args, cwd) => {
 			const directory = path.resolve(root, cwd || root);
 			if (!isInside(root, directory)) {
