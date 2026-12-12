@@ -4,8 +4,11 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { suite, test } from 'node:test';
-import { retryOnTransientSignError } from '../../darwin/sign.ts';
+import { entitlementsForAdhocSign, retryOnTransientSignError } from '../../darwin/sign.ts';
 
 function codesignError(stderr: string): Error {
 	return new Error(`Command failed: codesign --sign ABC --force --timestamp --options runtime locale.pak\nlocale.pak: ${stderr}`);
@@ -40,6 +43,22 @@ suite('darwin sign', () => {
 		assert.deepStrictEqual(await sign([
 			codesignError('code object is not signed at all'),
 		], 5), { attempts: 1, error: 'locale.pak: code object is not signed at all' });
+	});
+
+	test('adhoc entitlements allow the Electron framework to load', () => {
+		const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'teenva-entitlements-'));
+		const source = path.join(directory, 'app-entitlements.plist');
+		fs.writeFileSync(source, `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+\t<key>com.apple.security.cs.allow-jit</key>
+\t<true/>
+</dict></plist>
+`);
+		const signed = entitlementsForAdhocSign(source, directory);
+		entitlementsForAdhocSign(signed, directory);
+		const plist = fs.readFileSync(signed, 'utf8');
+		const matches = plist.match(/com\.apple\.security\.cs\.disable-library-validation/g);
+		assert.deepStrictEqual(matches, ['com.apple.security.cs.disable-library-validation']);
 	});
 
 	test('gives up after the maximum number of attempts', async () => {

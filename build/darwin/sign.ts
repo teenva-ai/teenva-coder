@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { sign, type SignOptions } from '@electron/osx-sign';
 import { spawn } from '@malept/cross-spawn-promise';
@@ -12,6 +13,9 @@ import { getElectronVersion } from '../lib/electronVersion.ts';
 const root = path.dirname(path.dirname(import.meta.dirname));
 const baseDir = path.dirname(import.meta.dirname);
 const product = JSON.parse(fs.readFileSync(path.join(root, 'product.json'), 'utf8'));
+
+/** Ad-hoc signatures do not share a Team ID, so the main binary cannot load Electron.framework without this. */
+const ADHOC_LIBRARY_VALIDATION = 'com.apple.security.cs.disable-library-validation';
 
 function getEntitlementsForFile(filePath: string): string {
 	if (filePath.includes(' Helper (GPU).app')) {
@@ -72,6 +76,56 @@ export async function retryOnTransientSignError<T>(fn: () => Promise<T>, maxAtte
 			await new Promise(resolve => setTimeout(resolve, delayMs));
 		}
 	}
+}
+
+/**
+ * Copies a signing plist and adds library-validation disablement when it is absent.
+ * Developer ID builds keep the originals. Only the ad-hoc local package uses the copy.
+ */
+export function entitlementsForAdhocSign(sourcePath: string, directory: string): string {
+	const destination = path.join(directory, path.basename(sourcePath));
+	const plist = fs.readFileSync(sourcePath, 'utf8');
+	if (plist.includes(`<key>${ADHOC_LIBRARY_VALIDATION}</key>`)) {
+		fs.writeFileSync(destination, plist);
+		return destination;
+	}
+	const inserted = plist.replace(
+		'</dict>',
+		`\t<key>${ADHOC_LIBRARY_VALIDATION}</key>\n\t<true/>\n</dict>`
+	);
+	fs.writeFileSync(destination, inserted);
+	return destination;
+}
+
+/**
+ * Signs a locally packaged Teenva Coder .app so Gatekeeper does not report it as damaged.
+ * Uses an ad-hoc identity. A later Developer ID sign replaces this signature.
+ */
+export async function signDarwinAdhoc(appPath: string): Promise<void> {
+	const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'teenva-adhoc-sign-'));
+	const cache = new Map<string, string>();
+	const entitlements = (filePath: string): string => {
+		const source = getEntitlementsForFile(filePath);
+		let destination = cache.get(source);
+		if (!destination) {
+			destination = entitlementsForAdhocSign(source, tempDir);
+			cache.set(source, destination);
+		}
+		return destination;
+	};
+
+	await sign({
+		app: appPath,
+		identity: '-',
+		platform: 'darwin',
+		identityValidation: false,
+		hardenedRuntime: true,
+		preAutoEntitlements: false,
+		optionsForFile: (filePath) => ({
+			entitlements: entitlements(filePath),
+			hardenedRuntime: true,
+		}),
+	});
 }
 
 async function main(buildDir?: string): Promise<void> {

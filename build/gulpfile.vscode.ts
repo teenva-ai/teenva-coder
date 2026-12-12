@@ -38,6 +38,7 @@ import rceditCallback from 'rcedit';
 import { spawnTsgo } from './lib/tsgo.ts';
 import { runEsbuildTranspile, runEsbuildBundle, getBootstrapEntryPointsForTarget } from './lib/esbuild.ts';
 import { generateNodeCompileCache, shouldGenerateNodeCompileCache } from './lib/nodeCompileCache.ts';
+import { signDarwinAdhoc } from './darwin/sign.ts';
 
 
 const glob = promisify(globCallback);
@@ -597,6 +598,13 @@ BUILD_TARGETS.forEach(buildTarget => {
 		}
 		if (shouldGenerateNodeCompileCache(platform, arch, product)) {
 			packageTasks.push(generateNodeCompileCacheTask(platform, destinationFolderName));
+		}
+		if (platform === 'darwin' && !isCI) {
+			const appPath = path.join(buildRoot, destinationFolderName, `${product.nameLong}.app`);
+			packageTasks.push(task.define(
+				`sign-darwin-adhoc${dashed(platform)}${dashed(arch)}${dashed(minified)}`,
+				() => signDarwinAdhoc(appPath)
+			));
 		}
 
 		const vscodeTaskCI = task.define(`vscode${dashed(platform)}${dashed(arch)}${dashed(minified)}-ci`, task.series(...packageTasks));
