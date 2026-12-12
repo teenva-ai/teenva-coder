@@ -240,17 +240,28 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		let overflowAttempts = 0;
 		const tools = await toolsForTurn(options.host, mode, profile, mcpToolNames);
 		for (;;) {
+			const abort = new AbortController();
+			const watch = setInterval(() => {
+				if (options.aborted?.()) {
+					abort.abort();
+				}
+			}, 250);
 			const request: ModelRequest = {
 				system,
 				messages: [...messages],
 				tools,
 				modelId: options.profile.id,
 				profile,
+				signal: abort.signal,
+				onTextDelta: options.onAssistantDelta,
 			};
 			try {
 				response = await options.model.complete(request);
 				break;
 			} catch (error) {
+				if (options.aborted?.() || (error instanceof ModelError && error.message === 'The request was cancelled')) {
+					return stopped('aborted', messages, checkpointId, 'Interrupted.');
+				}
 				if (!(error instanceof ModelError)) {
 					return stopped('error', messages, checkpointId, error instanceof Error ? error.message : String(error));
 				}
@@ -286,6 +297,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 					continue;
 				}
 				return stopped('error', messages, checkpointId, error.message);
+			} finally {
+				clearInterval(watch);
 			}
 		}
 

@@ -51,6 +51,7 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Pro
 		io.stderr('Set TEENVA_API_URL or pass a model. The CLI did not call the network.\n');
 		return 2;
 	}
+	let streamed = false;
 	const result = await runAgent({
 		model,
 		host,
@@ -58,8 +59,14 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Pro
 		mode: mode ?? 'agent',
 		userMessage: message,
 		backoff: async () => {},
+		onAssistantDelta: delta => {
+			streamed = true;
+			io.stdout(delta);
+		},
 	});
-	if (result.finalText) {
+	if (streamed) {
+		io.stdout('\n');
+	} else if (result.finalText) {
 		io.stdout(`${result.finalText}\n`);
 	}
 	if (result.stopReason === 'error' || result.stopReason === 'auth') {

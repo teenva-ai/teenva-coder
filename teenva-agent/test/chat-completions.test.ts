@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createChatCompletionsModel } from '../src/chat-completions.ts';
+import { createChatCompletionsModel, parseSseEvents } from '../src/chat-completions.ts';
 import { MemoryHost } from '../src/memory-host.ts';
 import { runAgent } from '../src/runtime.ts';
 import { ModelError } from '../src/types.ts';
@@ -59,6 +59,7 @@ describe('chat completions model', () => {
 		assert.equal(result.finalText, 'done');
 		const first = bodies[0];
 		assert.equal(first.model, 'teenva-ai');
+		assert.equal(first.stream, true);
 		assert.equal(first.max_tokens, 16_000);
 		assert.equal(bodies[1].max_tokens, 16_000);
 		const tools = first.tools as Array<{ function: { name: string; description: string } }>;
@@ -132,7 +133,88 @@ describe('chat completions model', () => {
 		assert.equal(bodies[1].tools, undefined);
 		assert.deepEqual(bodies[1].metadata, { client: 'teenva-coder', task: 'context_compaction' });
 	});
+
+	it('assembles a stream and does not run a tool call that was cut off', async () => {
+		const deltas: string[] = [];
+		const finished = parseSseEvents([
+			sse({ choices: [{ delta: { content: 'Reading ' } }] }),
+			sse({ choices: [{ delta: { content: 'the file.' } }] }),
+			sse({
+				choices: [{
+					delta: {
+						tool_calls: [{ index: 0, id: 'call_1', function: { name: 'read_files', arguments: '{"files":[{"path":"a.ts"}]}' } }],
+					},
+				}],
+			}),
+			sse({ choices: [{ finish_reason: 'tool_calls', delta: {} }], usage: { prompt_tokens: 12 } }),
+			'data: [DONE]',
+		].join('\n\n'), delta => deltas.push(delta));
+		assert.equal(finished.text, 'Reading the file.');
+		assert.deepEqual(deltas, ['Reading ', 'the file.']);
+		assert.equal(finished.toolCalls?.[0]?.name, 'read_files');
+		assert.deepEqual(finished.toolCalls?.[0]?.input, { files: [{ path: 'a.ts' }] });
+		assert.equal(finished.inputTokens, 12);
+
+		assert.throws(
+			() => parseSseEvents(sse({
+				choices: [{
+					delta: { tool_calls: [{ index: 0, id: 'call_9', function: { name: 'edit', arguments: '{"path":"a.ts","content":"par' } }] },
+				}],
+			})),
+			(error: unknown) => error instanceof ModelError && error.kind === 'retryable',
+		);
+
+		const limited = parseSseEvents([
+			sse({
+				choices: [{
+					finish_reason: 'length',
+					delta: { content: 'partial', tool_calls: [{ index: 0, function: { name: 'edit', arguments: '{"path":' } }] },
+				}],
+				usage: { prompt_tokens: 3 },
+			}),
+			'data: [DONE]',
+		].join('\n\n'));
+		assert.equal(limited.hitOutputLimit, true);
+		assert.equal(limited.toolCalls?.length, 0);
+		assert.equal(limited.text, 'partial');
+	});
+
+	it('retries a cut-off event stream and leaves the file unchanged', async () => {
+		const host = new MemoryHost('/repo');
+		host.files.set('/repo/a.ts', 'keep');
+		let calls = 0;
+		const model = createChatCompletionsModel({
+			url,
+			modelId: 'teenva-ai',
+			vision: false,
+			maxInputTokens: 128_000,
+			maxOutputTokens: 16_000,
+			fetchImpl: async () => {
+				calls++;
+				return new Response(sse({
+					choices: [{
+						delta: { tool_calls: [{ index: 0, id: 'call_cut', function: { name: 'edit', arguments: '{"path":"a.ts","old":"keep","new":"par' } }] },
+					}],
+				}), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+			},
+		});
+		const result = await runAgent({
+			model,
+			host,
+			profile: model.profile,
+			mode: 'agent',
+			userMessage: 'rewrite a.ts',
+			backoff: async () => {},
+		});
+		assert.equal(host.files.get('/repo/a.ts'), 'keep');
+		assert.equal(result.stopReason, 'error');
+		assert.equal(calls, 4);
+	});
 });
+
+function sse(payload: unknown): string {
+	return `data: ${JSON.stringify(payload)}`;
+}
 
 function emptyRequest() {
 	return { system: 'You are Teenva AI.', messages: [], tools: [], modelId: 'teenva-ai', profile: 'parent' as const };

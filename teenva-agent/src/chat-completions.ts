@@ -35,35 +35,48 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 		async complete(request: ModelRequest): Promise<ModelResponse> {
 			const summarizing = request.purpose === 'summarize';
 			const replyCap = options.maxOutputTokens > 0 ? options.maxOutputTokens : 16_000;
-			const response = await fetchImpl(options.url, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					...(options.apiKey ? { Authorization: `Bearer ${options.apiKey}` } : {}),
-				},
-				body: JSON.stringify({
-					model: options.modelId,
-					messages: toApiMessages(request),
-					// The server maps this to Ollama num_predict. Without it, finish_reason is never "length".
-					max_tokens: summarizing ? (request.maxOutputTokens ?? 2048) : replyCap,
-					...(summarizing ? {} : {
-						tools: request.tools.map(tool => ({
-							type: 'function',
-							function: {
-								name: tool.name,
-								description: tool.description,
-								parameters: tool.inputSchema,
-							},
-						})),
+			let response: Response;
+			try {
+				response = await fetchImpl(options.url, {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						...(options.apiKey ? { Authorization: `Bearer ${options.apiKey}` } : {}),
+					},
+					body: JSON.stringify({
+						model: options.modelId,
+						messages: toApiMessages(request),
+						stream: true,
+						// The server maps this to Ollama num_predict. Without it, finish_reason is never "length".
+						max_tokens: summarizing ? (request.maxOutputTokens ?? 2048) : replyCap,
+						...(summarizing ? {} : {
+							tools: request.tools.map(tool => ({
+								type: 'function',
+								function: {
+									name: tool.name,
+									description: tool.description,
+									parameters: tool.inputSchema,
+								},
+							})),
+						}),
+						metadata: codingAgentMetadata(summarizing),
 					}),
-					metadata: codingAgentMetadata(summarizing),
-				}),
-			});
-			const body = await response.text();
-			if (!response.ok) {
-				throw errorForStatus(response.status, body);
+					signal: request.signal,
+				});
+			} catch (error) {
+				if (request.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
+					throw new ModelError('The request was cancelled', 'fatal');
+				}
+				throw error;
 			}
-			return parseCompletion(body);
+			if (!response.ok) {
+				throw errorForStatus(response.status, await response.text());
+			}
+			const contentType = response.headers.get('content-type') ?? '';
+			if (contentType.includes('text/event-stream')) {
+				return consumeSse(response, request.signal, request.onTextDelta);
+			}
+			return parseCompletion(await response.text());
 		},
 	};
 }
@@ -147,6 +160,171 @@ function parseCompletion(body: string): ModelResponse {
 		hitOutputLimit: choice?.finish_reason === 'length',
 		inputTokens: parsed.usage?.prompt_tokens,
 	};
+}
+
+interface StreamChunk {
+	choices?: Array<{
+		finish_reason?: string | null;
+		delta?: {
+			content?: string | null;
+			tool_calls?: Array<{
+				index?: number;
+				id?: string;
+				function?: { name?: string; arguments?: string };
+			}>;
+		};
+	}>;
+	usage?: { prompt_tokens?: number };
+}
+
+interface PartialToolCall {
+	id?: string;
+	name: string;
+	arguments: string;
+}
+
+/** A stream that ends before a finish chunk is not a reply. Its tool calls are not run. */
+async function consumeSse(response: Response, signal: AbortSignal | undefined, onTextDelta: ((delta: string) => void) | undefined): Promise<ModelResponse> {
+	if (!response.body) {
+		return parseSseEvents(await response.text(), onTextDelta);
+	}
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	const events: string[] = [];
+	try {
+		for (;;) {
+			if (signal?.aborted) {
+				await reader.cancel();
+				throw new ModelError('The request was cancelled', 'fatal');
+			}
+			const { done, value } = await reader.read();
+			if (done) {
+				break;
+			}
+			buffer += decoder.decode(value, { stream: true });
+			buffer = takeSseEvents(buffer, events);
+		}
+		buffer += decoder.decode();
+		if (buffer.trim()) {
+			takeSseEvents(`${buffer}\n\n`, events);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	return parseSseEvents(events.join('\n\n'), onTextDelta);
+}
+
+function takeSseEvents(buffer: string, events: string[]): string {
+	let rest = buffer;
+	for (;;) {
+		const split = rest.indexOf('\n\n');
+		if (split < 0) {
+			return rest;
+		}
+		events.push(rest.slice(0, split));
+		rest = rest.slice(split + 2);
+	}
+}
+
+export function parseSseEvents(body: string, onTextDelta?: (delta: string) => void): ModelResponse {
+	const calls = new Map<number, PartialToolCall>();
+	let text = '';
+	let finishReason: string | undefined;
+	let inputTokens: number | undefined;
+	let sawDone = false;
+	for (const event of body.split('\n\n')) {
+		for (const line of event.split('\n')) {
+			if (!line.startsWith('data:')) {
+				continue;
+			}
+			const payload = line.slice(5).trim();
+			if (!payload) {
+				continue;
+			}
+			if (payload === '[DONE]') {
+				sawDone = true;
+				continue;
+			}
+			let chunk: StreamChunk;
+			try {
+				chunk = JSON.parse(payload) as StreamChunk;
+			} catch {
+				throw new ModelError('Chat completion stream was not JSON', 'fatal');
+			}
+			const choice = chunk.choices?.[0];
+			const delta = choice?.delta;
+			if (delta?.content) {
+				text += delta.content;
+				onTextDelta?.(delta.content);
+			}
+			for (const [position, call] of (delta?.tool_calls ?? []).entries()) {
+				const index = typeof call.index === 'number' ? call.index : position;
+				const current = calls.get(index) ?? { name: '', arguments: '' };
+				if (call.id) {
+					current.id = call.id;
+				}
+				if (call.function?.name) {
+					current.name += call.function.name;
+				}
+				if (call.function?.arguments) {
+					current.arguments += call.function.arguments;
+				}
+				calls.set(index, current);
+			}
+			const hasPayload = Boolean(delta?.content) || (delta?.tool_calls?.length ?? 0) > 0;
+			if (choice?.finish_reason && (chunk.usage || choice.finish_reason !== 'stop' || hasPayload)) {
+				finishReason = choice.finish_reason;
+			}
+			if (typeof chunk.usage?.prompt_tokens === 'number') {
+				inputTokens = chunk.usage.prompt_tokens;
+			}
+		}
+	}
+	if (!sawDone && !finishReason) {
+		throw new ModelError('The model stream ended before the reply finished', 'retryable');
+	}
+	if (isOnlyToolMarkup(text) && calls.size > 0) {
+		text = '';
+	}
+	return {
+		text,
+		toolCalls: finishToolCalls([...calls.values()], finishReason),
+		hitOutputLimit: finishReason === 'length',
+		inputTokens,
+	};
+}
+
+function finishToolCalls(calls: PartialToolCall[], finishReason: string | undefined): ToolCall[] {
+	const finished: ToolCall[] = [];
+	for (const [index, call] of calls.entries()) {
+		const raw = call.arguments.trim();
+		let input: unknown = {};
+		if (raw) {
+			try {
+				input = JSON.parse(raw);
+			} catch {
+				if (finishReason === 'length') {
+					continue;
+				}
+				throw new ModelError('The model stream ended inside a tool call', 'retryable');
+			}
+		}
+		finished.push({
+			id: call.id ?? `call_${index}`,
+			name: call.name,
+			input,
+		});
+	}
+	return finished;
+}
+
+function isOnlyToolMarkup(text: string): boolean {
+	if (!text.trim()) {
+		return false;
+	}
+	const rest = text.replace(/<tool_call>[\s\S]*?<\/tool_call>|<function=[\w.-]+>[\s\S]*?<\/function>/g, '');
+	return rest.trim().length === 0;
 }
 
 /** Ollama 0.40 forwards llama-server's 400, or its own 413, with one of these phrases. */

@@ -72,6 +72,10 @@ export interface ModelRequest {
 	purpose?: 'turn' | 'summarize';
 	/** Caps a summary. Ordinary turns omit this and leave the reply cap to the server. */
 	maxOutputTokens?: number;
+	/** Aborts the in-flight completion. A partial tool call is discarded. */
+	signal?: AbortSignal;
+	/** Assistant text as it arrives. Tool-call arguments are not streamed. */
+	onTextDelta?: (delta: string) => void;
 }
 
 export interface ModelResponse {
@@ -213,6 +217,8 @@ export interface RunOptions {
 	onTool?: (event: ToolEvent) => void;
 	/** Assistant text from a model turn, before the run has finished. */
 	onAssistantText?: (text: string) => void;
+	/** Assistant text as the stream arrives. The full turn is still passed to onAssistantText. */
+	onAssistantDelta?: (delta: string) => void;
 	/** Internal: subagent runs do not see the parent transcript. */
 	agentProfile?: 'parent' | 'explore' | 'review';
 	isChild?: boolean;
