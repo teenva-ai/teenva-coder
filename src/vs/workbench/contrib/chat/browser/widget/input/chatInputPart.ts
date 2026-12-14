@@ -963,8 +963,9 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	private permissionWidget: PermissionPickerActionItem | undefined;
 	private _messagesPermissionsButton: HTMLElement | undefined;
 	private _permissionPickerHost: HTMLElement | undefined;
-	private readonly _agentHostExecutionMode = observableValue<AgentHostExecutionMode | undefined>(this, undefined);
-	private readonly _supportsUnifiedAgentHostModes = observableValue(this, false);
+	private readonly _agentHostExecutionMode = observableValue<AgentHostExecutionMode | undefined>(this, 'interactive');
+	/** Teenva: Agent / Ask / Plan / Autopilot always share one mode dropdown (Cursor-style). */
+	private readonly _supportsUnifiedAgentHostModes = observableValue(this, true);
 	private readonly sandboxToggleSource = observableValue<IObservable<boolean> | undefined>(this, undefined);
 	readonly sandboxToggleChecked = derived(this, reader => (this.options.sandboxToggleChecked ?? this.sandboxToggleSource.read(reader))?.read(reader) ?? false);
 
@@ -1919,10 +1920,12 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	}
 
 	private _syncUnifiedAgentHostModeState(): void {
-		const unified = this._isAgentHostPermissionsSession();
-		this._supportsUnifiedAgentHostModes.set(unified, undefined);
-		if (!unified) {
-			this._agentHostExecutionMode.set(undefined, undefined);
+		// Always offer the unified Agent / Ask / Plan / Autopilot dropdown.
+		this._supportsUnifiedAgentHostModes.set(true, undefined);
+		if (!this._isAgentHostPermissionsSession()) {
+			if (this._agentHostExecutionMode.get() === undefined) {
+				this._agentHostExecutionMode.set('interactive', undefined);
+			}
 			return;
 		}
 		const widget = this._widget;
@@ -1938,11 +1941,11 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	}
 
 	private async _setAgentHostExecutionMode(mode: AgentHostExecutionMode): Promise<void> {
+		this._agentHostExecutionMode.set(mode, undefined);
 		const widget = this._widget;
 		if (!widget || !this._isAgentHostPermissionsSession()) {
 			return;
 		}
-		this._agentHostExecutionMode.set(mode, undefined);
 		await this._getOrCreateAgentHostModePicker(widget).selectValue(mode);
 	}
 

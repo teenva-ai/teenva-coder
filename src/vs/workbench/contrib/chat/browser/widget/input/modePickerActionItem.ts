@@ -355,6 +355,11 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 
 		const dynamicActionProvider: IActionWidgetDropdownActionProvider = {
 			getActions: () => {
+				// Teenva unified dropdown (Agent / Ask / Plan / Autopilot) wins over
+				// session-target filtering so Plan and Autopilot stay visible.
+				if (delegate.supportsUnifiedAgentHostModes?.get() === true) {
+					return actionProvider.getActions();
+				}
 				const currentTarget = getCustomAgentTarget();
 				if (currentTarget !== Target.Undefined) {
 					return getActionsForCustomAgentTarget(currentTarget);
