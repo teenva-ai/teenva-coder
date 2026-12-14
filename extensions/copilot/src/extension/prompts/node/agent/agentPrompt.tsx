@@ -143,9 +143,10 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 				<SafetyRules />
 			</SystemMessage>
 			{instructions}
-			{useCopilotAgentLoop() && teenvaContext && <SystemMessage>
+			{/* Use ternary (not `&&`) so an empty context string never becomes a root text node. */}
+			{useCopilotAgentLoop() && teenvaContext ? <SystemMessage>
 				<TeenvaCodingAgentContext text={teenvaContext} />
-			</SystemMessage>}
+			</SystemMessage> : undefined}
 			{hasMemoryTool && <SystemMessage>
 				<MemoryInstructionsPrompt />
 			</SystemMessage>}
@@ -160,9 +161,10 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 		const baseInstructions = <>
 			{!omitBaseAgentInstructions && baseAgentInstructions}
 			{await this.getAgentCustomInstructions(customizationsSnapshot?.frozen)}
-			{useCopilotAgentLoop() && customAgentPrompt && <SystemMessage>
+			{/* Same empty-string guard: `&& ''` materializes as Text: "" outside ChatMessage. */}
+			{useCopilotAgentLoop() && customAgentPrompt ? <SystemMessage>
 				<TeenvaCustomAgentPrompt text={customAgentPrompt} />
-			</SystemMessage>}
+			</SystemMessage> : undefined}
 			{isAutopilot && <SystemMessage priority={80}>
 				When you have fully completed the task, call the task_complete tool to signal that you are done.<br />
 				IMPORTANT: Before calling task_complete, you MUST provide a brief text summary of what was accomplished in your message. The task is not complete until both the summary and the task_complete call are present.
