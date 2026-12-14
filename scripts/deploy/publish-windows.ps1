@@ -14,6 +14,7 @@
 #   TEENVA_DEPLOY_DIR    default: /ai-storage/downloads/teenva-coder
 #   TEENVA_ARCH          x64 or arm64 (default: this PC's CPU)
 #   TEENVA_SKIP_INSTALL  set to 1 to skip pnpm install
+#   TEENVA_SKIP_BUNDLE   set to 1 to skip esbuild and only re-package/patch (needs out-vscode-min)
 #   TEENVA_SKIP_BUILD    set to 1 to upload an existing .exe only
 #   TEENVA_EXE_PATH      path to an existing .exe when TEENVA_SKIP_BUILD=1
 #
@@ -156,6 +157,32 @@ Need ssh
 Need node
 Need pnpm
 
+function Ensure-SignToolPath {
+	if (Get-Command signtool.exe -ErrorAction SilentlyContinue) {
+		return
+	}
+	$kitsBin = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+	if (-not (Test-Path $kitsBin)) {
+		Die "signtool.exe not found. Install the Windows 10/11 SDK (Signing Tools) from Visual Studio Installer."
+	}
+	$archDir = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
+	$found = Get-ChildItem -Path $kitsBin -Directory -ErrorAction SilentlyContinue |
+		Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+		Sort-Object { [version]$_.Name } -Descending |
+		ForEach-Object {
+			$candidate = Join-Path $_.FullName (Join-Path $archDir "signtool.exe")
+			if (Test-Path $candidate) { $candidate }
+		} |
+		Select-Object -First 1
+	if (-not $found) {
+		Die "signtool.exe not found under Windows Kits. Install the Windows SDK Signing Tools component."
+	}
+	$env:Path = (Split-Path $found -Parent) + ";" + $env:Path
+	Write-Host "==> using signtool at $found"
+}
+
+Ensure-SignToolPath
+
 $DefaultArch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
 $Arch = if ($env:TEENVA_ARCH) { $env:TEENVA_ARCH } else { $DefaultArch }
 if ($Arch -ne "x64" -and $Arch -ne "arm64") {
@@ -185,7 +212,7 @@ try {
 			Die "installer not found: $SrcExe"
 		}
 		Upload-File $SrcExe $RemoteName
-		Write-Host "==> done. Open https://ai.teenvaai.in/auth — Windows should be downloadable."
+		Write-Host "==> done. Open https://ai.teenvaai.in/auth - Windows should be downloadable."
 		exit 0
 	}
 
@@ -202,13 +229,28 @@ try {
 		}
 	}
 
-	Write-Host "==> building Teenva Coder for win32-$Arch"
-	pnpm run gulp "vscode-win32-$Arch-min"
+	if ($env:TEENVA_SKIP_BUNDLE -eq "1") {
+		Write-Host "==> re-packaging Teenva Coder for win32-$Arch (skipping esbuild bundle)"
+		pnpm run gulp "vscode-win32-$Arch-min-ci"
+	} else {
+		Write-Host "==> building Teenva Coder for win32-$Arch"
+		pnpm run gulp "vscode-win32-$Arch-min"
+	}
 	if ($LASTEXITCODE -ne 0) {
 		Die "gulp package failed"
 	}
 	if (-not (Test-Path $AppDir)) {
 		Die "build finished but the app folder is missing: $AppDir"
+	}
+
+	Write-Host "==> copying Windows inno updater tools"
+	pnpm run gulp "vscode-win32-$Arch-inno-updater"
+	if ($LASTEXITCODE -ne 0) {
+		Die "inno updater copy failed"
+	}
+	$InnoUpdater = Join-Path $AppDir "tools\inno_updater.exe"
+	if (-not (Test-Path $InnoUpdater)) {
+		Die "inno updater missing after copy: $InnoUpdater"
 	}
 
 	Write-Host "==> building Windows user installer"
@@ -224,7 +266,7 @@ try {
 	Copy-Item -Force $SetupExe $LocalExe
 
 	Upload-File $LocalExe $RemoteName
-	Write-Host "==> done. Open https://ai.teenvaai.in/auth — Windows should be downloadable."
+	Write-Host "==> done. Open https://ai.teenvaai.in/auth - Windows should be downloadable."
 } finally {
 	Clear-DeploySecrets
 }

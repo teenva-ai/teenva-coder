@@ -482,10 +482,41 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 	return task;
 }
 
+function resolveSignTool(): string {
+	const fromPath = 'signtool.exe';
+	const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+	const binRoot = path.join(pf86, 'Windows Kits', '10', 'bin');
+	try {
+		const versions = fs.readdirSync(binRoot)
+			.filter(v => /^\d+\.\d+\.\d+\.\d+$/.test(v))
+			.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+			.reverse();
+		const archDir = process.arch === 'arm64' ? 'arm64' : 'x64';
+		for (const ver of versions) {
+			const candidate = path.join(binRoot, ver, archDir, 'signtool.exe');
+			if (fs.existsSync(candidate)) {
+				return candidate;
+			}
+		}
+	} catch {
+		// fall through to PATH lookup
+	}
+	return fromPath;
+}
+
+const signToolPath = process.platform === 'win32' ? resolveSignTool() : 'signtool.exe';
+
 function hasAuthenticodeSignature(filePath: string): Promise<boolean> {
 	return new Promise((resolve, reject) => {
-		const proc = cp.spawn('signtool.exe', ['verify', '/pa', filePath]);
-		proc.on('error', reject);
+		const proc = cp.spawn(signToolPath, ['verify', '/pa', filePath]);
+		proc.on('error', (err: NodeJS.ErrnoException) => {
+			// Missing signtool means we cannot verify; treat as unsigned for local builds.
+			if (err.code === 'ENOENT') {
+				resolve(false);
+				return;
+			}
+			reject(err);
+		});
 		proc.on('exit', code => resolve(code === 0));
 	});
 }
@@ -498,7 +529,7 @@ async function stripAuthenticodeSignature(filePath: string): Promise<void> {
 		return;
 	}
 	await new Promise<void>((resolve, reject) => {
-		const proc = cp.spawn('signtool.exe', ['remove', '/s', filePath]);
+		const proc = cp.spawn(signToolPath, ['remove', '/s', filePath]);
 		let out = '';
 		proc.stdout?.on('data', chunk => out += chunk.toString());
 		proc.stderr?.on('data', chunk => out += chunk.toString());
