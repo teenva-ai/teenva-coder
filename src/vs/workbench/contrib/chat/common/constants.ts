@@ -453,6 +453,7 @@ export enum ChatProgressAnimation {
 	Draw = 'draw',
 	DrawMonochrome = 'drawMonochrome',
 	DrawMonochromeNoIcon = 'drawMonochromeNoIcon',
+	Spinner = 'spinner',
 }
 
 export enum ChatProgressVerbosity {

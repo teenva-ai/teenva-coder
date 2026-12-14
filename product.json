@@ -38,6 +38,15 @@
 	"urlProtocol": "teenvacoder",
 	"agentsTelemetryAppName": "teenvacoder",
 	"webviewContentExternalBaseUrlTemplate": "https://{{uuid}}.teenva-coder.net/out/vs/workbench/contrib/webview/browser/pre/",
+	"extensionsGallery": {
+		"serviceUrl": "https://marketplace.visualstudio.com/_apis/public/gallery",
+		"itemUrl": "https://marketplace.visualstudio.com/items",
+		"publisherUrl": "https://marketplace.visualstudio.com/publishers",
+		"controlUrl": "https://az764239.vo.msecnd.net/extensions/supported-extensions",
+		"extensionUrlTemplate": "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
+		"resourceUrlTemplate": "https://marketplace.visualstudio.com/_apis/public/gallery/extensionassets/{publisher}/{name}/{version}/{assetType}",
+		"nlsBaseUrl": "https://marketplace.visualstudio.com/_apis/public/gallery/translations"
+	},
 	"builtInExtensions": [
 		{
 			"name": "ms-vscode.js-debug-companion",
