@@ -81,109 +81,34 @@ suite('ChatWorkingLogo', () => {
 		};
 	}
 
-	test('an unregistered progress setting falls back to Off and switches Draw styles without replacing its faces', async () => {
-		const parent = mainWindow.document.body.appendChild($('.monaco-enable-motion'));
-		store.add(toDisposable(() => parent.remove()));
-		const { configuration, fireChange } = createConfiguration();
-		const logo = store.add(new ChatWorkingProgressLogo('stable', configuration, store.add(new NullLogService()), accessibilityService, themeService));
-		parent.appendChild(logo.domNode);
-		await new Promise<void>(resolve => mainWindow.requestAnimationFrame(() => resolve()));
-		const faces = [...logo.domNode.querySelectorAll('.chat-working-logo-face')];
-		const initial = { animation: logo.domNode.dataset.animation, animations: logo.domNode.getAnimations({ subtree: true }).length };
-		const snapshots = [];
-		for (const animation of [...Object.values(ChatProgressAnimation), ChatProgressAnimation.Draw]) {
-			await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, animation);
-			fireChange();
-			const style = mainWindow.getComputedStyle(logo.domNode);
-			snapshots.push({
-				animation: logo.domNode.dataset.animation,
-				filter: style.filter,
-				visibility: style.visibility,
-				animations: logo.domNode.getAnimations({ subtree: true }).length,
-			});
-		}
-		const animations = logo.domNode.getAnimations({ subtree: true });
-		fireChange(ChatConfiguration.ThinkingPhrases);
-		const sameAnimations = logo.domNode.getAnimations({ subtree: true }).every((animation, index) => animation === animations[index]);
-		logo.dispose();
-		await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, ChatProgressAnimation.DrawMonochrome);
-		fireChange();
-		assert.deepStrictEqual({
-			initial, snapshots,
-			sameFaces: [...logo.domNode.querySelectorAll('.chat-working-logo-face')].every((face, index) => face === faces[index]),
-			sameAnimations,
-			animationAfterDisposal: logo.domNode.dataset.animation,
-		}, {
-			initial: { animation: 'off', animations: 0 },
-			snapshots: [
-				{ animation: 'off', filter: 'none', visibility: 'visible', animations: 0 },
-				{ animation: 'draw', filter: 'none', visibility: 'visible', animations: 0 },
-				{ animation: 'drawMonochrome', filter: 'grayscale(1)', visibility: 'visible', animations: 0 },
-				{ animation: 'drawMonochromeNoIcon', filter: 'grayscale(1)', visibility: 'hidden', animations: 0 },
-				{ animation: 'draw', filter: 'none', visibility: 'visible', animations: 0 },
-			],
-			sameFaces: true,
-			sameAnimations: true,
-			animationAfterDisposal: 'draw',
-		});
-	});
-
-	test('changing the configured style does not reactivate an inactive logo', async () => {
-		const { configuration, fireChange } = createConfiguration();
-		const logo = store.add(new ChatWorkingProgressLogo('insider', configuration, store.add(new NullLogService()), accessibilityService, themeService));
-		mainWindow.document.body.appendChild(logo.domNode);
-		logo.setActive(false);
-		await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, ChatProgressAnimation.DrawMonochrome);
-		fireChange();
-		assert.deepStrictEqual({
-			animation: logo.domNode.dataset.animation,
-			animations: logo.domNode.getAnimations({ subtree: true }).length,
-			active: logo.domNode.classList.contains('chat-working-logo-active'),
-			color: logo.domNode.style.color,
-			filter: mainWindow.getComputedStyle(logo.domNode).filter,
-		}, {
-			animation: 'drawMonochrome',
-			animations: 0,
-			active: false,
-			color: 'var(--vscode-chat-workingProgressInsidersIconForeground)',
-			filter: 'grayscale(1)',
-		});
-	});
-
-	test('removed animation settings resolve to Draw before migration and for experiment defaults', async () => {
+	test('configured progress animation is Spinner unless explicitly Off', async () => {
 		const { configuration } = createConfiguration();
 		const logger = store.add(new NullLogService());
 		const results = [];
-		for (const animation of ['weave', 'orbit', 'accordion', 'dial', 'ribbon']) {
-			await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, animation);
+		for (const animation of [...Object.values(ChatProgressAnimation), 'weave', 'unsupported', undefined]) {
+			if (animation !== undefined) {
+				await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, animation);
+			} else {
+				await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, undefined);
+			}
 			results.push(getConfiguredProgressAnimation(configuration, logger));
 		}
-		assert.deepStrictEqual(results, Array(5).fill(ChatProgressAnimation.Draw));
+		assert.deepStrictEqual(results, [
+			ChatProgressAnimation.Off,
+			ChatProgressAnimation.Spinner,
+			ChatProgressAnimation.Spinner,
+			ChatProgressAnimation.Spinner,
+			ChatProgressAnimation.Spinner,
+			ChatProgressAnimation.Spinner,
+			ChatProgressAnimation.Spinner,
+			ChatProgressAnimation.Spinner,
+		]);
 	});
 
-	test('unsupported animation settings are logged and leave the logo static', async () => {
+	test('working progress logos start in Spinner mode', () => {
 		const { configuration } = createConfiguration();
-		await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, 'unsupported');
-		const warnings: string[] = [];
-		const logger = store.add(new class extends NullLogService {
-			override warn(message: string): void { warnings.push(message); }
-		}());
-		const logo = store.add(new ChatWorkingProgressLogo('stable', configuration, logger, accessibilityService, themeService));
-		assert.deepStrictEqual({ animation: logo.domNode.dataset.animation, warnings }, {
-			animation: 'off',
-			warnings: ['ChatWorkingProgressLogo: unsupported progress animation, using Off'],
-		});
-	});
-
-	test('unsupported animation settings warn once per value across render hot paths', async () => {
-		const { configuration } = createConfiguration();
-		await configuration.setUserConfiguration(ChatConfiguration.PersistentProgress, 'pulse');
-		const warnings: string[] = [];
-		const logger = store.add(new class extends NullLogService {
-			override warn(message: string): void { warnings.push(message); }
-		}());
-		const results = [1, 2, 3].map(() => getConfiguredProgressAnimation(configuration, logger));
-		assert.deepStrictEqual({ results, warnings: warnings.length }, { results: [ChatProgressAnimation.Off, ChatProgressAnimation.Off, ChatProgressAnimation.Off], warnings: 1 });
+		const logo = store.add(new ChatWorkingProgressLogo('stable', configuration, store.add(new NullLogService()), accessibilityService, themeService));
+		assert.strictEqual(logo.domNode.dataset.animation, ChatProgressAnimation.Spinner);
 	});
 
 	test('uses the same decorative ribbon faces and product theme colors for every style', () => {

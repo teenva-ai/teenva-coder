@@ -87,6 +87,12 @@
     "onFileSystem:ccreq",
     "onFileSystem:ccsettings"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "Teenva AI chat and models remain available in Restricted Mode. Workspace Trust still controls automatic code execution such as tasks and debugging."
+    }
+  },
   "main": "./dist/extension",
   "l10n": "./l10n",
   "enabledApiProposals": [

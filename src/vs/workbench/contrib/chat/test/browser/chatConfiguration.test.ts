@@ -48,7 +48,7 @@ const legacyAutoDeleteArchivedMigration = migrations.find(migration => migration
 const legacyImageGenerationMigration = migrations.find(migration => migration.key === CopilotImageGenerationEnabledSettingId);
 const legacyProgressAnimationMigration = migrations.find(migration => migration.key === ChatConfiguration.PersistentProgress);
 const legacyProgressVerbosityMigration = migrations.find(migration => migration.key === ChatConfiguration.PersistentProgressVerbosity);
-const persistentProgressSetting = chatProgressConfigurationProperties[ChatConfiguration.PersistentProgress];
+const persistentProgressVerbositySetting = chatProgressConfigurationProperties[ChatConfiguration.PersistentProgressVerbosity];
 
 suite('Chat configuration', () => {
 
@@ -429,50 +429,26 @@ suite('Chat configuration', () => {
 		]);
 	});
 
-	test('defaults persistent progress to Draw regardless of product quality while allowing experiment overrides', () => {
-		assert.deepStrictEqual({
-			type: persistentProgressSetting.type,
-			default: persistentProgressSetting.default,
-			tags: persistentProgressSetting.tags.filter(tag => tag !== 'onExP'),
-			experiment: persistentProgressSetting.experiment,
-		}, {
-			type: 'string',
-			default: 'draw',
-			tags: ['experimental'],
-			experiment: { mode: 'auto', name: 'config.chat.experimental.persistentProgress' },
-		});
-	});
-
-	test('defines persistent progress animations and a separate verbosity setting', () => {
-		const setting = chatProgressConfigurationProperties[ChatConfiguration.PersistentProgress];
+	test('keeps only verbosity for persistent progress and always uses a spinner', () => {
 		assert.deepStrictEqual({
 			settings: Object.keys(chatProgressConfigurationProperties),
-			type: setting.type,
-			default: setting.default,
-			values: setting.enum,
-			labels: setting.enumItemLabels,
-			descriptions: setting.enumDescriptions.length,
+			type: persistentProgressVerbositySetting.type,
+			default: persistentProgressVerbositySetting.default,
+			values: persistentProgressVerbositySetting.enum,
+			tags: persistentProgressVerbositySetting.tags.filter(tag => tag !== 'onExP'),
+			experiment: persistentProgressVerbositySetting.experiment,
+			treatment: getConfigurationExperimentName(ChatConfiguration.PersistentProgressVerbosity, persistentProgressVerbositySetting.experiment),
+			animationSettingRemoved: !('chat.persistentProgress' in chatProgressConfigurationProperties),
 		}, {
-			settings: ['chat.progressBorder.enabled', 'chat.persistentProgress', 'chat.persistentProgressVerbosity', 'chat.responseStats', 'chat.responseStatsTokens'],
+			settings: ['chat.progressBorder.enabled', 'chat.persistentProgressVerbosity', 'chat.responseStats', 'chat.responseStatsTokens'],
 			type: 'string',
-			default: 'draw',
-			values: ['off', 'draw', 'drawMonochrome', 'drawMonochromeNoIcon'],
-			labels: ['Off', 'Draw', 'Draw (Monochrome)', 'Draw (Monochrome, No Icon)'],
-			descriptions: 4,
+			default: 'compact',
+			values: ['verbose', 'compact', 'conversation'],
+			tags: ['experimental'],
+			experiment: { mode: 'auto', name: 'config.chat.experimental.persistentProgressVerbosity' },
+			treatment: 'config.chat.experimental.persistentProgressVerbosity',
+			animationSettingRemoved: true,
 		});
-	});
-
-	test('preserves both existing ExP treatment names and experimental metadata', () => {
-		assert.deepStrictEqual(([
-			ChatConfiguration.PersistentProgress,
-			ChatConfiguration.PersistentProgressVerbosity,
-		] as const).map(key => {
-			const setting = chatProgressConfigurationProperties[key];
-			return { key, tags: setting.tags.filter(tag => tag !== 'onExP'), mode: setting.experiment.mode, treatment: getConfigurationExperimentName(key, setting.experiment) };
-		}), [
-			{ key: 'chat.persistentProgress', tags: ['experimental'], mode: 'auto', treatment: 'config.chat.experimental.persistentProgress' },
-			{ key: 'chat.persistentProgressVerbosity', tags: ['experimental'], mode: 'auto', treatment: 'config.chat.experimental.persistentProgressVerbosity' },
-		]);
 	});
 
 	test('marks legacy thinking controls for future deprecation without removing their behavior', () => {
@@ -490,7 +466,7 @@ suite('Chat configuration', () => {
 				verbosity: setting.markdownDeprecationMessage?.includes('`#chat.persistentProgressVerbosity#`'),
 			};
 		}), ['fixedScrolling', 'always', true, { mode: 'append', phrases: [] }].map(value => ({
-			default: value, futureDeprecation: true, progress: true, verbosity: true,
+			default: value, futureDeprecation: true, progress: false, verbosity: true,
 		})));
 	});
 
@@ -503,12 +479,30 @@ suite('Chat configuration', () => {
 		}, { default: true, visibility: true, fallback: true });
 	});
 
+	test('clears removed persistent progress animation preferences', async () => {
+		const legacyMigration = migrations.find(migration => migration.key === 'chat.experimental.persistentProgress');
+		assert.ok(legacyMigration);
+		assert.ok(legacyProgressAnimationMigration);
+		assert.deepStrictEqual({
+			includeApplication: legacyMigration.includeApplication,
+			legacy: await Promise.all(['off', 'draw', 'weave', 'unsupported'].map(value => legacyMigration.migrateFn(value, () => undefined))),
+			current: await Promise.all(['off', 'draw', 'drawMonochrome', undefined].map(value => legacyProgressAnimationMigration.migrateFn(value, () => undefined))),
+		}, {
+			includeApplication: true,
+			legacy: Array.from({ length: 4 }, () => [
+				['chat.experimental.persistentProgress', { value: undefined }],
+				[ChatConfiguration.PersistentProgress, { value: undefined }],
+			]),
+			current: [
+				{ value: undefined },
+				{ value: undefined },
+				{ value: undefined },
+				[],
+			],
+		});
+	});
+
 	for (const { legacyKey, key, values } of [
-		{
-			legacyKey: 'chat.experimental.persistentProgress',
-			key: ChatConfiguration.PersistentProgress,
-			values: [['off', 'off'], ['draw', 'draw'], ['drawMonochrome', 'drawMonochrome'], ['drawMonochromeNoIcon', 'drawMonochromeNoIcon'], ['weave', 'draw'], ['orbit', 'draw'], ['accordion', 'draw'], ['dial', 'draw'], ['ribbon', 'draw'], ['unsupported', 'unsupported']],
-		},
 		{
 			legacyKey: 'chat.experimental.persistentProgressVerbosity',
 			key: ChatConfiguration.PersistentProgressVerbosity,
@@ -539,18 +533,6 @@ suite('Chat configuration', () => {
 			});
 		});
 	}
-
-	test('migrates removed progress animations to Draw', async () => {
-		assert.deepStrictEqual(await Promise.all(
-			['weave', 'orbit', 'accordion', 'dial', 'ribbon'].map(value => legacyProgressAnimationMigration?.migrateFn(value, () => undefined)),
-		), Array.from({ length: 5 }, () => ({ value: 'draw' })));
-	});
-
-	test('preserves current progress styles and absent settings during migration', async () => {
-		assert.deepStrictEqual(await Promise.all(
-			['off', 'draw', 'drawMonochrome', 'drawMonochromeNoIcon', undefined, 'unsupported'].map(value => legacyProgressAnimationMigration?.migrateFn(value, () => undefined)),
-		), [[], [], [], [], [], []]);
-	});
 
 	test('defaults persistent progress verbosity to Compact tool previews', () => {
 		const setting = chatProgressConfigurationProperties[ChatConfiguration.PersistentProgressVerbosity];

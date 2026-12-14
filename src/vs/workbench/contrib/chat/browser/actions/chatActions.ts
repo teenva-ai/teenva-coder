@@ -63,7 +63,7 @@ import { ISCMHistoryItemChangeRangeVariableEntry, ISCMHistoryItemChangeVariableE
 import { IChatRequestViewModel, IChatResponseViewModel, isRequestVM } from '../../common/model/chatViewModel.js';
 import { IChatViewHostService } from '../chatViewHost.js';
 import { IChatWidgetHistoryService } from '../../common/widget/chatWidgetHistoryService.js';
-import { ChatAgentLocation, ChatConfiguration, ChatModeKind, ChatProgressAnimation, ChatProgressVerbosity, getDefaultNewChatSessionTypeAndReason } from '../../common/constants.js';
+import { ChatAgentLocation, ChatConfiguration, ChatModeKind, ChatProgressVerbosity, getDefaultNewChatSessionTypeAndReason } from '../../common/constants.js';
 import { ILanguageModelChatSelector, ILanguageModelsService } from '../../common/languageModels.js';
 import { CopilotUsageExtensionFeatureId } from '../../common/languageModelStats.js';
 import { ILanguageModelToolsConfirmationService } from '../../common/tools/languageModelToolsConfirmationService.js';
@@ -743,10 +743,7 @@ export function registerChatViewModeActions(): IDisposable {
 					title,
 					category: CHAT_CATEGORY,
 					precondition: ChatContextKeys.enabled,
-					toggled: ContextKeyExpr.and(
-						ContextKeyExpr.notEquals(`config.${ChatConfiguration.PersistentProgress}`, ChatProgressAnimation.Off),
-						ContextKeyExpr.equals(`config.${ChatConfiguration.PersistentProgressVerbosity}`, mode),
-					),
+					toggled: ContextKeyExpr.equals(`config.${ChatConfiguration.PersistentProgressVerbosity}`, mode),
 					menu: {
 						id: MenuId.ChatViewMode,
 						group: '1_state',
@@ -758,12 +755,11 @@ export function registerChatViewModeActions(): IDisposable {
 
 			override async run(accessor: ServicesAccessor): Promise<void> {
 				const configurationService = accessor.get(IConfigurationService);
-				const updatePreference = (key: ChatConfiguration, value: string) => configurationService.updateValue(key, value,
-					configurationService.inspect(key).workspaceValue === undefined ? ConfigurationTarget.USER : ConfigurationTarget.WORKSPACE);
-				await updatePreference(ChatConfiguration.PersistentProgressVerbosity, mode);
-				if (configurationService.getValue<string>(ChatConfiguration.PersistentProgress) === ChatProgressAnimation.Off) {
-					await updatePreference(ChatConfiguration.PersistentProgress, ChatProgressAnimation.Draw);
-				}
+				await configurationService.updateValue(
+					ChatConfiguration.PersistentProgressVerbosity,
+					mode,
+					configurationService.inspect(ChatConfiguration.PersistentProgressVerbosity).workspaceValue === undefined ? ConfigurationTarget.USER : ConfigurationTarget.WORKSPACE,
+				);
 			}
 		}));
 	}

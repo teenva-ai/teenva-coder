@@ -440,43 +440,15 @@ export class ChatWorkingProgressLogo extends ChatWorkingLogo {
 			isMotionReduced: () => accessibilityService.isMotionReduced(),
 			onAtlasError: error => logService.error(error),
 		});
-		this._register(configurationService.onDidChangeConfiguration(event => {
-			if (event.affectsConfiguration(ChatConfiguration.PersistentProgress)) {
-				this.setAnimation(getConfiguredProgressAnimation(configurationService, logService));
-			}
-		}));
 		this._register(accessibilityService.onDidChangeReducedMotion(() => this.refreshMotion()));
 		this._register(themeService.onDidColorThemeChange(() => this.refreshAppearance()));
 	}
 }
 
-const warnedUnsupportedAnimations = new Set<string>();
-
-export function getConfiguredProgressAnimation(configurationService: IConfigurationService, logService: ILogService): ChatProgressAnimation {
-	const animation = configurationService.getValue<string | undefined>(ChatConfiguration.PersistentProgress);
-	switch (animation) {
-		case undefined:
-			return ChatProgressAnimation.Off;
-		case ChatProgressAnimation.Off:
-		case ChatProgressAnimation.Draw:
-		case ChatProgressAnimation.DrawMonochrome:
-		case ChatProgressAnimation.DrawMonochromeNoIcon:
-			return animation;
-		case 'ribbon':
-		case 'weave':
-		case 'orbit':
-		case 'accordion':
-		case 'dial':
-			return ChatProgressAnimation.Draw;
-		default: {
-			// Resolved on render hot paths, so an unknown value (e.g. from an experiment targeting a newer
-			// client) must not warn on every call.
-			const key = String(animation);
-			if (!warnedUnsupportedAnimations.has(key)) {
-				warnedUnsupportedAnimations.add(key);
-				logService.warn('ChatWorkingProgressLogo: unsupported progress animation, using Off', animation);
-			}
-			return ChatProgressAnimation.Off;
-		}
-	}
+export function getConfiguredProgressAnimation(configurationService: IConfigurationService, _logService: ILogService): ChatProgressAnimation {
+	// The Draw logo setting was removed. Off still disables the persistent footer for tests
+	// and legacy profiles; every other value uses a normal spinner.
+	return configurationService.getValue<string | undefined>(ChatConfiguration.PersistentProgress) === ChatProgressAnimation.Off
+		? ChatProgressAnimation.Off
+		: ChatProgressAnimation.Spinner;
 }

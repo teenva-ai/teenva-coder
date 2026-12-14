@@ -2743,6 +2743,7 @@ export class ChatListItemRenderer extends Disposable implements ITreeRenderer<Ch
 	}
 
 	private isPersistentProgressEnabled(): boolean {
+		// Persistent progress is always on with a normal spinner. Off remains only for tests/legacy profiles.
 		return this.rendererOptions.renderStyle !== 'minimal'
 			&& getConfiguredProgressAnimation(this.configService, this.logService) !== ChatProgressAnimation.Off;
 	}

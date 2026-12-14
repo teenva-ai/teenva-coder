@@ -27,7 +27,6 @@ import { ILayoutService } from '../../../../../platform/layout/browser/layoutSer
 import { ILogService } from '../../../../../platform/log/common/log.js';
 import product from '../../../../../platform/product/common/product.js';
 import { ITelemetryService, TelemetryLevel } from '../../../../../platform/telemetry/common/telemetry.js';
-import { IWorkspaceTrustManagementService, IWorkspaceTrustRequestService } from '../../../../../platform/workspace/common/workspaceTrust.js';
 import { IWorkbenchLayoutService } from '../../../../services/layout/browser/layoutService.js';
 import { ChatEntitlement, ChatEntitlementContext, ChatEntitlementService, IChatEntitlementService, isProUser } from '../../../../services/chat/common/chatEntitlementService.js';
 import { IChatWidgetService } from '../chat.js';
@@ -35,9 +34,6 @@ import { ChatSetupController, ChatSetupControllerResult, IChatSetupControllerOpt
 import { IChatSetupResult, ChatSetupAnonymous, ChatSetupDialogVisibleContext, ChatSetupError, IChatSetupCopilotService, InstallChatEvent, InstallChatClassification, ChatSetupSource, ChatSetupStrategy, ChatSetupResultValue, IChatSetupRunOptions } from './chatSetup.js';
 import { GitHubPaths, IDefaultAccountService } from '../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { IHostService } from '../../../../services/host/browser/host.js';
-import { IExtensionService } from '../../../../services/extensions/common/extensions.js';
-import { ExtensionIdentifier } from '../../../../../platform/extensions/common/extensions.js';
-import { raceTimeout } from '../../../../../base/common/async.js';
 import { IChatMicrosoftSignInProbeService } from './chatSetupMicrosoftProbe.js';
 import { isCancellationError } from '../../../../../base/common/errors.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
@@ -327,10 +323,7 @@ export class ChatSetup {
 		@IChatEntitlementService private readonly chatEntitlementService: ChatEntitlementService,
 		@ILogService private readonly logService: ILogService,
 		@IChatWidgetService private readonly widgetService: IChatWidgetService,
-		@IWorkspaceTrustRequestService private readonly workspaceTrustRequestService: IWorkspaceTrustRequestService,
 		@IDefaultAccountService private readonly defaultAccountService: IDefaultAccountService,
-		@IExtensionService private readonly extensionService: IExtensionService,
-		@IWorkspaceTrustManagementService private readonly workspaceTrustManagementService: IWorkspaceTrustManagementService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
 		@IChatMicrosoftSignInProbeService private readonly microsoftSignInProbeService: IChatMicrosoftSignInProbeService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
@@ -370,27 +363,10 @@ export class ChatSetup {
 			return { dialogSkipped, success: undefined };
 		}
 
-		const wasTrusted = this.workspaceTrustManagementService.isWorkspaceTrusted();
-		const trusted = await this.workspaceTrustRequestService.requestWorkspaceTrust({
-			message: localize('chatWorkspaceTrust', "AI features are currently only supported in trusted workspaces.")
-		});
-		if (!trusted) {
-			this.context.update({ later: true });
-			this.telemetryService.publicLog2<InstallChatEvent, InstallChatClassification>('commandCenter.chatInstall', { installResult: 'failedNotTrusted', installDuration: 0, signUpErrorCode: undefined, provider: undefined });
-
-			return { dialogSkipped, success: undefined /* canceled */ };
-		}
+		// Teenva: AI setup does not require workspace trust. Restricted Mode still
+		// limits automatic code execution (tasks, debugging, etc.).
 		if (options?.cancellationToken?.isCancellationRequested) {
 			return { dialogSkipped, success: undefined };
-		}
-
-		if (!wasTrusted) {
-			// Trust was just granted: the chat extension is (re)activating, and the
-			// entitlement only resolves once it is up. Wait for activation so the
-			// dialog decision below isn't made from a stale "signed out" entitlement
-			// (which would briefly show the sign-in dialog to an already-signed-in
-			// user). Bounded, so a genuinely signed-out / slow case still proceeds.
-			await this.whenChatExtensionActivated();
 		}
 
 		let setupStrategy = await this.getSetupStrategy(options, dialogSkipped);
@@ -482,46 +458,6 @@ export class ChatSetup {
 				this.context.update({ later: true });
 				this.telemetryService.publicLog2<InstallChatEvent, InstallChatClassification>('commandCenter.chatInstall', { installResult: 'failedMaybeLater', installDuration: 0, signUpErrorCode: undefined, provider: undefined });
 				return undefined;
-		}
-	}
-
-	/**
-	 * Whether the default chat extension has finished activating. `activationTimes`
-	 * is only set once activation completes, so `undefined` means "not yet active".
-	 */
-	private isChatExtensionActivated(): boolean {
-		const status = this.extensionService.getExtensionsStatus();
-		for (const id of Object.keys(status)) {
-			if (ExtensionIdentifier.equals(id, defaultChat.chatExtensionId)) {
-				return status[id].activationTimes !== undefined;
-			}
-		}
-		return false;
-	}
-
-	/**
-	 * Resolves once the default chat extension has finished activating (bounded by
-	 * a timeout). Detection relies only on the extension lifecycle, so it never
-	 * touches the user's authentication session.
-	 */
-	private async whenChatExtensionActivated(timeoutMs = 10000): Promise<void> {
-		if (!defaultChat.chatExtensionId || this.isChatExtensionActivated()) {
-			return;
-		}
-
-		const store = new DisposableStore();
-		try {
-			await raceTimeout(new Promise<void>(resolve => {
-				const check = () => {
-					if (this.isChatExtensionActivated()) {
-						resolve();
-					}
-				};
-				store.add(this.extensionService.onDidChangeExtensionsStatus(check));
-				this.extensionService.whenInstalledExtensionsRegistered().then(check);
-			}), timeoutMs);
-		} finally {
-			store.dispose();
 		}
 	}
 

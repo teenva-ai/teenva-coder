@@ -255,6 +255,11 @@
 	"builtInExtensionsEnabledWithAutoUpdates": [
 		"GitHub.copilot-chat"
 	],
+	"extensionUntrustedWorkspaceSupport": {
+		"GitHub.copilot-chat": {
+			"default": true
+		}
+	},
 	"sessionsWindowAllowedExtensions": [],
 	"voiceWsUrl": "wss://falcon-caas.mai.microsoft.com/voice-code/api/v1/realtime/voice"
 }

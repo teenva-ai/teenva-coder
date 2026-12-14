@@ -429,7 +429,7 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 		// providers serving the same folder). Sessions list grouping uses
 		// `workspace.label` as the group key — divergent labels would surface
 		// the same folder as multiple groups.
-		return buildAgentHostSessionWorkspace(project, workingDirectories, { providerLabel: undefined, fallbackIcon: Codicon.folder, requiresWorkspaceTrust: true, description, group: SESSION_WORKSPACE_GROUP_LOCAL }, gitHubInfo, gitState);
+		return buildAgentHostSessionWorkspace(project, workingDirectories, { providerLabel: undefined, fallbackIcon: Codicon.folder, requiresWorkspaceTrust: false, description, group: SESSION_WORKSPACE_GROUP_LOCAL }, gitHubInfo, gitState);
 	}
 
 	protected override _isResourceOfThisHost(resource: URI): boolean {
@@ -467,7 +467,7 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 				description: undefined,
 				gitRepository: { uri: repositoryUri, workTreeUri: undefined, isRepository: constObservable(false), baseBranchName: undefined, gitHubInfo: constObservable(undefined) },
 			}],
-			requiresWorkspaceTrust: true,
+			requiresWorkspaceTrust: false,
 			isVirtualWorkspace: false,
 		};
 	}

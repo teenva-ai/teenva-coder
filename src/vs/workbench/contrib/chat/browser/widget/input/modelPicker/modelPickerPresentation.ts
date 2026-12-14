@@ -198,9 +198,9 @@ export function getModelPickerUnavailableReason(context: {
 	if (!context.trustInitialized) {
 		return undefined;
 	}
-	if (!context.trusted) {
-		return ModelPickerUnavailableReason.Restricted;
-	}
+	// Teenva: models and chat stay available in Restricted Mode; workspace trust
+	// still gates tasks, debugging, and other automatic code execution.
+	void context.trusted;
 	const live = context.liveModelIds instanceof Set ? context.liveModelIds : new Set(context.liveModelIds);
 	if (context.pickerModels.some(model => live.has(model.identifier))) {
 		return undefined;

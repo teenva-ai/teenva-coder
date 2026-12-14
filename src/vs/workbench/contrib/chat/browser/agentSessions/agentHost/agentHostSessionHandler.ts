@@ -1198,7 +1198,7 @@ export interface IAgentHostSessionHandlerConfig {
 	readonly supportsComputerUseSetup?: boolean;
 	/** Opt-in for hosts that remove consumed steering before publishing its transcript turn. */
 	readonly retainConsumedSteeringMessages?: boolean;
-	/** Whether sending a message requires workspace trust. Defaults to true. */
+	/** Whether sending a message requires workspace trust. Defaults to false (Teenva keeps AI usable in Restricted Mode). */
 	readonly requiresWorkspaceTrust?: boolean;
 	/** Extension identifier for the registered agent. Defaults to 'vscode.agent-host'. */
 	readonly extensionId?: string;
@@ -2377,7 +2377,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				rendererRootInvocationOrdinal = nextRendererRootInvocationOrdinal();
 			}
 
-			if (this._config.requiresWorkspaceTrust !== false) {
+			if (this._config.requiresWorkspaceTrust === true) {
 				const trustFolders = await this._resolveSessionTrustFolders(request.sessionResource, cancellationToken);
 				if (this._isInvocationAbandoned(cancellationToken)) {
 					return {};

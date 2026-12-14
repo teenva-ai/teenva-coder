@@ -6,15 +6,11 @@
 import { Codicon } from '../../../../base/common/codicons.js';
 import { ThemeIcon } from '../../../../base/common/themables.js';
 import { getCompactCodicon } from '../../../../platform/theme/common/iconRegistry.js';
-import { chatWorkingProgressInsidersIconForeground, chatWorkingProgressStableIconForeground } from '../common/widget/chatColors.js';
 
 export { getCompactCodicon };
 
-export function getChatWorkingProgressIcon(quality: string | undefined): ThemeIcon {
-	return {
-		id: Codicon.vscode.id,
-		color: { id: quality === 'insider' ? chatWorkingProgressInsidersIconForeground : chatWorkingProgressStableIconForeground },
-	};
+export function getChatWorkingProgressIcon(_quality: string | undefined): ThemeIcon {
+	return ThemeIcon.modify(Codicon.loading, 'spin');
 }
 
 /**

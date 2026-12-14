@@ -4162,10 +4162,6 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	-webkit-text-fill-color: var(--vscode-chat-workingProgressInsidersIconForeground);
 }
 
-.interactive-item-container .progress-container.chat-working-progress > .chat-progress-icon::before {
-	display: none;
-}
-
 .interactive-item-container .progress-container.chat-working-progress > .chat-progress-icon {
 	display: inline-flex;
 	align-items: center;

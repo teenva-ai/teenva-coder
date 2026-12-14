@@ -16,7 +16,7 @@ import { TestInstantiationService } from '../../../../../../platform/instantiati
 import { registerChatViewModeActions } from '../../../browser/actions/chatActions.js';
 import { ChatViewId } from '../../../browser/chat.js';
 import { ChatContextKeys } from '../../../common/actions/chatContextKeys.js';
-import { ChatConfiguration, ChatProgressAnimation, ChatProgressVerbosity } from '../../../common/constants.js';
+import { ChatConfiguration, ChatProgressVerbosity } from '../../../common/constants.js';
 
 suite('Chat View Mode', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
@@ -36,7 +36,7 @@ suite('Chat View Mode', () => {
 		viewModeActions = undefined;
 	});
 
-	function createConfiguration(animation: ChatProgressAnimation, verbosity: ChatProgressVerbosity, workspace = false) {
+	function createConfiguration(verbosity: ChatProgressVerbosity, workspace = false) {
 		const updates: { key: string; value: unknown; target: ConfigurationTarget | undefined }[] = [];
 		const configuration = new class extends TestConfigurationService {
 			override async updateValue(key: string, value: unknown, target?: ConfigurationTarget | IConfigurationOverrides | IConfigurationUpdateOverrides): Promise<void> {
@@ -49,7 +49,6 @@ suite('Chat View Mode', () => {
 				return { ...inspected, workspaceValue: workspace ? inspected.value : undefined };
 			}
 		}({
-			[ChatConfiguration.PersistentProgress]: animation,
 			[ChatConfiguration.PersistentProgressVerbosity]: verbosity,
 		});
 		store.add(configuration.onDidChangeConfigurationEmitter);
@@ -59,7 +58,7 @@ suite('Chat View Mode', () => {
 	}
 
 	test('contributes a shared three-choice submenu only to the enabled chat view', () => {
-		const { configuration } = createConfiguration(ChatProgressAnimation.Draw, ChatProgressVerbosity.Compact);
+		const { configuration } = createConfiguration(ChatProgressVerbosity.Compact);
 		const context = store.add(new ContextKeyService(configuration));
 		const enabled = ChatContextKeys.enabled.bindTo(context);
 		const view = context.createKey<string>('view', ChatViewId);
@@ -92,44 +91,38 @@ suite('Chat View Mode', () => {
 		});
 	});
 
-	for (const animation of Object.values(ChatProgressAnimation)) {
-		for (const mode of modes) {
-			test(`selecting ${mode} with ${animation} updates the mode and preserves enabled animation choices`, async () => {
-				const { configuration, instantiation, updates } = createConfiguration(animation, ChatProgressVerbosity.Compact);
-				const command = CommandsRegistry.getCommand(`workbench.action.chat.viewMode.${mode}`);
-				assert.ok(command);
-				await command.handler(instantiation);
+	for (const mode of modes) {
+		test(`selecting ${mode} updates only the verbosity setting`, async () => {
+			const { configuration, instantiation, updates } = createConfiguration(ChatProgressVerbosity.Compact);
+			const command = CommandsRegistry.getCommand(`workbench.action.chat.viewMode.${mode}`);
+			assert.ok(command);
+			await command.handler(instantiation);
 
-				assert.deepStrictEqual({
-					updates,
-					animation: configuration.getValue(ChatConfiguration.PersistentProgress),
-					verbosity: configuration.getValue(ChatConfiguration.PersistentProgressVerbosity),
-				}, {
-					updates: [
-						{ key: ChatConfiguration.PersistentProgressVerbosity, value: mode, target: ConfigurationTarget.USER },
-						...(animation === ChatProgressAnimation.Off ? [{ key: ChatConfiguration.PersistentProgress, value: ChatProgressAnimation.Draw, target: ConfigurationTarget.USER }] : []),
-					],
-					animation: animation === ChatProgressAnimation.Off ? ChatProgressAnimation.Draw : animation,
-					verbosity: mode,
-				});
+			assert.deepStrictEqual({
+				updates,
+				verbosity: configuration.getValue(ChatConfiguration.PersistentProgressVerbosity),
+			}, {
+				updates: [
+					{ key: ChatConfiguration.PersistentProgressVerbosity, value: mode, target: ConfigurationTarget.USER },
+				],
+				verbosity: mode,
 			});
-		}
+		});
 	}
 
 	test('updates workspace overrides instead of writing an ineffective user preference', async () => {
-		const { instantiation, updates } = createConfiguration(ChatProgressAnimation.Off, ChatProgressVerbosity.Conversation, true);
+		const { instantiation, updates } = createConfiguration(ChatProgressVerbosity.Conversation, true);
 		const command = CommandsRegistry.getCommand('workbench.action.chat.viewMode.compact');
 		assert.ok(command);
 		await command.handler(instantiation);
 		assert.deepStrictEqual(updates, [
 			{ key: ChatConfiguration.PersistentProgressVerbosity, value: ChatProgressVerbosity.Compact, target: ConfigurationTarget.WORKSPACE },
-			{ key: ChatConfiguration.PersistentProgress, value: ChatProgressAnimation.Draw, target: ConfigurationTarget.WORKSPACE },
 		]);
 	});
 
 	for (const mode of modes) {
 		test(`checks only the active ${mode} choice`, () => {
-			const { configuration } = createConfiguration(ChatProgressAnimation.DrawMonochromeNoIcon, mode);
+			const { configuration } = createConfiguration(mode);
 			const context = store.add(new ContextKeyService(configuration));
 			assert.deepStrictEqual(MenuRegistry.getMenuItems(MenuId.ChatViewMode).filter(isIMenuItem).map(item => {
 				const toggled = isICommandActionToggleInfo(item.command.toggled) ? item.command.toggled.condition : item.command.toggled;
@@ -138,17 +131,8 @@ suite('Chat View Mode', () => {
 		});
 	}
 
-	test('does not check a persistent view mode when persistent progress is Off', () => {
-		const { configuration } = createConfiguration(ChatProgressAnimation.Off, ChatProgressVerbosity.Compact);
-		const context = store.add(new ContextKeyService(configuration));
-		assert.deepStrictEqual(MenuRegistry.getMenuItems(MenuId.ChatViewMode).filter(isIMenuItem).map(item => {
-			const toggled = isICommandActionToggleInfo(item.command.toggled) ? item.command.toggled.condition : item.command.toggled;
-			return context.contextMatchesRules(toggled);
-		}), [false, false, false]);
-	});
-
-	test('propagates configuration write failures without enabling persistent progress', async () => {
-		const { configuration, instantiation, updates } = createConfiguration(ChatProgressAnimation.Off, ChatProgressVerbosity.Compact);
+	test('propagates configuration write failures', async () => {
+		const { configuration, instantiation, updates } = createConfiguration(ChatProgressVerbosity.Compact);
 		const failingConfiguration = new class extends TestConfigurationService {
 			override async updateValue(): Promise<void> {
 				throw new Error('Cannot write chat settings');
@@ -159,6 +143,6 @@ suite('Chat View Mode', () => {
 		const command = CommandsRegistry.getCommand('workbench.action.chat.viewMode.verbose');
 		assert.ok(command);
 		await assert.rejects(async () => { await command.handler(instantiation); }, /Cannot write chat settings/);
-		assert.deepStrictEqual({ updates, animation: configuration.getValue(ChatConfiguration.PersistentProgress) }, { updates: [], animation: ChatProgressAnimation.Off });
+		assert.deepStrictEqual({ updates, verbosity: configuration.getValue(ChatConfiguration.PersistentProgressVerbosity) }, { updates: [], verbosity: ChatProgressVerbosity.Compact });
 	});
 });

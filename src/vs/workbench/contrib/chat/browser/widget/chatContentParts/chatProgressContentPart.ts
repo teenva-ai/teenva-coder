@@ -34,7 +34,6 @@ import { ILanguageModelToolsService } from '../../../common/tools/languageModelT
 import { isEqual } from '../../../../../../base/common/resources.js';
 import { buildPhrasePool, defaultThinkingMessages, maybePickFunWorkingMessage } from './chatThinkingContentPart.js';
 import { getChatWorkingProgressIcon, getCompactCodicon } from '../../chatIcons.js';
-import { ChatWorkingProgressLogo } from '../chatWorkingLogo.js';
 import { ChatLiveResponseStats } from '../chatLiveResponseStats.js';
 import { ChatConfiguration, ChatResponseStats } from '../../../common/constants.js';
 import { autorun, constObservable, derived, observableValue, transaction } from '../../../../../../base/common/observable.js';
@@ -464,7 +463,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 	private responseComplete = false;
 	private showsResponseStats = false;
 	private readonly contextElement: ChatTreeItem;
-	private readonly workingLogo: ChatWorkingProgressLogo | undefined;
+	private readonly persistentWorking: boolean;
 	private readonly labelTransition: ChatActivityLabelTransition | undefined;
 	private readonly delayedProgressMessageScheduler: RunOnceScheduler | undefined;
 	private readonly imageGenerationMessageScheduler: RunOnceScheduler | undefined;
@@ -503,7 +502,8 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 			context.suppressProgressShimmer ? isActive : true,
 			context.suppressProgressShimmer ? true : undefined,
 			instantiationService, chatMarkdownAnchorService, workingConfigurationService);
-		if (context.suppressProgressShimmer) {
+		this.persistentWorking = !!context.suppressProgressShimmer;
+		if (this.persistentWorking) {
 			this.domNode.classList.add('chat-working-progress');
 			this.domNode.classList.toggle('chat-working-progress-active', isActive);
 			if (!this.progressIconElement) {
@@ -511,10 +511,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 			}
 			this.progressIconElement.classList.add('chat-progress-icon', isInsiders ? 'chat-working-progress-icon-insiders' : 'chat-working-progress-icon-stable');
 			this.progressIconElement.setAttribute('aria-hidden', 'true');
-			this.workingLogo = this._register(instantiationService.createInstance(ChatWorkingProgressLogo, isInsiders ? 'insider' : 'stable'));
-			this.workingLogo.domNode.classList.add('chat-working-logo-compact');
-			this.workingLogo.setActive(isActive);
-			this.progressIconElement.appendChild(this.workingLogo.domNode);
+			this.setWorkingSpinnerActive(isActive);
 			this.labelTransition = this._register(instantiationService.createInstance(ChatActivityLabelTransition, {
 				getElement: () => this.messageElement,
 				shouldAnimate: () => this.targetContent.value !== this.currentContent.value,
@@ -538,7 +535,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 			this.backgroundActivity.set(workingProgress.backgroundActivity, tx);
 			this.backgroundActivityLabel.set(this.workingLabel, tx);
 		});
-		if (this.workingLogo && context.backgroundActivityPillSections) {
+		if (this.persistentWorking && context.backgroundActivityPillSections) {
 			const response = context.element;
 			const backgroundShells = this._register(instantiationService.createInstance(SessionBackgroundShellsControl, constObservable({
 				backgroundShells: context.backgroundActivityPillSections.backgroundShells,
@@ -605,7 +602,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 				this.domNode.classList.toggle('chat-working-progress-has-activities', pills.isVisible.read(reader));
 			}));
 		}
-		if (this.workingLogo && isResponseVM(context.element)) {
+		if (this.persistentWorking && isResponseVM(context.element)) {
 			const response = constObservable(context.element.model);
 			// The response's stats lead the footer, where styles hide a generic phrase while they show, or end it after its label.
 			const leadingStats = this._register(instantiationService.createInstance(ChatLiveResponseStats, ChatResponseStats.Progress, response));
@@ -622,16 +619,16 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 				this.updateActiveState();
 			}));
 		}
-		this.delayedProgressMessageScheduler = this.workingLogo
+		this.delayedProgressMessageScheduler = this.persistentWorking
 			? this._register(new RunOnceScheduler(() => this.showDelayedProgress(), DELAYED_PROGRESS_MESSAGE_TIMEOUT_MS))
 			: undefined;
-		this.imageGenerationMessageScheduler = this.workingLogo
+		this.imageGenerationMessageScheduler = this.persistentWorking
 			? this._register(new RunOnceScheduler(() => this.rotateImageGenerationMessage(), imageGenerationMessageIntervalMs))
 			: undefined;
-		this.workingLabelRotationScheduler = this.workingLogo
+		this.workingLabelRotationScheduler = this.persistentWorking
 			? this._register(new RunOnceScheduler(() => this.rotateWorkingLabel(), WORKING_LABEL_ROTATION_MS))
 			: undefined;
-		if (this.workingLogo && isResponseVM(context.element)) {
+		if (this.persistentWorking && isResponseVM(context.element)) {
 			this._register(context.element.model.onDidChange(() => this.onResponseActivity()));
 		}
 		this.updateDelayedProgressMessageScheduler();
@@ -644,7 +641,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 		if (isResponseVM(response)) {
 			this._register(autorun(reader => {
 				this.responseComplete = !response.model.isIncomplete.read(reader);
-				if (this.workingLogo) {
+				if (this.persistentWorking) {
 					// Preserve the footer's footprint until the renderer swaps in the response toolbar.
 					this.domNode.style.visibility = this.responseComplete ? 'hidden' : '';
 					this.domNode.ariaHidden = this.responseComplete ? 'true' : null;
@@ -659,7 +656,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 		}
 
 		this._register(languageModelToolsService.onDidPrepareToolCallBecomeUnresponsive(e => {
-			if (!this.imageGeneration && isEqual(context.element.sessionResource, e.sessionResource) && (!this.workingLogo || !this.explicitContent || this.showingUnresponsiveToolMessage)) {
+			if (!this.imageGeneration && isEqual(context.element.sessionResource, e.sessionResource) && (!this.persistentWorking || !this.explicitContent || this.showingUnresponsiveToolMessage)) {
 				this.updateWorkingContent(new MarkdownString(localize('toolCallUnresponsive', "Waiting for tool '{0}' to respond...", e.toolData.displayName)), true, false, this.progressStep, false);
 				this.showingUnresponsiveToolMessage = true;
 			}
@@ -684,7 +681,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 			|| (!previousShowDelayedProgressMessage && showDelayedProgressMessage);
 		this.explicitContent = content;
 		this.isActive = isActive;
-		this.imageGeneration = !!this.workingLogo && imageGeneration;
+		this.imageGeneration = !!this.persistentWorking && imageGeneration;
 		if (this.imageGeneration !== previousImageGeneration) {
 			this.imageGenerationMessageIndex = 0;
 		}
@@ -697,13 +694,13 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 		this.updateImageGenerationMessageScheduler();
 		this.updateWorkingLabelRotationScheduler(previousProgressStep !== progressStep);
 		const resolvedContent = this.resolveWorkingContent();
-		if (this.workingLogo && content?.value === previousExplicitContent?.value && resolvedContent.value === this.targetContent.value && isActive === previousIsActive && !backgroundActivityChanged) {
+		if (this.persistentWorking && content?.value === previousExplicitContent?.value && resolvedContent.value === this.targetContent.value && isActive === previousIsActive && !backgroundActivityChanged) {
 			return false;
 		}
-		const shouldAnnounce = announce && !!this.workingLogo
+		const shouldAnnounce = announce && !!this.persistentWorking
 			&& ((!!content && content.value !== previousExplicitContent?.value) || (this.imageGeneration && !previousImageGeneration))
 			&& this.workingConfigurationService.getValue(AccessibilityWorkbenchSettingId.VerboseChatProgressUpdates);
-		if (this.workingLogo) {
+		if (this.persistentWorking) {
 			this.updateActiveState();
 		}
 		this.showWorkingContent(resolvedContent);
@@ -725,14 +722,27 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 	}
 
 	private updateActiveState(): void {
-		if (!this.workingLogo) {
+		if (!this.persistentWorking) {
 			return;
 		}
 		const active = this.isActive && !this.responseComplete;
 		this.domNode.classList.toggle('chat-working-progress-active', active);
-		this.workingLogo.setActive(active);
+		this.setWorkingSpinnerActive(active);
 		// Stats that count up in the footer already show that the response is working.
 		this.setShimmerActive(active && !this.showsResponseStats);
+	}
+
+	private setWorkingSpinnerActive(active: boolean): void {
+		if (!this.progressIconElement) {
+			return;
+		}
+		const icon = active ? getChatWorkingProgressIcon(undefined) : Codicon.check;
+		const qualityClass = this.progressIconElement.classList.contains('chat-working-progress-icon-insiders')
+			? 'chat-working-progress-icon-insiders'
+			: 'chat-working-progress-icon-stable';
+		this.progressIconElement.className = '';
+		this.progressIconElement.classList.add(...ThemeIcon.asClassNameArray(getCompactCodicon(icon)), 'chat-progress-icon', qualityClass);
+		this.progressIconElement.setAttribute('aria-hidden', 'true');
 	}
 
 	/** Shows a label, which the persistent footer wipes to, and restarts the phrase rotation when it is a new one. */
@@ -799,7 +809,7 @@ export class ChatWorkingProgressContentPart extends ChatProgressContentPart impl
 
 	/** Marks the persistent footer while the label it shows is a generic phrase. */
 	private updateGenericLabelState(): void {
-		if (this.workingLogo) {
+		if (this.persistentWorking) {
 			this.domNode.classList.toggle('chat-working-progress-generic-label', this.showsGenericLabel());
 		}
 	}

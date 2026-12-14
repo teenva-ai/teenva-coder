@@ -14,12 +14,12 @@ suite('ChatIcons', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('uses product branding for working progress', () => {
+	test('uses a normal spinner for working progress', () => {
 		assert.deepStrictEqual([
 			getChatWorkingProgressIcon('stable').id,
 			getChatWorkingProgressIcon('insider').id,
 			getChatWorkingProgressIcon(undefined).id,
-		], [Codicon.vscode.id, Codicon.vscode.id, Codicon.vscode.id]);
+		], [Codicon.loading.id, Codicon.loading.id, Codicon.loading.id]);
 	});
 
 	test('uses compact variants when registered', () => {
