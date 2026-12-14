@@ -20,7 +20,7 @@ import { ViewPaneContainer, ViewsSubMenu } from './parts/views/viewPaneContainer
 import { IPaneComposite } from '../common/panecomposite.js';
 import { IView } from '../common/views.js';
 import { IExtensionService } from '../services/extensions/common/extensions.js';
-import { VIEWPANE_FILTER_ACTION } from './parts/views/viewPane.js';
+import { VIEWPANE_CHAT_TABS_ACTION, VIEWPANE_FILTER_ACTION } from './parts/views/viewPane.js';
 import { IBoundarySashes } from '../../base/browser/ui/sash/sash.js';
 import { IBaseActionViewItemOptions } from '../../base/browser/ui/actionbar/actionViewItems.js';
 
@@ -98,6 +98,9 @@ export abstract class PaneComposite<MementoType extends object = object> extends
 			result.push(...this.viewPaneContainer.menuActions.getPrimaryActions());
 			if (this.viewPaneContainer.isViewMergedWithContainer()) {
 				const viewPane = this.viewPaneContainer.panes[0];
+				if (viewPane.shouldShowChatTabsInHeader()) {
+					result.push(VIEWPANE_CHAT_TABS_ACTION);
+				}
 				if (viewPane.shouldShowFilterInHeader()) {
 					result.push(VIEWPANE_FILTER_ACTION);
 				}

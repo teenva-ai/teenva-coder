@@ -14,6 +14,7 @@ import { Codicon } from '../../../../../../base/common/codicons.js';
 import { CancellationError, isCancellationError, onUnexpectedError } from '../../../../../../base/common/errors.js';
 import { Event } from '../../../../../../base/common/event.js';
 import { IMarkdownString } from '../../../../../../base/common/htmlContent.js';
+import { AnchorPosition } from '../../../../../../base/common/layout.js';
 import { Disposable, DisposableStore, IDisposable, MutableDisposable, toDisposable } from '../../../../../../base/common/lifecycle.js';
 import { autorun, derived, observableSignal } from '../../../../../../base/common/observable.js';
 import { isWeb } from '../../../../../../base/common/platform.js';
@@ -310,7 +311,8 @@ export function getConfigPickerListOptions(property: string): IActionListOptions
 		case SessionConfigKey.Mode:
 			return { minWidth: 260 };
 		case SessionConfigKey.AutoApprove:
-			return { minWidth: 300 };
+			// Teenva: permissions open from the messages top-right control.
+			return { minWidth: 300, anchorPosition: AnchorPosition.BELOW };
 		case SessionConfigKey.Branch:
 			return { maxVisibleItems: BRANCH_PICKER_MAX_VISIBLE_ITEMS };
 		case CodexSessionConfigKey.PermissionsPreset:
@@ -532,6 +534,21 @@ export class AgentHostChatInputPicker extends Disposable {
 
 	show(anchor: HTMLElement): void {
 		void this._showPicker(anchor).catch(onUnexpectedError);
+	}
+
+	/** Current configured value for this picker's property, if known. */
+	getCurrentValue(): string | undefined {
+		const value = this._readContext()?.value;
+		return typeof value === 'string' ? value : undefined;
+	}
+
+	/** Selects a configured value without opening the picker UI. */
+	async selectValue(value: string): Promise<void> {
+		const ctx = this._readContext();
+		if (!ctx || !this._canEdit(ctx)) {
+			return;
+		}
+		await this._setValue(ctx, value);
 	}
 
 	/** The rendered control that opens this picker, if it is currently shown. */

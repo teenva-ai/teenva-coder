@@ -361,7 +361,8 @@ configurationRegistry.registerConfiguration({
 		[ChatConfiguration.ExperimentalModePermissionsPicker]: {
 			type: 'boolean',
 			description: nls.localize('chat.experimentalModePermissionsPicker', "Shows mode and permissions in a combined picker with expandable permission choices for Teenva AI Agent Host sessions."),
-			default: true,
+			// Teenva: Mode stays in the input; permissions use the title settings gear.
+			default: false,
 			tags: ['experimental'],
 		},
 		'chat.fontSize': {
@@ -574,7 +575,7 @@ configurationRegistry.registerConfiguration({
 		'chat.implicitContext.includeActiveEditor': {
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.implicitContext.includeActiveEditor', "When enabled, the active editor is automatically forwarded as context, even when it would otherwise only be suggested. Selections and explicitly attached files are always included regardless of this setting.\n\nNote: this setting currently only applies to Agent Host sessions (such as Teenva AI)."),
-			default: true,
+			default: false,
 			tags: ['experimental'],
 			agentsWindow: { default: false },
 		},
@@ -1060,8 +1061,8 @@ configurationRegistry.registerConfiguration({
 		},
 		[ChatConfiguration.ChatViewSessionsEnabled]: {
 			type: 'boolean',
-			default: true,
-			description: nls.localize('chat.viewSessions.enabled', "Show chat agent sessions when chat is empty or to the side when chat view is wide enough."),
+			default: false,
+			description: nls.localize('chat.viewSessions.enabled', "Show chat agent sessions when chat is empty or to the side when chat view is wide enough. When disabled (default), open chats use title-bar tabs and History instead."),
 			agentsWindow: { default: false },
 		},
 		[ChatConfiguration.ChatViewSessionsOrientation]: {

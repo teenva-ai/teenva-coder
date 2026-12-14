@@ -83,6 +83,9 @@ export interface IFilterViewPaneOptions extends IViewPaneOptions {
 
 export const VIEWPANE_FILTER_ACTION = new Action('viewpane.action.filter');
 
+/** Leading title-bar host for Chat open-tabs (rendered by ChatViewPane.createActionViewItem). */
+export const VIEWPANE_CHAT_TABS_ACTION = new Action('viewpane.action.chatOpenTabs');
+
 const viewPaneContainerExpandedIcon = registerIcon('view-pane-container-expanded', Codicon.chevronDown, nls.localize('viewPaneContainerExpandedIcon', 'Icon for an expanded view pane container.'));
 const viewPaneContainerCollapsedIcon = registerIcon('view-pane-container-collapsed', Codicon.chevronRight, nls.localize('viewPaneContainerCollapsedIcon', 'Icon for a collapsed view pane container.'));
 
@@ -745,6 +748,9 @@ export abstract class ViewPane extends Pane implements IView {
 			if (this.shouldShowFilterInHeader()) {
 				primaryActions.unshift(VIEWPANE_FILTER_ACTION);
 			}
+			if (this.shouldShowChatTabsInHeader()) {
+				primaryActions.unshift(VIEWPANE_CHAT_TABS_ACTION);
+			}
 			this.toolbar.setActions(prepareActions(primaryActions), prepareActions(this.menuActions.getSecondaryActions()));
 			this.toolbar.context = this.getActionsContext();
 		}
@@ -778,7 +784,15 @@ export abstract class ViewPane extends Pane implements IView {
 				}
 			};
 		}
+		if (action.id === VIEWPANE_CHAT_TABS_ACTION.id) {
+			return this.createChatTabsActionViewItem(action);
+		}
 		return createActionViewItem(this.instantiationService, action, { ...options, ...{ menuAsChild: action instanceof SubmenuItemAction } });
+	}
+
+	/** Chat view overrides to render open-chat tabs in the title bar. */
+	protected createChatTabsActionViewItem(_action: IAction): IActionViewItem | undefined {
+		return undefined;
 	}
 
 	getActionsContext(): unknown {
@@ -818,6 +832,11 @@ export abstract class ViewPane extends Pane implements IView {
 	}
 
 	shouldShowFilterInHeader(): boolean {
+		return false;
+	}
+
+	/** When true, open-chat tabs are forced into the view / composite title bar. */
+	shouldShowChatTabsInHeader(): boolean {
 		return false;
 	}
 }

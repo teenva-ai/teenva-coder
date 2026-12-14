@@ -485,7 +485,7 @@ export class AttachContextAction extends Action2 {
 			id: CHAT_ATTACH_CONTEXT_ACTION_ID,
 			title: localize2('workbench.action.chat.attachContext.label.2', "Add Context..."),
 			precondition: ChatContextKeys.transcriptProgressActive.negate(),
-			icon: Codicon.addCompact,
+			icon: Codicon.attachCompact,
 			category: CHAT_CATEGORY,
 			keybinding: {
 				when: ContextKeyExpr.and(ChatContextKeys.inChatInput, ChatContextKeys.location.isEqualTo(ChatAgentLocation.Chat)),

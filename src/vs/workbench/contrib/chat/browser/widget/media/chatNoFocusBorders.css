@@ -1,0 +1,49 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Teenva: suppress focus borders/outlines on chat surfaces. */
+
+.monaco-workbench .interactive-session .chat-input-container.focused,
+.monaco-workbench .interactive-session .chat-input-container.working.focused {
+	border-color: var(--vscode-input-border, transparent) !important;
+	outline: none !important;
+	box-shadow: none !important;
+}
+
+.monaco-workbench .interactive-session .monaco-list:focus > .monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.focused,
+.monaco-workbench .interactive-session .monaco-list:focus > .monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.focused.request,
+.monaco-workbench .interactive-session .monaco-list:focus > .monaco-scrollable-element > .monaco-list-rows > .monaco-list-row.focused .interactive-item-container .value .rendered-markdown {
+	outline: none !important;
+	box-shadow: none !important;
+}
+
+.monaco-workbench .interactive-session :is(a, button, input, textarea, select, summary, [tabindex]):focus,
+.monaco-workbench .interactive-session :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible,
+.monaco-workbench .interactive-session .monaco-button:focus,
+.monaco-workbench .interactive-session .monaco-button:focus-visible,
+.monaco-workbench .interactive-session .action-label:focus,
+.monaco-workbench .interactive-session .action-label:focus-visible {
+	outline: none !important;
+	box-shadow: none !important;
+}
+
+.monaco-workbench .chat-history-dropdown :is(button, input):focus,
+.monaco-workbench .chat-history-dropdown :is(button, input):focus-visible,
+.monaco-workbench .chat-history-dropdown-search:focus-within {
+	outline: none !important;
+	box-shadow: none !important;
+	border-color: var(--vscode-input-border, transparent);
+}
+
+.monaco-workbench .chat-open-tabs .chat-open-tab:focus,
+.monaco-workbench .chat-open-tabs .chat-open-tab:focus-visible {
+	outline: none !important;
+	box-shadow: none !important;
+}
+
+.monaco-workbench .chat-viewpane-container :is(a, button, input, textarea, select, [tabindex]):focus,
+.monaco-workbench .chat-viewpane-container :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+	outline: none !important;
+}

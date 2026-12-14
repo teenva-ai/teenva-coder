@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import './media/chat.css';
+import './media/chatNoFocusBorders.css';
 import './media/chatAgentHover.css';
 import './media/chatViewWelcome.css';
 import * as dom from '../../../../../base/browser/dom.js';
@@ -432,6 +433,8 @@ export class ChatWidget extends Disposable implements IChatWidget {
 
 	private listContainer!: HTMLElement;
 	private container!: HTMLElement;
+	private messagesPermissionsBar!: HTMLElement;
+	private readonly messagesPermissionsBarDisposable = this._register(new MutableDisposable<IDisposable>());
 	private _persistentContentHeight: number;
 	private _chatPetListPadding = 0;
 	private transcriptProgress: {
@@ -1336,6 +1339,9 @@ export class ChatWidget extends Disposable implements IChatWidget {
 		}));
 		this.renderWelcomeContent();
 
+		// Teenva: Permissions control at the top-right of the messages panel (outside the input).
+		this.messagesPermissionsBar = dom.append(this.container, $('.chat-messages-permissions-bar'));
+
 		this._register(this.chatSuggestNextWidget.onDidChangeHeight(() => {
 			if (this.bodyDimension) {
 				this.layout(this.bodyDimension.height, this.bodyDimension.width);
@@ -1364,6 +1370,12 @@ export class ChatWidget extends Disposable implements IChatWidget {
 				this.container.appendChild(this.readOnlyBanner.domNode);
 			}
 			this.createInput(this.container, { renderFollowups, renderStyle, renderInputToolbarBelowInput });
+		}
+
+		if (this.location === ChatAgentLocation.Chat && !isInlineChat(this) && !isQuickChat(this)) {
+			this.messagesPermissionsBarDisposable.value = this.inputPart.renderMessagesPermissionsBar(this.messagesPermissionsBar);
+		} else {
+			this.messagesPermissionsBar.style.display = 'none';
 		}
 
 		if (this.viewOptions.renderChatPet !== false && this.location === ChatAgentLocation.Chat && !isInlineChat(this)) {

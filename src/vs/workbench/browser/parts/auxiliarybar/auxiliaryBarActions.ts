@@ -82,7 +82,11 @@ MenuRegistry.appendMenuItem(MenuId.AuxiliaryBarTitle, {
 	},
 	group: 'navigation',
 	order: 2,
-	when: ContextKeyExpr.equals(`config.${LayoutSettings.ACTIVITY_BAR_LOCATION}`, ActivityBarPosition.DEFAULT)
+	// Hidden while Chat owns the secondary side bar title (open tabs + History/New Chat).
+	when: ContextKeyExpr.and(
+		ContextKeyExpr.equals(`config.${LayoutSettings.ACTIVITY_BAR_LOCATION}`, ActivityBarPosition.DEFAULT),
+		ContextKeyExpr.notEquals('activeAuxiliary', 'workbench.panel.chat'),
+	)
 });
 
 registerAction2(class extends Action2 {

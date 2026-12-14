@@ -16,6 +16,41 @@
 	position: relative;
 	/* Enable absolute positioning for child elements */
 
+	> .chat-messages-permissions-bar {
+		position: absolute;
+		top: 8px;
+		right: 12px;
+		z-index: 20;
+		display: flex;
+		justify-content: flex-end;
+		pointer-events: none;
+	}
+
+	> .chat-messages-permissions-bar .chat-messages-permissions-button {
+		pointer-events: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 24px;
+		padding: 0 8px;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--vscode-descriptionForeground);
+		cursor: pointer;
+		font-size: 12px;
+		line-height: 24px;
+	}
+
+	> .chat-messages-permissions-bar .chat-messages-permissions-button:hover {
+		color: var(--vscode-foreground);
+		background: var(--vscode-toolbar-hoverBackground);
+	}
+
+	> .chat-messages-permissions-bar .chat-messages-permissions-label {
+		font-weight: 400;
+	}
+
 	/* 11px when base font is 13px */
 	--vscode-chat-font-size-body-xs: 0.846em;
 	/* 12px when base font is 13px */
@@ -1459,7 +1494,7 @@ have to be updated for changes to the rules above, or to support more deeply nes
 }
 
 .monaco-workbench .interactive-session .chat-input-container.working.focused {
-	border-color: color-mix(in srgb, var(--vscode-focusBorder) 40%, transparent);
+	border-color: var(--vscode-input-border, transparent);
 }
 
 .monaco-workbench .interactive-session .chat-input-container.working .interactive-input-editor .monaco-editor,
@@ -1671,11 +1706,11 @@ have to be updated for changes to the rules above, or to support more deeply nes
 }
 
 .monaco-workbench .interactive-session .chat-input-stack-input-focused > .chat-editing-session.chat-input-stack-continues > .chat-session-working-set {
-	border-inline-color: var(--vscode-focusBorder);
+	border-inline-color: var(--vscode-input-border, transparent);
 }
 
 .monaco-workbench .interactive-session .chat-input-stack-input-focused.chat-input-stack-input-working > .chat-editing-session.chat-input-stack-continues > .chat-session-working-set {
-	border-inline-color: color-mix(in srgb, var(--vscode-focusBorder) 40%, transparent);
+	border-inline-color: var(--vscode-input-border, transparent);
 }
 
 .interactive-session .chat-editing-session .monaco-list-row .chat-collapsible-list-action-bar {
@@ -2007,7 +2042,9 @@ have to be updated for changes to the rules above, or to support more deeply nes
 }
 
 .interactive-session .chat-input-container.focused {
-	border-color: var(--vscode-focusBorder);
+	border-color: var(--vscode-input-border, transparent);
+	outline: none;
+	box-shadow: none;
 }
 
 .chat-editor-container {
@@ -5310,7 +5347,7 @@ have to be updated for changes to the rules above, or to support more deeply nes
 		outline: none !important;
 
 		.interactive-item-container .value .rendered-markdown {
-			outline: var(--vscode-strokeThickness) solid var(--vscode-focusBorder);
+			outline: none;
 		}
 	}
 

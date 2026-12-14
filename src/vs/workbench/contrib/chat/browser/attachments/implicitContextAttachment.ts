@@ -114,6 +114,10 @@ export class ImplicitContextAttachmentWidget extends Disposable {
 		this.renderedCount = 0;
 
 		for (const context of this.attachment.values) {
+			// Current open file is not shown as a pill/tab; selections stay visible.
+			if (!context.isSelection) {
+				continue;
+			}
 			const targetUri: URI | undefined = context.uri;
 			const targetRange = isLocation(context.value) ? context.value.range : undefined;
 			const targetHandle = isStringImplicitContextValue(context.value) ? context.value.handle : undefined;

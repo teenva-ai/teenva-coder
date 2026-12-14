@@ -20,9 +20,8 @@ import { ILogService } from '../../../../platform/log/common/log.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { INACTIVE_TUNNEL_MODE, IRemoteTunnelService, TunnelMode, TunnelStatus } from '../../../../platform/remoteTunnel/common/remoteTunnel.js';
-import { IsSessionsWindowContext, RemoteNameContext } from '../../../common/contextkeys.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
-import { ChatContextKeyExprs, ChatContextKeys } from '../common/actions/chatContextKeys.js';
+import { ChatContextKeys } from '../common/actions/chatContextKeys.js';
 import { IRemoteTunnelStartOptions, RemoteTunnelCommandIds, RemoteTunnelStartResult } from '../../remoteTunnel/electron-browser/remoteTunnel.contribution.js';
 import { RemoteConnectionsActionViewItem } from './toggleRemoteConnectionsActionViewItem.js';
 import { GitHubEnvironmentDevTunnelContribution } from './gitHubEnvironmentDevTunnel.js';
@@ -255,17 +254,8 @@ registerAction2(class ToggleRemoteConnectionsAction extends Action2 {
 			icon: Codicon.radioTower,
 			precondition: ChatContextKeys.enabled,
 			toggled: ContextKeyExpr.equals(TUNNEL_HOST_SHARING_KEY, true),
-			menu: {
-				id: MenuId.ChatInputSecondary,
-				order: 10,
-				group: 'navigation',
-				when: ContextKeyExpr.and(
-					ChatContextKeys.enabled,
-					IsSessionsWindowContext.toNegated(),
-					RemoteNameContext.isEqualTo(''),
-					ChatContextKeyExprs.isAgentHostSession,
-				)
-			}
+			// Teenva: remote connections control removed from chat input chrome.
+			menu: []
 		});
 	}
 

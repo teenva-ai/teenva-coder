@@ -471,7 +471,7 @@
 
 .agent-sessions-workbench .interactive-session .chat-input-container.focused,
 .sessions-chat .interactive-session .chat-input-container.focused {
-	border-color: var(--vscode-agentsChatInput-focusBorder, var(--vscode-focusBorder)) !important;
+	border-color: var(--vscode-agentsChatInput-border) !important;
 }
 
 .agent-sessions-workbench .interactive-session .chat-input-container.working:not(.focused),
@@ -481,7 +481,7 @@
 
 .agent-sessions-workbench .interactive-session .chat-input-container.working.focused,
 .sessions-chat .interactive-session .chat-input-container.working.focused {
-	border-color: color-mix(in srgb, var(--vscode-agentsChatInput-focusBorder, var(--vscode-focusBorder)) 40%, transparent) !important;
+	border-color: var(--vscode-agentsChatInput-border) !important;
 }
 
 .agent-sessions-workbench .interactive-session .interactive-input-part .chat-editor-container .interactive-input-editor .monaco-editor,

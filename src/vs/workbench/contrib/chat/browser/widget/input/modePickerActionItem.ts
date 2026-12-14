@@ -39,6 +39,9 @@ import { ChatInputPickerActionViewItem, IChatInputPickerOptions } from './chatIn
 import { IOpenerService } from '../../../../../../platform/opener/common/opener.js';
 import { IWorkbenchAssignmentService } from '../../../../../services/assignment/common/assignmentService.js';
 
+/** Agent Host execution mode (Cursor-style Plan / Autopilot), orthogonal to Ask vs Agent. */
+export type AgentHostExecutionMode = 'interactive' | 'plan' | 'autopilot';
+
 export interface IModePickerDelegate {
 	readonly currentMode: IObservable<IChatMode>;
 	readonly currentChatModes: IObservable<IChatModes>;
@@ -51,6 +54,13 @@ export interface IModePickerDelegate {
 	 * Custom agents without a target are always shown in all session types. If no agents match the target, shows a default "Agent" option.
 	 */
 	readonly customAgentTarget?: () => Target;
+	/**
+	 * When true, Agent / Ask / Plan / Autopilot are offered in one dropdown (Cursor-style).
+	 * Plan and Autopilot map to Agent Host execution mode.
+	 */
+	readonly supportsUnifiedAgentHostModes?: IObservable<boolean>;
+	readonly agentHostExecutionMode?: IObservable<AgentHostExecutionMode | undefined>;
+	readonly setAgentHostExecutionMode?: (mode: AgentHostExecutionMode) => void | Promise<void>;
 }
 
 // TODO: there should be an icon contributed for built-in modes
@@ -223,11 +233,58 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 			];
 		};
 
+		const makeAgentHostExecutionAction = (id: AgentHostExecutionMode, label: string, description: string, icon: ThemeIcon): IActionWidgetDropdownAction => {
+			const executionMode = delegate.agentHostExecutionMode?.get() ?? 'interactive';
+			const currentMode = delegate.currentMode.get();
+			const checked = id === 'interactive'
+				? currentMode.id === ChatMode.Agent.id && (executionMode === 'interactive' || executionMode === undefined)
+				: executionMode === id;
+			return {
+				id: `chat.agentHost.mode.${id}`,
+				enabled: true,
+				checked,
+				class: undefined,
+				tooltip: description,
+				label,
+				description,
+				icon,
+				category: builtInCategory,
+				run: async () => {
+					if (id === 'interactive') {
+						if (currentMode.id !== ChatMode.Agent.id) {
+							if (delegate.setMode && !delegate.sessionResource()) {
+								delegate.setMode(ChatMode.Agent);
+							} else {
+								await commandService.executeCommand(
+									ToggleAgentModeActionId,
+									{ modeId: ChatMode.Agent.id, sessionResource: delegate.sessionResource() } satisfies IToggleChatModeArgs
+								);
+							}
+						}
+					} else if (currentMode.kind !== ChatModeKind.Agent) {
+						if (delegate.setMode && !delegate.sessionResource()) {
+							delegate.setMode(ChatMode.Agent);
+						} else {
+							await commandService.executeCommand(
+								ToggleAgentModeActionId,
+								{ modeId: ChatMode.Agent.id, sessionResource: delegate.sessionResource() } satisfies IToggleChatModeArgs
+							);
+						}
+					}
+					await delegate.setAgentHostExecutionMode?.(id);
+					if (this.element) {
+						this.renderLabel(this.element);
+					}
+				},
+			};
+		};
+
 		const actionProvider: IActionWidgetDropdownActionProvider = {
 			getActions: () => {
 				const modes = delegate.currentChatModes.get();
 				const currentMode = delegate.currentMode.get();
 				const agentMode = modes.builtin.find(mode => mode.id === ChatMode.Agent.id);
+				const unified = delegate.supportsUnifiedAgentHostModes?.get() === true;
 
 				const otherBuiltinModes = modes.builtin.filter(mode => {
 					if (mode.id === ChatMode.Ask.id && modes.custom.some(mode => mode.kind === ChatModeKind.Ask)) {
@@ -256,6 +313,35 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 
 				const customModeActions = customModes.custom?.map(mode => makeActionFromCustomMode(mode, currentMode, offeredModes)) ?? [];
 				customModeActions.sort((a, b) => a.label.localeCompare(b.label));
+
+				if (unified) {
+					// Cursor-style single dropdown: Agent, Ask, Plan, Autopilot (+ custom agents).
+					const askBuiltin = otherBuiltinModes.find(mode => mode.id === ChatMode.Ask.id || mode.name.get().toLowerCase() === 'ask');
+					const askAction = askBuiltin ? makeAction(askBuiltin, currentMode) : undefined;
+					if (askAction) {
+						const executionMode = delegate.agentHostExecutionMode?.get() ?? 'interactive';
+						askAction.checked = currentMode.kind === ChatModeKind.Ask && executionMode === 'interactive';
+						const selectAsk = askAction.run;
+						askAction.run = async () => {
+							await selectAsk();
+							await delegate.setAgentHostExecutionMode?.('interactive');
+							if (this.element) {
+								this.renderLabel(this.element);
+							}
+						};
+					}
+					const agentAction = agentMode && (configurationService.getValue<boolean>(ChatConfiguration.AgentEnabled) !== false || agentModeDisabledViaPolicy)
+						? makeAgentHostExecutionAction('interactive', localize('chat.unifiedMode.agent', "Agent"), localize('agentDescription', "Describe what to build"), Codicon.agent)
+						: undefined;
+					return coalesce([
+						agentAction,
+						askAction,
+						makeAgentHostExecutionAction('plan', localize('chat.unifiedMode.plan', "Plan"), localize('chat.unifiedMode.plan.description', "Create a plan before making changes"), Codicon.checklist),
+						makeAgentHostExecutionAction('autopilot', localize('chat.unifiedMode.autopilot', "Autopilot"), localize('chat.unifiedMode.autopilot.description', "Work autonomously until the task is done"), Codicon.rocket),
+						...customBuiltinModeActions,
+						...customModeActions,
+					]);
+				}
 
 				const orderedModes = coalesce([
 					agentMode && makeAction(agentMode, currentMode),
@@ -291,6 +377,8 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 		// Listen to changes in the current mode and its properties
 		this._register(autorun(reader => {
 			this.delegate.currentMode.read(reader).label.read(reader); // use the reader so autorun tracks it
+			this.delegate.supportsUnifiedAgentHostModes?.read(reader);
+			this.delegate.agentHostExecutionMode?.read(reader);
 			if (this.element) {
 				this.renderLabel(this.element);
 			}
@@ -327,11 +415,19 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 
 	protected override renderLabel(element: HTMLElement): IDisposable | null {
 		const currentMode = this.delegate.currentMode.get();
-		const state = currentMode.label.get();
+		const executionMode = this.delegate.supportsUnifiedAgentHostModes?.get()
+			? (this.delegate.agentHostExecutionMode?.get() ?? 'interactive')
+			: undefined;
+		let state = currentMode.label.get();
 		let icon = currentMode.icon.get();
-
-		// Every built-in mode should have an icon. // TODO: this should be provided by the mode itself
-		if (!icon && isModeConsideredBuiltIn(currentMode, this._productService)) {
+		if (executionMode === 'plan' && currentMode.kind === ChatModeKind.Agent) {
+			state = localize('chat.unifiedMode.plan', "Plan");
+			icon = Codicon.checklist;
+		} else if (executionMode === 'autopilot' && currentMode.kind === ChatModeKind.Agent) {
+			state = localize('chat.unifiedMode.autopilot', "Autopilot");
+			icon = Codicon.rocket;
+		} else if (!icon && isModeConsideredBuiltIn(currentMode, this._productService)) {
+			// Every built-in mode should have an icon. // TODO: this should be provided by the mode itself
 			icon = builtinDefaultIcon(currentMode);
 		}
 

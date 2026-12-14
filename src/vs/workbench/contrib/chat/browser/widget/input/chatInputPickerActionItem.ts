@@ -37,12 +37,16 @@ export interface IChatInputPickerOptions {
 
 	/** Context view layer used when the picker is hosted inside another context view. */
 	readonly contextViewLayer?: number;
+
+	/** When true, the permission picker renders as a settings gear (title chrome). */
+	readonly settingsIcon?: boolean;
 }
 
 export function withChatInputPickerMotion(listOptions: IActionListOptions | undefined): IActionListOptions {
 	return {
 		...withActionWidgetDropdownMotion(listOptions),
-		anchorPosition: AnchorPosition.ABOVE,
+		// Prefer an explicit anchor from the caller (e.g. permissions at messages top → BELOW).
+		anchorPosition: listOptions?.anchorPosition ?? AnchorPosition.ABOVE,
 	};
 }
 

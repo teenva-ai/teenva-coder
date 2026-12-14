@@ -28,6 +28,7 @@ import { onUnexpectedError } from '../../../../../../base/common/errors.js';
 import { Iterable } from '../../../../../../base/common/iterator.js';
 import { KeyCode } from '../../../../../../base/common/keyCodes.js';
 import { Lazy } from '../../../../../../base/common/lazy.js';
+import { AnchorPosition } from '../../../../../../base/common/layout.js';
 import { combinedDisposable, Disposable, DisposableMap, DisposableStore, IDisposable, MutableDisposable, toDisposable } from '../../../../../../base/common/lifecycle.js';
 import { ResourceSet } from '../../../../../../base/common/map.js';
 import { MarshalledId } from '../../../../../../base/common/marshallingIds.js';
@@ -59,7 +60,8 @@ import { ContentHoverController } from '../../../../../../editor/contrib/hover/b
 import { GlyphHoverController } from '../../../../../../editor/contrib/hover/browser/glyphHoverController.js';
 import { LinkDetector } from '../../../../../../editor/contrib/links/browser/links.js';
 import { SuggestController } from '../../../../../../editor/contrib/suggest/browser/suggestController.js';
-import { localize } from '../../../../../../nls.js';
+import { localize, localize2 } from '../../../../../../nls.js';
+import { renderLabelWithIcons } from '../../../../../../base/browser/ui/iconLabel/iconLabels.js';
 import { IAccessibilityService } from '../../../../../../platform/accessibility/common/accessibility.js';
 import { MenuWorkbenchButtonBar } from '../../../../../../platform/actions/browser/buttonbar.js';
 import { IActionViewItemService, type IActionViewItemFactory } from '../../../../../../platform/actions/browser/actionViewItemService.js';
@@ -194,7 +196,7 @@ import { ModelPickerActionItem, IModelPickerDelegate, IModelPickerPresentationOp
 import { withoutFusionEffortLevel } from './modelPicker/modelPickerModelConfig.js';
 import { getChatSessionTelemetryContext, getChatSessionTelemetryIds } from '../../../common/chatService/chatServiceTelemetry.js';
 import { IAgentHostConnectionsService } from '../../../../../../platform/agentHost/common/agentHostConnectionsService.js';
-import { createAgentPickerInAttachContext, IModePickerDelegate, ModePickerActionItem } from './modePickerActionItem.js';
+import { AgentHostExecutionMode, createAgentPickerInAttachContext, IModePickerDelegate, ModePickerActionItem } from './modePickerActionItem.js';
 import { IPermissionPickerDelegate, PermissionPickerActionItem } from './permissionPickerActionItem.js';
 import { SessionTypePickerActionItem } from './sessionTargetPickerActionItem.js';
 import { ChatContextUsageWidget } from '../../widgetHosts/viewPane/chatContextUsageWidget.js';
@@ -959,6 +961,10 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	private modePickerMenu: IMenu | undefined;
 	private attachContextActionViewItem: MenuEntryActionViewItem | undefined;
 	private permissionWidget: PermissionPickerActionItem | undefined;
+	private _messagesPermissionsButton: HTMLElement | undefined;
+	private _permissionPickerHost: HTMLElement | undefined;
+	private readonly _agentHostExecutionMode = observableValue<AgentHostExecutionMode | undefined>(this, undefined);
+	private readonly _supportsUnifiedAgentHostModes = observableValue(this, false);
 	private readonly sandboxToggleSource = observableValue<IObservable<boolean> | undefined>(this, undefined);
 	readonly sandboxToggleChecked = derived(this, reader => (this.options.sandboxToggleChecked ?? this.sandboxToggleSource.read(reader))?.read(reader) ?? false);
 
@@ -1854,15 +1860,9 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 			showManageModelsAction: useRichPicker,
 			showUnavailableFeatured: useRichPicker && !this.getAgentModelPreferences()?.required,
 			showAutoModel: this._showAutoModel(),
-			showModelIcon: this.options.isSessionsWindow || !this._usesHarnessProviderIcon(),
+			// Teenva: model name only — no leading provider/status icon.
+			showModelIcon: false,
 		};
-	}
-
-	private _usesHarnessProviderIcon(): boolean {
-		const sessionType = this.getCurrentSessionType();
-		return sessionType === SessionType.Codex
-			|| sessionType === SessionType.AgentHostClaude
-			|| sessionType === SessionType.AgentHostCodex;
 	}
 
 	/**
@@ -1910,11 +1910,203 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 				const sessionResource = this._widget?.viewModel?.model.sessionResource;
 				return (sessionResource && this.chatSessionsService.getCustomAgentTargetForSessionType(getChatSessionType(sessionResource))) ?? Target.Undefined;
 			},
+			supportsUnifiedAgentHostModes: this._supportsUnifiedAgentHostModes,
+			agentHostExecutionMode: this._agentHostExecutionMode,
+			setAgentHostExecutionMode: async (mode: AgentHostExecutionMode) => {
+				await this._setAgentHostExecutionMode(mode);
+			},
 		};
 	}
 
-	public openPermissionPicker(): void {
-		this.permissionWidget?.show();
+	private _syncUnifiedAgentHostModeState(): void {
+		const unified = this._isAgentHostPermissionsSession();
+		this._supportsUnifiedAgentHostModes.set(unified, undefined);
+		if (!unified) {
+			this._agentHostExecutionMode.set(undefined, undefined);
+			return;
+		}
+		const widget = this._widget;
+		if (!widget) {
+			return;
+		}
+		const value = this._getOrCreateAgentHostModePicker(widget).getCurrentValue();
+		if (value === 'interactive' || value === 'plan' || value === 'autopilot') {
+			this._agentHostExecutionMode.set(value, undefined);
+		} else if (this._agentHostExecutionMode.get() === undefined) {
+			this._agentHostExecutionMode.set('interactive', undefined);
+		}
+	}
+
+	private async _setAgentHostExecutionMode(mode: AgentHostExecutionMode): Promise<void> {
+		const widget = this._widget;
+		if (!widget || !this._isAgentHostPermissionsSession()) {
+			return;
+		}
+		this._agentHostExecutionMode.set(mode, undefined);
+		await this._getOrCreateAgentHostModePicker(widget).selectValue(mode);
+	}
+
+	private _getOrCreateAgentHostModePicker(widget: IChatWidget): AgentHostChatInputPicker {
+		const existing = this.agentHostPickers.get(SessionConfigKey.Mode);
+		if (existing) {
+			return existing;
+		}
+		const picker = this.instantiationService.createInstance(AgentHostChatInputPicker, widget, SessionConfigKey.Mode);
+		this.agentHostPickers.set(SessionConfigKey.Mode, picker);
+		return picker;
+	}
+
+	public openPermissionPicker(anchor?: HTMLElement): void {
+		const widget = this._widget;
+		const target = anchor ?? this._messagesPermissionsButton;
+		if (widget && this._isAgentHostPermissionsSession()) {
+			if (target) {
+				this._getOrCreateAgentHostPermissionsPicker(widget).show(target);
+			}
+			return;
+		}
+		if (target) {
+			this._ensureLocalPermissionPicker()?.show(target);
+		}
+	}
+
+	/**
+	 * Renders the Permissions control at the top-right of the messages panel
+	 * (outside the input). Returns a disposable that clears the host.
+	 */
+	public renderMessagesPermissionsBar(container: HTMLElement): IDisposable {
+		const store = new DisposableStore();
+		dom.clearNode(container);
+		container.classList.add('chat-messages-permissions-bar');
+
+		const button = dom.append(container, dom.$('button.chat-messages-permissions-button', {
+			type: 'button',
+			title: localize('setPermissionLevel', "Set Permissions"),
+			'aria-label': localize('setPermissionLevel', "Set Permissions"),
+		}));
+		this._messagesPermissionsButton = button;
+		dom.reset(button,
+			...renderLabelWithIcons(`$(${Codicon.settingsGear.id})`),
+			dom.$('span.chat-messages-permissions-label', undefined, localize('chat.messagesPermissions.label', "Permissions")),
+		);
+
+		store.add(dom.addDisposableListener(button, dom.EventType.CLICK, e => {
+			dom.EventHelper.stop(e, true);
+			this.openPermissionPicker(button);
+		}));
+
+		const updateVisibility = () => {
+			container.style.display = this._shouldShowMessagesPermissionsBar() ? '' : 'none';
+		};
+		updateVisibility();
+		store.add(this.onDidChangeCurrentChatMode(() => updateVisibility()));
+		if (this._widget) {
+			store.add(this._widget.onDidChangeViewModel(() => updateVisibility()));
+		}
+		store.add(toDisposable(() => {
+			if (this._messagesPermissionsButton === button) {
+				this._messagesPermissionsButton = undefined;
+			}
+			dom.clearNode(container);
+		}));
+		return store;
+	}
+
+	private _shouldShowMessagesPermissionsBar(): boolean {
+		return this.currentModeKind !== ChatModeKind.Ask;
+	}
+
+	private _isAgentHostPermissionsSession(): boolean {
+		const sessionType = this.getCurrentSessionType();
+		return !!sessionType && (isAgentHostTarget(sessionType) || sessionType === SessionType.CloudSandbox);
+	}
+
+	private _ensureLocalPermissionPicker(): PermissionPickerActionItem | undefined {
+		if (this.permissionWidget) {
+			return this.permissionWidget;
+		}
+		const action = this.instantiationService.createInstance(
+			MenuItemAction,
+			{ id: OpenPermissionPickerAction.ID, title: localize2('interactive.openPermissionPicker.label', "Open Permission Picker"), tooltip: localize('setPermissionLevel', "Set Permissions"), icon: Codicon.settingsGear },
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+		);
+		const host = this._permissionPickerHost ??= dom.$('.chat-messages-permissions-picker-host');
+		host.style.display = 'none';
+		this.container.appendChild(host);
+		const picker = this._createPermissionPickerActionViewItem(action, {
+			compact: constObservable(true),
+			settingsIcon: true,
+			actionContext: this._widget ? { widget: this._widget } : undefined,
+			getOverflowAnchor: () => this._messagesPermissionsButton,
+			// Messages top-right control: open the menu downward.
+			listOptions: { anchorPosition: AnchorPosition.BELOW },
+		});
+		picker.render(host);
+		return picker;
+	}
+
+	private _createPermissionPickerDelegate(): IPermissionPickerDelegate {
+		return {
+			currentPermissionLevel: this._currentPermissionLevel,
+			setPermissionLevel: (level: ChatPermissionLevel) => {
+				this.setPermissionLevel(level);
+			},
+			getExtensionPermissions: () => {
+				const sessionResource = this.getCurrentSessionResource();
+				const group = this.getActiveExtensionPermissionGroup(sessionResource);
+				if (!group) {
+					return undefined;
+				}
+				const current = sessionResource ? this.chatSessionsService.getSessionOption(sessionResource, group.id) : undefined;
+				const defaultId = group.selected?.id ?? group.items.find(i => i.default)?.id;
+				const rawSelectedId = current === undefined
+					? defaultId
+					: typeof current === 'string' ? current : current.id;
+				const selectedId = rawSelectedId !== undefined && group.items.some(i => i.id === rawSelectedId)
+					? rawSelectedId
+					: defaultId;
+				const sessionType = sessionResource
+					? getChatSessionType(sessionResource)
+					: (this.options.sessionTypePickerDelegate?.getActiveSessionProvider?.() ?? '');
+				return { sessionType, groupId: group.id, items: group.items, selectedId };
+			},
+			setExtensionPermission: (groupId: string, item: IChatSessionProviderOptionItem) => {
+				this.updateOptionContextKey(groupId, item.id);
+				this.getOrCreateOptionEmitter(groupId).fire(item);
+				const sessionResource = this.getCurrentSessionResource();
+				if (sessionResource) {
+					this.chatSessionsService.setSessionOption(sessionResource, groupId, item);
+				}
+				this.permissionWidget?.refresh();
+			},
+			isSandboxToggleApplicable: () => this.localSandboxToggleAvailable.get(),
+			sandboxEnabled: this.localSandboxToggleChecked,
+		};
+	}
+
+	private _createPermissionPickerActionViewItem(action: MenuItemAction, pickerOptions: IChatInputPickerOptions): PermissionPickerActionItem {
+		const widget = this.instantiationService.createInstance(PermissionPickerActionItem, action, this._createPermissionPickerDelegate(), pickerOptions);
+		this.permissionWidget = widget;
+		this.permissionWidgetDisposeListener.value = widget.onDidDispose(() => {
+			if (this.permissionWidget === widget) {
+				this.permissionWidget = undefined;
+			}
+			this.permissionWidgetDisposeListener.clear();
+		});
+		return widget;
+	}
+
+	private _getOrCreateAgentHostPermissionsPicker(widget: IChatWidget): AgentHostChatInputPicker {
+		const existing = this.agentHostPickers.get(SessionConfigKey.AutoApprove);
+		if (existing) {
+			return existing;
+		}
+		const picker = this.instantiationService.createInstance(AgentHostChatInputPicker, widget, SessionConfigKey.AutoApprove);
+		this.agentHostPickers.set(SessionConfigKey.AutoApprove, picker);
+		return picker;
 	}
 
 	public setPermissionLevel(level: ChatPermissionLevel): void {
@@ -3811,6 +4003,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 
 		// Runs after the incoming view model is assigned so model resolution uses the incoming session pool.
 		this._modelSelectionController.applyConfiguredDefault();
+		this._syncUnifiedAgentHostModeState();
 	}
 
 	private updateDeferredNotificationsEligibility(e?: IChatWidgetViewModelChangeEvent): void {
@@ -3922,6 +4115,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 		this._currentSessionResourceObservable.set(widget.viewModel?.sessionResource, undefined);
 		this._currentSessionModelObservable.set(widget.viewModel?.model, undefined);
 		this.getVisibleOptionGroupsModeAndUpdateContextKeys(this.getCurrentSessionResource());
+		this._syncUnifiedAgentHostModeState();
 
 		// Initialize lock state when rendering with a pre-selected session provider (e.g., welcome view restore)
 		const delegate = this.options.sessionTypePickerDelegate;
@@ -4394,6 +4588,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 
 		const shorterChatInputActionIds = new Set<string>([
 			OpenModePickerAction.ID,
+			OpenAgentHostModePickerAction.ID,
 			ConfigureToolsAction.ID,
 		]);
 		const getInputActionMinWidth = (action: IAction): number | undefined => {
@@ -4469,6 +4664,25 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 					const createPicker = () => this.instantiationService.createInstance(ModePickerActionItem, action, delegate, getInputPickerOptions(action.id));
 					inputOverflowPickerHandlers.set(action.id, anchor => showOverflowPicker(createPicker, anchor));
 					return this.modeWidget = createPicker();
+				} else if (action.id === OpenAgentHostModePickerAction.ID && action instanceof MenuItemAction) {
+					// Teenva: Plan / Autopilot are folded into the Agent/Ask mode dropdown.
+					return new HiddenActionViewItem(action);
+				} else if (getAgentHostPickerProperty(action.id) && action instanceof MenuItemAction) {
+					getCompactState(inputPickerCompactStates, action.id);
+					const createPicker = () => this.instantiationService.createInstance(AgentHostChatInputPicker, widget, getAgentHostPickerProperty(action.id)!);
+					const picker = createPicker();
+					inputOverflowPickerHandlers.set(action.id, anchor => {
+						const overflowPicker = createPicker();
+						this.overflowPickerWidget.value = overflowPicker;
+						overflowPicker.show(anchor);
+					});
+					this.agentHostPickers.set(getAgentHostPickerProperty(action.id)!, picker);
+					return new AgentHostChatInputPickerActionViewItem(action, picker, () => {
+						const property = getAgentHostPickerProperty(action.id);
+						if (property && this.agentHostPickers.get(property) === picker) {
+							this.agentHostPickers.delete(property);
+						}
+					});
 				} else if ((action.id === OpenSessionTargetPickerAction.ID || action.id === OpenDelegationPickerAction.ID) && action instanceof MenuItemAction) {
 					// Use provided delegate if available, otherwise create default delegate
 					const delegate: ISessionTypePickerDelegate = this.options.sessionTypePickerDelegate ?? {
@@ -4755,53 +4969,9 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 						}
 						return picker;
 					} else if (action.id === OpenPermissionPickerAction.ID && action instanceof MenuItemAction) {
-						const delegate: IPermissionPickerDelegate = {
-							currentPermissionLevel: this._currentPermissionLevel,
-							setPermissionLevel: (level: ChatPermissionLevel) => {
-								this.setPermissionLevel(level);
-							},
-							getExtensionPermissions: () => {
-								const sessionResource = this.getCurrentSessionResource();
-								const group = this.getActiveExtensionPermissionGroup(sessionResource);
-								if (!group) {
-									return undefined;
-								}
-								const current = sessionResource ? this.chatSessionsService.getSessionOption(sessionResource, group.id) : undefined;
-								const defaultId = group.selected?.id ?? group.items.find(i => i.default)?.id;
-								const rawSelectedId = current === undefined
-									? defaultId
-									: typeof current === 'string' ? current : current.id;
-								const selectedId = rawSelectedId !== undefined && group.items.some(i => i.id === rawSelectedId)
-									? rawSelectedId
-									: defaultId;
-								const sessionType = sessionResource
-									? getChatSessionType(sessionResource)
-									: (this.options.sessionTypePickerDelegate?.getActiveSessionProvider?.() ?? '');
-								return { sessionType, groupId: group.id, items: group.items, selectedId };
-							},
-							setExtensionPermission: (groupId: string, item: IChatSessionProviderOptionItem) => {
-								this.updateOptionContextKey(groupId, item.id);
-								this.getOrCreateOptionEmitter(groupId).fire(item);
-								const sessionResource = this.getCurrentSessionResource();
-								if (sessionResource) {
-									this.chatSessionsService.setSessionOption(sessionResource, groupId, item);
-								}
-								this.permissionWidget?.refresh();
-							},
-							isSandboxToggleApplicable: () => this.localSandboxToggleAvailable.get(),
-							sandboxEnabled: this.localSandboxToggleChecked,
-						};
-						const createPicker = () => this.instantiationService.createInstance(PermissionPickerActionItem, action, delegate, getSecondaryPickerOptions(action.id));
+						const createPicker = () => this._createPermissionPickerActionViewItem(action, getSecondaryPickerOptions(action.id));
 						secondaryOverflowPickerHandlers.set(action.id, anchor => showOverflowPicker(createPicker, anchor));
-						const widget = createPicker();
-						this.permissionWidget = widget;
-						this.permissionWidgetDisposeListener.value = widget.onDidDispose(() => {
-							if (this.permissionWidget === widget) {
-								this.permissionWidget = undefined;
-							}
-							this.permissionWidgetDisposeListener.clear();
-						});
-						return widget;
+						return createPicker();
 					} else if (agentHostPickerProperty && action instanceof MenuItemAction) {
 						if (this.options.isSessionsWindow) {
 							return new HiddenActionViewItem(action);

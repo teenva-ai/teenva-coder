@@ -447,26 +447,12 @@ export class OpenPermissionPickerAction extends Action2 {
 			id: OpenPermissionPickerAction.ID,
 			title: localize2('interactive.openPermissionPicker.label', "Open Permission Picker"),
 			tooltip: localize('setPermissionLevel', "Set Permissions"),
+			icon: Codicon.settingsGear,
 			category: CHAT_CATEGORY,
 			f1: false,
 			precondition: ChatContextKeys.enabled,
-			menu: {
-				id: MenuId.ChatInputSecondary,
-				order: 1,
-				group: 'navigation',
-				when:
-					ContextKeyExpr.and(
-						ChatContextKeys.enabled,
-						ChatContextKeys.location.isEqualTo(ChatAgentLocation.Chat),
-						ChatContextKeys.chatModeKind.notEqualsTo(ChatModeKind.Ask),
-						ChatContextKeys.inQuickChat.negate(),
-						ChatContextKeys.inAutomationsDialog.negate(),
-						ContextKeyExpr.or(
-							ChatContextKeys.lockedToCodingAgent.negate(),
-							ChatContextKeys.lockedCodingAgentId.isEqualTo(AgentSessionProviders.Background),
-						),
-					)
-			}
+			// Teenva: permissions chrome is rendered on the messages panel (not a menu).
+			menu: []
 		});
 	}
 
@@ -539,30 +525,8 @@ export class OpenSessionTargetPickerAction extends Action2 {
 			category: CHAT_CATEGORY,
 			f1: false,
 			precondition: ContextKeyExpr.and(ChatContextKeys.enabled, ChatContextKeys.chatSessionIsEmpty, ChatContextKeys.currentlyEditingInput.negate(), ChatContextKeys.currentlyEditing.negate()),
-			menu: [
-				{
-					id: MenuId.ChatInput,
-					order: 0,
-					when: ContextKeyExpr.and(
-						ChatContextKeys.enabled,
-						ChatContextKeys.location.isEqualTo(ChatAgentLocation.Chat),
-						ChatContextKeys.inQuickChat.negate(),
-						ChatContextKeys.chatSessionIsEmpty,
-						IsSessionsWindowContext),
-					group: 'navigation',
-				},
-				{
-					id: MenuId.ChatInputSecondary,
-					order: 0,
-					when: ContextKeyExpr.and(
-						ChatContextKeys.enabled,
-						ChatContextKeys.location.isEqualTo(ChatAgentLocation.Chat),
-						ChatContextKeys.inQuickChat.negate(),
-						IsSessionsWindowContext.negate(),
-						ChatContextKeys.chatSessionIsEmpty),
-					group: 'navigation',
-				},
-			]
+			// Teenva: session target chip removed from chat chrome.
+			menu: []
 		});
 	}
 

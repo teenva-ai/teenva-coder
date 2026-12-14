@@ -30,6 +30,7 @@ import { isChatViewTitleActionContext } from '../../common/actions/chatActions.j
 import { IChatViewHostService } from '../chatViewHost.js';
 import { clearChatEditor } from './chatClear.js';
 import { AgentSessionProviders, AgentSessionsViewerOrientation } from '../agentSessions/agentSessions.js';
+import { ACTION_ID_CHAT_HISTORY } from '../widgetHosts/viewPane/chatOpenTabs.js';
 
 export interface INewEditSessionActionContext {
 
@@ -175,12 +176,41 @@ export function newChatIconVariantAction(variant: typeof NEW_CHAT_ICON_VARIANTS[
 
 export function registerNewChatActions() {
 
+	const chatViewTitleWhen = ContextKeyExpr.and(
+		ContextKeyExpr.equals('view', ChatViewId),
+		ContextKeyExpr.and(ChatContextKeys.chatViewSessionsListTitle, IsSessionsWindowContext.negate())!.negate(),
+	);
+
+	registerAction2(class ChatHistoryAction extends Action2 {
+		constructor() {
+			super({
+				id: ACTION_ID_CHAT_HISTORY,
+				title: localize2('chat.history', "History"),
+				icon: Codicon.history,
+				category: CHAT_CATEGORY,
+				f1: true,
+				precondition: ChatContextKeys.enabled,
+				menu: {
+					id: MenuId.ViewTitle,
+					when: chatViewTitleWhen,
+					group: 'navigation',
+					order: -2,
+				},
+			});
+		}
+
+		override async run(accessor: ServicesAccessor): Promise<void> {
+			const view = await accessor.get(IViewsService).openView(ChatViewId, true) as ChatViewPane | null;
+			await view?.showChatHistory();
+		}
+	});
+
 	// Add "New Chat" submenu to Chat view menu, unless an editor window's title shows the New menu of the shared sessions list
 	MenuRegistry.appendMenuItem(MenuId.ViewTitle, {
 		submenu: MenuId.ChatNewMenu,
 		title: localize2('chat.newEdits.label', "New Chat"),
 		icon: Codicon.plus,
-		when: ContextKeyExpr.and(ContextKeyExpr.equals('view', ChatViewId), ContextKeyExpr.and(ChatContextKeys.chatViewSessionsListTitle, IsSessionsWindowContext.negate())!.negate()),
+		when: chatViewTitleWhen,
 		group: 'navigation',
 		order: -1,
 		isSplitButton: true

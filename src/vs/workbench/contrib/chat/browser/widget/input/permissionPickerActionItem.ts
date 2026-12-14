@@ -447,8 +447,10 @@ export class PermissionPickerActionItem extends ChatInputPickerActionViewItem {
 		}
 
 		const labelElements = [];
-		labelElements.push(...renderLabelWithIcons(`$(${getCompactCodicon(icon).id})`));
-		const compact = this.pickerOptions.compact.get();
+		const settingsIcon = this.pickerOptions.settingsIcon === true;
+		const displayIcon = settingsIcon ? Codicon.settingsGear : icon;
+		labelElements.push(...renderLabelWithIcons(`$(${getCompactCodicon(displayIcon).id})`));
+		const compact = settingsIcon || this.pickerOptions.compact.get();
 		element.classList.toggle('icon-only', compact);
 		if (!compact) {
 			labelElements.push(dom.$('span.chat-input-picker-label', undefined, label));

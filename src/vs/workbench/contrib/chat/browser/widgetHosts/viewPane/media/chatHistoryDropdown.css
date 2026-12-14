@@ -1,0 +1,215 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-workbench .chat-history-dropdown {
+	width: 320px;
+	max-height: min(420px, 70vh);
+	display: flex;
+	flex-direction: column;
+	background: var(--vscode-editorWidget-background, var(--vscode-menu-background));
+	color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+	border: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+	border-radius: 8px;
+	box-shadow: 0 8px 24px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+	overflow: hidden;
+}
+
+.monaco-workbench .chat-history-dropdown-search {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 8px 8px 4px;
+	padding: 4px 8px;
+	border-radius: 6px;
+	background: var(--vscode-input-background);
+	border: 1px solid var(--vscode-input-border, transparent);
+}
+
+.monaco-workbench .chat-history-dropdown-search:focus-within {
+	border-color: var(--vscode-input-border, transparent);
+	outline: none;
+	box-shadow: none;
+}
+
+.monaco-workbench .chat-history-dropdown-search-icon {
+	flex-shrink: 0;
+	font-size: 14px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.monaco-workbench .chat-history-dropdown-search-input,
+.monaco-workbench .chat-history-dropdown-search-input:focus,
+.monaco-workbench .chat-history-dropdown-search-input:focus-visible {
+	flex: 1;
+	min-width: 0;
+	border: none !important;
+	outline: none !important;
+	box-shadow: none !important;
+	background: transparent;
+	color: var(--vscode-input-foreground);
+	font-size: 12px;
+	line-height: 20px;
+	font-family: inherit;
+}
+
+.monaco-workbench .chat-history-dropdown-search-input::placeholder {
+	color: var(--vscode-input-placeholderForeground);
+}
+
+.monaco-workbench .chat-history-dropdown-list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding: 4px 0;
+	scrollbar-width: none;
+}
+
+.monaco-workbench .chat-history-dropdown-list::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+.monaco-workbench .chat-history-dropdown-section-header {
+	padding: 6px 12px 4px;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--vscode-descriptionForeground);
+	user-select: none;
+}
+
+.monaco-workbench .chat-history-dropdown-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 5px 8px 5px 10px;
+	border: none;
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	font-size: 12px;
+	font-family: inherit;
+	box-sizing: border-box;
+}
+
+.monaco-workbench .chat-history-dropdown-item:hover,
+.monaco-workbench .chat-history-dropdown-item.active {
+	background: var(--vscode-list-hoverBackground);
+}
+
+.monaco-workbench .chat-history-dropdown-item.selected {
+	background: var(--vscode-list-inactiveSelectionBackground, var(--vscode-list-hoverBackground));
+}
+
+.monaco-workbench .chat-history-dropdown-item-icon {
+	flex-shrink: 0;
+	font-size: 14px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.monaco-workbench .chat-history-dropdown-item-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monaco-workbench .chat-history-dropdown-item-actions {
+	display: none;
+	align-items: center;
+	gap: 2px;
+	flex-shrink: 0;
+}
+
+.monaco-workbench .chat-history-dropdown-item:hover .chat-history-dropdown-item-actions,
+.monaco-workbench .chat-history-dropdown-item:focus-within .chat-history-dropdown-item-actions {
+	display: inline-flex;
+}
+
+.monaco-workbench .chat-history-dropdown-item-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--vscode-icon-foreground, inherit);
+	cursor: pointer;
+}
+
+.monaco-workbench .chat-history-dropdown-item-action:hover {
+	background: var(--vscode-toolbar-hoverBackground);
+}
+
+.monaco-workbench .chat-history-dropdown-empty {
+	padding: 12px;
+	font-size: 12px;
+	color: var(--vscode-descriptionForeground);
+	text-align: center;
+}
+
+.monaco-workbench .chat-history-dropdown-footer {
+	border-top: 1px solid var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+	padding: 4px 0;
+	flex-shrink: 0;
+	max-height: 40%;
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
+.monaco-workbench .chat-history-dropdown-footer::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+.monaco-workbench .chat-history-dropdown-archived {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 6px 10px;
+	border: none;
+	background: transparent;
+	color: inherit;
+	font-size: 12px;
+	font-family: inherit;
+	cursor: pointer;
+	text-align: left;
+	box-sizing: border-box;
+	outline: none;
+}
+
+.monaco-workbench .chat-history-dropdown-archived:focus,
+.monaco-workbench .chat-history-dropdown-archived:focus-visible {
+	outline: none;
+	border: none;
+	box-shadow: none;
+}
+
+.monaco-workbench .chat-history-dropdown-archived:hover {
+	background: var(--vscode-list-hoverBackground);
+}
+
+.monaco-workbench .chat-history-dropdown-archived-chevron {
+	flex-shrink: 0;
+	font-size: 12px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.monaco-workbench .chat-history-dropdown-archived-label {
+	flex: 1;
+}
+
+.monaco-workbench .chat-history-dropdown-archived-items {
+	padding-bottom: 2px;
+}

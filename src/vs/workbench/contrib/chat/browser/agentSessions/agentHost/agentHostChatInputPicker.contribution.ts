@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { Codicon } from '../../../../../../base/common/codicons.js';
 import { localize2 } from '../../../../../../nls.js';
 import { Action2, MenuId, registerAction2 } from '../../../../../../platform/actions/common/actions.js';
 import { ClaudeSessionConfigKey } from '../../../../../../platform/agentHost/common/claudeSessionConfigKeys.js';
@@ -12,15 +13,6 @@ import { ContextKeyExpr } from '../../../../../../platform/contextkey/common/con
 import { IsSessionsWindowContext, WorkspaceFolderCountContext } from '../../../../../common/contextkeys.js';
 import { ChatContextKeys, ChatContextKeyExprs } from '../../../common/actions/chatContextKeys.js';
 import { agentHostWorktreeChoicesWhen, ChatAgentHostFolderChipVisible } from './agentHostNewWorktreeToggle.js';
-import { SessionType } from '../../../common/chatSessionsService.js';
-
-const modeAndPermissionsWhen = ContextKeyExpr.and(
-	ChatContextKeys.enabled,
-	ContextKeyExpr.or(
-		ChatContextKeyExprs.isAgentHostSession,
-		ContextKeyExpr.and(IsSessionsWindowContext.negate(), ChatContextKeys.chatSessionType.isEqualTo(SessionType.CloudSandbox)),
-	),
-);
 
 /**
  * Agent-host pickers live under `MenuId.ChatInputSecondary` group
@@ -91,12 +83,8 @@ export class OpenAgentHostModePickerAction extends Action2 {
 			title: localize2('agentHost.modePicker', "Agent Mode"),
 			f1: false,
 			precondition: ChatContextKeys.enabled,
-			menu: [{
-				id: MenuId.ChatInputSecondary,
-				group: 'navigation',
-				order: 0.7,
-				when: modeAndPermissionsWhen,
-			}],
+			// Teenva: Plan / Autopilot live in the unified Agent/Ask mode dropdown.
+			menu: [],
 		});
 	}
 	override async run(): Promise<void> { /* the action view item handles interaction */ }
@@ -108,14 +96,11 @@ export class OpenAgentHostAutoApprovePickerAction extends Action2 {
 		super({
 			id: OpenAgentHostAutoApprovePickerAction.ID,
 			title: localize2('agentHost.autoApprovePicker', "Auto-Approve"),
+			icon: Codicon.settingsGear,
 			f1: false,
 			precondition: ChatContextKeys.enabled,
-			menu: [{
-				id: MenuId.ChatInputSecondary,
-				group: 'navigation',
-				order: 0.8,
-				when: modeAndPermissionsWhen,
-			}],
+			// Teenva: permissions chrome is rendered on the messages panel (not a menu).
+			menu: [],
 		});
 	}
 	override async run(): Promise<void> { /* the action view item handles interaction */ }

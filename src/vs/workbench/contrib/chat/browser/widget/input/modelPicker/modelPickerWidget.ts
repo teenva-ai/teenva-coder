@@ -49,12 +49,10 @@ import { IInstantiationService } from '../../../../../../../platform/instantiati
 import { IWorkspaceTrustManagementService, IWorkspaceTrustRequestService } from '../../../../../../../platform/workspace/common/workspaceTrust.js';
 import { IWorkbenchEnvironmentService } from '../../../../../../services/environment/common/environmentService.js';
 import { getOrganizationSupportActionTooltip, openOrganizationSupport } from '../../../../../../services/policies/common/organizationSupport.js';
-import { getCompactCodicon } from '../../../chatIcons.js';
 import { renderChatInputPickerSplit, renderModelChipChevron } from '../chatInputPickerActionItem.js';
 import { createManageModelsAction, getModelPickerControlModels, shouldShowManageModelsAction } from './modelPickerItems.js';
 import { requiresNewerVSCode } from './modelPickerItemPrimitives.js';
 import { renderModelConfigurationButton } from './modelPickerConfiguration.js';
-import { getCompactModelPickerIcon } from './modelProviderIcons.js';
 import { ITabbedModelPickerContext, TabbedModelPicker } from './modelPickerTabbedWidget.js';
 import { IModelPickerOpenTrigger, ModelPickerTelemetrySession } from './modelPickerTelemetry.js';
 import { getModelConfigProperty, MODEL_CONFIG_GROUP_EFFORT, whenModelConfigValuesSaved } from './modelPickerModelConfig.js';
@@ -999,14 +997,9 @@ export class ModelPickerWidget extends Disposable {
 		// --- Name section ---
 		const nameChildren: (HTMLElement | string)[] = [];
 		const compact = this._compact?.get() ?? false;
-		const minimal = this._minimal?.get() ?? false;
 		const singleButton = presentation.singleButton === true && !comparisonSummary;
 		this._nameButton.classList.toggle('chat-phone-input-chip', singleButton);
-		const modelIcon = comparisonBusy ? Codicon.loadingCompact : comparisonSummary ? Codicon.compare : shownModel
-			? (presentation.showModelIcon
-				? getCompactModelPickerIcon(shownModel)
-				: shownModel.metadata.statusIcon ? getCompactCodicon(shownModel.metadata.statusIcon) : undefined)
-			: undefined;
+		const modelIcon = comparisonBusy ? Codicon.loadingCompact : comparisonSummary ? Codicon.compare : undefined;
 		if (modelIcon && !noModelsAvailable && !singleButton) {
 			nameChildren.push(renderIcon(modelIcon));
 		}
@@ -1029,18 +1022,16 @@ export class ModelPickerWidget extends Disposable {
 		if (this._badgeIcon) {
 			nameChildren.push(this._badgeIcon);
 		}
-		if (singleButton) {
+		// Teenva: always show a dropdown chevron after the model name.
+		if (showModelLabel && !comparisonBusy) {
 			nameChildren.push(renderModelChipChevron());
 		}
 		dom.reset(this._nameButton, ...nameChildren);
 
 		if (this._configButton) {
 			this._configButton.setAttribute('aria-haspopup', 'dialog');
-			// An on-device model's readout is its state and settings, and opens its family's detail page.
-			const localModelReadout = this._selectedModel && isLocalModelDirectRow(this._selectedModel)
-				? this._getLocalModels()?.getPresentation()?.getDirectModel(this._selectedModel, configurationAccess)?.readout
-				: undefined;
-			renderModelConfigurationButton(this._configButton, shownModel, configurationAccess, singleButton || !!comparisonSummary || minimal || compact || noModelsAvailable || pendingAutoModel, routingTier?.label, localModelReadout);
+			// Hide context/token readout beside the model name; configuration stays in the picker.
+			renderModelConfigurationButton(this._configButton, shownModel, configurationAccess, true);
 		}
 		const configVisible = !!this._configButton && this._configButton.style.display !== 'none';
 		this._domNode.classList.toggle('has-config', configVisible);

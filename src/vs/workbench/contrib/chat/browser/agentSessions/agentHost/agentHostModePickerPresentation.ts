@@ -110,7 +110,8 @@ export function getPermissionLevelBadge(level: string, disabled = false, organiz
 export function getModePermissionsPickerOptions(openPermissions = false, initialFocusItemId?: string): IActionListOptions {
 	return {
 		minWidth: 300,
-		anchorPosition: AnchorPosition.ABOVE,
+		// Teenva: permissions control sits at the top of the messages panel.
+		anchorPosition: AnchorPosition.BELOW,
 		useFullHeight: true,
 		widgetClassName: 'agent-host-mode-permissions-popup',
 		collapsedByDefault: new Set([openPermissions ? MODE_SECTION_ID : PERMISSIONS_SECTION_ID]),

@@ -1,0 +1,226 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Tabs host action in the view / composite title bar — grows so History/New Chat sit on the right */
+.monaco-workbench .part > .composite.title > .title-actions .monaco-action-bar .action-item.chat-open-tabs-action-item,
+.monaco-pane-view .pane > .pane-header > .actions .monaco-action-bar .action-item.chat-open-tabs-action-item {
+	flex: 1 1 auto;
+	align-self: stretch;
+	display: flex;
+	min-width: 0;
+	max-width: none !important;
+	height: auto;
+	margin: 0 4px 0 0;
+	order: -1;
+}
+
+/* Hide the "Chat" title label whenever open-chat tabs are in the title actions */
+.monaco-workbench .part > .composite.title:has(.chat-open-tabs-action-item) > .title-label {
+	display: none !important;
+}
+
+/* Cursor-style Chat header: hide composite "CHAT" label and part close/maximize so chat actions are rightmost */
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane) > .title-label,
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane) > .composite-bar-container,
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane) > .global-actions {
+	display: none !important;
+}
+
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane) > .title-actions,
+.monaco-workbench .part > .composite.title:has(.chat-open-tabs-action-item) > .title-actions {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	padding-left: 4px;
+	padding-right: 4px;
+	padding-bottom: 0;
+	box-sizing: border-box;
+}
+
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane) > .title-actions .monaco-action-bar,
+.monaco-workbench .part > .composite.title:has(.chat-open-tabs-action-item) > .title-actions .monaco-action-bar {
+	width: 100%;
+	height: 100%;
+}
+
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane) > .title-actions .monaco-action-bar .actions-container,
+.monaco-workbench .part > .composite.title:has(.chat-open-tabs-action-item) > .title-actions .monaco-action-bar .actions-container {
+	width: 100%;
+	height: 100%;
+	justify-content: flex-start;
+	/* Default action-bar centers items and leaves a gap under the tabs */
+	align-items: stretch;
+}
+
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > h3.title,
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > .icon,
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > .description,
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > .twisty-container {
+	display: none !important;
+}
+
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > .actions {
+	flex: 1;
+	align-self: stretch;
+	min-width: 0;
+	margin-left: 0;
+	margin-right: 0;
+	height: 100%;
+	display: flex !important;
+	align-items: stretch;
+}
+
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > .actions .monaco-action-bar,
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > .actions .monaco-action-bar .actions-container {
+	width: 100%;
+	height: 100%;
+	align-items: stretch;
+}
+
+/* Keep History / New Chat icons vertically centered while tabs stretch */
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane) > .title-actions .monaco-action-bar .actions-container > .action-item:not(.chat-open-tabs-action-item),
+.monaco-workbench .part > .composite.title:has(.chat-open-tabs-action-item) > .title-actions .monaco-action-bar .actions-container > .action-item:not(.chat-open-tabs-action-item),
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) > .actions .monaco-action-bar .actions-container > .action-item:not(.chat-open-tabs-action-item) {
+	align-self: center;
+}
+
+/* Tab strip sits flush on the content edge — no border/radius gap under the chips */
+.monaco-workbench .part > .title.composite:has(+ .content .chat-viewpane),
+.monaco-workbench .part > .composite.title:has(.chat-open-tabs-action-item) {
+	align-items: stretch;
+	border-bottom: none !important;
+	padding-bottom: 0 !important;
+	overflow: visible;
+}
+
+.monaco-pane-view .pane > .pane-header:has(.chat-open-tabs-action-item) {
+	align-items: stretch;
+	border-radius: 0 !important;
+	border-bottom: none !important;
+	padding-bottom: 0 !important;
+	overflow: visible;
+}
+
+.chat-open-tabs {
+	display: flex;
+	align-items: stretch;
+	width: 100%;
+	min-width: 0;
+	height: 100%;
+	padding: 3px 0 0;
+	box-sizing: border-box;
+}
+
+.chat-open-tabs-list {
+	display: flex;
+	align-items: stretch;
+	flex: 1;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	/* Keep scrollable; hide the scrollbar chrome */
+	scrollbar-width: none;
+	gap: 0;
+	padding: 0 4px 0 2px;
+	height: 100%;
+}
+
+.chat-open-tabs-list::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+/* Chrome-style tabs: no pill/button chrome; active sheet merges into the panel below */
+.chat-open-tab {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 180px;
+	min-width: 72px;
+	height: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: 0 8px 0 12px;
+	border: none;
+	border-radius: 8px 8px 0 0;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	opacity: 0.72;
+	cursor: pointer;
+	user-select: none;
+	flex-shrink: 1;
+	box-sizing: border-box;
+	z-index: 0;
+}
+
+/* Subtle divider between inactive tabs (Chrome-like) */
+.chat-open-tab:not(.active):not(:hover) + .chat-open-tab:not(.active):not(:hover)::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 25%;
+	bottom: 25%;
+	width: 1px;
+	background: var(--vscode-panel-border, var(--vscode-sideBar-border, rgba(128, 128, 128, 0.35)));
+	pointer-events: none;
+}
+
+.chat-open-tab:hover {
+	background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+	color: var(--vscode-foreground);
+	opacity: 0.9;
+	z-index: 1;
+}
+
+.chat-open-tab.active {
+	background: var(--vscode-editor-background);
+	color: var(--vscode-foreground);
+	opacity: 1;
+	z-index: 2;
+	box-shadow: none;
+}
+
+.chat-open-tab:focus,
+.chat-open-tab:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+.chat-open-tab-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	line-height: 1.2;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: 0;
+}
+
+.chat-open-tab.active .chat-open-tab-label {
+	font-weight: 500;
+}
+
+.chat-open-tab-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+	opacity: 0.65;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.chat-open-tab-close:hover {
+	opacity: 1;
+}

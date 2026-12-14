@@ -9,7 +9,7 @@ import { toErrorMessage } from '../../../../base/common/errorMessage.js';
 import { Event } from '../../../../base/common/event.js';
 import { createCommandUri, MarkdownString } from '../../../../base/common/htmlContent.js';
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
-import { Disposable, DisposableMap, DisposableStore } from '../../../../base/common/lifecycle.js';
+import { Disposable, DisposableMap, DisposableStore, MutableDisposable } from '../../../../base/common/lifecycle.js';
 import * as strings from '../../../../base/common/strings.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { ContextKeyExpr, IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
@@ -19,11 +19,13 @@ import { IProductService } from '../../../../platform/product/common/productServ
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { registerIcon } from '../../../../platform/theme/common/iconRegistry.js';
 import { ViewPaneContainer } from '../../../browser/parts/views/viewPaneContainer.js';
-import { IWorkbenchContribution } from '../../../common/contributions.js';
+import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
+import { ActiveAuxiliaryContext } from '../../../common/contextkeys.js';
 import { IViewContainersRegistry, IViewDescriptor, IViewsRegistry, ViewContainer, ViewContainerLocation, Extensions as ViewExtensions } from '../../../common/views.js';
 import { Extensions, IExtensionFeaturesRegistry, IExtensionFeatureTableRenderer, IRenderedData, IRowData, ITableData } from '../../../services/extensionManagement/common/extensionFeatures.js';
 import { isProposedApiEnabled } from '../../../services/extensions/common/extensions.js';
 import * as extensionsRegistry from '../../../services/extensions/common/extensionsRegistry.js';
+import { IWorkbenchLayoutService } from '../../../services/layout/browser/layoutService.js';
 import { showExtensionsWithIdsCommandId } from '../../extensions/browser/extensionsActions.js';
 import { IExtension, IExtensionsWorkbenchService } from '../../extensions/common/extensions.js';
 import { IChatAgentData, IChatAgentService } from '../common/participants/chatAgents.js';
@@ -53,7 +55,8 @@ const chatViewDescriptor: IViewDescriptor = {
 	id: ChatViewId,
 	containerIcon: chatViewContainer.icon,
 	containerTitle: chatViewContainer.title.value,
-	singleViewPaneContainerTitle: chatViewContainer.title.value,
+	// Blank when merged: open-chat tabs occupy the title bar (ChatViewPane overrides further).
+	singleViewPaneContainerTitle: '\u00A0',
 	name: localize2('chat.viewContainer.label', "Chat"),
 	canToggleVisibility: false,
 	canMoveView: true,
@@ -435,3 +438,33 @@ Registry.as<IExtensionFeaturesRegistry>(Extensions.ExtensionFeaturesRegistry).re
 	},
 	renderer: new SyncDescriptor(ChatParticipantDataRenderer),
 });
+
+/**
+ * While Chat is the active secondary side bar container, hide the part maximize control so
+ * History / New Chat own the right edge of the title bar.
+ */
+class ChatAuxiliaryBarTitleContribution extends Disposable implements IWorkbenchContribution {
+
+	static readonly ID = 'workbench.contrib.chatAuxiliaryBarTitle';
+
+	constructor(
+		@IContextKeyService contextKeyService: IContextKeyService,
+		@IWorkbenchLayoutService layoutService: IWorkbenchLayoutService,
+	) {
+		super();
+		const claim = this._register(new MutableDisposable());
+		const keys = new Set([ActiveAuxiliaryContext.key]);
+		const update = () => {
+			const active = contextKeyService.getContextKeyValue<string>(ActiveAuxiliaryContext.key);
+			if (active === ChatViewContainerId) {
+				claim.value ??= layoutService.hideAuxiliaryBarMaximize();
+			} else {
+				claim.clear();
+			}
+		};
+		this._register(Event.filter(contextKeyService.onDidChangeContext, e => e.affectsSome(keys))(update));
+		update();
+	}
+}
+
+registerWorkbenchContribution2(ChatAuxiliaryBarTitleContribution.ID, ChatAuxiliaryBarTitleContribution, WorkbenchPhase.AfterRestored);

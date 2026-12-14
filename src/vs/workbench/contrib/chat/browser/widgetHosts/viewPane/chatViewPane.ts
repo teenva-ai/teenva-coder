@@ -42,11 +42,11 @@ import { ITelemetryService } from '../../../../../../platform/telemetry/common/t
 import { IWorkspaceContextService } from '../../../../../../platform/workspace/common/workspace.js';
 import { defaultButtonStyles } from '../../../../../../platform/theme/browser/defaultStyles.js';
 import { editorBackground } from '../../../../../../platform/theme/common/colorRegistry.js';
-import { ChatViewTitleControl } from './chatViewTitleControl.js';
 import { IThemeService } from '../../../../../../platform/theme/common/themeService.js';
 import { isDark } from '../../../../../../platform/theme/common/theme.js';
 import { IAccessibilityService } from '../../../../../../platform/accessibility/common/accessibility.js';
-import { IViewPaneOptions, ViewPane } from '../../../../../browser/parts/views/viewPane.js';
+import { IViewPaneOptions, ViewPane, VIEWPANE_CHAT_TABS_ACTION } from '../../../../../browser/parts/views/viewPane.js';
+import { BaseActionViewItem } from '../../../../../../base/browser/ui/actionbar/actionViewItems.js';
 import { Memento } from '../../../../../common/memento.js';
 import { SIDE_BAR_FOREGROUND } from '../../../../../common/theme.js';
 import { IViewDescriptorService, ViewContainerLocation } from '../../../../../common/views.js';
@@ -68,6 +68,7 @@ import { ChatWidget, layoutChatWidgetForInputHeight } from '../../widget/chatWid
 import { ChatViewWelcomeController, IViewWelcomeDelegate } from '../../viewsWelcome/chatViewWelcomeController.js';
 import { IChatViewsWelcomeDescriptor } from '../../viewsWelcome/chatViewsWelcome.js';
 import { IWorkbenchLayoutService, LayoutSettings, Position } from '../../../../../services/layout/browser/layoutService.js';
+import { IViewsService } from '../../../../../services/views/common/viewsService.js';
 import { AgentSessionsViewerOrientation, AgentSessionsViewerPosition } from '../../agentSessions/agentSessions.js';
 import { IChatViewSessionsListControl } from './chatViewSessionsList.js';
 import { IProgressService } from '../../../../../../platform/progress/common/progress.js';
@@ -86,7 +87,7 @@ import { AgentHostSessionInputPills } from '../../agentSessions/agentHost/agentH
 import { IAgentHostUntitledProvisionalSessionService } from '../../agentSessions/agentHost/agentHostUntitledProvisionalSessionService.js';
 import { HoverPosition } from '../../../../../../base/browser/ui/hover/hoverWidget.js';
 import { IAgentSession } from '../../agentSessions/agentSessionsModel.js';
-import { ChatEntitlementContextKeys, IChatEntitlementService } from '../../../../../services/chat/common/chatEntitlementService.js';
+import { ChatEntitlementContextKeys } from '../../../../../services/chat/common/chatEntitlementService.js';
 import { toErrorMessage } from '../../../../../../base/common/errorMessage.js';
 import { IHostService } from '../../../../../services/host/browser/host.js';
 import { IMicCaptureService } from '../../voiceClient/micCaptureService.js';
@@ -102,6 +103,12 @@ import { IVoicePlaybackService } from '../../../common/voicePlaybackService.js';
 import { VOICE_AGENT_PROGRESS_SETTING } from '../../../common/voiceClient/voiceClientService.js';
 import { IWorkbenchEnvironmentService } from '../../../../../services/environment/common/environmentService.js';
 import { ILocalChatAvailabilityService } from '../../../common/localChatAvailability.js';
+import { IContextViewService } from '../../../../../../platform/contextview/browser/contextView.js';
+import { IDialogService } from '../../../../../../platform/dialogs/common/dialogs.js';
+import { IQuickInputService } from '../../../../../../platform/quickinput/common/quickInput.js';
+import { ACTION_ID_CHAT_HISTORY, ChatOpenTabsModel, defaultNewChatTabTitle } from './chatOpenTabs.js';
+import { ChatOpenTabsStrip } from './chatOpenTabsStrip.js';
+import { ChatHistoryActionViewItem, deleteChatSession, showChatHistoryMenu } from './chatHistoryMenu.js';
 
 interface IChatViewPaneState extends Partial<IChatModelInputState> {
 	/**
@@ -111,6 +118,11 @@ interface IChatViewPaneState extends Partial<IChatModelInputState> {
 	sessionResource?: URI;
 
 	sessionsSidebarWidth?: number;
+
+	/** Open chat tabs in this view (session resource URI strings). */
+	openTabs?: string[];
+	/** Active open-tab session resource URI string. */
+	activeTab?: string;
 }
 
 interface IChatSessionAcquisitionResult {
@@ -212,7 +224,6 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		@ILifecycleService lifecycleService: ILifecycleService,
 		@IProgressService private readonly progressService: IProgressService,
 		@IAgentSessionsService private readonly agentSessionsService: IAgentSessionsService,
-		@IChatEntitlementService private readonly chatEntitlementService: IChatEntitlementService,
 		@ICommandService private readonly commandService: ICommandService,
 		@IActivityService private readonly activityService: IActivityService,
 		@IHostService private readonly hostService: IHostService,
@@ -234,6 +245,10 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		@IAccountPolicyGateService private readonly accountPolicyGateService: IAccountPolicyGateService,
 		@IChatOpenDiagnosticsService private readonly chatOpenDiagnosticsService: IChatOpenDiagnosticsService,
 		@IAgentHostUntitledProvisionalSessionService private readonly provisionalSessionService: IAgentHostUntitledProvisionalSessionService,
+		@IContextViewService private readonly contextViewService: IContextViewService,
+		@IDialogService private readonly dialogService: IDialogService,
+		@IViewsService private readonly viewsService: IViewsService,
+		@IQuickInputService private readonly quickInputService: IQuickInputService,
 	) {
 		super(options, keybindingService2, contextMenuService, configurationService, contextKeyService, viewDescriptorService, instantiationService, openerService, themeService, hoverService);
 		this.element.classList.add('chat-viewpane-container');
@@ -249,7 +264,17 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 			// clear persisted session on fresh start
 			this.viewState.sessionId = undefined;
 			this.viewState.sessionResource = undefined;
+			this.viewState.openTabs = undefined;
+			this.viewState.activeTab = undefined;
 		}
+		this.restoreOpenTabsFromViewState();
+		this._register(this.openTabsModel.onDidChange(() => this.persistOpenTabsToViewState()));
+		this.openTabsStrip = this._register(new ChatOpenTabsStrip(this.openTabsModel, {
+			openTab: resource => this.activateOpenTab(resource),
+			closeTab: resource => this.closeOpenTab(resource),
+			renameTab: resource => this.renameOpenTab(resource),
+			deleteTab: resource => this.deleteOpenTab(resource),
+		}, this.contextMenuService));
 		this.sessionsViewerVisible = false; // will be updated from layout code
 		this.sessionsViewerSidebarWidth = Math.max(ChatViewPane.SESSIONS_SIDEBAR_MIN_WIDTH, this.viewState.sessionsSidebarWidth ?? ChatViewPane.SESSIONS_SIDEBAR_DEFAULT_WIDTH);
 
@@ -442,6 +467,10 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		super.renderBody(parent);
 
 		this.telemetryService.publicLog2<{}, ChatViewPaneOpenedClassification>('chatViewPaneOpened');
+
+		// Replace the merged "Chat" title with a blank so open tabs own the title bar.
+		this.updateTitle(ChatViewPane.BLANK_TITLE);
+		this.updateActions();
 
 		this.viewPaneContainer = parent;
 		this.viewPaneContainer.classList.add('chat-viewpane');
@@ -1129,25 +1158,9 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 			newSessionsContainerVisible = !this.welcomeController?.isShowingWelcome.get(); // only the sessions show
 		} else if (this.sessionsListRevealCount > 0) {
 			newSessionsContainerVisible = true;
-		} else if (!this.configurationService.getValue<boolean>(ChatConfiguration.ChatViewSessionsEnabled)) {
-			newSessionsContainerVisible = false; // disabled in settings
 		} else {
-
-			// Sessions control: stacked
-			if (this.sessionsViewerOrientation === AgentSessionsViewerOrientation.Stacked) {
-				newSessionsContainerVisible =
-					(!!this.chatEntitlementService.sentiment.completed || this.chatEntitlementService.hasByokModels) &&					// chat is setup (otherwise make room for terms and welcome)
-					(!this._widget || (this._widget.isEmpty() && !!this._widget.viewModel && !this._widget.viewModel.model.title)) &&	// chat widget empty (but not when model is loading or has a title)
-					this._sessionsListSuppressionCount === 0 &&																			// not mid-transition (a slow session transiently shows an empty widget)
-					!this.welcomeController?.isShowingWelcome.get();																	// welcome not showing
-			}
-
-			// Sessions control: sidebar
-			else {
-				newSessionsContainerVisible =
-					!this.welcomeController?.isShowingWelcome.get() &&													// welcome not showing
-					!!this.lastDimensions && this.lastDimensions.width >= ChatViewPane.SESSIONS_SIDEBAR_VIEW_MIN_WIDTH;	// has sessions or is showing all sessions
-			}
+			// Open title-bar tabs + History replace the in-pane Sessions list (Cursor-style Chat).
+			newSessionsContainerVisible = false;
 		}
 
 		this.viewPaneContainer.classList.toggle('has-sessions-control', newSessionsContainerVisible);
@@ -1250,7 +1263,9 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 	/** Resolves to {@link widget} once the view creates it, as its body first renders. */
 	get whenWidget(): Promise<ChatWidget> { return this._widgetCreated.p; }
 
-	private titleControl: ChatViewTitleControl | undefined;
+	private readonly openTabsModel = this._register(new ChatOpenTabsModel());
+	private openTabsStrip: ChatOpenTabsStrip | undefined;
+	private readonly modelTitleListener = this._register(new MutableDisposable());
 
 	private createChatControl(parent: HTMLElement): ChatWidget {
 		const chatControlsContainer = append(parent, $('.chat-controls-container'));
@@ -1259,9 +1274,6 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 
 		const editorOverflowWidgetsDomNode = this.layoutService.getContainer(getWindow(chatControlsContainer)).appendChild($('.chat-editor-overflow.monaco-editor'));
 		this._register(toDisposable(() => editorOverflowWidgetsDomNode.remove()));
-
-		// Chat Title
-		this.createChatTitleControl(chatControlsContainer);
 
 		// Chat Widget
 		const scopedInstantiationService = this._register(this.instantiationService.createChild(new ServiceCollection([IContextKeyService, this.scopedContextKeyService])));
@@ -1339,7 +1351,35 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		this._widget.setVisible(this.isBodyVisible() && !this.welcomeController?.isShowingWelcome.read(reader) && !this.chatViewHostService.sessionsOnly.get());
 	}
 
+	override shouldShowChatTabsInHeader(): boolean {
+		return !this.sessionsListTitleActive;
+	}
+
+	protected override createChatTabsActionViewItem(action: IAction): IActionViewItem | undefined {
+		const strip = this.openTabsStrip;
+		return new class extends BaseActionViewItem {
+			constructor() { super(null, action); }
+			override setFocusable(): void { /* tabs manage their own focus */ }
+			override get trapsArrowNavigation(): boolean { return true; }
+			override render(container: HTMLElement): void {
+				this.element = container;
+				container.classList.add('chat-open-tabs-action-item');
+				if (strip) {
+					append(container, strip.domNode);
+				}
+			}
+		};
+	}
+
 	override createActionViewItem(action: IAction, options?: IDropdownMenuActionViewItemOptions): IActionViewItem | undefined {
+		if (action.id === VIEWPANE_CHAT_TABS_ACTION.id) {
+			return this.createChatTabsActionViewItem(action);
+		}
+		if (action.id === ACTION_ID_CHAT_HISTORY && action instanceof MenuItemAction) {
+			return this.instantiationService.createInstance(ChatHistoryActionViewItem, action, options, (anchor: HTMLElement) => {
+				void this.showChatHistory(anchor);
+			});
+		}
 		if (action.id === AICustomizationManagementCommands.OpenEditor && action instanceof MenuItemAction) {
 			return this.instantiationService.createInstance(ChatCustomizationsActionViewItem, action, options, this.instantiationService.createInstance(ChatCustomizationsHover), 'chatToolbar', this.customizationMigrationsAvailable, false, undefined);
 		}
@@ -1371,12 +1411,19 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 	private chatTitle: string | undefined;
 
 	override get singleViewPaneContainerTitle(): string | undefined {
-		return this.sessionsListTitleActive ? this.sessionsListTitle : super.singleViewPaneContainerTitle;
+		if (this.sessionsListTitleActive) {
+			return this.sessionsListTitle;
+		}
+		// Non-empty so the merged container title uses this instead of the
+		// view descriptor's "Chat"; visually blank so open tabs own the header.
+		return ChatViewPane.BLANK_TITLE;
 	}
 
 	private get sessionsListTitle(): string {
 		return localize('chatViewSessionsListTitle', "Sessions");
 	}
+
+	private static readonly BLANK_TITLE = '\u00A0';
 
 	private setSessionsListTitleActive(active: boolean): void {
 		if (this.sessionsListTitleActive === active) {
@@ -1384,23 +1431,160 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		}
 		this.sessionsListTitleActive = active;
 		this.chatTitle ??= this.title;
-		this.updateTitle(active ? this.sessionsListTitle : this.chatTitle);
+		this.updateTitle(active ? this.sessionsListTitle : ChatViewPane.BLANK_TITLE);
+		// Refresh title actions so tabs host is added/removed with the sessions list title.
 		this.updateActions();
 	}
 
-	private createChatTitleControl(parent: HTMLElement): void {
-		this.titleControl = this._register(this.instantiationService.createInstance(ChatViewTitleControl,
-			parent,
-			{
-				focusChat: () => this._widget.focusInput(),
-				getInputUri: () => this._widget?.inputPart?.inputUri,
-			},
-			undefined
-		));
+	private restoreOpenTabsFromViewState(): void {
+		this.openTabsModel.restore(
+			{ openTabs: this.viewState.openTabs ?? [], activeTab: this.viewState.activeTab },
+			resource => this.chatService.getSession(resource)?.title,
+		);
+		if (this.viewState.sessionResource && !this.openTabsModel.has(this.viewState.sessionResource)) {
+			this.openTabsModel.open(this.viewState.sessionResource, this.chatService.getSession(this.viewState.sessionResource)?.title);
+		} else if (this.viewState.activeTab) {
+			try {
+				const active = URI.parse(this.viewState.activeTab);
+				if (this.openTabsModel.has(active)) {
+					this.viewState.sessionResource = active;
+				}
+			} catch {
+				// ignore
+			}
+		}
+	}
 
-		this._register(this.titleControl.onDidChangeHeight(() => {
-			this.relayout();
-		}));
+	private persistOpenTabsToViewState(): void {
+		const state = this.openTabsModel.toState();
+		this.viewState.openTabs = [...state.openTabs];
+		this.viewState.activeTab = state.activeTab;
+		if (this.openTabsModel.activeSessionResource) {
+			this.viewState.sessionResource = this.openTabsModel.activeSessionResource;
+		}
+	}
+
+	private syncOpenTabForModel(model: IChatModel | undefined): void {
+		if (!model) {
+			this.modelTitleListener.clear();
+			return;
+		}
+		this.openTabsModel.open(model.sessionResource, model.title || defaultNewChatTabTitle());
+		this.modelTitleListener.value = model.onDidChange(e => {
+			if (e.kind === 'setCustomTitle' || e.kind === 'addRequest') {
+				this.openTabsModel.setTitle(model.sessionResource, model.title || defaultNewChatTabTitle());
+			}
+		});
+	}
+
+	private async activateOpenTab(sessionResource: URI): Promise<void> {
+		if (isEqual(this._widget?.viewModel?.sessionResource, sessionResource)) {
+			this.openTabsModel.setActive(sessionResource);
+			this._widget?.focusInput();
+			return;
+		}
+		this.openTabsModel.open(sessionResource, this.openTabsModel.getTitle(sessionResource) || this.chatService.getSession(sessionResource)?.title);
+		await this.loadSession(sessionResource);
+		this._widget?.focusInput();
+	}
+
+	private async closeOpenTab(sessionResource: URI): Promise<void> {
+		const next = this.openTabsModel.close(sessionResource);
+		if (!next) {
+			// Last open chat tab closed — dismiss the Chat section; never spawn a replacement chat.
+			this.viewState.openTabs = [];
+			this.viewState.activeTab = undefined;
+			this.viewsService.closeView(ChatViewId);
+			return;
+		}
+		if (!isEqual(this._widget?.viewModel?.sessionResource, next)) {
+			await this.loadSession(next);
+		} else {
+			this.openTabsModel.setActive(next);
+		}
+		this._widget?.focusInput();
+	}
+
+	private async renameOpenTab(sessionResource: URI): Promise<void> {
+		const currentTitle = this.openTabsModel.getTitle(sessionResource)
+			|| this.chatService.getSession(sessionResource)?.title
+			|| this.agentSessionsService.model.getSession(sessionResource)?.label
+			|| defaultNewChatTabTitle();
+		const title = await this.quickInputService.input({
+			prompt: localize('chat.openTabs.renamePrompt', "Rename Chat"),
+			value: currentTitle,
+		});
+		if (!title?.trim()) {
+			return;
+		}
+		const nextTitle = title.trim();
+		const isLocal = getChatSessionType(sessionResource) === localChatSessionType
+			|| !!LocalChatSessionUri.parseLocalSessionId(sessionResource);
+		try {
+			if (isLocal) {
+				await this.chatService.setChatSessionTitle(sessionResource, nextTitle);
+			} else {
+				// Agent-host / contributed: resolve then rename. Drafts without a
+				// backend chat yet may fail — still update the local model + tab.
+				try {
+					await this.chatSessionsService.renameChatSession(sessionResource, nextTitle, CancellationToken.None);
+				} catch (err) {
+					this.logService.trace(`[ChatViewPane] host rename skipped: ${toErrorMessage(err)}`);
+				}
+				await this.chatService.setChatSessionTitle(sessionResource, nextTitle);
+			}
+			this.openTabsModel.setTitle(sessionResource, nextTitle);
+		} catch (err) {
+			this.notificationService.error(localize('chat.openTabs.renameFailed', "Failed to rename chat: {0}", toErrorMessage(err)));
+		}
+	}
+
+	private async deleteOpenTab(sessionResource: URI): Promise<void> {
+		const confirmed = await this.dialogService.confirm({
+			message: localize('chat.openTabs.deleteConfirm', "Are you sure you want to delete this chat?"),
+			detail: localize('chat.openTabs.deleteDetail', "This action cannot be undone."),
+			primaryButton: localize('chat.openTabs.deleteButton', "Delete"),
+		});
+		if (!confirmed.confirmed) {
+			return;
+		}
+		try {
+			await deleteChatSession(sessionResource, {
+				chatService: this.chatService,
+				chatSessionsService: this.chatSessionsService,
+				chatWidgetService: this.chatWidgetService,
+				commandService: this.commandService,
+			});
+			if (this.openTabsModel.has(sessionResource)) {
+				await this.closeOpenTab(sessionResource);
+			}
+		} catch (err) {
+			this.notificationService.error(localize('chat.openTabs.deleteFailed', "Failed to delete chat: {0}", toErrorMessage(err)));
+		}
+	}
+
+	async showChatHistory(anchor?: HTMLElement): Promise<void> {
+		await showChatHistoryMenu({
+			contextViewService: this.contextViewService,
+			chatService: this.chatService,
+			agentSessionsService: this.agentSessionsService,
+			chatSessionsService: this.chatSessionsService,
+			dialogService: this.dialogService,
+			commandService: this.commandService,
+			chatWidgetService: this.chatWidgetService,
+		}, {
+			openSession: async sessionResource => {
+				this.openTabsModel.open(sessionResource, this.chatService.getSession(sessionResource)?.title);
+				await this.loadSession(sessionResource);
+				this._widget?.focusInput();
+			},
+			onSessionRemoved: sessionResource => {
+				if (this.openTabsModel.has(sessionResource)) {
+					void this.closeOpenTab(sessionResource);
+				}
+			},
+			getActiveSessionResource: () => this._widget?.viewModel?.sessionResource,
+		}, { anchor });
 	}
 
 	//#endregion
@@ -1430,8 +1614,6 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 
 		// Track the active chat model and reveal it in the sessions control if side-by-side
 		this._register(chatWidget.onDidChangeViewModel(e => {
-			const model = chatWidget.viewModel?.model;
-			this.titleControl?.update(model);
 			this._currentSessionResource.set(chatWidget.viewModel?.sessionResource, undefined);
 			this.onDidChangeShownModel(e);
 
@@ -1841,9 +2023,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 			this._store.delete(transition);
 		}
 		this.setBoundChatResource(model?.sessionResource);
-
-		// Update title control
-		this.titleControl?.update(model);
+		this.syncOpenTabForModel(model);
 
 		// Update the toolbar context with new sessionId
 		this.updateActions();
@@ -2093,10 +2273,6 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 
 		// Voice bar is now inside the input container, no separate height deduction needed
 
-		// Title Control
-		const titleHeight = this.titleControl?.getHeight() ?? 0;
-		remainingHeight -= titleHeight;
-
 		// Sessions Control
 		const { heightReduction, widthReduction } = this.layoutSessionsControl(remainingHeight, remainingWidth);
 
@@ -2109,7 +2285,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		const inputMaxHeight = this.sessionsViewerOrientation === AgentSessionsViewerOrientation.Stacked ? remainingHeight : undefined;
 
 		// Chat Widget
-		this._widget.setWelcomeContentOffset(titleHeight + heightReduction);
+		this._widget.setWelcomeContentOffset(heightReduction);
 		if (layoutInput) {
 			this._widget.setInputPartMaxHeightOverride(inputMaxHeight);
 			this._widget.layout(remainingHeight - heightReduction, remainingWidth - widthReduction);
@@ -2324,6 +2500,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 				(this.viewState as Record<string, unknown>)[key] = value; // Assign all props to the memento so they get saved
 			}
 		}
+		this.persistOpenTabsToViewState();
 	}
 
 	override shouldShowWelcome(): boolean {
