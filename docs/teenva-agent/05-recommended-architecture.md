@@ -107,7 +107,7 @@ Assemble the prompt in a fixed order, and log the token estimate of each block:
 
 1. Stable system prompt (identity, tool rules, safety).
 2. Always-on rules (user rules, then workspace rules marked always).
-3. A short repo map: top-level layout, languages, how to build and test, taken from `AGENTS.md` / `.teenva/rules` and a cached scan. Not the file tree of a monorepo.
+3. A repo map from a full workspace scan: nested folder tree with file counts (noise dirs omitted), languages, manifests, and how to build and test from `AGENTS.md` / `.teenva/rules`. Large leaves collapse to counts so the prompt stays bounded.
 4. Skills catalog (names and one-line descriptions only).
 5. The compacted transcript.
 6. The new user message, with mode stamped on it.

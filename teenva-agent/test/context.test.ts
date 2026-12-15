@@ -4,8 +4,16 @@ import { assembleContext, buildRepoMap, globMatches, type ContextSource, type Wo
 import { buildSystemPrompt } from '../src/prompt.ts';
 
 const listing: WorkspaceListing = {
-	directories: ['src', 'docs', 'node_modules'],
-	files: ['src/a.ts', 'src/b.ts', 'docs/guide.md', 'node_modules/left-pad/index.js', 'package-lock.json'],
+	directories: ['src', 'src/nested', 'docs', 'node_modules'],
+	files: [
+		'src/a.ts',
+		'src/b.ts',
+		'src/nested/c.ts',
+		'docs/guide.md',
+		'node_modules/left-pad/index.js',
+		'package.json',
+		'package-lock.json',
+	],
 	manifests: [{
 		path: 'package.json',
 		content: JSON.stringify({ name: 'demo', scripts: { test: 'node --test', build: 'tsc' } }),
@@ -16,17 +24,28 @@ const listing: WorkspaceListing = {
 };
 
 describe('repository map', () => {
-	it('names folders, languages, scripts, and lockfiles without their bodies', () => {
-		const map = buildRepoMap(listing);
+	it('scans a nested tree, languages, scripts, and lockfiles without noise dirs or lockfile bodies', () => {
+		const map = buildRepoMap({
+			...listing,
+			configKeys: ['DATABASE_URL', 'API_TOKEN'],
+			architectureNotes: ['API layer owns HTTP; db owns persistence.'],
+		});
+		assert.match(map, /full scan/);
 		assert.match(map, /src\/ — source/);
 		assert.match(map, /docs\/ — documentation/);
-		assert.doesNotMatch(map, /node_modules/);
-		assert.match(map, /TypeScript: 2/);
+		assert.match(map, /nested\//);
+		assert.match(map, /c\.ts/);
+		assert.doesNotMatch(map, /├── node_modules|└── node_modules|left-pad/);
+		assert.match(map, /TypeScript: 3/);
 		assert.match(map, /test: node --test/);
 		assert.match(map, /Lockfiles \(names only\): package-lock\.json/);
 		assert.doesNotMatch(map, /lockfile-body/);
 		assert.match(map, /Run npm test/);
 		assert.match(map, /Use the edit tool/);
+		assert.match(map, /Architecture:/);
+		assert.match(map, /API layer owns HTTP/);
+		assert.match(map, /Config \/ env awareness:/);
+		assert.match(map, /DATABASE_URL/);
 	});
 });
 

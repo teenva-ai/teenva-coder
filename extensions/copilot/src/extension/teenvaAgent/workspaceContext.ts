@@ -6,11 +6,25 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { assembleContext, type ContextSource, type TeenvaContext, type WorkspaceListing } from '../../../../../teenva-agent/src/index.ts';
+import {
+	assembleContext,
+	loadIgnoreFromFiles,
+	shouldExcludePath,
+	vscodeExcludeGlob,
+	type ContextSource,
+	type IgnoreSet,
+	type TeenvaContext,
+	type WorkspaceListing,
+} from '../../../../../teenva-agent/src/index.ts';
 
-const EXCLUDE = '{**/node_modules/**,**/.git/**,**/out/**,**/dist/**,**/build/**,**/coverage/**}';
+const EXCLUDE = vscodeExcludeGlob();
 const LOCKFILES = ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'Cargo.lock', 'go.sum', 'composer.lock', 'Gemfile.lock', 'poetry.lock'];
 const MANIFESTS = ['package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml'];
+/** Cap on workspace files fed into the repository map tree. */
+const FILE_SCAN_CAP = 12_000;
+/** Max path depth for nested manifests (packages/foo/package.json = 3). */
+const MANIFEST_MAX_DEPTH = 4;
+const MANIFEST_CAP = 60;
 
 const EMPTY_CONTEXT: TeenvaContext = { repoMap: '', rules: [], skills: [], globRules: [] };
 
@@ -26,8 +40,12 @@ export async function loadTeenvaWorkspaceContext(root: string): Promise<TeenvaCo
 
 async function loadListing(root: string): Promise<WorkspaceListing> {
 	const folder = folderFor(root);
-	const directories = folder ? await topDirectories(folder.uri) : [];
-	const files = folder ? await relativeFiles(folder, '**/*', 4000) : [];
+	const ignore = await loadWorkspaceIgnore(root);
+	const scanned = folder ? await relativeFiles(folder, '**/*', FILE_SCAN_CAP) : [];
+	const files = scanned
+		.map(file => file.split(path.sep).join('/'))
+		.filter(file => !shouldExcludePath(file, ignore));
+	const directories = directoriesFromFiles(files);
 	const manifests = await readManifests(root);
 	const readme = await readText(path.join(root, 'README.md'), 8_000);
 	const agentsExcerpt = await readText(path.join(root, 'AGENTS.md'), 8_000);
@@ -37,6 +55,8 @@ async function loadListing(root: string): Promise<WorkspaceListing> {
 			lockfiles.push(name);
 		}
 	}
+	const configKeys = await loadEnvKeyNames(root);
+	const architectureNotes = architectureNotesFrom(files, manifests);
 	return {
 		directories,
 		files,
@@ -44,7 +64,100 @@ async function loadListing(root: string): Promise<WorkspaceListing> {
 		readme,
 		agentsExcerpt,
 		lockfiles,
+		ignore,
+		configKeys,
+		architectureNotes,
 	};
+}
+
+async function loadWorkspaceIgnore(root: string): Promise<IgnoreSet> {
+	const contents: Array<{ path: string; content: string }> = [];
+	const folder = folderFor(root);
+	if (folder) {
+		const nested = await relativeFiles(folder, '**/{.gitignore,.teenvaignore}', 80);
+		for (const relative of nested) {
+			const content = await readText(path.join(root, relative));
+			if (content) {
+				contents.push({ path: relative.split(path.sep).join('/'), content });
+			}
+		}
+	}
+	if (contents.length === 0) {
+		for (const name of ['.gitignore', '.teenvaignore']) {
+			const content = await readText(path.join(root, name));
+			if (content) {
+				contents.push({ path: name, content });
+			}
+		}
+	}
+	return loadIgnoreFromFiles(contents);
+}
+
+async function loadEnvKeyNames(root: string): Promise<string[]> {
+	const keys = new Set<string>();
+	for (const name of ['.env.example', '.env.sample', '.env.template', '.env']) {
+		const content = await readText(path.join(root, name), 16_000);
+		if (!content) {
+			continue;
+		}
+		for (const match of content.matchAll(/^(?:export\s+)?([A-Za-z_][\w]*)\s*=/gm)) {
+			if (match[1] && !match[1].startsWith('#')) {
+				keys.add(match[1]);
+			}
+		}
+	}
+	return [...keys].sort((a, b) => a.localeCompare(b)).slice(0, 60);
+}
+
+function architectureNotesFrom(
+	files: string[],
+	manifests: Array<{ path: string; content: string }>,
+): string[] {
+	const notes: string[] = [];
+	const tops = new Map<string, number>();
+	for (const file of files) {
+		const top = file.split('/')[0];
+		if (top && file.includes('/')) {
+			tops.set(top, (tops.get(top) ?? 0) + 1);
+		}
+	}
+	const ranked = [...tops.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+	if (ranked.length > 0) {
+		notes.push(`Top folders by file count: ${ranked.map(([name, count]) => `${name}/ (${count})`).join(', ')}`);
+	}
+	const pkg = manifests.find(item => item.path === 'package.json' || item.path.endsWith('/package.json'));
+	if (pkg) {
+		try {
+			const parsed = JSON.parse(pkg.content) as { name?: string; workspaces?: unknown };
+			if (typeof parsed.name === 'string' && parsed.name) {
+				notes.push(`Package name: ${parsed.name}`);
+			}
+			if (parsed.workspaces) {
+				notes.push('Workspace / monorepo manifests detected.');
+			}
+		} catch {
+			// ignore bad package.json
+		}
+	}
+	const hasBackend = files.some(file => /(?:^|\/)(?:backend|server|api)\//.test(file));
+	const hasFrontend = files.some(file => /(?:^|\/)(?:frontend|web|ui|app)\//.test(file) || file.endsWith('.svelte') || file.endsWith('.tsx'));
+	if (hasBackend && hasFrontend) {
+		notes.push('Likely split frontend/backend layout.');
+	}
+	return notes.slice(0, 8);
+}
+
+/** Unique folder paths (all depths) derived from the scanned file list. */
+function directoriesFromFiles(files: string[]): string[] {
+	const dirs = new Set<string>();
+	for (const file of files) {
+		const normalized = file.replace(/\\/g, '/');
+		const parts = normalized.split('/').filter(Boolean);
+		for (let index = 1; index < parts.length; index++) {
+			dirs.add(parts.slice(0, index).join('/'));
+		}
+	}
+	return [...dirs].sort((a, b) => a.localeCompare(b));
 }
 
 async function loadSources(root: string): Promise<ContextSource[]> {
@@ -187,9 +300,16 @@ async function readManifests(root: string): Promise<Array<{ path: string; conten
 	}
 	const manifests: Array<{ path: string; content: string }> = [];
 	for (const name of MANIFESTS) {
-		const paths = await relativeFiles(folder, `**/${name}`, 30);
+		if (manifests.length >= MANIFEST_CAP) {
+			break;
+		}
+		const paths = await relativeFiles(folder, `**/${name}`, MANIFEST_CAP);
 		for (const relative of paths) {
-			if (relative.split(/[/\\]/).length > 2) {
+			if (manifests.length >= MANIFEST_CAP) {
+				break;
+			}
+			const depth = relative.split(/[/\\]/).filter(Boolean).length;
+			if (depth > MANIFEST_MAX_DEPTH) {
 				continue;
 			}
 			const content = await readText(path.join(root, relative), 32_000);
@@ -199,15 +319,6 @@ async function readManifests(root: string): Promise<Array<{ path: string; conten
 		}
 	}
 	return manifests;
-}
-
-async function topDirectories(uri: vscode.Uri): Promise<string[]> {
-	try {
-		const entries = await vscode.workspace.fs.readDirectory(uri);
-		return entries.filter(([, kind]) => kind === vscode.FileType.Directory).map(([name]) => name);
-	} catch {
-		return [];
-	}
 }
 
 async function relativeFiles(folder: vscode.WorkspaceFolder, pattern: string, max: number): Promise<string[]> {

@@ -3,6 +3,44 @@ export type { CodingAgentMetadata } from './chat-selection.ts';
 export { chunkSource, describeSearchIndex, emptyStoredIndex, parseStoredIndex, queryLooksLikeQuestion, rankChunks, resolveSearchKind, searchIndexFromStored, serializeStoredIndex, trustedIndex, upsertStoredFile, withEmbeddings } from './search-index.ts';
 export type { SearchChunk, SearchIndex, StoredSearchIndex } from './search-index.ts';
 export { EMBED_DIMS, LOCAL_EMBEDDER } from './search-index.ts';
+export {
+	CODE_INDEX_DB_NAME,
+	CODE_INDEX_DIR,
+	CODE_INDEX_EMBEDDER,
+	CODE_INDEX_NEURAL_EMBEDDER,
+	CODE_INDEX_SCHEMA_VERSION,
+	CodeIndexStore,
+	NEURAL_EMBED_DIMS,
+	NEURAL_EMBEDDER,
+	VECTOR_DB_NAME,
+	VectorStore,
+	codeIndexDbPath,
+	configureEmbedder,
+	contentHash,
+	createEmbedder,
+	ensureTreeSitter,
+	extractFile,
+	extractFileAsync,
+	extractImports,
+	extractWithTreeSitter,
+	loadIgnoreFromFiles,
+	reciprocalRankFusion,
+	recordRetrievalLatency,
+	shouldExcludePath,
+	summarizeLatencies,
+	vectorDbPath,
+	vscodeExcludeGlob,
+} from './code-index/index.ts';
+export type {
+	CodeIndexHit,
+	CodeIndexQueryResult,
+	CodeIndexUpsertResult,
+	Embedder,
+	ExtractedFile,
+	ExtractParser,
+	IgnoreSet,
+	RetrievalLatencySample,
+} from './code-index/index.ts';
 export { buildTabPrompt, parseTabCompletion, recentEditSummary, requestTabCompletion } from './tab.ts';
 export type { TabEdit, TabPrompt } from './tab.ts';
 export { filesToRestore } from './checkpoint.ts';

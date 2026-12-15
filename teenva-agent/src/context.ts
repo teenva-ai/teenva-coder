@@ -1,6 +1,10 @@
 import type { GlobRule, Skill } from './types.ts';
+import { shouldExcludePath, type IgnoreSet } from './code-index/ignore.ts';
+import { isConfigPath } from './code-index/intelligence.ts';
 
-const MAP_CAP = 12_000;
+const MAP_CAP = 16_000;
+const TREE_LINE_CAP = 220;
+const TREE_MAX_DEPTH = 6;
 const README_LINES = 40;
 const AGENTS_EXCERPT_LINES = 40;
 const RULE_CAP = 4_000;
@@ -8,7 +12,20 @@ const RULES_TOTAL_CAP = 16_000;
 const SKILL_BODY_CAP = 24_000;
 const DESCRIPTION_CAP = 240;
 
-const SKIP_DIR = new Set(['node_modules', '.git', 'out', 'dist', 'build', 'coverage']);
+const NOTABLE_FILES = new Set([
+	'package.json',
+	'cargo.toml',
+	'go.mod',
+	'pyproject.toml',
+	'readme.md',
+	'agents.md',
+	'tsconfig.json',
+	'jsconfig.json',
+	'dockerfile',
+	'docker-compose.yml',
+	'docker-compose.yaml',
+	'makefile',
+]);
 
 const LOCKFILES = new Set([
 	'package-lock.json',
@@ -50,6 +67,8 @@ const LANGUAGE_BY_EXT: Record<string, string> = {
 	'.scss': 'CSS',
 	'.sql': 'SQL',
 	'.sh': 'Shell',
+	'.svelte': 'Svelte',
+	'.vue': 'Vue',
 };
 
 export interface WorkspaceListing {
@@ -61,6 +80,12 @@ export interface WorkspaceListing {
 	/** Root AGENTS.md, capped by the caller. Nested files are passed separately as rules. */
 	agentsExcerpt?: string;
 	lockfiles: string[];
+	/** Optional ignore rules (.gitignore / .teenvaignore). */
+	ignore?: IgnoreSet;
+	/** Env/config key names only (never secret values). */
+	configKeys?: string[];
+	/** Short architecture notes from the host (layers, entrypoints). */
+	architectureNotes?: string[];
 }
 
 export interface ContextSource {
@@ -102,20 +127,31 @@ export function assembleContext(listing: WorkspaceListing, sources: ContextSourc
 }
 
 export function buildRepoMap(listing: WorkspaceListing): string {
-	const lines: string[] = ['Workspace layout (one level). This is not a file listing.'];
-	const directories = listing.directories
-		.map(name => name.replace(/\\/g, '/').replace(/\/$/, ''))
-		.filter(name => name && !name.includes('/') && !SKIP_DIR.has(name));
-	if (directories.length === 0) {
-		lines.push('Top level: (no subfolders)');
+	const files = listing.files
+		.map(file => file.replace(/\\/g, '/'))
+		.filter(file => file.length > 0 && !shouldExcludePath(file, listing.ignore));
+	const tree = buildFileTree(files);
+	const folderCount = countDirectories(tree);
+	const lines: string[] = [
+		'Workspace layout (full scan). Noise directories, binaries, and ignore rules are omitted.',
+		`Scanned ${files.length} files across ${folderCount} folders.`,
+		'',
+		'Tree:',
+	];
+	const treeLines = formatFileTree(tree, TREE_LINE_CAP, TREE_MAX_DEPTH);
+	if (treeLines.length === 0) {
+		lines.push('(empty workspace)');
 	} else {
-		lines.push('Top level:');
-		for (const name of directories.sort()) {
-			lines.push(`- ${name}/ — ${folderRole(name)}`);
-		}
+		lines.push(...treeLines);
 	}
 
-	const languages = languageCounts(listing.files);
+	const architecture = architectureSection(files, listing.architectureNotes);
+	if (architecture.length > 0) {
+		lines.push('', 'Architecture:');
+		lines.push(...architecture);
+	}
+
+	const languages = languageCounts(files, listing.ignore);
 	if (languages.length > 0) {
 		lines.push('', 'Languages by file count:');
 		for (const [language, count] of languages) {
@@ -127,9 +163,20 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 		lines.push('', `Lockfiles (names only): ${listing.lockfiles.join(', ')}`);
 	}
 
+	const configFiles = files.filter(file => isConfigPath(file)).slice(0, 30);
+	if (configFiles.length > 0 || (listing.configKeys?.length ?? 0) > 0) {
+		lines.push('', 'Config / env awareness:');
+		if (configFiles.length > 0) {
+			lines.push(`- Files: ${configFiles.join(', ')}`);
+		}
+		if (listing.configKeys && listing.configKeys.length > 0) {
+			lines.push(`- Env keys (names only): ${listing.configKeys.slice(0, 40).join(', ')}`);
+		}
+	}
+
 	const manifestNotes = listing.manifests
-		.filter(manifest => !isSkippedPath(manifest.path))
-		.slice(0, 20)
+		.filter(manifest => !shouldExcludePath(manifest.path, listing.ignore))
+		.slice(0, 40)
 		.map(summarizeManifest)
 		.filter((note): note is string => note !== undefined);
 	if (manifestNotes.length > 0) {
@@ -151,6 +198,164 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 		return map;
 	}
 	return `${map.slice(0, MAP_CAP)}\n…[repository map truncated]`;
+}
+
+function architectureSection(files: string[], notes?: string[]): string[] {
+	const lines: string[] = [];
+	if (notes && notes.length > 0) {
+		lines.push(...notes.slice(0, 12).map(note => `- ${note}`));
+	}
+	const top = new Map<string, number>();
+	for (const file of files) {
+		const part = file.split('/')[0];
+		if (!part || !file.includes('/')) {
+			continue;
+		}
+		top.set(part, (top.get(part) ?? 0) + 1);
+	}
+	const layers = [...top.entries()]
+		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+		.slice(0, 12)
+		.map(([name, count]) => `- ${name}/ — ${folderRole(name)} (${count} files)`);
+	for (const layer of layers) {
+		if (!lines.includes(layer)) {
+			lines.push(layer);
+		}
+	}
+	const entrypoints = files.filter(file => {
+		const base = baseName(file).toLowerCase();
+		return base === 'main.ts' || base === 'main.py' || base === 'main.go' || base === 'index.ts' || base === 'index.js'
+			|| base === 'app.ts' || base === 'app.py' || base === 'server.ts' || base === '+layout.svelte' || base === 'manage.py';
+	}).slice(0, 12);
+	if (entrypoints.length > 0) {
+		lines.push(`- Entrypoints: ${entrypoints.join(', ')}`);
+	}
+	return lines.slice(0, 20);
+}
+
+interface FileTreeNode {
+	dirs: Map<string, FileTreeNode>;
+	files: string[];
+}
+
+function buildFileTree(files: string[]): FileTreeNode {
+	const root: FileTreeNode = { dirs: new Map(), files: [] };
+	for (const file of files) {
+		const parts = file.split('/').filter(Boolean);
+		if (parts.length === 0) {
+			continue;
+		}
+		let node = root;
+		for (let index = 0; index < parts.length - 1; index++) {
+			const part = parts[index];
+			let child = node.dirs.get(part);
+			if (!child) {
+				child = { dirs: new Map(), files: [] };
+				node.dirs.set(part, child);
+			}
+			node = child;
+		}
+		const base = parts[parts.length - 1];
+		if (base && !node.files.includes(base)) {
+			node.files.push(base);
+		}
+	}
+	return root;
+}
+
+function countDirectories(node: FileTreeNode): number {
+	let total = node.dirs.size;
+	for (const child of node.dirs.values()) {
+		total += countDirectories(child);
+	}
+	return total;
+}
+
+function countFiles(node: FileTreeNode): number {
+	let total = node.files.length;
+	for (const child of node.dirs.values()) {
+		total += countFiles(child);
+	}
+	return total;
+}
+
+function formatFileTree(root: FileTreeNode, lineCap: number, maxDepth: number): string[] {
+	const lines: string[] = [];
+	const entries = sortedTreeEntries(root);
+	for (let index = 0; index < entries.length; index++) {
+		if (lines.length >= lineCap) {
+			lines.push('…');
+			break;
+		}
+		const entry = entries[index];
+		const isLast = index === entries.length - 1;
+		appendTreeEntry(lines, entry, '', isLast, 1, lineCap, maxDepth);
+	}
+	return lines;
+}
+
+type TreeEntry =
+	| { kind: 'dir'; name: string; node: FileTreeNode }
+	| { kind: 'file'; name: string };
+
+function sortedTreeEntries(node: FileTreeNode): TreeEntry[] {
+	const dirs = [...node.dirs.entries()]
+		.sort((a, b) => a[0].localeCompare(b[0]))
+		.map(([name, child]) => ({ kind: 'dir' as const, name, node: child }));
+	const files = chooseVisibleFiles(node.files)
+		.sort((a, b) => a.localeCompare(b))
+		.map(name => ({ kind: 'file' as const, name }));
+	return [...dirs, ...files];
+}
+
+function chooseVisibleFiles(files: string[]): string[] {
+	const notable = files.filter(name => NOTABLE_FILES.has(name.toLowerCase()));
+	if (files.length <= 8) {
+		return files;
+	}
+	if (notable.length > 0) {
+		return notable.slice(0, 8);
+	}
+	return files.slice(0, 6);
+}
+
+function appendTreeEntry(
+	lines: string[],
+	entry: TreeEntry,
+	prefix: string,
+	isLast: boolean,
+	depth: number,
+	lineCap: number,
+	maxDepth: number,
+): void {
+	if (lines.length >= lineCap) {
+		return;
+	}
+	const branch = isLast ? '└── ' : '├── ';
+	if (entry.kind === 'file') {
+		lines.push(`${prefix}${branch}${entry.name}`);
+		return;
+	}
+	const total = countFiles(entry.node);
+	const role = depth === 1 ? ` — ${folderRole(entry.name)}` : '';
+	const countLabel = total > 0 ? ` (${total} file${total === 1 ? '' : 's'})` : '';
+	lines.push(`${prefix}${branch}${entry.name}/${role}${countLabel}`);
+	const childPrefix = `${prefix}${isLast ? '    ' : '│   '}`;
+	const children = sortedTreeEntries(entry.node);
+	const deepen = depth < maxDepth && total > 0 && (depth < 3 || total <= 80 || children.some(child => child.kind === 'dir'));
+	if (!deepen) {
+		if (total > entry.node.files.length && lines.length < lineCap) {
+			lines.push(`${childPrefix}…`);
+		}
+		return;
+	}
+	for (let index = 0; index < children.length; index++) {
+		if (lines.length >= lineCap) {
+			lines.push(`${childPrefix}…`);
+			return;
+		}
+		appendTreeEntry(lines, children[index], childPrefix, index === children.length - 1, depth + 1, lineCap, maxDepth);
+	}
 }
 
 export function globMatches(pattern: string, filePath: string): boolean {
@@ -319,10 +524,10 @@ function capRules(rules: string[]): string[] {
 	return kept;
 }
 
-function languageCounts(files: string[]): Array<[string, number]> {
+function languageCounts(files: string[], ignore?: IgnoreSet): Array<[string, number]> {
 	const counts = new Map<string, number>();
 	for (const file of files) {
-		if (isSkippedPath(file) || isLockfile(file)) {
+		if (shouldExcludePath(file, ignore) || isLockfile(file)) {
 			continue;
 		}
 		const extension = extensionOf(file);
@@ -553,10 +758,6 @@ function cap(text: string, limit: number): string {
 		return text;
 	}
 	return `${text.slice(0, limit)}\n…[truncated]`;
-}
-
-function isSkippedPath(filePath: string): boolean {
-	return filePath.replace(/\\/g, '/').split('/').some(part => SKIP_DIR.has(part));
 }
 
 function isLockfile(filePath: string): boolean {

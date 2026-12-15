@@ -107,7 +107,7 @@ Stable prefix:
 
 Volatile suffix:
 
-- Workspace roots and a one-screen repo map.
+- Workspace roots and a full-scan repo map (nested tree with file counts; truncated to a prompt budget).
 - Always-on rules.
 - Skill catalog.
 - Transcript.

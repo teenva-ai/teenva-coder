@@ -27,7 +27,6 @@ import { ExcludeSettingOptions, ExtendedLanguageModelToolResult, LanguageModelPr
 import { IBuildPromptContext } from '../../prompt/common/intents';
 import { renderPromptElementJSON } from '../../prompts/node/base/promptRenderer';
 import { Tag } from '../../prompts/node/base/tag';
-import { isHashedSearchQuestion } from '../../teenvaAgent/hashedQuestionRank';
 import { hashedQuestionHits } from '../../teenvaAgent/workspaceSearchIndex';
 import { ToolName } from '../common/toolNames';
 import { CopilotToolMode, ICopilotTool, ToolRegistry } from '../common/toolsRegistry';
@@ -159,25 +158,23 @@ Then if you want to include those files you can call the tool again by setting "
 		}
 
 		const root = this.workspaceService.getWorkspaceFolders()[0]?.fsPath;
-		let hashed: string | undefined;
-		if (isHashedSearchQuestion(options.input.query)) {
-			try {
-				hashed = await hashedQuestionHits(options.input.query, root);
-			} catch {
-				hashed = undefined;
-			}
+		let indexed: string | undefined;
+		try {
+			indexed = await hashedQuestionHits(options.input.query, root);
+		} catch {
+			indexed = undefined;
 		}
-		if (hashed && results.length === 0) {
-			const result = new ExtendedLanguageModelToolResult([new LanguageModelTextPart(hashed)]);
-			result.toolResultMessage = new MarkdownString(l10n.t`Searched the local index`);
+		if (indexed && results.length === 0) {
+			const result = new ExtendedLanguageModelToolResult([new LanguageModelTextPart(indexed)]);
+			result.toolResultMessage = new MarkdownString(l10n.t`Searched the local code index`);
 			return result;
 		}
 
 		const rendered = useGrepStyle ?
 			await this.renderGrepStyle(results, options, maxResults, globResult, isRegExp, noMatchInstructions, token) :
 			await this.renderTagStyle(results, options, maxResults, maxResultsCap, globResult, askedForTooManyResults, isRegExp, noMatchInstructions, token);
-		if (hashed) {
-			rendered.content.unshift(new LanguageModelTextPart(`${hashed}\n`));
+		if (indexed) {
+			rendered.content.unshift(new LanguageModelTextPart(`${indexed}\n`));
 		}
 		return rendered;
 	}

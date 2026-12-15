@@ -23,6 +23,19 @@ Semantic top-1: 8/8. Literal search of the question on the expected file: 0/8.
 
 `src/notes.ts` contains the first question as a comment. Ripgrep finds that comment and does not find `openDatabase`. The hashed index ranks `openDatabase` first. `src/files.ts` defines `openFile` as a distractor for the same question.
 
+## Code index Recall@K / MRR (15 Dec 2026)
+
+Measured by `teenva-agent/test/code-index-eval.test.ts` using `CodeIndexStore.queryAsync` on the same fixture (neural embedder off; hash + FTS + symbol + local rerank + recency).
+
+| Metric | Score |
+| --- | --- |
+| Recall@1 | 8/8 (100%) |
+| Recall@3 | 8/8 (100%) |
+| Recall@5 | 8/8 (100%) |
+| MRR | 1.000 |
+
+Helpers live in `teenva-agent/src/code-index/metrics.ts` (`recallAtK`, `meanReciprocalRank`).
+
 ## Not measured
 
-Tab accept and dismiss counts. That needs a built editor and a recorded typing session. The live editor task score in [baseline.md](baseline.md) is still unmeasured.
+Tab accept and dismiss counts. That needs a built editor and a recorded typing session. The live editor task score in [baseline.md](baseline.md) is still unmeasured. Neural embedding accuracy on this fixture (Ollama `qwen3-embedding:4b`) is not part of the default CI suite.
