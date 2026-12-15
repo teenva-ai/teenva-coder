@@ -1,9 +1,9 @@
 Template: @@NAME@@/add-microsoft-repo
 Type: boolean
-Default: true
-Description: Add Microsoft apt repository for Visual Studio Code?
- The installer would like to add the Microsoft repository and signing
- key to update VS Code through apt.
+Default: false
+Description: Add the Teenva apt repository for Teenva Coder?
+ The installer can add a package repository and signing key so
+ Teenva Coder can be updated through apt.
 
 Template: @@NAME@@/add-copilot-command
 Type: boolean
@@ -11,4 +11,4 @@ Default: true
 Description: Add the copilot command for GitHub Copilot CLI to PATH?
  The installer would like to add /usr/bin/copilot, which runs GitHub
  Copilot CLI and offers to install it when it's missing. The
- CopilotCliCommand policy in /etc/vscode/policy.json takes precedence.
+ CopilotCliCommand policy takes precedence when configured.

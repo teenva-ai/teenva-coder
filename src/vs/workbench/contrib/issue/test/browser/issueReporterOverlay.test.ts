@@ -1474,8 +1474,8 @@ suite('IssueReporterOverlay', () => {
 		const rendered = store.add(instantiation.get(IMarkdownRendererService).render(new MarkdownString(body, { supportHtml: true })));
 		const rows = [...rendered.element.querySelector('table')!.querySelectorAll('tbody tr')]
 			.map(row => [...row.querySelectorAll('td')].map(cell => cell.textContent))
-			.filter(([label]) => label === 'VS Code Version' || label === 'OS Version');
-		assert.deepStrictEqual(rows, [['VS Code Version', version], ['OS Version', 'First|lineSecond\\line']]);
+			.filter(([label]) => label === 'Teenva Coder Version' || label === 'OS Version');
+		assert.deepStrictEqual(rows, [['Teenva Coder Version', version], ['OS Version', 'First|lineSecond\\line']]);
 	});
 
 	test('keeps optional diagnostic inclusion controls visible while each detail section is collapsed', () => {

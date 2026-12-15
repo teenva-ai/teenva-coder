@@ -1,15 +1,15 @@
 name: @@NAME@@
 version: '@@VERSION@@'
-title: Visual Studio Code
-summary: Code editing. Redefined.
+title: Teenva Coder
+summary: AI-powered code editing.
 description: |
-  Visual Studio Code is a new choice of tool that combines the
-  simplicity of a code editor with what developers need for the core
+  Teenva Coder is an AI-powered code editor that combines a familiar
+  editing experience with deep AI assistance for the core
   edit-build-debug cycle.
-contact: https://github.com/microsoft/vscode
-issues: https://github.com/microsoft/vscode/issues
-source-code: https://github.com/microsoft/vscode
-website: https://code.visualstudio.com/
+contact: https://coder.teenvaai.in/support
+issues: https://github.com/Teenva-Team/teenvacoder/issues
+source-code: https://github.com/Teenva-Team/teenvacoder
+website: https://coder.teenvaai.in/
 
 platforms:
   @@ARCHITECTURE@@:

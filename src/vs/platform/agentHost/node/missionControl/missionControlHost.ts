@@ -283,7 +283,7 @@ export function getMissionControlEnvironmentName(product: IProductService, machi
 export function formatMissionControlEnvironmentName(product: IProductService, name: string): string {
 	const applicationName = product.quality === 'stable' ? 'VS Code'
 		: product.quality === 'insider' ? 'VS Code Insiders'
-			: product.nameShort === 'Code - OSS' || product.nameShort === 'Code - OSS Dev' ? 'VS Code OSS' : product.nameShort;
+			: product.nameShort;
 	return `${name} (${applicationName})`;
 }
 

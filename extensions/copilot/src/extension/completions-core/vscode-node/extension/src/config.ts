@@ -127,7 +127,7 @@ export class VSCodeEditorInfo implements ICompletionsEditorAndPluginInfo {
 		};
 	}
 	getEditorPluginInfo() {
-		return { name: 'copilot-chat', readableName: 'Teenva AI for Visual Studio Code', version: packageJson.version };
+		return { name: 'copilot-chat', readableName: 'Teenva AI for Teenva Coder', version: packageJson.version };
 	}
 	getRelatedPluginInfo() {
 		// Any additions to this list should also be added as a known filter in

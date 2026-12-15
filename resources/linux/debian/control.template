@@ -5,14 +5,13 @@ Depends: @@DEPENDS@@
 Recommends: @@RECOMMENDS@@
 Priority: optional
 Architecture: @@ARCHITECTURE@@
-Maintainer: Microsoft Corporation <vscode-linux@microsoft.com>
-Homepage: https://code.visualstudio.com/
+Maintainer: Teenva AI and Digital Ventures Private Limited <support@teenvaai.com>
+Homepage: https://coder.teenvaai.in/
 Installed-Size: @@INSTALLEDSIZE@@
-Provides: visual-studio-@@NAME@@
-Conflicts: visual-studio-@@NAME@@
-Replaces: visual-studio-@@NAME@@
-Description: Code editing. Redefined.
- Visual Studio Code is a new choice of tool that combines the simplicity of
- a code editor with what developers need for the core edit-build-debug cycle.
- See https://code.visualstudio.com/docs/setup/linux for installation
- instructions and FAQ.
+Provides: @@NAME@@
+Conflicts: @@NAME@@
+Replaces: @@NAME@@
+Description: AI-powered code editing.
+ Teenva Coder is an AI-powered code editor that combines a familiar editing
+ experience with deep AI assistance for the core edit-build-debug cycle.
+ See https://coder.teenvaai.in/downloads for installation instructions and FAQ.

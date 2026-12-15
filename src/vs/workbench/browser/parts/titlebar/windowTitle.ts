@@ -419,7 +419,7 @@ export class WindowTitle extends Disposable {
 	 * {folderName}: e.g. myFolder
 	 * {folderPath}: e.g. /Users/Development/myFolder
 	 * {folderLocation}: e.g. my-location, only while the folder is at an alternate location
-	 * {appName}: e.g. VS Code
+	 * {appName}: e.g. Teenva Coder
 	 * {remoteName}: e.g. SSH
 	 * {dirty}: indicator
 	 * {focusedView}: e.g. Terminal
