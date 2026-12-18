@@ -165,7 +165,7 @@ class BestPracticesTool implements ICopilotTool<IBestPracticesParams> {
 				}, abort.signal);
 				if (result.text.trim()) {
 					const { notePlanKnowledgeHit } = await import('../codingAgentPlanGuard');
-					notePlanKnowledgeHit(undefined, result.hits?.map(hit => hit.id) ?? []);
+					notePlanKnowledgeHit(undefined, result.rules.map(hit => hit.id));
 					return textResult(capKnowledgeText(result.text));
 				}
 				return textResult(NOTHING_FOUND);

@@ -210,7 +210,8 @@ function fromLocalEsbuild(extensionPath: string, esbuildConfigFileName: string, 
 	// Ensure those externals are included in the packaged built-in extension.
 	const packagedDependenciesByExtension: Record<string, string[]> = {
 		'git': ['@vscode/fs-copyfile'],
-		'copilot': ['@vscode/copilot-typescript-server-plugin'],
+		// playwright + playwright-core: BrowserSession dynamic-imports these at runtime (headless browser tools).
+		'copilot': ['@vscode/copilot-typescript-server-plugin', 'playwright', 'playwright-core'],
 	};
 	const packagedDependencies = packagedDependenciesByExtension[extensionName] ?? [];
 
@@ -241,11 +242,32 @@ function fromLocalEsbuild(extensionPath: string, esbuildConfigFileName: string, 
 		const entries = new Map<string, IExtensionFile>(fileNames.map(fileName => [fileName, { path: fileName, localPath: path.join(extensionPath, fileName) }]));
 		// Like `vsce package`, which packages the files of the dependencies that the `.vscodeignore` selects.
 		const isPackaged = createVscodeignoreFilter(extensionPath);
+		const resolvedDependencyFolders = new Map<string, string>();
 		for (const dependency of packagedDependencies) {
+			// Prefer the version nested under an already-packaged parent (pnpm layout), so
+			// e.g. playwright-core matches playwright rather than a different hoisted copy.
+			let dependencyFolder: string | undefined;
+			for (const parentFolder of resolvedDependencyFolders.values()) {
+				try {
+					const parentPkg = JSON.parse(fs.readFileSync(path.join(parentFolder, 'package.json'), 'utf8')) as {
+						dependencies?: Record<string, string>;
+						optionalDependencies?: Record<string, string>;
+					};
+					const parentDeps = { ...parentPkg.dependencies, ...parentPkg.optionalDependencies };
+					if (parentDeps[dependency]) {
+						// realpath: pnpm links packages into .pnpm/.../node_modules where siblings live
+						dependencyFolder = findPackageFolder(fs.realpathSync(parentFolder), dependency);
+						break;
+					}
+				} catch {
+					// keep looking / fall back below
+				}
+			}
 			// The package can be hoisted out of the extension's node_modules; it is packaged at
 			// node_modules/<dependency> inside the extension. Only the package's own files are
 			// packaged: its dependencies (e.g. build-time node-addon-api) can be nested in it.
-			const dependencyFolder = findPackageFolder(extensionPath, dependency);
+			dependencyFolder ??= findPackageFolder(extensionPath, dependency);
+			resolvedDependencyFolders.set(dependency, dependencyFolder);
 			for (const localPath of glob.sync(path.join(dependencyFolder, '**'), { nodir: true, dot: true, ignore: path.join(dependencyFolder, 'node_modules', '**') })) {
 				const filePath = path.join('node_modules', dependency, path.relative(dependencyFolder, localPath));
 				// Exclude non-.node files from build directories to avoid timestamp-sensitive

@@ -7,7 +7,7 @@ import { loadHarnessTasks } from './loader.ts';
 import { runHarness } from './runner.ts';
 import { formatScorePercent } from './score.ts';
 import { writeHarnessReports } from './write-report.ts';
-import type { FailureLabel, HarnessScorecard, TaskRunResult, ToolStep } from './types.ts';
+import type { FailureLabel, HarnessScorecard, ToolStep } from './types.ts';
 
 /**
  * P0-C.7.F2: after verify/nudge fixes, decide whether remaining live failures need a stronger

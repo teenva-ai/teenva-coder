@@ -30,6 +30,26 @@ const baseBuildOptions = {
 	treeShaking: true
 } satisfies esbuild.BuildOptions;
 
+/**
+ * Playwright must ship with the extension (see packagedDependenciesByExtension in
+ * build/lib/extensions.ts), but it cannot be inlined into the esbuild JS bundle:
+ * playwright-core pulls optional chromium-bidi paths and fsevents .node binaries.
+ * Keep them external here; the product pack copies the packages into node_modules/.
+ */
+const optionalNativeExternals = [
+	'playwright',
+	'playwright-core',
+	'chromium-bidi',
+	'fsevents',
+];
+
+const externalNativeNodePlugin: esbuild.Plugin = {
+	name: 'external-native-node',
+	setup(build) {
+		build.onResolve({ filter: /\.node$/ }, (args) => ({ path: args.path, external: true }));
+	},
+};
+
 const baseNodeBuildOptions = {
 	...baseBuildOptions,
 	external: [
@@ -43,8 +63,10 @@ const baseNodeBuildOptions = {
 		'electron', // this is for simulation workbench,
 		'sqlite3',
 		'pg-native', // optional native binding of `pg`; the pure JavaScript client is used
+		...optionalNativeExternals,
 		...(isDev ? [] : ['dotenv', 'source-map-support'])
 	],
+	plugins: [externalNativeNodePlugin],
 	platform: 'node',
 	mainFields: ['module', 'main'], // needed for jsonc-parser,
 	define: {
@@ -173,7 +195,7 @@ const nodeExtHostBuildOptions = {
 		]),
 	],
 	loader: { '.ps1': 'text' },
-	plugins: [testBundlePlugin, sanityTestBundlePlugin],
+	plugins: [externalNativeNodePlugin, testBundlePlugin, sanityTestBundlePlugin],
 	external: [
 		...baseNodeBuildOptions.external,
 		'vscode',
@@ -196,6 +218,7 @@ const webExtHostBuildOptions = {
 	external: [
 		'vscode',
 		'http',
+		...optionalNativeExternals,
 	]
 } satisfies esbuild.BuildOptions;
 
@@ -212,7 +235,7 @@ const nodeSimulationBuildOptions = {
 	entryPoints: [
 		{ in: './test/simulationMain.ts', out: 'simulationMain' },
 	],
-	plugins: [testBundlePlugin, shimVsCodeTypesPlugin],
+	plugins: [externalNativeNodePlugin, testBundlePlugin, shimVsCodeTypesPlugin],
 	external: [
 		...baseNodeBuildOptions.external,
 	]

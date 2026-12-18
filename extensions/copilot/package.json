@@ -7207,6 +7207,7 @@
     "minimatch": "^10.2.6",
     "mysql2": "^3.26.5",
     "pg": "^8.23.1",
+    "playwright": "^1.61.1",
     "undici": "^7.30.5",
     "vscode-tas-client": "^0.3.3",
     "web-tree-sitter": "^0.23.0"

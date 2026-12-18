@@ -17,6 +17,8 @@ assets/walkthroughs/**
 !dist/suggestionsPanelWebview.js
 !node_modules/@vscode/copilot-typescript-server-plugin/package.json
 !node_modules/@vscode/copilot-typescript-server-plugin/dist/*.js
+!node_modules/playwright/**
+!node_modules/playwright-core/**
 !CHANGELOG.md
 !README.md
 !package.json
