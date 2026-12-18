@@ -1,0 +1,17 @@
+{
+  "id": "create-file",
+  "title": "Create a missing file from a spec",
+  "prompt": "Create src/version.ts exporting VERSION = '1.0.0'",
+  "mode": "agent",
+  "tags": ["edit"],
+  "files": { "README.md": "demo\n" },
+  "script": [
+    { "toolCalls": [{ "id": "c", "name": "edit", "input": { "path": "src/version.ts", "old": "", "new": "export const VERSION = '1.0.0';\n" } }] },
+    { "toolCalls": [{ "id": "f", "name": "finish", "input": { "summary": "created", "files": ["src/version.ts"] } }] }
+  ],
+  "judges": [
+    { "type": "fileEquals", "path": "src/version.ts", "equals": "export const VERSION = '1.0.0';\n" },
+    { "type": "allowedPaths", "paths": ["src/version.ts"] },
+    { "type": "stopReason", "reason": "finish" }
+  ]
+}

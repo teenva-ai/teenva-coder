@@ -1,18 +1,37 @@
+import * as path from 'node:path';
 import { matchingGlobRules } from './context.ts';
-import { compactConversation, compactionBudget, estimateTokens, parseCompactCommand, serializeSessionLog, sessionLogPath, sessionLogRelative, SMALL_TAIL_TOKENS, TAIL_TOKENS } from './compaction.ts';
+import { compactConversation, compactionBudget, contextTokens, parseCompactCommand, type ProviderUsage, serializeSessionLog, sessionLogPath, sessionLogRelative, SMALL_TAIL_TOKENS, TAIL_TOKENS } from './compaction.ts';
 import { goalPrompt } from './goals.ts';
 import { consultHook } from './hooks.ts';
 import { allocateSessionId, claimSession, releaseSession } from './isolation.ts';
 import { inspectRepeatedCall, createLoopDetectionState } from './loop-detection.ts';
-import { readMemories } from './memories.ts';
-import { terminalNeedsApproval } from './plan-guard.ts';
-import { SubagentRegistry, type PendingChild } from './subagents.ts';
+import { readMemoriesForTask } from './memories.ts';
+import { terminalNeedsApproval, PlanKnowledgeGate, PlanQualityGate, planWarningNote } from './plan-guard.ts';
+import { FinishGuard } from './finish-guard.ts';
+import { StaleRenameGuard } from './rename-check.ts';
+import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName, designSpecFinishNote, verifyNudgeEnabledByEnv } from './verification.ts';
+import { appendMetricsLine, buildMetricsFields, roundTimingFields } from './turn-timing.ts';
+import { BEST_PRACTICES_TOOL } from './knowledge/protocol.ts';
+import { maybeDecisionExemplarBlock } from './knowledge/decision-exemplars.ts';
+import { knowledgeStateRelative, KnowledgeSession } from './knowledge/session.ts';
+import type { TurnKnowledge } from './knowledge/turn.ts';
+import { autoReviewNudge, autoReviewPrompt, autoReviewThreshold, hasReviewFindings } from './auto-review.ts';
+import { SubagentRegistry, type PendingChild, type SubagentProfile } from './subagents.ts';
 import { ToolResultCache } from './tool-cache.ts';
+import { existsSync } from 'node:fs';
+import { ContextUsageTracker, appendContextUsageViaHost, contextUsageEnabled, parseSearchOutputHits } from './code-index/context-usage.ts';
+import { codeIndexDbPath, CodeIndexStore } from './code-index/store.ts';
+import { detectPlatform, platformNote } from './platform-info.ts';
 import { buildSystemPrompt, EMPTY_AGENT_NUDGE, OUTPUT_LIMIT_NUDGE } from './prompt.ts';
 import { mergeMcpTools } from './mcp-tools.ts';
-import { definitionsNamed } from './tool-definitions.ts';
+import { harnessToolsForMode } from './harness/tool-definitions.ts';
+import { definitionsNamed, toolSwitchOn } from './tool-definitions.ts';
+import { classifyTask, promptTrimEnabled, smallTaskToolDrops } from './prompt-trim.ts';
 import { executeTool, skillCatalog, type ToolContext } from './tools.ts';
+import { ComponentReuseGuard } from './component-reuse-guard.ts';
+import { browserToolEnabled } from './browser-session.ts';
 import { ModelError, type AgentMode, type Message, type ModelRequest, type RunOptions, type RunResult, type StopReason, type TeenvaHost, type ToolCall, type ToolDefinition, type ToolOutcome } from './types.ts';
+import type { SymbolLocations } from './verification.ts';
 
 const OVERFLOW_STOP = 'The last tool result has to be re-read from the history file on disk. The conversation still does not fit.';
 const MAX_OUTPUT_NUDGES = 3;
@@ -21,12 +40,12 @@ const MAX_PROVIDER_RETRIES = 3;
 const DEFAULT_MAX_TURNS = 40;
 const EXPLORE_MAX_TURNS = 8;
 
-const READ_SIDE = ['search', 'read_cached_output', 'ask_user', 'load_skill', 'git_status', 'diff_stat', 'failing_checks', 'fetch_url', 'web_search', 'ocr_image', 'transcribe_audio'];
+const READ_SIDE = ['search', 'read_cached_output', 'ask_user', 'load_skill', 'best_practices', 'git_status', 'diff_stat', 'failing_checks', 'commit_message', 'fetch_url', 'web_search', 'ocr_image', 'transcribe_audio', 'find_components', 'ui_lint', 'browser'];
 const PARENT_TOOLS: Record<AgentMode, string[]> = {
 	ask: READ_SIDE,
 	plan: [...READ_SIDE, 'todo_write', 'present_plan'],
-	agent: [...READ_SIDE, 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
-	debug: [...READ_SIDE, 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'best_of_n', 'speak', 'remember'],
+	agent: [...READ_SIDE, 'run_tests', 'git_commit', 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'apply_task_patch', 'best_of_n', 'speak', 'remember'],
+	debug: [...READ_SIDE, 'run_tests', 'git_commit', 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'apply_task_patch', 'best_of_n', 'speak', 'remember'],
 };
 
 export async function runAgent(options: RunOptions): Promise<RunResult> {
@@ -36,14 +55,30 @@ export async function runAgent(options: RunOptions): Promise<RunResult> {
 		return { stopReason: 'error', messages: [...(options.initialMessages ?? [])], stopDetail: denied };
 	}
 	try {
-		const result = await runAgentHeld(options, sessionId);
-		return { ...result, sessionId };
+		const held: { tracker?: VerificationTracker; knowledge?: KnowledgeSession } = {};
+		const result = await runAgentHeld(options, sessionId, held);
+		// `buildOk` / `buildKind`: did the last build, type check or get_errors pass at the end (8.7.F2). Parent runs only.
+		const build = held.tracker && !options.isChild ? buildMetricsFields(held.tracker.lastBuildStatus()) : {};
+		const counters = held.knowledge?.ledger.counters;
+		const knowledge = held.knowledge && counters
+			? { knowledge: { shownRules: held.knowledge.ledger.shownIds().length, checklistShown: counters.checklistShown, attaches: counters.attaches, detectorFindings: counters.detectorFindings, turnBlocks: counters.turnBlocks } }
+			: {};
+		return { ...result, sessionId, ...build, ...knowledge };
 	} finally {
 		releaseSession(options.host.workspaceRoot, sessionId);
 	}
 }
 
-async function runAgentHeld(options: RunOptions, sessionId: string): Promise<RunResult> {
+async function runAgentHeld(options: RunOptions, sessionId: string, held: { tracker?: VerificationTracker; knowledge?: KnowledgeSession } = {}): Promise<RunResult> {
+	const manifestCache: { found?: boolean } = {};
+	// Declared first: `writeTranscript` (a hoisted function) reads `knowledge` on the early-return paths too.
+	let knowledge: KnowledgeSession | undefined;
+	let knowledgeReady: Promise<TurnKnowledge | undefined> | undefined;
+	let knowledgeSystem = '';
+	let knowledgeTask = '';
+	const decisionExemplar = !options.isChild && options.userMessage
+		? maybeDecisionExemplarBlock(options.userMessage)
+		: null;
 	const mode = options.mode ?? 'agent';
 	const profile = options.agentProfile ?? 'parent';
 	const messages: Message[] = [...(options.initialMessages ?? [])];
@@ -96,8 +131,40 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 	const filesWritten = new Set<string>();
 	const todos: ToolContext['todos'] = [];
 	let checkpointId: string | undefined;
+	/** The provider's prompt token count for the last request, so compaction does not rely on the character estimate. */
+	let providerUsage: ProviderUsage | undefined;
+	let previousFetchEnd: number | undefined;
 	let checkpointed = false;
 	const loop = createLoopDetectionState();
+	// Engineering gates that do not depend on the model being good: read before edit, verify before finish,
+	// state requirements, review a large change, and repair a thin plan. They are the same logic the editor loop uses.
+	const guardOptions = options.guards ?? {};
+	const guarded = profile === 'parent' && (mode === 'agent' || mode === 'debug');
+	const tracker = new VerificationTracker({
+		readBeforeEdit: guardOptions.readBeforeEdit,
+		referencesBeforeChange: guardOptions.referencesBeforeChange,
+		staleRenames: guardOptions.staleRenames,
+		readTool: options.harnessTools ? 'read_files' : 'the file read tool',
+		lookupTool: 'search',
+		symbolLocations: symbolLocationsForRoot(options.host.workspaceRoot),
+	});
+	held.tracker = tracker;
+	const staleGuard = new StaleRenameGuard();
+	/** Set when the model was already asked about a stale name, so the finish goes through with this note. */
+	let staleWarning: string | undefined;
+	// The review step is split out of the main guard so the automatic review (6.12.F3) can run before the checklist nudge.
+	const finishGuard = new FinishGuard({ verify: guardOptions.verify ?? verifyNudgeEnabledByEnv(), requirements: guardOptions.requirements, review: false });
+	const reviewGuard = new FinishGuard({ verify: false, requirements: false, quality: false, review: guardOptions.review });
+	const autoReviewLimit = autoReviewThreshold(guardOptions.autoReviewFiles);
+	let autoReviewRan = false;
+	/** The edit state a review (by the model or automatic) already covered. */
+	let reviewedSignature: string | undefined;
+	const planGate = profile === 'parent' && mode === 'plan' && guardOptions.planQuality !== false ? new PlanQualityGate() : undefined;
+	const planKnowledgeGate = profile === 'parent' && mode === 'plan' && guardOptions.planQuality !== false ? new PlanKnowledgeGate() : undefined;
+	const assistantTexts: string[] = [];
+	/** Share of retrieved files the run later read, edited or cited (code-index/context-usage.ts). Parent runs only. */
+	const contextUsage = !options.isChild && contextUsageEnabled() ? new ContextUsageTracker({ workspaceRoot: options.host.workspaceRoot }) : undefined;
+	let toolNames: string[] = [];
 	let mistakes = 0;
 	let outputNudges = 0;
 	let emptyNudges = 0;
@@ -114,8 +181,11 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		checkpointed = true;
 	};
 
-	const runChild = async (input: { profile: 'explore' | 'review'; prompt: string; modelId?: string; resume?: Message[]; recordId: string }) => {
+	const runChild = async (input: { profile: SubagentProfile; prompt: string; modelId?: string; resume?: Message[]; recordId: string; host?: TeenvaHost }) => {
 		const record = subagents.get(input.recordId);
+		if (input.profile === 'edit' && !input.host) {
+			return 'edit subagents run only in a worktree checkout';
+		}
 		const start = await consultHook(options.hook, { event: 'subagentStart', tool: input.profile }, false);
 		if (!start.proceed) {
 			return start.note || 'subagent blocked by a hook';
@@ -133,13 +203,17 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			steer: undefined,
 			toolResultCache: cache,
 			subagents,
-			mode: 'ask',
+			mode: input.profile === 'edit' ? 'agent' : 'ask',
 			userMessage: undefined,
 			initialMessages: [...prior, { role: 'user', content: childPrompt }],
 			agentProfile: input.profile,
 			isChild: true,
 			aborted: () => record?.aborted === true,
-			maxTurns: input.profile === 'explore' ? EXPLORE_MAX_TURNS : 12,
+			maxTurns: input.profile === 'explore' ? EXPLORE_MAX_TURNS : input.profile === 'edit' ? 24 : 12,
+			// An edit subagent works on its own checkout: its host is the worktree, and the parent's index and goal do not apply.
+			...(input.profile === 'edit' && input.host
+				? { host: input.host, harnessTools: true, searchIndex: undefined, goal: undefined, aborted: () => record?.aborted === true || options.aborted?.() === true }
+				: {}),
 			profile: {
 				...options.profile,
 				id: input.modelId ?? (input.profile === 'explore' && options.exploreModelId ? options.exploreModelId : options.profile.id),
@@ -174,6 +248,10 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		return `${host.workspaceRoot}\n${child.finalText ?? child.stopDetail ?? child.stopReason}`;
 	};
 
+	// Every mode may suggest a command, and agent and debug run them, so all of them get the note.
+	const platformInfo = options.platform ?? options.host.platform ?? detectPlatform();
+	const platformNoteText = platformNote(platformInfo);
+
 	const mcpToolNames = new Set<string>();
 	const ctx: ToolContext = {
 		host: options.host,
@@ -198,7 +276,15 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		searchIndex: options.searchIndex,
 		remote: options.remote,
 		mcpToolNames,
+		harnessTools: options.harnessTools,
+		componentReuse: new ComponentReuseGuard(),
 	};
+
+	// Teenva knowledge (protocol, digest, per-turn rules, glob attach, detectors, finish advice). Parent and review/security runs only;
+	// absent when injection is off or no service is registered, and then nothing below changes the run.
+	knowledge = openKnowledgeSession();
+	held.knowledge = knowledge;
+	knowledgeReady = knowledge ? prepareKnowledge(knowledge) : undefined;
 
 	let started = false;
 	try {
@@ -226,10 +312,20 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		if (options.aborted?.()) {
 			return stopped('aborted', messages, checkpointId, 'Interrupted.');
 		}
-		const memories = await readMemories(options.host);
+		const roundStart = Date.now();
+		const memories = await readMemoriesForTask(options.host, options.isChild ? undefined : options.userMessage);
+		const tools = withoutSmallTaskTools(
+			await toolsForTurn(options.host, mode, profile, mcpToolNames, options.harnessTools === true),
+			options,
+			mode,
+			profile,
+			messages,
+		);
+		toolNames = tools.map(tool => tool.name);
+		await refreshKnowledge();
 		let system = buildSystemPrompt(promptFields(memories));
 		const manual = turn === 0 && !options.isChild ? parseCompactCommand(options.userMessage ?? '') : undefined;
-		if (estimateTokens(messages, system) > compactionBudget(options.profile.maxInputTokens) || manual) {
+		if (contextTokens(messages, system, providerUsage) > compactionBudget(options.profile.maxInputTokens) || manual) {
 			await consultHook(options.hook, { event: 'pre_compact' }, false);
 			await compactNow(manual?.fold ? 0 : TAIL_TOKENS, manual?.focus);
 			system = buildSystemPrompt(promptFields(memories));
@@ -238,7 +334,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		let response;
 		let retries = 0;
 		let overflowAttempts = 0;
-		const tools = await toolsForTurn(options.host, mode, profile, mcpToolNames);
+		let turnTiming: ReturnType<typeof roundTimingFields> | undefined;
+		const turnToolCounts: Record<string, number> = {};
 		for (;;) {
 			const abort = new AbortController();
 			const watch = setInterval(() => {
@@ -246,6 +343,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 					abort.abort();
 				}
 			}, 250);
+			const fetchStart = Date.now();
+			let firstTokenAt: number | undefined;
 			const request: ModelRequest = {
 				system,
 				messages: [...messages],
@@ -253,10 +352,29 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 				modelId: options.profile.id,
 				profile,
 				signal: abort.signal,
-				onTextDelta: options.onAssistantDelta,
+				onTextDelta: delta => {
+					firstTokenAt ??= Date.now();
+					options.onAssistantDelta?.(delta);
+				},
+				platform: platformInfo,
 			};
 			try {
 				response = await options.model.complete(request);
+				const fetchEnd = Date.now();
+				turnTiming = roundTimingFields({
+					roundStart,
+					fetchStart,
+					firstTokenAt,
+					fetchEnd,
+					previousFetchEnd,
+					usage: {
+						prompt_tokens: response.inputTokens,
+						completion_tokens: response.completionTokens,
+						prompt_tokens_details: response.cachedTokens !== undefined ? { cached_tokens: response.cachedTokens } : undefined,
+					},
+				});
+				previousFetchEnd = fetchEnd;
+				providerUsage = response.inputTokens && response.inputTokens > 0 ? { tokens: response.inputTokens, messageCount: request.messages.length } : undefined;
 				break;
 			} catch (error) {
 				if (options.aborted?.() || (error instanceof ModelError && error.message === 'The request was cancelled')) {
@@ -293,7 +411,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 				}
 				if (error.kind === 'retryable' && retries < MAX_PROVIDER_RETRIES) {
 					retries++;
-					await (options.backoff ?? defaultBackoff)(retries);
+					await (options.backoff ?? defaultBackoff)(retries, error.retryAfter);
 					continue;
 				}
 				return stopped('error', messages, checkpointId, error.message);
@@ -310,11 +428,13 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		if (response.hitOutputLimit && toolCalls.length === 0) {
 			outputNudges++;
 			if (outputNudges > MAX_OUTPUT_NUDGES) {
+				await recordTurnMetrics({ turn, stopReason: 'output_limit', retryClass: 'output_nudge', timing: turnTiming });
 				return stopped('output_limit', messages, checkpointId, 'The model hit its output limit 3 times in a row.');
 			}
 			noteAssistant(response.text);
 			push({ role: 'assistant', content: response.text ?? '' });
 			push({ role: 'user', content: OUTPUT_LIMIT_NUDGE });
+			await recordTurnMetrics({ turn, retryClass: 'output_nudge', timing: turnTiming });
 			continue;
 		}
 		outputNudges = 0;
@@ -326,13 +446,23 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			const steered = options.steer?.drain();
 			if (steered) {
 				push({ role: 'user', content: steered });
+				await recordTurnMetrics({ turn, timing: turnTiming });
+				continue;
+			}
+			const finishNudge = guarded ? await nextFinishNudge(text) : undefined;
+			if (finishNudge) {
+				const designImages = tracker.takeDesignSpecImages();
+				push({ role: 'user', content: finishNudge, ...(designImages ? { images: designImages } : {}) });
+				await recordTurnMetrics({ turn, retryClass: 'verify_nudge', timing: turnTiming });
 				continue;
 			}
 			if ((mode === 'agent' || mode === 'debug') && profile === 'parent' && emptyNudges < 1) {
 				emptyNudges++;
 				push({ role: 'user', content: EMPTY_AGENT_NUDGE });
+				await recordTurnMetrics({ turn, retryClass: 'empty_nudge', timing: turnTiming });
 				continue;
 			}
+			await recordTurnMetrics({ turn, stopReason: 'model_stop', timing: turnTiming });
 			return { stopReason: 'model_stop', messages, finalText: text, checkpointId };
 		}
 
@@ -357,12 +487,64 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 				command: subject.command,
 				path: subject.path,
 			}, required);
+			turnToolCounts[call.name] = (turnToolCounts[call.name] ?? 0) + 1;
 			options.onTool?.({ id: call.id, name: call.name, input: call.input, phase: 'start' });
 			let outcome: ToolOutcome;
 			if (!decision.proceed) {
 				outcome = { success: false, output: decision.note || `${call.name} was blocked by a hook` };
 			} else {
-				outcome = await executeTool(call.name, call.input, ctx);
+				const offered = toolNames.includes(call.name);
+				const blockedBy = guarded && offered ? tracker.beforeTool(call.name, call.input) : undefined;
+				const planKnowledgeVerdict = planKnowledgeGate && call.name === 'present_plan' ? planKnowledgeGate.review() : undefined;
+				const planVerdict = planGate && call.name === 'present_plan' && (!planKnowledgeVerdict || planKnowledgeVerdict.accept)
+					? planGate.review(planText(call.input))
+					: undefined;
+				if (blockedBy) {
+					outcome = { success: false, output: blockedBy };
+				} else if (planKnowledgeVerdict && !planKnowledgeVerdict.accept) {
+					outcome = { success: false, output: planKnowledgeVerdict.message ?? 'present_plan needs a knowledge hit first' };
+				} else if (planVerdict && !planVerdict.accept) {
+					outcome = { success: false, output: planVerdict.message ?? 'present_plan was not accepted' };
+				} else {
+					outcome = await executeTool(call.name, call.input, ctx);
+					if (guarded && offered) {
+						tracker.afterTool(call.name, call.input, outcome.output, !outcome.success);
+						if (call.name === 'task' && outcome.success && isReviewProfile(call.input)) {
+							reviewedSignature = editSignature();
+						}
+						const renameNote = outcome.success ? tracker.takeRenameHint() : undefined;
+						if (renameNote) {
+							outcome = { ...outcome, output: `${outcome.output}\n${renameNote}` };
+						}
+					}
+					if (call.name === BEST_PRACTICES_TOOL && outcome.success) {
+						planKnowledgeGate?.noteBestPractices();
+					}
+					const planWarnings = [...(planKnowledgeVerdict?.warnings ?? []), ...(planVerdict?.warnings ?? [])];
+					if (planWarnings.length > 0 && outcome.success) {
+						outcome = { ...outcome, output: `${outcome.output}${planWarningNote(planWarnings)}` };
+					}
+					if (guarded && call.name === 'finish' && outcome.success && outcome.endRun) {
+						const refusal = await nextFinishNudge(String((call.input as Record<string, unknown> | undefined)?.summary ?? ''));
+						// Advice only: the knowledge checklist rides on a refusal that happens anyway, or on the finish itself. It never refuses.
+						const advice = knowledge?.finishChecklist({ changedFiles: tracker.changedFiles });
+						if (refusal) {
+							const designImages = tracker.takeDesignSpecImages();
+							outcome = {
+								success: false,
+								output: `finish refused: ${refusal}${advice ? `\n\n${advice}` : ''}`,
+								...(designImages ? { images: designImages } : {}),
+							};
+						} else {
+							if (staleWarning) {
+								outcome = { ...outcome, output: `${outcome.output}\nWarning: ${staleWarning}` };
+							}
+							if (advice) {
+								outcome = { ...outcome, output: `${outcome.output}\n\n${advice}` };
+							}
+						}
+					}
+				}
 				if (decision.note) {
 					outcome = { ...outcome, output: `${decision.note}\n${outcome.output}` };
 				}
@@ -379,8 +561,31 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			}
 			let output = cache.preview(call.id, outcome.output);
 			output += matchingGlobRules(outcome.paths ?? [], options.globRules ?? [], options.host.workspaceRoot);
+			if (knowledge) {
+				output += await knowledge.afterTool({
+					toolName: call.name,
+					paths: outcome.paths ?? [],
+					failed: !outcome.success,
+					output: outcome.output,
+					readText: rel => options.host.readFile(path.join(options.host.workspaceRoot, rel)),
+				});
+				planKnowledgeGate?.noteRuleIds(knowledge.ledger.shownIds());
+			}
 			if (verdict === 'soft') {
 				output += `\nWarning: ${call.name} was just called with the same arguments 3 times. Try a different approach.`;
+			}
+			if (contextUsage && outcome.success) {
+				if (call.name === 'search') {
+					const searchHits = parseSearchOutputHits(outcome.output);
+					if (searchHits.length > 0) {
+						contextUsage.recordRetrieval({ queryId: `search:${call.id}`, query: String((call.input as Record<string, unknown> | undefined)?.query ?? ''), hits: searchHits });
+					}
+				} else {
+					contextUsage.recordToolCall(call.name, call.input);
+					if (call.name === 'finish') {
+						contextUsage.recordFinalText(String((call.input as Record<string, unknown> | undefined)?.summary ?? ''));
+					}
+				}
 			}
 			options.onTool?.({ id: call.id, name: call.name, input: call.input, phase: 'end', success: outcome.success, output });
 			push({
@@ -400,9 +605,11 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			}
 			if (outcome.endRun && outcome.success && (call.name === 'finish' || call.name === 'present_plan' || call.name === 'submit_review')) {
 				const reason: StopReason = call.name === 'present_plan' ? 'plan' : 'finish';
+				await recordTurnMetrics({ turn, stopReason: reason, toolCounts: turnToolCounts, timing: turnTiming });
 				return { stopReason: reason, messages, finalText: outcome.output, checkpointId };
 			}
 		}
+		await recordTurnMetrics({ turn, toolCounts: turnToolCounts, timing: turnTiming });
 		for (const child of pendingChildren.splice(0)) {
 			const promise = runChild({
 				profile: child.record.profile,
@@ -429,17 +636,33 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 			await consultHook(options.hook, { event: 'agent_end' }, false);
 		}
 		await writeTranscript();
+		if (contextUsage && contextUsage.retrievalCount > 0) {
+			contextUsage.recordFinalText(assistantTexts[assistantTexts.length - 1]);
+			await appendContextUsageViaHost(options.host, contextUsage.toRecord({ sessionId }));
+		}
 	}
 
 	function promptFields(memories: string | undefined) {
 		return {
+			platformNote: platformNoteText,
 			maxOutputTokens: options.profile.maxOutputTokens,
 			rules: options.rules ?? [],
 			repoMap: options.repoMap,
 			skillCatalog: skillCatalog(options.skills ?? []),
 			goal: options.goal ? goalPrompt(options.goal) : undefined,
+			profile,
 			memories,
 			workspaceNow,
+			knowledge: knowledgeSystem || undefined,
+			taskKnowledge: [decisionExemplar, knowledgeTask].filter(Boolean).join('\n\n') || undefined,
+			// Sub-agents and resumed runs have no fresh user message, so they get the full prompt.
+			trim: options.isChild || options.userMessage === undefined
+				? undefined
+				: {
+					query: options.userMessage,
+					historyLength: Math.max(0, messages.filter(message => message.role === 'user').length - 1),
+					modeName: mode,
+				},
 		};
 	}
 
@@ -458,6 +681,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		}
 		workspaceNow = await workspaceFacts();
 		messages.splice(0, messages.length, ...next);
+		providerUsage = undefined;
 		return true;
 	}
 
@@ -477,6 +701,27 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		return `Todos:\n${todoLines}\n\nGit status:\n${git}\n\nFiles written this run:\n${fileLines}`;
 	}
 
+	async function recordTurnMetrics(input: {
+		turn: number;
+		stopReason?: string;
+		retryClass?: string;
+		toolCounts?: Record<string, number>;
+		timing?: ReturnType<typeof roundTimingFields>;
+	}): Promise<void> {
+		if (options.isChild) {
+			return;
+		}
+		await appendMetricsLine(options.host, sessionId, {
+			model: options.profile.id,
+			turn: input.turn,
+			toolCounts: input.toolCounts ?? {},
+			...(input.stopReason ? { stopReason: input.stopReason } : {}),
+			...(input.retryClass ? { retryClass: input.retryClass } : {}),
+			...(input.timing ?? {}),
+			...(guarded ? buildMetricsFields(tracker.lastBuildStatus()) : {}),
+		});
+	}
+
 	async function writeTranscript(): Promise<void> {
 		if (transcript.length === 0) {
 			return;
@@ -486,10 +731,167 @@ async function runAgentHeld(options: RunOptions, sessionId: string): Promise<Run
 		} catch {
 			// The history file is a recovery aid. A failed write does not stop the run.
 		}
+		if (knowledge && knowledge.ledger.shownIds().length + knowledge.ledger.changedFiles().length > 0) {
+			try {
+				await options.host.writeFile(path.join(options.host.workspaceRoot, knowledgeStateRelative(logId)), JSON.stringify(knowledge));
+			} catch {
+				// The ledger is kept with the session when it can be; losing it only means a rule may be shown again.
+			}
+		}
+	}
+
+	/** The knowledge session for this run, or undefined when it is off, unavailable or not for this profile. */
+	function openKnowledgeSession(): KnowledgeSession | undefined {
+		const mode = options.knowledge?.mode ?? 'on';
+		const eligible = !options.isChild || profile === 'review' || profile === 'security' || profile === 'ui-consistency';
+		if (mode === 'off' || !eligible) {
+			return undefined;
+		}
+		const session = new KnowledgeSession({
+			service: options.knowledge?.service,
+			mode,
+			window: options.profile.maxInputTokens,
+			workspaceRoot: options.host.workspaceRoot,
+		});
+		return session.active ? session : undefined;
+	}
+
+	/** Restores the ledger of a resumed session, detects the stack and starts the per-turn query. Never throws. */
+	async function prepareKnowledge(session: KnowledgeSession): Promise<TurnKnowledge | undefined> {
+		try {
+			if (options.sessionId) {
+				try {
+					session.restore(JSON.parse(await options.host.readFile(path.join(options.host.workspaceRoot, knowledgeStateRelative(logId)))));
+				} catch {
+					// First run of this session: nothing to restore.
+				}
+			}
+			// The protocol variant depends on whether `best_practices` is offered; the built-in lists answer that before any turn.
+			session.setHasTool(toolsFor(mode, profile).some(tool => tool.name === BEST_PRACTICES_TOOL));
+			await session.refresh();
+			if (profile !== 'parent' || options.isChild || !options.userMessage) {
+				return undefined;
+			}
+			return session.turnKnowledge('run', { task: options.userMessage, modeName: mode });
+		} catch {
+			return undefined;
+		}
+	}
+
+	/** Called at the start of every model turn: waits for the prepared session, then refreshes the protocol block and the task block. */
+	async function refreshKnowledge(): Promise<void> {
+		if (!knowledge || !knowledgeReady) {
+			return;
+		}
+		const handle = await knowledgeReady;
+		knowledge.setHasTool(toolNames.includes(BEST_PRACTICES_TOOL));
+		await knowledge.refresh();
+		knowledgeSystem = knowledge.systemBlock();
+		knowledgeTask = handle ? (await knowledge.renderTurn(handle, 0)).text : '';
+		planKnowledgeGate?.noteRuleIds(knowledge.ledger.shownIds());
+	}
+
+	/** Verify, then requirements, then review. Each is asked at most once or twice, so nothing can loop. */
+	async function nextFinishNudge(finalText: string): Promise<string | undefined> {
+		const canCheck = toolNames.some(name => CHECK_TOOL_NAMES.has(canonicalToolName(name)));
+		const available = new Set(toolNames.map(name => canonicalToolName(name)));
+		tracker.checkHint = available.has('get_errors')
+			? 'get_errors on those files, or the test or build command'
+			: 'the project test, typecheck or build command with run_terminal (for example the tsc, test or lint script)';
+		tracker.projectHasChecks = await hasProjectManifest();
+		const changed = tracker.changedFiles;
+		const prompt = options.userMessage ?? [...messages].reverse().find(message => message.role === 'user' && !message.content.startsWith('[Session summary'))?.content;
+		const input = {
+			prompt,
+			changedFiles: changed.length,
+			changedLines: tracker.changedLines,
+			changedPaths: changed,
+			assistantTexts,
+			todos,
+			finalText,
+			// Only the backend review reads the diff. The local nudge needs no git call.
+			diff: guardOptions.reviewBackend ? () => gitDiff(options.host) : undefined,
+			backend: guardOptions.reviewBackend,
+			checklist: guardOptions.reviewChecklist,
+		};
+		// Verify and requirements first, then the automatic review, then the checklist review (not after an automatic one).
+		const nudge = await finishGuard.next(tracker, canCheck, input)
+			?? await designSpecFinishNote({ tracker, host: options.host, remote: options.remote })
+			?? await runAutoReview(prompt)
+			?? (autoReviewRan || reviewedSignature === editSignature() ? undefined : await reviewGuard.review(input));
+		if (nudge || !tracker.staleRenamesEnabled) {
+			return nudge;
+		}
+		return staleRenameNudge(finalText);
+	}
+
+	/** Changes to the code files and the number of changed lines, so a review of an older state does not count. */
+	function editSignature(): string {
+		return `${tracker.changedFiles.join('|')}#${tracker.changedLines}`;
+	}
+
+	/**
+	 * 6.12.F3: once per run, review the diff with the `review` subagent when more than N code files changed and the
+	 * model did not already review this state. Never for child runs, plan or ask mode, or when review is off. A
+	 * failing review never blocks the finish.
+	 */
+	async function runAutoReview(prompt: string | undefined): Promise<string | undefined> {
+		if (autoReviewRan || autoReviewLimit <= 0 || options.isChild || !guarded || guardOptions.review === false) {
+			return undefined;
+		}
+		const changed = tracker.changedFiles;
+		if (changed.length <= autoReviewLimit || reviewedSignature === editSignature()) {
+			return undefined;
+		}
+		autoReviewRan = true;
+		try {
+			const diff = await gitDiff(options.host);
+			const record = subagents.create('review');
+			const output = await runChild({ profile: 'review', prompt: autoReviewPrompt({ files: changed, intent: prompt, diff }), recordId: record.id });
+			reviewedSignature = editSignature();
+			return hasReviewFindings(output) ? autoReviewNudge(changed.length, output) : undefined;
+		} catch {
+			return undefined;
+		}
+	}
+
+	/** After a rename: once, list where the old name is still used. The second time the finish goes through with a note. */
+	async function staleRenameNudge(finalText: string): Promise<string | undefined> {
+		const renames = tracker.renames.renames;
+		if (renames.length === 0) {
+			return undefined;
+		}
+		const result = await staleGuard.check({
+			renames,
+			files: () => options.host.listFiles(),
+			root: options.host.workspaceRoot,
+			texts: [finalText, ...assistantTexts.slice(-6)],
+		});
+		staleWarning = result.warning;
+		return result.nudge;
+	}
+
+	/** A project with no manifest has no test or build command to run. Looked up once per run. */
+	async function hasProjectManifest(): Promise<boolean> {
+		if (manifestCache.found !== undefined) {
+			return manifestCache.found;
+		}
+		for (const name of ['package.json', 'pyproject.toml', 'setup.py', 'Cargo.toml', 'go.mod', 'Makefile', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'composer.json', 'Gemfile', 'tsconfig.json']) {
+			try {
+				await options.host.readFile(path.join(options.host.workspaceRoot, name));
+				manifestCache.found = true;
+				return true;
+			} catch {
+				// Not there. Try the next one.
+			}
+		}
+		manifestCache.found = false;
+		return false;
 	}
 
 	function noteAssistant(text: string | undefined) {
 		if (text) {
+			assistantTexts.push(text);
 			options.onAssistantText?.(text);
 		}
 	}
@@ -500,8 +902,11 @@ async function toolsForTurn(
 	mode: AgentMode,
 	profile: RunOptions['agentProfile'],
 	mcpToolNames: Set<string>,
+	harness = false,
 ): Promise<ToolDefinition[]> {
-	const builtin = toolsFor(mode, profile);
+	const builtin = harness && profile !== 'explore' && profile !== 'review' && profile !== 'security' && profile !== 'ui-consistency'
+		? [...toolsFor(mode, profile), ...harnessToolsForMode(mode)]
+		: toolsFor(mode, profile);
 	let extra: ToolDefinition[] = [];
 	try {
 		extra = (await host.listMcpTools?.()) ?? [];
@@ -513,17 +918,66 @@ async function toolsForTurn(
 	for (const name of merged.mcpNames) {
 		mcpToolNames.add(name);
 	}
+	// The browser tool is offered only when the host wires Playwright and the switch is on.
+	if (!host.browser || !browserToolEnabled() || !toolSwitchOn('browser')) {
+		return merged.tools.filter(tool => tool.name !== 'browser');
+	}
 	return merged.tools;
+}
+
+/**
+ * A narrow request from the user (same test as the prompt trim) leaves out the sub-agent, pull request,
+ * web, media and speech schemas. Not for sub-agents, resumed runs, other profiles or when the trim is off.
+ */
+function withoutSmallTaskTools(
+	tools: ToolDefinition[],
+	options: RunOptions,
+	mode: AgentMode,
+	profile: RunOptions['agentProfile'],
+	messages: ReadonlyArray<{ role: string }>,
+): ToolDefinition[] {
+	if (options.isChild || options.userMessage === undefined || profile !== 'parent' || !promptTrimEnabled()) {
+		return tools;
+	}
+	const size = classifyTask({
+		query: options.userMessage,
+		historyLength: Math.max(0, messages.filter(message => message.role === 'user').length - 1),
+		modeName: mode,
+	}).size;
+	const drops = smallTaskToolDrops(size, options.userMessage);
+	return drops.size === 0 ? tools : tools.filter(tool => !drops.has(tool.name));
 }
 
 function toolsFor(mode: AgentMode, profile: RunOptions['agentProfile']): ToolDefinition[] {
 	if (profile === 'explore') {
 		return definitionsNamed(['search', 'read_cached_output', 'git_status', 'diff_stat', 'failing_checks']);
 	}
-	if (profile === 'review') {
+	if (profile === 'review' || profile === 'security' || profile === 'ui-consistency') {
 		return definitionsNamed(['search', 'read_cached_output', 'submit_review']);
 	}
+	if (profile === 'edit') {
+		return definitionsNamed(['search', 'read_cached_output', 'git_status', 'diff_stat', 'todo_write', 'finish']);
+	}
 	return definitionsNamed(PARENT_TOOLS[mode]);
+}
+
+function isReviewProfile(input: unknown): boolean {
+	const profile = input && typeof input === 'object' ? (input as Record<string, unknown>).profile : undefined;
+	return profile === 'review' || profile === 'security' || profile === 'ui-consistency';
+}
+
+function planText(input: unknown): string {
+	return input && typeof input === 'object' ? String((input as Record<string, unknown>).plan ?? '') : '';
+}
+
+/** The working-tree diff from git, or undefined. Any failure makes the review fall back to the checklist. */
+async function gitDiff(host: TeenvaHost): Promise<string | undefined> {
+	try {
+		const diff = await host.runCommand('git diff HEAD', host.workspaceRoot);
+		return diff.exitCode === 0 && diff.output.trim() ? diff.output : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 function hookSubject(call: ToolCall): { command?: string; path?: string } {
@@ -548,7 +1002,52 @@ function stopped(stopReason: StopReason, messages: Message[], checkpointId: stri
 	return { stopReason, stopDetail, messages, checkpointId };
 }
 
-async function defaultBackoff(attempt: number): Promise<void> {
-	const ms = Math.min(1000 * 2 ** (attempt - 1), 15_000);
-	await new Promise(resolve => setTimeout(resolve, ms));
+/**
+ * Exponential backoff with jitter. Honours `Retry-After` (seconds or HTTP-date) when the provider sent one.
+ * Cap 15 s. Used for retryable model errors (P0-C.9.F2).
+ */
+export async function defaultBackoff(attempt: number, retryAfterHeader?: string): Promise<void> {
+	const fromHeader = retryAfterMs(retryAfterHeader);
+	const base = fromHeader ?? Math.min(1000 * 2 ** Math.max(0, attempt - 1), 15_000);
+	const jitter = Math.floor(Math.random() * Math.min(250, Math.max(50, base * 0.2)));
+	await new Promise(resolve => setTimeout(resolve, Math.min(base + jitter, 15_000)));
+}
+
+/** Parse a `Retry-After` header value into milliseconds. */
+export function retryAfterMs(header: string | undefined): number | undefined {
+	if (!header) {
+		return undefined;
+	}
+	const trimmed = header.trim();
+	if (/^\d+(\.\d+)?$/.test(trimmed)) {
+		return Math.min(Math.round(Number(trimmed) * 1000), 15_000);
+	}
+	const when = Date.parse(trimmed);
+	if (!Number.isNaN(when)) {
+		return Math.min(Math.max(0, when - Date.now()), 15_000);
+	}
+	return undefined;
+}
+
+/** Defs/refs from the on-disk code index when present, so the signature gate can require a real caller (P0-C.3.F2). */
+function symbolLocationsForRoot(workspaceRoot: string): ((symbol: string) => SymbolLocations | undefined) | undefined {
+	const dbPath = codeIndexDbPath(workspaceRoot);
+	if (!existsSync(dbPath)) {
+		return undefined;
+	}
+	let store: CodeIndexStore | undefined;
+	return (symbol: string) => {
+		try {
+			store ??= CodeIndexStore.openWorkspace(workspaceRoot);
+		} catch {
+			return undefined;
+		}
+		const definitionFiles = [...new Set(store.intel.definitions(symbol, '', 10).map(hit => hit.path))];
+		const defSet = new Set(definitionFiles);
+		const callerFiles = [...new Set(store.intel.references(symbol, '', 60).references.map(hit => hit.path).filter(file => !defSet.has(file)))];
+		if (definitionFiles.length === 0 && callerFiles.length === 0) {
+			return undefined;
+		}
+		return { definitionFiles, callerFiles };
+	};
 }

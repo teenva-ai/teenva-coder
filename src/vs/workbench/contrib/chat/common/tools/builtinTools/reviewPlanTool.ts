@@ -14,6 +14,7 @@ import { ThemeIcon } from '../../../../../../base/common/themables.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { generateUuid } from '../../../../../../base/common/uuid.js';
 import { localize } from '../../../../../../nls.js';
+import { ICommandService } from '../../../../../../platform/commands/common/commands.js';
 import { ILogService } from '../../../../../../platform/log/common/log.js';
 import { IChatPlanApprovalAction, IChatPlanReviewResult, IChatService } from '../../chatService/chatService.js';
 import { IChatRequestModel } from '../../model/chatModel.js';
@@ -104,16 +105,27 @@ export class ReviewPlanTool extends Disposable implements IToolImpl {
 	constructor(
 		@IChatService private readonly chatService: IChatService,
 		@ILogService private readonly logService: ILogService,
+		@ICommandService private readonly commandService: ICommandService,
 	) {
 		super();
 	}
 
 	async invoke(invocation: IToolInvocation, _countTokens: CountTokensCallback, _progress: ToolProgress, token: CancellationToken): Promise<IToolResult> {
 		const parameters = invocation.parameters as IReviewPlanParams;
-		const { title, plan, content, actions, canProvideFeedback } = parameters;
+		const { title, plan, actions, canProvideFeedback } = parameters;
+		let content = parameters.content;
 
 		if (!actions || actions.length === 0) {
 			throw new Error(localize('reviewPlanTool.noActions', 'At least one approval action must be provided.'));
+		}
+
+		// Teenva plan quality check. A thin plan goes back to the model with the problems, at most twice.
+		const quality = await this.checkPlanQuality(content, invocation.chatRequestId ?? invocation.context?.sessionResource?.toString());
+		if (quality?.message) {
+			return { content: [{ kind: 'text', value: quality.message }] };
+		}
+		if (quality?.note) {
+			content = `${content}${quality.note}`;
 		}
 
 		const { request } = this.getRequest(invocation.context?.sessionResource, invocation.chatRequestId);
@@ -164,6 +176,15 @@ export class ReviewPlanTool extends Disposable implements IToolImpl {
 			invocationMessage: new MarkdownString(localize('reviewPlanTool.invocation', 'Asking you to review the plan')),
 			pastTenseMessage: new MarkdownString(localize('reviewPlanTool.invocation.past', 'Asked you to review the plan'))
 		};
+	}
+
+	/** `teenva.ai.planQualityCheck` is registered by the Teenva extension. When it is missing the plan goes through. */
+	private async checkPlanQuality(plan: string, key: string | undefined): Promise<{ message?: string; note?: string } | undefined> {
+		try {
+			return await this.commandService.executeCommand<{ message?: string; note?: string } | undefined>('teenva.ai.planQualityCheck', { plan, key });
+		} catch {
+			return undefined;
+		}
 	}
 
 	private toResult(result: IChatPlanReviewResult): IToolResult {

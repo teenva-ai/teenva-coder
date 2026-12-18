@@ -6,6 +6,15 @@
   "description": "Teenva agent runtime. The editor hosts it. The loop does not import VS Code.",
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
+    "harness": "node --experimental-strip-types src/harness/cli.ts",
+    "prompt:eval": "TEENVA_HARNESS_LIVE=1 node --experimental-strip-types src/harness/prompt-eval.ts",
+    "metrics": "node --experimental-strip-types src/metrics-report.ts",
+    "retrieval:eval": "TEENVA_RETRIEVAL_EVAL=1 node --experimental-strip-types test/retrieval-ablation.test.ts",
+    "retrieval:sweep": "TEENVA_RETRIEVAL_EVAL_SWEEP=1 node --experimental-strip-types test/retrieval-sweep.test.ts",
+    "harness:live": "TEENVA_HARNESS_LIVE=1 node --experimental-strip-types src/harness/cli.ts --tasks harness-live --tasks-only --out .teenva/harness-live",
+    "harness:decision-gate": "TEENVA_HARNESS_LIVE=1 node --experimental-strip-types src/harness/decision-gate.ts --tasks harness-live --tasks-only --out .teenva/decision-gate",
+    "harness:knowledge": "TEENVA_HARNESS_LIVE=1 node --experimental-strip-types scripts/knowledge-ab.ts",
+    "harness:test": "node --experimental-strip-types --test test/harness*.test.ts",
     "teenva": "node --experimental-strip-types src/cli.ts"
   }
 }

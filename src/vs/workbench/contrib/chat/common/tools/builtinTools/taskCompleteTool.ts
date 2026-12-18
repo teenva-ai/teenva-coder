@@ -10,6 +10,7 @@ import { IConfigurationService } from '../../../../../../platform/configuration/
 import { IMarkerService, MarkerSeverity } from '../../../../../../platform/markers/common/markers.js';
 import { IChatService } from '../../chatService/chatService.js';
 import { IChatEditingService } from '../../editing/chatEditingService.js';
+import { IChatTodoListService } from '../chatTodoListService.js';
 import { IPreparedToolInvocation, IToolData, IToolImpl, IToolInvocation, IToolInvocationPreparationContext, IToolResult, ToolDataSource, ToolInvocationPresentation, ToolProgress, CountTokensCallback } from '../languageModelToolsService.js';
 
 interface TaskCompleteGateFile {
@@ -23,11 +24,23 @@ interface TaskCompleteGateInput {
 	prompt?: string;
 	touchedFiles?: TaskCompleteGateFile[];
 	diagnostics?: Array<{ path: string; message: string }>;
+	/** Turn id, so the gate shows each one-time nudge once per turn. */
+	requestId?: string;
+	/** Chat session id for the knowledge finish checklist ledger. */
+	sessionId?: string;
+	/** The summary argument: the final answer, which the gate maps to the requirements checklist. */
+	summary?: string;
+	/** The assistant text of this turn so far. The gate looks for the requirements checklist in it. */
+	assistantTexts?: string[];
+	/** The session todo list, so the gate can warn about items still open. */
+	todos?: Array<{ content: string; status: string }>;
 }
 
 interface TaskCompleteGateDecision {
 	refusal?: string;
 	unreachable?: string[];
+	/** Advice-only text (the Teenva Knowledge checklist). Appended to the result and never a reason to refuse. */
+	advice?: string;
 }
 
 export const TaskCompleteToolId = 'task_complete';
@@ -71,6 +84,7 @@ export class TaskCompleteTool implements IToolImpl {
 		@IMarkerService private readonly markerService: IMarkerService,
 		@ICommandService private readonly commandService: ICommandService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
+		@IChatTodoListService private readonly chatTodoListService: IChatTodoListService,
 	) { }
 
 	async prepareToolInvocation(_context: IToolInvocationPreparationContext, _token: CancellationToken): Promise<IPreparedToolInvocation | undefined> {
@@ -94,7 +108,7 @@ export class TaskCompleteTool implements IToolImpl {
 
 		let decision: TaskCompleteGateDecision;
 		try {
-			const result = await this.commandService.executeCommand<TaskCompleteGateDecision | null>('teenva.ai.taskCompleteGate', this.collectGateInput(invocation));
+			const result = await this.commandService.executeCommand<TaskCompleteGateDecision | null>('teenva.ai.taskCompleteGate', { ...this.collectGateInput(invocation), summary: params?.summary });
 			decision = result ?? { refusal: 'task_complete blocked: the finish gate could not be reached (teenva.ai.taskCompleteGate returned nothing)' };
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
@@ -110,10 +124,11 @@ export class TaskCompleteTool implements IToolImpl {
 				}],
 			};
 		}
+		const advice = typeof decision.advice === 'string' && decision.advice.length > 0 ? `\n\n${decision.advice}` : '';
 		return {
 			content: [{
 				kind: 'text',
-				value: notes ? `${summary}\n\n${notes}` : summary,
+				value: `${notes ? `${summary}\n\n${notes}` : summary}${advice}`,
 			}],
 		};
 	}
@@ -185,6 +200,10 @@ export class TaskCompleteTool implements IToolImpl {
 			prompt: request.message.text,
 			touchedFiles,
 			diagnostics,
+			requestId: request.id,
+			sessionId: session.sessionId,
+			assistantTexts: [request.response?.response.toString() ?? ''].filter(text => text.length > 0),
+			todos: this.chatTodoListService.getTodos(sessionResource).map(todo => ({ content: todo.title, status: todo.status })),
 		};
 	}
 }

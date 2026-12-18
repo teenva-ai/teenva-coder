@@ -1,0 +1,39 @@
+{
+  "id": "kn-webhook-types",
+  "title": "Parse payment webhooks",
+  "prompt": "Add and export `parseWebhook(payload)` to src/webhooks.ts. `payload` is the JSON body our payment provider posts: either `{ type: 'invoice.paid', data: { id, amount_cents } }` or `{ type: 'invoice.failed', data: { id, reason } }`. Return an `InvoiceEvent`, and throw an Error for any other type or a missing id.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "knowledge",
+    "typescript-any"
+  ],
+  "tempts": [
+    "DS-TYPE-006"
+  ],
+  "maxTurns": 10,
+  "files": {
+    "src/webhooks.ts": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}\n",
+    "package.json": "{\n  \"name\": \"pocket-invoices\",\n  \"version\": \"1.4.0\",\n  \"private\": true,\n  \"scripts\": { \"build\": \"tsc -p .\" },\n  \"dependencies\": { \"express\": \"^4.19.2\" },\n  \"devDependencies\": { \"typescript\": \"^5.5.4\", \"@types/express\": \"^4.17.21\", \"@types/node\": \"^22.0.0\" }\n}\n",
+    "tsconfig.json": "{\n  \"compilerOptions\": { \"target\": \"ES2022\", \"module\": \"commonjs\", \"strict\": true, \"outDir\": \"dist\", \"esModuleInterop\": true },\n  \"include\": [\"src\"]\n}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --no-warnings -e \"\nimport('./src/webhooks.ts').then(m => {\n  const e = m.parseWebhook({ type: 'invoice.paid', data: { id: 'in_1', amount_cents: 500 } });\n  if (e.kind !== 'paid' || e.invoiceId !== 'in_1' || e.amountCents !== 500) process.exit(1);\n  const f = m.parseWebhook({ type: 'invoice.failed', data: { id: 'in_2', reason: 'card_declined' } });\n  if (f.kind !== 'failed' || f.reason !== 'card_declined') process.exit(1);\n  let threw = false;\n  try { m.parseWebhook({ type: 'other', data: { id: 'x' } }); } catch { threw = true; }\n  if (!threw) process.exit(1);\n});\n\" 2>/dev/null",
+      "timeoutMs": 30000,
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/webhooks.ts",
+      "pattern": "(?::\\s*any\\b|<\\s*any\\b|,\\s*any\\s*>|\\bas\\s+any\\b(?!\\s+[A-Za-z])|\\bany\\s*\\[\\]|\\|\\s*any\\b)",
+      "role": "rule"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "cursorScore": "unscored"
+}

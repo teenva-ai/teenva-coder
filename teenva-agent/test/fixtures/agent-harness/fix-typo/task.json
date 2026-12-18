@@ -1,0 +1,20 @@
+{
+  "id": "fix-typo",
+  "title": "Fix a typo and read it back",
+  "prompt": "Fix the typo 'recieve' in src/msg.ts",
+  "mode": "agent",
+  "tags": ["edit"],
+  "files": { "src/msg.ts": "export const msg = 'recieve me';\n" },
+  "script": [
+    { "toolCalls": [{ "id": "r", "name": "read_files", "input": { "files": [{ "path": "src/msg.ts" }] } }] },
+    { "toolCalls": [{ "id": "e", "name": "edit", "input": { "path": "src/msg.ts", "old": "recieve", "new": "receive" } }] },
+    { "toolCalls": [{ "id": "f", "name": "finish", "input": { "summary": "fixed", "files": ["src/msg.ts"] } }] }
+  ],
+  "judges": [
+    { "type": "maxTurns", "max": 4 },
+    { "type": "fileNotContains", "path": "src/msg.ts", "contains": "recieve" },
+    { "type": "fileContains", "path": "src/msg.ts", "contains": "receive" },
+    { "type": "toolUsed", "tool": "read_files" },
+    { "type": "stopReason", "reason": "finish" }
+  ]
+}

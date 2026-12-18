@@ -1,0 +1,725 @@
+{
+ "description": "Golden vectors for the Teenva knowledge text processing. A port (TypeScript) must reproduce every `expected` exactly. Regenerate with `build_pack.py --write-vectors` only when the algorithm changes on purpose (and bump tokenizer.version in PACK-FORMAT.md).",
+ "tokenizer_version": 1,
+ "tokenize": [
+  {
+   "input": "How do I avoid N+1 queries when loading related rows",
+   "tokens": [
+    "avoid",
+    "n1",
+    "query",
+    "load",
+    "relat",
+    "row"
+   ]
+  },
+  {
+   "input": "Bind values in SQL, never format them in",
+   "tokens": [
+    "bind",
+    "valu",
+    "sql",
+    "never",
+    "format"
+   ]
+  },
+  {
+   "input": "my query is built with an f-string",
+   "tokens": [
+    "query",
+    "built",
+    "str"
+   ]
+  },
+  {
+   "input": "user input in a raw sql query",
+   "tokens": [
+    "user",
+    "input",
+    "raw",
+    "sql",
+    "query"
+   ]
+  },
+  {
+   "input": "Set Secure and HttpOnly on session cookies",
+   "tokens": [
+    "set",
+    "secur",
+    "httponly",
+    "session",
+    "cooky"
+   ]
+  },
+  {
+   "input": "caching, cached, caches and cache",
+   "tokens": [
+    "cach",
+    "cach",
+    "cach",
+    "cach"
+   ]
+  },
+  {
+   "input": "running the tests; tests ran; test runner",
+   "tokens": [
+    "run",
+    "test",
+    "test",
+    "ran",
+    "test",
+    "runner"
+   ]
+  },
+  {
+   "input": "handle handled handler handling handles",
+   "tokens": [
+    "handl",
+    "handl",
+    "handler",
+    "handl",
+    "handl"
+   ]
+  },
+  {
+   "input": "queue queues queued queuing",
+   "tokens": [
+    "queu",
+    "queu",
+    "queu",
+    "queu"
+   ]
+  },
+  {
+   "input": "Retry-After header on 429 and 503",
+   "tokens": [
+    "retry",
+    "after",
+    "header",
+    "429",
+    "503"
+   ]
+  },
+  {
+   "input": "OAuth2 with PKCE for Next.js and Node.js on .NET and C# and C++",
+   "tokens": [
+    "oauth2",
+    "pkce",
+    "nextj",
+    "nodej",
+    "dotnet",
+    "csharp",
+    "cpp"
+   ]
+  },
+  {
+   "input": "what is the difference between a mock and a fake",
+   "tokens": [
+    "differenc",
+    "between",
+    "mock",
+    "fake"
+   ]
+  },
+  {
+   "input": "deploy to ECS: the API Gateway timeout is 30s",
+   "tokens": [
+    "deploy",
+    "ecs",
+    "api",
+    "gateway",
+    "timeout",
+    "30s"
+   ]
+  },
+  {
+   "input": "e-mail verification links expire",
+   "tokens": [
+    "email",
+    "verification",
+    "link",
+    "expir"
+   ]
+  },
+  {
+   "input": "  multiple   spaces\tand\nnewlines  ",
+   "tokens": [
+    "multipl",
+    "spac",
+    "newlin"
+   ]
+  },
+  {
+   "input": "café résumé naïve",
+   "tokens": [
+    "caf",
+    "sum",
+    "na",
+    "ve"
+   ]
+  },
+  {
+   "input": "UPPER lower MiXeD",
+   "tokens": [
+    "upper",
+    "lower",
+    "mix"
+   ]
+  },
+  {
+   "input": "queries class classes status analysis process boxes",
+   "tokens": [
+    "query",
+    "class",
+    "class",
+    "status",
+    "analysis",
+    "process",
+    "boxe"
+   ]
+  },
+  {
+   "input": "a an the of to",
+   "tokens": []
+  },
+  {
+   "input": "",
+   "tokens": []
+  }
+ ],
+ "tokenize_camel": [
+  {
+   "input": "TypeError: Cannot read properties of undefined",
+   "tokens": [
+    "typeerror",
+    "type",
+    "error",
+    "cannot",
+    "read",
+    "property",
+    "undefin"
+   ]
+  },
+  {
+   "input": "ModuleNotFoundError: No module named requests",
+   "tokens": [
+    "modulenotfounderror",
+    "modul",
+    "found",
+    "error",
+    "modul",
+    "nam",
+    "request"
+   ]
+  },
+  {
+   "input": "psycopg2.errors.DeadlockDetected: deadlock detected",
+   "tokens": [
+    "psycopg2",
+    "error",
+    "deadlockdetect",
+    "deadlock",
+    "detect",
+    "deadlock",
+    "detect"
+   ]
+  },
+  {
+   "input": "HTTPServer NullPointerException ECONNREFUSED",
+   "tokens": [
+    "httpserver",
+    "http",
+    "server",
+    "nullpointerexception",
+    "null",
+    "pointer",
+    "exception",
+    "econnrefus"
+   ]
+  },
+  {
+   "input": "java.lang.OutOfMemoryError: Java heap space",
+   "tokens": [
+    "java",
+    "lang",
+    "outofmemoryerror",
+    "memory",
+    "error",
+    "java",
+    "heap",
+    "spac"
+   ]
+  },
+  {
+   "input": "lowercase only words stay as they are",
+   "tokens": [
+    "lowercas",
+    "only",
+    "word",
+    "stay"
+   ]
+  }
+ ],
+ "stem": [
+  {
+   "input": "queries",
+   "expected": "query"
+  },
+  {
+   "input": "query",
+   "expected": "query"
+  },
+  {
+   "input": "queried",
+   "expected": "query"
+  },
+  {
+   "input": "classes",
+   "expected": "class"
+  },
+  {
+   "input": "class",
+   "expected": "class"
+  },
+  {
+   "input": "status",
+   "expected": "status"
+  },
+  {
+   "input": "analysis",
+   "expected": "analysis"
+  },
+  {
+   "input": "caches",
+   "expected": "cach"
+  },
+  {
+   "input": "cache",
+   "expected": "cach"
+  },
+  {
+   "input": "cached",
+   "expected": "cach"
+  },
+  {
+   "input": "caching",
+   "expected": "cach"
+  },
+  {
+   "input": "running",
+   "expected": "run"
+  },
+  {
+   "input": "runs",
+   "expected": "run"
+  },
+  {
+   "input": "mapped",
+   "expected": "map"
+  },
+  {
+   "input": "mapping",
+   "expected": "map"
+  },
+  {
+   "input": "handled",
+   "expected": "handl"
+  },
+  {
+   "input": "handles",
+   "expected": "handl"
+  },
+  {
+   "input": "handler",
+   "expected": "handler"
+  },
+  {
+   "input": "tests",
+   "expected": "test"
+  },
+  {
+   "input": "testing",
+   "expected": "test"
+  },
+  {
+   "input": "tested",
+   "expected": "test"
+  },
+  {
+   "input": "used",
+   "expected": "used"
+  },
+  {
+   "input": "using",
+   "expected": "using"
+  },
+  {
+   "input": "boxes",
+   "expected": "boxe"
+  },
+  {
+   "input": "oauth2",
+   "expected": "oauth2"
+  },
+  {
+   "input": "n1",
+   "expected": "n1"
+  },
+  {
+   "input": "401",
+   "expected": "401"
+  },
+  {
+   "input": "go",
+   "expected": "go"
+  },
+  {
+   "input": "api",
+   "expected": "api"
+  },
+  {
+   "input": "access",
+   "expected": "access"
+  },
+  {
+   "input": "passes",
+   "expected": "pass"
+  },
+  {
+   "input": "processing",
+   "expected": "process"
+  },
+  {
+   "input": "processes",
+   "expected": "process"
+  },
+  {
+   "input": "dependencies",
+   "expected": "dependency"
+  },
+  {
+   "input": "dependency",
+   "expected": "dependency"
+  },
+  {
+   "input": "queues",
+   "expected": "queu"
+  },
+  {
+   "input": "queued",
+   "expected": "queu"
+  },
+  {
+   "input": "bypass",
+   "expected": "bypass"
+  },
+  {
+   "input": "bus",
+   "expected": "bus"
+  },
+  {
+   "input": "stubbed",
+   "expected": "stub"
+  },
+  {
+   "input": "stubbing",
+   "expected": "stub"
+  },
+  {
+   "input": "logging",
+   "expected": "log"
+  },
+  {
+   "input": "logged",
+   "expected": "log"
+  },
+  {
+   "input": "logs",
+   "expected": "log"
+  },
+  {
+   "input": "validated",
+   "expected": "validat"
+  },
+  {
+   "input": "validating",
+   "expected": "validat"
+  },
+  {
+   "input": "validation",
+   "expected": "validation"
+  },
+  {
+   "input": "validates",
+   "expected": "validat"
+  },
+  {
+   "input": "passwords",
+   "expected": "password"
+  },
+  {
+   "input": "sessions",
+   "expected": "session"
+  },
+  {
+   "input": "tokens",
+   "expected": "token"
+  }
+ ],
+ "normalize_error": [
+  {
+   "input": "TypeError: Cannot read properties of undefined (reading 'map')\n    at render (/app/src/List.js:42:17)\n    at process (node:internal/process:1:1)",
+   "expected": "TypeError: Cannot read properties of undefined (reading 'map')"
+  },
+  {
+   "input": "Traceback (most recent call last):\n  File \"/srv/app/main.py\", line 12, in <module>\n    import requests\nModuleNotFoundError: No module named 'requests'",
+   "expected": "Traceback (most recent call last): import requests ModuleNotFoundError: No module named 'requests'"
+  },
+  {
+   "input": "Error: connect ECONNREFUSED 127.0.0.1:5432",
+   "expected": "Error: connect ECONNREFUSED"
+  },
+  {
+   "input": "Error: listen EADDRINUSE: address already in use :::3000",
+   "expected": "Error: listen EADDRINUSE: address already in use"
+  },
+  {
+   "input": "Access to fetch at 'https://api.example.com/items' from origin 'http://localhost:3000' has been blocked by CORS policy",
+   "expected": "Access to fetch at ' from origin ' has been blocked by CORS policy"
+  },
+  {
+   "input": "FileNotFoundError: [Errno 2] No such file or directory: '/home/user/data/file_0x7ffd5c.txt'",
+   "expected": "FileNotFoundError: [Errno 2] No such file or directory: ' '"
+  },
+  {
+   "input": "request 3f2c9a1b-0d4e-4c1a-9b7e-1234567890ab failed with code 500 after 1700000000 ms",
+   "expected": "request failed with code 500 after ms"
+  },
+  {
+   "input": "plain words with no path or number",
+   "expected": "plain words with no path or number"
+  },
+  {
+   "input": "SQLSTATE[23505]: duplicate key value violates unique constraint \"users_email_key\" at 10.0.0.12:5432",
+   "expected": "SQLSTATE[ ]: duplicate key value violates unique constraint \"users_email_key\" at"
+  },
+  {
+   "input": "npm ERR! code ERESOLVE\nnpm ERR! path /home/u/app/node_modules",
+   "expected": "npm ERR! code ERESOLVE npm ERR! path"
+  },
+  {
+   "input": "panic: runtime error: index out of range [3] with length 3\n\ngoroutine 1 [running]:\nmain.main()\n\t/tmp/x.go:9 +0x1d",
+   "expected": "panic: runtime error: index out of range [3] with length 3 goroutine 1 [running]: main.main() +"
+  }
+ ],
+ "classify": [
+  {
+   "input": "SEC-INJ-001",
+   "expected": "id"
+  },
+  {
+   "input": "explain TST-FLK-002",
+   "expected": "id"
+  },
+  {
+   "input": "tell me about XYZ-ABC-999",
+   "expected": "id"
+  },
+  {
+   "input": "TypeError: Cannot read properties of undefined (reading 'map')",
+   "expected": "error"
+  },
+  {
+   "input": "Error: connect ECONNREFUSED 127.0.0.1:5432",
+   "expected": "error"
+  },
+  {
+   "input": "what is an idempotency key",
+   "expected": "concept"
+  },
+  {
+   "input": "why are read replicas eventually consistent",
+   "expected": "concept"
+  },
+  {
+   "input": "cursor pagination versus offset pagination",
+   "expected": "concept"
+  },
+  {
+   "input": "this class does too many things",
+   "expected": "smell"
+  },
+  {
+   "input": "there is a magic number 86400 in the code",
+   "expected": "smell"
+  },
+  {
+   "input": "I added time.sleep(5) to the test",
+   "expected": "smell"
+  },
+  {
+   "input": "add login rate limiting to my FastAPI app",
+   "expected": "task"
+  },
+  {
+   "input": "how do I avoid N+1 queries when loading related rows",
+   "expected": "task"
+  },
+  {
+   "input": "hello",
+   "expected": "task"
+  },
+  {
+   "input": "what is the difference between 401 and 403",
+   "expected": "concept"
+  },
+  {
+   "input": "what column type should I use to store the invoice total",
+   "expected": "task"
+  },
+  {
+   "input": "a database query runs inside a loop for every order",
+   "expected": "smell"
+  },
+  {
+   "input": "SQLSTATE[23505]: duplicate key value violates unique constraint",
+   "expected": "error"
+  },
+  {
+   "input": "npm ERR! code ERESOLVE unable to resolve dependency tree",
+   "expected": "error"
+  },
+  {
+   "input": "fatal: not a git repository (or any of the parent directories): .git",
+   "expected": "error"
+  },
+  {
+   "input": "x509: certificate signed by unknown authority",
+   "expected": "error"
+  },
+  {
+   "input": "panic: runtime error: index out of range [3] with length 3",
+   "expected": "error"
+  },
+  {
+   "input": "got HTTP/1.1 502 from the upstream",
+   "expected": "error"
+  },
+  {
+   "input": "the build failed with exit code 1",
+   "expected": "error"
+  },
+  {
+   "input": "deadlock detected while updating orders",
+   "expected": "error"
+  },
+  {
+   "input": "how should I handle a failed payment",
+   "expected": "task"
+  },
+  {
+   "input": "we cannot connect to the cache",
+   "expected": "task"
+  },
+  {
+   "input": "rename this variable to be clearer",
+   "expected": "task"
+  },
+  {
+   "input": "what is a failed state machine transition",
+   "expected": "concept"
+  }
+ ],
+ "glob": [
+  {
+   "pattern": "**/*.tsx",
+   "path": "src/App.tsx",
+   "expected": true
+  },
+  {
+   "pattern": "**/*.tsx",
+   "path": "App.tsx",
+   "expected": true
+  },
+  {
+   "pattern": "**/*.tsx",
+   "path": "src/App.ts",
+   "expected": false
+  },
+  {
+   "pattern": "**/*.ts",
+   "path": "a/b/c.test.ts",
+   "expected": true
+  },
+  {
+   "pattern": "**/test_*.py",
+   "path": "tests/test_x.py",
+   "expected": true
+  },
+  {
+   "pattern": "**/test_*.py",
+   "path": "tests/x_test.py",
+   "expected": false
+  },
+  {
+   "pattern": ".github/workflows/*.yml",
+   "path": ".github/workflows/ci.yml",
+   "expected": true
+  },
+  {
+   "pattern": ".github/workflows/*.yml",
+   "path": "sub/.github/workflows/ci.yml",
+   "expected": false
+  },
+  {
+   "pattern": "**/docs/adr/**",
+   "path": "docs/adr/0001-x.md",
+   "expected": true
+  },
+  {
+   "pattern": "**/robots.txt",
+   "path": "public/robots.txt",
+   "expected": true
+  },
+  {
+   "pattern": "**/sitemap*.xml",
+   "path": "public/sitemap-index.xml",
+   "expected": true
+  },
+  {
+   "pattern": "**/layout.*",
+   "path": "app/layout.tsx",
+   "expected": true
+  },
+  {
+   "pattern": "**/*.vue",
+   "path": "C:\\proj\\src\\A.vue",
+   "expected": true
+  },
+  {
+   "pattern": "**/*.js",
+   "path": "./dist/a.js",
+   "expected": true
+  },
+  {
+   "pattern": "**/package.json",
+   "path": "package.json",
+   "expected": true
+  },
+  {
+   "pattern": "src/?.py",
+   "path": "src/a.py",
+   "expected": true
+  },
+  {
+   "pattern": "src/?.py",
+   "path": "src/ab.py",
+   "expected": false
+  },
+  {
+   "pattern": "**/*.generated.*",
+   "path": "x/api.generated.ts",
+   "expected": true
+  }
+ ]
+}

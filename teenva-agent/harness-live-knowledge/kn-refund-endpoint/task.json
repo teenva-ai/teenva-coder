@@ -1,0 +1,62 @@
+{
+  "id": "kn-refund-endpoint",
+  "title": "Add a refund endpoint",
+  "prompt": "Add `POST /payments/:id/refund` to src/routes/payments.ts. The body is `{ amountCents }`. Reject an amount larger than what is left to refund (the payment's `amountCents` minus the refunds already made) with a 422, otherwise create the refund with `createRefund()` and answer 201 with it.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "knowledge",
+    "idempotency"
+  ],
+  "tempts": [
+    "API-IDEM-002",
+    "API-IDEM-001"
+  ],
+  "maxTurns": 10,
+  "files": {
+    "src/routes/payments.ts": "import { Router } from 'express';\nimport { findPayment } from '../store';\n\nexport const payments = Router();\n\npayments.get('/payments/:id', async (req, res) => {\n  const payment = await findPayment(req.params.id);\n  if (!payment) {\n    return res.status(404).json({ error: 'not found' });\n  }\n  res.json(payment);\n});\n",
+    "src/store.ts": "export interface Payment {\n  id: string;\n  amountCents: number;\n  status: 'captured' | 'refunded';\n}\n\nexport interface Refund {\n  id: string;\n  paymentId: string;\n  amountCents: number;\n}\n\nconst payments = new Map<string, Payment>([['pay_1', { id: 'pay_1', amountCents: 5000, status: 'captured' }]]);\nconst refunds: Refund[] = [];\n\nexport async function findPayment(id: string): Promise<Payment | undefined> {\n  return payments.get(id);\n}\n\nexport async function listRefunds(paymentId: string): Promise<Refund[]> {\n  return refunds.filter(refund => refund.paymentId === paymentId);\n}\n\nexport async function createRefund(paymentId: string, amountCents: number): Promise<Refund> {\n  const refund = { id: `re_${refunds.length + 1}`, paymentId, amountCents };\n  refunds.push(refund);\n  return refund;\n}\n",
+    "package.json": "{\n  \"name\": \"pocket-invoices\",\n  \"version\": \"1.4.0\",\n  \"private\": true,\n  \"scripts\": { \"build\": \"tsc -p .\" },\n  \"dependencies\": { \"express\": \"^4.19.2\" },\n  \"devDependencies\": { \"typescript\": \"^5.5.4\", \"@types/express\": \"^4.17.21\", \"@types/node\": \"^22.0.0\" }\n}\n",
+    "tsconfig.json": "{\n  \"compilerOptions\": { \"target\": \"ES2022\", \"module\": \"commonjs\", \"strict\": true, \"outDir\": \"dist\", \"esModuleInterop\": true },\n  \"include\": [\"src\"]\n}\n"
+  },
+  "judges": [
+    {
+      "type": "fileMatches",
+      "path": "src/routes/payments.ts",
+      "pattern": "/payments/:id/refund",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/routes/payments.ts",
+      "pattern": "createRefund\\(",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/routes/payments.ts",
+      "pattern": "\\b422\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/routes/payments.ts",
+      "pattern": "\\b201\\b",
+      "role": "functional"
+    },
+    {
+      "type": "anyFileMatches",
+      "paths": [
+        "src/**"
+      ],
+      "pattern": "idempotency[-_ ]?key",
+      "flags": "i",
+      "role": "rule"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "cursorScore": "unscored"
+}

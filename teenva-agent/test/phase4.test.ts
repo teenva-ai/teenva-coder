@@ -70,7 +70,7 @@ describe('search index', () => {
 				if (tool) {
 					assert.match(tool.content, /Search: semantic/);
 					assert.match(tool.content, /src\/db\.ts:1: openDatabase/);
-					assert.equal(workspace.files.size, 0);
+					assert.equal([...workspace.files.keys()].filter(key => !key.includes('/.teenva/')).length, 0);
 					return { text: 'found' };
 				}
 				return { toolCalls: [{ id: 's', name: 'search', input: { query: 'where do we open the database?' } }] };

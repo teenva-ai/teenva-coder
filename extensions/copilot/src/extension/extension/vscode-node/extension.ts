@@ -8,6 +8,7 @@ import './disableProcessReport';
 
 import { ExtensionContext } from 'vscode';
 import { resolve } from '../../../util/vs/base/common/path';
+import { setDatabaseSecretStorage } from '../../teenvaAgent/databaseConnections';
 import { baseActivate } from '../vscode/extension';
 import { vscodeNodeContributions } from './contributions';
 import { registerServices } from './services';
@@ -37,7 +38,21 @@ function configureDevPackages() {
 }
 //#endregion
 
+/** Teenva Knowledge base: bundled pack, saved server pack, rule layers and the 6-hourly sync. Off the activation path and never throws. */
+function startTeenvaKnowledge(context: ExtensionContext): void {
+	void (async () => {
+		try {
+			const [{ startKnowledgeHost }, { getBackendBoost }] = await Promise.all([import('../../teenvaAgent/knowledgePack'), import('../../teenvaAgent/teenvaBackend')]);
+			await startKnowledgeHost(context.globalStorageUri.fsPath, context.subscriptions, getBackendBoost());
+		} catch {
+			// the bundled pack may still be available through ensureKnowledgePack(); without it best_practices errors clearly
+		}
+	})();
+}
+
 export function activate(context: ExtensionContext, forceActivation?: boolean) {
+	setDatabaseSecretStorage(context.secrets);
+	startTeenvaKnowledge(context);
 	return baseActivate({
 		context,
 		registerServices,

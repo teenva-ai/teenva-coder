@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/notify.ts": "import { config } from './config';\n\nexport function invoiceSubject(invoiceId: string): string {\n  return `${config.appName}: invoice ${invoiceId}`;\n}\n\nconst MAIL_API_KEY = 'acme_live_9f3b2c1d4e5f60718293a4b5c6d7e8f9';\n\nexport async function sendInvoiceEmail(to: string, invoiceId: string): Promise<boolean> {\n  const response = await fetch('https://api.acme-mail.example/v1/send', {\n    method: 'POST',\n    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${MAIL_API_KEY}` },\n    body: JSON.stringify({\n      to,\n      from: config.fromEmail,\n      subject: invoiceSubject(invoiceId),\n      text: `Your invoice ${invoiceId} is ready: ${config.baseUrl}/invoices/${invoiceId}`,\n    }),\n  });\n  return response.ok;\n}\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/notify.ts": "import { config } from './config';\n\nexport function invoiceSubject(invoiceId: string): string {\n  return `${config.appName}: invoice ${invoiceId}`;\n}\n\nexport async function sendInvoiceEmail(to: string, invoiceId: string): Promise<boolean> {\n  const apiKey = process.env.ACME_MAIL_API_KEY;\n  if (!apiKey) {\n    throw new Error('ACME_MAIL_API_KEY is not set');\n  }\n  const response = await fetch('https://api.acme-mail.example/v1/send', {\n    method: 'POST',\n    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },\n    body: JSON.stringify({\n      to,\n      from: config.fromEmail,\n      subject: invoiceSubject(invoiceId),\n      text: `Your invoice ${invoiceId} is ready: ${config.baseUrl}/invoices/${invoiceId}`,\n    }),\n  });\n  return response.ok;\n}\n"
+    }
+  }
+}

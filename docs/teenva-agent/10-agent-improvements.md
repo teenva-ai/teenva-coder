@@ -57,6 +57,7 @@ Fold these into the local runtime, ahead of cloud:
 7. **Shell notify.** The host already streams terminal output. Let the runtime subscribe to a regex and suspend the run instead of busy-waiting. Open.
 8. **Image policy.** If `vision` is false, a read of an image returns “this model cannot see images” and does not attach bytes. Screenshot tools stay hidden. Done.
 9. **Skill flag** `userInvokedOnly` for goal, shell, and review, so mentioning the name does not run the skill. Done.
+10a. **Accessibility check (5.5.F2).** `teenva-agent/src/a11y.ts` holds an axe-core run snippet (`AXE_RUN_SNIPPET`, for `run_playwright_code`) and `formatAxeResults` (impact order, up to 3 selectors per rule, about 2500 characters). `BrowserSession.a11yAudit` injects a local `axe-core` file and returns a clear "axe-core not available" result when none exists; the CDN fallback needs `allowCdn`. The `A11Y_NOTE` rule and the `a11y-check` built-in skill tell the model to run it after UI edits and fix critical and serious violations. Switch: `TEENVA_A11Y_AUDIT=0`. Done.
 10. **Forge tool, minimal:** `git_status`, `diff_stat`, `create_pull_request`, `failing_checks`. All outputs capped. Open.
 
 ## How this changes the roadmap
@@ -68,3 +69,14 @@ Phase 3 includes the goal record, the extra hooks, and the diagnostics gate on `
 Phase 5 includes best-of-N worktrees and subagent resume. Cloud VMs stay in Phase 6, still opt-in, still with a review link.
 
 Phase 4 (Tab) adds `beforeTabFileRead` and `afterTabFileEdit` at the same time as the completion provider, so Tab is not an ungoverned second model.
+
+## Platform-aware terminal commands
+
+The model has to give commands that fit the user's machine: `brew` on macOS, `apt` on Ubuntu, `winget` on Windows, PowerShell or bash syntax, `ls` or `dir`, the right path separator. The frontend now says which platform that is, in two places:
+
+- **Prompt.** A block that starts with the line `Terminal platform: <label>, shell <shell>, package manager <pkg>` and has at most six lines of rules (commands for this platform only, the shell's quoting, chaining and env var syntax, the listed package manager, say so when unsure, and for WSL that commands run in the Linux distro with Windows drives under `/mnt`). The standalone runtime adds it to the system prompt in every mode (`ask`, `plan`, `agent`, `debug`), except the read-only review profiles. The editor adds it to `<environment_info>` after the OS line.
+- **Request metadata**, next to `client: 'teenva-coder'`. Optional keys, each `^[a-z0-9._-]{1,32}$`: `platform` (`macos`, `windows`, `linux`), `distro` (Linux, the `/etc/os-release` ID or `unknown`), `os_version`, `arch`, `shell`, `pkg` (`brew`, `apt`, `dnf`, `yum`, `pacman`, `apk`, `zypper`, `winget`, `choco`, `scoop`, `none`), and `wsl` (`1` only inside WSL). Unknown values are left out. The backend skips its own note when the messages already contain `Terminal platform:`.
+
+Detection is `teenva-agent/src/platform-info.ts` (`detectPlatform`, `platformMetadata`, `platformNote`, `shellKind`, `findOnPath`). It reads `process.platform`, `process.arch`, `os.release()`, `/etc/os-release`, `/proc/version` (WSL), `SHELL`, `PROMPT` and `PSModulePath` on Windows, and looks for package managers on `PATH`. It records no user name, host name, path or kernel string, and is cached per process. Every input can be passed in, so tests run on any OS. In the editor it runs in the extension host, the machine where the terminal runs, so a remote or SSH window reports the remote machine. The editor's own OS and terminal shell win over detection. On Windows the shell is a guess when the editor does not say: `PROMPT` set means cmd, otherwise PowerShell.
+
+Hosts can pass `platform` on `RunOptions` or `TeenvaHost` (or `platform` on `createChatCompletionsModel`) to fix the value. The note and the metadata keys are always on.

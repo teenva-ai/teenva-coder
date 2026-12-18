@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto';
 import { EMBED_DIMS, LOCAL_EMBEDDER, chunkSource, withEmbeddings, type SearchChunk } from '../search-index.ts';
 import { extractIntelligence, type ExtractedImport, type ExtractedRef } from './intelligence.ts';
 import type { AliasResolver } from './resolve-aliases.ts';
+import type { ExtractedColumn, ExtractedEndpoint, ExtractedPackage } from './types.ts';
 import { extractWithTreeSitter } from './tree-sitter-ast.ts';
 
 export { EMBED_DIMS, LOCAL_EMBEDDER };
 export type { ExtractedImport, ExtractedRef };
+export type { ExtractedColumn, ExtractedEndpoint, ExtractedPackage };
 
 const SYMBOL_LINE =
 	/^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:public\s+|private\s+|protected\s+|static\s+)*((?:async\s+)?(?:function\*?|class|interface|type|enum|const|let|var|def|fn|struct|trait|impl)|pub\s+(?:fn|struct|enum|trait|mod))\s+([A-Za-z_][\w]*)/;
@@ -58,6 +60,14 @@ export interface ExtractedSymbol {
 	kind: string;
 	startLine: number;
 	endLine: number;
+	/** The enclosing class, impl, interface or module, when there is one. */
+	parent?: string;
+	/** The declaration line up to the body, so a caller can see parameters and return type without reading the file. */
+	signature?: string;
+	/** The doc comment or docstring directly above (or at the top of) the symbol. */
+	doc?: string;
+	/** Visible outside its file: exported, public, or capitalised in Go. */
+	exported?: boolean;
 }
 
 export interface ExtractedChunk {
@@ -79,6 +89,9 @@ export interface ExtractedFile {
 	imports: ExtractedImport[];
 	refs: ExtractedRef[];
 	parser: ExtractParser;
+	packages?: ExtractedPackage[];
+	endpoints?: ExtractedEndpoint[];
+	dbColumns?: ExtractedColumn[];
 }
 
 export function contentHash(content: string): string {
@@ -121,7 +134,11 @@ export function extractSymbols(content: string, language = ''): ExtractedSymbol[
 		if (!name) {
 			continue;
 		}
-		symbols.push({ name, kind, startLine: index + 1, endLine: index + 1 });
+		// A class-like declaration keeps its line as the signature, so `extends`/`implements` edges can be read without a parser.
+		const signature = /\b(?:class|interface|struct|trait|impl)$/.test(kind)
+			? trimmed.replace(/\s*[{:]\s*$/, '').slice(0, 300)
+			: '';
+		symbols.push({ name, kind, startLine: index + 1, endLine: index + 1, ...(signature ? { signature } : {}) });
 	}
 	return symbols.slice(0, 500);
 }
@@ -283,14 +300,49 @@ function finalizeExtraction(
 ): ExtractedFile {
 	const intel = extractIntelligence(base.path, content, base.language, base.symbols, knownPaths, aliases, astRefs);
 	const symbols = mergeSymbols(base.symbols, intel.extraSymbols);
-	const chunks = [...base.chunks, ...intel.extraChunks].slice(0, 120);
+	const chunks = [...base.chunks, ...intel.extraChunks, ...windowChunks(base.path, content, base.chunks.length > 0)].slice(0, 220);
 	return {
 		...base,
 		symbols,
 		chunks,
 		imports: intel.imports,
 		refs: intel.refs,
+		packages: intel.packages,
+		endpoints: intel.endpoints,
+		dbColumns: intel.dbColumns,
 	};
+}
+
+const WINDOW_CHARS = 2_000;
+/** Files up to this size keep their symbol chunks only. Larger ones also get windows, so no part of them is unsearchable. */
+const WINDOW_FROM_CHARS = 48_000;
+const MAX_WINDOWS = 100;
+
+/**
+ * Fixed-size windows over a large file, so a file bigger than the symbol chunks cover is still searchable end to end.
+ * Replaces the old head-only truncation at 48k characters.
+ */
+export function windowChunks(filePath: string, content: string, hasSymbolChunks: boolean): ExtractedChunk[] {
+	if (content.length <= WINDOW_FROM_CHARS || (!hasSymbolChunks && content.length <= WINDOW_CHARS)) {
+		return [];
+	}
+	const lines = content.split('\n');
+	const windows: Array<{ startLine: number; text: string }> = [];
+	let start = 0;
+	let size = 0;
+	for (let index = 0; index < lines.length; index++) {
+		size += lines[index].length + 1;
+		if (size >= WINDOW_CHARS || index === lines.length - 1) {
+			windows.push({ startLine: start + 1, text: lines.slice(start, index + 1).join('\n').slice(0, WINDOW_CHARS + 400) });
+			start = index + 1;
+			size = 0;
+		}
+	}
+	// A very large file keeps an even sample of its windows rather than only its head.
+	const step = Math.max(1, Math.ceil(windows.length / MAX_WINDOWS));
+	const picked = windows.filter((_, index) => index % step === 0).slice(0, MAX_WINDOWS);
+	return withEmbeddings(picked.map((window, index) => ({ path: filePath, symbol: `${filePath}#part-${index + 1}`, startLine: window.startLine, text: window.text })))
+		.map(chunk => ({ symbol: chunk.symbol, startLine: chunk.startLine, text: chunk.text, vector: chunk.vector ?? [] }));
 }
 
 function mergeSymbols(primary: ExtractedSymbol[], extra: ExtractedSymbol[]): ExtractedSymbol[] {

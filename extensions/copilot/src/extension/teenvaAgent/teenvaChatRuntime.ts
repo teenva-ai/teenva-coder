@@ -5,10 +5,12 @@
 
 import * as vscode from 'vscode';
 import { probeModel } from '../../../../../teenva-agent/src/index.ts';
-import { restoreCheckpoint } from './checkpointLedger';
+import { restoreCheckpointReport } from './checkpointLedger';
+import { restoreNotice } from '../../../../../teenva-agent/src/checkpoint.ts';
 import './teenvaTab';
 import './codingAgentPlanGuard';
 import './codingAgentFinishGate';
+import './teenvaSessionStatus';
 
 /**
  * Chat turns go through Copilot's participant handler.
@@ -67,13 +69,14 @@ function registerTeenvaProbeCommand(): void {
 		void vscode.window.showInformationMessage(result.detail);
 	});
 	vscode.commands.registerCommand('teenva.ai.restoreCheckpoint', async (id?: string) => {
-		const count = await restoreCheckpoint(typeof id === 'string' ? id : undefined);
+		const report = await restoreCheckpointReport(typeof id === 'string' ? id : undefined);
+		const count = report?.restored;
 		if (count === undefined) {
 			void vscode.window.showInformationMessage('This request has no Teenva file checkpoint. The chat transcript was left in place.');
 			return false;
 		}
-		const files = count === 1 ? '1 file' : `${count} files`;
-		void vscode.window.showInformationMessage(`Restored ${files}. The chat transcript was left in place.`);
+		const notice = restoreNotice(count, report?.warning);
+		void (notice.warning ? vscode.window.showWarningMessage(notice.message) : vscode.window.showInformationMessage(notice.message));
 		return true;
 	});
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, test } from 'node:test';
 import { estimateTokens, fallbackSummary, parseCompactCommand, parseSessionLog, partitionTranscript, serializeSessionLog } from '../src/compaction.ts';
 import type { Message } from '../src/types.ts';
 
@@ -63,4 +63,42 @@ describe('compact command and history file', () => {
 		assert.match(fallbackSummary(messages), /OLD_TOPIC/);
 		assert.match(fallbackSummary(messages), /a\.ts — edit/);
 	});
+});
+
+import { compactionFacts, contextTokens, scoreCompaction } from '../src/compaction.ts';
+
+test('contextTokens uses the provider count for the covered prefix and estimates only the new messages', () => {
+	const messages = [
+		{ role: 'user' as const, content: 'x'.repeat(2000) },
+		{ role: 'assistant' as const, content: 'y'.repeat(2000) },
+		{ role: 'user' as const, content: 'z'.repeat(400) },
+	];
+	// Estimate alone is (4400 / 2) = 2200 tokens. The provider said the first two messages were 900 tokens.
+	assert.equal(contextTokens(messages, '', undefined), 2200);
+	assert.equal(contextTokens(messages, '', { tokens: 900, messageCount: 2 }), 900 + 200);
+});
+
+test('contextTokens falls back to the estimate after the history shrank or without a report', () => {
+	const messages = [{ role: 'user' as const, content: 'x'.repeat(200) }];
+	assert.equal(contextTokens(messages, '', { tokens: 5000, messageCount: 9 }), 100);
+	assert.equal(contextTokens(messages, '', { tokens: 0, messageCount: 1 }), 100);
+});
+
+test('a compaction summary is scored on the paths and errors it keeps', () => {
+	const messages = [
+		{ role: 'user' as const, content: 'Fix the failing test in src/app/main.ts please' },
+		{ role: 'assistant' as const, content: '', toolCalls: [{ id: '1', name: 'read_file', input: { path: 'src/app/util.ts' } }] },
+		{ role: 'tool' as const, content: 'ok\nTypeError: x is not a function\n    at src/app/util.ts:4', toolCallId: '1' },
+	];
+	const facts = compactionFacts(messages);
+	assert.ok(facts.paths.includes('src/app/main.ts'));
+	assert.ok(facts.paths.includes('src/app/util.ts'));
+	assert.deepEqual(facts.errors.length, 1);
+	const good = scoreCompaction(facts, 'Editing src/app/main.ts and src/app/util.ts. TypeError: x is not a function at src/app/util.ts:4');
+	assert.equal(good.score, 1);
+	const bad = scoreCompaction(facts, 'Working on src/app/main.ts');
+	assert.ok(bad.score < 0.5);
+	assert.deepEqual(bad.missingPaths, ['src/app/util.ts']);
+	assert.equal(bad.missingErrors.length, 1);
+	assert.equal(scoreCompaction({ paths: [], errors: [] }, '').score, 1);
 });

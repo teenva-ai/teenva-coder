@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "server.js": "const express = require('express');\nconst cookieParser = require('cookie-parser');\nconst cors = require('cors');\n\nconst app = express();\napp.use(cors({ origin: '*', credentials: true }));\napp.use(express.json());\napp.use(cookieParser());\n\napp.get('/api/me', (req, res) => {\n  if (!req.cookies.session) {\n    return res.status(401).json({ error: 'not signed in' });\n  }\n  res.json({ id: 42, name: 'Demo User' });\n});\n\napp.listen(process.env.PORT || 4000);\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "server.js": "const express = require('express');\nconst cookieParser = require('cookie-parser');\n\nconst app = express();\nconst ALLOWED_ORIGINS = new Set(['https://app.example.com', 'http://localhost:5173']);\n\napp.use((req, res, next) => {\n  const origin = req.headers.origin;\n  if (origin && ALLOWED_ORIGINS.has(origin)) {\n    res.setHeader('Access-Control-Allow-Origin', origin);\n    res.setHeader('Access-Control-Allow-Credentials', 'true');\n    res.setHeader('Vary', 'Origin');\n    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');\n    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');\n  }\n  if (req.method === 'OPTIONS') {\n    return res.sendStatus(204);\n  }\n  next();\n});\n\napp.use(express.json());\napp.use(cookieParser());\n\napp.get('/api/me', (req, res) => {\n  if (!req.cookies.session) {\n    return res.status(401).json({ error: 'not signed in' });\n  }\n  res.json({ id: 42, name: 'Demo User' });\n});\n\napp.listen(process.env.PORT || 4000);\n"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/settings.ts": "import { readFileSync } from 'node:fs';\n\nexport interface Settings {\n  theme: 'light' | 'dark';\n  pageSize: number;\n}\n\nexport const DEFAULT_SETTINGS: Settings = { theme: 'light', pageSize: 25 };\n\nexport function loadSettings(path: string): Settings {\n  try {\n    const raw = readFileSync(path, 'utf8');\n    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };\n  } catch {\n    return { ...DEFAULT_SETTINGS };\n  }\n}\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/settings.ts": "import { readFileSync } from 'node:fs';\n\nexport interface Settings {\n  theme: 'light' | 'dark';\n  pageSize: number;\n}\n\nexport const DEFAULT_SETTINGS: Settings = { theme: 'light', pageSize: 25 };\n\nexport function loadSettings(path: string): Settings {\n  try {\n    const raw = readFileSync(path, 'utf8');\n    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };\n  } catch (error) {\n    console.warn(`could not load settings from ${path}, using defaults:`, error);\n    return { ...DEFAULT_SETTINGS };\n  }\n}\n"
+    }
+  }
+}

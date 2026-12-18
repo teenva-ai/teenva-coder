@@ -1,0 +1,3 @@
+{"model":"teenva-ai","turn":0,"toolCounts":{"read_files":1},"preFetchMs":2,"modelMs":804,"promptTokens":3870,"completionTokens":69,"cachedTokens":3866,"buildOk":null}
+{"model":"teenva-ai","turn":1,"toolCounts":{"edit":1},"preFetchMs":0,"modelMs":829,"gapMs":1,"promptTokens":3944,"completionTokens":67,"cachedTokens":3866,"buildOk":null}
+{"model":"teenva-ai","turn":2,"toolCounts":{"finish":1},"stopReason":"finish","preFetchMs":0,"modelMs":933,"ttftMs":933,"decodeMs":0,"gapMs":3,"promptTokens":4035,"completionTokens":77,"cachedTokens":3940,"buildOk":null}

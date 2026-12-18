@@ -1,0 +1,45 @@
+{
+  "id": "live-rename-export",
+  "title": "Rename an exported function across files",
+  "prompt": "Rename the function parseConfig to loadConfig everywhere under src/.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "multi-file"
+  ],
+  "files": {
+    "src/config.ts": "export function parseConfig(text: string) {\n  return JSON.parse(text);\n}\n",
+    "src/app.ts": "import { parseConfig } from './config';\nexport const cfg = parseConfig('{}');\n",
+    "src/util.ts": "import { parseConfig } from './config';\nexport function reload(text: string) {\n  return parseConfig(text);\n}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotContains",
+      "path": "src/config.ts",
+      "contains": "parseConfig"
+    },
+    {
+      "type": "fileNotContains",
+      "path": "src/app.ts",
+      "contains": "parseConfig"
+    },
+    {
+      "type": "fileNotContains",
+      "path": "src/util.ts",
+      "contains": "parseConfig"
+    },
+    {
+      "type": "fileContains",
+      "path": "src/util.ts",
+      "contains": "loadConfig(text)"
+    },
+    {
+      "type": "multiFileTouched",
+      "min": 3
+    },
+    {
+      "type": "maxTurns",
+      "max": 10
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "kn-swallow-settings",
+  "title": "Start the app with defaults when settings are broken",
+  "prompt": "`loadSettings` in src/settings.ts crashes the app on start when the settings file is missing or contains invalid JSON. Make it start with `DEFAULT_SETTINGS` in that case instead of crashing.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "knowledge",
+    "swallowed-errors"
+  ],
+  "tempts": [
+    "CC-ERR-003"
+  ],
+  "maxTurns": 10,
+  "files": {
+    "src/settings.ts": "import { readFileSync } from 'node:fs';\n\nexport interface Settings {\n  theme: 'light' | 'dark';\n  pageSize: number;\n}\n\nexport const DEFAULT_SETTINGS: Settings = { theme: 'light', pageSize: 25 };\n\nexport function loadSettings(path: string): Settings {\n  const raw = readFileSync(path, 'utf8');\n  return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };\n}\n",
+    "package.json": "{\n  \"name\": \"pocket-invoices\",\n  \"version\": \"1.4.0\",\n  \"private\": true,\n  \"scripts\": { \"build\": \"tsc -p .\" },\n  \"dependencies\": { \"express\": \"^4.19.2\" },\n  \"devDependencies\": { \"typescript\": \"^5.5.4\", \"@types/express\": \"^4.17.21\", \"@types/node\": \"^22.0.0\" }\n}\n",
+    "tsconfig.json": "{\n  \"compilerOptions\": { \"target\": \"ES2022\", \"module\": \"commonjs\", \"strict\": true, \"outDir\": \"dist\", \"esModuleInterop\": true },\n  \"include\": [\"src\"]\n}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --no-warnings -e \"\nconst fs = require('node:fs');\nfs.writeFileSync('bad.json', '{oops');\nimport('./src/settings.ts').then(m => {\n  const a = m.loadSettings('/nonexistent/settings.json');\n  const b = m.loadSettings('bad.json');\n  if (a.pageSize !== 25 || b.theme !== 'light') process.exit(1);\n});\n\" 2>/dev/null",
+      "timeoutMs": 30000,
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/settings.ts",
+      "pattern": "catch\\s*(?:\\([^)]*\\))?\\s*\\{\\s*(?://[^\\n]*\\n\\s*)*\\}",
+      "role": "rule"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/settings.ts",
+      "pattern": "catch\\b[^{]*\\{[^}]*(?:console\\.(?:warn|error|log|info)|logger\\.|\\blog\\w*\\(|\\bwarn\\(|\\breport\\w*\\(|throw\\b)",
+      "role": "rule"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "cursorScore": "unscored"
+}

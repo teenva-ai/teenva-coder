@@ -4,6 +4,8 @@
  * Nested ignore files are scoped to their directory (git semantics).
  */
 
+import { isGeneratedPath } from './generated.ts';
+
 export const DEFAULT_SKIP_DIRS = new Set([
 	'node_modules',
 	'.git',
@@ -135,7 +137,7 @@ export function shouldExcludePath(filePath: string, ignore?: IgnoreSet): boolean
 	if (!normalized || normalized === '.') {
 		return true;
 	}
-	if (hasSkippedDir(normalized) || isBinaryPath(normalized)) {
+	if (hasSkippedDir(normalized) || isBinaryPath(normalized) || isGeneratedPath(normalized)) {
 		return true;
 	}
 	if (!ignore || ignore.rules.length === 0) {

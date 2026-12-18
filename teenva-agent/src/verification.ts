@@ -1,0 +1,998 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { RenameLedger, publishRenameLedger, renameHint } from './rename-check.ts';
+import { remoteJson, remoteText, type RemoteClient } from './remote.ts';
+import type { MessageImage, TeenvaHost } from './types.ts';
+import { writtenPaths } from './workspace-boundary.ts';
+
+/**
+ * Tracks whether the model checked its own work. Three problems come from skipping that:
+ * the model says "fixed" when it never ran anything, it keeps editing after two failed checks
+ * without looking again, and it applies a fuzzy edit to a file it never read.
+ *
+ * The tracker is pure. The editor loop feeds it each tool call and result, asks it before an
+ * edit runs, and asks it once more when the model is about to stop.
+ */
+
+const ALIASES: Record<string, string> = {
+	copilot_readFile: 'read_file',
+	copilot_getErrors: 'get_errors',
+	copilot_replaceString: 'replace_string_in_file',
+	copilot_multiReplaceString: 'multi_replace_string_in_file',
+	copilot_insertEdit: 'insert_edit_into_file',
+	copilot_applyPatch: 'apply_patch',
+	copilot_createFile: 'create_file',
+	copilot_editNotebook: 'edit_notebook_file',
+	copilot_findTextInFiles: 'grep_search',
+	copilot_searchCodebase: 'semantic_search',
+	copilot_listCodeUsages: 'vscode_listCodeUsages',
+	copilot_runInTerminal: 'run_in_terminal',
+};
+
+const EDIT_TOOLS = new Set([
+	'create_file', 'replace_string_in_file', 'multi_replace_string_in_file',
+	'insert_edit_into_file', 'apply_patch', 'edit_notebook_file',
+	// Harness and CLI names.
+	'edit', 'delete_file',
+]);
+/** Fuzzy edits that do not fail when the model guessed the file's content. Exact replaces fail by themselves. */
+const FUZZY_EDIT_TOOLS = new Set(['insert_edit_into_file', 'apply_patch']);
+const READ_TOOLS = new Set(['read_file', 'read_files']);
+const EXPLORE_TOOLS = new Set(['grep_search', 'semantic_search', 'file_search', 'list_dir', 'vscode_listCodeUsages', 'search', 'search_workspace_symbols']);
+const DIAGNOSTIC_TOOLS = new Set(['get_errors']);
+const TEST_TOOLS = new Set(['runTests', 'run_task', 'create_and_run_task', 'run_tests']);
+const TERMINAL_TOOLS = new Set(['run_in_terminal', 'run_terminal']);
+
+/** Every tool the model could use to check a change. Used to skip the nudge when none exists. */
+export const CHECK_TOOL_NAMES: ReadonlySet<string> = new Set([...DIAGNOSTIC_TOOLS, ...TEST_TOOLS, ...TERMINAL_TOOLS]);
+
+/** Shell commands that search the code. They count as looking up usages. */
+const SEARCH_COMMAND = /(?:^|[\s;&|(])(?:rg|grep|egrep|ag|ack|fd|find)\b|\bgit\s+grep\b/;
+
+const DOC_EXTENSIONS = new Set(['.md', '.mdx', '.txt', '.rst', '.adoc']);
+
+const CHECK_COMMAND = /(?:^|[\s;&|(])(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|build|lint|typecheck|tsc|check|compile)\b|\b(?:pytest|jest|vitest|mocha|tsc|eslint|stylelint|ruff|mypy|flake8|pylint|tox|phpunit|rspec|gradle|gradlew|mvn|make|ctest|rustc)\b|\b(?:cargo|go|dotnet|swift|zig)\s+(?:test|build|check|vet|clippy)\b|\bnode\s+(?:--[\w-]+\s+)*--test\b|\bpython3?\s+-m\s+(?:pytest|unittest|mypy|ruff)\b|\bnpx\s+(?:tsc|vitest|jest|eslint|stylelint)\b|\bprettier\s+(?:-\S+\s+)*--check\b/i;
+const FAILURE_TEXT = /\bExit code:\s*[1-9]\d*|\bexit(?:ed with)? code[: ]+[1-9]\d*|\bexit [1-9]\d*\b|\b[1-9]\d*\s+(?:tests?\s+)?(?:failed|failing)\b|(?:^|\n)\s*(?:FAIL|FAILED|ERROR)\b|\berror TS\d+|\bTraceback \(most recent call last\)|\bAssertionError\b|\bSyntaxError\b|\bCannot find module\b|\bBUILD FAILED\b|\bcompilation failed\b/i;
+
+/** Marks the two stop nudges so the harness can count how often the loop pushed back. */
+const VERIFY_NUDGE_UNCHECKED = 'but have not checked the change since.';
+const VERIFY_NUDGE_FAILED = 'The last check failed and the change is not done.';
+
+/** True for the text `stopNudge` sends (also inside a `finish refused:` tool result). */
+export function isVerifyNudge(text: string): boolean {
+	return text.includes(VERIFY_NUDGE_UNCHECKED) || text.includes(VERIFY_NUDGE_FAILED);
+}
+
+/** On unless `TEENVA_VERIFY_NUDGE` is `0`, `off`, `false` or `no`. An explicit `guards.verify` wins over this. */
+export function verifyNudgeEnabledByEnv(env: Record<string, string | undefined> = process.env): boolean {
+	return !/^(0|off|false|no)$/i.test((env.TEENVA_VERIFY_NUDGE ?? '').trim());
+}
+
+export function canonicalToolName(name: string): string {
+	return ALIASES[name] ?? name;
+}
+
+/** True when the command looks like a test, build, lint, or type check. */
+export function isCheckCommand(command: string): boolean {
+	return CHECK_COMMAND.test(command);
+}
+
+/** What a build-class check was: a build, a type check, the editor diagnostics, or a test run. */
+export type BuildKind = 'build' | 'typecheck' | 'diagnostics' | 'test';
+
+/** Where the last build-class check stands. `ok` is undefined when no check ran or an edit came after it (`stale`). */
+export interface BuildStatus {
+	ok: boolean | undefined;
+	kind: BuildKind | undefined;
+	/** Clipped command text for a terminal check. Never written to the metrics line. */
+	command?: string;
+	/** `Date.now()` when the check finished. */
+	at?: number;
+	/** True when a code edit came after the last check, so the result no longer describes the code. */
+	stale: boolean;
+}
+
+/** On unless `TEENVA_BUILD_TRACKING` is `0`, `off`, `false` or `no`. Turns off `buildOk` in the metrics lines. */
+export function buildTrackingEnabled(env: Record<string, string | undefined> = process.env): boolean {
+	return !/^(0|off|false|no)$/i.test((env.TEENVA_BUILD_TRACKING ?? '').trim());
+}
+
+const BUILD_ONLY_COMMAND = /(?:^|[\s;&|(])(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:build|compile|bundle|dist|package)\b|(?:vite|webpack|rollup|esbuild|parcel|next|nuxt|turbo|tsup)\s+build\b|webpack\b|cargo\s+(?:build|b)\b|go\s+build\b|(?:dotnet|swift|zig)\s+build\b|rustc\b|mvn\s+(?:-\S+\s+)*(?:clean\s+)?(?:compile|package|install|verify)\b|(?:\.\/)?gradlew?\s+(?:-\S+\s+)*(?:clean\s+)?(?:build|assemble|compile\w*)\b|make\b(?!\s+(?:-\S+\s+)*(?:test|tests|check|lint|clean|install)\b)|python3?\s+-m\s+(?:compileall|py_compile)\b)/i;
+const TSC_COMMAND = /(?:^|[\s;&|(])(?:npx\s+(?:--no-install\s+|-y\s+)?)?(?:vue-)?tsc\b/i;
+const TYPECHECK_ONLY_COMMAND = /(?:^|[\s;&|(])(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:typecheck|type-check|check-types|tsc|check)\b|(?:npx\s+)?(?:mypy|pyright|basedpyright)\b|cargo\s+(?:check|clippy)\b|go\s+vet\b|python3?\s+-m\s+(?:mypy|pyright)\b)/i;
+const LINT_ONLY_COMMAND = /(?:^|[\s;&|(])(?:(?:npx\s+)?(?:eslint|stylelint|ruff|flake8|pylint|prettier)\b|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?lint\b)/i;
+
+/** Classify a shell command as a build, a type check or a test run. Undefined for lint and unrelated commands. */
+export function classifyBuildCommand(command: string): 'build' | 'typecheck' | 'test' | undefined {
+	if (BUILD_ONLY_COMMAND.test(command)) {
+		return 'build';
+	}
+	if (TSC_COMMAND.test(command)) {
+		return /--noEmit\b/.test(command) ? 'typecheck' : 'build';
+	}
+	if (TYPECHECK_ONLY_COMMAND.test(command)) {
+		return 'typecheck';
+	}
+	if (isCheckCommand(command) && !LINT_ONLY_COMMAND.test(command)) {
+		return 'test';
+	}
+	return undefined;
+}
+
+const NOT_RUN_TEXT = /\b(?:not approved|declined|denied|cancell?ed|was blocked|blocked by|refused|not allowed)\b/i;
+
+interface BuildCheck {
+	ok: boolean;
+	kind: BuildKind;
+	command?: string;
+	at: number;
+	/** Count of code edits when the check finished. A larger count later means the result is stale. */
+	editSeq: number;
+}
+
+export type CheckKind = 'diagnostics' | 'tests' | 'command';
+
+function toolInput(input: unknown): Record<string, unknown> {
+	if (typeof input === 'string') {
+		try {
+			const parsed = JSON.parse(input) as unknown;
+			return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+		} catch {
+			return {};
+		}
+	}
+	return input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
+}
+
+function checkKind(name: string, input: Record<string, unknown>): CheckKind | undefined {
+	if (DIAGNOSTIC_TOOLS.has(name)) {
+		return 'diagnostics';
+	}
+	if (TEST_TOOLS.has(name)) {
+		return 'tests';
+	}
+	if (TERMINAL_TOOLS.has(name) && typeof input.command === 'string' && (isCheckCommand(input.command) || classifyBuildCommand(input.command) !== undefined)) {
+		return 'command';
+	}
+	return undefined;
+}
+
+function readPath(input: Record<string, unknown>): string | undefined {
+	for (const key of ['filePath', 'path']) {
+		if (typeof input[key] === 'string') {
+			return norm(input[key] as string);
+		}
+	}
+	return undefined;
+}
+
+function norm(file: string): string {
+	return path.normalize(file);
+}
+
+const NON_CODE_NAMES = new Set(['.gitkeep', '.gitignore', '.gitattributes', '.keep', '.npmignore', '.dockerignore', '.editorconfig', 'license', 'licence', 'codeowners']);
+const NON_CODE_EXTENSIONS = new Set(['.csv', '.tsv', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.ico', '.lock']);
+
+/** Docs and files no build or test reads. Editing them does not call for a check. */
+function isDocPath(file: string): boolean {
+	const ext = path.extname(file).toLowerCase();
+	return DOC_EXTENSIONS.has(ext) || NON_CODE_EXTENSIONS.has(ext) || NON_CODE_NAMES.has(path.basename(file).toLowerCase());
+}
+
+interface LastCheck {
+	passed: boolean;
+	kind: CheckKind;
+}
+
+/** Workspace-relative design/spec image used by the UI visual check (5.9.F2). */
+export const DEFAULT_DESIGN_SPEC_PATH = '.teenva/design-spec.png';
+
+/** Extensions that count as UI for the design-spec check. Docs and binary assets are excluded. */
+export const UI_PATH_RE = /\.(tsx|jsx|svelte|vue|css|scss|sass|less|html)$/i;
+
+export function isUiPath(file: string): boolean {
+	return UI_PATH_RE.test(file);
+}
+
+/** Defs/refs for one symbol, usually from the code index. */
+export interface SymbolLocations {
+	definitionFiles: readonly string[];
+	/** Files that reference the symbol, excluding the definition files. */
+	callerFiles: readonly string[];
+}
+
+/** Switches and wording for the read-before-edit ledger. Everything defaults to on. */
+export interface VerificationOptions {
+	/** Block an edit to a file that was never read, once per file. Default true. */
+	readBeforeEdit?: boolean;
+	/** Block a signature change to an exported symbol whose usages were never looked up, once per symbol. Default true. */
+	referencesBeforeChange?: boolean;
+	/** After a rename, refuse the finish once while the old name is still used in the workspace. Default true. */
+	staleRenames?: boolean;
+	/** Make this tracker's edits visible to the editor's task_complete gate, which cannot see the loop's edit calls. */
+	publishRenames?: boolean;
+	/** Tool the message names for reading a file. */
+	readTool?: string;
+	/** Tool the message names for finding usages. */
+	lookupTool?: string;
+	/**
+	 * Optional defs/refs lookup (from the code index). When it returns locations for a symbol, the edit is
+	 * blocked until the definition file and at least one caller have been covered by a read or a search.
+	 * Without it, the older rule still applies: the symbol name must appear in a search this turn.
+	 */
+	symbolLocations?: (symbol: string) => SymbolLocations | undefined;
+	/**
+	 * Design/spec image path (workspace-relative) for the UI visual check. Default `.teenva/design-spec.png`.
+	 * Pass `false` to disable even when the file exists.
+	 */
+	designSpecPath?: string | false;
+	/** Requirement bullets compared against a screenshot of the UI. */
+	requirementBullets?: string[];
+	/** Workspace-relative HTML (or similar) to open for the screenshot. Inferred from written UI files when omitted. */
+	designSpecPage?: string;
+}
+
+interface Declaration {
+	name: string;
+	/** The declaration line with whitespace collapsed and the body cut off. Two equal strings mean an unchanged signature. */
+	signature: string;
+}
+
+const TS_DECLARATION = /^\s*export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(function\*?|class|interface|type|enum|const|let|var)\s+([A-Za-z_$][\w$]*)(.*)$/;
+const PY_DECLARATION = /^(?:async\s+)?(def|class)\s+([A-Za-z]\w*)\s*(.*)$/;
+const GO_DECLARATION = /^func\s+(?:\([^)]*\)\s*)?([A-Z]\w*)\s*(\(.*)$/;
+const RUST_DECLARATION = /^\s*pub(?:\([^)]*\))?\s+(?:async\s+)?(?:unsafe\s+)?(fn|struct|enum|trait)\s+(\w+)(.*)$/;
+const JAVA_DECLARATION = /^\s*public\s+(?:static\s+)?(?:final\s+)?(?:abstract\s+)?(?:synchronized\s+)?(?:[\w<>\[\],.?]+\s+)+?(\w+)\s*(\([^)]*\).*)$/;
+
+function collapse(text: string): string {
+	return text.replace(/\s+/g, ' ').trim();
+}
+
+/** Exported declarations found line by line in a snippet of code. Public for tests. */
+export function exportedDeclarations(code: string): Declaration[] {
+	const found: Declaration[] = [];
+	for (const line of code.split('\n')) {
+		let match = TS_DECLARATION.exec(line);
+		if (match) {
+			const [, kind, name, rest] = match;
+			// A constant's value is not its signature. Keep only a type annotation.
+			const tail = kind === 'const' || kind === 'let' || kind === 'var' ? collapse(rest!.split('=')[0]!) : collapse(rest!.replace(/\s*\{.*$/, ''));
+			found.push({ name: name!, signature: `${kind} ${name}${tail}` });
+			continue;
+		}
+		match = PY_DECLARATION.exec(line);
+		if (match && !match[2]!.startsWith('_')) {
+			found.push({ name: match[2]!, signature: collapse(`${match[1]} ${match[2]} ${match[3]!.replace(/:\s*$/, '')}`) });
+			continue;
+		}
+		match = GO_DECLARATION.exec(line);
+		if (match) {
+			found.push({ name: match[1]!, signature: collapse(`func ${match[1]}${match[2]!.replace(/\s*\{.*$/, '')}`) });
+			continue;
+		}
+		match = RUST_DECLARATION.exec(line);
+		if (match) {
+			found.push({ name: match[2]!, signature: collapse(`${match[1]} ${match[2]}${match[3]!.replace(/\s*\{.*$/, '')}`) });
+			continue;
+		}
+		match = JAVA_DECLARATION.exec(line);
+		if (match && !/\b(?:if|for|while|switch|return|new)\b/.test(line)) {
+			found.push({ name: match[1]!, signature: collapse(line.replace(/\s*\{.*$/, '')) });
+		}
+	}
+	return found;
+}
+
+/**
+ * Names of exported symbols that `before` declares and `after` no longer declares with the same signature.
+ * A rename shows up as the old name. Public for tests.
+ */
+export function changedExportedSymbols(before: string, after: string): string[] {
+	const kept = new Set(exportedDeclarations(after).map(item => item.signature));
+	const names = new Set<string>();
+	for (const item of exportedDeclarations(before)) {
+		if (!kept.has(item.signature)) {
+			names.add(item.name);
+		}
+	}
+	return [...names];
+}
+
+function stringValues(value: unknown, depth: number, out: string[]): void {
+	if (depth > 4 || value === null || value === undefined) {
+		return;
+	}
+	if (typeof value === 'string') {
+		out.push(value);
+	} else if (Array.isArray(value)) {
+		for (const item of value) {
+			stringValues(item, depth + 1, out);
+		}
+	} else if (typeof value === 'object') {
+		for (const item of Object.values(value as Record<string, unknown>)) {
+			stringValues(item, depth + 1, out);
+		}
+	}
+}
+
+/** The text an edit removes and the text it puts in its place, across every edit tool shape we know. */
+function editedText(name: string, input: Record<string, unknown>): { before: string; after: string } | undefined {
+	const pairs: Array<{ before: string; after: string }> = [];
+	const pick = (record: Record<string, unknown>) => {
+		const before = record.oldString ?? record.old_string ?? record.old;
+		const after = record.newString ?? record.new_string ?? record.new;
+		if (typeof before === 'string' && typeof after === 'string') {
+			pairs.push({ before, after });
+		}
+	};
+	if (name === 'apply_patch') {
+		const body = typeof input.input === 'string' ? input.input : '';
+		const lines = body.split('\n');
+		const removed = lines.filter(line => line.startsWith('-') && !line.startsWith('---')).map(line => line.slice(1));
+		const added = lines.filter(line => line.startsWith('+') && !line.startsWith('+++')).map(line => line.slice(1));
+		return removed.length > 0 ? { before: removed.join('\n'), after: added.join('\n') } : undefined;
+	}
+	pick(input);
+	for (const key of ['replacements', 'edits']) {
+		const list = input[key];
+		if (Array.isArray(list)) {
+			for (const item of list) {
+				if (item && typeof item === 'object') {
+					pick(item as Record<string, unknown>);
+				}
+			}
+		}
+	}
+	if (pairs.length === 0) {
+		return undefined;
+	}
+	return { before: pairs.map(pair => pair.before).join('\n'), after: pairs.map(pair => pair.after).join('\n') };
+}
+
+function lineCount(text: unknown): number {
+	return typeof text === 'string' && text.length > 0 ? text.split('\n').length : 0;
+}
+
+/** Lines an edit adds plus removes, read from its input. Content that is not in the input counts as zero. */
+function editedLines(name: string, input: Record<string, unknown>): number {
+	const text = editedText(name, input);
+	if (text) {
+		const before = lineCount(text.before);
+		const after = lineCount(text.after);
+		// A patch lists removed and added lines separately. A replace swaps one block for another.
+		return name === 'apply_patch' ? before + after : Math.max(before, after);
+	}
+	return lineCount(input.content) + lineCount(input.code) + lineCount(input.fileText);
+}
+
+/** True when two paths name the same file, allowing one to be relative to the workspace and the other absolute. */
+function samePath(a: string, b: string): boolean {
+	return a === b || a.endsWith(path.sep + b) || b.endsWith(path.sep + a);
+}
+
+export class VerificationTracker {
+	private readonly read = new Set<string>();
+	private readonly written = new Set<string>();
+	private readonly readGateShown = new Set<string>();
+	private readonly symbolGateShown = new Set<string>();
+	/** Identifiers the model has searched for or listed usages of. */
+	private readonly lookedUp = new Set<string>();
+	/** Paths covered by a read or a search this turn (for the defs/refs gate). */
+	private readonly coveredPaths = new Set<string>();
+	/** Files created in this turn. A new file has nothing to read and no callers yet. */
+	private readonly created = new Set<string>();
+	/** Non-doc files edited in this turn. Not cleared by a passing check. */
+	private readonly changed = new Set<string>();
+	private changedLineCount = 0;
+	private readonly options: Required<Pick<VerificationOptions, 'readBeforeEdit' | 'referencesBeforeChange' | 'staleRenames' | 'publishRenames' | 'readTool' | 'lookupTool'>> & Pick<VerificationOptions, 'symbolLocations'>;
+	/** Edits of this turn, kept so renamed identifiers can be found when the model is about to finish. */
+	readonly renames = new RenameLedger();
+	/** Files edited after the last check. Cleared by a passing check. */
+	private pending = new Set<string>();
+	private editedAfterLastCheck = false;
+	private lastCheck: LastCheck | undefined;
+	private consecutiveCheckFailures = 0;
+	private lookedSinceFailure = true;
+	private replanArmed = false;
+	private nudges = 0;
+	/** Code edits so far, and the last build-class check (build, type check, diagnostics) and last test check. */
+	private editSeq = 0;
+	private lastBuild: BuildCheck | undefined;
+	private lastTest: BuildCheck | undefined;
+	/** UI files written this turn (for the design-spec visual check). */
+	private readonly uiWritten = new Set<string>();
+	private designSpecNudges = 0;
+	readonly designSpecPath: string | false;
+	readonly requirementBullets: string[];
+	readonly designSpecPage: string | undefined;
+	/** Images from the last design-spec check, for the finish nudge / refused finish. Cleared when taken. */
+	private pendingDesignImages: MessageImage[] | undefined;
+
+	/** At most this many "check your work" nudges per turn, so a stubborn model cannot loop forever. */
+	static readonly MAX_NUDGES = 2;
+
+	constructor(options: VerificationOptions = {}) {
+		this.options = {
+			readBeforeEdit: options.readBeforeEdit !== false,
+			referencesBeforeChange: options.referencesBeforeChange !== false,
+			staleRenames: options.staleRenames !== false,
+			publishRenames: options.publishRenames === true,
+			readTool: options.readTool ?? 'read_file',
+			lookupTool: options.lookupTool ?? 'vscode_listCodeUsages or grep_search',
+			symbolLocations: options.symbolLocations,
+		};
+		this.designSpecPath = options.designSpecPath === false ? false : (options.designSpecPath ?? DEFAULT_DESIGN_SPEC_PATH);
+		this.requirementBullets = options.requirementBullets ?? [];
+		this.designSpecPage = options.designSpecPage;
+		if (this.options.staleRenames && this.options.publishRenames) {
+			publishRenameLedger(this.renames);
+		}
+	}
+
+	/** UI files edited or created this turn. Empty for non-UI work. */
+	get uiFiles(): string[] {
+		return [...this.uiWritten];
+	}
+
+	/** True when UI files were written and the design-spec finish note has not run yet. */
+	needsDesignSpecCheck(): boolean {
+		return this.designSpecPath !== false && this.uiWritten.size > 0 && this.designSpecNudges < 1;
+	}
+
+	/** Record that the design-spec finish note was shown (at most once). */
+	markDesignSpecNudge(): void {
+		this.designSpecNudges++;
+	}
+
+	/** Stash screenshots/design images for the next finish message. */
+	setDesignSpecImages(images: MessageImage[] | undefined): void {
+		this.pendingDesignImages = images && images.length > 0 ? images : undefined;
+	}
+
+	/** Consume stashed design-spec images (once). */
+	takeDesignSpecImages(): MessageImage[] | undefined {
+		const images = this.pendingDesignImages;
+		this.pendingDesignImages = undefined;
+		return images;
+	}
+
+	/** Whether the finish gate should look for uses of a renamed name that remain. */
+	get staleRenamesEnabled(): boolean {
+		return this.options.staleRenames;
+	}
+
+	/** A note for the edit that was just applied when it renamed a declaration, once per rename. */
+	takeRenameHint(): string | undefined {
+		if (!this.options.staleRenames) {
+			return undefined;
+		}
+		const fresh = this.renames.takeNewRenames();
+		return fresh.length > 0 ? renameHint(fresh) : undefined;
+	}
+
+	/** A message when this call should not run yet, otherwise undefined. */
+	beforeTool(rawName: string, rawInput: unknown): string | undefined {
+		const name = canonicalToolName(rawName);
+		if (!EDIT_TOOLS.has(name)) {
+			return undefined;
+		}
+		const input = toolInput(rawInput);
+		const targets = this.editTargets(name, rawInput, input);
+
+		if (this.replanArmed && this.consecutiveCheckFailures >= 2 && !this.lookedSinceFailure) {
+			this.replanArmed = false;
+			return `Blocked: the last ${this.consecutiveCheckFailures} checks failed and you are about to edit again without looking. First read the file you are changing and the failing output. Say in one sentence what was wrong with the last attempt, then choose a different approach and edit.`;
+		}
+
+		for (const target of targets.existing) {
+			if (this.knows(target)) {
+				continue;
+			}
+			if (FUZZY_EDIT_TOOLS.has(name) && !this.readGateShown.has(target)) {
+				this.readGateShown.add(target);
+				return `Blocked: ${target} has not been read in this turn, and ${name} does not fail when your idea of the file is wrong. Read it first, then repeat the edit.`;
+			}
+			if (this.options.readBeforeEdit && !this.readGateShown.has(target) && !isNewFileEdit(name, input) && !this.sawEditedText(input)) {
+				this.readGateShown.add(target);
+				return `Blocked once: ${target} has not been read in this turn. Call ${this.options.readTool} on it, look at the definition you are changing and the code around it, then repeat the edit. Do not edit from memory.`;
+			}
+		}
+
+		if (this.options.referencesBeforeChange) {
+			const text = editedText(name, input);
+			if (text) {
+				const symbols = changedExportedSymbols(text.before, text.after);
+				if (symbols.length > 0 && !targets.existing.every(target => this.isCreated(target))) {
+					const message = this.referencesGateMessage(symbols);
+					if (message) {
+						return message;
+					}
+				}
+			}
+		}
+		return undefined;
+	}
+
+	/**
+	 * One block per symbol until its usages are covered. Prefer the code-index locations when available:
+	 * the definition file and at least one caller must have been read or searched. Otherwise fall back to
+	 * "the symbol name appeared in a search this turn".
+	 */
+	private referencesGateMessage(symbols: readonly string[]): string | undefined {
+		const pending = symbols.filter(symbol => !this.symbolGateShown.has(symbol));
+		if (pending.length === 0) {
+			return undefined;
+		}
+		const locate = this.options.symbolLocations;
+		for (const symbol of pending) {
+			const locations = locate?.(symbol);
+			if (locations && (locations.definitionFiles.length > 0 || locations.callerFiles.length > 0)) {
+				const defCovered = locations.definitionFiles.length === 0
+					|| locations.definitionFiles.some(file => this.pathCovered(file));
+				const callerCovered = locations.callerFiles.length === 0
+					|| locations.callerFiles.some(file => this.pathCovered(file));
+				if (defCovered && callerCovered) {
+					continue;
+				}
+				this.symbolGateShown.add(symbol);
+				const defHint = locations.definitionFiles[0] ?? '(definition)';
+				const callerHint = locations.callerFiles[0] ?? '(a caller)';
+				const missing = [
+					...(!defCovered ? [`read \`${defHint}\``] : []),
+					...(!callerCovered ? [`read or search \`${callerHint}\` (and any other callers)`] : []),
+				];
+				return `Blocked once: this edit renames or changes the signature of exported \`${symbol}\`. Before changing it, ${missing.join(' and ')}. Then update every caller and repeat the edit.`;
+			}
+			if (this.lookedUp.has(symbol)) {
+				continue;
+			}
+			this.symbolGateShown.add(symbol);
+			const remaining = symbols.filter(name => !this.lookedUp.has(name));
+			return `Blocked once: this edit renames or changes the signature of exported \`${remaining.join('`, `')}\`, and you have not looked up where it is used. Call ${this.options.lookupTool} for \`${symbol}\`, update every caller that needs it, then repeat this edit.`;
+		}
+		return undefined;
+	}
+
+	private pathCovered(file: string): boolean {
+		for (const known of [...this.read, ...this.coveredPaths]) {
+			if (samePath(known, file)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Search results this turn. A search hit that shows the exact line being replaced counts as having seen it. */
+	private seenOutputs: string[] = [];
+
+	private sawEditedText(input: Record<string, unknown>): boolean {
+		const old = [input.old, input.old_string, input.oldString, input.oldText].find(value => typeof value === 'string') as string | undefined;
+		const needle = old?.trim();
+		if (!needle || needle.length < 6 || needle.includes('\n')) {
+			return false;
+		}
+		return this.seenOutputs.some(output => output.includes(needle));
+	}
+
+	/** True when the file was read or written in this turn, so its content is known. */
+	private knows(target: string): boolean {
+		for (const known of [...this.read, ...this.written]) {
+			if (samePath(known, target)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private isCreated(target: string): boolean {
+		return [...this.created].some(known => samePath(known, target));
+	}
+
+	/** Call after the tool ran. `failed` is the loop's own verdict (thrown error or failure text). */
+	afterTool(rawName: string, rawInput: unknown, text: string, failed: boolean): void {
+		const name = canonicalToolName(rawName);
+		const input = toolInput(rawInput);
+
+		if (READ_TOOLS.has(name)) {
+			const file = readPath(input);
+			if (file && !failed) {
+				this.read.add(file);
+				this.coveredPaths.add(file);
+			}
+			if (Array.isArray(input.files)) {
+				for (const entry of input.files) {
+					const item = entry && typeof entry === 'object' ? readPath(entry as Record<string, unknown>) : undefined;
+					if (item && !failed) {
+						this.read.add(item);
+						this.coveredPaths.add(item);
+					}
+				}
+			}
+			this.lookedSinceFailure = true;
+			return;
+		}
+		if (EXPLORE_TOOLS.has(name)) {
+			this.lookedSinceFailure = true;
+			if (!failed) {
+				this.noteLookup(input);
+				this.noteCoveredPaths(text);
+				if (this.seenOutputs.length < 20) {
+					this.seenOutputs.push(text.slice(0, 20000));
+				}
+			}
+			return;
+		}
+
+		if (EDIT_TOOLS.has(name)) {
+			if (failed) {
+				return;
+			}
+			const targets = this.editTargets(name, rawInput, input);
+			this.changedLineCount += editedLines(name, input);
+			if (this.options.staleRenames) {
+				this.renames.record(name, input, targets.all);
+			}
+			for (const target of targets.all) {
+				if (!targets.existing.includes(target)) {
+					this.created.add(target);
+				}
+				this.written.add(target);
+				if (!isDocPath(target)) {
+					this.pending.add(target);
+					this.changed.add(target);
+				}
+				if (isUiPath(target)) {
+					this.uiWritten.add(target);
+				}
+			}
+			if (targets.all.some(target => !isDocPath(target))) {
+				this.editSeq++;
+			}
+			this.editedAfterLastCheck = true;
+			return;
+		}
+
+		if (TERMINAL_TOOLS.has(name) && !failed && typeof input.command === 'string' && SEARCH_COMMAND.test(input.command)) {
+			this.noteLookup(input);
+			this.noteCoveredPaths(text);
+		}
+		const kind = checkKind(name, input);
+		if (!kind) {
+			return;
+		}
+		// run_tests that found nothing to run is not a failing check. Nothing was checked either way, so the
+		// edit stays unchecked and the stop nudge asks for a real check, or an honest "none could run".
+		if (name === 'run_tests' && failed && /^No tests were run/.test(text)) {
+			return;
+		}
+		const passed = !failed && checkPassed(kind, text);
+		this.lastCheck = { passed, kind };
+		this.editedAfterLastCheck = false;
+		this.noteBuildCheck(name, input, passed, failed ? text : '');
+		if (passed) {
+			this.pending = new Set();
+			this.consecutiveCheckFailures = 0;
+			this.replanArmed = false;
+		} else {
+			this.consecutiveCheckFailures++;
+			this.lookedSinceFailure = false;
+			this.replanArmed = true;
+		}
+	}
+
+	/** Remember a build, type check, diagnostics or test result so `lastBuildStatus` can report it at finish. */
+	private noteBuildCheck(name: string, input: Record<string, unknown>, passed: boolean, failureText: string): void {
+		// A command the user declined or a hook blocked never ran, so it says nothing about whether the code builds.
+		if (!passed && NOT_RUN_TEXT.test(failureText)) {
+			return;
+		}
+		let kind: BuildKind | undefined;
+		let command: string | undefined;
+		if (DIAGNOSTIC_TOOLS.has(name)) {
+			kind = 'diagnostics';
+		} else if (TEST_TOOLS.has(name)) {
+			kind = 'test';
+		} else if (typeof input.command === 'string') {
+			kind = classifyBuildCommand(input.command);
+			command = input.command.slice(0, 200);
+		}
+		if (!kind) {
+			return;
+		}
+		const check: BuildCheck = { ok: passed, kind, command, at: Date.now(), editSeq: this.editSeq };
+		if (kind === 'test') {
+			this.lastTest = check;
+		} else {
+			this.lastBuild = check;
+		}
+	}
+
+	/**
+	 * Whether the last build or type check (or `get_errors`) passed. A later check replaces an earlier one, and a code edit
+	 * after the last check makes the result stale (`ok` undefined). Test runs count only when no build-class check ran.
+	 */
+	lastBuildStatus(): BuildStatus {
+		const last = this.lastBuild ?? this.lastTest;
+		if (!last || !buildTrackingEnabled()) {
+			return { ok: undefined, kind: undefined, stale: false };
+		}
+		const stale = this.editSeq > last.editSeq;
+		return { ok: stale ? undefined : last.ok, kind: last.kind, command: last.command, at: last.at, stale };
+	}
+
+	/** What to tell the model to run. The runtime sets it from the tools that exist, so the nudge never names a missing tool. */
+	checkHint = 'get_errors on those files, or the test or build command';
+
+	/** False when the workspace has no manifest, so there is nothing to run and the nudge would only send the model searching. */
+	projectHasChecks = true;
+
+
+	/**
+	 * Text to send as the next user message when the model is about to stop, or undefined.
+	 * `canCheck` is false when no tool exists that could check the change.
+	 */
+	stopNudge(canCheck: boolean): string | undefined {
+		if (!canCheck || this.nudges >= VerificationTracker.MAX_NUDGES) {
+			return undefined;
+		}
+		const files = [...this.pending];
+		if (files.length > 0 && (this.lastCheck === undefined || this.editedAfterLastCheck)) {
+			if (!this.projectHasChecks) {
+				return undefined;
+			}
+			this.nudges++;
+			return `You changed ${list(files)} ${VERIFY_NUDGE_UNCHECKED} Run the check that covers it: ${this.checkHint}, and read the result. If it fails, fix it and run the same check again. Reply that it is done only after a check passes. Look for a check at most once (package.json scripts or an obvious test command). If there is none, or it cannot run here, do not keep searching: say that plainly in your final reply and finish.`;
+		}
+		if (this.lastCheck && !this.lastCheck.passed && files.length > 0) {
+			this.nudges++;
+			return `${VERIFY_NUDGE_FAILED} Read the failure, fix the cause, and run the same check again. Do not say it is fixed until it passes.`;
+		}
+		return undefined;
+	}
+
+	/** Read-only view of where the turn stands. Used by the harness to label failures. */
+	get status(): { uncheckedEdits: boolean; lastCheckFailed: boolean; checkRan: boolean } {
+		return {
+			uncheckedEdits: this.pending.size > 0 && (this.lastCheck === undefined || this.editedAfterLastCheck),
+			lastCheckFailed: this.lastCheck !== undefined && !this.lastCheck.passed && this.pending.size > 0,
+			checkRan: this.lastCheck !== undefined,
+		};
+	}
+
+	/** Rough count of lines added plus removed by the edits of this turn, from the edit inputs. */
+	get changedLines(): number {
+		return this.changedLineCount;
+	}
+
+	/** Code files (not docs) edited or created in this turn. A passing check does not clear it. */
+	get changedFiles(): string[] {
+		return [...this.changed];
+	}
+
+	/** Remember every identifier in a search so a later signature change knows its usages were looked up. */
+	private noteLookup(input: Record<string, unknown>): void {
+		const strings: string[] = [];
+		stringValues(input, 0, strings);
+		for (const text of strings) {
+			for (const token of text.replace(/\\[bBwWsSdD]/g, ' ').match(/[A-Za-z_$][\w$]*/g) ?? []) {
+				this.lookedUp.add(token);
+			}
+		}
+	}
+
+	/** Paths that appeared in a search result (`path:line:` style lines). */
+	private noteCoveredPaths(text: string): void {
+		for (const match of text.matchAll(/(?:^|\n)((?:[\w.@+/-]+\/)*[\w.@+/-]+\.[A-Za-z0-9]+)(?::\d+)?/g)) {
+			const file = match[1];
+			if (file && !file.startsWith('http')) {
+				this.coveredPaths.add(file);
+			}
+		}
+	}
+
+	get nudgeCount(): number {
+		return this.nudges;
+	}
+
+	private editTargets(name: string, rawInput: unknown, input: Record<string, unknown>): { all: string[]; existing: string[] } {
+		let paths = writtenPaths(name, rawInput);
+		if (paths.length === 0 && typeof input.path === 'string') {
+			paths = [input.path];
+		}
+		const all = paths.map(norm);
+		if (name === 'create_file') {
+			return { all, existing: [] };
+		}
+		if (name === 'apply_patch') {
+			const body = typeof input.input === 'string' ? input.input : '';
+			const added = new Set([...body.matchAll(/^\*\*\* Add File:\s*(.+?)\s*$/gm)].map(match => norm(match[1]!)));
+			return { all, existing: all.filter(file => !added.has(file)) };
+		}
+		return { all, existing: all };
+	}
+}
+
+/** A harness edit with an empty `old` creates the file, so there is nothing to read. */
+function isNewFileEdit(name: string, input: Record<string, unknown>): boolean {
+	return name === 'edit' && input.old === '' && typeof input.new === 'string';
+}
+
+function checkPassed(kind: CheckKind, text: string): boolean {
+	if (kind === 'diagnostics') {
+		return /no errors found/i.test(text) || text.trim().length === 0;
+	}
+	return !FAILURE_TEXT.test(text);
+}
+
+function list(files: readonly string[]): string {
+	const names = files.slice(0, 5).map(file => path.basename(file));
+	return files.length > 5 ? `${names.join(', ')} and ${files.length - 5} more` : names.join(', ');
+}
+
+export type DesignSpecCheckStatus = 'compared' | 'attached' | 'skipped';
+
+export interface DesignSpecCheckResult {
+	status: DesignSpecCheckStatus;
+	note: string;
+	images?: MessageImage[];
+	findings?: string[];
+}
+
+/**
+ * When UI files were written and a design/spec image exists, screenshot via `host.browser` and compare.
+ * Calls remote `/agent-tools/compare-image` when a remote client exists; otherwise attaches images for the model;
+ * otherwise skips with a clear note. Never fails non-UI tasks (no UI writes → skipped immediately).
+ */
+export async function runDesignSpecCheck(input: {
+	host: TeenvaHost;
+	remote?: RemoteClient;
+	designSpecPath?: string | false;
+	requirementBullets?: string[];
+	uiFiles: readonly string[];
+	pagePath?: string;
+}): Promise<DesignSpecCheckResult> {
+	if (input.designSpecPath === false) {
+		return { status: 'skipped', note: 'design-spec check disabled.' };
+	}
+	if (input.uiFiles.length === 0) {
+		return { status: 'skipped', note: 'design-spec check skipped: no UI files were written.' };
+	}
+	const rel = input.designSpecPath ?? DEFAULT_DESIGN_SPEC_PATH;
+	const abs = path.isAbsolute(rel) ? rel : path.resolve(input.host.workspaceRoot, rel);
+	const designBytes = await readHostBytes(input.host, abs);
+	if (!designBytes) {
+		return { status: 'skipped', note: `design-spec check skipped: no design image at ${rel}.` };
+	}
+
+	const page = input.pagePath ?? input.uiFiles.find(file => /\.html$/i.test(file));
+	if (!input.host.browser) {
+		return {
+			status: 'skipped',
+			note: 'design-spec check skipped: host.browser is not available (cannot screenshot).',
+		};
+	}
+	if (!page) {
+		return {
+			status: 'skipped',
+			note: 'design-spec check skipped: no HTML page to open for a screenshot (pass designSpecPage or write an .html file).',
+		};
+	}
+
+	const pageUrl = pathToFileURL(path.isAbsolute(page) ? page : path.resolve(input.host.workspaceRoot, page)).href;
+	const opened = await input.host.browser({ action: 'open', url: pageUrl });
+	if (/^browser failed:/i.test(opened.output)) {
+		return { status: 'skipped', note: `design-spec check skipped: ${opened.output}` };
+	}
+	const shot = await input.host.browser({ action: 'screenshot' });
+	if (!shot.image || /^browser failed:/i.test(shot.output)) {
+		return { status: 'skipped', note: `design-spec check skipped: screenshot failed (${shot.output}).` };
+	}
+
+	const designImage: MessageImage = {
+		mediaType: 'image/png',
+		base64: Buffer.from(designBytes).toString('base64'),
+	};
+	const bullets = input.requirementBullets ?? [];
+
+	if (input.remote) {
+		try {
+			const response = await remoteJson(input.remote, '/agent-tools/compare-image', {
+				design_image: designImage.base64,
+				screenshot: shot.image.base64,
+				requirements: bullets,
+			});
+			const parsed = remoteText(response);
+			if (parsed.ok) {
+				const findings = extractCompareFindings(parsed.text);
+				return {
+					status: 'compared',
+					note: findings.length > 0
+						? `Design-spec compare-image result:\n${findings.map(line => `- ${line}`).join('\n')}`
+						: `Design-spec compare-image result:\n${parsed.text.slice(0, 2000)}`,
+					findings,
+					images: [designImage, shot.image],
+				};
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			return {
+				status: 'attached',
+				note: `design-spec compare-image failed (${message}). Images attached for a visual check against: ${bullets.length > 0 ? bullets.join('; ') : '(no requirement bullets)'}.`,
+				images: [designImage, shot.image],
+			};
+		}
+		return {
+			status: 'attached',
+			note: 'design-spec compare-image was unavailable. Images attached for a visual check against the requirement bullets.',
+			images: [designImage, shot.image],
+		};
+	}
+
+	return {
+		status: 'attached',
+		note: `design-spec: remote compare-image not configured. Design image and screenshot attached for a visual check against: ${bullets.length > 0 ? bullets.join('; ') : '(no requirement bullets)'}.`,
+		images: [designImage, shot.image],
+	};
+}
+
+/**
+ * Finish-gate helper: runs the design-spec check at most once when UI files were written.
+ * Returns a user-message note, or undefined when nothing applies (non-UI / no spec / already checked).
+ */
+export async function designSpecFinishNote(input: {
+	tracker: VerificationTracker;
+	host: TeenvaHost;
+	remote?: RemoteClient;
+	requirementBullets?: string[];
+}): Promise<string | undefined> {
+	if (!input.tracker.needsDesignSpecCheck()) {
+		return undefined;
+	}
+	input.tracker.markDesignSpecNudge();
+	const result = await runDesignSpecCheck({
+		host: input.host,
+		remote: input.remote,
+		designSpecPath: input.tracker.designSpecPath,
+		requirementBullets: input.requirementBullets ?? input.tracker.requirementBullets,
+		uiFiles: input.tracker.uiFiles,
+		pagePath: input.tracker.designSpecPage,
+	});
+	if (result.status === 'skipped' && /no design image|no UI files|disabled/i.test(result.note)) {
+		return undefined;
+	}
+	if (result.images && result.images.length > 0) {
+		input.tracker.setDesignSpecImages(result.images);
+	}
+	return result.note;
+}
+
+async function readHostBytes(host: TeenvaHost, absPath: string): Promise<Uint8Array | undefined> {
+	try {
+		if (host.readBytes) {
+			return await host.readBytes(absPath);
+		}
+		if (!(await host.fileExists(absPath))) {
+			return undefined;
+		}
+		const text = await host.readFile(absPath);
+		return new TextEncoder().encode(text);
+	} catch {
+		return undefined;
+	}
+}
+
+function extractCompareFindings(text: string): string[] {
+	try {
+		const parsed = JSON.parse(text) as { findings?: unknown; bullets?: unknown; text?: unknown };
+		const list = parsed.findings ?? parsed.bullets;
+		if (Array.isArray(list)) {
+			return list.map(item => typeof item === 'string' ? item : JSON.stringify(item)).filter(Boolean).slice(0, 20);
+		}
+		if (typeof parsed.text === 'string') {
+			return parsed.text.split('\n').map(line => line.replace(/^[-*]\s*/, '').trim()).filter(Boolean).slice(0, 20);
+		}
+	} catch {
+		// plain text
+	}
+	return text.split('\n').map(line => line.replace(/^[-*]\s*/, '').trim()).filter(Boolean).slice(0, 20);
+}

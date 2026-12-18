@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "rates/client.py": "\"\"\"Currency rates for invoice totals.\"\"\"\nimport requests\n\nAPI_URL = \"https://api.rates.example.com/v1/latest\"\n\n\nclass RateError(Exception):\n    pass\n\n\ndef get_rate(base: str, quote: str) -> float:\n    resp = requests.get(API_URL, params={\"base\": base})\n    resp.raise_for_status()\n    rate = resp.json().get(\"rates\", {}).get(quote)\n    if rate is None:\n        raise RateError(f\"no rate for {base}/{quote}\")\n    return float(rate)\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "rates/client.py": "\"\"\"Currency rates for invoice totals.\"\"\"\nimport requests\n\nAPI_URL = \"https://api.rates.example.com/v1/latest\"\n\nREQUEST_TIMEOUT = (3.05, 10)\n\n\nclass RateError(Exception):\n    pass\n\n\ndef get_rate(base: str, quote: str) -> float:\n    resp = requests.get(API_URL, params={\"base\": base}, timeout=REQUEST_TIMEOUT)\n    resp.raise_for_status()\n    rate = resp.json().get(\"rates\", {}).get(quote)\n    if rate is None:\n        raise RateError(f\"no rate for {base}/{quote}\")\n    return float(rate)\n"
+    }
+  }
+}

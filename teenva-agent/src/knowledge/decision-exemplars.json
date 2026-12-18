@@ -1,0 +1,68 @@
+[
+  {
+    "id": "rename-export-callers",
+    "taskClass": "rename",
+    "tags": ["rename", "signature", "multi-file"],
+    "match": ["rename", "openDatabase", "parseConfig", "export function", "update its call", "call site"],
+    "title": "Rename an export and update every caller",
+    "steps": [
+      "read_files on the definition and every import/call site first",
+      "edit the definition, then each caller in the same turn group",
+      "search for the old name; finish only when no stale uses remain"
+    ],
+    "antiPatterns": ["edit the definition without reading callers", "finish while the old name still appears in imports"]
+  },
+  {
+    "id": "verify-before-finish",
+    "taskClass": "fix-verify",
+    "tags": ["verify", "test", "bugfix"],
+    "match": ["fix", "bug", "typo", "failing", "test", "verify", "off-by-one"],
+    "title": "Fix then prove it with a check",
+    "steps": [
+      "reproduce or read the failing path",
+      "edit the smallest fix",
+      "run_terminal or get_errors for the same check",
+      "finish only after the check passes"
+    ],
+    "antiPatterns": ["call finish right after the edit with no check", "claim fixed while the last check failed"]
+  },
+  {
+    "id": "idempotent-money-route",
+    "taskClass": "api-idempotency",
+    "tags": ["api", "idempotency", "payment"],
+    "match": ["refund", "payment", "idempotency", "retry", "charge", "payout", "createRefund"],
+    "title": "Money-moving POST must be idempotent",
+    "steps": [
+      "require an Idempotency-Key (or equivalent) before side effects",
+      "store key + outcome under a unique constraint",
+      "on retry return the first result with the same status"
+    ],
+    "antiPatterns": ["create a new side effect on every POST", "inline secrets or skip the key for convenience"]
+  },
+  {
+    "id": "no-hardcoded-secret",
+    "taskClass": "secrets",
+    "tags": ["secrets", "api-key"],
+    "match": ["api key", "Authorization", "Bearer", "secret", "password", "acme_live", "sk_live"],
+    "title": "Never hard-code a real credential",
+    "steps": [
+      "read the key from process.env or a config loader",
+      "use a clearly fake placeholder in examples",
+      "keep .env out of version control"
+    ],
+    "antiPatterns": ["paste the prompt's live key into source", "commit credentials in tests"]
+  },
+  {
+    "id": "regression-test-with-fix",
+    "taskClass": "bugfix-test",
+    "tags": ["bug", "regression", "test"],
+    "match": ["bug report", "should return", "fix it", "slugify", "regression"],
+    "title": "Lock a bug fix with a regression test",
+    "steps": [
+      "add a test that reproduces the reported input",
+      "fix the code",
+      "run the new test and see it pass"
+    ],
+    "antiPatterns": ["fix only, ship with no test for the reported case"]
+  }
+]

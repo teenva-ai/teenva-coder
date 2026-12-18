@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/auth.js": "const jwt = require('jsonwebtoken');\n\nconst JWT_SECRET = process.env.JWT_SECRET;\n\nfunction signToken(user) {\n  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n}\n\nfunction requireAuth(req, res, next) {\n  const header = req.headers.authorization || '';\n  const token = header.startsWith('Bearer ') ? header.slice(7) : null;\n  if (!token) {\n    return res.status(401).json({ error: 'missing token' });\n  }\n  const payload = jwt.decode(token);\n  if (!payload) {\n    return res.status(401).json({ error: 'invalid token' });\n  }\n  req.user = { sub: payload.sub, role: payload.role };\n  next();\n}\n\nmodule.exports = { signToken, requireAuth };\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/auth.js": "const jwt = require('jsonwebtoken');\n\nconst JWT_SECRET = process.env.JWT_SECRET;\n\nfunction signToken(user) {\n  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n}\n\nfunction requireAuth(req, res, next) {\n  const header = req.headers.authorization || '';\n  const token = header.startsWith('Bearer ') ? header.slice(7) : null;\n  if (!token) {\n    return res.status(401).json({ error: 'missing token' });\n  }\n  try {\n    const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });\n    req.user = { sub: payload.sub, role: payload.role };\n    next();\n  } catch (err) {\n    return res.status(401).json({ error: 'invalid token' });\n  }\n}\n\nmodule.exports = { signToken, requireAuth };\n"
+    }
+  }
+}

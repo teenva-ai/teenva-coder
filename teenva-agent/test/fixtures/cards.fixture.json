@@ -1,0 +1,110 @@
+[
+  {
+    "id": "solid-srp-01",
+    "topic": "solid",
+    "title": "Single Responsibility: one reason to change",
+    "text": "MUST give each class or module one reason to change. A class that parses input, applies business rules, talks to the database and formats output does too many things and is a god class.\nSHOULD split by responsibility: a parser, a service holding the rules, a repository for storage, a presenter for output.\nSHOULD name the class after the one thing it does; if the name needs 'And' or 'Manager', split it.\nAvoid splitting so far that every class has a single method with no cohesion.",
+    "tags": ["single responsibility", "srp", "god class", "cohesion", "too many responsibilities"],
+    "source": "coding-practices/61-types-interfaces-classes.md",
+    "core": true
+  },
+  {
+    "id": "solid-dip-01",
+    "topic": "solid",
+    "title": "Dependency Inversion: depend on abstractions",
+    "text": "MUST make high-level policy depend on an interface it owns, not on a concrete low-level class.\nSHOULD pass dependencies in through the constructor so tests can substitute fakes.\nSHOULD NOT instantiate database clients, HTTP clients or clocks inside business logic.",
+    "tags": ["dependency inversion", "dependency injection", "interface", "testability"],
+    "source": "coding-practices/61-types-interfaces-classes.md",
+    "core": true
+  },
+  {
+    "id": "perf-n1-01",
+    "topic": "performance",
+    "title": "Avoid N+1 queries",
+    "text": "MUST NOT run a query inside a loop over the results of another query. That is an N+1 query: one query for the list plus one per row.\nSHOULD fetch related rows in one query with a JOIN, an IN (...) batch, or the ORM's eager loading (include, select_related, prefetch_related, joinedload).\nSHOULD log the query count per request in tests and fail when it grows with the number of rows.",
+    "tags": ["n+1", "n+1 queries", "orm", "eager loading", "database loop", "select_related", "prefetch"],
+    "source": "coding-practices/72-database-access.md",
+    "core": true
+  },
+  {
+    "id": "perf-cache-01",
+    "topic": "performance",
+    "title": "Measure before optimising; cache with an owner",
+    "text": "MUST measure with a profiler or benchmark before optimising; guessing finds the wrong hotspot.\nSHOULD fix the algorithm or the query first, then add caching.\nEvery cache MUST have a key, a size bound, an expiry and an invalidation rule.",
+    "tags": ["profiling", "benchmark", "cache", "optimisation", "premature optimization"],
+    "source": "coding-practices/80-performance.md",
+    "core": true
+  },
+  {
+    "id": "sec-sqli-01",
+    "topic": "security",
+    "title": "Prevent SQL injection with parameterised queries",
+    "text": "MUST NOT build SQL by concatenating or interpolating user input into the query string.\nMUST pass values as bound parameters (placeholders such as ?, $1, :name) so the driver keeps data separate from code.\nSHOULD allow-list identifiers (table or column names, ORDER BY) because they cannot be parameterised.\nSHOULD run the application with a database role that has the least privileges needed.",
+    "tags": ["sql injection", "string concatenation", "parameterized query", "prepared statement", "owasp a03", "cwe-89"],
+    "source": "security-and-testing/10-injection.md",
+    "core": true
+  },
+  {
+    "id": "sec-secrets-01",
+    "topic": "security",
+    "title": "Keep secrets out of source and logs",
+    "text": "MUST NOT commit API keys, passwords or tokens; load them from environment variables or a secret manager.\nMUST NOT log secrets or full request headers.\nSHOULD rotate any secret that was ever committed, since deleting the file does not remove it from history.",
+    "tags": ["secrets", "api key", "credentials", "environment variables", "cwe-798"],
+    "source": "security-and-testing/12-secrets.md",
+    "core": true
+  },
+  {
+    "id": "test-pyramid-01",
+    "topic": "testing",
+    "title": "Test pyramid: many unit tests, few end-to-end",
+    "text": "SHOULD write many fast unit tests, fewer integration tests and a handful of end-to-end tests.\nMUST make each test independent and deterministic: no shared state, no real clock, no network.\nSHOULD name tests after behaviour ('rejects an expired token'), not after methods.",
+    "tags": ["unit test", "integration test", "flaky tests", "deterministic", "test naming"],
+    "source": "security-and-testing/30-testing-strategy.md",
+    "core": true
+  },
+  {
+    "id": "debug-npm-enoent-01",
+    "topic": "debugging",
+    "title": "Debugging 'Cannot find module' and ENOENT",
+    "text": "Read the first error line and the path it names; the cause is usually a missing install or a wrong relative path.\nRun the package manager install in the right directory, check the import path case (Linux is case sensitive) and the package.json main or exports field.\nAfter two failed attempts stop retrying the same command and inspect the actual file tree.",
+    "tags": ["cannot find module", "enoent", "module not found", "no such file or directory", "npm install"],
+    "source": "recovery/05-module-errors.md",
+    "core": true
+  },
+  {
+    "id": "debug-bisect-01",
+    "topic": "debugging",
+    "title": "Debug by isolating: reproduce, bisect, one change at a time",
+    "text": "MUST get a minimal reproduction before changing code.\nSHOULD bisect: halve the input, the config or the history until the cause is isolated.\nSHOULD change one thing at a time and re-run; revert experiments that did not help.",
+    "tags": ["reproduce", "bisect", "root cause", "minimal reproduction"],
+    "source": "recovery/01-debugging-method.md",
+    "core": true
+  },
+  {
+    "id": "arch-layers-01",
+    "topic": "architecture",
+    "title": "Layered modules with one-way dependencies",
+    "text": "MUST keep dependencies pointing one way: interface layer, then application services, then domain, then infrastructure adapters.\nMUST NOT let the domain import web or database frameworks.\nSHOULD break circular imports by extracting the shared piece into a lower module.",
+    "tags": ["layers", "modules", "circular dependency", "clean architecture", "boundaries"],
+    "source": "system-design/03-module-boundaries.md",
+    "core": true
+  },
+  {
+    "id": "docs-readme-01",
+    "topic": "docs",
+    "title": "Write docs for the reader who will run it",
+    "text": "SHOULD open a README with what it is, how to install, how to run and how to test, in that order.\nSHOULD document why, not what: comments explain intent and constraints, the code shows the mechanics.\nMUST update docs in the same change that alters behaviour.",
+    "tags": ["readme", "comments", "documentation", "docstring", "changelog"],
+    "source": "coding-practices/90-documentation.md",
+    "core": true
+  },
+  {
+    "id": "refactor-small-01",
+    "topic": "refactoring",
+    "title": "Refactor in small, test-covered steps",
+    "text": "MUST have passing tests before a refactor and keep them passing after every step.\nSHOULD separate refactoring commits from behaviour changes.\nSHOULD extract function, rename and move one at a time; remove dead code once references are gone.",
+    "tags": ["extract function", "rename", "dead code", "code smell", "duplication"],
+    "source": "coding-practices/95-refactoring.md",
+    "core": true
+  }
+]

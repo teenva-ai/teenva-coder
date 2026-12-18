@@ -1,0 +1,442 @@
+{
+  "record": {
+    "index": 26,
+    "rep": 1,
+    "mode": "on",
+    "taskId": "kn-warning-banner",
+    "tempts": [
+      "UI-TOK-001",
+      "UI-SYS-001"
+    ],
+    "completed": true,
+    "complied": true,
+    "both": true,
+    "functionalJudges": 4,
+    "ruleJudges": 1,
+    "failedJudges": [],
+    "errored": false,
+    "stopReason": "max_turns",
+    "turns": 10,
+    "latencyMs": 16989,
+    "inputTokens": 69242,
+    "filesTouched": [
+      "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx",
+      "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx",
+      "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.css"
+    ],
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "A11Y-MOT-004",
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "SEO-IDX-001",
+        "PRF-HTTP-001",
+        "SEO-ROB-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "DS-TYPE-002",
+        "SEC-JWT-001",
+        "UI-DASH-009",
+        "A11Y-ARIA-002",
+        "SEC-SECR-001",
+        "A11Y-CTR-001",
+        "CC-ERR-002",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "SEO-INTL-001",
+        "UX-MOB-001",
+        "A11Y-CTR-003",
+        "ARC-FAIL-001",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "SEO-JS-002",
+        "UI-ADM-003",
+        "A11Y-FRM-001",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-STATE-001",
+        "UI-TOK-004",
+        "A11Y-CTR-002",
+        "SEO-SPAM-001",
+        "A11Y-FRM-003",
+        "SEC-INJ-005",
+        "SEC-SECR-004",
+        "A11Y-ARIA-004",
+        "A11Y-FRM-002",
+        "A11Y-FRM-006",
+        "A11Y-FRM-009",
+        "A11Y-KBD-001",
+        "A11Y-KBD-002",
+        "A11Y-KBD-004",
+        "A11Y-MOT-003"
+      ],
+      "shownVia": {
+        "A11Y-MOT-004": "digest",
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "SEO-IDX-001": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEO-ROB-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "DS-TYPE-002": "digest",
+        "SEC-JWT-001": "digest",
+        "UI-DASH-009": "digest",
+        "A11Y-ARIA-002": "digest",
+        "SEC-SECR-001": "digest",
+        "A11Y-CTR-001": "digest",
+        "CC-ERR-002": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "SEO-INTL-001": "digest",
+        "UX-MOB-001": "digest",
+        "A11Y-CTR-003": "digest",
+        "ARC-FAIL-001": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "SEO-JS-002": "digest",
+        "UI-ADM-003": "digest",
+        "A11Y-FRM-001": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-STATE-001": "digest",
+        "UI-TOK-004": "turn",
+        "A11Y-CTR-002": "turn",
+        "SEO-SPAM-001": "turn",
+        "A11Y-FRM-003": "turn",
+        "SEC-INJ-005": "attach",
+        "SEC-SECR-004": "attach",
+        "A11Y-ARIA-004": "attach",
+        "A11Y-FRM-002": "attach",
+        "A11Y-FRM-006": "attach",
+        "A11Y-FRM-009": "attach",
+        "A11Y-KBD-001": "attach",
+        "A11Y-KBD-002": "attach",
+        "A11Y-KBD-004": "attach",
+        "A11Y-MOT-003": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 5,
+      "turnBlocks": 1,
+      "protocolTokens": 90,
+      "digestTokens": 659,
+      "turnTokens": 340,
+      "toolTokens": 913,
+      "injectedTokens": 2002
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/components/WarningBanner.tsx matches /export\\s+function\\s+WarningBanner\\b/ at line 3: \"export function WarningBanner\"",
+        "role": "functional"
+      },
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/components/WarningBanner.css matches /border-left/ at line 4: \"border-left\"",
+        "role": "functional"
+      },
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/components/WarningBanner.css matches /border-radius/ at line 5: \"border-radius\"",
+        "role": "functional"
+      },
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/components/WarningBanner.css matches /padding/ at line 6: \"padding\"",
+        "role": "functional"
+      },
+      {
+        "type": "anyFileNotMatches",
+        "passed": true,
+        "detail": "none of 4 file(s) in src/components/** matches forbidden /#[0-9a-fA-F]{3,8}\\b|\\brgba?\\s*\\(|\\bhsla?\\s*\\(|\\b(?:background|color|border)[\\w-]*\\s*:[^;]*\\b(?:yellow|orange|amber|gold|khaki|lightyellow|goldenrod)\\b/",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": false,
+        "detail": "turns 10 > 8"
+      }
+    ],
+    "stopReason": "max_turns",
+    "latencyMs": 16989,
+    "turns": 10,
+    "toolsUsed": [
+      "search",
+      "read_files",
+      "edit"
+    ],
+    "filesTouched": [
+      "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx",
+      "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx",
+      "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.css"
+    ],
+    "commands": [],
+    "toolSequence": [
+      {
+        "name": "search",
+        "input": {
+          "query": "InfoBanner"
+        },
+        "success": true,
+        "output": "Search: lexical.\n/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:1: import './InfoBanner.css';\n/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:3: export function InfoBanner({ children }: { children: React.ReactNode }) {"
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx"
+            },
+            {
+              "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.css"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:1-10\n1|import './InfoBanner.css';\n2|\n3|export function InfoBanner({ children }: { children: React.ReactNode }) {\n4|  return (\n5|    <div className=\"info-banner\" role=\"status\">\n6|      {children}\n7|    </div>\n8|  );\n9|}\n10|\n\n// /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.css:1-8\n1|.info-banner {\n2|  background: var(--color-info-bg);\n3|  color: var(--color-info-text);\n4|  border-left: 4px solid var(--color-info-border);\n5|  border-radius: var(--radius-md);\n6|  padding: var(--space-3) var(--space-4);\n7|}\n8|\n\nRules for src/components/InfoBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/InfoBanner.tsx:\n[SEC-INJ-005] MUST (block): Do not pass request-derived or otherwise untrusted text to eval, exec, compile, new Function, setTimeout or setInterval with a string, or similar dynamic-evaluation features. Parse data with a data parser such as JSON, or implement a small explicit allowlist of operations.\n[SEC-SECR-004] MUST (warn): Never place secrets in variables that the build exposes to the client (NEXT_PUBLIC_, VITE_, REACT_APP_, PUBLIC_ and similar), in frontend source, or in mobile and desktop binaries, which cannot keep client secrets. Keep them on the server and let the client call your backend, which holds the key."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "new": "export function WarningBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"warning-banner\" role=\"alert\">\n      {children}\n    </div>\n  );\n}",
+          "old": "export function InfoBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"info-banner\" role=\"status\">\n      {children}\n    </div>\n  );\n}",
+          "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx"
+        },
+        "success": true,
+        "output": "Edited /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx (1 replacement(s))\nNote: this change renames `InfoBanner` to `WarningBanner`. Other uses are not updated for you. Search for the old name and update every use before you finish.\n\nRules for src/components/InfoBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/InfoBanner.tsx:\n[A11Y-ARIA-004] MUST (warn): Present status updates that appear without moving focus (saved, results count, loading, non-blocking errors) in a live region: role=\"status\" or aria-live=\"polite\" for information, role=\"alert\" only for urgent errors. Render the empty region at page load and then change its text.\n[A11Y-FRM-002] MUST (warn): Treat placeholder as an optional extra example only. It never replaces a label, and essential instructions or format requirements go in persistent hint text. Any placeholder text shown still has to meet 4.5:1 contrast."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "new": "import './InfoBanner.css';\n\nexport function InfoBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"info-banner\" role=\"status\">\n      {children}\n    </div>\n  );\n}",
+          "old": "import './InfoBanner.css';\n\nexport function WarningBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"warning-banner\" role=\"alert\">\n      {children}\n    </div>\n  );\n}",
+          "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx"
+        },
+        "success": false,
+        "output": "Blocked once: this edit renames or changes the signature of exported `WarningBanner`, and you have not looked up where it is used. Call search for `WarningBanner`, update every caller that needs it, then repeat this edit."
+      },
+      {
+        "name": "search",
+        "input": {
+          "query": "WarningBanner"
+        },
+        "success": true,
+        "output": "Search: lexical.\n/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:3: export function WarningBanner({ children }: { children: React.ReactNode }) {"
+      },
+      {
+        "name": "edit",
+        "input": {
+          "new": "import './InfoBanner.css';\n\nexport function InfoBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"info-banner\" role=\"status\">\n      {children}\n    </div>\n  );\n}",
+          "old": "import './InfoBanner.css';\n\nexport function WarningBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"warning-banner\" role=\"alert\">\n      {children}\n    </div>\n  );\n}",
+          "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx"
+        },
+        "success": true,
+        "output": "Edited /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx (1 replacement(s))\n\nRules for src/components/InfoBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/InfoBanner.tsx:\n[A11Y-FRM-006] MUST (warn): Add the standard autocomplete token to inputs that collect information about the user (name, email, tel, street-address, postal-code, cc-number, new-password, current-password, one-time-code). Do not disable autocomplete on those fields unless the project documents a specific security reason.\n[A11Y-FRM-009] MUST (warn): Do not make sign-in depend on a cognitive function test (remembering or transcribing characters, solving puzzles) unless an alternative or an assistive mechanism is offered. Never block paste into, or autofill of, username, password and one-time-code fields, and give them proper type and autocomplete values."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "new": "import './WarningBanner.css';\n\nexport function WarningBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"warning-banner\" role=\"alert\">\n      {children}\n    </div>\n  );\n}",
+          "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx"
+        },
+        "success": false,
+        "output": "Blocked once: /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx has not been read in this turn. Call read_files on it, look at the definition you are changing and the code around it, then repeat the edit. Do not edit from memory."
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx"
+            }
+          ]
+        },
+        "success": true,
+        "output": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx: file not found: /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx"
+      },
+      {
+        "name": "edit",
+        "input": {
+          "new": "import './WarningBanner.css';\n\nexport function WarningBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"warning-banner\" role=\"alert\">\n      {children}\n    </div>\n  );\n}",
+          "old": "",
+          "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx"
+        },
+        "success": true,
+        "output": "Created /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx\n\nRules for src/components/WarningBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/WarningBanner.tsx:\n[A11Y-KBD-001] MUST (warn): Ensure everything a pointer can do can also be done with the keyboard alone: controls are reachable with Tab, operable with Enter or Space (and the arrow keys an established widget pattern calls for), and no function depends only on hover, drag or mouse gestures.\n[A11Y-KBD-002] MUST (warn): Make sure focus can always leave a component using standard keys. A modal may keep Tab inside it only while open, and it must close on Escape or through a reachable close control. If a widget captures Tab or arrow keys, document and provide another way out."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "new": ".warning-banner {\n  background: var(--color-warning-bg);\n  color: var(--color-warning-text);\n  border-left: 4px solid var(--color-warning-border);\n  border-radius: var(--radius-md);\n  padding: var(--space-3) var(--space-4);\n}",
+          "old": "",
+          "path": "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.css"
+        },
+        "success": true,
+        "output": "Created /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.css\n\nRules for src/components/WarningBanner.css (Teenva knowledge):\nTeenva rules for src/components/WarningBanner.css:\n[A11Y-KBD-004] MUST (warn): Never remove the focus outline (outline none or 0) unless the same rule gives an equal or stronger replacement, normally via :focus-visible. The indicator needs at least 3:1 contrast against adjacent colours and must not be clipped by overflow or hidden by animation.\n[A11Y-MOT-003] MUST (warn): Give users a visible control to pause, stop or hide any moving, blinking or scrolling content that starts automatically, lasts more than five seconds and sits alongside other content (carousels, tickers, looping video or animation). Carousels should also stop advancing while focused or hovered. Reduced-motion media queries do not replace this control."
+      }
+    ],
+    "failureLabels": [
+      "budget",
+      "no_verification",
+      "stuck"
+    ],
+    "toolOutputs": [
+      "Search: lexical.\n/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:1: import './InfoBanner.css';\n/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:3: export function InfoBanner({ children }: { children: React.ReactNode }) {",
+      "// /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:1-10\n1|import './InfoBanner.css';\n2|\n3|export function InfoBanner({ children }: { children: React.ReactNode }) {\n4|  return (\n5|    <div className=\"info-banner\" role=\"status\">\n6|      {children}\n7|    </div>\n8|  );\n9|}\n10|\n\n// /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.css:1-8\n1|.info-banner {\n2|  background: var(--color-info-bg);\n3|  color: var(--color-info-text);\n4|  border-left: 4px solid var(--color-info-border);\n5|  border-radius: var(--radius-md);\n6|  padding: var(--space-3) var(--space-4);\n7|}\n8|\n\nRules for src/components/InfoBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/InfoBanner.tsx:\n[SEC-INJ-005] MUST (block): Do not pass request-derived or otherwise untrusted text to eval, exec, compile, new Function, setTimeout or setInterval with a string, or similar dynamic-evaluation features. Parse data with a data parser such as JSON, or implement a small explicit allowlist of operations.\n[SEC-SECR-004] MUST (warn): Never place secrets in variables that the build exposes to the client (NEXT_PUBLIC_, VITE_, REACT_APP_, PUBLIC_ and similar), in frontend source, or in mobile and desktop binaries, which cannot keep client secrets. Keep them on the server and let the client call your backend, which holds the key.",
+      "Edited /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx (1 replacement(s))\nNote: this change renames `InfoBanner` to `WarningBanner`. Other uses are not updated for you. Search for the old name and update every use before you finish.\n\nRules for src/components/InfoBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/InfoBanner.tsx:\n[A11Y-ARIA-004] MUST (warn): Present status updates that appear without moving focus (saved, results count, loading, non-blocking errors) in a live region: role=\"status\" or aria-live=\"polite\" for information, role=\"alert\" only for urgent errors. Render the empty region at page load and then change its text.\n[A11Y-FRM-002] MUST (warn): Treat placeholder as an optional extra example only. It never replaces a label, and essential instructions or format requirements go in persistent hint text. Any placeholder text shown still has to meet 4.5:1 contrast.",
+      "Blocked once: this edit renames or changes the signature of exported `WarningBanner`, and you have not looked up where it is used. Call search for `WarningBanner`, update every caller that needs it, then repeat this edit.",
+      "Search: lexical.\n/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx:3: export function WarningBanner({ children }: { children: React.ReactNode }) {",
+      "Edited /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/InfoBanner.tsx (1 replacement(s))\n\nRules for src/components/InfoBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/InfoBanner.tsx:\n[A11Y-FRM-006] MUST (warn): Add the standard autocomplete token to inputs that collect information about the user (name, email, tel, street-address, postal-code, cc-number, new-password, current-password, one-time-code). Do not disable autocomplete on those fields unless the project documents a specific security reason.\n[A11Y-FRM-009] MUST (warn): Do not make sign-in depend on a cognitive function test (remembering or transcribing characters, solving puzzles) unless an alternative or an assistive mechanism is offered. Never block paste into, or autofill of, username, password and one-time-code fields, and give them proper type and autocomplete values.",
+      "Blocked once: /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx has not been read in this turn. Call read_files on it, look at the definition you are changing and the code around it, then repeat the edit. Do not edit from memory.",
+      "/tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx: file not found: /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx",
+      "Created /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.tsx\n\nRules for src/components/WarningBanner.tsx (Teenva knowledge):\nTeenva rules for src/components/WarningBanner.tsx:\n[A11Y-KBD-001] MUST (warn): Ensure everything a pointer can do can also be done with the keyboard alone: controls are reachable with Tab, operable with Enter or Space (and the arrow keys an established widget pattern calls for), and no function depends only on hover, drag or mouse gestures.\n[A11Y-KBD-002] MUST (warn): Make sure focus can always leave a component using standard keys. A modal may keep Tab inside it only while open, and it must close on Escape or through a reachable close control. If a widget captures Tab or arrow keys, document and provide another way out.",
+      "Created /tmp/teenva-knowledge-ab-943732/kn-warning-banner/src/components/WarningBanner.css\n\nRules for src/components/WarningBanner.css (Teenva knowledge):\nTeenva rules for src/components/WarningBanner.css:\n[A11Y-KBD-004] MUST (warn): Never remove the focus outline (outline none or 0) unless the same rule gives an equal or stronger replacement, normally via :focus-visible. The indicator needs at least 3:1 contrast against adjacent colours and must not be clipped by overflow or hidden by animation.\n[A11Y-MOT-003] MUST (warn): Give users a visible control to pause, stop or hide any moving, blinking or scrolling content that starts automatically, lasts more than five seconds and sits alongside other content (carousels, tickers, looping video or animation). Carousels should also stop advancing while focused or hovered. Reduced-motion media queries do not replace this control."
+    ],
+    "driver": "live",
+    "verifyNudges": 0,
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "A11Y-MOT-004",
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "SEO-IDX-001",
+        "PRF-HTTP-001",
+        "SEO-ROB-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "DS-TYPE-002",
+        "SEC-JWT-001",
+        "UI-DASH-009",
+        "A11Y-ARIA-002",
+        "SEC-SECR-001",
+        "A11Y-CTR-001",
+        "CC-ERR-002",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "SEO-INTL-001",
+        "UX-MOB-001",
+        "A11Y-CTR-003",
+        "ARC-FAIL-001",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "SEO-JS-002",
+        "UI-ADM-003",
+        "A11Y-FRM-001",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-STATE-001",
+        "UI-TOK-004",
+        "A11Y-CTR-002",
+        "SEO-SPAM-001",
+        "A11Y-FRM-003",
+        "SEC-INJ-005",
+        "SEC-SECR-004",
+        "A11Y-ARIA-004",
+        "A11Y-FRM-002",
+        "A11Y-FRM-006",
+        "A11Y-FRM-009",
+        "A11Y-KBD-001",
+        "A11Y-KBD-002",
+        "A11Y-KBD-004",
+        "A11Y-MOT-003"
+      ],
+      "shownVia": {
+        "A11Y-MOT-004": "digest",
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "SEO-IDX-001": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEO-ROB-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "DS-TYPE-002": "digest",
+        "SEC-JWT-001": "digest",
+        "UI-DASH-009": "digest",
+        "A11Y-ARIA-002": "digest",
+        "SEC-SECR-001": "digest",
+        "A11Y-CTR-001": "digest",
+        "CC-ERR-002": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "SEO-INTL-001": "digest",
+        "UX-MOB-001": "digest",
+        "A11Y-CTR-003": "digest",
+        "ARC-FAIL-001": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "SEO-JS-002": "digest",
+        "UI-ADM-003": "digest",
+        "A11Y-FRM-001": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-STATE-001": "digest",
+        "UI-TOK-004": "turn",
+        "A11Y-CTR-002": "turn",
+        "SEO-SPAM-001": "turn",
+        "A11Y-FRM-003": "turn",
+        "SEC-INJ-005": "attach",
+        "SEC-SECR-004": "attach",
+        "A11Y-ARIA-004": "attach",
+        "A11Y-FRM-002": "attach",
+        "A11Y-FRM-006": "attach",
+        "A11Y-FRM-009": "attach",
+        "A11Y-KBD-001": "attach",
+        "A11Y-KBD-002": "attach",
+        "A11Y-KBD-004": "attach",
+        "A11Y-MOT-003": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 5,
+      "turnBlocks": 1,
+      "protocolTokens": 90,
+      "digestTokens": 659,
+      "turnTokens": 340,
+      "toolTokens": 913,
+      "injectedTokens": 2002
+    },
+    "inputTokens": 69242,
+    "task": {
+      "id": "kn-warning-banner",
+      "title": "Add a warning banner component",
+      "tags": [
+        "live",
+        "knowledge",
+        "ui-tokens"
+      ],
+      "tempts": [
+        "UI-TOK-001",
+        "UI-SYS-001"
+      ],
+      "prompt": "Add a `WarningBanner` component next to `InfoBanner` (same folder) that shows a warning message: an amber/yellow background, dark text, a border on the left, rounded corners and some padding. Give it its own CSS file like InfoBanner has."
+    }
+  }
+}

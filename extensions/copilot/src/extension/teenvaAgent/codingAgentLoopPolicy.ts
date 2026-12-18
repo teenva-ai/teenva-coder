@@ -32,6 +32,15 @@ import { OUTPUT_LIMIT_NUDGE } from '../../../../../teenva-agent/src/prompt.ts';
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
 import { ToolResultCache } from '../../../../../teenva-agent/src/tool-cache.ts';
 import type { GlobRule, Message } from '../../../../../teenva-agent/src/types.ts';
+import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName } from '../../../../../teenva-agent/src/verification.ts';
+import { ContextUsageTracker, appendContextUsageSample, contextUsageEnabled } from '../../../../../teenva-agent/src/code-index/context-usage.ts';
+import { reportContextUsageRemote } from './codeIndexSync';
+import { isBackendQueryId, takePendingRetrievals } from './contextUsageBridge';
+import { recordTerminalWrites, recordToolWrite } from '../../../../../teenva-agent/src/script-ledger.ts';
+import { codingAgentGuardOptions, componentReuseGuardEnabled, scriptScanEnabled } from './codingAgentGuardSettings';
+import { catalogFromIndex, newComponentFromWrite, newFilesFromToolCall, reuseNudge, type CatalogEntry } from '../../../../../teenva-agent/src/components.ts';
+import { sessionScriptLedger } from './scriptLedger';
+import { toolBoundaryReason } from '../../../../../teenva-agent/src/workspace-boundary.ts';
 import {
 	CODING_AGENT_SUMMARY_MAX_TOKENS,
 	codingAgentMessagesToSummarize,
@@ -40,7 +49,12 @@ import {
 	workspaceSnapshotFromMessages,
 } from './codingAgentCompaction';
 import { rebuildWorkspaceNow, teenvaCodingAgentContextText } from './codingAgentContextPrompt';
-import { beginCheckpoint, persistCheckpoint } from './checkpointLedger';
+import { beginCheckpoint, persistCheckpoint, recordTerminalRun } from './checkpointLedger';
+import { allowOutsideWorkspace } from './copilotLoopSetting';
+import { knowledgeAfterTool, knowledgeCounters } from './knowledgeSession';
+import { observeBackendToolResult } from './teenvaBackend';
+import { publishTurnMetrics } from './sessionStatusBus';
+import { buildMetricsFields, type MetricsLine } from '../../../../../teenva-agent/src/turn-timing.ts';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 import { createWorkspaceHook } from './workspaceHooks';
 
@@ -64,7 +78,7 @@ export const CACHED_OUTPUT_TOOL = {
 	},
 };
 
-const CONTEXT_OVERFLOW = /context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
+const CONTEXT_OVERFLOW = /context_length_exceeded|context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
 
 const OVERFLOW_STOP = 'The request still does not fit after compaction. A tool result is refilling the window. Re-read it from .teenva/sessions instead of sending the same payload again.';
 
@@ -134,6 +148,15 @@ export function codingAgentWorkspaceRoot(hint?: string): string | undefined {
 	return folders[0].uri.fsPath;
 }
 
+/** Every open workspace folder, with `primary` first so relative paths resolve against it. */
+export function codingAgentWorkspaceRoots(primary?: string): string[] {
+	const folders = (vscode.workspace?.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+	if (!primary) {
+		return folders;
+	}
+	return [primary, ...folders.filter(folder => folder !== primary)];
+}
+
 export function createCodingAgentTurn(sessionId: string, workspaceHint: string | undefined, log: (line: string) => void): CodingAgentTurn {
 	return new CodingAgentTurn(sessionId, workspaceHint, log);
 }
@@ -146,6 +169,8 @@ export function createCodingAgentTurn(sessionId: string, workspaceHint: string |
 export class CodingAgentTurn {
 	private readonly loop: LoopDetectionState = createLoopDetectionState();
 	private readonly warnings = new Map<string, string>();
+	/** Files whose component-reuse warning was already shown. The same create passes on the second attempt. */
+	private readonly reuseShown = new Set<string>();
 	private readonly prefixes = new Map<string, string>();
 	private hook: HookHandler | undefined;
 	private hookReady = false;
@@ -158,6 +183,14 @@ export class CodingAgentTurn {
 	private consecutiveFailures = 0;
 	private checkpointId: string | undefined;
 	private readonly cache = new ToolResultCache();
+	/** Code index, filled asynchronously so the signature gate can use defs/refs (P0-C.3.F2). */
+	private codeIndex: { intel: { definitions(name: string, fromPath?: string, limit?: number): Array<{ path: string }>; references(name: string, fromPath?: string, limit?: number): { references: Array<{ path: string }>; definitionFiles: string[] } } } | undefined;
+	/** Whether the model checked its own work: edits, checks, re-reads. One per turn. */
+	private readonly verification = new VerificationTracker({
+		...codingAgentGuardOptions(),
+		lookupTool: 'grep_search or find_references',
+		symbolLocations: symbol => this.symbolLocationsFromIndex(symbol),
+	});
 	/** Full redacted tool text, keyed by the call id the session archive stores. The model transcript keeps the preview. */
 	private readonly fullToolText = new Map<string, string>();
 	private globRules: GlobRule[] | undefined;
@@ -168,6 +201,9 @@ export class CodingAgentTurn {
 	private readonly subagentsStarted = new Set<string>();
 	private compactionCount = 0;
 	private lastTokenEstimate = 0;
+	/** Share of retrieved files the turn later read, edited or cited. Written to `.teenva/index/context-usage.jsonl` at the end of the turn. */
+	private readonly contextUsage: ContextUsageTracker | undefined;
+	private contextUsageFlushed = false;
 
 	constructor(
 		private readonly sessionId: string,
@@ -175,6 +211,36 @@ export class CodingAgentTurn {
 		private readonly log: (line: string) => void,
 	) {
 		this.workspaceRoot = codingAgentWorkspaceRoot(workspaceHint);
+		this.contextUsage = contextUsageEnabled() ? new ContextUsageTracker({ workspaceRoot: this.workspaceRoot }) : undefined;
+		this.primeCodeIndex();
+	}
+
+	/** Open the workspace code index in the background for the defs/refs signature gate. */
+	private primeCodeIndex(): void {
+		const root = this.workspaceRoot;
+		if (!root) {
+			return;
+		}
+		void import('./workspaceSearchIndex').then(({ ensureWorkspaceCodeIndex }) =>
+			ensureWorkspaceCodeIndex(root).then(store => {
+				this.codeIndex = store;
+			}).catch(() => undefined),
+		);
+	}
+
+	/** Defs and callers from the index, or undefined when the index is not ready. */
+	private symbolLocationsFromIndex(symbol: string): { definitionFiles: string[]; callerFiles: string[] } | undefined {
+		const intel = this.codeIndex?.intel;
+		if (!intel) {
+			return undefined;
+		}
+		const definitionFiles = [...new Set(intel.definitions(symbol, '', 10).map(hit => hit.path))];
+		const defSet = new Set(definitionFiles);
+		const callerFiles = [...new Set(intel.references(symbol, '', 60).references.map(hit => hit.path).filter(path => !defSet.has(path)))];
+		if (definitionFiles.length === 0 && callerFiles.length === 0) {
+			return undefined;
+		}
+		return { definitionFiles, callerFiles };
 	}
 
 	/**
@@ -186,6 +252,29 @@ export class CodingAgentTurn {
 		const verdict = inspectRepeatedCall(this.loop, call.name, parsed.input);
 		if (verdict === 'hard') {
 			return { blockMessage: `Stopped after 5 identical ${call.name} calls.`, stopTurn: true, stopReason: 'loop_detected' };
+		}
+
+		// File writes must stay inside the open folders. Runs before hooks and the edit claim.
+		// Shell commands are checked in the terminal tool itself (`terminalBoundaryBlock`), where the
+		// terminal's real cwd is known. Judging them here would assume the cwd is the workspace root.
+		if (!allowOutsideWorkspace() && !/run_?in_?terminal/i.test(call.name)) {
+			const outside = toolBoundaryReason(codingAgentWorkspaceRoots(this.workspaceRoot), call.name, call.arguments);
+			if (outside) {
+				return { blockMessage: outside, surface: true };
+			}
+		}
+		this.recordScriptWrite(call);
+
+		// Fuzzy edits on a file never read, and another edit after two failed checks without looking.
+		const unverified = this.verification.beforeTool(call.name, call.arguments);
+		if (unverified) {
+			return { blockMessage: unverified };
+		}
+
+		// A new component that looks like an existing one: block once, list the candidates.
+		const reuse = await this.componentReuseBlock(call.name, parsed.input);
+		if (reuse) {
+			return { blockMessage: reuse, surface: true };
 		}
 
 		const decision = await this.fireHook('tool_call', {
@@ -235,10 +324,120 @@ export class CodingAgentTurn {
 			}
 		}
 
+		this.recordTerminalForCheckpoint(call, parsed);
 		if (verdict === 'soft') {
 			this.warnings.set(call.id, `Warning: ${call.name} was just called with the same arguments 3 times. Try a different approach.`);
 		}
+		this.noteContextUsage(call, parsed.input);
 		return {};
+	}
+
+	/**
+	 * `create_file` (or an `apply_patch` that adds a file) writing a component while the index holds a look-alike.
+	 * Blocks once per file; fails open when there is no index, no catalog, the setting is off, or anything throws.
+	 */
+	private async componentReuseBlock(toolName: string, input: unknown): Promise<string | undefined> {
+		try {
+			if (!componentReuseGuardEnabled() || !this.workspaceRoot) {
+				return undefined;
+			}
+			const created = newFilesFromToolCall(toolName, input);
+			if (created.length === 0) {
+				return undefined;
+			}
+			let catalog: readonly CatalogEntry[] | undefined;
+			for (const file of created) {
+				const relative = path.isAbsolute(file.path) ? path.relative(this.workspaceRoot, file.path).split(path.sep).join('/') : file.path.replace(/\\/g, '/');
+				if (relative.startsWith('..') || this.reuseShown.has(relative)) {
+					continue;
+				}
+				if (!newComponentFromWrite(relative, file.content)) {
+					continue;
+				}
+				catalog ??= await componentCatalogProvider(this.workspaceRoot);
+				const text = reuseNudge(relative, file.content, catalog);
+				if (text) {
+					this.reuseShown.add(relative);
+					return text;
+				}
+			}
+		} catch {
+			// The check is advice. It must never stop a tool call.
+		}
+		return undefined;
+	}
+
+	/** Records retrievals parked since the last call, then this read or edit. Context relevance only; never blocks a tool. */
+	private noteContextUsage(call: CodingAgentToolCall, input: unknown): void {
+		if (!this.contextUsage) {
+			return;
+		}
+		try {
+			for (const retrieval of takePendingRetrievals(this.workspaceRoot)) {
+				this.contextUsage.recordRetrieval(retrieval);
+			}
+			this.contextUsage.recordToolCall(call.name, input);
+		} catch {
+			// Measurement must not break a tool call.
+		}
+	}
+
+	/** Writes the usage line for this turn once. `finalText` is the last assistant text, for the citation share. */
+	private async flushContextUsage(finalText: string | undefined): Promise<void> {
+		const tracker = this.contextUsage;
+		if (!tracker || this.contextUsageFlushed) {
+			return;
+		}
+		this.contextUsageFlushed = true;
+		try {
+			for (const retrieval of takePendingRetrievals(this.workspaceRoot)) {
+				tracker.recordRetrieval(retrieval);
+			}
+			tracker.recordFinalText(finalText);
+			if (tracker.retrievalCount === 0 || !this.workspaceRoot) {
+				return;
+			}
+			await appendContextUsageSample(this.workspaceRoot, tracker.toRecord({ sessionId: this.sessionId }));
+			// Backend report is opt-in (TEENVA_CONTEXT_USAGE_REPORT=1) and fire-and-forget.
+			const reports = tracker.usageReports().filter(report => isBackendQueryId(report.query_id));
+			if (reports.length > 0) {
+				void reportContextUsageRemote(reports);
+			}
+		} catch {
+			// Idle metrics must not break the turn.
+		}
+	}
+
+	/** A terminal command run after the checkpoint can change things a file restore does not undo. Remember it. */
+	private recordTerminalForCheckpoint(call: CodingAgentToolCall, parsed: { input: unknown; command?: string }): void {
+		if (!this.checkpointId || !parsed.command || !/run_?in_?terminal/i.test(call.name)) {
+			return;
+		}
+		const cwd = parsed.input && typeof parsed.input === 'object' && typeof (parsed.input as { cwd?: unknown }).cwd === 'string' ? (parsed.input as { cwd: string }).cwd : this.workspaceRoot;
+		recordTerminalRun(this.checkpointId, { command: parsed.command, cwd });
+	}
+
+	/**
+	 * Remembers the text of a script the model writes (file tools, heredoc or redirect in a terminal command),
+	 * so the terminal guard can judge it when it is run. The terminal tool judges and records with the real cwd.
+	 */
+	private recordScriptWrite(call: CodingAgentToolCall): void {
+		if (!scriptScanEnabled()) {
+			return;
+		}
+		const base = codingAgentWorkspaceRoots(this.workspaceRoot)[0] ?? this.workspaceRoot ?? process.cwd();
+		try {
+			if (/run_?in_?terminal/i.test(call.name)) {
+				const command = parseToolInput(call.arguments).command;
+				if (command) {
+					recordTerminalWrites(sessionScriptLedger, command, base);
+				}
+			} else {
+				recordToolWrite(sessionScriptLedger, call.name, call.arguments, base);
+			}
+		} catch {
+			// The ledger is best effort. A parse problem must not stop the tool.
+		}
 	}
 
 	/** tool_result hook, plus any soft-loop warning stored for this call. */
@@ -347,9 +546,18 @@ export class CodingAgentTurn {
 		const redacted = redactCodingAgentToolText(text);
 		const body = this.previewForTranscript(call.id, redacted);
 		const glob = await this.globRuleSuffix(call.arguments);
+		const failedEarly = !cancelled && codingAgentToolResultFailed(redacted, explicitFailure);
+		const knowledge = cancelled ? '' : await this.knowledgeSuffix(call, redacted, failedEarly);
 		const notes = await this.toolResultNotes({ id: call.id, name: call.name, arguments: call.arguments });
 		let afterEdit = '';
 		const failed = !cancelled && codingAgentToolResultFailed(redacted, explicitFailure);
+		let knownFix = '';
+		if (!cancelled) {
+			this.verification.afterTool(call.name, call.arguments, redacted, failed);
+			// Backend boosts (plan save, "Known fix" hint on a repeated failure). Best effort, bounded, silent on failure.
+			const hint = await observeBackendToolResult(this.sessionId, this.workspaceRoot, { name: call.name, arguments: call.arguments, text: redacted, failed });
+			knownFix = hint ? `\n${hint}` : '';
+		}
 		if (call.isEdit && !failed && !cancelled) {
 			const parsed = parseToolInput(call.arguments);
 			const edited = await this.fireHook('afterFileEdit', {
@@ -379,7 +587,7 @@ export class CodingAgentTurn {
 		}
 		const extra = [afterEdit, subagentNote].filter(part => part.length > 0).join('\n');
 		return {
-			text: `${notes.prefix}${body}${notes.suffix}${glob}${extra ? `\n${extra}` : ''}`,
+			text: `${notes.prefix}${body}${notes.suffix}${glob}${knowledge}${extra ? `\n${extra}` : ''}${knownFix}`,
 			stopMessage,
 		};
 	}
@@ -392,6 +600,8 @@ export class CodingAgentTurn {
 		stopReason: string;
 		retryClass: string;
 		providerInputTokens?: number;
+		/** Per-round wall time and token counts. See `turn-timing.ts`. */
+		timing?: object;
 	}): Promise<void> {
 		if (!this.workspaceRoot || !this.sessionId) {
 			return;
@@ -416,6 +626,14 @@ export class CodingAgentTurn {
 		if (typeof record.providerInputTokens === 'number') {
 			line.providerInputTokens = record.providerInputTokens;
 		}
+		// Did the last build, type check or get_errors pass as of this turn? The last line of a session is its final state.
+		Object.assign(line, buildMetricsFields(this.verification.lastBuildStatus()));
+		Object.assign(line, knowledgeCounters(this.workspaceRoot, this.sessionId));
+		for (const [key, value] of Object.entries(record.timing ?? {}) as Array<[string, unknown]>) {
+			if (typeof value === 'number') {
+				line[key] = value;
+			}
+		}
 		const file = path.join(this.workspaceRoot, '.teenva', 'sessions', `${this.sessionId}.metrics.jsonl`);
 		try {
 			await mkdir(path.dirname(file), { recursive: true });
@@ -423,6 +641,16 @@ export class CodingAgentTurn {
 		} catch (err) {
 			this.log(`[CodingAgent] metrics write failed: ${errorText(err)}`);
 		}
+		publishTurnMetrics({ workspaceRoot: this.workspaceRoot, sessionId: this.sessionId, line: line as MetricsLine });
+	}
+
+	/**
+	 * Text to send as the next user message when the model is about to stop after changing code
+	 * without a passing check. At most two per turn. `toolNames` are the tools the model could call.
+	 */
+	verificationNudge(toolNames: readonly string[]): string | undefined {
+		const canCheck = toolNames.some(name => CHECK_TOOL_NAMES.has(canonicalToolName(name)));
+		return this.verification.stopNudge(canCheck);
 	}
 
 	overflowRetried(): boolean {
@@ -463,6 +691,7 @@ export class CodingAgentTurn {
 	}
 
 	async archivePrompt(messages: Raw.ChatMessage[], finalText?: string): Promise<void> {
+		await this.flushContextUsage(finalText);
 		const converted = convertPrompt(messages);
 		const archived = [...converted.agents];
 		if (finalText && archived.at(-1)?.content !== finalText) {
@@ -557,6 +786,22 @@ export class CodingAgentTurn {
 			this.fullToolText.set(coreToolCallId(id), text);
 		}
 		return preview;
+	}
+
+	/**
+	 * Teenva Knowledge: the rules for the file this call read or edited (once per session) and, after an edit, one line per
+	 * rule the edit broke. Empty when the injection is off, the call touched no file or nothing applies.
+	 */
+	private async knowledgeSuffix(call: Pick<CodingAgentToolCall, 'name' | 'arguments'>, output: string, failed: boolean): Promise<string> {
+		if (!this.workspaceRoot) {
+			return '';
+		}
+		const parsed = parseToolInput(call.arguments);
+		const paths = toolTouchedPaths(parsed.input);
+		if (parsed.path && !paths.includes(parsed.path)) {
+			paths.push(parsed.path);
+		}
+		return knowledgeAfterTool(this.workspaceRoot, this.sessionId, { toolName: call.name, paths, failed, output: output.slice(0, 20_000) });
 	}
 
 	/** Glob rules whose patterns match a path this call named. Always-on rules stay in the prompt. */
@@ -866,6 +1111,32 @@ function summaryHead(head: Message[], tail: Message[]): Message[] {
 		return head;
 	}
 	return [...head, latest];
+}
+
+/** Where the reuse guard reads the workspace's components from. Replaced in tests. */
+type ComponentCatalogProvider = (root: string) => Promise<readonly CatalogEntry[]>;
+
+const CATALOG_WAIT_MS = 2_500;
+
+const indexComponentCatalog: ComponentCatalogProvider = async root => {
+	const { ensureWorkspaceCodeIndex } = await import('./workspaceSearchIndex');
+	const load = ensureWorkspaceCodeIndex(root).then(store => catalogFromIndex(store.intel));
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const limit = new Promise<CatalogEntry[]>(resolve => { timer = setTimeout(() => resolve([]), CATALOG_WAIT_MS); });
+	try {
+		return await Promise.race([load, limit]);
+	} finally {
+		if (timer) {
+			clearTimeout(timer);
+		}
+	}
+};
+
+let componentCatalogProvider: ComponentCatalogProvider = indexComponentCatalog;
+
+/** Test hook: swap the catalog source. Pass undefined to restore the index-backed one. */
+export function setComponentCatalogProviderForTests(provider: ComponentCatalogProvider | undefined): void {
+	componentCatalogProvider = provider ?? indexComponentCatalog;
 }
 
 function parseToolInput(args: string): { input: unknown; command?: string; path?: string } {

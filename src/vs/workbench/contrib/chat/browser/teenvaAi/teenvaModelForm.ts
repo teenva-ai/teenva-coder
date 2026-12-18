@@ -10,7 +10,7 @@ import { IExtensionService } from '../../../../services/extensions/common/extens
 import { IChatEntitlementService } from '../../../../services/chat/common/chatEntitlementService.js';
 import { ILanguageModelsService } from '../../common/languageModels.js';
 import { ILanguageModelsConfigurationService, ILanguageModelsProviderGroup } from '../../common/languageModelsConfiguration.js';
-import { TEENVA_BUILTIN_GROUP_NAME, TEENVA_BUILTIN_MODEL_ID, TEENVA_BUILTIN_URL, TEENVA_VENDOR, isTeenvaBuiltinProviderGroup, teenvaBuiltinConfiguration, teenvaBuiltinGroupIsIntact } from '../../common/teenvaAi.js';
+import { ITeenvaModelLimits, TEENVA_BUILTIN_GROUP_NAME, TEENVA_BUILTIN_MODEL_ID, TEENVA_BUILTIN_URL, TEENVA_VENDOR, isTeenvaBuiltinProviderGroup, teenvaBuiltinConfiguration, teenvaBuiltinGroupIsIntact } from '../../common/teenvaAi.js';
 
 export type TeenvaApiType = 'chat-completions' | 'responses' | 'messages';
 
@@ -381,18 +381,41 @@ export function readTeenvaModelCommit(context: ITeenvaFormContext): ITeenvaModel
 	};
 }
 
-export async function ensureTeenvaBuiltinModel(languageModelsService: ILanguageModelsService, languageModelsConfigurationService: ILanguageModelsConfigurationService): Promise<void> {
+export async function ensureTeenvaBuiltinModel(languageModelsService: ILanguageModelsService, languageModelsConfigurationService: ILanguageModelsConfigurationService, limits?: ITeenvaModelLimits): Promise<void> {
 	const existing = languageModelsConfigurationService.getLanguageModelsProviderGroups()
 		.find(group => isTeenvaBuiltinProviderGroup(group.vendor, group.name));
 	if (!existing) {
-		await languageModelsService.addLanguageModelsProviderGroup(TEENVA_BUILTIN_GROUP_NAME, TEENVA_VENDOR, teenvaBuiltinConfiguration());
+		await languageModelsService.addLanguageModelsProviderGroup(TEENVA_BUILTIN_GROUP_NAME, TEENVA_VENDOR, teenvaBuiltinConfiguration(limits));
 		return;
 	}
 	if (!teenvaBuiltinGroupIsIntact(existing)) {
-		await languageModelsConfigurationService.updateLanguageModelsProviderGroup(existing, restoreTeenvaBuiltinGroup(existing));
+		await languageModelsConfigurationService.updateLanguageModelsProviderGroup(existing, restoreTeenvaBuiltinGroup(existing, limits));
 		return;
 	}
 	await ensureBuiltinVision(languageModelsConfigurationService, existing);
+	if (limits) {
+		await ensureBuiltinLimits(languageModelsConfigurationService, existing, limits);
+	}
+}
+
+/** Keeps the built-in model's input and output caps equal to what the server runs (or the user's window setting). */
+async function ensureBuiltinLimits(languageModelsConfigurationService: ILanguageModelsConfigurationService, group: ILanguageModelsProviderGroup, limits: ITeenvaModelLimits): Promise<void> {
+	const models = Array.isArray(group['models']) ? group['models'] : [];
+	let changed = false;
+	const next = models.map(model => {
+		if (!model || typeof model !== 'object' || (model as { id?: unknown }).id !== TEENVA_BUILTIN_MODEL_ID) {
+			return model;
+		}
+		const entry = model as { maxInputTokens?: unknown; maxOutputTokens?: unknown };
+		if (entry.maxInputTokens === limits.maxInputTokens && entry.maxOutputTokens === limits.maxOutputTokens) {
+			return model;
+		}
+		changed = true;
+		return { ...model, maxInputTokens: limits.maxInputTokens, maxOutputTokens: limits.maxOutputTokens };
+	});
+	if (changed) {
+		await languageModelsConfigurationService.updateLanguageModelsProviderGroup(group, { ...group, models: next });
+	}
 }
 
 async function ensureBuiltinVision(languageModelsConfigurationService: ILanguageModelsConfigurationService, group: ILanguageModelsProviderGroup): Promise<void> {
@@ -448,10 +471,10 @@ export async function commitTeenvaModelForm(services: ITeenvaModelFormServices, 
 	services.chatEntitlementService.markSetupCompleted();
 }
 
-function restoreTeenvaBuiltinGroup(group: ILanguageModelsProviderGroup): ILanguageModelsProviderGroup {
+function restoreTeenvaBuiltinGroup(group: ILanguageModelsProviderGroup, limits?: ITeenvaModelLimits): ILanguageModelsProviderGroup {
 	const models = Array.isArray(group['models']) ? group['models'] : [];
 	const others = models.filter(model => !model || typeof model !== 'object' || (model as { id?: unknown }).id !== TEENVA_BUILTIN_MODEL_ID);
-	const builtinModels = teenvaBuiltinConfiguration().models;
+	const builtinModels = teenvaBuiltinConfiguration(limits).models;
 	return {
 		...group,
 		apiType: 'chat-completions',

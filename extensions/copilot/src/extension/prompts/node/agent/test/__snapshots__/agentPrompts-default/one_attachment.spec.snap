@@ -79,6 +79,10 @@ This is a test custom instruction file
 ~~~md
 <environment_info>
 The user's current OS is: Linux
+Terminal platform: Linux, shell zsh
+Give terminal commands for this platform only. Do not mix macOS, Linux and Windows commands (brew vs apt vs winget, ls vs dir, forward vs back slashes in paths).
+Use zsh syntax: single quotes for literals, && to chain, $NAME for env vars, / in paths.
+If a command is platform specific and you are unsure it fits here, say so.
 </environment_info>
 <workspace_info>
 I am working in a workspace with the following folders:

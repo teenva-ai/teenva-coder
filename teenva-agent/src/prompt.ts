@@ -1,3 +1,6 @@
+import { classifyTask, promptTrimEnabled, trimContextForTask, type TrimTurnInput } from './prompt-trim.ts';
+import { renderReviewChecklist, renderSecurityChecklist, renderSolidChecklist, renderUiConsistencyChecklist } from './review-checklists.ts';
+
 /**
  * Stable system prefix. Tool definitions are appended by the message builder
  * as a separate block so this string can be snapshotted on its own.
@@ -28,6 +31,39 @@ Context:
 - If a path, command, or error string is missing from that summary, search the history file it names. Do not paste file bodies back into the conversation; read the file again.
 `;
 
+export const REVIEW_PROFILE_PROMPT = `Review profile. You only read and search. You cannot edit. Work from the diff or files named in the task.
+Report only what you can point to at a file:line. Skip praise and generic advice. Order by severity (high, medium, low).
+Finish by calling submit_review once. Each finding: severity, location (file:line), finding (what is wrong and the fix in one sentence, starting with the rule id from the checklist in brackets, for example [CC-ERR-003]). Rule ids are authoritative; a project convention that differs wins. If there is nothing to report, reply "No findings" in plain text.
+
+${renderReviewChecklist()}
+
+${renderSolidChecklist()}`;
+
+export const SECURITY_PROFILE_PROMPT = `Security review profile. You only read and search. You cannot edit. Work from the diff or files named in the task.
+Report only issues you can point to in the code, at a file:line. No generic advice. Do not report a check that does not apply.
+Finish by calling submit_review once. Each finding sets: id (the checklist id), severity (high, medium, low), cwe, owasp (the category), location (file:line), finding (the evidence in one sentence, starting with the rule id from the checklist in brackets, for example [SEC-INJ-001]), fix (one concrete change). If there is nothing to report, reply "No findings" in plain text.
+
+${renderSecurityChecklist()}`;
+
+export const UI_CONSISTENCY_PROFILE_PROMPT = `UI consistency review profile. You only read and search. You cannot edit. Compare changed UI files to sibling components in the same folder or design system.
+Look for inconsistent spacing, colors, and class or utility patterns versus neighbors. Report only what you can point to at a file:line. Skip praise and generic advice. Order by severity (high, medium, low).
+Finish by calling submit_review once. Each finding: severity, location (file:line), finding (what is wrong and the fix in one sentence, starting with the rule id from the checklist in brackets, for example [UI-TOK-002]). Rule ids are authoritative; a project convention that differs wins. If there is nothing to report, reply "No findings" in plain text.
+
+${renderUiConsistencyChecklist()}`;
+
+export function profilePrompt(profile: string | undefined): string | undefined {
+	if (profile === 'review') {
+		return REVIEW_PROFILE_PROMPT;
+	}
+	if (profile === 'security') {
+		return SECURITY_PROFILE_PROMPT;
+	}
+	if (profile === 'ui-consistency') {
+		return UI_CONSISTENCY_PROFILE_PROMPT;
+	}
+	return undefined;
+}
+
 export const OUTPUT_CAP_OVERLAY = `This model has a short output cap. Put code in tools, not in the assistant message. Take one small step at a time. If a write is large, split it across tool calls.`;
 
 export const OUTPUT_LIMIT_NUDGE = `Your previous response was cut off because it reached the model's output-token limit before finishing. Keep responses concise: take one small step at a time, avoid long explanations, and write large files or command output in smaller chunks across multiple tool calls.`;
@@ -40,13 +76,45 @@ export function buildSystemPrompt(input: {
 	repoMap?: string;
 	skillCatalog: string;
 	goal?: string;
+	/** Subagent profile. review and security add a short checklist block. */
+	profile?: string;
 	memories?: string;
 	/** Todos, git status, and files written, reloaded when the transcript is compacted. */
 	workspaceNow?: string;
+	/**
+	 * The user's request for this run. When given, a small task gets a compact repo map, rules and
+	 * skill list (`prompt-trim.ts`). Left out, or on any doubt, the full blocks are sent.
+	 * `TEENVA_PROMPT_TRIM=0` turns the trim off.
+	 */
+	trim?: TrimTurnInput;
+	/** From `platformNote`. Starts with `Terminal platform:`. Skipped for read-only review profiles. */
+	platformNote?: string;
+	/** Knowledge protocol and stack digest (`knowledge/protocol.ts`). Stable within a session, so it sits before the volatile blocks. */
+	knowledge?: string;
+	/** "Rules that apply to this task" for the current user message. Volatile, so it is the last block. */
+	taskKnowledge?: string;
 }): string {
 	const blocks = [SYSTEM_PROMPT];
+	if (input.platformNote && !profilePrompt(input.profile)) {
+		blocks.push(input.platformNote);
+	}
+	if (input.trim && promptTrimEnabled()) {
+		const trimmed = trimContextForTask(
+			{ rules: input.rules, repoMap: input.repoMap, skillCatalog: input.skillCatalog, memories: input.memories },
+			classifyTask(input.trim).size,
+			input.trim.query ?? '',
+		);
+		input = { ...input, rules: [...trimmed.rules], repoMap: trimmed.repoMap, skillCatalog: trimmed.skillCatalog, memories: trimmed.memories };
+	}
+	const extra = profilePrompt(input.profile);
+	if (extra) {
+		blocks.push(extra);
+	}
 	if (input.maxOutputTokens <= 16_000) {
 		blocks.push(OUTPUT_CAP_OVERLAY);
+	}
+	if (input.knowledge) {
+		blocks.push(input.knowledge);
 	}
 	if (input.rules.length > 0) {
 		blocks.push(`# Rules\n\nWhen two rules disagree, the later one wins.\n\n${input.rules.join('\n\n')}`);
@@ -65,6 +133,9 @@ export function buildSystemPrompt(input: {
 	}
 	if (input.workspaceNow) {
 		blocks.push(`# Workspace now\n\nLoaded again at the last compaction. Prefer this over the session summary when they disagree.\n\n${input.workspaceNow}`);
+	}
+	if (input.taskKnowledge) {
+		blocks.push(input.taskKnowledge);
 	}
 	return blocks.join('\n\n');
 }

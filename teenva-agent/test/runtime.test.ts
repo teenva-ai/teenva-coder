@@ -7,7 +7,7 @@ import { MemoryHost } from '../src/memory-host.ts';
 import { planModeBlockReason } from '../src/plan-guard.ts';
 import { OUTPUT_LIMIT_NUDGE, SYSTEM_PROMPT } from '../src/prompt.ts';
 import { mergeMcpTools } from '../src/mcp-tools.ts';
-import { runAgent } from '../src/runtime.ts';
+import { defaultBackoff, retryAfterMs, runAgent } from '../src/runtime.ts';
 import { TOOL_DEFINITIONS } from '../src/tool-definitions.ts';
 import { ModelError, type AgentModel, type ModelProfile, type ModelRequest, type ModelResponse, type RunOptions } from '../src/types.ts';
 
@@ -122,6 +122,15 @@ describe('agent loop', () => {
 		assert.equal(calls, 3);
 		assert.equal(result.stopReason, 'model_stop');
 		assert.equal(result.finalText, 'recovered');
+	});
+
+	it('honours Retry-After and caps exponential backoff (P0-C.9.F2)', async () => {
+		assert.equal(retryAfterMs('2'), 2000);
+		assert.equal(retryAfterMs('20'), 15_000);
+		assert.equal(retryAfterMs(undefined), undefined);
+		const started = Date.now();
+		await defaultBackoff(1, '0');
+		assert.ok(Date.now() - started < 500);
 	});
 
 	it('compacts on overflow and keeps the latest user message', async () => {
@@ -351,7 +360,9 @@ describe('cursor-shaped phase 1 behavior', () => {
 		let reads = 0;
 		const original = workspace.readFile.bind(workspace);
 		workspace.readFile = async filePath => {
-			reads++;
+			if (!filePath.includes('/.teenva/')) {
+				reads++;
+			}
 			return original(filePath);
 		};
 		const result = await run({
@@ -629,6 +640,13 @@ describe('Teenva model selection', () => {
 		assert.equal(teenvaLoopOwnsTurn({ id: 'teenva-ai', vendor: 'customendpoint' }, true), false);
 		assert.deepEqual(codingAgentMetadata(false), { client: 'teenva-coder' });
 		assert.deepEqual(codingAgentMetadata(true), { client: 'teenva-coder', task: 'context_compaction' });
+		assert.deepEqual(codingAgentMetadata(false, { modeName: 'Plan', sessionId: 's1', reasoning: 'off', promptAddendum: 'v1' }), {
+			client: 'teenva-coder', phase: 'plan', session_id: 's1', reasoning: 'off', prompt_addendum: 'v1',
+		});
+		assert.deepEqual(codingAgentMetadata(true, { modeName: 'Agent', reasoning: 'auto' }), { client: 'teenva-coder', task: 'context_compaction', phase: 'summary' });
+		assert.equal(codingAgentMetadata(false, { modeName: 'Ask' }).phase, 'plan');
+		assert.equal(codingAgentMetadata(false, { modeName: 'Debug' }).phase, 'debug');
+		assert.equal(codingAgentMetadata(false, { modeName: undefined }).phase, 'agent');
 	});
 });
 

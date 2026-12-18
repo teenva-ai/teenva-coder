@@ -40,6 +40,7 @@ The tests use a stub model and an in-memory workspace. They cover the runtime ch
 - the where-is fixture scores hashed top-1 at 8/8 and a literal search of the question at 0/8
 - a second session cannot write a root that another session holds
 - `best_of_n` runs each attempt on `createWorktree` and does not write the parent tree
+- `task` with profile `edit` runs in a `createWorktree` checkout (foreground, agent/debug mode, `TEENVA_EDIT_SUBAGENTS=0` turns it off), returns summary, patch, files and check result, and `apply_task_patch` writes it back only if no file changed in the parent since the checkout
 - `interrupt_task` stops a background subagent before its next tool, and `resume_task` continues that child without the parent transcript
 - a steered note is delivered after the current tool
 - `remember` appends one fact to `.teenva/memories.md` and rejects a todo line

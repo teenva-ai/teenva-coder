@@ -1,0 +1,208 @@
+{
+  "_comment": "Shared by the TypeScript classifier (teenva-agent) and the Python classifier (teenvaai-ai-web backend). Both must agree on every row. Classes: identifier, path, error, usage, concept. Precedence: error > path > usage > identifier > concept.",
+  "classes": [
+    "identifier",
+    "path",
+    "error",
+    "usage",
+    "concept"
+  ],
+  "cases": [
+    {
+      "query": "parseConfig",
+      "class": "identifier"
+    },
+    {
+      "query": "CodeIndexStore",
+      "class": "identifier"
+    },
+    {
+      "query": "queryAsync",
+      "class": "identifier"
+    },
+    {
+      "query": "reciprocal_rank_fusion",
+      "class": "identifier"
+    },
+    {
+      "query": "CodeIndexStore.queryAsync",
+      "class": "identifier"
+    },
+    {
+      "query": "store::query_fts",
+      "class": "identifier"
+    },
+    {
+      "query": "class RepoIndexer",
+      "class": "identifier"
+    },
+    {
+      "query": "def _rrf",
+      "class": "identifier"
+    },
+    {
+      "query": "function buildRepoMap",
+      "class": "identifier"
+    },
+    {
+      "query": "src/code-index/store.ts",
+      "class": "path"
+    },
+    {
+      "query": "store.ts",
+      "class": "path"
+    },
+    {
+      "query": "backend/tnv/utils/code_index.py",
+      "class": "path"
+    },
+    {
+      "query": "package.json",
+      "class": "path"
+    },
+    {
+      "query": "open workspaceSearchIndex.ts",
+      "class": "path"
+    },
+    {
+      "query": "teenva-agent/src",
+      "class": "path"
+    },
+    {
+      "query": "where is parseConfig used",
+      "class": "usage"
+    },
+    {
+      "query": "usages of reciprocalRankFusion",
+      "class": "usage"
+    },
+    {
+      "query": "who calls applyRecency",
+      "class": "usage"
+    },
+    {
+      "query": "references to CodeIndexStore",
+      "class": "usage"
+    },
+    {
+      "query": "callers of _fts_match",
+      "class": "usage"
+    },
+    {
+      "query": "find all uses of toWireFile",
+      "class": "usage"
+    },
+    {
+      "query": "TypeError: Cannot read properties of undefined (reading 'path')",
+      "class": "error"
+    },
+    {
+      "query": "ENOENT: no such file or directory, open '.teenva/index/code.sqlite'",
+      "class": "error"
+    },
+    {
+      "query": "\"database is locked\"",
+      "class": "error"
+    },
+    {
+      "query": "sqlite3.OperationalError: no such table: chunks_fts",
+      "class": "error"
+    },
+    {
+      "query": "Traceback (most recent call last): File \"code_index.py\", line 120",
+      "class": "error"
+    },
+    {
+      "query": "at Object.<anonymous> (/repo/src/main.ts:41:13)",
+      "class": "error"
+    },
+    {
+      "query": "Model not found",
+      "class": "error"
+    },
+    {
+      "query": "UnhandledPromiseRejection: schema version mismatch",
+      "class": "error"
+    },
+    {
+      "query": "how does the code index decide which files to skip",
+      "class": "concept"
+    },
+    {
+      "query": "where do we handle retries when the model call fails",
+      "class": "concept"
+    },
+    {
+      "query": "explain how reranking works",
+      "class": "concept"
+    },
+    {
+      "query": "authentication flow",
+      "class": "concept"
+    },
+    {
+      "query": "why is the first answer slow",
+      "class": "concept"
+    },
+    {
+      "query": "add pagination to the manifest endpoint",
+      "class": "concept"
+    },
+    {
+      "query": "retry logic",
+      "class": "concept"
+    },
+    {
+      "query": "what happens when the mirror is offline",
+      "class": "concept"
+    },
+    {
+      "query": "The token has expired and cannot be refreshed",
+      "class": "error"
+    },
+    {
+      "query": "Upload failed: the file is too large",
+      "class": "error"
+    },
+    {
+      "query": "The workspace is not trusted. Open a trusted folder.",
+      "class": "error"
+    },
+    {
+      "query": "Error: connection to the index timed out",
+      "class": "error"
+    },
+    {
+      "query": "the user is not logged in",
+      "class": "error"
+    },
+    {
+      "query": "stop users from using models they are not permitted to use",
+      "class": "concept"
+    },
+    {
+      "query": "what happens when the token is expired",
+      "class": "concept"
+    },
+    {
+      "query": "keep the cache from growing when the key is not set",
+      "class": "concept"
+    },
+    {
+      "query": "how are tokens that are not valid rejected",
+      "class": "concept"
+    },
+    {
+      "query": "where do we handle requests that exceeded the rate limit",
+      "class": "concept"
+    },
+    {
+      "query": "database connection pooling",
+      "class": "concept"
+    },
+    {
+      "query": "retry policy for failed requests",
+      "class": "concept"
+    }
+  ]
+}

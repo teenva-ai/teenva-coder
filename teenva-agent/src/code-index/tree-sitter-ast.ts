@@ -25,6 +25,7 @@ const WASM_BY_LANGUAGE: Record<string, string> = {
 	php: 'tree-sitter-php.wasm',
 	csharp: 'tree-sitter-c-sharp.wasm',
 	cpp: 'tree-sitter-cpp.wasm',
+	bash: 'tree-sitter-bash.wasm',
 };
 
 /** Map extract language / extension family → grammar id. */
@@ -40,6 +41,7 @@ const GRAMMAR_FOR_LANGUAGE: Record<string, string> = {
 	csharp: 'csharp',
 	cpp: 'cpp',
 	c: 'cpp',
+	shell: 'bash',
 };
 
 const EXT_TO_GRAMMAR: Record<string, string> = {
@@ -63,6 +65,8 @@ const EXT_TO_GRAMMAR: Record<string, string> = {
 	'.cxx': 'cpp',
 	'.h': 'cpp',
 	'.hpp': 'cpp',
+	'.sh': 'bash',
+	'.bash': 'bash',
 };
 
 const DEFINITION_QUERIES: Record<string, string> = {
@@ -143,6 +147,9 @@ const DEFINITION_QUERIES: Record<string, string> = {
 		(class_specifier name: (type_identifier) @name) @def
 		(struct_specifier name: (type_identifier) @name) @def
 	`,
+	bash: `
+		(function_definition name: (word) @name) @def
+	`,
 };
 
 const REF_QUERIES: Record<string, string> = {
@@ -188,6 +195,10 @@ export interface AstExtraction {
 	refs: ExtractedRef[];
 	parser: 'tree-sitter';
 	grammar: string;
+	/** True when the tree was updated from the previous parse of the same file instead of built from scratch. */
+	incremental: boolean;
+	/** Symbols whose text was left out of the chunks because it holds a syntax error. */
+	errorChunksSkipped: number;
 }
 
 let initPromise: Promise<boolean> | undefined;
@@ -218,6 +229,189 @@ export function treeSitterReady(): boolean {
 	return ParserClass !== undefined && wasmDir !== undefined;
 }
 
+type SyntaxNode = NonNullable<ReturnType<Parser['parse']>>['rootNode'];
+type TreeSitterTree = NonNullable<ReturnType<Parser['parse']>>;
+
+const CONTAINER_TYPES = new Set([
+	'class_declaration', 'abstract_class_declaration', 'class_definition', 'class_specifier', 'struct_specifier', 'struct_item',
+	'impl_item', 'trait_item', 'interface_declaration', 'enum_declaration', 'enum_item', 'struct_declaration', 'class', 'module',
+	'mod_item', 'internal_module', 'type_spec',
+]);
+
+/** Symbols for which a parent makes sense: members of a class, impl, interface or module. */
+function parentOf(node: SyntaxNode): string {
+	let current = node.parent;
+	for (let depth = 0; current && depth < 8; depth++, current = current.parent) {
+		if (!CONTAINER_TYPES.has(current.type)) {
+			continue;
+		}
+		const named = current.childForFieldName('name') ?? current.childForFieldName('type');
+		const text = named?.text?.trim();
+		if (text) {
+			return text.slice(0, 120);
+		}
+	}
+	return '';
+}
+
+/** The declaration up to its body, on one line, so parameters and return type are visible without opening the file. */
+export function signatureOf(node: SyntaxNode, content: string): string {
+	const body = node.childForFieldName('body');
+	const raw = body && body.startIndex > node.startIndex
+		? content.slice(node.startIndex, body.startIndex)
+		: (content.slice(node.startIndex, Math.min(node.endIndex, node.startIndex + 400)).split('\n')[0] ?? '');
+	return raw.replace(/\s+/g, ' ').trim().replace(/[{:]\s*$/, '').trim().slice(0, 300);
+}
+
+function stripCommentMarkers(text: string): string {
+	return text
+		.replace(/^\s*\/\*+|\*+\/\s*$/g, '')
+		.split('\n')
+		.map(line => line.replace(/^\s*(?:\/\/\/?|#+|\*+|--)\s?/, '').trimEnd())
+		.join('\n')
+		.trim();
+}
+
+/** The doc comment above a symbol, or a Python docstring at the top of its body. */
+export function docOf(node: SyntaxNode, grammar: string): string {
+	if (grammar === 'python') {
+		const first = node.childForFieldName('body')?.namedChild(0);
+		const literal = first?.type === 'expression_statement' ? first.namedChild(0) : undefined;
+		if (literal?.type === 'string') {
+			return (literal.text ?? '').replace(/^[rRuUbBfF]*("""|\'\'\'|"|\')|("""|\'\'\'|"|\')$/g, '').trim().slice(0, 400);
+		}
+		return '';
+	}
+	let anchor: SyntaxNode = node;
+	if (node.parent?.type === 'export_statement') {
+		anchor = node.parent;
+	}
+	const lines: string[] = [];
+	let previous = anchor.previousNamedSibling;
+	let expectedRow = anchor.startPosition.row;
+	while (previous && (previous.type === 'comment' || previous.type === 'line_comment' || previous.type === 'block_comment') && previous.endPosition.row >= expectedRow - 1) {
+		lines.unshift(stripCommentMarkers(previous.text ?? ''));
+		expectedRow = previous.startPosition.row;
+		previous = previous.previousNamedSibling;
+	}
+	return lines.join('\n').trim().slice(0, 400);
+}
+
+export function isExported(node: SyntaxNode, grammar: string, name: string): boolean {
+	switch (grammar) {
+		case 'typescript':
+		case 'tsx':
+		case 'javascript': {
+			let current: SyntaxNode | null = node;
+			for (let depth = 0; current && depth < 5; depth++, current = current.parent) {
+				if (current.type === 'export_statement') {
+					return true;
+				}
+			}
+			return false;
+		}
+		case 'python':
+			return !name.startsWith('_');
+		case 'go':
+			return /^[A-Z]/.test(name);
+		case 'rust':
+			return (node.text ?? '').startsWith('pub');
+		case 'java':
+		case 'csharp':
+		case 'php':
+			return /^(?:@\w+\s+)*(?:[\w]+\s+)*public\b/.test((node.text ?? '').slice(0, 160));
+		default:
+			return true;
+	}
+}
+
+interface CachedTree {
+	content: string;
+	grammar: string;
+	tree: TreeSitterTree;
+}
+
+const TREE_CACHE_LIMIT = 24;
+const treeCache = new Map<string, CachedTree>();
+
+export function treeCacheSize(): number {
+	return treeCache.size;
+}
+
+export function clearTreeCache(): void {
+	for (const entry of treeCache.values()) {
+		entry.tree.delete();
+	}
+	treeCache.clear();
+}
+
+function pointAt(text: string, index: number): { row: number; column: number } {
+	let row = 0;
+	let last = -1;
+	for (let i = text.indexOf('\n'); i !== -1 && i < index; i = text.indexOf('\n', i + 1)) {
+		row++;
+		last = i;
+	}
+	return { row, column: index - last - 1 };
+}
+
+/** The single edit that turns `before` into `after`: the differing middle between their common head and tail. */
+export function singleEdit(before: string, after: string): { startIndex: number; oldEndIndex: number; newEndIndex: number } {
+	const max = Math.min(before.length, after.length);
+	let head = 0;
+	while (head < max && before.charCodeAt(head) === after.charCodeAt(head)) {
+		head++;
+	}
+	let tail = 0;
+	while (tail < max - head && before.charCodeAt(before.length - 1 - tail) === after.charCodeAt(after.length - 1 - tail)) {
+		tail++;
+	}
+	return { startIndex: head, oldEndIndex: before.length - tail, newEndIndex: after.length - tail };
+}
+
+function parseWithCache(parser: Parser, key: string, grammar: string, content: string): { tree: TreeSitterTree | null; incremental: boolean } {
+	const cached = treeCache.get(key);
+	if (cached && cached.grammar === grammar) {
+		if (cached.content === content) {
+			treeCache.delete(key);
+			treeCache.set(key, cached);
+			return { tree: cached.tree, incremental: true };
+		}
+		const edit = singleEdit(cached.content, content);
+		try {
+			cached.tree.edit({
+				startIndex: edit.startIndex,
+				oldEndIndex: edit.oldEndIndex,
+				newEndIndex: edit.newEndIndex,
+				startPosition: pointAt(cached.content, edit.startIndex),
+				oldEndPosition: pointAt(cached.content, edit.oldEndIndex),
+				newEndPosition: pointAt(content, edit.newEndIndex),
+			});
+			const tree = parser.parse(content, cached.tree);
+			if (tree) {
+				cached.tree.delete();
+				treeCache.set(key, { content, grammar, tree });
+				return { tree, incremental: true };
+			}
+		} catch {
+			// fall back to a full parse below
+		}
+		cached.tree.delete();
+		treeCache.delete(key);
+	}
+	const tree = parser.parse(content);
+	if (tree) {
+		treeCache.delete(key);
+		treeCache.set(key, { content, grammar, tree });
+		while (treeCache.size > TREE_CACHE_LIMIT) {
+			const oldest = treeCache.keys().next().value as string;
+			treeCache.get(oldest)?.tree.delete();
+			treeCache.delete(oldest);
+		}
+	}
+	return { tree, incremental: false };
+}
+
 export async function extractWithTreeSitter(
 	filePath: string,
 	content: string,
@@ -242,9 +436,12 @@ export async function extractWithTreeSitter(
 
 	const parser = new ParserClass();
 	parser.setLanguage(language);
-	let tree;
+	let tree: TreeSitterTree | null;
+	let incremental = false;
 	try {
-		tree = parser.parse(content);
+		const parsed = parseWithCache(parser, `${grammar}:${filePath}`, grammar, content);
+		tree = parsed.tree;
+		incremental = parsed.incremental;
 	} catch {
 		parser.delete?.();
 		return undefined;
@@ -258,7 +455,6 @@ export async function extractWithTreeSitter(
 	try {
 		query = new QueryClass(language, querySource);
 	} catch {
-		tree.delete();
 		parser.delete?.();
 		return undefined;
 	}
@@ -269,6 +465,7 @@ export async function extractWithTreeSitter(
 	const definedNames = new Set<string>();
 	const refs: ExtractedRef[] = [];
 	const refSeen = new Set<string>();
+	let errorChunksSkipped = 0;
 
 	try {
 		const matches = query.matches(tree.rootNode);
@@ -293,10 +490,25 @@ export async function extractWithTreeSitter(
 			}
 			seen.add(key);
 			definedNames.add(name);
-			symbols.push({ name, kind, startLine, endLine });
-			const text = content.slice(node.startIndex, node.endIndex).slice(0, 2_000);
-			if (text.trim()) {
-				rawChunks.push({ symbol: name, startLine, text });
+			const parent = parentOf(node);
+			symbols.push({
+				name,
+				kind,
+				startLine,
+				endLine,
+				...(parent ? { parent } : {}),
+				signature: signatureOf(node, content),
+				doc: docOf(node, grammar),
+				exported: isExported(node, grammar, name),
+			});
+			if (node.hasError) {
+				// A symbol with a syntax error still gets a symbol row, but its broken text is not worth searching.
+				errorChunksSkipped++;
+			} else {
+				const text = content.slice(node.startIndex, node.endIndex).slice(0, 2_000);
+				if (text.trim()) {
+					rawChunks.push({ symbol: name, startLine, text });
+				}
 			}
 		}
 
@@ -330,7 +542,6 @@ export async function extractWithTreeSitter(
 		}
 	} finally {
 		query.delete?.();
-		tree.delete();
 		parser.delete?.();
 	}
 
@@ -358,6 +569,8 @@ export async function extractWithTreeSitter(
 		refs: refs.slice(0, 400),
 		parser: 'tree-sitter',
 		grammar,
+		incremental,
+		errorChunksSkipped,
 	};
 }
 

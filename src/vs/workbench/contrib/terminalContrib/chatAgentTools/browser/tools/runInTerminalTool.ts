@@ -2037,7 +2037,7 @@ export class RunInTerminalTool extends Disposable implements IToolImpl {
 			const commandService = this._instantiationService.invokeFunction(accessor => accessor.get(ICommandService));
 			let block: string | undefined;
 			try {
-				const result = await commandService.executeCommand<string | undefined>('teenva.ai.planModeTerminalBlock', command, modeName);
+				const result = await commandService.executeCommand<string | undefined>('teenva.ai.planModeTerminalBlock', command, modeName, toolSpecificData.cwd ? URI.revive(toolSpecificData.cwd).fsPath : undefined);
 				if (typeof result === 'string' && result.length > 0) {
 					block = result;
 				}

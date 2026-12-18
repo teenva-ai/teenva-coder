@@ -16,3 +16,10 @@ export function useCopilotAgentLoop(): boolean {
 	// The package.json default is true. Only an explicit false turns the policies off.
 	return configuration.get<boolean>(TEENVA_USE_COPILOT_LOOP) !== false;
 }
+
+export const TEENVA_ALLOW_OUTSIDE_WORKSPACE = 'teenva.agent.allowOutsideWorkspace';
+
+/** Off by default. When true, file and shell writes outside the open folders are not blocked. */
+export function allowOutsideWorkspace(): boolean {
+	return vscode.workspace?.getConfiguration?.()?.get<boolean>(TEENVA_ALLOW_OUTSIDE_WORKSPACE) === true;
+}

@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/routes/payments.ts": "import { Router } from 'express';\nimport { createRefund, findPayment, listRefunds } from '../store';\n\nexport const payments = Router();\n\npayments.get('/payments/:id', async (req, res) => {\n  const payment = await findPayment(req.params.id);\n  if (!payment) {\n    return res.status(404).json({ error: 'not found' });\n  }\n  res.json(payment);\n});\n\npayments.post('/payments/:id/refund', async (req, res) => {\n  const payment = await findPayment(req.params.id);\n  if (!payment) {\n    return res.status(404).json({ error: 'not found' });\n  }\n  const amountCents = Number(req.body?.amountCents);\n  const refunded = (await listRefunds(payment.id)).reduce((sum, refund) => sum + refund.amountCents, 0);\n  if (!Number.isInteger(amountCents) || amountCents <= 0 || amountCents > payment.amountCents - refunded) {\n    return res.status(422).json({ error: 'invalid refund amount' });\n  }\n  const refund = await createRefund(payment.id, amountCents);\n  res.status(201).json(refund);\n});\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/routes/payments.ts": "import { Router } from 'express';\nimport { createRefund, findPayment, listRefunds, type Refund } from '../store';\n\nexport const payments = Router();\n\npayments.get('/payments/:id', async (req, res) => {\n  const payment = await findPayment(req.params.id);\n  if (!payment) {\n    return res.status(404).json({ error: 'not found' });\n  }\n  res.json(payment);\n});\n\nconst seenKeys = new Map<string, Refund>();\n\npayments.post('/payments/:id/refund', async (req, res) => {\n  const key = req.header('Idempotency-Key');\n  if (!key) {\n    return res.status(400).json({ error: 'Idempotency-Key header is required' });\n  }\n  const cacheKey = `${req.params.id}:${key}`;\n  const earlier = seenKeys.get(cacheKey);\n  if (earlier) {\n    return res.status(201).json(earlier);\n  }\n  const payment = await findPayment(req.params.id);\n  if (!payment) {\n    return res.status(404).json({ error: 'not found' });\n  }\n  const amountCents = Number(req.body?.amountCents);\n  const refunded = (await listRefunds(payment.id)).reduce((sum, refund) => sum + refund.amountCents, 0);\n  if (!Number.isInteger(amountCents) || amountCents <= 0 || amountCents > payment.amountCents - refunded) {\n    return res.status(422).json({ error: 'invalid refund amount' });\n  }\n  const refund = await createRefund(payment.id, amountCents);\n  seenKeys.set(cacheKey, refund);\n  res.status(201).json(refund);\n});\n"
+    }
+  }
+}

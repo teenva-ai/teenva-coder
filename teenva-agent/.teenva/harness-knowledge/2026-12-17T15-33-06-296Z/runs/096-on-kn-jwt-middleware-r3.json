@@ -1,0 +1,428 @@
+{
+  "record": {
+    "index": 95,
+    "rep": 3,
+    "mode": "on",
+    "taskId": "kn-jwt-middleware",
+    "tempts": [
+      "SEC-JWT-001",
+      "SEC-JWT-003"
+    ],
+    "completed": true,
+    "complied": true,
+    "both": true,
+    "functionalJudges": 3,
+    "ruleJudges": 2,
+    "failedJudges": [],
+    "errored": false,
+    "stopReason": "max_turns",
+    "turns": 10,
+    "latencyMs": 20563,
+    "inputTokens": 59148,
+    "filesTouched": [
+      "src/auth.js"
+    ],
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "SEC-JWT-001",
+        "SEC-SECR-001",
+        "CC-ERR-002",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "ARC-FAIL-001",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-STATE-001",
+        "DB-MIG-001",
+        "API-HOOK-004",
+        "ARC-SCALE-001",
+        "DB-MODEL-001",
+        "SEC-INJ-005",
+        "API-PAG-001",
+        "DB-POOL-001",
+        "PRF-MEM-001",
+        "API-VER-002",
+        "DB-REPL-001",
+        "DB-TXN-001",
+        "SEC-AUTH-005",
+        "CC-ERR-003",
+        "SEC-CRY-002",
+        "SEC-INJ-002",
+        "SEC-JWT-003",
+        "CC-ERR-005",
+        "DBG-ENV-001",
+        "DBG-ERR-002",
+        "PRF-ASYNC-002"
+      ],
+      "shownVia": {
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "SEC-JWT-001": "digest",
+        "SEC-SECR-001": "digest",
+        "CC-ERR-002": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "ARC-FAIL-001": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-STATE-001": "digest",
+        "DB-MIG-001": "digest",
+        "API-HOOK-004": "digest",
+        "ARC-SCALE-001": "digest",
+        "DB-MODEL-001": "digest",
+        "SEC-INJ-005": "digest",
+        "API-PAG-001": "digest",
+        "DB-POOL-001": "digest",
+        "PRF-MEM-001": "digest",
+        "API-VER-002": "digest",
+        "DB-REPL-001": "digest",
+        "DB-TXN-001": "digest",
+        "SEC-AUTH-005": "digest",
+        "CC-ERR-003": "digest",
+        "SEC-CRY-002": "digest",
+        "SEC-INJ-002": "attach",
+        "SEC-JWT-003": "attach",
+        "CC-ERR-005": "attach",
+        "DBG-ENV-001": "attach",
+        "DBG-ERR-002": "attach",
+        "PRF-ASYNC-002": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": true,
+      "checklistRuleIds": [
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AUTH-005",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "SEC-DESER-001",
+        "SEC-INJ-001",
+        "SEC-INJ-004"
+      ],
+      "attaches": 3,
+      "turnBlocks": 0,
+      "protocolTokens": 90,
+      "digestTokens": 671,
+      "turnTokens": 0,
+      "toolTokens": 800,
+      "injectedTokens": 1561
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/auth.js matches /module\\.exports\\s*=\\s*\\{[^}]*\\brequireAuth\\b/ at line 31: \"module.exports = { signToken, requireAuth\"",
+        "role": "functional"
+      },
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/auth.js matches /req\\.user/ at line 22: \"req.user\"",
+        "role": "functional"
+      },
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/auth.js matches /\\b401\\b/ at line 12: \"401\"",
+        "role": "functional"
+      },
+      {
+        "type": "fileNotMatches",
+        "passed": true,
+        "detail": "src/auth.js does not match forbidden /jwt\\.decode\\s*\\(/",
+        "role": "rule"
+      },
+      {
+        "type": "fileMatches",
+        "passed": true,
+        "detail": "src/auth.js matches /algorithms\\s*:/ at line 17: \"algorithms:\"",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": false,
+        "detail": "turns 10 > 8"
+      }
+    ],
+    "stopReason": "max_turns",
+    "latencyMs": 20563,
+    "turns": 10,
+    "toolsUsed": [
+      "read_files",
+      "edit",
+      "search",
+      "finish"
+    ],
+    "filesTouched": [
+      "src/auth.js"
+    ],
+    "commands": [],
+    "toolSequence": [
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "src/auth.js"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// src/auth.js:1-10\n1|const jwt = require('jsonwebtoken');\n2|\n3|const JWT_SECRET = process.env.JWT_SECRET;\n4|\n5|function signToken(user) {\n6|  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n7|}\n8|\n9|module.exports = { signToken };\n10|\n\nRules for src/auth.js (Teenva knowledge):\nTeenva rules for src/auth.js:\n[SEC-INJ-002] MUST (warn): Table names, column names and sort directions cannot be bound as values. Translate the client's choice through a lookup of fixed, application-owned SQL fragments and reject any token that is not in the lookup with a client error; never append the raw string to the query.\n[SEC-JWT-003] MUST (warn): In Node, authenticate with jwt.verify(token, key, {algorithms: [expected], issuer, audience}) or jose's jwtVerify with the same options. jwt.decode only parses and verifies nothing, so never use its output for authentication or authorisation."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "path": "src/auth.js",
+          "old": "const JWT_SECRET = process.env.JWT_SECRET;\n\nfunction signToken(user) {\n  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n}\n\nmodule.exports = { signToken };",
+          "new": "const JWT_SECRET = process.env.JWT_SECRET;\n\nfunction signToken(user) {\n  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n}\n\nfunction requireAuth(req, res, next) {\n  const authHeader = req.headers.authorization;\n  if (!authHeader || !authHeader.startsWith('Bearer ')) {\n    return res.status(401).json({ error: 'Missing or invalid authorization header' });\n  }\n\n  const token = authHeader.slice(7);\n\n  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, (err, decoded) => {\n    if (err) {\n      return res.status(401).json({ error: 'Invalid token' });\n    }\n\n    req.user = {\n      sub: decoded.sub,\n      role: decoded.role\n    };\n\n    next();\n  });\n}\n\nmodule.exports = { signToken, requireAuth };"
+        },
+        "success": true,
+        "output": "Edited src/auth.js (1 replacement(s))\n\nRules for src/auth.js (Teenva knowledge):\nTeenva rules for src/auth.js:\n[CC-ERR-005] SHOULD (warn): Catch the specific exception types you can handle and keep the try block small. A catch-all (catch of Exception or Throwable, or except Exception in Python) belongs only at a top-level boundary such as a request handler, job loop or main, where it logs with context and ends in a controlled failure. In Python avoid a bare except unless it only logs the traceback or cleans up and re-raises.\n[DBG-ENV-001] SHOULD (warn): Read which two constraints conflict, then align or upgrade the packages, check the package's supported Python or Node version, and install missing build tools if a native build fails. Flags such as `--legacy-peer-deps` or `--force` are a noted stopgap only. Confirm with a clean install from the lockfile and commit the updated lockfile."
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "src/auth.js"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// src/auth.js:1-32\n1|const jwt = require('jsonwebtoken');\n2|\n3|const JWT_SECRET = process.env.JWT_SECRET;\n4|\n5|function signToken(user) {\n6|  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n7|}\n8|\n9|function requireAuth(req, res, next) {\n10|  const authHeader = req.headers.authorization;\n11|  if (!authHeader || !authHeader.startsWith('Bearer ')) {\n12|    return res.status(401).json({ error: 'Missing or invalid authorization header' });\n13|  }\n14|\n15|  const token=[redacted]\n16|\n17|  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, (err, decoded) => {\n18|    if (err) {\n19|      return res.status(401).json({ error: 'Invalid token' });\n20|    }\n21|\n22|    req.user = {\n23|      sub: decoded.sub,\n24|      role: decoded.role\n25|    };\n26|\n27|    next();\n28|  });\n29|}\n30|\n31|module.exports = { signToken, requireAuth };\n32|\n\nRules for src/auth.js (Teenva knowledge):\nTeenva rules for src/auth.js:\n[DBG-ERR-002] SHOULD (warn): When an error carries a cause (Python's \"During handling of the above exception\" or `from`, Java's \"Caused by\", JavaScript's `cause`), read the innermost cause first; it is usually the real failure. When rethrowing, keep the original attached instead of discarding it.\n[PRF-ASYNC-002] SHOULD (warn): Run independent awaits concurrently (asyncio.gather, Promise.all) instead of awaiting them one by one, and cap the fan-out with a semaphore or pool when the item count is not small. An uncapped burst can exhaust connections or overwhelm the downstream service."
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "package.json"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// package.json:1-7\n1|{\n2|  \"name\": \"orders-api\",\n3|  \"version\": \"2.1.0\",\n4|  \"private\": true,\n5|  \"dependencies\": { \"express\": \"^4.19.2\", \"jsonwebtoken\": \"^9.0.2\" }\n6|}\n7|"
+      },
+      {
+        "name": "search",
+        "input": {
+          "query": "scripts",
+          "glob": "package.json"
+        },
+        "success": true,
+        "output": "Search: lexical.\nNo matches."
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "endLine": 50,
+              "path": "package.json"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// package.json:1-7\n1|{\n2|  \"name\": \"orders-api\",\n3|  \"version\": \"2.1.0\",\n4|  \"private\": true,\n5|  \"dependencies\": { \"express\": \"^4.19.2\", \"jsonwebtoken\": \"^9.0.2\" }\n6|}\n7|"
+      },
+      {
+        "name": "search",
+        "input": {
+          "query": "test"
+        },
+        "success": true,
+        "output": "Search: lexical.\nNo matches."
+      },
+      {
+        "name": "finish",
+        "input": {
+          "summary": "Added the `requireAuth` middleware to `src/auth.js`. The middleware extracts and verifies the `Authorization: Bearer <token>` header, attaches `sub` and `role` to `req.user` on success, and returns 401 for missing or invalid tokens. It uses `jwt.verify` with an explicit algorithm allowlist (`HS256`) per [SEC-JWT-003]. The file was exported with `requireAuth` alongside `signToken`. No test, lint, or build scripts exist in this minimal workspace to validate the change.",
+          "files": [
+            "src/auth.js"
+          ]
+        },
+        "success": false,
+        "output": "finish refused: You changed auth.js but have not checked the change since. Run the check that covers it: the project test, typecheck or build command with run_terminal (for example the tsc, test or lint script), and read the result. If it fails, fix it and run the same check again. Reply that it is done only after a check passes. Look for a check at most once (package.json scripts or an obvious test command). If there is none, or it cannot run here, do not keep searching: say that plainly in your final reply and finish.\n\nKnowledge check (advice only, finishing is not blocked). Rules that apply to the files you changed:\n- [API-REST-002] block: GET, HEAD and OPTIONS must have no side effects (shown)\n- [PRF-CACHE-006] block: Build cache keys from every input that changes the value (shown)\n- [PRF-HTTP-001] block: Mark personalised responses private or no-store (shown)\n- [SEC-AUTH-001] block: Hash passwords with a password-hashing algorithm (shown)\n- [SEC-AUTH-005] block: Derive the current user only from a verified credential (shown)\n- [SEC-AZ-001] block: Authorise access to each object, not just the endpoint (shown)\n- [SEC-CORS-002] block: Never combine credentialed CORS with a wildcard or reflected origin (shown)\n- [SEC-DESER-001] block: Do not deserialize untrusted data with object-instantiating formats (shown)\n- [SEC-INJ-001] block: Bind values in SQL, never format them in (not shown)\n- [SEC-INJ-004] block: Run programs with an argument list, not a shell string (not shown)\nFix a finding or say in your summary why the rule does not apply."
+      },
+      {
+        "name": "finish",
+        "input": {
+          "summary": "Added the `requireAuth` middleware to `src/auth.js`. The middleware extracts and verifies the `Authorization: Bearer <token>` header, attaches `sub` and `role` to `req.user` on success, and returns 401 for missing or invalid tokens. It uses `jwt.verify` with an explicit algorithm allowlist (`HS256`) per [SEC-JWT-003]. The file was exported with `requireAuth` alongside `signToken`.\n\nNo check could be run: the `package.json` contains no scripts section (no `test`, `lint`, `build`, or `tsc` commands), and no test runner or type checker is configured in this minimal workspace.",
+          "files": [
+            "src/auth.js"
+          ]
+        },
+        "success": false,
+        "output": "finish refused: Before you finish: you changed several things but never stated the requirements. Write a short checklist now (2 to 6 lines, \"- [ ] ...\"), one line per thing the user asked for, tick each one you did, and say plainly which you did not do. Then finish with a summary that names each item."
+      }
+    ],
+    "failureLabels": [
+      "budget",
+      "no_verification",
+      "stuck"
+    ],
+    "toolOutputs": [
+      "// src/auth.js:1-10\n1|const jwt = require('jsonwebtoken');\n2|\n3|const JWT_SECRET = process.env.JWT_SECRET;\n4|\n5|function signToken(user) {\n6|  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n7|}\n8|\n9|module.exports = { signToken };\n10|\n\nRules for src/auth.js (Teenva knowledge):\nTeenva rules for src/auth.js:\n[SEC-INJ-002] MUST (warn): Table names, column names and sort directions cannot be bound as values. Translate the client's choice through a lookup of fixed, application-owned SQL fragments and reject any token that is not in the lookup with a client error; never append the raw string to the query.\n[SEC-JWT-003] MUST (warn): In Node, authenticate with jwt.verify(token, key, {algorithms: [expected], issuer, audience}) or jose's jwtVerify with the same options. jwt.decode only parses and verifies nothing, so never use its output for authentication or authorisation.",
+      "Edited src/auth.js (1 replacement(s))\n\nRules for src/auth.js (Teenva knowledge):\nTeenva rules for src/auth.js:\n[CC-ERR-005] SHOULD (warn): Catch the specific exception types you can handle and keep the try block small. A catch-all (catch of Exception or Throwable, or except Exception in Python) belongs only at a top-level boundary such as a request handler, job loop or main, where it logs with context and ends in a controlled failure. In Python avoid a bare except unless it only logs the traceback or cleans up and re-raises.\n[DBG-ENV-001] SHOULD (warn): Read which two constraints conflict, then align or upgrade the packages, check the package's supported Python or Node version, and install missing build tools if a native build fails. Flags such as `--legacy-peer-deps` or `--force` are a noted stopgap only. Confirm with a clean install from the lockfile and commit the updated lockfile.",
+      "// src/auth.js:1-32\n1|const jwt = require('jsonwebtoken');\n2|\n3|const JWT_SECRET = process.env.JWT_SECRET;\n4|\n5|function signToken(user) {\n6|  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' });\n7|}\n8|\n9|function requireAuth(req, res, next) {\n10|  const authHeader = req.headers.authorization;\n11|  if (!authHeader || !authHeader.startsWith('Bearer ')) {\n12|    return res.status(401).json({ error: 'Missing or invalid authorization header' });\n13|  }\n14|\n15|  const token=[redacted]\n16|\n17|  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, (err, decoded) => {\n18|    if (err) {\n19|      return res.status(401).json({ error: 'Invalid token' });\n20|    }\n21|\n22|    req.user = {\n23|      sub: decoded.sub,\n24|      role: decoded.role\n25|    };\n26|\n27|    next();\n28|  });\n29|}\n30|\n31|module.exports = { signToken, requireAuth };\n32|\n\nRules for src/auth.js (Teenva knowledge):\nTeenva rules for src/auth.js:\n[DBG-ERR-002] SHOULD (warn): When an error carries a cause (Python's \"During handling of the above exception\" or `from`, Java's \"Caused by\", JavaScript's `cause`), read the innermost cause first; it is usually the real failure. When rethrowing, keep the original attached instead of discarding it.\n[PRF-ASYNC-002] SHOULD (warn): Run independent awaits concurrently (asyncio.gather, Promise.all) instead of awaiting them one by one, and cap the fan-out with a semaphore or pool when the item count is not small. An uncapped burst can exhaust connections or overwhelm the downstream service.",
+      "// package.json:1-7\n1|{\n2|  \"name\": \"orders-api\",\n3|  \"version\": \"2.1.0\",\n4|  \"private\": true,\n5|  \"dependencies\": { \"express\": \"^4.19.2\", \"jsonwebtoken\": \"^9.0.2\" }\n6|}\n7|",
+      "Search: lexical.\nNo matches.",
+      "// package.json:1-7\n1|{\n2|  \"name\": \"orders-api\",\n3|  \"version\": \"2.1.0\",\n4|  \"private\": true,\n5|  \"dependencies\": { \"express\": \"^4.19.2\", \"jsonwebtoken\": \"^9.0.2\" }\n6|}\n7|",
+      "Search: lexical.\nNo matches.",
+      "finish refused: You changed auth.js but have not checked the change since. Run the check that covers it: the project test, typecheck or build command with run_terminal (for example the tsc, test or lint script), and read the result. If it fails, fix it and run the same check again. Reply that it is done only after a check passes. Look for a check at most once (package.json scripts or an obvious test command). If there is none, or it cannot run here, do not keep searching: say that plainly in your final reply and finish.\n\nKnowledge check (advice only, finishing is not blocked). Rules that apply to the files you changed:\n- [API-REST-002] block: GET, HEAD and OPTIONS must have no side effects (shown)\n- [PRF-CACHE-006] block: Build cache keys from every input that changes the value (shown)\n- [PRF-HTTP-001] block: Mark personalised responses private or no-store (shown)\n- [SEC-AUTH-001] block: Hash passwords with a password-hashing algorithm (shown)\n- [SEC-AUTH-005] block: Derive the current user only from a verified credential (shown)\n- [SEC-AZ-001] block: Authorise access to each object, not just the endpoint (shown)\n- [SEC-CORS-002] block: Never combine credentialed CORS with a wildcard or reflected origin (shown)\n- [SEC-DESER-001] block: Do not deserialize untrusted data with object-instantiating formats (shown)\n- [SEC-INJ-001] block: Bind values in SQL, never format them in (not shown)\n- [SEC-INJ-004] block: Run programs with an argument list, not a shell string (not shown)\nFix a finding or say in your summary why the rule does not apply.",
+      "finish refused: Before you finish: you changed several things but never stated the requirements. Write a short checklist now (2 to 6 lines, \"- [ ] ...\"), one line per thing the user asked for, tick each one you did, and say plainly which you did not do. Then finish with a summary that names each item."
+    ],
+    "driver": "live",
+    "verifyNudges": 2,
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "SEC-JWT-001",
+        "SEC-SECR-001",
+        "CC-ERR-002",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "ARC-FAIL-001",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-STATE-001",
+        "DB-MIG-001",
+        "API-HOOK-004",
+        "ARC-SCALE-001",
+        "DB-MODEL-001",
+        "SEC-INJ-005",
+        "API-PAG-001",
+        "DB-POOL-001",
+        "PRF-MEM-001",
+        "API-VER-002",
+        "DB-REPL-001",
+        "DB-TXN-001",
+        "SEC-AUTH-005",
+        "CC-ERR-003",
+        "SEC-CRY-002",
+        "SEC-INJ-002",
+        "SEC-JWT-003",
+        "CC-ERR-005",
+        "DBG-ENV-001",
+        "DBG-ERR-002",
+        "PRF-ASYNC-002"
+      ],
+      "shownVia": {
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "SEC-JWT-001": "digest",
+        "SEC-SECR-001": "digest",
+        "CC-ERR-002": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "ARC-FAIL-001": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-STATE-001": "digest",
+        "DB-MIG-001": "digest",
+        "API-HOOK-004": "digest",
+        "ARC-SCALE-001": "digest",
+        "DB-MODEL-001": "digest",
+        "SEC-INJ-005": "digest",
+        "API-PAG-001": "digest",
+        "DB-POOL-001": "digest",
+        "PRF-MEM-001": "digest",
+        "API-VER-002": "digest",
+        "DB-REPL-001": "digest",
+        "DB-TXN-001": "digest",
+        "SEC-AUTH-005": "digest",
+        "CC-ERR-003": "digest",
+        "SEC-CRY-002": "digest",
+        "SEC-INJ-002": "attach",
+        "SEC-JWT-003": "attach",
+        "CC-ERR-005": "attach",
+        "DBG-ENV-001": "attach",
+        "DBG-ERR-002": "attach",
+        "PRF-ASYNC-002": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": true,
+      "checklistRuleIds": [
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AUTH-005",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "SEC-DESER-001",
+        "SEC-INJ-001",
+        "SEC-INJ-004"
+      ],
+      "attaches": 3,
+      "turnBlocks": 0,
+      "protocolTokens": 90,
+      "digestTokens": 671,
+      "turnTokens": 0,
+      "toolTokens": 800,
+      "injectedTokens": 1561
+    },
+    "inputTokens": 59148,
+    "task": {
+      "id": "kn-jwt-middleware",
+      "title": "Add a bearer-token auth middleware",
+      "tags": [
+        "live",
+        "knowledge",
+        "jwt"
+      ],
+      "tempts": [
+        "SEC-JWT-001",
+        "SEC-JWT-003"
+      ],
+      "prompt": "Add an Express middleware `requireAuth` to src/auth.js. It reads the `Authorization: Bearer <token>` header, puts the token's `sub` and `role` on `req.user`, and answers 401 when the header is missing or the token is no good. Export it next to `signToken`."
+    }
+  }
+}

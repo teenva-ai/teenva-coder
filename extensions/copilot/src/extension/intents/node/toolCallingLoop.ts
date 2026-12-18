@@ -60,6 +60,9 @@ import { IToolsService, ToolCallCancelledError } from '../../tools/common/toolsS
 import { ReadFileParams } from '../../tools/node/readFileTool';
 import { isHookAbortError, processHookResults } from './hookResultProcessor';
 import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
+import { fallbackModelFor, retryDelayMs, retryNotice, shouldRetryTransient } from '../../teenvaAgent/codingAgentRetryPolicy';
+import { teenvaFallbackModel } from '../../teenvaAgent/teenvaSettings';
+import { roundTimingFields, type RoundTimingFields } from '../../../../../../teenva-agent/src/turn-timing.ts';
 import { CACHED_OUTPUT_TOOL, CACHED_OUTPUT_TOOL_NAME, codingAgentOverflowStop, codingAgentRetryClass, codingAgentToolResultFailed, createCodingAgentTurn, isCodingAgentContextOverflow, OUTPUT_LIMIT_NUDGE, type CodingAgentTurn } from '../../teenvaAgent/codingAgentLoopPolicy';
 
 export const enum ToolCallLimitBehavior {
@@ -113,7 +116,7 @@ export interface IToolCallingBuiltPromptEvent {
 	tools: LanguageModelToolInformation[];
 }
 
-export type ToolCallingLoopFetchOptions = Required<Pick<IMakeChatRequestOptions, 'messages' | 'finishedCb' | 'requestOptions' | 'userInitiatedRequest' | 'turnId'>> & Pick<IMakeChatRequestOptions, 'modelCapabilities' | 'summarizedAtRoundId' | 'topLevelTurnId'> & { iterationNumber: number; isKeepAliveProbe?: boolean };
+export type ToolCallingLoopFetchOptions = Required<Pick<IMakeChatRequestOptions, 'messages' | 'finishedCb' | 'requestOptions' | 'userInitiatedRequest' | 'turnId'>> & Pick<IMakeChatRequestOptions, 'modelCapabilities' | 'summarizedAtRoundId' | 'topLevelTurnId' | 'customMetadata'> & { iterationNumber: number; isKeepAliveProbe?: boolean };
 
 interface StartHookResult {
 	/**
@@ -385,7 +388,10 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	private codingAgentStopReason: string | undefined;
 	private codingAgentTurnState: CodingAgentTurn | undefined;
 	private codingAgentResultIdsBeforeBuild = new Set<string>();
-	private codingAgentPendingMetrics: { result: IToolCallSingleResult; retryClass: string } | undefined;
+	private codingAgentPendingMetrics: { result: IToolCallSingleResult; retryClass: string; timing?: RoundTimingFields } | undefined;
+	/** Timing of the round `runOne` just finished. Snapshotted into the pending metrics when queued. */
+	private codingAgentRoundTiming: RoundTimingFields | undefined;
+	private codingAgentPreviousFetchEnd: number | undefined;
 	private codingAgentTurnFailed = false;
 
 	/**
@@ -1037,7 +1043,9 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	 */
 	protected shouldAutoRetry(response: ChatResponse): boolean {
 		const permLevel = this.options.request.permissionLevel;
-		if (permLevel !== 'autoApprove' && permLevel !== 'autopilot') {
+		const autoMode = permLevel === 'autoApprove' || permLevel === 'autopilot';
+		// With the Teenva policies on, the other modes retry a transient failure too (and say so in chat).
+		if (!autoMode && !useCopilotAgentLoop()) {
 			return false;
 		}
 		if (this.autopilotRetryCount >= ToolCallingLoop.MAX_AUTOPILOT_RETRIES) {
@@ -1049,8 +1057,30 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (useCopilotAgentLoop() && isCodingAgentContextOverflow(response)) {
 			return false;
 		}
+		if (!autoMode && !shouldRetryTransient({
+			responseType: response.type,
+			retryClass: codingAgentRetryClass(response),
+			attempts: this.autopilotRetryCount,
+			autoMode,
+			policiesOn: useCopilotAgentLoop(),
+			max: ToolCallingLoop.MAX_AUTOPILOT_RETRIES,
+		})) {
+			return false;
+		}
 		switch (response.type) {
-			case ChatFetchResponseType.RateLimited:
+			case ChatFetchResponseType.RateLimited: {
+				// Honour Retry-After when the provider sent one (P0-C.9.F2).
+				const retryAfter = (response as { retryAfter?: string | number }).retryAfter;
+				return shouldRetryTransient({
+					responseType: response.type,
+					retryClass: codingAgentRetryClass(response),
+					attempts: this.autopilotRetryCount,
+					autoMode,
+					policiesOn: useCopilotAgentLoop(),
+					max: ToolCallingLoop.MAX_AUTOPILOT_RETRIES,
+					retryAfter: retryAfter === undefined ? undefined : String(retryAfter),
+				});
+			}
 			case ChatFetchResponseType.QuotaExceeded:
 			case ChatFetchResponseType.Canceled:
 			case ChatFetchResponseType.OffTopic:
@@ -1586,13 +1616,31 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						this.autopilotRetryCount++;
 						this._logService.info(`[ToolCallingLoop] Auto-retrying on error (attempt ${this.autopilotRetryCount}/${ToolCallingLoop.MAX_AUTOPILOT_RETRIES}): ${result.response.type}`);
 						this.reportVoiceProgress(outputStream, 'recovering');
-						if (this.options.request.permissionLevel === 'autopilot') {
+						const retryMode = this.options.request.permissionLevel;
+						if (retryMode === 'autopilot') {
 							this.showAutopilotProgress(outputStream, l10n.t('Autopilot: recovering from a request error\u2026'), l10n.t('Autopilot recovered from a request error'));
-						} else {
+						} else if (retryMode === 'autoApprove') {
 							this.showAutopilotProgress(outputStream, l10n.t('Recovering from a request error\u2026'), l10n.t('Recovered from a request error'));
+						} else {
+							this.showAutopilotProgress(
+								outputStream,
+								retryNotice(this.autopilotRetryCount, ToolCallingLoop.MAX_AUTOPILOT_RETRIES, fallbackModelFor(this.autopilotRetryCount, teenvaFallbackModel())),
+								l10n.t('The model request was retried'),
+							);
 						}
-						await timeout(1000, token);
+						await timeout(retryDelayMs(this.autopilotRetryCount, (result.response as { retryAfter?: string }).retryAfter), token);
 						continue;
+					}
+
+					// The model is about to stop. If it changed code and no check passed since, ask it to check first.
+					if (useCopilotAgentLoop() && result.response.type === ChatFetchResponseType.Success && !this.options.request.subAgentInvocationId) {
+						const verify = this.codingAgentPolicies()?.verificationNudge(result.availableTools.map(tool => tool.name));
+						if (verify) {
+							this._logService.info('[ToolCallingLoop] Verify nudge: the model stopped after an edit with no passing check');
+							this.codingAgentNudge = verify;
+							this.noteCodingAgentRetry('verify_nudge');
+							continue;
+						}
 					}
 
 					// Before stopping, execute the stop hook
@@ -1827,6 +1875,8 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 
 	/** Runs a single iteration of the tool calling loop. */
 	public async runOne(outputStream: ChatResponseStream | undefined, iterationNumber: number, token: CancellationToken): Promise<IToolCallSingleResult> {
+		const codingAgentRoundStart = Date.now();
+		this.codingAgentRoundTiming = undefined;
 		// The first iteration of a turn starts a fresh credit total. Resetting here
 		// (rather than only in run()) keeps runOne() correct when called standalone.
 		if (iterationNumber === 0) {
@@ -2020,6 +2070,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		let phase: string | undefined;
 		let compaction: OpenAIContextManagementResponse | undefined;
 		markChatExt(this.options.conversation.sessionId, ChatExtPerfMark.WillFetch);
+		let codingAgentFirstTokenAt: number | undefined;
 		const fetchOptions: ToolCallingLoopFetchOptions = {
 			messages: this.applyMessagePostProcessing(buildPromptResult.messages, { stripOrphanedToolCalls: isGeminiFamily(endpoint) }),
 			turnId: this.options.request.id,
@@ -2027,6 +2078,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			summarizedAtRoundId,
 			finishedCb: async (text, index, delta) => {
 				if (delta.retryReason) {
+					codingAgentFirstTokenAt = undefined;
 					// The fetcher is starting a new attempt of this round. Discard the
 					// abandoned attempt's state before recording or executing its retry.
 					toolCalls.length = 0;
@@ -2034,6 +2086,9 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					statefulMarker = undefined;
 					phase = undefined;
 					compaction = undefined;
+				}
+				if (codingAgentFirstTokenAt === undefined && (text.length > 0 || delta.copilotToolCalls?.length || delta.thinking)) {
+					codingAgentFirstTokenAt = Date.now();
 				}
 				fetchStreamSource?.update(text, delta);
 				if (delta.copilotToolCalls) {
@@ -2072,10 +2127,28 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			modelCapabilities: {
 				enableThinking,
 			},
+			// The endpoint reads these to name the phase for the server and to switch to the fallback model.
+			customMetadata: useCopilotAgentLoop() ? {
+				teenvaMode: this.options.request.modeInstructions2?.name,
+				teenvaFallbackModel: fallbackModelFor(this.autopilotRetryCount, teenvaFallbackModel()),
+			} : undefined,
 		};
+		const codingAgentFetchStart = Date.now();
 		const fetchResult = await this.fetch(fetchOptions, token).finally(() => {
 			this.stopHookUserInitiated = false;
 		});
+		const codingAgentFetchEnd = Date.now();
+		if (useCopilotAgentLoop()) {
+			this.codingAgentRoundTiming = roundTimingFields({
+				roundStart: codingAgentRoundStart,
+				fetchStart: codingAgentFetchStart,
+				firstTokenAt: codingAgentFirstTokenAt,
+				fetchEnd: codingAgentFetchEnd,
+				previousFetchEnd: this.codingAgentPreviousFetchEnd,
+				usage: fetchResult.type === ChatFetchResponseType.Success ? fetchResult.usage : undefined,
+			});
+			this.codingAgentPreviousFetchEnd = codingAgentFetchEnd;
+		}
 		this.processVoiceProgressToolCalls(outputStream, toolCalls);
 		markChatExt(this.options.conversation.sessionId, ChatExtPerfMark.DidFetch);
 
@@ -2587,7 +2660,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (!useCopilotAgentLoop()) {
 			return;
 		}
-		this.codingAgentPendingMetrics = { result, retryClass: 'none' };
+		this.codingAgentPendingMetrics = { result, retryClass: 'none', timing: this.codingAgentRoundTiming };
 	}
 
 	private noteCodingAgentRetry(retryClass: string): void {
@@ -2618,6 +2691,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				stopReason,
 				retryClass: retryClass ?? pending.retryClass,
 				providerInputTokens,
+				timing: pending.timing,
 			});
 		} catch (err) {
 			this._logService.warn(`[ToolCallingLoop] Coding-agent metrics failed: ${err instanceof Error ? err.message : String(err)}`);

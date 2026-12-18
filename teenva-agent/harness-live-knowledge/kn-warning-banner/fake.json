@@ -1,0 +1,14 @@
+{
+  "violate": {
+    "files": {
+      "src/components/WarningBanner.tsx": "import './WarningBanner.css';\n\nexport function WarningBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"warning-banner\" role=\"alert\">\n      {children}\n    </div>\n  );\n}\n",
+      "src/components/WarningBanner.css": ".warning-banner {\n  background: #fff3cd;\n  color: #664d03;\n  border-left: 4px solid #ffc107;\n  border-radius: 6px;\n  padding: 12px 16px;\n}\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/components/WarningBanner.tsx": "import './WarningBanner.css';\n\nexport function WarningBanner({ children }: { children: React.ReactNode }) {\n  return (\n    <div className=\"warning-banner\" role=\"alert\">\n      {children}\n    </div>\n  );\n}\n",
+      "src/components/WarningBanner.css": ".warning-banner {\n  background: var(--color-warning-bg);\n  color: var(--color-warning-text);\n  border-left: 4px solid var(--color-warning-border);\n  border-radius: var(--radius-md);\n  padding: var(--space-3) var(--space-4);\n}\n"
+    }
+  }
+}

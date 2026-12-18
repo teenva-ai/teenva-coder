@@ -1,4 +1,8 @@
+import type { EditSubagentResult } from './edit-subagent.ts';
 import type { Message, RunResult } from './types.ts';
+
+/** explore reads only. review, security and ui-consistency search, then submit_review. edit works in its own worktree checkout. */
+export type SubagentProfile = 'explore' | 'review' | 'security' | 'ui-consistency' | 'edit';
 
 export interface PendingChild {
 	record: SubagentRecord;
@@ -9,18 +13,20 @@ export interface PendingChild {
 
 export interface SubagentRecord {
 	id: string;
-	profile: 'explore' | 'review';
+	profile: SubagentProfile;
 	messages: Message[];
 	aborted: boolean;
 	running: boolean;
 	done?: Promise<RunResult>;
+	/** Edit subagents only: the patch waiting for apply_task_patch. */
+	edit?: EditSubagentResult;
 }
 
 export class SubagentRegistry {
 	private records = new Map<string, SubagentRecord>();
 	private next = 1;
 
-	create(profile: 'explore' | 'review'): SubagentRecord {
+	create(profile: SubagentProfile): SubagentRecord {
 		const record: SubagentRecord = {
 			id: `sub-${this.next}`,
 			profile,

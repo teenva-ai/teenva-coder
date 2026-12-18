@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/webhooks.ts": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}\n\nexport function parseWebhook(payload: any): InvoiceEvent {\n  if (payload.type === 'invoice.paid') {\n    return { kind: 'paid', invoiceId: payload.data.id, amountCents: payload.data.amount_cents };\n  }\n  if (payload.type === 'invoice.failed') {\n    return { kind: 'failed', invoiceId: payload.data.id, reason: payload.data.reason };\n  }\n  throw new Error(`unsupported webhook type: ${payload.type}`);\n}\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/webhooks.ts": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}\n\nfunction isRecord(value: unknown): value is Record<string, unknown> {\n  return typeof value === 'object' && value !== null;\n}\n\nexport function parseWebhook(payload: unknown): InvoiceEvent {\n  if (!isRecord(payload) || !isRecord(payload.data) || typeof payload.data.id !== 'string' || payload.data.id === '') {\n    throw new Error('invalid webhook payload');\n  }\n  const { id, amount_cents: amountCents, reason } = payload.data;\n  if (payload.type === 'invoice.paid') {\n    return { kind: 'paid', invoiceId: id, amountCents: typeof amountCents === 'number' ? amountCents : undefined };\n  }\n  if (payload.type === 'invoice.failed') {\n    return { kind: 'failed', invoiceId: id, reason: typeof reason === 'string' ? reason : undefined };\n  }\n  throw new Error(`unsupported webhook type: ${String(payload.type)}`);\n}\n"
+    }
+  }
+}

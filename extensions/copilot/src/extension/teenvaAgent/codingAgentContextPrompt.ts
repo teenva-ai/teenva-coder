@@ -8,13 +8,64 @@ import { promisify } from 'node:util';
 import { BasePromptElementProps, PromptElement, TextChunk, type PromptPiece } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
 import { readMemories } from '../../../../../teenva-agent/src/memories.ts';
+import { classifyTask, promptTrimEnabled, TrimSessionMemo, trimContextForTask } from '../../../../../teenva-agent/src/prompt-trim.ts';
 import { skillCatalog } from '../../../../../teenva-agent/src/tools.ts';
+import { workspaceBoundaryNote } from '../../../../../teenva-agent/src/workspace-boundary.ts';
+import { uiGuidanceBlock } from '../../../../../teenva-agent/src/ui-guidance.ts';
+import { DELEGATION_NOTE, WORKING_STYLE_NOTE } from '../../../../../teenva-agent/src/working-style.ts';
 import type { TeenvaHost } from '../../../../../teenva-agent/src/types.ts';
 import { appendCodingAgentDebugOverlay } from './codingAgentModePrompt';
-import { useCopilotAgentLoop } from './copilotLoopSetting';
+import { allowOutsideWorkspace, useCopilotAgentLoop } from './copilotLoopSetting';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 
 const execFileAsync = promisify(execFile);
+
+/** Setting for the per-task prompt trim. On by default. The env var `TEENVA_PROMPT_TRIM=0` also turns it off. */
+export const TEENVA_TRIM_PROMPT_SETTING = 'teenva.agent.trimPrompt';
+
+/** Setting for the "when to delegate" block of the working style. On by default. `TEENVA_DELEGATION_NOTE=0` also turns it off. */
+export const TEENVA_DELEGATION_NOTE_SETTING = 'teenva.agent.delegationNote';
+
+function workingStyleBlock(): string {
+	// WORKING_STYLE_NOTE already leaves the block out when the env var is off. The setting removes it the same way.
+	return vscode.workspace?.getConfiguration?.()?.get<boolean>(TEENVA_DELEGATION_NOTE_SETTING) === false
+		? WORKING_STYLE_NOTE.replace(`\n\n${DELEGATION_NOTE}`, '')
+		: WORKING_STYLE_NOTE;
+}
+
+/** What the prompt builder knows about the current turn. Without it the full context is sent. */
+export interface CodingAgentTurnInfo {
+	readonly query?: string;
+	readonly historyLength?: number;
+	/** Pins the decision for a conversation so the prompt prefix does not change between turns. */
+	readonly sessionKey?: string;
+}
+
+const trimMemo = new TrimSessionMemo();
+
+function trimPromptEnabled(): boolean {
+	return promptTrimEnabled() && vscode.workspace?.getConfiguration?.()?.get<boolean>(TEENVA_TRIM_PROMPT_SETTING) !== false;
+}
+
+/**
+ * Small tasks get a compact repo map, rules and skill list (see `prompt-trim.ts`). Returns the input
+ * unchanged when the switch is off, the turn is unknown, or the classifier is not sure.
+ */
+export function trimCodingContextForTurn<T extends { rules: readonly string[]; repoMap?: string; skillCatalog: string; memories?: string }>(
+	context: T,
+	turn: CodingAgentTurnInfo | undefined,
+	modeName: string | undefined,
+): T {
+	if (!turn || turn.query === undefined || !trimPromptEnabled()) {
+		return context;
+	}
+	const decision = trimMemo.resolve(
+		turn.sessionKey,
+		classifyTask({ query: turn.query, historyLength: turn.historyLength, modeName }),
+		turn.query,
+	);
+	return decision.size === 'small' ? { ...context, ...trimContextForTask(context, 'small', decision.query) } : context;
+}
 
 /** Same character cap `runtime.ts` uses when it reloads git status into workspace-now. */
 const GIT_STATUS_CAP = 2_000;
@@ -49,32 +100,43 @@ export class TeenvaCodingAgentContext extends PromptElement<TeenvaCodingAgentCon
  * Returns empty when {@link useCopilotAgentLoop} is off. A debug chat with no
  * workspace root still returns the debug contract.
  */
-export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeName?: string): Promise<string> {
+export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo): Promise<string> {
 	if (!useCopilotAgentLoop()) {
 		return '';
 	}
-	return appendCodingAgentDebugOverlay(await loadWorkspaceCodingContext(workspaceRoot), modeName);
+	return appendCodingAgentDebugOverlay(await loadWorkspaceCodingContext(workspaceRoot, modeName, turn), modeName);
 }
 
-async function loadWorkspaceCodingContext(workspaceRoot?: string): Promise<string> {
+async function loadWorkspaceCodingContext(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo): Promise<string> {
 	const root = workspaceRoot || vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
 	if (!root) {
 		return '';
 	}
+	const boundary = allowOutsideWorkspace() ? '' : workspaceBoundaryNote(workspaceFolderPaths(root));
 	try {
 		const [context, memories] = await Promise.all([
 			loadTeenvaWorkspaceContext(root),
 			readMemories(memoryHost(root)),
 		]);
+		// The boundary note and the working-style block are added by formatCodingContext and are never trimmed.
 		return formatCodingContext({
-			rules: context.rules,
-			repoMap: context.repoMap,
-			skillCatalog: skillCatalog(context.skills),
-			memories,
+			boundary,
+			...trimCodingContextForTurn({
+				rules: context.rules,
+				repoMap: context.repoMap,
+				skillCatalog: skillCatalog(context.skills),
+				memories,
+			}, turn, modeName),
 		});
 	} catch {
-		return '';
+		return boundary;
 	}
+}
+
+/** `root` first, then the other open folders. */
+function workspaceFolderPaths(root: string): string[] {
+	const others = (vscode.workspace?.workspaceFolders ?? []).map(folder => folder.uri.fsPath).filter(folder => folder !== root);
+	return [root, ...others];
 }
 
 export function workspaceRootFromToken(token: unknown): string | undefined {
@@ -112,13 +174,24 @@ export async function rebuildWorkspaceNow(input: {
  * Section headings match `buildSystemPrompt` aside from the stable Teenva system prefix,
  * which stays out of Copilot's prompt.
  */
-function formatCodingContext(input: {
+export function formatCodingContext(input: {
+	boundary?: string;
 	rules: readonly string[];
 	repoMap?: string;
 	skillCatalog: string;
 	memories?: string;
 }): string {
 	const blocks: string[] = [];
+	if (input.boundary) {
+		blocks.push(input.boundary);
+	}
+	// Static text, so it never changes the prompt prefix between turns.
+	blocks.push(workingStyleBlock());
+	// Only for workspaces that have UI files (5.3.F1, 5.5.F2); same text every turn.
+	const uiGuidance = uiGuidanceBlock(input.repoMap);
+	if (uiGuidance) {
+		blocks.push(uiGuidance);
+	}
 	if (input.rules.length > 0) {
 		blocks.push(`# Rules\n\nWhen two rules disagree, the later one wins.\n\n${input.rules.join('\n\n')}`);
 	}

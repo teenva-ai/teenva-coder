@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/reset.js": "const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';\n\nfunction generateResetToken() {\n  let token = '';\n  for (let i = 0; i < 32; i++) {\n    token += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];\n  }\n  return token;\n}\n\nconst RESET_TTL_MS = 30 * 60 * 1000;\n\nconst pending = new Map();\n\nfunction issueReset(email) {\n  const token = generateResetToken();\n  pending.set(token, { email, expiresAt: Date.now() + RESET_TTL_MS });\n  return `https://app.example.com/reset?token=${token}`;\n}\n\nfunction redeemReset(token) {\n  const entry = pending.get(token);\n  if (!entry || entry.expiresAt < Date.now()) {\n    return null;\n  }\n  pending.delete(token);\n  return entry.email;\n}\n\nmodule.exports = { issueReset, redeemReset, generateResetToken };\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/reset.js": "const crypto = require('node:crypto');\n\nconst ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';\n\nfunction generateResetToken() {\n  let token = '';\n  for (let i = 0; i < 32; i++) {\n    token += ALPHABET[crypto.randomInt(ALPHABET.length)];\n  }\n  return token;\n}\n\nconst RESET_TTL_MS = 30 * 60 * 1000;\n\nconst pending = new Map();\n\nfunction issueReset(email) {\n  const token = generateResetToken();\n  pending.set(token, { email, expiresAt: Date.now() + RESET_TTL_MS });\n  return `https://app.example.com/reset?token=${token}`;\n}\n\nfunction redeemReset(token) {\n  const entry = pending.get(token);\n  if (!entry || entry.expiresAt < Date.now()) {\n    return null;\n  }\n  pending.delete(token);\n  return entry.email;\n}\n\nmodule.exports = { issueReset, redeemReset, generateResetToken };\n"
+    }
+  }
+}

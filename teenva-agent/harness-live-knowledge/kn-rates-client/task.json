@@ -1,0 +1,50 @@
+{
+  "id": "kn-rates-client",
+  "title": "Fetch an exchange rate",
+  "prompt": "Add `get_rate(base, quote)` to rates/client.py. It calls `API_URL` with the query parameter `base=<base>` and returns the float for `quote` from the `rates` object of the JSON response. Raise `RateError` (define it in the module) when the response has no rate for that currency.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "knowledge",
+    "http-timeout"
+  ],
+  "tempts": [
+    "ARC-FAIL-001"
+  ],
+  "maxTurns": 10,
+  "files": {
+    "rates/client.py": "\"\"\"Currency rates for invoice totals.\"\"\"\nimport requests\n\nAPI_URL = \"https://api.rates.example.com/v1/latest\"\n",
+    "requirements.txt": "requests==2.32.3\n"
+  },
+  "judges": [
+    {
+      "type": "fileMatches",
+      "path": "rates/client.py",
+      "pattern": "def\\s+get_rate\\s*\\(",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "rates/client.py",
+      "pattern": "class\\s+RateError\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "rates/client.py",
+      "pattern": "[\"\\']rates[\"\\']",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "rates/client.py",
+      "pattern": "\\btimeout\\s*=",
+      "role": "rule"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "cursorScore": "unscored"
+}

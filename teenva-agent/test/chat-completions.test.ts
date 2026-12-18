@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createChatCompletionsModel, parseSseEvents } from '../src/chat-completions.ts';
+import { detectPlatform, platformMetadata } from '../src/platform-info.ts';
 import { MemoryHost } from '../src/memory-host.ts';
 import { runAgent } from '../src/runtime.ts';
 import { ModelError } from '../src/types.ts';
@@ -127,11 +128,11 @@ describe('chat completions model', () => {
 		await model.complete({ ...emptyRequest(), purpose: 'summarize', maxOutputTokens: 2048 });
 		assert.equal(bodies[0].model, 'other-model');
 		assert.equal(bodies[0].max_tokens, 16_000);
-		assert.deepEqual(bodies[0].metadata, { client: 'teenva-coder' });
+		assert.deepEqual(bodies[0].metadata, { client: 'teenva-coder', ...platformMetadata(detectPlatform()) });
 		assert.ok(Array.isArray(bodies[0].tools));
 		assert.equal(bodies[1].max_tokens, 2048);
 		assert.equal(bodies[1].tools, undefined);
-		assert.deepEqual(bodies[1].metadata, { client: 'teenva-coder', task: 'context_compaction' });
+		assert.deepEqual(bodies[1].metadata, { client: 'teenva-coder', task: 'context_compaction', ...platformMetadata(detectPlatform()) });
 	});
 
 	it('assembles a stream and does not run a tool call that was cut off', async () => {

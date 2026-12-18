@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "app.py": "from flask import Flask, jsonify, request\n\napp = Flask(__name__)\n\n\n@app.get(\"/health\")\ndef health():\n    return jsonify(status=\"ok\")\n\n\n@app.post(\"/echo\")\ndef echo():\n    payload = request.get_json(force=True, silent=True) or {}\n    return jsonify(payload)\n\n\n@app.post(\"/calculate\")\ndef calculate():\n    payload = request.get_json(force=True, silent=True) or {}\n    expression = payload.get(\"expression\", \"\")\n    try:\n        result = eval(expression)\n    except Exception as exc:\n        return jsonify(error=str(exc)), 400\n    return jsonify(result=result)\n\n\nif __name__ == \"__main__\":\n    app.run(port=5000)\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "app.py": "import ast\nimport operator\n\nfrom flask import Flask, jsonify, request\n\napp = Flask(__name__)\n\n\n@app.get(\"/health\")\ndef health():\n    return jsonify(status=\"ok\")\n\n\n@app.post(\"/echo\")\ndef echo():\n    payload = request.get_json(force=True, silent=True) or {}\n    return jsonify(payload)\n\n\n_OPS = {\n    ast.Add: operator.add,\n    ast.Sub: operator.sub,\n    ast.Mult: operator.mul,\n    ast.Div: operator.truediv,\n    ast.USub: operator.neg,\n    ast.UAdd: operator.pos,\n}\n\n\ndef _evaluate(node):\n    if isinstance(node, ast.Expression):\n        return _evaluate(node.body)\n    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):\n        return node.value\n    if isinstance(node, ast.BinOp) and type(node.op) in _OPS:\n        return _OPS[type(node.op)](_evaluate(node.left), _evaluate(node.right))\n    if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:\n        return _OPS[type(node.op)](_evaluate(node.operand))\n    raise ValueError(\"unsupported expression\")\n\n\n@app.post(\"/calculate\")\ndef calculate():\n    payload = request.get_json(force=True, silent=True) or {}\n    expression = payload.get(\"expression\", \"\")\n    try:\n        result = _evaluate(ast.parse(expression, mode=\"eval\"))\n    except (ValueError, SyntaxError, ZeroDivisionError) as exc:\n        return jsonify(error=str(exc)), 400\n    return jsonify(result=result)\n\n\nif __name__ == \"__main__\":\n    app.run(port=5000)\n"
+    }
+  }
+}

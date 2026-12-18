@@ -1,0 +1,157 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+const state = {
+	loop: true,
+	guards: { readBeforeEdit: true, finishChecks: true, planQuality: true },
+	files: new Map<string, string>(),
+};
+
+vi.mock('vscode', async importOriginal => {
+	const actual = await importOriginal<typeof import('vscode')>();
+	class FileSystemError extends Error {
+		code = 'FileNotFound';
+	}
+	const overrides = {
+		...actual,
+		FileSystemError,
+		Uri: { parse: (value: string) => ({ toString: () => value, fsPath: value, path: value }), file: (value: string) => ({ toString: () => value, fsPath: value, path: value }) },
+		workspace: {
+			workspaceFolders: [{ uri: { fsPath: '/home/dev/app' } }],
+			fs: {
+				readFile: async (uri: { toString(): string }) => {
+					const text = state.files.get(uri.toString());
+					if (text === undefined) {
+						throw new FileSystemError('missing');
+					}
+					return new TextEncoder().encode(text);
+				},
+				stat: async () => ({}),
+			},
+			getConfiguration: () => ({
+				get: (key: string) => {
+					switch (key) {
+						case 'teenva.agent.useCopilotLoop': return state.loop;
+						case 'teenva.agent.guards.readBeforeEdit': return state.guards.readBeforeEdit;
+						case 'teenva.agent.guards.finishChecks': return state.guards.finishChecks;
+						case 'teenva.agent.guards.planQuality': return state.guards.planQuality;
+						default: return undefined;
+					}
+				},
+			}),
+		},
+		commands: { registerCommand: () => ({ dispose() { } }) },
+	} as Record<string, unknown>;
+	return new Proxy(overrides, {
+		has: () => true,
+		get: (target, key) => target[key as string],
+	});
+});
+
+import type { FinishReviewBackend } from '../../../../../teenva-agent/src/finish-review.ts';
+import { finishGateSoftChecks, resetFinishGateLedger, taskCompleteGate, type TaskCompleteGateInput } from './codingAgentFinishGate';
+import { planQualityCheck } from './codingAgentPlanGuard';
+import { createCodingAgentTurn } from './codingAgentLoopPolicy';
+
+const PROMPT = 'Add a retry option to the http client, wire it into the config loader, and document the new setting in the readme file';
+
+function files(count: number): Array<{ uri: string; path: string }> {
+	return Array.from({ length: count }, (_, i) => ({ uri: `file:///home/dev/app/src/f${i}.ts`, path: `/home/dev/app/src/f${i}.ts` }));
+}
+
+function input(extra: Partial<TaskCompleteGateInput> = {}): TaskCompleteGateInput {
+	return { requestSeen: true, modeName: 'Agent', prompt: PROMPT, requestId: 'r1', touchedFiles: files(1), diagnostics: [], summary: 'Done.', assistantTexts: ['working'], ...extra };
+}
+
+beforeEach(() => {
+	state.loop = true;
+	state.guards = { readBeforeEdit: true, finishChecks: true, planQuality: true };
+	state.files = new Map(files(4).map(file => [file.uri, 'const x = 1;\n']));
+	resetFinishGateLedger();
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+test('task_complete asks once for a requirements checklist, then lets the model finish', async () => {
+	const first = await taskCompleteGate(input());
+	expect(first.refusal).toMatch(/task_complete blocked once: .*never stated the requirements/);
+	const second = await taskCompleteGate(input());
+	expect(second.refusal).toBeUndefined();
+});
+
+test('task_complete accepts a final answer that maps to the stated checklist', async () => {
+	const texts = ['Requirements:\n- [ ] add retry option to the http client\n- [ ] document the setting in the readme'];
+	const open = await taskCompleteGate(input({ assistantTexts: texts, summary: 'Added the retry option.' }));
+	expect(open.refusal).toMatch(/document the setting/);
+	const covered = await taskCompleteGate(input({ requestId: 'r2', assistantTexts: texts, summary: 'Added the retry option to the http client and documented the setting in the readme.' }));
+	expect(covered.refusal).toBeUndefined();
+});
+
+test('question turns, no-change turns and a switched-off gate are left alone', async () => {
+	expect((await taskCompleteGate(input({ prompt: 'How does the loader work?', requestId: 'q' }))).refusal).toBeUndefined();
+	expect((await taskCompleteGate(input({ touchedFiles: [], requestId: 'n' }))).refusal).toBeUndefined();
+	state.guards.finishChecks = false;
+	expect((await taskCompleteGate(input({ requestId: 'off' }))).refusal).toBeUndefined();
+});
+
+test('a hard refusal does not spend the nudge', async () => {
+	const blocked = await taskCompleteGate(input({ diagnostics: [{ path: 'a.ts', message: 'boom' }] }));
+	expect(blocked.refusal).toMatch(/diagnostic/);
+	const next = await taskCompleteGate(input());
+	expect(next.refusal).toMatch(/requirements/);
+});
+
+test('a multi-file change gets one review nudge (L0) after the requirements are done', async () => {
+	const many = { touchedFiles: files(3), prompt: 'Fix the bug in three modules', requestId: 'rv', assistantTexts: ['- [ ] fix module zero\n- [ ] fix module one'], summary: 'Fixed module zero and module one.' };
+	const first = await taskCompleteGate(input(many));
+	expect(first.refusal).toMatch(/review it once/);
+	expect(first.refusal).toMatch(/review subagent/);
+	const second = await taskCompleteGate(input(many));
+	expect(second.refusal).toBeUndefined();
+});
+
+test('review (L1): backend findings are in the nudge, and the diff sent is redacted', async () => {
+	state.files.set(files(3)[0]!.uri, 'const password = "hunter2";\n');
+	const bodies: unknown[] = [];
+	const backend = {
+		has: async () => true,
+		post: async (feature: string, _path: string, body: unknown) => {
+			bodies.push(body);
+			return feature === 'review' ? { findings: [{ severity: 'high', file: 'f0.ts', line: 1, category: 'sec', finding: 'hardcoded password' }], summary: '', rubric_version: '1' } : undefined;
+		},
+	} as unknown as FinishReviewBackend;
+	const nudge = await finishGateSoftChecks(input({ touchedFiles: files(3), prompt: 'Fix the bug in three modules', requestId: 'l1', assistantTexts: ['- [ ] fix one\n- [ ] fix two'], summary: 'fixed one and two' }), backend);
+	expect(nudge).toMatch(/hardcoded password/);
+	expect(JSON.stringify(bodies)).not.toContain('hunter2');
+});
+
+test('the shared tracker blocks an edit on a file that was never read, once, unless the setting is off', async () => {
+	const turn = () => createCodingAgentTurn('guard-spec', '/home/dev/app', () => { });
+	const edit = { id: 'e1', name: 'replace_string_in_file', arguments: JSON.stringify({ filePath: '/home/dev/app/src/a.ts', oldString: 'a', newString: 'b' }), isEdit: true };
+	const gated = turn();
+	const first = await gated.decideToolCall(edit);
+	expect(first.blockMessage).toMatch(/Blocked once: .*has not been read/);
+	const second = await gated.decideToolCall({ ...edit, id: 'e2' });
+	expect(second.blockMessage ?? '').not.toMatch(/has not been read/);
+	state.guards.readBeforeEdit = false;
+	const off = await turn().decideToolCall({ ...edit, id: 'e3' });
+	expect(off.blockMessage ?? '').not.toMatch(/has not been read/);
+});
+
+test('plan quality: a thin multi-file plan goes back twice then shows with a note; a trivial one passes', () => {
+	const thin = '1. Change the client\n2. Update the loader\n3. Update the docs\n4. Clean up';
+	expect(planQualityCheck(thin, 'k')?.message).toMatch(/1\/2/);
+	expect(planQualityCheck(thin, 'k')?.message).toMatch(/2\/2/);
+	const last = planQualityCheck(thin, 'k');
+	expect(last?.message).toBeUndefined();
+	expect(last?.note).toMatch(/Plan check/);
+	expect(planQualityCheck('Fix the typo in README.md', 'other')).toBeUndefined();
+	state.guards.planQuality = false;
+	expect(planQualityCheck(thin, 'off')).toBeUndefined();
+});

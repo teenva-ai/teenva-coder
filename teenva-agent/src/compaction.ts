@@ -58,6 +58,27 @@ export function estimateTokens(messages: Message[], system = ''): number {
 	return Math.ceil(chars / CHARS_PER_TOKEN);
 }
 
+/** What the provider reported for the last request: its prompt token count and how many messages it covered. */
+export interface ProviderUsage {
+	tokens: number;
+	messageCount: number;
+}
+
+/**
+ * The prompt size to compare with the compaction budget.
+ *
+ * The character estimate runs about twice the real token count, so on its own it compacts far too early.
+ * When the provider reported `prompt_tokens` for the previous request, that count is exact for the
+ * messages it covered; only the messages added since are estimated. With no usable report (none yet, or
+ * the history was rewritten by a compaction) the estimate is used.
+ */
+export function contextTokens(messages: Message[], system: string, usage?: ProviderUsage): number {
+	if (!usage || !(usage.tokens > 0) || usage.messageCount > messages.length) {
+		return estimateTokens(messages, system);
+	}
+	return Math.ceil(usage.tokens + estimateTokens(messages.slice(usage.messageCount)));
+}
+
 /** `/compact` and `compact:` force a summary. "done" or "fold" also drops the verbatim tail. */
 export function parseCompactCommand(text: string): { focus: string; fold: boolean } | undefined {
 	const match = text.trim().match(/^(?:\/compact|compact:)\s*([\s\S]*)$/i);
@@ -333,4 +354,69 @@ export function parseSessionLog(text: string): Message[] {
 		});
 	}
 	return messages;
+}
+
+/** File paths, commands and error lines that a good summary must keep. */
+export interface CompactionFacts {
+	paths: string[];
+	errors: string[];
+}
+
+const PATH_PATTERN = /(?:[\w.-]+\/)+[\w.-]+\.\w{1,8}\b/g;
+const ERROR_PATTERN = /^.*\b(?:Error|TypeError|SyntaxError|ReferenceError|AssertionError|FAIL(?:ED)?|error TS\d+|Traceback)\b.*$/gm;
+
+/** What the transcript's tool results and user messages mention that the summary should not lose. */
+export function compactionFacts(messages: Message[]): CompactionFacts {
+	const paths = new Set<string>();
+	const errors = new Set<string>();
+	for (const message of messages) {
+		for (const call of message.toolCalls ?? []) {
+			for (const value of Object.values((call.input ?? {}) as Record<string, unknown>)) {
+				if (typeof value === 'string') {
+					for (const found of value.match(PATH_PATTERN) ?? []) {
+						paths.add(found);
+					}
+				}
+			}
+		}
+		if (message.role === 'user' && !isSessionSummary(message)) {
+			for (const found of message.content.match(PATH_PATTERN) ?? []) {
+				paths.add(found);
+			}
+		}
+		if (message.role === 'tool') {
+			for (const line of message.content.match(ERROR_PATTERN) ?? []) {
+				errors.add(line.trim().slice(0, 160));
+			}
+		}
+	}
+	return { paths: [...paths], errors: [...errors] };
+}
+
+export interface CompactionScore {
+	pathsKept: number;
+	pathsTotal: number;
+	errorsKept: number;
+	errorsTotal: number;
+	/** 1 when nothing was lost. Errors count double: a lost error means the agent repeats the failure. */
+	score: number;
+	missingPaths: string[];
+	missingErrors: string[];
+}
+
+/** Scores a summary against the facts of the transcript it replaced. Pure, so it can run in CI. */
+export function scoreCompaction(facts: CompactionFacts, summary: string): CompactionScore {
+	const missingPaths = facts.paths.filter(item => !summary.includes(item));
+	const missingErrors = facts.errors.filter(item => !summary.includes(item.slice(0, 80)));
+	const weightTotal = facts.paths.length + facts.errors.length * 2;
+	const weightLost = missingPaths.length + missingErrors.length * 2;
+	return {
+		pathsKept: facts.paths.length - missingPaths.length,
+		pathsTotal: facts.paths.length,
+		errorsKept: facts.errors.length - missingErrors.length,
+		errorsTotal: facts.errors.length,
+		score: weightTotal === 0 ? 1 : (weightTotal - weightLost) / weightTotal,
+		missingPaths,
+		missingErrors,
+	};
 }

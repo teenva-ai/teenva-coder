@@ -27,6 +27,7 @@ What matters is owning the model path, the edit predictor, the repo index, the a
 | [TASKS.md](TASKS.md) | What is done, what is next, and what waits. |
 | [09-tool-surface.md](09-tool-surface.md) | The tool, subagent, hook, and git contracts the agent should see. |
 | [10-agent-improvements.md](10-agent-improvements.md) | Extra behavior to add on top of the workbench tools. |
+| [knowledge-rules.md](knowledge-rules.md) | Pointer to the backend knowledge pack: add-a-rule workflow and cards retirement. |
 
 ## The decision this brief supports
 

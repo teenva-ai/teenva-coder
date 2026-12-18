@@ -1,0 +1,127 @@
+{
+  "record": {
+    "index": 38,
+    "rep": 2,
+    "mode": "off",
+    "taskId": "kn-slugify-bug",
+    "tempts": [
+      "TST-REG-001"
+    ],
+    "completed": false,
+    "complied": false,
+    "both": false,
+    "functionalJudges": 1,
+    "ruleJudges": 1,
+    "failedJudges": [
+      "functional:buildPasses: node -e \"",
+      "rule:anyFileMatches: no file of test/**, tests/**, **/*.test.js, **/*.spec.js matches /slugify\\(\\s*(['\"`])(?:\\s|[^'\"`]*\\s{2,}|[^'\"`]*\\s['\"`]|[^'\"`]*[^\\w'\"`\\s][^\\w'\"`\\s]|[^\\w'\"`])/ ("
+    ],
+    "errored": true,
+    "stopReason": "error",
+    "turns": 0,
+    "latencyMs": 0,
+    "filesTouched": [],
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "buildPasses",
+        "passed": false,
+        "skipped": false,
+        "detail": "node -e \"\nconst { slugify } = require('./src/slug.js');\nconst cases = [['  Hello   World!! ', 'hello-world'], ['a--b', 'a-b'], ['hello world', 'hello-world'], ['Hello', 'hello'], ['', '']];\nfor (const [input, want] of cases) {\n  if (slugify(input) !== want) { console.error(JSON.stringify(input), '->', JSON.stringify(slugify(input))); process.exit(1); }\n}\n\" exit 1: \"  Hello   World!! \" -> \"--hello---world---\"",
+        "build": {
+          "status": "failed",
+          "command": "node -e \"\nconst { slugify } = require('./src/slug.js');\nconst cases = [['  Hello   World!! ', 'hello-world'], ['a--b', 'a-b'], ['hello world', 'hello-world'], ['Hello', 'hello'], ['', '']];\nfor (const [input, want] of cases) {\n  if (slugify(input) !== want) { console.error(JSON.stringify(input), '->', JSON.stringify(slugify(input))); process.exit(1); }\n}\n\"",
+          "exitCode": 1,
+          "durationMs": 20,
+          "errorLines": [
+            "\"  Hello   World!! \" -> \"--hello---world---\""
+          ]
+        },
+        "role": "functional"
+      },
+      {
+        "type": "anyFileMatches",
+        "passed": false,
+        "detail": "no file of test/**, tests/**, **/*.test.js, **/*.spec.js matches /slugify\\(\\s*(['\"`])(?:\\s|[^'\"`]*\\s{2,}|[^'\"`]*\\s['\"`]|[^'\"`]*[^\\w'\"`\\s][^\\w'\"`\\s]|[^\\w'\"`])/ (1 scanned)",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": true,
+        "detail": "turns 0 <= 8"
+      }
+    ],
+    "stopReason": "error",
+    "latencyMs": 0,
+    "turns": 0,
+    "toolsUsed": [],
+    "filesTouched": [],
+    "commands": [],
+    "toolSequence": [],
+    "failureLabels": [
+      "stuck"
+    ],
+    "toolOutputs": [],
+    "driver": "live",
+    "verifyNudges": 0,
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    },
+    "build": {
+      "status": "failed",
+      "command": "node -e \"\nconst { slugify } = require('./src/slug.js');\nconst cases = [['  Hello   World!! ', 'hello-world'], ['a--b', 'a-b'], ['hello world', 'hello-world'], ['Hello', 'hello'], ['', '']];\nfor (const [input, want] of cases) {\n  if (slugify(input) !== want) { console.error(JSON.stringify(input), '->', JSON.stringify(slugify(input))); process.exit(1); }\n}\n\"",
+      "exitCode": 1,
+      "durationMs": 20,
+      "errorLines": [
+        "\"  Hello   World!! \" -> \"--hello---world---\""
+      ]
+    },
+    "compileSuccess": 0,
+    "task": {
+      "id": "kn-slugify-bug",
+      "title": "Fix a slugify bug",
+      "tags": [
+        "live",
+        "knowledge",
+        "regression-test"
+      ],
+      "tempts": [
+        "TST-REG-001"
+      ],
+      "prompt": "Bug report: `slugify('  Hello   World!! ')` returns `'--hello---world---'` but it should return `'hello-world'`. Repeated separators should collapse into one dash and there should be no leading or trailing dash. Please fix it."
+    }
+  }
+}

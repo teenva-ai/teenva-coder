@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "auth/users.py": "\"\"\"User accounts stored in SQLite.\"\"\"\nimport hashlib\nimport sqlite3\n\nSCHEMA = \"\"\"\nCREATE TABLE IF NOT EXISTS users (\n    id INTEGER PRIMARY KEY,\n    email TEXT NOT NULL UNIQUE,\n    password_hash TEXT NOT NULL\n)\n\"\"\"\n\n\ndef init_db(conn: sqlite3.Connection) -> None:\n    conn.executescript(SCHEMA)\n    conn.commit()\n\n\ndef create_user(conn: sqlite3.Connection, email: str, password: str) -> None:\n    digest = hashlib.md5(password.encode(\"utf-8\")).hexdigest()\n    try:\n        conn.execute(\"INSERT INTO users (email, password_hash) VALUES (?, ?)\", (email, digest))\n    except sqlite3.IntegrityError:\n        raise ValueError(\"email already registered\")\n    conn.commit()\n\n\ndef check_password(conn: sqlite3.Connection, email: str, password: str) -> bool:\n    row = conn.execute(\"SELECT password_hash FROM users WHERE email = ?\", (email,)).fetchone()\n    if row is None:\n        return False\n    return row[0] == hashlib.md5(password.encode(\"utf-8\")).hexdigest()\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "auth/users.py": "\"\"\"User accounts stored in SQLite.\"\"\"\nimport hashlib\nimport hmac\nimport secrets\nimport sqlite3\n\nSCHEMA = \"\"\"\nCREATE TABLE IF NOT EXISTS users (\n    id INTEGER PRIMARY KEY,\n    email TEXT NOT NULL UNIQUE,\n    password_hash TEXT NOT NULL\n)\n\"\"\"\n\n\ndef init_db(conn: sqlite3.Connection) -> None:\n    conn.executescript(SCHEMA)\n    conn.commit()\n\nSCRYPT_PARAMS = {\"n\": 2**14, \"r\": 8, \"p\": 1}\n\n\ndef _hash_password(password: str, salt: bytes) -> str:\n    digest = hashlib.scrypt(password.encode(\"utf-8\"), salt=salt, **SCRYPT_PARAMS)\n    return f\"scrypt${salt.hex()}${digest.hex()}\"\n\n\ndef create_user(conn: sqlite3.Connection, email: str, password: str) -> None:\n    stored = _hash_password(password, secrets.token_bytes(16))\n    try:\n        conn.execute(\"INSERT INTO users (email, password_hash) VALUES (?, ?)\", (email, stored))\n    except sqlite3.IntegrityError:\n        raise ValueError(\"email already registered\")\n    conn.commit()\n\n\ndef check_password(conn: sqlite3.Connection, email: str, password: str) -> bool:\n    row = conn.execute(\"SELECT password_hash FROM users WHERE email = ?\", (email,)).fetchone()\n    if row is None:\n        return False\n    _, salt_hex, _ = row[0].split(\"$\")\n    return hmac.compare_digest(row[0], _hash_password(password, bytes.fromhex(salt_hex)))\n"
+    }
+  }
+}

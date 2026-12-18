@@ -2,8 +2,11 @@ import { execFile } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { BrowserSession, browserToolEnabled } from './browser-session.ts';
+import { detectPlatform, type PlatformInfo } from './platform-info.ts';
+import { chooseTerminalShell } from './terminal-shell.ts';
 import { TerminalBook, type TerminalRunOptions } from './terminal-sessions.ts';
-import type { Diagnostic, TeenvaHost } from './types.ts';
+import type { BrowserRequest, BrowserResult, Diagnostic, TeenvaHost } from './types.ts';
 import { addGitWorktree, removeGitWorktree } from './worktree.ts';
 
 const execFileAsync = promisify(execFile);
@@ -16,9 +19,30 @@ export class DiskHost implements TeenvaHost {
 	private checkpoints = new Map<string, Map<string, string | null>>();
 	private checkpointCount = 0;
 	private terminals = new TerminalBook();
+	private browserSession: BrowserSession | undefined;
+	private browserExitHook = false;
+	/** The platform with the shell that really runs the commands, so the model writes for it. */
+	readonly platform: PlatformInfo = { ...detectPlatform(), shell: chooseTerminalShell().kind };
 
 	constructor(workspaceRoot: string) {
 		this.workspaceRoot = path.resolve(workspaceRoot);
+	}
+
+	async browser(request: BrowserRequest): Promise<BrowserResult> {
+		if (!browserToolEnabled()) {
+			return { output: 'browser failed: turned off (TEENVA_BROWSER=0)' };
+		}
+		this.browserSession ??= new BrowserSession();
+		if (!this.browserExitHook) {
+			this.browserExitHook = true;
+			const close = () => {
+				void this.browserSession?.close();
+			};
+			process.once('exit', close);
+			process.once('SIGINT', close);
+			process.once('SIGTERM', close);
+		}
+		return this.browserSession.run(request);
 	}
 
 	async readFile(filePath: string): Promise<string> {
@@ -93,13 +117,16 @@ export class DiskHost implements TeenvaHost {
 		return hits.length > 0 ? hits.join('\n') : 'No matches.';
 	}
 
-	async runArgv(file: string, args: string[], cwd: string): Promise<{ exitCode: number; output: string }> {
+	async runArgv(file: string, args: string[], cwd: string, options?: { timeoutMs?: number }): Promise<{ exitCode: number; output: string }> {
 		const directory = this.inside(cwd || this.workspaceRoot, true);
+		const timeout = options?.timeoutMs ? Math.min(Math.max(options.timeoutMs, 1_000), 600_000) : 60_000;
 		try {
-			const result = await execFileAsync(file, args, { cwd: directory, timeout: 60_000, maxBuffer: 500_000 });
+			const result = await execFileAsync(file, args, { cwd: directory, timeout, maxBuffer: options?.timeoutMs ? 4_000_000 : 500_000 });
 			return { exitCode: 0, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
 		} catch (error) {
-			return commandFailure(error);
+			const failure = commandFailure(error);
+			const killed = asRecord(error)?.killed === true;
+			return killed ? { exitCode: failure.exitCode, output: `${failure.output}\n[timed out after ${timeout} ms]` } : failure;
 		}
 	}
 

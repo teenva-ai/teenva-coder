@@ -92,6 +92,19 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 		}, ['name']),
 	},
 	{
+		name: 'best_practices',
+		description: 'Look up the Teenva engineering rules (security, accessibility, API design, performance, testing, architecture, database, debugging and more), each with a stable id such as SEC-INJ-001. Call it BEFORE designing a module or choosing a pattern, before writing security-sensitive code, before building UI or an API, before optimising, before writing tests, before a refactor, or when an error or smell looks familiar. Describe the concern in "query", or pass a rule "id" to read one rule in full. Optionally narrow with "topics" and "phase", ask for "detail", and cap the count with "limit". Returns a few one-line rules (MUST or SHOULD, with severity) that you apply and cite by id. Read-only.',
+		inputSchema: objectSchema({
+			query: { type: 'string', description: 'The design question, pattern, risk or error you want guidance on, in a few words.' },
+			id: { type: 'string', description: 'A rule id such as SEC-INJ-001. Returns that rule in full instead of searching.' },
+			topics: { type: 'array', items: { type: 'string' }, description: 'Optional: only rules of these topics.' },
+			topic: { type: 'string', description: 'Optional: one topic. Same as topics with a single entry.' },
+			phase: { type: 'string', enum: ['plan', 'implement', 'review', 'debug', 'refactor'] },
+			detail: { type: 'boolean', description: 'Optional: add the reasoning and a good and bad example of the top rule.' },
+			limit: { type: 'integer', description: 'Optional: at most this many rules (default 4).' },
+		}, []),
+	},
+	{
 		name: 'finish',
 		description: 'End the run when the task is done. files must be paths you wrote in this run or that already existed. Finish is refused while workspace diagnostics are dirty, and in debug mode while any file still contains TEENVA_DEBUG.',
 		inputSchema: objectSchema({
@@ -108,12 +121,13 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	},
 	{
 		name: 'task',
-		description: 'Delegate to a subagent that does not see this conversation. explore reads and searches only, for at most 8 turns. review returns a findings table. Pass a self-contained prompt. modelId must be on the allowlist. background true returns an id immediately so the run can be interrupted.',
+		description: 'Delegate to a subagent that does not see this conversation. explore reads and searches only, for at most 8 turns. review returns a findings table. security returns an OWASP-mapped findings table. ui-consistency compares spacing, colors and class patterns to sibling components and returns a findings table. edit implements a change in its own git worktree checkout and returns a summary, a patch, the changed files and an optional check result; it does not touch this workspace until apply_task_patch. Pass a self-contained prompt. modelId must be on the allowlist. background true returns an id immediately so the run can be interrupted (not for edit). check is a command for edit to run in its checkout.',
 		inputSchema: objectSchema({
-			profile: { type: 'string', enum: ['explore', 'review'] },
+			profile: { type: 'string', enum: ['explore', 'review', 'security', 'ui-consistency', 'edit'] },
 			prompt: { type: 'string' },
 			modelId: { type: 'string' },
 			background: { type: 'boolean' },
+			check: { type: 'string' },
 		}, ['profile', 'prompt']),
 	},
 	{
@@ -127,6 +141,13 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	{
 		name: 'interrupt_task',
 		description: 'Stop a subagent before its next tool. The tool already running is left to finish. Pass the id from the task result.',
+		inputSchema: objectSchema({
+			id: { type: 'string' },
+		}, ['id']),
+	},
+	{
+		name: 'apply_task_patch',
+		description: 'Write the result of an edit subagent into this workspace. Refuses, and writes nothing, if any file it changes was edited here since the checkout was made. Pass the id from the task result.',
 		inputSchema: objectSchema({
 			id: { type: 'string' },
 		}, ['id']),
@@ -184,7 +205,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	},
 	{
 		name: 'submit_review',
-		description: 'Review subagent only. Submit findings as severity, location (file:line), and finding. This ends the review.',
+		description: 'Review and security subagents only. Submit findings as severity, location (file:line), and finding. Security findings also carry the checklist id, cwe, owasp and fix. This ends the review.',
 		inputSchema: objectSchema({
 			findings: {
 				type: 'array',
@@ -192,13 +213,100 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 					severity: { type: 'string' },
 					location: { type: 'string' },
 					finding: { type: 'string' },
+					id: { type: 'string' },
+					cwe: { type: 'string' },
+					owasp: { type: 'string' },
+					fix: { type: 'string' },
 				}, ['severity', 'location', 'finding']),
 			},
 		}, ['findings']),
 	},
+	{
+		name: 'run_tests',
+		description: 'Run the project tests that cover your changes. With no input it maps the files changed in this run and in the working tree to related test files by name and by import graph, detects the runner (vitest, jest, mocha, node --test, pytest, unittest, go test, cargo test) and package manager from the manifests, and runs only those tests. files names source or test files to cover. pattern filters by test name. Returns pass and fail counts and the first failing assertions. It runs code, so it is not available in ask or plan mode. Use this instead of guessing a test command in the shell.',
+		inputSchema: objectSchema({
+			files: { type: 'array', items: { type: 'string' } },
+			pattern: { type: 'string' },
+			changed: { type: 'boolean' },
+		}, []),
+	},
+	{
+		name: 'commit_message',
+		description: 'Read-only. Propose a Conventional Commits message (type, scope, imperative subject up to 72 characters, body bullets, BREAKING CHANGE footer when exported names were removed) from the staged or working-tree diff, or from diff text you pass. Pass summary to steer the subject. Pass message to validate one you wrote; the errors are specific. It never commits.',
+		inputSchema: objectSchema({
+			summary: { type: 'string' },
+			diff: { type: 'string' },
+			message: { type: 'string' },
+		}, []),
+	},
+	{
+		name: 'git_commit',
+		description: 'Stage the named files and commit them with a Conventional Commits message. Requires approval and a valid message. files defaults to the files written in this run. Only those files are committed. Does not push and never skips hooks.',
+		inputSchema: objectSchema({
+			message: { type: 'string' },
+			files: { type: 'array', items: { type: 'string' } },
+		}, ['message']),
+	},
+	{
+		name: 'find_components',
+		description: 'Read-only. List the UI components in the workspace (React/Solid, Svelte, Vue, Angular) with their props and how many files import each, most imported first. Shared components (under components/ui, common, shared, primitives, atoms, or imported by 3 or more files) are marked. query filters by name, path or prop; dir limits to a directory such as components/ui. Call it before creating a new component, and reuse or extend what exists instead of adding a look-alike.',
+		inputSchema: objectSchema({
+			query: { type: 'string' },
+			dir: { type: 'string' },
+			limit: { type: 'integer' },
+		}, []),
+	},
+	{
+		name: 'ui_lint',
+		description: 'Read-only. Check a stylesheet, component or snippet against the workspace design tokens. Reports raw hex or rgb colors, px or rem spacing and font sizes, arbitrary Tailwind values such as p-[13px] and inline style literals, names the token or class to use, and flags values off the spacing or type scale. Pass path (a workspace file) or text. kind is css, tailwind or jsx and is inferred from the extension. Run it on UI files you changed.',
+		inputSchema: objectSchema({
+			path: { type: 'string' },
+			text: { type: 'string' },
+			kind: { type: 'string', enum: ['css', 'tailwind', 'jsx'] },
+		}, []),
+	},
+	{
+		name: 'browser',
+		description: 'Local headless browser (Playwright). Actions: open/navigate (http(s) or a workspace file://), snapshot, click, type, screenshot (optional viewport width/height), a11y_audit (optional tags). Ask and plan modes may only open, navigate, snapshot, screenshot and a11y_audit. Offered only when the host has a browser. TEENVA_BROWSER=0 turns it off.',
+		inputSchema: objectSchema({
+			action: { type: 'string', enum: ['open', 'navigate', 'snapshot', 'click', 'type', 'screenshot', 'a11y_audit'] },
+			url: { type: 'string' },
+			selector: { type: 'string' },
+			text: { type: 'string' },
+			viewport: {
+				type: 'object',
+				properties: { width: { type: 'integer' }, height: { type: 'integer' } },
+				required: ['width', 'height'],
+				additionalProperties: false,
+			},
+			tags: { type: 'array', items: { type: 'string' } },
+		}, ['action']),
+	},
 ];
+
+/** Tools with an env switch. Off tools are neither offered to the model nor run. */
+const TOOL_SWITCHES: Record<string, { env: string; defaultOn: boolean }> = {
+	run_tests: { env: 'TEENVA_RUN_TESTS', defaultOn: true },
+	commit_message: { env: 'TEENVA_COMMIT_MESSAGE', defaultOn: true },
+	git_commit: { env: 'TEENVA_GIT_COMMIT', defaultOn: false },
+	find_components: { env: 'TEENVA_FIND_COMPONENTS', defaultOn: true },
+	ui_lint: { env: 'TEENVA_UI_LINT', defaultOn: true },
+	browser: { env: 'TEENVA_BROWSER', defaultOn: true },
+};
+
+export function toolSwitchOn(name: string, env: Record<string, string | undefined> = process.env): boolean {
+	const entry = TOOL_SWITCHES[name];
+	if (!entry) {
+		return true;
+	}
+	const value = (env[entry.env] ?? '').trim();
+	if (value === '') {
+		return entry.defaultOn;
+	}
+	return !/^(0|off|false|no)$/i.test(value);
+}
 
 export function definitionsNamed(names: readonly string[]): ToolDefinition[] {
 	const wanted = new Set(names);
-	return TOOL_DEFINITIONS.filter(tool => wanted.has(tool.name));
+	return TOOL_DEFINITIONS.filter(tool => wanted.has(tool.name) && toolSwitchOn(tool.name));
 }

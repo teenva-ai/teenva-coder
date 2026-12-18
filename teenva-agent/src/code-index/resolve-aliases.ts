@@ -8,6 +8,8 @@ export interface PathAlias {
 	/** Glob-like prefix ending with * or exact module id. */
 	pattern: string;
 	targets: string[];
+	/** Directory the alias applies under, for a nested tsconfig or a workspace package. Empty means everywhere. */
+	scope?: string;
 }
 
 export interface AliasResolver {
@@ -22,7 +24,7 @@ export function emptyAliasResolver(): AliasResolver {
 }
 
 /** Parse tsconfig/jsconfig `compilerOptions.paths` + baseUrl. */
-export function parseTsconfigPaths(content: string, configDir = '.'): AliasResolver {
+export function parseTsconfigPaths(content: string, configDir = '.', scope = ''): AliasResolver {
 	const resolver = emptyAliasResolver();
 	try {
 		const parsed = JSON.parse(stripJsonComments(content)) as {
@@ -38,6 +40,7 @@ export function parseTsconfigPaths(content: string, configDir = '.'): AliasResol
 			resolver.aliases.push({
 				pattern,
 				targets: targets.map(target => normalize(path.posix.join(resolver.baseUrl, target))),
+				...(scope ? { scope } : {}),
 			});
 		}
 	} catch {
@@ -83,13 +86,87 @@ export function resolveWithAliases(
 		return '';
 	}
 	if (specifier.includes('.') === false || !specifier.startsWith('.')) {
-		const fromAlias = resolveTsAlias(specifier, knownPaths, aliases);
+		const fromAlias = resolveTsAlias(fromPath.replace(/\\/g, '/'), specifier, knownPaths, aliases);
 		if (fromAlias) {
 			return fromAlias;
 		}
 		const fromPy = resolvePythonModule(specifier, knownPaths, aliases.pythonRoots);
 		if (fromPy) {
 			return fromPy;
+		}
+		const fromJvm = resolveJvmImport(fromPath, specifier, knownPaths);
+		if (fromJvm) {
+			return fromJvm;
+		}
+	}
+	return '';
+}
+
+/**
+ * Alias entries for the packages of a monorepo, so `import x from '@acme/ui'` and `@acme/ui/button` land on the
+ * sibling package's source. Source entries are tried before the built entry a manifest usually names.
+ */
+export function workspacePackageAliases(packages: ReadonlyArray<{ dir: string; name: string; entry: string }>): PathAlias[] {
+	const out: PathAlias[] = [];
+	for (const pkg of packages) {
+		const dir = normalize(pkg.dir) || '.';
+		const join = (rel: string) => normalize(dir === '.' ? rel : `${dir}/${rel}`);
+		const targets = [
+			join('src/index'),
+			join('index'),
+			...(pkg.entry ? [join(pkg.entry.replace(/^\.\//, '').replace(/\.[cm]?[jt]sx?$/, ''))] : []),
+		];
+		out.push({ pattern: pkg.name, targets });
+		out.push({ pattern: `${pkg.name}/*`, targets: [join('src/*'), join('*')] });
+	}
+	return out;
+}
+
+const JVM_EXTENSIONS = ['.java', '.kt', '.kts', '.scala', '.groovy'];
+const jvmIndexCache = new WeakMap<ReadonlySet<string>, Map<string, string[]>>();
+
+function jvmIndex(knownPaths: ReadonlySet<string>): Map<string, string[]> {
+	let index = jvmIndexCache.get(knownPaths);
+	if (!index) {
+		index = new Map();
+		for (const filePath of knownPaths) {
+			const ext = JVM_EXTENSIONS.find(item => filePath.endsWith(item));
+			if (!ext) {
+				continue;
+			}
+			const base = filePath.slice(filePath.lastIndexOf('/') + 1, -ext.length);
+			const list = index.get(base) ?? [];
+			list.push(filePath);
+			index.set(base, list);
+		}
+		jvmIndexCache.set(knownPaths, index);
+	}
+	return index;
+}
+
+/**
+ * Java, Kotlin and Scala imports name a package and a class, and the package is a directory chain that need not start
+ * at the repository root (`src/main/java/com/acme/Foo.java`). Static and member imports are trimmed until a class file matches.
+ * A wildcard import resolves to the file in the importing package's own directory when there is no better answer.
+ */
+export function resolveJvmImport(fromPath: string, specifier: string, knownPaths: ReadonlySet<string> | undefined): string {
+	if (!knownPaths || !/^[A-Za-z_][\w.`$]*(?:\.\*)?$/.test(specifier) || !specifier.includes('.')) {
+		return '';
+	}
+	const fromExt = JVM_EXTENSIONS.find(item => fromPath.endsWith(item));
+	if (!fromExt) {
+		return '';
+	}
+	const parts = specifier.replace(/`/g, '').replace(/\.\*$/, '').split('.');
+	const index = jvmIndex(knownPaths);
+	for (let end = parts.length; end >= 2; end--) {
+		const candidate = parts.slice(0, end);
+		const rel = candidate.join('/');
+		for (const file of index.get(candidate[end - 1]) ?? []) {
+			const stripped = file.slice(0, file.lastIndexOf('.'));
+			if (stripped === rel || stripped.endsWith(`/${rel}`)) {
+				return file;
+			}
 		}
 	}
 	return '';
@@ -109,11 +186,16 @@ function resolveRelative(
 }
 
 function resolveTsAlias(
+	fromPath: string,
 	specifier: string,
 	knownPaths: ReadonlySet<string> | undefined,
 	aliases: AliasResolver,
 ): string {
-	for (const alias of aliases.aliases) {
+	// A scoped alias (nested tsconfig, workspace package) only applies under its own directory; the nearest scope wins.
+	const applicable = aliases.aliases
+		.filter(alias => !alias.scope || fromPath.startsWith(`${alias.scope}/`))
+		.sort((a, b) => (b.scope?.length ?? 0) - (a.scope?.length ?? 0));
+	for (const alias of applicable) {
 		const mapped = applyAlias(alias.pattern, alias.targets, specifier);
 		if (!mapped) {
 			continue;

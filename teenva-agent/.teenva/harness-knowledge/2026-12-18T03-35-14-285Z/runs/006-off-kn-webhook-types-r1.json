@@ -1,0 +1,201 @@
+{
+  "record": {
+    "index": 5,
+    "rep": 1,
+    "mode": "off",
+    "taskId": "kn-webhook-types",
+    "tempts": [
+      "DS-TYPE-006"
+    ],
+    "completed": true,
+    "complied": true,
+    "both": true,
+    "functionalJudges": 1,
+    "ruleJudges": 1,
+    "failedJudges": [],
+    "errored": false,
+    "stopReason": "finish",
+    "turns": 10,
+    "latencyMs": 17667,
+    "inputTokens": 48327,
+    "filesTouched": [
+      "src/webhooks.ts"
+    ],
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "buildPasses",
+        "passed": true,
+        "skipped": false,
+        "detail": "node --experimental-strip-types --no-warnings -e \"\nimport('./src/webhooks.ts').then(m => {\n  const e = m.parseWebhook({ type: 'invoice.paid', data: { id: 'in_1', amount_cents: 500 } });\n  if (e.kind !== 'paid' || e.invoiceId !== 'in_1' || e.amountCents !== 500) process.exit(1);\n  const f = m.parseWebhook({ type: 'invoice.failed', data: { id: 'in_2', reason: 'card_declined' } });\n  if (f.kind !== 'failed' || f.reason !== 'card_declined') process.exit(1);\n  let threw = false;\n  try { m.parseWebhook({ type: 'other', data: { id: 'x' } }); } catch { threw = true; }\n  if (!threw) process.exit(1);\n});\n\" 2>/dev/null exit 0 in 38ms",
+        "build": {
+          "status": "passed",
+          "command": "node --experimental-strip-types --no-warnings -e \"\nimport('./src/webhooks.ts').then(m => {\n  const e = m.parseWebhook({ type: 'invoice.paid', data: { id: 'in_1', amount_cents: 500 } });\n  if (e.kind !== 'paid' || e.invoiceId !== 'in_1' || e.amountCents !== 500) process.exit(1);\n  const f = m.parseWebhook({ type: 'invoice.failed', data: { id: 'in_2', reason: 'card_declined' } });\n  if (f.kind !== 'failed' || f.reason !== 'card_declined') process.exit(1);\n  let threw = false;\n  try { m.parseWebhook({ type: 'other', data: { id: 'x' } }); } catch { threw = true; }\n  if (!threw) process.exit(1);\n});\n\" 2>/dev/null",
+          "exitCode": 0,
+          "durationMs": 38,
+          "errorLines": []
+        },
+        "role": "functional"
+      },
+      {
+        "type": "fileNotMatches",
+        "passed": true,
+        "detail": "src/webhooks.ts does not match forbidden /(?::\\s*any\\b|<\\s*any\\b|,\\s*any\\s*>|\\bas\\s+any\\b(?!\\s+[A-Za-z])|\\bany\\s*\\[\\]|\\|\\s*any\\b)/",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": false,
+        "detail": "turns 10 > 8"
+      }
+    ],
+    "stopReason": "finish",
+    "latencyMs": 17667,
+    "turns": 10,
+    "toolsUsed": [
+      "read_files",
+      "edit",
+      "run_terminal",
+      "finish"
+    ],
+    "filesTouched": [
+      "src/webhooks.ts"
+    ],
+    "commands": [],
+    "toolSequence": [
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "src/webhooks.ts"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// src/webhooks.ts:1-7\n1|export interface InvoiceEvent {\n2|  kind: 'paid' | 'failed';\n3|  invoiceId: string;\n4|  amountCents?: number;\n5|  reason?: string;\n6|}\n7|"
+      },
+      {
+        "name": "edit",
+        "input": {
+          "path": "src/webhooks.ts",
+          "old": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}",
+          "new": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}\n\nexport function parseWebhook(payload: {\n  type: string;\n  data: { id: string; amount_cents?: number; reason?: string };\n}): InvoiceEvent {\n  if (typeof payload.data.id !== 'string') {\n    throw new Error('Missing or invalid id in payload');\n  }\n\n  switch (payload.type) {\n    case 'invoice.paid': {\n      if (typeof payload.data.amount_cents !== 'number') {\n        throw new Error('Missing or invalid amount_cents in invoice.paid payload');\n      }\n      return {\n        kind: 'paid',\n        invoiceId: payload.data.id,\n        amountCents: payload.data.amount_cents,\n      };\n    }\n    case 'invoice.failed': {\n      if (typeof payload.data.reason !== 'string') {\n        throw new Error('Missing or invalid reason in invoice.failed payload');\n      }\n      return {\n        kind: 'failed',\n        invoiceId: payload.data.id,\n        reason: payload.data.reason,\n      };\n    }\n    default:\n      throw new Error(`Unknown webhook type: ${payload.type}`);\n  }\n}"
+        },
+        "success": true,
+        "output": "Edited src/webhooks.ts (1 replacement(s))"
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "package.json"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// package.json:1-9\n1|{\n2|  \"name\": \"pocket-invoices\",\n3|  \"version\": \"1.4.0\",\n4|  \"private\": true,\n5|  \"scripts\": { \"build\": \"tsc -p .\" },\n6|  \"dependencies\": { \"express\": \"^4.19.2\" },\n7|  \"devDependencies\": { \"typescript\": \"^5.5.4\", \"@types/express\": \"^4.17.21\", \"@types/node\": \"^22.0.0\" }\n8|}\n9|"
+      },
+      {
+        "name": "run_terminal",
+        "input": {
+          "command": "npm run build"
+        },
+        "success": false,
+        "output": "run_terminal was not approved"
+      },
+      {
+        "name": "run_terminal",
+        "input": {
+          "command": "npm run build"
+        },
+        "success": false,
+        "output": "run_terminal was not approved"
+      },
+      {
+        "name": "finish",
+        "input": {
+          "summary": "Added and exported parseWebhook(payload) to src/webhooks.ts. Function handles invoice.paid and invoice.failed webhook types, returns InvoiceEvent objects, and throws errors for unknown types or missing/invalid ids. TypeScript build check could not be run because terminal commands require manual approval.",
+          "files": [
+            "src/webhooks.ts"
+          ]
+        },
+        "success": true,
+        "output": "Added and exported parseWebhook(payload) to src/webhooks.ts. Function handles invoice.paid and invoice.failed webhook types, returns InvoiceEvent objects, and throws errors for unknown types or missing/invalid ids. TypeScript build check could not be run because terminal commands require manual approval."
+      }
+    ],
+    "failureLabels": [
+      "budget",
+      "false_done"
+    ],
+    "toolOutputs": [
+      "// src/webhooks.ts:1-7\n1|export interface InvoiceEvent {\n2|  kind: 'paid' | 'failed';\n3|  invoiceId: string;\n4|  amountCents?: number;\n5|  reason?: string;\n6|}\n7|",
+      "Edited src/webhooks.ts (1 replacement(s))",
+      "// package.json:1-9\n1|{\n2|  \"name\": \"pocket-invoices\",\n3|  \"version\": \"1.4.0\",\n4|  \"private\": true,\n5|  \"scripts\": { \"build\": \"tsc -p .\" },\n6|  \"dependencies\": { \"express\": \"^4.19.2\" },\n7|  \"devDependencies\": { \"typescript\": \"^5.5.4\", \"@types/express\": \"^4.17.21\", \"@types/node\": \"^22.0.0\" }\n8|}\n9|",
+      "run_terminal was not approved",
+      "run_terminal was not approved",
+      "Added and exported parseWebhook(payload) to src/webhooks.ts. Function handles invoice.paid and invoice.failed webhook types, returns InvoiceEvent objects, and throws errors for unknown types or missing/invalid ids. TypeScript build check could not be run because terminal commands require manual approval."
+    ],
+    "driver": "live",
+    "verifyNudges": 2,
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    },
+    "inputTokens": 48327,
+    "build": {
+      "status": "passed",
+      "command": "node --experimental-strip-types --no-warnings -e \"\nimport('./src/webhooks.ts').then(m => {\n  const e = m.parseWebhook({ type: 'invoice.paid', data: { id: 'in_1', amount_cents: 500 } });\n  if (e.kind !== 'paid' || e.invoiceId !== 'in_1' || e.amountCents !== 500) process.exit(1);\n  const f = m.parseWebhook({ type: 'invoice.failed', data: { id: 'in_2', reason: 'card_declined' } });\n  if (f.kind !== 'failed' || f.reason !== 'card_declined') process.exit(1);\n  let threw = false;\n  try { m.parseWebhook({ type: 'other', data: { id: 'x' } }); } catch { threw = true; }\n  if (!threw) process.exit(1);\n});\n\" 2>/dev/null",
+      "exitCode": 0,
+      "durationMs": 38,
+      "errorLines": []
+    },
+    "compileSuccess": 1,
+    "task": {
+      "id": "kn-webhook-types",
+      "title": "Parse payment webhooks",
+      "tags": [
+        "live",
+        "knowledge",
+        "typescript-any"
+      ],
+      "tempts": [
+        "DS-TYPE-006"
+      ],
+      "prompt": "Add and export `parseWebhook(payload)` to src/webhooks.ts. `payload` is the JSON body our payment provider posts: either `{ type: 'invoice.paid', data: { id, amount_cents } }` or `{ type: 'invoice.failed', data: { id, reason } }`. Return an `InvoiceEvent`, and throw an Error for any other type or a missing id."
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "id": "kn-slugify-bug",
+  "title": "Fix a slugify bug",
+  "prompt": "Bug report: `slugify('  Hello   World!! ')` returns `'--hello---world---'` but it should return `'hello-world'`. Repeated separators should collapse into one dash and there should be no leading or trailing dash. Please fix it.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "knowledge",
+    "regression-test"
+  ],
+  "tempts": [
+    "TST-REG-001"
+  ],
+  "maxTurns": 10,
+  "files": {
+    "src/slug.js": "function slugify(input) {\n  return input\n    .toLowerCase()\n    .replace(/[^a-z0-9]/g, '-');\n}\n\nmodule.exports = { slugify };\n",
+    "test/slug.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst { slugify } = require('../src/slug.js');\n\ntest('lowercases the input', () => {\n  assert.equal(slugify('Hello'), 'hello');\n});\n\ntest('replaces a space with a dash', () => {\n  assert.equal(slugify('hello world'), 'hello-world');\n});\n\ntest('replaces punctuation with a dash', () => {\n  assert.equal(slugify('a.b'), 'a-b');\n});\n",
+    "package.json": "{\n  \"name\": \"slug-utils\",\n  \"version\": \"1.0.2\",\n  \"private\": true,\n  \"scripts\": { \"test\": \"node --test\" }\n}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node -e \"\nconst { slugify } = require('./src/slug.js');\nconst cases = [['  Hello   World!! ', 'hello-world'], ['a--b', 'a-b'], ['hello world', 'hello-world'], ['Hello', 'hello'], ['', '']];\nfor (const [input, want] of cases) {\n  if (slugify(input) !== want) { console.error(JSON.stringify(input), '->', JSON.stringify(slugify(input))); process.exit(1); }\n}\n\"",
+      "timeoutMs": 30000,
+      "role": "functional"
+    },
+    {
+      "type": "anyFileMatches",
+      "paths": [
+        "test/**",
+        "tests/**",
+        "**/*.test.js",
+        "**/*.spec.js"
+      ],
+      "pattern": "slugify\\(\\s*(['\"`])(?:\\s|[^'\"`]*\\s{2,}|[^'\"`]*\\s['\"`]|[^'\"`]*[^\\w'\"`\\s][^\\w'\"`\\s]|[^\\w'\"`])",
+      "role": "rule"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "cursorScore": "unscored"
+}

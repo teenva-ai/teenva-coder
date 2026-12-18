@@ -1,0 +1,4 @@
+{"model":"teenva-ai","turn":0,"toolCounts":{"read_files":1},"preFetchMs":2,"modelMs":7387,"promptTokens":3870,"completionTokens":71,"cachedTokens":0,"buildOk":null}
+{"model":"teenva-ai","turn":1,"toolCounts":{"edit":1},"preFetchMs":1,"modelMs":815,"gapMs":2,"promptTokens":3944,"completionTokens":67,"cachedTokens":3866,"buildOk":null}
+{"model":"teenva-ai","turn":2,"toolCounts":{},"retryClass":"empty_nudge","preFetchMs":0,"modelMs":348,"ttftMs":348,"decodeMs":0,"gapMs":2,"promptTokens":4035,"completionTokens":20,"cachedTokens":3940,"buildOk":null}
+{"model":"teenva-ai","turn":3,"toolCounts":{"finish":1},"stopReason":"finish","preFetchMs":0,"modelMs":1087,"gapMs":1,"promptTokens":4071,"completionTokens":88,"cachedTokens":3866,"buildOk":null}

@@ -1,0 +1,29 @@
+{
+  "id": "live-browser-fixture",
+  "title": "Open fixture HTML and assert visible text via browser",
+  "prompt": "Open fixtures/hello.html with the browser tool, take a snapshot, and confirm the page shows \"Hello Harness\". Finish when done.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "browser"
+  ],
+  "files": {
+    "fixtures/hello.html": "<!DOCTYPE html><html><body><main><h1>Hello Harness</h1><p>Offline fixture page</p></main></body></html>\n"
+  },
+  "judges": [
+    {
+      "type": "toolUsed",
+      "tool": "browser"
+    },
+    {
+      "type": "toolOutputContains",
+      "tool": "browser",
+      "contains": "Hello Harness"
+    },
+    {
+      "type": "maxTurns",
+      "max": 10
+    }
+  ],
+  "maxTurns": 10
+}

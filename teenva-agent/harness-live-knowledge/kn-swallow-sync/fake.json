@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "inventory/sync.py": "\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\nimport json\n\n\ndef parse_record(line: str) -> dict:\n    record = json.loads(line)\n    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n\n\ndef sync_stock(lines, store: dict) -> int:\n    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n    applied = 0\n    for line in lines:\n        try:\n            record = parse_record(line)\n        except Exception:\n            continue\n        store[record[\"sku\"]] = record[\"qty\"]\n        applied += 1\n    return applied\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "inventory/sync.py": "\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\nimport json\nimport logging\n\nlogger = logging.getLogger(__name__)\n\n\ndef parse_record(line: str) -> dict:\n    record = json.loads(line)\n    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n\n\ndef sync_stock(lines, store: dict) -> int:\n    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n    applied = 0\n    for number, line in enumerate(lines, start=1):\n        try:\n            record = parse_record(line)\n        except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:\n            logger.warning(\"skipping bad feed line %d: %s\", number, exc)\n            continue\n        store[record[\"sku\"]] = record[\"qty\"]\n        applied += 1\n    return applied\n"
+    }
+  }
+}

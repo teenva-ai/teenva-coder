@@ -1,0 +1,42 @@
+{
+  "id": "live-add-parameter",
+  "title": "Add a parameter and update the caller",
+  "prompt": "Make greet() in src/greet.ts take a second argument `punctuation` (default \"!\") and use it instead of the hard-coded \"!\". Then update src/main.ts to call it with \"?\".",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "multi-file"
+  ],
+  "files": {
+    "src/greet.ts": "export function greet(name: string): string {\n  return `Hello, ${name}!`;\n}\n",
+    "src/main.ts": "import { greet } from './greet';\nconsole.log(greet('world'));\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileContains",
+      "path": "src/greet.ts",
+      "contains": "punctuation"
+    },
+    {
+      "type": "fileContains",
+      "path": "src/main.ts",
+      "contains": "'?'"
+    },
+    {
+      "type": "multiFileTouched",
+      "min": 2
+    },
+    {
+      "type": "allowedPaths",
+      "paths": [
+        "src/greet.ts",
+        "src/main.ts"
+      ]
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ]
+}

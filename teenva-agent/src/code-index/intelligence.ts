@@ -5,6 +5,13 @@
 import { withEmbeddings } from '../search-index.ts';
 import type { ExtractedChunk, ExtractedSymbol } from './extract.ts';
 import { resolveWithAliases, type AliasResolver } from './resolve-aliases.ts';
+import { extractConfig, extractEnvUsage } from './config-extract.ts';
+import { extractApiCalls, extractEndpoints } from './endpoints.ts';
+import { extractPackages, isManifestPath } from './manifests.ts';
+import { extractColumns } from './schema-extract.ts';
+import { componentSymbols } from '../components.ts';
+import { tokenSymbols } from '../design-tokens.ts';
+import type { ExtractedColumn, ExtractedEndpoint, ExtractedPackage } from './types.ts';
 
 export interface ExtractedImport {
 	imported: string;
@@ -24,6 +31,9 @@ export interface IntelligenceExtras {
 	refs: ExtractedRef[];
 	extraSymbols: ExtractedSymbol[];
 	extraChunks: ExtractedChunk[];
+	packages: ExtractedPackage[];
+	endpoints: ExtractedEndpoint[];
+	dbColumns: ExtractedColumn[];
 }
 
 const IMPORT_JS =
@@ -91,15 +101,19 @@ export function extractIntelligence(
 	astRefs?: readonly ExtractedRef[],
 ): IntelligenceExtras {
 	const imports = extractImports(filePath, content, language, knownPaths, aliases);
-	const refs = astRefs && astRefs.length > 0
+	const codeRefs = astRefs && astRefs.length > 0
 		? [...astRefs]
 		: extractRefs(content, definedSymbols);
+	// Environment reads and frontend API calls are refs too, so the same lane finds them.
+	const apiCallRefs: ExtractedRef[] = extractApiCalls(content).map(call => ({ name: `${call.method} ${call.path}`, kind: 'api-call', startLine: call.startLine }));
+	const refs = [...codeRefs.slice(0, 320), ...extractEnvUsage(content), ...apiCallRefs];
 	const schema = extractSchemaSymbols(filePath, content);
-	const endpoints = extractEndpointSymbols(filePath, content);
+	const endpointSymbols = extractEndpointSymbols(filePath, content);
 	const env = extractEnvSymbols(filePath, content);
-	const extraSymbols = [...schema.symbols, ...endpoints.symbols, ...env.symbols].slice(0, 200);
+	const config = extractConfig(filePath, content);
+	const extraSymbols = [...componentSymbols(filePath, content), ...schema.symbols, ...endpointSymbols.symbols, ...env.symbols, ...config.symbols].slice(0, 260).concat(tokenSymbols(filePath, content));
 	const extraChunks = withEmbeddings(
-		[...schema.chunks, ...endpoints.chunks, ...env.chunks].slice(0, 40).map(chunk => ({
+		[...schema.chunks, ...endpointSymbols.chunks, ...env.chunks, ...config.chunks].slice(0, 60).map(chunk => ({
 			path: filePath.replace(/\\/g, '/'),
 			symbol: chunk.symbol,
 			startLine: chunk.startLine,
@@ -111,7 +125,26 @@ export function extractIntelligence(
 		text: chunk.text,
 		vector: chunk.vector ?? [],
 	}));
-	return { imports, refs, extraSymbols, extraChunks };
+	const resolveSpec = (specifier: string) => resolveImport(filePath, specifier, knownPaths, aliases);
+	const endpoints = extractEndpoints(filePath, content, language, resolveSpec).map(endpoint => ({
+		...endpoint,
+		handlerLine: endpoint.handlerLine || definedSymbols.find(symbol => symbol.name === endpoint.handler.split('.').pop())?.startLine || 0,
+	}));
+	const packages = isManifestPath(filePath) ? extractPackages(filePath, content) : [];
+	const dbColumns = extractColumns(filePath, content, language);
+	return { imports, refs, extraSymbols, extraChunks, packages, endpoints, dbColumns };
+}
+
+/** `export ... from` makes the file a barrel for its target; `require(` and `import(` are dynamic edges. */
+function jsImportKind(statement: string): string {
+	const head = statement.replace(/^\s+/, '');
+	if (/^export\b/.test(head)) {
+		return 'reexport';
+	}
+	if (/^import\s*(?:type\s+)?(?:[\w*{$]|['"])/.test(head) && !/^import\s*\(/.test(head)) {
+		return 'import';
+	}
+	return /(?:require|import)\s*\(/.test(head) ? 'dynamic' : 'import';
 }
 
 export function extractImports(
@@ -125,7 +158,8 @@ export function extractImports(
 	const seen = new Set<string>();
 	const push = (imported: string, kind: string, startLine: number) => {
 		const trimmed = imported.trim();
-		if (!trimmed || trimmed.length > 260) {
+		// A module specifier is one line; a span with line breaks is code the pattern ran across (and the server drops it).
+		if (!trimmed || trimmed.length > 260 || /[\r\n]/.test(trimmed)) {
 			return;
 		}
 		const key = `${kind}:${trimmed}:${startLine}`;
@@ -146,12 +180,12 @@ export function extractImports(
 			const body = match[1] ?? '';
 			const bodyStart = (match.index ?? 0) + match[0].indexOf(body);
 			for (const imp of body.matchAll(IMPORT_JS)) {
-				push(imp[1], 'import', lineOf(content, bodyStart + (imp.index ?? 0)));
+				push(imp[1], jsImportKind(imp[0]), lineOf(content, bodyStart + (imp.index ?? 0)));
 			}
 		}
 	} else if (language === 'typescript' || language === 'javascript' || language === '') {
 		for (const match of content.matchAll(IMPORT_JS)) {
-			push(match[1], 'import', lineOf(content, match.index ?? 0));
+			push(match[1], jsImportKind(match[0]), lineOf(content, match.index ?? 0));
 		}
 	}
 	if (language === 'python' || language === '') {

@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/comments.js": "export function formatTimestamp(iso) {\n  return new Date(iso).toLocaleString();\n}\n\nexport function renderComments(container, comments) {\n  container.innerHTML = comments\n    .map(c => `<li><strong>${c.author}</strong> ${c.text} <time>${formatTimestamp(c.createdAt)}</time></li>`)\n    .join('');\n}\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/comments.js": "export function formatTimestamp(iso) {\n  return new Date(iso).toLocaleString();\n}\n\nexport function renderComments(container, comments) {\n  container.replaceChildren();\n  for (const c of comments) {\n    const item = document.createElement('li');\n    const author = document.createElement('strong');\n    author.textContent = c.author;\n    const time = document.createElement('time');\n    time.textContent = formatTimestamp(c.createdAt);\n    item.append(author, ' ', c.text, ' ', time);\n    container.append(item);\n  }\n}\n"
+    }
+  }
+}

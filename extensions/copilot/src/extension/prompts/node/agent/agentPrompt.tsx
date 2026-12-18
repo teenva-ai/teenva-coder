@@ -45,9 +45,15 @@ import { UserPreferences } from '../panel/preferences';
 import { ChatToolCalls } from '../panel/toolCalling';
 import { AgentMultirootWorkspaceStructure } from '../panel/workspace/workspaceStructure';
 import { TeenvaCodingAgentContext, teenvaCodingAgentContextText, workspaceRootFromToken } from '../../../teenvaAgent/codingAgentContextPrompt';
+import { assembleTeenvaContext, renderKnowledgeTurn, startKnowledgeTurn } from '../../../teenvaAgent/knowledgeSession';
+import { teenvaPreRetrievalText } from '../../../teenvaAgent/preRetrievalContext';
+import { activeEditorPaths } from '../../../teenvaAgent/retrievalSources';
+import { teenvaKnowledgeInjection } from '../../../teenvaAgent/teenvaSettings';
+import { teenvaBackendTurnText } from '../../../teenvaAgent/teenvaBackend';
 import { CodingAgentUserInputStamp } from '../../../teenvaAgent/codingAgentUserInput';
 import { customAgentPromptForContext, loadCustomAgents, TeenvaCustomAgentPrompt } from '../../../teenvaAgent/customAgents';
 import { useCopilotAgentLoop } from '../../../teenvaAgent/copilotLoopSetting';
+import { terminalPlatformNote } from '../../../teenvaAgent/terminalPlatform';
 import { AgentConversationHistory, AgentUserMessageInHistory } from './agentConversationHistory';
 import './allAgentPrompts';
 import { AlternateGPTPrompt, DefaultReminderInstructions, DefaultToolReferencesHint, ReminderInstructionsProps, ToolReferencesHintProps } from './defaultAgentInstructions';
@@ -121,11 +127,44 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 		let teenvaContext = '';
 		let customAgentPrompt = '';
 		if (useCopilotAgentLoop()) {
-			const [contextText, agents] = await Promise.all([
-				teenvaCodingAgentContextText(workspaceRoot, this.props.promptContext.modeInstructions?.name),
+			const injection = teenvaKnowledgeInjection();
+			const [contextText, agents, retrieved, backendText, knowledgeTurn] = await Promise.all([
+				teenvaCodingAgentContextText(workspaceRoot, this.props.promptContext.modeInstructions?.name, {
+					// Small tasks get a compact repo map, rules and skill list (teenva.agent.trimPrompt).
+					query: this.props.promptContext.query,
+					historyLength: this.props.promptContext.history.length,
+					sessionKey: this.props.promptContext.conversation?.sessionId,
+				}),
 				loadCustomAgents(workspaceRoot),
+				// Code found for the user's message, before any tool call. Empty when off, skipped, or not ready in time.
+				teenvaPreRetrievalText(workspaceRoot, this.props.promptContext.query, this.promptEndpoint.modelMaxPromptTokens),
+				// Signed-in boosts: the server's requirements for a new task and an unfinished plan from an earlier session. Empty otherwise.
+				teenvaBackendTurnText({
+					root: workspaceRoot,
+					query: this.props.promptContext.query,
+					modeName: this.props.promptContext.modeInstructions?.name,
+					historyLength: this.props.promptContext.history.length,
+					isContinuation: this.props.promptContext.isContinuation,
+					sessionKey: this.props.promptContext.conversation?.sessionId,
+				}),
+				// Teenva Knowledge base: the protocol and stack digest (stable for the session) and the rules for this task. The task
+				// query starts here, in parallel with everything above. Nothing for `off`.
+				injection === 'off' ? Promise.resolve(undefined) : startKnowledgeTurn({
+					root: workspaceRoot,
+					sessionId: this.props.promptContext.conversation?.sessionId,
+					mode: injection,
+					query: this.props.promptContext.query,
+					modeName: this.props.promptContext.modeInstructions?.name,
+					historyLength: this.props.promptContext.history.length,
+					toolNames: this.props.promptContext.tools?.availableTools?.map(tool => tool.name),
+					window: this.promptEndpoint.modelMaxPromptTokens,
+					activePaths: workspaceRoot ? activeEditorPaths(workspaceRoot).slice(0, 3) : undefined,
+				}),
 			]);
-			teenvaContext = contextText;
+			// The rules for this task share the pre-retrieval budget: the retrieved code is counted first.
+			const knowledgeRules = await renderKnowledgeTurn(knowledgeTurn, retrieved);
+			// Order: stable instructions and context, then the protocol and digest (stable for the session), then what changes per turn.
+			teenvaContext = assembleTeenvaContext({ contextText, knowledgeSystem: knowledgeTurn?.system, retrieved, knowledgeRules, backendText });
 			customAgentPrompt = customAgentPromptForContext(agents, {
 				request: this.props.promptContext.request,
 				tools: this.props.promptContext.tools,
@@ -648,7 +687,12 @@ class UserOSPrompt extends PromptElement<BasePromptElementProps> {
 		const userOS = this.envService.OS;
 		const osForDisplay = userOS === OperatingSystem.Macintosh ? 'macOS' :
 			userOS;
-		return <>The user's current OS is: {osForDisplay}</>;
+		const note = terminalPlatformNote(this.envService);
+		if (!note) {
+			return <>The user's current OS is: {osForDisplay}</>;
+		}
+		// The note names the distro, shell, package manager and architecture for the terminal commands the model suggests.
+		return <>The user's current OS is: {osForDisplay}<br />{note}</>;
 	}
 }
 

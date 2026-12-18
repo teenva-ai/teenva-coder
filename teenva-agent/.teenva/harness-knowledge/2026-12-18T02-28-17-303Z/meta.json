@@ -1,0 +1,34 @@
+{
+  "generatedAt": "2026-12-18T02:28:17.303Z",
+  "driver": "fake",
+  "modelId": "fake-rule-aware",
+  "runs": 1,
+  "modes": [
+    "off",
+    "on"
+  ],
+  "seed": 20261217,
+  "taskIds": [
+    "kn-refund-endpoint"
+  ],
+  "packHash": "ed7a9cfb12ef66a6bda3e105134168667209c8384db4b5483dfea9ee4f952349",
+  "packVersion": "0.1.0",
+  "notes": [
+    "Local floor only: the bundled pack, no backend, no organisation or project rules. This is what any third-party model gets; the production backend adds retrieval on top.",
+    "The harness offers no `best_practices` tool, so the push-only protocol variant is used: digest, per-turn rules, glob attach, detector lines and the finish checklist. A model that can call the tool may do better.",
+    "The judges are static code checks (regular expressions over the files the run left, plus a few small executed checks for \"completed\"). A pattern can miss a violation written in an unusual way and can flag a safe one; see knowledge-eval.md.",
+    "1 repetition(s) per task and mode over 1 tasks: small samples. Treat the counts as a direction, not a proof.",
+    "Temperature: n/a. Shuffle seed 20261217. Both arms of a task run in the same workspace path."
+  ],
+  "env": {
+    "TEENVA_AB_RUNS": "1",
+    "TEENVA_AB_MODES": "off,on",
+    "TEENVA_AB_TASKS": "kn-refund-endpoint",
+    "TEENVA_AB_SEED": "20261217",
+    "TEENVA_HARNESS_MODEL": "(default teenva-ai)",
+    "TEENVA_HARNESS_TEMPERATURE": "(default 0)",
+    "TEENVA_HARNESS_KEY": "(not set)",
+    "TEENVA_HARNESS_URL": "(not set)"
+  },
+  "command": "npm run harness:knowledge"
+}

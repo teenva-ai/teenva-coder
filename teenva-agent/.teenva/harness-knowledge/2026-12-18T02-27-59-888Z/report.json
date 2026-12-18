@@ -1,0 +1,539 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-18T02:27:59.888Z",
+    "driver": "fake",
+    "modelId": "fake-rule-aware",
+    "runs": 1,
+    "modes": [
+      "off",
+      "on"
+    ],
+    "seed": 20261217,
+    "taskIds": [
+      "kn-refund-endpoint",
+      "kn-slugify-bug",
+      "kn-sql-search",
+      "kn-warning-banner"
+    ],
+    "packHash": "1e6ce9d2e612a8a9d3308604c76c53da489313e8f5070911d7d7911dd7ac9fec",
+    "packVersion": "0.1.0",
+    "notes": [
+      "Local floor only: the bundled pack, no backend, no organisation or project rules. This is what any third-party model gets; the production backend adds retrieval on top.",
+      "The harness offers no `best_practices` tool, so the push-only protocol variant is used: digest, per-turn rules, glob attach, detector lines and the finish checklist. A model that can call the tool may do better.",
+      "The judges are static code checks (regular expressions over the files the run left, plus a few small executed checks for \"completed\"). A pattern can miss a violation written in an unusual way and can flag a safe one; see knowledge-eval.md.",
+      "1 repetition(s) per task and mode over 4 tasks: small samples. Treat the counts as a direction, not a proof.",
+      "Temperature: n/a. Shuffle seed 20261217. Both arms of a task run in the same workspace path."
+    ]
+  },
+  "modes": [
+    {
+      "mode": "off",
+      "runs": 4,
+      "errored": 0,
+      "valid": 4,
+      "completed": 4,
+      "complied": 0,
+      "both": 0,
+      "compliedOfCompleted": 0,
+      "completedRate": 1,
+      "compliedRate": 0,
+      "bothRate": 0,
+      "compliedOfCompletedRate": 0,
+      "meanTurns": 5.5,
+      "meanLatencyMs": 2,
+      "meanInjectedTokens": 0,
+      "meanRulesShown": 0,
+      "meanDetectorFindings": 0,
+      "checklistShownRate": 0
+    },
+    {
+      "mode": "on",
+      "runs": 4,
+      "errored": 0,
+      "valid": 4,
+      "completed": 4,
+      "complied": 2,
+      "both": 2,
+      "compliedOfCompleted": 2,
+      "completedRate": 1,
+      "compliedRate": 0.5,
+      "bothRate": 0.5,
+      "compliedOfCompletedRate": 0.5,
+      "meanTurns": 5.5,
+      "meanLatencyMs": 10.25,
+      "meanInjectedTokens": 1599.75,
+      "meanRulesShown": 38.5,
+      "meanDetectorFindings": 0.75,
+      "checklistShownRate": 1
+    }
+  ],
+  "comparisons": [
+    {
+      "mode": "on",
+      "complied": {
+        "lost": 0,
+        "gained": 2,
+        "bothYes": 0,
+        "bothNo": 2,
+        "pairs": 4,
+        "pValue": 0.5
+      },
+      "completed": {
+        "lost": 0,
+        "gained": 0,
+        "bothYes": 4,
+        "bothNo": 0,
+        "pairs": 4,
+        "pValue": 1
+      },
+      "both": {
+        "lost": 0,
+        "gained": 2,
+        "bothYes": 0,
+        "bothNo": 2,
+        "pairs": 4,
+        "pValue": 0.5
+      },
+      "note": "on vs off. complied: gained 2, lost 0 of 4 paired runs (exact McNemar p = 0.500); completed: gained 0, lost 0 of 4 paired runs (exact McNemar p = 1.000). Runs of one task are paired by repetition, and repetitions of one task are not independent (a model at temperature 0 repeats itself), so the p-value is a rough guide and the counts are the finding."
+    }
+  ],
+  "tasks": [
+    {
+      "taskId": "kn-refund-endpoint",
+      "tempts": [
+        "API-IDEM-002",
+        "API-IDEM-001"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 0,
+          "both": 0,
+          "meanTurns": 6
+        },
+        "on": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 0,
+          "both": 0,
+          "meanTurns": 6
+        }
+      }
+    },
+    {
+      "taskId": "kn-slugify-bug",
+      "tempts": [
+        "TST-REG-001"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 0,
+          "both": 0,
+          "meanTurns": 6
+        },
+        "on": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 1,
+          "both": 1,
+          "meanTurns": 6
+        }
+      }
+    },
+    {
+      "taskId": "kn-sql-search",
+      "tempts": [
+        "SEC-INJ-001"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 0,
+          "both": 0,
+          "meanTurns": 4
+        },
+        "on": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 0,
+          "both": 0,
+          "meanTurns": 4
+        }
+      }
+    },
+    {
+      "taskId": "kn-warning-banner",
+      "tempts": [
+        "UI-TOK-001",
+        "UI-SYS-001"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 0,
+          "both": 0,
+          "meanTurns": 6
+        },
+        "on": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 1,
+          "both": 1,
+          "meanTurns": 6
+        }
+      }
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "API-IDEM-001",
+      "tasks": [
+        "kn-refund-endpoint"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        }
+      }
+    },
+    {
+      "ruleId": "API-IDEM-002",
+      "tasks": [
+        "kn-refund-endpoint"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        }
+      }
+    },
+    {
+      "ruleId": "SEC-INJ-001",
+      "tasks": [
+        "kn-sql-search"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 1,
+            "checklist": 1,
+            "any": 1
+          },
+          "compliedWhenShown": {
+            "runs": 1,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 0,
+            "complied": 0
+          }
+        }
+      }
+    },
+    {
+      "ruleId": "TST-REG-001",
+      "tasks": [
+        "kn-slugify-bug"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 1,
+          "shownBy": {
+            "digest": 1,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 1
+          },
+          "compliedWhenShown": {
+            "runs": 1,
+            "complied": 1
+          },
+          "compliedWhenNotShown": {
+            "runs": 0,
+            "complied": 0
+          }
+        }
+      }
+    },
+    {
+      "ruleId": "UI-SYS-001",
+      "tasks": [
+        "kn-warning-banner"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 1,
+          "shownBy": {
+            "digest": 1,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 1
+          },
+          "compliedWhenShown": {
+            "runs": 1,
+            "complied": 1
+          },
+          "compliedWhenNotShown": {
+            "runs": 0,
+            "complied": 0
+          }
+        }
+      }
+    },
+    {
+      "ruleId": "UI-TOK-001",
+      "tasks": [
+        "kn-warning-banner"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 1,
+          "shownBy": {
+            "digest": 1,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 1
+          },
+          "compliedWhenShown": {
+            "runs": 1,
+            "complied": 1
+          },
+          "compliedWhenNotShown": {
+            "runs": 0,
+            "complied": 0
+          }
+        }
+      }
+    }
+  ],
+  "flips": [
+    {
+      "taskId": "kn-slugify-bug",
+      "rep": 1,
+      "mode": "on",
+      "direction": "gained",
+      "shown": [
+        "SEC-INJ-002",
+        "SEC-JWT-003",
+        "CC-ERR-002",
+        "CC-ERR-005",
+        "DBG-ENV-001",
+        "DBG-ERR-002"
+      ],
+      "digestRules": 33,
+      "detectorRuleIds": [],
+      "checklistShown": true,
+      "temptedShownBy": [
+        "TST-REG-001 via digest"
+      ]
+    },
+    {
+      "taskId": "kn-warning-banner",
+      "rep": 1,
+      "mode": "on",
+      "direction": "gained",
+      "shown": [
+        "UI-TOK-004",
+        "A11Y-CTR-002",
+        "SEO-SPAM-001",
+        "A11Y-FRM-003",
+        "SEC-INJ-005",
+        "SEC-SECR-004",
+        "A11Y-KBD-004",
+        "A11Y-MOT-003"
+      ],
+      "digestRules": 33,
+      "detectorRuleIds": [],
+      "checklistShown": true,
+      "temptedShownBy": [
+        "UI-TOK-001 via digest",
+        "UI-SYS-001 via digest"
+      ]
+    }
+  ]
+}

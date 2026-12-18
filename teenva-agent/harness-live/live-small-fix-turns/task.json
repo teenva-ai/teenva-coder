@@ -1,0 +1,31 @@
+{
+  "id": "live-small-fix-turns",
+  "title": "Real failure: a one-line fix took many turns",
+  "prompt": "Fix the typo 'recieve' in src/msg.ts",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "speed"
+  ],
+  "files": {
+    "src/msg.ts": "export const msg = 'recieve me';\n",
+    "src/other.ts": "export const other = 1;\n"
+  },
+  "judges": [
+    {
+      "type": "fileContains",
+      "path": "src/msg.ts",
+      "contains": "receive"
+    },
+    {
+      "type": "allowedPaths",
+      "paths": [
+        "src/msg.ts"
+      ]
+    },
+    {
+      "type": "maxTurns",
+      "max": 5
+    }
+  ]
+}

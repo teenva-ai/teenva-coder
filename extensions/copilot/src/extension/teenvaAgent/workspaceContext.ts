@@ -16,32 +16,86 @@ import {
 	type TeenvaContext,
 	type WorkspaceListing,
 } from '../../../../../teenva-agent/src/index.ts';
+import { TtlCache } from '../../../../../teenva-agent/src/ttl-cache.ts';
+import { buildDesignSystemBlock } from '../../../../../teenva-agent/src/design-tokens.ts';
+import { createHash } from 'node:crypto';
+import { storeRepoMapRemote } from './codeIndexSync';
+import { backendOverviewNotes } from './teenvaBackend';
+import { teenvaIndexFileCap } from './teenvaSettings';
+import { workspaceArchitecture, workspaceIndexCoverage } from './workspaceSearchIndex';
 
 const EXCLUDE = vscodeExcludeGlob();
 const LOCKFILES = ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'Cargo.lock', 'go.sum', 'composer.lock', 'Gemfile.lock', 'poetry.lock'];
 const MANIFESTS = ['package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml'];
-/** Cap on workspace files fed into the repository map tree. */
-const FILE_SCAN_CAP = 12_000;
 /** Max path depth for nested manifests (packages/foo/package.json = 3). */
 const MANIFEST_MAX_DEPTH = 4;
 const MANIFEST_CAP = 60;
 
 const EMPTY_CONTEXT: TeenvaContext = { repoMap: '', rules: [], skills: [], globRules: [] };
 
-/** Reads the workspace map and Teenva, Cursor, and Claude instruction files once per turn. */
+/**
+ * The map scans up to FILE_SCAN_CAP files and reads several instruction files. The agent prompt is
+ * built for every model call, so without a cache a ten-turn task scans the workspace ten times,
+ * and a file the agent just created changes the prompt prefix and defeats the server's prefix cache.
+ * One result is reused for this long, and concurrent builds share it.
+ */
+export const WORKSPACE_CONTEXT_TTL_MS = 120_000;
+const contextCache = new TtlCache<TeenvaContext>(WORKSPACE_CONTEXT_TTL_MS);
+
+/** Drops the cached map. Pass a root to drop only that folder. */
+export function clearTeenvaWorkspaceContextCache(root?: string): void {
+	contextCache.clear(root);
+}
+
+/** Reads the workspace map and Teenva, Cursor, and Claude instruction files. Cached for {@link WORKSPACE_CONTEXT_TTL_MS}. */
 export async function loadTeenvaWorkspaceContext(root: string): Promise<TeenvaContext> {
 	try {
-		const [listing, sources] = await Promise.all([loadListing(root), loadSources(root)]);
-		return assembleContext(listing, sources);
+		return await contextCache.get(root, async () => {
+			const [listing, sources] = await Promise.all([loadListing(root), loadSources(root)]);
+			const assembled = assembleContext(listing, sources);
+			// Static per workspace (cached with the scan). Appended to the map so the prompt trim keeps its own sections.
+			const design = await loadDesignSystemBlock(root, listing).catch(() => '');
+			if (design) {
+				assembled.repoMap = assembled.repoMap ? `${assembled.repoMap}\n\n${design}` : design;
+			}
+			pushRepoMap(root, assembled.repoMap);
+			return assembled;
+		});
 	} catch {
 		return EMPTY_CONTEXT;
 	}
 }
 
+/** The 'Design system' block (frameworks, token files, key tokens). Empty when none is detected or TEENVA_DESIGN_SYSTEM=0. */
+async function loadDesignSystemBlock(root: string, listing: WorkspaceListing): Promise<string> {
+	return buildDesignSystemBlock(listing.files, relative => readText(path.join(root, relative), 128_000), { manifests: listing.manifests });
+}
+
+const pushedMapHash = new Map<string, string>();
+
+/** Keep the backend copy of the repo map current, so the web chat and cloud agents need no scan. Skipped when unchanged. */
+function pushRepoMap(root: string, map: string): void {
+	if (!map) {
+		return;
+	}
+	const hash = createHash('sha256').update(map).digest('hex');
+	if (pushedMapHash.get(root) === hash) {
+		return;
+	}
+	void storeRepoMapRemote(root, map).then(ok => {
+		if (ok) {
+			pushedMapHash.set(root, hash);
+		}
+	});
+}
+
 async function loadListing(root: string): Promise<WorkspaceListing> {
 	const folder = folderFor(root);
 	const ignore = await loadWorkspaceIgnore(root);
-	const scanned = folder ? await relativeFiles(folder, '**/*', FILE_SCAN_CAP) : [];
+	const cap = teenvaIndexFileCap();
+	// One file past the cap tells a full scan from a truncated one.
+	const found = folder ? await relativeFiles(folder, '**/*', cap + 1) : [];
+	const scanned = found.length > cap ? found.slice(0, cap) : found;
 	const files = scanned
 		.map(file => file.split(path.sep).join('/'))
 		.filter(file => !shouldExcludePath(file, ignore));
@@ -57,6 +111,16 @@ async function loadListing(root: string): Promise<WorkspaceListing> {
 	}
 	const configKeys = await loadEnvKeyNames(root);
 	const architectureNotes = architectureNotesFrom(files, manifests);
+	const graph = await workspaceArchitecture(root);
+	// The backend's cached overview fills only what the local graph lacks (stack, prose summary). The local path stays the source.
+	const backendNotes = await backendOverviewNotes(root, { hasGraph: !!graph && graph.modules.length > 0, hasSummary: !!graph?.summary }, () => clearTeenvaWorkspaceContextCache(root));
+	const indexed = workspaceIndexCoverage(root);
+	const scan = {
+		found: Math.max(found.length, indexed?.found ?? 0),
+		indexed: files.length,
+		cap,
+		truncated: found.length > cap || indexed?.truncated === true,
+	};
 	return {
 		directories,
 		files,
@@ -66,7 +130,9 @@ async function loadListing(root: string): Promise<WorkspaceListing> {
 		lockfiles,
 		ignore,
 		configKeys,
-		architectureNotes,
+		architectureNotes: [...architectureNotes, ...backendNotes],
+		graph: graph && graph.modules.length > 0 ? graph : undefined,
+		scan,
 	};
 }
 

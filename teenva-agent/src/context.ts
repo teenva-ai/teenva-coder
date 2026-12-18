@@ -1,6 +1,8 @@
 import type { GlobRule, Skill } from './types.ts';
 import { shouldExcludePath, type IgnoreSet } from './code-index/ignore.ts';
 import { isConfigPath } from './code-index/intelligence.ts';
+import { pickArchitectureSummary } from './code-index/architecture-summary.ts';
+import { patternLinesFromPaths } from './code-index/patterns.ts';
 
 const MAP_CAP = 16_000;
 const TREE_LINE_CAP = 220;
@@ -71,6 +73,30 @@ const LANGUAGE_BY_EXT: Record<string, string> = {
 	'.vue': 'Vue',
 };
 
+/** Architecture derived from the import graph of the code index. Takes precedence over folder-name guesses. */
+export interface GraphArchitecture {
+	modules: Array<{ name: string; fileCount: number }>;
+	moduleEdges: Array<{ from: string; to: string; count: number }>;
+	layers?: string[];
+	entrypoints: string[];
+	hubs: Array<{ path: string; importers: number }>;
+	cycles: string[][];
+	/** Dominant patterns and conventions, at most 3 short lines with evidence counts (`code-index/patterns.ts`). */
+	patterns?: string[];
+	/** Prose from the Teenva backend. When absent the map gets a locally derived summary instead. */
+	summary?: string;
+}
+
+/** How much of the workspace the scan covered, so a capped scan is never mistaken for the whole repository. */
+export interface ScanCoverage {
+	/** Files the workspace search found, before the cap. */
+	found: number;
+	/** Files kept for indexing. */
+	indexed: number;
+	cap: number;
+	truncated: boolean;
+}
+
 export interface WorkspaceListing {
 	directories: string[];
 	/** Workspace-relative file paths. Lockfile bodies must not be included. */
@@ -86,6 +112,8 @@ export interface WorkspaceListing {
 	configKeys?: string[];
 	/** Short architecture notes from the host (layers, entrypoints). */
 	architectureNotes?: string[];
+	graph?: GraphArchitecture;
+	scan?: ScanCoverage;
 }
 
 export interface ContextSource {
@@ -135,6 +163,9 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 	const lines: string[] = [
 		'Workspace layout (full scan). Noise directories, binaries, and ignore rules are omitted.',
 		`Scanned ${files.length} files across ${folderCount} folders.`,
+		...(listing.scan?.truncated
+			? [`PARTIAL SCAN: the workspace has at least ${listing.scan.found} matching files and only ${listing.scan.indexed} are indexed (cap ${listing.scan.cap}). Files outside the index exist; use list_dir and grep to reach them.`]
+			: []),
 		'',
 		'Tree:',
 	];
@@ -145,7 +176,7 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 		lines.push(...treeLines);
 	}
 
-	const architecture = architectureSection(files, listing.architectureNotes);
+	const architecture = architectureSection(files, listing.architectureNotes, listing.graph);
 	if (architecture.length > 0) {
 		lines.push('', 'Architecture:');
 		lines.push(...architecture);
@@ -200,10 +231,47 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 	return `${map.slice(0, MAP_CAP)}\n…[repository map truncated]`;
 }
 
-function architectureSection(files: string[], notes?: string[]): string[] {
+function graphArchitectureLines(graph: GraphArchitecture): string[] {
+	const lines: string[] = [];
+	const summary = pickArchitectureSummary(graph, graph.summary);
+	if (summary.text) {
+		lines.push(`- Summary${summary.source === 'server' ? '' : ' (derived from the import graph)'}: ${summary.text}`);
+	}
+	const modules = graph.modules.filter(module => module.name !== '(root)').slice(0, 10);
+	if (modules.length > 0) {
+		const outgoing = new Map<string, string[]>();
+		for (const edge of graph.moduleEdges) {
+			outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), `${edge.to} (${edge.count})`]);
+		}
+		lines.push('- Modules (clustered by imports; "→" lists what each imports):');
+		for (const module of modules) {
+			const deps = (outgoing.get(module.name) ?? []).slice(0, 4);
+			lines.push(`  - ${module.name}/ — ${module.fileCount} files${deps.length > 0 ? ` → ${deps.join(', ')}` : ''}`);
+		}
+	}
+	if (graph.layers && graph.layers.length > 0) {
+		lines.push(`- Layers (top depends on the ones below): ${graph.layers.slice(0, 8).join(' > ')}`);
+	}
+	if (graph.entrypoints.length > 0) {
+		lines.push(`- Entrypoints: ${graph.entrypoints.slice(0, 10).join(', ')}`);
+	}
+	if (graph.hubs.length > 0) {
+		lines.push(`- Hub files (most imported): ${graph.hubs.slice(0, 8).map(hub => `${hub.path} (${hub.importers})`).join(', ')}`);
+	}
+	for (const cycle of graph.cycles.slice(0, 3)) {
+		lines.push(`- Circular imports: ${cycle.slice(0, 6).join(' → ')}${cycle.length > 6 ? ' → …' : ''}`);
+	}
+	return lines;
+}
+
+function architectureSection(files: string[], notes?: string[], graph?: GraphArchitecture): string[] {
 	const lines: string[] = [];
 	if (notes && notes.length > 0) {
 		lines.push(...notes.slice(0, 12).map(note => `- ${note}`));
+	}
+	if (graph && graph.modules.length > 0) {
+		lines.push(...graphArchitectureLines(graph));
+		return [...lines.slice(0, 34), ...patternBlock(graph.patterns ?? patternLinesFromPaths(files))];
 	}
 	const top = new Map<string, number>();
 	for (const file of files) {
@@ -230,7 +298,12 @@ function architectureSection(files: string[], notes?: string[]): string[] {
 	if (entrypoints.length > 0) {
 		lines.push(`- Entrypoints: ${entrypoints.join(', ')}`);
 	}
-	return lines.slice(0, 20);
+	return [...lines.slice(0, 20), ...patternBlock(graph?.patterns ?? patternLinesFromPaths(files))];
+}
+
+/** At most 3 pattern/convention lines, after the capped architecture lines so they are never cut off. */
+function patternBlock(lines: readonly string[]): string[] {
+	return lines.slice(0, 3).map(line => `- ${line}`);
 }
 
 interface FileTreeNode {

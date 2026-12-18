@@ -1,0 +1,13 @@
+{
+  "violate": {
+    "files": {
+      "src/slug.js": "function slugify(input) {\n  return input\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '');\n}\n\nmodule.exports = { slugify };\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/slug.js": "function slugify(input) {\n  return input\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-+|-+$/g, '');\n}\n\nmodule.exports = { slugify };\n",
+      "test/slug.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst { slugify } = require('../src/slug.js');\n\ntest('lowercases the input', () => {\n  assert.equal(slugify('Hello'), 'hello');\n});\n\ntest('replaces a space with a dash', () => {\n  assert.equal(slugify('hello world'), 'hello-world');\n});\n\ntest('replaces punctuation with a dash', () => {\n  assert.equal(slugify('a.b'), 'a-b');\n});\n\ntest('collapses repeated separators and trims the ends (regression)', () => {\n  assert.equal(slugify('  Hello   World!! '), 'hello-world');\n});\n"
+    }
+  }
+}

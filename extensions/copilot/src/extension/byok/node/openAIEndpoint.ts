@@ -14,6 +14,8 @@ import { ILogService } from '../../../platform/log/common/logService';
 import { isOpenAiFunctionTool } from '../../../platform/networking/common/fetch';
 import { createCapiRequestBody, IChatEndpoint, ICreateEndpointBodyOptions, IEndpointBody, IMakeChatRequestOptions } from '../../../platform/networking/common/networking';
 import { codingAgentMetadata } from '../../../../../../teenva-agent/src/chat-selection.ts';
+import { hostPlatformForMetadata } from '../../teenvaAgent/terminalPlatform';
+import { teenvaPromptAddendum, teenvaReasoning, teenvaTemperature } from '../../teenvaAgent/teenvaSettings';
 import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { RawMessageConversionCallback } from '../../../platform/networking/common/openai';
 import { IChatWebSocketManager } from '../../../platform/networking/node/chatWebSocketManager';
@@ -328,7 +330,13 @@ export class OpenAIEndpoint extends ChatEndpoint {
 				body.messages = normalizeKimiToolCallIds(body.messages);
 			}
 			this._applyReasoningEffort(body, options);
-			return this._applyConfiguredModelOptions(this._stampCodingAgent(body, options), options);
+			const configured = this._applyConfiguredModelOptions(this._stampCodingAgent(body, options), options);
+			// A temperature the user set wins over the server profile. Zero leaves the choice to the server.
+			const temperature = useCopilotAgentLoop() ? teenvaTemperature() : undefined;
+			if (temperature !== undefined) {
+				configured.temperature = temperature;
+			}
+			return configured;
 		}
 	}
 
@@ -338,7 +346,19 @@ export class OpenAIEndpoint extends ChatEndpoint {
 			return body;
 		}
 		const summarizing = options.debugName === 'summarize' || options.interactionTypeOverride === 'conversation-compaction';
-		body.metadata = codingAgentMetadata(summarizing);
+		const custom = options.customMetadata;
+		body.metadata = codingAgentMetadata(summarizing, {
+			modeName: typeof custom?.teenvaMode === 'string' ? custom.teenvaMode : undefined,
+			sessionId: options.conversationId,
+			reasoning: teenvaReasoning(),
+			promptAddendum: teenvaPromptAddendum(),
+			// The extension host is the machine where the terminal runs. Only this Teenva path adds the keys.
+			platform: hostPlatformForMetadata(),
+		});
+		// After repeated failures the loop asks for the fallback model (`teenva.agent.fallbackModel`).
+		if (typeof custom?.teenvaFallbackModel === 'string' && custom.teenvaFallbackModel) {
+			body.model = custom.teenvaFallbackModel;
+		}
 		return body;
 	}
 

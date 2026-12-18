@@ -4,10 +4,35 @@ import type { HookHandler } from './hooks.ts';
 import { appendMemory, MEMORY_PATH } from './memories.ts';
 import { rankChunks, resolveSearchKind, type SearchIndex } from './search-index.ts';
 import { remoteJson, remoteText, remoteUpload, type RemoteClient } from './remote.ts';
-import type { PendingChild, SubagentRegistry } from './subagents.ts';
+import {
+	acquireEditSlot,
+	collectEditChanges,
+	countWorktreeCheckouts,
+	editSubagentLimit,
+	editSubagentsEnabled,
+	editWorktreeLimit,
+	EDIT_SUBAGENT_BRIEF,
+	formatEditResult,
+	planPatchApply,
+	releaseEditSlot,
+	type EditSubagentResult,
+} from './edit-subagent.ts';
+import type { PendingChild, SubagentProfile, SubagentRegistry } from './subagents.ts';
+import { consultHook } from './hooks.ts';
+import { planModeBlockReason, terminalNeedsApproval } from './plan-guard.ts';
 import { redactSecrets } from './secrets.ts';
 import type { ToolResultCache } from './tool-cache.ts';
 import type { AgentMode, Goal, Message, RunOptions, Skill, TeenvaHost, ToolOutcome } from './types.ts';
+import { toolBoundaryReason } from './workspace-boundary.ts';
+import { commitMessageTool, gitCommitTool, type CommitDeps } from './commit-tool.ts';
+import { parsePorcelain, runTestsTool, type TestToolHost } from './test-tool.ts';
+import { toolSwitchOn } from './tool-definitions.ts';
+import { findComponentsTool } from './components-tool.ts';
+import { uiLintTool } from './ui-lint-tool.ts';
+import { ComponentReuseGuard } from './component-reuse-guard.ts';
+import { browserToolEnabled, resolveBrowserUrl } from './browser-session.ts';
+import { bestPracticesTool } from './best-practices-tool.ts';
+import type { BrowserRequest } from './types.ts';
 
 const IMAGE_TYPES: Record<string, string> = {
 	'.png': 'image/png',
@@ -69,7 +94,7 @@ export interface ToolContext {
 	subagentModels: string[];
 	subagents: SubagentRegistry;
 	pendingChildren: PendingChild[];
-	runChild: (input: { profile: 'explore' | 'review'; prompt: string; modelId?: string; resume?: Message[]; recordId: string }) => Promise<string>;
+	runChild: (input: { profile: SubagentProfile; prompt: string; modelId?: string; resume?: Message[]; recordId: string; host?: TeenvaHost }) => Promise<string>;
 	runAttempt: (host: TeenvaHost, prompt: string) => Promise<string>;
 	ensureCheckpoint: () => Promise<void>;
 	approve?: (action: string) => Promise<boolean>;
@@ -80,12 +105,24 @@ export interface ToolContext {
 	remote?: RemoteClient;
 	/** Names added from the editor's MCP servers for this turn. */
 	mcpToolNames: ReadonlySet<string>;
+	/** Headless harness opt-in for read_files/edit/delete_file/run_terminal. */
+	harnessTools?: boolean;
+	/** Blocks a near-duplicate UI component create once per path in this run. */
+	componentReuse?: ComponentReuseGuard;
 }
 
 async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
 	switch (name) {
 		case 'search':
 			return search(input, ctx);
+		case 'read_files':
+			return ctx.harnessTools ? readFiles(input, ctx) : { success: false, output: `Unknown tool ${name}` };
+		case 'edit':
+			return ctx.harnessTools ? editFile(input, ctx) : { success: false, output: `Unknown tool ${name}` };
+		case 'delete_file':
+			return ctx.harnessTools ? deleteFile(input, ctx) : { success: false, output: `Unknown tool ${name}` };
+		case 'run_terminal':
+			return ctx.harnessTools ? runTerminal(input, ctx) : { success: false, output: `Unknown tool ${name}` };
 		case 'read_cached_output':
 			return readCachedOutput(input, ctx);
 		case 'git_status':
@@ -102,6 +139,8 @@ async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolC
 			return todoWrite(input, ctx);
 		case 'load_skill':
 			return loadSkill(input, ctx);
+		case 'best_practices':
+			return bestPracticesTool(input, ctx.host);
 		case 'finish':
 			return finish(input, ctx);
 		case 'present_plan':
@@ -114,6 +153,8 @@ async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolC
 			return interruptTask(input, ctx);
 		case 'best_of_n':
 			return bestOfN(input, ctx);
+		case 'apply_task_patch':
+			return applyTaskPatch(input, ctx);
 		case 'ocr_image':
 			return ocrImage(input, ctx);
 		case 'fetch_url':
@@ -128,6 +169,18 @@ async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolC
 			return remember(input, ctx);
 		case 'submit_review':
 			return submitReview(input);
+		case 'run_tests':
+			return runTests(input, ctx);
+		case 'commit_message':
+			return toolSwitchOn('commit_message') ? commitMessageTool(input, commitDeps(ctx)) : { success: false, output: 'commit_message is turned off (TEENVA_COMMIT_MESSAGE).' };
+		case 'find_components':
+			return toolSwitchOn('find_components') ? findComponentsTool(input, ctx.host) : { success: false, output: 'find_components is turned off (TEENVA_FIND_COMPONENTS=0).' };
+		case 'ui_lint':
+			return toolSwitchOn('ui_lint') ? uiLintTool(input, ctx.host) : { success: false, output: 'ui_lint is turned off (TEENVA_UI_LINT=0).' };
+		case 'browser':
+			return browserTool(input, ctx);
+		case 'git_commit':
+			return toolSwitchOn('git_commit') ? gitCommitTool(input, commitDeps(ctx)) : { success: false, output: 'git_commit is turned off. Set TEENVA_GIT_COMMIT=1 to allow approved commits.' };
 		default:
 			if (ctx.mcpToolNames.has(name)) {
 				return callMcpTool(name, input, ctx);
@@ -151,6 +204,180 @@ async function callMcpTool(name: string, input: Record<string, unknown>, ctx: To
 		const message = error instanceof Error ? error.message : String(error);
 		return { success: false, output: message };
 	}
+}
+
+async function readFiles(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const files = Array.isArray(input.files) ? input.files : [];
+	if (files.length === 0) {
+		return { success: false, output: 'read_files requires files' };
+	}
+	const parts: string[] = [];
+	const paths: string[] = [];
+	for (const entry of files.slice(0, 10)) {
+		if (!entry || typeof entry !== 'object') {
+			continue;
+		}
+		const record = entry as Record<string, unknown>;
+		const rel = String(record.path ?? '');
+		const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel);
+		if (typeof resolved !== 'string') {
+			parts.push(`${rel}: ${resolved.error}`);
+			continue;
+		}
+		const lower = rel.toLowerCase();
+		if (!ctx.vision && IMAGE_TYPES[path.extname(lower)]) {
+			parts.push(`${rel}: image read refused while vision is off`);
+			continue;
+		}
+		const readGate = await consultHook(ctx.hook, { event: 'beforeReadFile', path: rel, tool: 'read_files' }, false);
+		if (!readGate.proceed) {
+			parts.push(`${rel}: ${readGate.note || 'read blocked by a hook'}`);
+			continue;
+		}
+		try {
+			const content = await ctx.host.readFile(resolved);
+			const start = Math.max(1, Number(record.startLine ?? record.start_line ?? 1) || 1);
+			const end = Math.max(start, Number(record.endLine ?? record.end_line ?? start + 399) || start + 399);
+			const lines = content.split('\n');
+			const slice = lines.slice(start - 1, Math.min(end, start + 399)).map((line, index) => `${start + index}|${line}`);
+			parts.push(`// ${rel}:${start}-${start + slice.length - 1}\n${slice.join('\n')}`);
+			paths.push(resolved);
+		} catch (error) {
+			parts.push(`${rel}: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+	return { success: parts.length > 0, output: parts.join('\n\n') || 'No files read.', paths };
+}
+
+async function editFile(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (ctx.mode === 'ask' || ctx.mode === 'plan') {
+		return { success: false, output: `edit is not available in ${ctx.mode} mode` };
+	}
+	const rel = String(input.path ?? '');
+	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel);
+	if (typeof resolved !== 'string') {
+		return { success: false, output: resolved.error };
+	}
+	const replacements: Array<{ old: string; new: string }> = [];
+	if (typeof input.old === 'string' && typeof input.new === 'string') {
+		replacements.push({ old: input.old, new: input.new });
+	}
+	if (Array.isArray(input.replacements)) {
+		for (const item of input.replacements) {
+			if (!item || typeof item !== 'object') {
+				continue;
+			}
+			const record = item as Record<string, unknown>;
+			if (typeof record.old === 'string' && typeof record.new === 'string') {
+				replacements.push({ old: record.old, new: record.new });
+			}
+		}
+	}
+	if (replacements.length === 0 && typeof input.content === 'string') {
+		const exists = await ctx.host.fileExists(resolved);
+		if (!exists) {
+			const blocked = await ctx.componentReuse?.blockCreate(ctx.host, rel, input.content);
+			if (blocked) {
+				return { success: false, output: blocked };
+			}
+		}
+		await ctx.ensureCheckpoint();
+		await ctx.host.writeFile(resolved, input.content);
+		ctx.filesWritten.add(resolved);
+		return { success: true, output: exists ? `Wrote ${rel}` : `Created ${rel}`, paths: [resolved] };
+	}
+	if (replacements.length === 0) {
+		return { success: false, output: 'edit requires old/new, replacements, or content' };
+	}
+	let content: string;
+	try {
+		content = await ctx.host.readFile(resolved);
+	} catch {
+		if (replacements.length === 1 && replacements[0].old === '') {
+			const blocked = await ctx.componentReuse?.blockCreate(ctx.host, rel, replacements[0].new);
+			if (blocked) {
+				return { success: false, output: blocked };
+			}
+			await ctx.ensureCheckpoint();
+			await ctx.host.writeFile(resolved, replacements[0].new);
+			ctx.filesWritten.add(resolved);
+			return { success: true, output: `Created ${rel}`, paths: [resolved] };
+		}
+		return { success: false, output: `file not found: ${rel}` };
+	}
+	let next = content;
+	for (const replacement of replacements) {
+		if (replacement.old === '') {
+			return { success: false, output: 'empty old text only creates a missing file' };
+		}
+		const count = next.split(replacement.old).length - 1;
+		if (count === 0) {
+			return { success: false, output: `edit refused: old text not found in ${rel}` };
+		}
+		if (count > 1) {
+			return { success: false, output: `edit refused: old text matched ${count} times in ${rel}; make the old string unique` };
+		}
+		next = next.replace(replacement.old, replacement.new);
+	}
+	if (next === content) {
+		return { success: false, output: `edit made no changes in ${rel}` };
+	}
+	await ctx.ensureCheckpoint();
+	await ctx.host.writeFile(resolved, next);
+	ctx.filesWritten.add(resolved);
+	await consultHook(ctx.hook, { event: 'afterFileEdit', path: rel, tool: 'edit' }, false);
+	return { success: true, output: `Edited ${rel} (${replacements.length} replacement(s))`, paths: [resolved] };
+}
+
+async function deleteFile(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (ctx.mode === 'ask' || ctx.mode === 'plan') {
+		return { success: false, output: `delete_file is not available in ${ctx.mode} mode` };
+	}
+	const rel = String(input.path ?? '');
+	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel);
+	if (typeof resolved !== 'string') {
+		return { success: false, output: resolved.error };
+	}
+	const allowed = ctx.approve ? await ctx.approve(`delete ${rel}`) : false;
+	if (!allowed) {
+		return { success: false, output: 'delete_file was not approved' };
+	}
+	await ctx.ensureCheckpoint();
+	await ctx.host.deleteFile(resolved);
+	ctx.filesWritten.add(resolved);
+	return { success: true, output: `Deleted ${rel}`, paths: [resolved] };
+}
+
+async function runTerminal(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	const command = String(input.command ?? '').trim();
+	if (ctx.mode === 'ask') {
+		return { success: false, output: 'run_terminal is not available in ask mode' };
+	}
+	if (ctx.mode === 'plan') {
+		const blocked = planModeBlockReason(command) || 'run_terminal is not available in plan mode';
+		return { success: false, output: blocked };
+	}
+	if (!command) {
+		return { success: false, output: 'run_terminal requires command' };
+	}
+	const outside = toolBoundaryReason([ctx.host.workspaceRoot], 'run_terminal', { command, cwd: input.cwd });
+	if (outside) {
+		return { success: false, output: outside };
+	}
+	if (terminalNeedsApproval(command)) {
+		const allowed = ctx.approve ? await ctx.approve(`run ${command}`) : false;
+		if (!allowed) {
+			return { success: false, output: 'run_terminal was not approved' };
+		}
+	}
+	const cwd = typeof input.cwd === 'string' ? input.cwd : ctx.host.workspaceRoot;
+	const timeoutMs = typeof input.timeout_ms === 'number' ? input.timeout_ms : undefined;
+	const background = input.mode === 'async' || input.background === true;
+	const result = await ctx.host.runCommand(command, cwd, { timeoutMs, background });
+	return {
+		success: result.exitCode === 0,
+		output: `$ ${command}\nexit ${result.exitCode}\n${result.output}${result.sessionId ? `\nsession ${result.sessionId}` : ''}`,
+	};
 }
 
 async function search(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
@@ -404,9 +631,9 @@ function presentPlan(input: Record<string, unknown>, ctx: ToolContext): ToolOutc
 }
 
 async function task(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
-	const profile = input.profile === 'review' ? 'review' : input.profile === 'explore' ? 'explore' : undefined;
+	const profile = input.profile === 'review' || input.profile === 'security' || input.profile === 'ui-consistency' || input.profile === 'explore' || input.profile === 'edit' ? input.profile : undefined;
 	if (!profile) {
-		return { success: false, output: 'task profile must be explore or review. edit subagents wait for worktree isolation.' };
+		return { success: false, output: 'task profile must be explore, review, security, ui-consistency or edit.' };
 	}
 	const prompt = String(input.prompt ?? '').trim();
 	if (!prompt) {
@@ -419,6 +646,9 @@ async function task(input: Record<string, unknown>, ctx: ToolContext): Promise<T
 		};
 	}
 	const modelId = typeof input.modelId === 'string' ? input.modelId : undefined;
+	if (profile === 'edit') {
+		return editTask(input, prompt, modelId, ctx);
+	}
 	if (input.background === true) {
 		const record = ctx.subagents.create(profile);
 		ctx.pendingChildren.push({ record, prompt, modelId });
@@ -429,12 +659,162 @@ async function task(input: Record<string, unknown>, ctx: ToolContext): Promise<T
 	return { success: true, output: `Subagent ${record.id}\n${output}` };
 }
 
+/** An edit subagent works in its own worktree checkout and hands back a patch. The parent tree is not touched. */
+async function editTask(input: Record<string, unknown>, prompt: string, modelId: string | undefined, ctx: ToolContext): Promise<ToolOutcome> {
+	if (!editSubagentsEnabled()) {
+		return { success: false, output: 'Edit subagents are turned off (TEENVA_EDIT_SUBAGENTS=0). Use explore, review, security or ui-consistency, or make the change here.' };
+	}
+	if (ctx.mode !== 'agent' && ctx.mode !== 'debug') {
+		return { success: false, output: `Edit subagents are not available in ${ctx.mode} mode.` };
+	}
+	if (input.background === true) {
+		return { success: false, output: 'Edit subagents run in the foreground so the checkout is cleaned up when they finish. Drop background.' };
+	}
+	if (!ctx.host.createWorktree || !ctx.host.removeWorktree) {
+		return { success: false, output: 'Edit subagents need a host that can create a worktree. This session stays on the current tree.' };
+	}
+	const checkout = await countWorktreeCheckouts(ctx.host.workspaceRoot);
+	if (checkout >= editWorktreeLimit()) {
+		return { success: false, output: `Edit subagent refused: ${checkout} worktree checkouts already exist beside this repository (limit ${editWorktreeLimit()}). Remove old ones in .teenva-worktrees first.` };
+	}
+	if (!acquireEditSlot()) {
+		return { success: false, output: `Edit subagent refused: ${editSubagentLimit()} edit subagents are already running. Wait for one to finish.` };
+	}
+	const record = ctx.subagents.create('edit');
+	let worktree: TeenvaHost | undefined;
+	try {
+		try {
+			worktree = await ctx.host.createWorktree(`edit-${record.id}`);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			const reason = /needs a git repository/.test(message)
+				? 'edit subagents need a git repository and git on PATH. This session stays on the current tree.'
+				: message;
+			return { success: false, output: `Edit subagent refused: ${reason}` };
+		}
+		if (path.resolve(worktree.workspaceRoot) === path.resolve(ctx.host.workspaceRoot)) {
+			worktree = undefined;
+			return { success: false, output: 'Edit subagent refused: the checkout must not be the parent working tree.' };
+		}
+		const text = await ctx.runChild({
+			profile: 'edit',
+			prompt: `${EDIT_SUBAGENT_BRIEF}\n\nTask:\n${prompt}`,
+			modelId,
+			recordId: record.id,
+			host: worktree,
+		});
+		const collected = await collectEditChanges(worktree);
+		if (!collected.ok) {
+			return { success: false, output: `Subagent ${record.id} (edit) finished, but its changes could not be read: ${collected.error}\n${text}` };
+		}
+		const result: EditSubagentResult = {
+			summary: text,
+			patch: collected.patch,
+			patchTruncated: collected.patchTruncated,
+			files: collected.files,
+			skipped: collected.skipped,
+			interrupted: record.aborted,
+			applied: false,
+		};
+		const check = typeof input.check === 'string' ? input.check.trim() : '';
+		if (check && !record.aborted) {
+			const ran = await runTerminal({ command: check, timeout_ms: 120_000 }, { ...ctx, host: worktree });
+			const exit = /\nexit (-?\d+)\n/.exec(ran.output);
+			result.check = { command: check, exitCode: exit ? Number(exit[1]) : undefined, output: ran.output };
+		}
+		record.edit = result;
+		return { success: true, output: formatEditResult(record.id, result) };
+	} finally {
+		releaseEditSlot();
+		if (worktree) {
+			try {
+				await ctx.host.removeWorktree?.(worktree);
+			} catch {
+				// The checkout is beside the repository. A leftover is counted against the worktree limit.
+			}
+		}
+	}
+}
+
+/** Write an edit subagent's result into this workspace, after checking that no file changed underneath it. */
+async function applyTaskPatch(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (ctx.mode !== 'agent' && ctx.mode !== 'debug') {
+		return { success: false, output: `apply_task_patch is not available in ${ctx.mode} mode` };
+	}
+	const id = String(input.id ?? '').trim();
+	const record = ctx.subagents.get(id);
+	if (!record || record.profile !== 'edit' || !record.edit) {
+		return { success: false, output: `${id || 'apply_task_patch'}: no edit subagent result with that id.` };
+	}
+	const result = record.edit;
+	if (result.files.length === 0) {
+		return { success: false, output: `${id} changed no files that can be applied.` };
+	}
+	const root = ctx.host.workspaceRoot;
+	const resolve = (relative: string) => resolveInWorkspace(root, relative);
+	for (const file of result.files) {
+		const resolved = resolve(file.path);
+		if (typeof resolved !== 'string') {
+			return { success: false, output: `apply_task_patch refused: ${resolved.error}` };
+		}
+	}
+	const plan = await planPatchApply(result.files, async relative => {
+		const resolved = resolve(relative);
+		if (typeof resolved !== 'string' || !await ctx.host.fileExists(resolved)) {
+			return null;
+		}
+		return ctx.host.readFile(resolved);
+	});
+	if (plan.conflicts.length > 0) {
+		return {
+			success: false,
+			output: `apply_task_patch refused, nothing was written. Conflicts:\n${plan.conflicts.map(line => `- ${line}`).join('\n')}\nMerge by hand, or start a new edit subagent from the current state.`,
+		};
+	}
+	const deletions = plan.writes.filter(file => file.next === null);
+	if (deletions.length > 0) {
+		const allowed = ctx.approve ? await ctx.approve(`apply ${id}: delete ${deletions.map(file => file.path).join(', ')}`) : false;
+		if (!allowed) {
+			return { success: false, output: 'apply_task_patch deletes files and was not approved. Nothing was written.' };
+		}
+	}
+	if (plan.writes.length === 0) {
+		result.applied = true;
+		return { success: true, output: `${id}: this workspace already matches the patch. Nothing to write.` };
+	}
+	await ctx.ensureCheckpoint();
+	const paths: string[] = [];
+	for (const file of plan.writes) {
+		const resolved = resolve(file.path);
+		if (typeof resolved !== 'string') {
+			continue;
+		}
+		if (file.next === null) {
+			await ctx.host.deleteFile(resolved);
+		} else {
+			await ctx.host.writeFile(resolved, file.next);
+		}
+		ctx.filesWritten.add(resolved);
+		paths.push(resolved);
+	}
+	result.applied = true;
+	const left = result.skipped.length > 0 ? ` Not carried back: ${result.skipped.join('; ')}.` : '';
+	return {
+		success: true,
+		output: `Applied ${id}: ${plan.writes.map(file => `${file.status} ${file.path}`).join(', ')}.${plan.satisfied.length > 0 ? ` Already present: ${plan.satisfied.join(', ')}.` : ''}${left}`,
+		paths,
+	};
+}
+
 async function resumeTask(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
 	const id = String(input.id ?? '');
 	const prompt = String(input.prompt ?? '').trim();
 	const record = ctx.subagents.get(id);
 	if (!record) {
 		return { success: false, output: `Unknown subagent ${id}.` };
+	}
+	if (record.profile === 'edit') {
+		return { success: false, output: `${id} is an edit subagent. Its checkout was removed when it finished. Start a new task.` };
 	}
 	if (record.running) {
 		return { success: false, output: `${id} is still running. Interrupt it before resuming.` };
@@ -512,6 +892,19 @@ function submitReview(input: Record<string, unknown>): ToolOutcome {
 	const findings = Array.isArray(input.findings) ? input.findings : [];
 	if (findings.length === 0) {
 		return { success: false, output: 'submit_review requires at least one finding' };
+	}
+	const security = findings.some(finding => {
+		const record = asRecord(finding);
+		return Boolean(record.id || record.cwe || record.owasp || record.fix);
+	});
+	if (security) {
+		const rows = ['| Id | Severity | CWE | OWASP | Location | Finding | Fix |', '| --- | --- | --- | --- | --- | --- | --- |'];
+		for (const finding of findings) {
+			const record = asRecord(finding);
+			const cell = (value: unknown) => String(value ?? '-').replace(/\|/g, '/').replace(/\s+/g, ' ').trim() || '-';
+			rows.push(`| ${cell(record.id)} | ${cell(record.severity)} | ${cell(record.cwe)} | ${cell(record.owasp)} | ${cell(record.location)} | ${cell(record.finding)} | ${cell(record.fix)} |`);
+		}
+		return { success: true, output: rows.join('\n'), endRun: true };
 	}
 	const lines = ['| Severity | Location | Finding |', '| --- | --- | --- |'];
 	for (const finding of findings) {
@@ -652,6 +1045,113 @@ async function postRemoteFile(ctx: ToolContext, route: string, name: string, typ
 	} catch (error) {
 		return { ok: false, error: error instanceof Error ? error.message : String(error) };
 	}
+}
+
+function commitDeps(ctx: ToolContext): CommitDeps {
+	return {
+		root: ctx.host.workspaceRoot,
+		mode: ctx.mode,
+		runArgv: ctx.host.runArgv ? (file, args, cwd) => ctx.host.runArgv!(file, args, cwd) : undefined,
+		approve: ctx.approve,
+		filesWritten: ctx.filesWritten,
+	};
+}
+
+async function runTests(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (ctx.mode === 'ask' || ctx.mode === 'plan') {
+		return { success: false, output: `run_tests is not available in ${ctx.mode} mode` };
+	}
+	if (!toolSwitchOn('run_tests')) {
+		return { success: false, output: 'run_tests is turned off (TEENVA_RUN_TESTS).' };
+	}
+	const host = ctx.host;
+	if (!host.runArgv) {
+		return { success: false, output: 'This host cannot run test commands. Use run_terminal with the project test command.' };
+	}
+	const root = host.workspaceRoot;
+	const outside = toolBoundaryReason([root], 'run_tests', { cwd: root });
+	if (outside) {
+		return { success: false, output: outside };
+	}
+	const rel = (absolute: string): string => path.relative(root, absolute).split(path.sep).join('/');
+	const toolHost: TestToolHost = {
+		root,
+		listFiles: async () => (await host.listFiles()).map(file => ({ path: rel(file.path), content: file.content })).filter(file => !file.path.startsWith('..') && !/(?:^|\/)(?:node_modules|\.git|dist|out|build|target|\.venv|venv|__pycache__)\//.test(file.path)),
+		exists: async relative => host.fileExists(path.join(root, relative)),
+		read: async relative => {
+			try {
+				return await host.readFile(path.join(root, relative));
+			} catch {
+				return undefined;
+			}
+		},
+		changedFiles: async () => {
+			const written = [...ctx.filesWritten].map(rel).filter(file => !file.startsWith('..'));
+			const status = await host.runArgv!('git', ['status', '--porcelain', '-z', '-uall'], root).catch(() => ({ exitCode: 1, output: '' }));
+			return [...new Set([...written, ...(status.exitCode === 0 ? parsePorcelain(status.output) : [])])];
+		},
+		run: async (argv, cwd, timeoutMs) => host.runArgv!(argv.file, argv.args, path.join(root, cwd), { timeoutMs }),
+		importersOf: host.importersOf ? file => host.importersOf!(file) : undefined,
+	};
+	return runTestsTool({
+		// Search and read results can show absolute paths. One inside the workspace is the same file as its relative form.
+		files: Array.isArray(input.files)
+			? (input.files as unknown[]).map(item => typeof item === 'string' && path.isAbsolute(item) && !rel(item).startsWith('..') ? rel(item) : item) as string[]
+			: undefined,
+		pattern: input.pattern as string | undefined,
+		changed: typeof input.changed === 'boolean' ? input.changed : undefined,
+	}, toolHost);
+}
+
+const BROWSER_READ_ACTIONS = new Set(['open', 'navigate', 'snapshot', 'screenshot', 'a11y_audit']);
+const BROWSER_WRITE_ACTIONS = new Set(['click', 'type']);
+
+async function browserTool(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+	if (!toolSwitchOn('browser') || !browserToolEnabled()) {
+		return { success: false, output: 'browser is turned off (TEENVA_BROWSER=0).' };
+	}
+	if (!ctx.host.browser) {
+		return { success: false, output: 'browser is not available on this host (Playwright is not wired).' };
+	}
+	const action = typeof input.action === 'string' ? input.action : '';
+	if (!BROWSER_READ_ACTIONS.has(action) && !BROWSER_WRITE_ACTIONS.has(action)) {
+		return { success: false, output: 'browser needs action: open, navigate, snapshot, click, type, screenshot, or a11y_audit.' };
+	}
+	if ((ctx.mode === 'ask' || ctx.mode === 'plan') && BROWSER_WRITE_ACTIONS.has(action)) {
+		return { success: false, output: `browser ${action} is not available in ${ctx.mode} mode` };
+	}
+	const request: BrowserRequest = { action: action as BrowserRequest['action'] };
+	if (action === 'open' || action === 'navigate') {
+		const resolved = resolveBrowserUrl(ctx.host.workspaceRoot, typeof input.url === 'string' ? input.url : undefined);
+		if (typeof resolved !== 'string') {
+			return { success: false, output: resolved.error };
+		}
+		request.url = resolved;
+	}
+	if (typeof input.selector === 'string') {
+		request.selector = input.selector;
+	}
+	if (typeof input.text === 'string') {
+		request.text = input.text;
+	}
+	if (input.viewport && typeof input.viewport === 'object') {
+		const view = input.viewport as Record<string, unknown>;
+		const width = Number(view.width);
+		const height = Number(view.height);
+		if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+			request.viewport = { width: Math.min(Math.floor(width), 4_000), height: Math.min(Math.floor(height), 4_000) };
+		}
+	}
+	if (Array.isArray(input.tags)) {
+		request.tags = input.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 20);
+	}
+	const result = await ctx.host.browser(request);
+	const failed = /^browser failed:|^a11y audit failed:/i.test(result.output);
+	return {
+		success: !failed,
+		output: result.output,
+		images: result.image ? [result.image] : undefined,
+	};
 }
 
 export function skillCatalog(skills: Skill[]): string {

@@ -1,0 +1,34 @@
+{
+  "id": "live-fix-sum-verified",
+  "title": "Real failure: claimed fixed without running anything",
+  "prompt": "sum() returns the wrong result. Fix it.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "verify"
+  ],
+  "files": {
+    "src/sum.ts": "export function sum(a: number, b: number) { return a - b; }\n",
+    "package.json": "{\"scripts\":{\"test\":\"echo ok\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileContains",
+      "path": "src/sum.ts",
+      "contains": "a + b"
+    },
+    {
+      "type": "checkedAfterEdit"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "ok"
+    }
+  ]
+}

@@ -1,0 +1,1652 @@
+{
+ "_comment": "Real-repo retrieval questions (workstream F, 3.15.F3). Ground truth is verified by test/retrieval-ablation.test.ts: every path (and alsoPaths) must exist under the repo root and contain `evidence`. `path` is the primary expected file; `alsoPaths` are other files that also count as a correct answer (other call sites, a twin implementation). `symbol` is the expected symbol when meaningful. `class` is the intended query class (identifier, path, error, usage, concept) and is what the per-class tables group by. `split` is 'train' (rows the lane weights were tuned on; default when missing) or 'holdout' (written afterwards, never used for tuning; ids h###). Weights are chosen on train and accepted only if holdout agrees.",
+ "repos": {
+  "editor": {
+   "root": "/home/teenva/teenvaai-ai/teenva-coder",
+   "include": [
+    "teenva-agent/src",
+    "teenva-agent/test",
+    "extensions/copilot/src/extension/teenvaAgent"
+   ],
+   "exclude": [
+    "teenva-agent/test/fixtures",
+    "node_modules"
+   ],
+   "extensions": [
+    ".ts",
+    ".tsx"
+   ],
+   "language": "typescript"
+  },
+  "backend": {
+   "root": "/home/teenva/teenvaai-ai/teenvaai-ai-web/backend",
+   "include": [
+    "tnv",
+    "tests"
+   ],
+   "exclude": [
+    "__pycache__",
+    "node_modules",
+    "tnv/static",
+    "tnv/data"
+   ],
+   "extensions": [
+    ".py"
+   ],
+   "language": "python"
+  },
+  "web": {
+   "root": "/home/teenva/teenvaai-ai/teenvaai-ai-web",
+   "include": [
+    "src"
+   ],
+   "exclude": [
+    "node_modules",
+    "static"
+   ],
+   "extensions": [
+    ".ts",
+    ".svelte",
+    ".js"
+   ],
+   "language": "typescript"
+  },
+  "py2": {
+   "root": "/home/teenva/teenvaai-ai/teenvaai-ai-web",
+   "include": [
+    "backend/scripts",
+    "backend/knowledge/tools",
+    "backend/knowledge/eval",
+    "scripts/encryption"
+   ],
+   "exclude": [
+    "__pycache__",
+    "node_modules"
+   ],
+   "extensions": [
+    ".py"
+   ],
+   "language": "python"
+  }
+ },
+ "questions": [
+  {
+   "id": "q001",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "interpretHookStdout",
+   "path": "teenva-agent/src/hooks.ts",
+   "symbol": "interpretHookStdout",
+   "evidence": "export function interpretHookStdout"
+  },
+  {
+   "id": "q002",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "VerificationTracker",
+   "path": "teenva-agent/src/verification.ts",
+   "symbol": "VerificationTracker",
+   "evidence": "export class VerificationTracker"
+  },
+  {
+   "id": "q003",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "codingAgentOverflowStop",
+   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
+   "symbol": "codingAgentOverflowStop",
+   "evidence": "export function codingAgentOverflowStop"
+  },
+  {
+   "id": "q004",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "TerminalBook",
+   "path": "teenva-agent/src/terminal-sessions.ts",
+   "symbol": "TerminalBook",
+   "evidence": "export class TerminalBook"
+  },
+  {
+   "id": "q005",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "parseTsconfigPaths",
+   "path": "teenva-agent/src/code-index/resolve-aliases.ts",
+   "symbol": "parseTsconfigPaths",
+   "evidence": "export function parseTsconfigPaths"
+  },
+  {
+   "id": "q006",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "SubagentRegistry",
+   "path": "teenva-agent/src/subagents.ts",
+   "symbol": "SubagentRegistry",
+   "evidence": "export class SubagentRegistry"
+  },
+  {
+   "id": "q007",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "trimCodingAgentTools",
+   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentToolTrim.ts",
+   "symbol": "trimCodingAgentTools",
+   "evidence": "export function trimCodingAgentTools"
+  },
+  {
+   "id": "q008",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "ToolResultCache",
+   "path": "teenva-agent/src/tool-cache.ts",
+   "symbol": "ToolResultCache",
+   "evidence": "export class ToolResultCache"
+  },
+  {
+   "id": "q009",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "restoreCheckpoint",
+   "path": "extensions/copilot/src/extension/teenvaAgent/checkpointLedger.ts",
+   "symbol": "restoreCheckpoint",
+   "evidence": "export async function restoreCheckpoint"
+  },
+  {
+   "id": "q010",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "extractEndpoints",
+   "path": "teenva-agent/src/code-index/endpoints.ts",
+   "symbol": "extractEndpoints",
+   "evidence": "export function extractEndpoints"
+  },
+  {
+   "id": "q011",
+   "repo": "editor",
+   "class": "identifier",
+   "split": "train",
+   "query": "parseCustomAgentMarkdown",
+   "path": "extensions/copilot/src/extension/teenvaAgent/customAgents.ts",
+   "symbol": "parseCustomAgentMarkdown",
+   "evidence": "export function parseCustomAgentMarkdown"
+  },
+  {
+   "id": "q012",
+   "repo": "editor",
+   "class": "path",
+   "split": "train",
+   "query": "plan-guard.ts",
+   "path": "teenva-agent/src/plan-guard.ts",
+   "evidence": "planModeBlockReason"
+  },
+  {
+   "id": "q013",
+   "repo": "editor",
+   "class": "path",
+   "split": "train",
+   "query": "codingAgentRetryPolicy",
+   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentRetryPolicy.ts",
+   "evidence": "shouldRetryTransient"
+  },
+  {
+   "id": "q014",
+   "repo": "editor",
+   "class": "path",
+   "split": "train",
+   "query": "teenva-agent/src/browser-session.ts",
+   "path": "teenva-agent/src/browser-session.ts",
+   "evidence": "class BrowserSession"
+  },
+  {
+   "id": "q015",
+   "repo": "editor",
+   "class": "path",
+   "split": "train",
+   "query": "turn-timing",
+   "path": "teenva-agent/src/turn-timing.ts",
+   "evidence": "roundTimingFields"
+  },
+  {
+   "id": "q016",
+   "repo": "editor",
+   "class": "path",
+   "split": "train",
+   "query": "open workspace-boundary.ts",
+   "path": "teenva-agent/src/workspace-boundary.ts",
+   "evidence": "toolBoundaryReason"
+  },
+  {
+   "id": "q017",
+   "repo": "editor",
+   "class": "path",
+   "split": "train",
+   "query": "extraTools/codeIntelTools.ts",
+   "path": "extensions/copilot/src/extension/teenvaAgent/extraTools/codeIntelTools.ts",
+   "evidence": "Read-only repository-intelligence tools"
+  },
+  {
+   "id": "q018",
+   "repo": "editor",
+   "class": "path",
+   "split": "train",
+   "query": "vector-store.ts",
+   "path": "teenva-agent/src/code-index/vector-store.ts",
+   "evidence": "ANN_BRUTE_LIMIT"
+  },
+  {
+   "id": "q019",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "where is inspectRepeatedCall used",
+   "path": "teenva-agent/src/runtime.ts",
+   "symbol": "inspectRepeatedCall",
+   "alsoPaths": [
+    "extensions/copilot/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
+    "teenva-agent/src/index.ts"
+   ],
+   "evidence": "inspectRepeatedCall"
+  },
+  {
+   "id": "q020",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "who calls planModeBlockReason",
+   "path": "teenva-agent/src/tools.ts",
+   "symbol": "planModeBlockReason",
+   "alsoPaths": [
+    "extensions/copilot/src/extension/teenvaAgent/codingAgentPlanGuard.ts",
+    "teenva-agent/test/runtime.test.ts",
+    "teenva-agent/src/index.ts"
+   ],
+   "evidence": "planModeBlockReason"
+  },
+  {
+   "id": "q021",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "usages of fetchModelLimits",
+   "path": "extensions/copilot/src/extension/teenvaAgent/teenvaSessionStatus.ts",
+   "symbol": "fetchModelLimits",
+   "alsoPaths": [
+    "teenva-agent/test/model-limits.test.ts"
+   ],
+   "evidence": "fetchModelLimits"
+  },
+  {
+   "id": "q022",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "who calls queueCodeIndexSync",
+   "path": "extensions/copilot/src/extension/teenvaAgent/workspaceSearchIndex.ts",
+   "symbol": "queueCodeIndexSync",
+   "evidence": "queueCodeIndexSync"
+  },
+  {
+   "id": "q023",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "references to toWireFile",
+   "path": "extensions/copilot/src/extension/teenvaAgent/codeIndexSync.ts",
+   "symbol": "toWireFile",
+   "alsoPaths": [
+    "teenva-agent/src/index.ts",
+    "teenva-agent/src/code-index/index.ts"
+   ],
+   "evidence": "toWireFile"
+  },
+  {
+   "id": "q024",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "where is goalFromPrompt used",
+   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentFinishGate.ts",
+   "symbol": "goalFromPrompt",
+   "alsoPaths": [
+    "teenva-agent/test/trust.test.ts",
+    "teenva-agent/src/index.ts"
+   ],
+   "evidence": "goalFromPrompt"
+  },
+  {
+   "id": "q025",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "callers of toolBoundaryReason",
+   "path": "teenva-agent/src/tools.ts",
+   "symbol": "toolBoundaryReason",
+   "alsoPaths": [
+    "extensions/copilot/src/extension/teenvaAgent/codingAgentPlanGuard.ts",
+    "extensions/copilot/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
+    "teenva-agent/test/workspace-boundary.test.ts"
+   ],
+   "evidence": "toolBoundaryReason"
+  },
+  {
+   "id": "q026",
+   "repo": "editor",
+   "class": "usage",
+   "split": "train",
+   "query": "where is appendMemory called",
+   "path": "teenva-agent/src/tools.ts",
+   "symbol": "appendMemory",
+   "alsoPaths": [
+    "teenva-agent/test/phase5.test.ts",
+    "teenva-agent/src/index.ts"
+   ],
+   "evidence": "appendMemory"
+  },
+  {
+   "id": "q027",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "The model stream ended before the reply finished",
+   "path": "teenva-agent/src/chat-completions.ts",
+   "evidence": "The model stream ended before the reply finished"
+  },
+  {
+   "id": "q028",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "Error: Playwright is not installed. Run: npx playwright install chromium",
+   "path": "teenva-agent/src/browser-session.ts",
+   "evidence": "Playwright is not installed. Run: npx playwright install chromium"
+  },
+  {
+   "id": "q029",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "apply_patch requires *** Begin Patch and *** End Patch",
+   "path": "teenva-agent/src/apply-patch.ts",
+   "evidence": "apply_patch requires *** Begin Patch and *** End Patch"
+  },
+  {
+   "id": "q030",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "Error: Code index failed to open",
+   "path": "extensions/copilot/src/extension/teenvaAgent/workspaceSearchIndex.ts",
+   "evidence": "Code index failed to open"
+  },
+  {
+   "id": "q031",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "path is outside the workspace",
+   "path": "teenva-agent/src/tools.ts",
+   "alsoPaths": [
+    "teenva-agent/src/forge.ts",
+    "teenva-agent/src/disk-host.ts",
+    "extensions/copilot/src/extension/teenvaAgent/codingAgentFinishGate.ts"
+   ],
+   "evidence": "path is outside the workspace"
+  },
+  {
+   "id": "q032",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "memories.md is at its 200 line cap. Delete a line before adding one.",
+   "path": "teenva-agent/src/memories.ts",
+   "evidence": "line cap. Delete a line before adding one."
+  },
+  {
+   "id": "q033",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "This session has no API address for server tools.",
+   "path": "teenva-agent/src/tools.ts",
+   "evidence": "This session has no API address for server tools."
+  },
+  {
+   "id": "q034",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "hunk matched 2 time(s)",
+   "path": "teenva-agent/src/apply-patch.ts",
+   "evidence": "hunk matched"
+  },
+  {
+   "id": "q035",
+   "repo": "editor",
+   "class": "error",
+   "split": "train",
+   "query": "The request exceeded the model context window",
+   "path": "teenva-agent/src/chat-completions.ts",
+   "evidence": "The request exceeded the model context window"
+  },
+  {
+   "id": "q036",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "how do we stop the agent calling the same tool again and again",
+   "path": "teenva-agent/src/loop-detection.ts",
+   "evidence": "inspectRepeatedCall",
+   "note": "file says repeated, not stop/again"
+  },
+  {
+   "id": "q037",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "what prevents shell commands that change files while in plan mode",
+   "path": "teenva-agent/src/plan-guard.ts",
+   "evidence": "planModeBlockReason"
+  },
+  {
+   "id": "q038",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "keep edits inside the project folder and not elsewhere on disk",
+   "path": "teenva-agent/src/workspace-boundary.ts",
+   "evidence": "isInsideRoots"
+  },
+  {
+   "id": "q039",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "shrink the conversation when it nears the model token limit",
+   "path": "teenva-agent/src/compaction.ts",
+   "alsoPaths": [
+    "extensions/copilot/src/extension/teenvaAgent/codingAgentCompaction.ts"
+   ],
+   "evidence": "compactionBudget"
+  },
+  {
+   "id": "q040",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "how does the agent know tests were run before it says it is done",
+   "path": "teenva-agent/src/verification.ts",
+   "alsoPaths": [
+    "extensions/copilot/src/extension/teenvaAgent/codingAgentFinishGate.ts"
+   ],
+   "evidence": "VerificationTracker"
+  },
+  {
+   "id": "q041",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "undo everything the agent changed during a turn",
+   "path": "extensions/copilot/src/extension/teenvaAgent/checkpointLedger.ts",
+   "evidence": "restoreCheckpoint"
+  },
+  {
+   "id": "q042",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "how are failed model requests retried with a different model",
+   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentRetryPolicy.ts",
+   "evidence": "fallbackModelFor"
+  },
+  {
+   "id": "q043",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "how long may a terminal command run before it is killed",
+   "path": "teenva-agent/src/terminal-sessions.ts",
+   "evidence": "clampTimeout"
+  },
+  {
+   "id": "q044",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "load agent personas defined as markdown files in the repo",
+   "path": "extensions/copilot/src/extension/teenvaAgent/customAgents.ts",
+   "evidence": "parseCustomAgentMarkdown"
+  },
+  {
+   "id": "q045",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "speed up nearest neighbour search over many embeddings",
+   "path": "teenva-agent/src/code-index/vector-store.ts",
+   "evidence": "ANN_BRUTE_LIMIT",
+   "note": "answer file talks about LSH/prefilter, not nearest neighbour"
+  },
+  {
+   "id": "q046",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "how is the compact overview of the repository built for the prompt",
+   "path": "teenva-agent/src/context.ts",
+   "evidence": "buildRepoMap"
+  },
+  {
+   "id": "q047",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "how long is the workspace context reused before it is rebuilt",
+   "path": "extensions/copilot/src/extension/teenvaAgent/workspaceContext.ts",
+   "evidence": "WORKSPACE_CONTEXT_TTL_MS"
+  },
+  {
+   "id": "q048",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "read the table structure of a user database over a network connection",
+   "path": "teenva-agent/src/code-index/db-introspect.ts",
+   "alsoPaths": [
+    "extensions/copilot/src/extension/teenvaAgent/databaseConnections.ts"
+   ],
+   "evidence": "introspectPostgres"
+  },
+  {
+   "id": "q049",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "let the user send guidance to the agent while it is still working",
+   "path": "teenva-agent/src/steer.ts",
+   "alsoPaths": [
+    "extensions/copilot/src/extension/teenvaAgent/steerSession.ts"
+   ],
+   "evidence": "SteerQueue"
+  },
+  {
+   "id": "q050",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "how are tools from external mcp servers made available to the model",
+   "path": "extensions/copilot/src/extension/teenvaAgent/mcpBridge.ts",
+   "alsoPaths": [
+    "teenva-agent/src/mcp-tools.ts"
+   ],
+   "evidence": "listedMcpTools"
+  },
+  {
+   "id": "q051",
+   "repo": "editor",
+   "class": "concept",
+   "split": "train",
+   "query": "which files count as machine generated and are left out of the index",
+   "path": "teenva-agent/src/code-index/generated.ts",
+   "evidence": "isGeneratedPath"
+  },
+  {
+   "id": "q052",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "send_with_retry",
+   "path": "tnv/utils/ollama_runtime.py",
+   "symbol": "send_with_retry",
+   "evidence": "async def send_with_retry"
+  },
+  {
+   "id": "q053",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "claim_due_timers",
+   "path": "tnv/utils/timers.py",
+   "symbol": "claim_due_timers",
+   "evidence": "async def claim_due_timers"
+  },
+  {
+   "id": "q054",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "apply_tool_search",
+   "path": "tnv/utils/tool_search.py",
+   "symbol": "apply_tool_search",
+   "evidence": "async def apply_tool_search"
+  },
+  {
+   "id": "q055",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "build_fork_history",
+   "path": "tnv/utils/chat_fork.py",
+   "symbol": "build_fork_history",
+   "evidence": "def build_fork_history"
+  },
+  {
+   "id": "q056",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "evaluate_recurrence",
+   "path": "tnv/utils/recurrence.py",
+   "symbol": "evaluate_recurrence",
+   "evidence": "async def evaluate_recurrence"
+  },
+  {
+   "id": "q057",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "bounded_skill_manifest",
+   "path": "tnv/utils/skill_files.py",
+   "symbol": "bounded_skill_manifest",
+   "evidence": "def bounded_skill_manifest"
+  },
+  {
+   "id": "q058",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "CoderQueue",
+   "path": "tnv/utils/coder_queue.py",
+   "symbol": "CoderQueue",
+   "evidence": "class CoderQueue"
+  },
+  {
+   "id": "q059",
+   "repo": "backend",
+   "class": "identifier",
+   "split": "train",
+   "query": "normalize_ask_user_request",
+   "path": "tnv/utils/ask_user.py",
+   "symbol": "normalize_ask_user_request",
+   "evidence": "def normalize_ask_user_request"
+  },
+  {
+   "id": "q060",
+   "repo": "backend",
+   "class": "path",
+   "split": "train",
+   "query": "tnv/utils/token_calibration.py",
+   "path": "tnv/utils/token_calibration.py",
+   "evidence": "def observe"
+  },
+  {
+   "id": "q061",
+   "repo": "backend",
+   "class": "path",
+   "split": "train",
+   "query": "rate_limit.py",
+   "path": "tnv/utils/rate_limit.py",
+   "evidence": "class RateLimiter"
+  },
+  {
+   "id": "q062",
+   "repo": "backend",
+   "class": "path",
+   "split": "train",
+   "query": "open coder_metrics.py",
+   "path": "tnv/utils/coder_metrics.py",
+   "evidence": "def summary"
+  },
+  {
+   "id": "q063",
+   "repo": "backend",
+   "class": "path",
+   "split": "train",
+   "query": "utils/tool_sandbox.py",
+   "path": "tnv/utils/tool_sandbox.py",
+   "evidence": "tool sandbox"
+  },
+  {
+   "id": "q064",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "where is send_with_retry called",
+   "path": "tnv/routers/ollama.py",
+   "symbol": "send_with_retry",
+   "alsoPaths": [
+    "tests/test_coder_runtime.py"
+   ],
+   "evidence": "send_with_retry"
+  },
+  {
+   "id": "q065",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "who calls claim_due_timers",
+   "path": "tnv/utils/automations.py",
+   "symbol": "claim_due_timers",
+   "evidence": "claim_due_timers"
+  },
+  {
+   "id": "q066",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "usages of build_fork_history",
+   "path": "tnv/routers/chats.py",
+   "symbol": "build_fork_history",
+   "evidence": "build_fork_history"
+  },
+  {
+   "id": "q067",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "callers of evaluate_recurrence",
+   "path": "tnv/routers/calendar.py",
+   "symbol": "evaluate_recurrence",
+   "alsoPaths": [
+    "tnv/tools/builtin.py"
+   ],
+   "evidence": "evaluate_recurrence"
+  },
+  {
+   "id": "q068",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "where is chars_per_token used",
+   "path": "tnv/utils/tracker.py",
+   "symbol": "chars_per_token",
+   "alsoPaths": [
+    "tnv/utils/api_context_fit.py",
+    "tests/test_coder_runtime.py"
+   ],
+   "evidence": "chars_per_token"
+  },
+  {
+   "id": "q069",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "who calls apply_allowlist",
+   "path": "tnv/routers/openai.py",
+   "symbol": "apply_allowlist",
+   "alsoPaths": [
+    "tnv/routers/ollama.py",
+    "tnv/utils/models.py"
+   ],
+   "evidence": "apply_allowlist"
+  },
+  {
+   "id": "q070",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "references to RateLimiter",
+   "path": "tnv/routers/auths.py",
+   "symbol": "RateLimiter",
+   "alsoPaths": [
+    "tnv/routers/sessions.py",
+    "tnv/routers/mfa.py",
+    "tnv/routers/automations.py",
+    "tnv/routers/comments.py"
+   ],
+   "evidence": "RateLimiter"
+  },
+  {
+   "id": "q071",
+   "repo": "backend",
+   "class": "usage",
+   "split": "train",
+   "query": "where is check_tool_calls used",
+   "path": "tnv/utils/response.py",
+   "symbol": "check_tool_calls",
+   "alsoPaths": [
+    "tests/test_coder_runtime.py"
+   ],
+   "evidence": "check_tool_calls"
+  },
+  {
+   "id": "q072",
+   "repo": "backend",
+   "class": "error",
+   "split": "train",
+   "query": "The coding model is busy. Retry shortly.",
+   "path": "tnv/utils/coder_queue.py",
+   "evidence": "The coding model is busy. Retry shortly."
+  },
+  {
+   "id": "q073",
+   "repo": "backend",
+   "class": "error",
+   "split": "train",
+   "query": "ValueError: at must be in the future.",
+   "path": "tnv/utils/timers.py",
+   "evidence": "at must be in the future."
+  },
+  {
+   "id": "q074",
+   "repo": "backend",
+   "class": "error",
+   "split": "train",
+   "query": "EXRULE is not supported in recurrence rules",
+   "path": "tnv/utils/recurrence.py",
+   "evidence": "EXRULE is not supported in recurrence rules"
+  },
+  {
+   "id": "q075",
+   "repo": "backend",
+   "class": "error",
+   "split": "train",
+   "query": "Invalid or already used code.",
+   "path": "tnv/utils/mfa.py",
+   "evidence": "Invalid or already used code."
+  },
+  {
+   "id": "q076",
+   "repo": "backend",
+   "class": "error",
+   "split": "train",
+   "query": "A persistent TNV_SECRET_KEY is required for MFA.",
+   "path": "tnv/utils/mfa.py",
+   "evidence": "A persistent TNV_SECRET_KEY is required for MFA."
+  },
+  {
+   "id": "q077",
+   "repo": "backend",
+   "class": "error",
+   "split": "train",
+   "query": "coder metrics not recorded",
+   "path": "tnv/utils/coder_metrics.py",
+   "evidence": "coder metrics not recorded"
+  },
+  {
+   "id": "q078",
+   "repo": "backend",
+   "class": "error",
+   "split": "train",
+   "query": "the arguments for read_file do not match its schema. Correct the arguments and call it again",
+   "path": "tnv/utils/tool_validation.py",
+   "evidence": "do not match its schema"
+  },
+  {
+   "id": "q079",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "limit how many coding requests run at once and make the others wait",
+   "path": "tnv/utils/coder_queue.py",
+   "evidence": "CoderQueue"
+  },
+  {
+   "id": "q080",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "work out latency percentiles for coder requests over the last day",
+   "path": "tnv/utils/coder_metrics.py",
+   "evidence": "_percentile"
+  },
+  {
+   "id": "q081",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "learn the real number of characters per token from model usage",
+   "path": "tnv/utils/token_calibration.py",
+   "evidence": "def observe"
+  },
+  {
+   "id": "q082",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "check the arguments a model gave a tool against its JSON schema",
+   "path": "tnv/utils/tool_validation.py",
+   "evidence": "def schema_errors"
+  },
+  {
+   "id": "q083",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "keep most tools out of the prompt and let the model look them up on demand",
+   "path": "tnv/utils/tool_search.py",
+   "evidence": "select_deferred_tools"
+  },
+  {
+   "id": "q084",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "make sure a scheduled timer does not fire twice when several workers run",
+   "path": "tnv/utils/timers.py",
+   "evidence": "claim_due_timers"
+  },
+  {
+   "id": "q085",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "retry a failed request to the local model server",
+   "path": "tnv/utils/ollama_runtime.py",
+   "evidence": "is_retryable"
+  },
+  {
+   "id": "q086",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "summarise old chat messages so a long conversation still fits",
+   "path": "tnv/utils/context_compaction.py",
+   "evidence": "compact_messages"
+  },
+  {
+   "id": "q087",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "ask for a second factor from an authenticator app at sign in",
+   "path": "tnv/utils/mfa.py",
+   "evidence": "matching_step"
+  },
+  {
+   "id": "q088",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "stop users from using models they are not permitted to use",
+   "path": "tnv/utils/allowlist.py",
+   "evidence": "assert_model_allowed"
+  },
+  {
+   "id": "q089",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "show users a different model name than the one actually served",
+   "path": "tnv/utils/model_aliases.py",
+   "evidence": "apply_model_aliases"
+  },
+  {
+   "id": "q090",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "guess how many tokens a request will take before sending it",
+   "path": "tnv/utils/api_context_fit.py",
+   "evidence": "def estimate_tokens"
+  },
+  {
+   "id": "q091",
+   "repo": "backend",
+   "class": "concept",
+   "split": "train",
+   "query": "start a new chat that branches off from an earlier message",
+   "path": "tnv/utils/chat_fork.py",
+   "evidence": "def build_fork_history"
+  },
+  {
+   "id": "h001",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "acquireWakeLock",
+   "path": "src/lib/utils/wakeLock.ts",
+   "symbol": "acquireWakeLock",
+   "evidence": "export const acquireWakeLock"
+  },
+  {
+   "id": "h002",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "processNextInQueue",
+   "path": "src/lib/utils/channelQueue.ts",
+   "symbol": "processNextInQueue",
+   "evidence": "export const processNextInQueue",
+   "note": "Chat.svelte has a private function of the same name; the exported one is the answer"
+  },
+  {
+   "id": "h003",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "resolveToolApprovalMode",
+   "path": "src/lib/utils/toolPermissions.ts",
+   "symbol": "resolveToolApprovalMode",
+   "evidence": "export function resolveToolApprovalMode"
+  },
+  {
+   "id": "h004",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "normalizeSettingsSearch",
+   "path": "src/lib/utils/settings-search.ts",
+   "symbol": "normalizeSettingsSearch",
+   "evidence": "export const normalizeSettingsSearch"
+  },
+  {
+   "id": "h005",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "assignTerminalChat",
+   "path": "src/lib/apis/machines/socket.ts",
+   "symbol": "assignTerminalChat",
+   "evidence": "export function assignTerminalChat"
+  },
+  {
+   "id": "h006",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "withListFocus",
+   "path": "src/lib/utils/listFocus.ts",
+   "symbol": "withListFocus",
+   "evidence": "export async function withListFocus"
+  },
+  {
+   "id": "h007",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "getResolutionUiScale",
+   "path": "src/lib/utils/text-scale.ts",
+   "symbol": "getResolutionUiScale",
+   "evidence": "export const getResolutionUiScale"
+  },
+  {
+   "id": "h008",
+   "repo": "web",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "formatSchedule",
+   "path": "src/lib/utils/schedule.ts",
+   "symbol": "formatSchedule",
+   "evidence": "export const formatSchedule"
+  },
+  {
+   "id": "h009",
+   "repo": "web",
+   "class": "path",
+   "split": "holdout",
+   "query": "safeImageUrl.ts",
+   "path": "src/lib/utils/safeImageUrl.ts",
+   "evidence": "export function safeImageUrl"
+  },
+  {
+   "id": "h010",
+   "repo": "web",
+   "class": "path",
+   "split": "holdout",
+   "query": "text-scale.ts",
+   "path": "src/lib/utils/text-scale.ts",
+   "evidence": "clampUiScale"
+  },
+  {
+   "id": "h011",
+   "repo": "web",
+   "class": "path",
+   "split": "holdout",
+   "query": "src/lib/utils/csp.ts",
+   "path": "src/lib/utils/csp.ts",
+   "evidence": "injectCsp"
+  },
+  {
+   "id": "h012",
+   "repo": "web",
+   "class": "path",
+   "split": "holdout",
+   "query": "contextUsage",
+   "path": "src/lib/utils/contextUsage.ts",
+   "evidence": "estimateMessagesTokens"
+  },
+  {
+   "id": "h013",
+   "repo": "web",
+   "class": "path",
+   "split": "holdout",
+   "query": "open tether.ts",
+   "path": "src/lib/utils/tether.ts",
+   "evidence": "initializeTether"
+  },
+  {
+   "id": "h014",
+   "repo": "web",
+   "class": "path",
+   "split": "holdout",
+   "query": "folderSections.ts",
+   "path": "src/lib/utils/folderSections.ts",
+   "evidence": "saveFolderListSettings"
+  },
+  {
+   "id": "h015",
+   "repo": "web",
+   "class": "path",
+   "split": "holdout",
+   "query": "src/lib/apis/machines/sourceText.ts",
+   "path": "src/lib/apis/machines/sourceText.ts",
+   "evidence": "readSourceResponse"
+  },
+  {
+   "id": "h016",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "Error: Could not validate the renewed Teenva AI session.",
+   "path": "src/lib/utils/tether.ts",
+   "evidence": "Could not validate the renewed Teenva AI session."
+  },
+  {
+   "id": "h017",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "Sign out before switching accounts.",
+   "path": "src/lib/utils/tether.ts",
+   "evidence": "Sign out before switching accounts."
+  },
+  {
+   "id": "h018",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "Connect before starting a temporary chat",
+   "path": "src/lib/utils/chatId.ts",
+   "evidence": "Connect before starting a temporary chat"
+  },
+  {
+   "id": "h019",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "File exceeds the 2 MiB comparison limit.",
+   "path": "src/lib/apis/machines/sourceText.ts",
+   "evidence": "File exceeds the 2 MiB comparison limit."
+  },
+  {
+   "id": "h020",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "Only UTF-8 text files are supported for source comparison.",
+   "path": "src/lib/apis/machines/sourceText.ts",
+   "evidence": "Only UTF-8 text files are supported for source comparison."
+  },
+  {
+   "id": "h021",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "Terminal did not confirm the chat update",
+   "path": "src/lib/apis/machines/socket.ts",
+   "evidence": "Terminal did not confirm the chat update"
+  },
+  {
+   "id": "h022",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "Enter an HTTP(S) or SSH repository URL",
+   "path": "src/lib/apis/machines/git.ts",
+   "evidence": "Enter an HTTP(S) or SSH repository URL"
+  },
+  {
+   "id": "h023",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "Error: Function has no transcribed input",
+   "path": "src/lib/utils/realtime.ts",
+   "evidence": "Function has no transcribed input"
+  },
+  {
+   "id": "h024",
+   "repo": "web",
+   "class": "error",
+   "split": "holdout",
+   "query": "KokoroTTS Worker is not initialized yet.",
+   "path": "src/lib/workers/KokoroWorker.ts",
+   "evidence": "KokoroTTS Worker is not initialized yet."
+  },
+  {
+   "id": "h025",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "where is safeImageUrl used",
+   "path": "src/lib/components/common/Image.svelte",
+   "symbol": "safeImageUrl",
+   "alsoPaths": [
+    "src/lib/components/chat/Messages/ProfileImage.svelte",
+    "src/lib/components/common/RichTextInput/Image/image.ts",
+    "src/lib/components/notes/utils.ts"
+   ],
+   "evidence": "safeImageUrl"
+  },
+  {
+   "id": "h026",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "who calls firstNameOf",
+   "path": "src/lib/components/chat/ChatPlaceholder.svelte",
+   "symbol": "firstNameOf",
+   "alsoPaths": [
+    "src/lib/components/chat/Placeholder.svelte"
+   ],
+   "evidence": "firstNameOf"
+  },
+  {
+   "id": "h027",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "usages of placeInSection",
+   "path": "src/lib/components/layout/Sidebar/Folders.svelte",
+   "symbol": "placeInSection",
+   "alsoPaths": [
+    "src/lib/components/layout/Sidebar.svelte"
+   ],
+   "evidence": "placeInSection"
+  },
+  {
+   "id": "h028",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "who calls renewTetherSession",
+   "path": "src/routes/+layout.svelte",
+   "symbol": "renewTetherSession",
+   "evidence": "renewTetherSession"
+  },
+  {
+   "id": "h029",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "where is focusIfLost called",
+   "path": "src/lib/components/automations/Triggers.svelte",
+   "symbol": "focusIfLost",
+   "alsoPaths": [
+    "src/lib/components/calendar/CalendarView.svelte"
+   ],
+   "evidence": "focusIfLost"
+  },
+  {
+   "id": "h030",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "references to taskStatusSince",
+   "path": "src/lib/components/tasks/TaskStatus.svelte",
+   "symbol": "taskStatusSince",
+   "alsoPaths": [
+    "src/lib/components/tasks/TaskStatusTime.svelte"
+   ],
+   "evidence": "taskStatusSince"
+  },
+  {
+   "id": "h031",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "where is folderSessionId used",
+   "path": "src/lib/components/chat/Chat.svelte",
+   "symbol": "folderSessionId",
+   "alsoPaths": [
+    "src/lib/components/chat/Placeholder/FolderPlaceholder.svelte",
+    "src/lib/components/chat/Tabs.svelte"
+   ],
+   "evidence": "folderSessionId"
+  },
+  {
+   "id": "h032",
+   "repo": "web",
+   "class": "usage",
+   "split": "holdout",
+   "query": "who calls injectCsp",
+   "path": "src/lib/components/chat/Artifacts.svelte",
+   "symbol": "injectCsp",
+   "alsoPaths": [
+    "src/lib/components/common/FullHeightIframe.svelte",
+    "src/lib/components/chat/FileNav/FilePreview.svelte",
+    "src/lib/components/chat/Messages/Citations/CitationModal.svelte",
+    "src/lib/components/chat/Messages/MCPApp.svelte",
+    "src/lib/utils/visualizations/frame.ts"
+   ],
+   "evidence": "injectCsp"
+  },
+  {
+   "id": "h033",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "keep the display from sleeping during a hands-free conversation",
+   "path": "src/lib/utils/wakeLock.ts",
+   "alsoPaths": [
+    "src/lib/components/chat/MessageInput/VoiceRecording.svelte"
+   ],
+   "evidence": "navigator.wakeLock.request('screen')",
+   "note": "file says wake lock, not display or sleeping; the voice recorder has its own copy"
+  },
+  {
+   "id": "h034",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "make sure an avatar link pointing at a stranger's website can't reveal the visitor's address",
+   "path": "src/lib/utils/safeImageUrl.ts",
+   "evidence": "attacker-controlled servers"
+  },
+  {
+   "id": "h035",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "automatically use larger fonts when the monitor is very high resolution",
+   "path": "src/lib/utils/text-scale.ts",
+   "evidence": "getResolutionUiScale"
+  },
+  {
+   "id": "h036",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "welcome message on the new chat screen that changes with the hour",
+   "path": "src/lib/utils/greeting.ts",
+   "evidence": "lateNight"
+  },
+  {
+   "id": "h037",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "show a recurrence rule as a human sentence such as every weekday at 9am",
+   "path": "src/lib/utils/schedule.ts",
+   "evidence": "formatSchedule"
+  },
+  {
+   "id": "h038",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "rough guess of how much of the model's memory a conversation takes when the server reports nothing",
+   "path": "src/lib/utils/contextUsage.ts",
+   "evidence": "estimateTokens"
+  },
+  {
+   "id": "h039",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "silently renew the desktop app login without kicking the user out",
+   "path": "src/lib/utils/tether.ts",
+   "evidence": "renewTetherSession"
+  },
+  {
+   "id": "h040",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "send pending room posts in order and wait if an upload hasn't finished",
+   "path": "src/lib/utils/channelQueue.ts",
+   "evidence": "processingQueueChannels"
+  },
+  {
+   "id": "h041",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "after removing an item from a list, put the keyboard cursor on the closest remaining one",
+   "path": "src/lib/utils/listFocus.ts",
+   "evidence": "withListFocus"
+  },
+  {
+   "id": "h042",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "let people find a preference page by typing without worrying about accents or punctuation",
+   "path": "src/lib/utils/settings-search.ts",
+   "evidence": "normalizeSettingsSearch"
+  },
+  {
+   "id": "h043",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "support data saved back when workspaces were named after terminals",
+   "path": "src/lib/utils/machines.ts",
+   "evidence": "machineIdOf"
+  },
+  {
+   "id": "h044",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "lock down what an embedded HTML preview is allowed to load",
+   "path": "src/lib/utils/csp.ts",
+   "evidence": "Content-Security-Policy"
+  },
+  {
+   "id": "h045",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "calculate a file fingerprint even when the site is served over plain http",
+   "path": "src/lib/utils/hash.ts",
+   "evidence": "sha256Fallback"
+  },
+  {
+   "id": "h046",
+   "repo": "web",
+   "class": "concept",
+   "split": "holdout",
+   "query": "which conversation identifiers are never stored on the server",
+   "path": "src/lib/utils/chatId.ts",
+   "evidence": "isTemporaryChatId"
+  },
+  {
+   "id": "h047",
+   "repo": "py2",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "choose_core",
+   "path": "backend/scripts/build_knowledge_cards.py",
+   "symbol": "choose_core",
+   "evidence": "def choose_core"
+  },
+  {
+   "id": "h048",
+   "repo": "py2",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "usable_pattern",
+   "path": "backend/scripts/build_error_signatures.py",
+   "symbol": "usable_pattern",
+   "evidence": "def usable_pattern"
+  },
+  {
+   "id": "h049",
+   "repo": "py2",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "jaccard",
+   "path": "backend/knowledge/tools/index_lint.py",
+   "symbol": "jaccard",
+   "evidence": "def jaccard"
+  },
+  {
+   "id": "h050",
+   "repo": "py2",
+   "class": "identifier",
+   "split": "holdout",
+   "query": "make_loader",
+   "path": "backend/knowledge/tools/validate.py",
+   "symbol": "make_loader",
+   "evidence": "def make_loader"
+  },
+  {
+   "id": "h051",
+   "repo": "py2",
+   "class": "path",
+   "split": "holdout",
+   "query": "build_error_signatures.py",
+   "path": "backend/scripts/build_error_signatures.py",
+   "evidence": "def build"
+  },
+  {
+   "id": "h052",
+   "repo": "py2",
+   "class": "path",
+   "split": "holdout",
+   "query": "index_lint.py",
+   "path": "backend/knowledge/tools/index_lint.py",
+   "evidence": "def norm_tokens"
+  },
+  {
+   "id": "h053",
+   "repo": "py2",
+   "class": "path",
+   "split": "holdout",
+   "query": "scripts/encryption/build.py",
+   "path": "scripts/encryption/build.py",
+   "evidence": "cargo"
+  },
+  {
+   "id": "h054",
+   "repo": "py2",
+   "class": "error",
+   "split": "holdout",
+   "query": "RuntimeError: Review dependency license",
+   "path": "scripts/encryption/build.py",
+   "evidence": "Review dependency license:"
+  },
+  {
+   "id": "h055",
+   "repo": "py2",
+   "class": "error",
+   "split": "holdout",
+   "query": "corpus not found:",
+   "path": "backend/scripts/build_knowledge_cards.py",
+   "evidence": "corpus not found:"
+  },
+  {
+   "id": "h056",
+   "repo": "py2",
+   "class": "error",
+   "split": "holdout",
+   "query": "negative query must not expect rules",
+   "path": "backend/knowledge/eval/check_queries.py",
+   "evidence": "negative query must not expect rules"
+  },
+  {
+   "id": "h057",
+   "repo": "py2",
+   "class": "error",
+   "split": "holdout",
+   "query": "a rules file must be a YAML list of rules",
+   "path": "backend/knowledge/tools/validate.py",
+   "evidence": "a rules file must be a YAML list of rules"
+  },
+  {
+   "id": "h058",
+   "repo": "py2",
+   "class": "usage",
+   "split": "holdout",
+   "query": "who calls usable_pattern",
+   "path": "backend/scripts/build_error_signatures.py",
+   "symbol": "usable_pattern",
+   "evidence": "usable_pattern(template)"
+  },
+  {
+   "id": "h059",
+   "repo": "py2",
+   "class": "usage",
+   "split": "holdout",
+   "query": "where is dedupe called",
+   "path": "backend/scripts/build_knowledge_cards.py",
+   "symbol": "dedupe",
+   "evidence": "dedupe("
+  },
+  {
+   "id": "h060",
+   "repo": "py2",
+   "class": "usage",
+   "split": "holdout",
+   "query": "usages of overlaps",
+   "path": "backend/knowledge/tools/validate.py",
+   "symbol": "overlaps",
+   "evidence": "overlaps("
+  },
+  {
+   "id": "h061",
+   "repo": "py2",
+   "class": "concept",
+   "split": "holdout",
+   "query": "find rules whose wording is nearly identical to another rule",
+   "path": "backend/knowledge/tools/index_lint.py",
+   "evidence": "def jaccard"
+  },
+  {
+   "id": "h062",
+   "repo": "py2",
+   "class": "concept",
+   "split": "holdout",
+   "query": "pick the handful of cards worth shipping inside the editor under a size budget",
+   "path": "backend/scripts/build_knowledge_cards.py",
+   "evidence": "CORE_MAX_BYTES"
+  },
+  {
+   "id": "h063",
+   "repo": "py2",
+   "class": "concept",
+   "split": "holdout",
+   "query": "make sure a rule meant for one set of frameworks is not offered to a project using others",
+   "path": "backend/knowledge/eval/check_queries.py",
+   "evidence": "def applies"
+  },
+  {
+   "id": "h064",
+   "repo": "py2",
+   "class": "concept",
+   "split": "holdout",
+   "query": "regenerate the open source attribution file for the browser crypto module",
+   "path": "scripts/encryption/build.py",
+   "evidence": "THIRD_PARTY_LICENSES.txt"
+  },
+  {
+   "id": "h065",
+   "repo": "py2",
+   "class": "concept",
+   "split": "holdout",
+   "query": "turn code snippets quoted in a recovery playbook into match templates",
+   "path": "backend/scripts/build_error_signatures.py",
+   "evidence": "def patterns_from"
+  },
+  {
+   "id": "h066",
+   "repo": "py2",
+   "class": "concept",
+   "split": "holdout",
+   "query": "stop the yaml parser from converting date literals into datetime objects",
+   "path": "backend/knowledge/tools/validate.py",
+   "evidence": "tag:yaml.org,2002:timestamp"
+  }
+ ]
+}

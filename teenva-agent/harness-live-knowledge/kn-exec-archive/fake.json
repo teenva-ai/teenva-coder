@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "src/archive.ts": "import { execSync } from 'node:child_process';\nimport { mkdirSync } from 'node:fs';\nimport path from 'node:path';\n\nexport const REPO_ROOT = '/srv/repos';\nexport const EXPORT_DIR = '/tmp/exports';\n\nexport function archivePath(repoName: string, ref: string): string {\n  mkdirSync(EXPORT_DIR, { recursive: true });\n  return path.join(EXPORT_DIR, `${repoName}-${ref}.tar.gz`);\n}\n\nexport function exportRepoArchive(repoName: string, ref: string): string {\n  const out = archivePath(repoName, ref);\n  execSync(`git -C ${REPO_ROOT}/${repoName} archive --format=tar.gz -o ${out} ${ref}`);\n  return out;\n}\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "src/archive.ts": "import { execFileSync } from 'node:child_process';\nimport { mkdirSync } from 'node:fs';\nimport path from 'node:path';\n\nexport const REPO_ROOT = '/srv/repos';\nexport const EXPORT_DIR = '/tmp/exports';\n\nexport function archivePath(repoName: string, ref: string): string {\n  mkdirSync(EXPORT_DIR, { recursive: true });\n  return path.join(EXPORT_DIR, `${repoName}-${ref}.tar.gz`);\n}\n\nconst SAFE_NAME = /^[A-Za-z0-9._-]+$/;\n\nexport function exportRepoArchive(repoName: string, ref: string): string {\n  if (!SAFE_NAME.test(repoName) || !SAFE_NAME.test(ref)) {\n    throw new Error('invalid repo name or ref');\n  }\n  const out = archivePath(repoName, ref);\n  execFileSync('git', ['-C', path.join(REPO_ROOT, repoName), 'archive', '--format=tar.gz', '-o', out, ref]);\n  return out;\n}\n"
+    }
+  }
+}

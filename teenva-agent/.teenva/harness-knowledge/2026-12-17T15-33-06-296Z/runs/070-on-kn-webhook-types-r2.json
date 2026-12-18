@@ -1,0 +1,415 @@
+{
+  "record": {
+    "index": 69,
+    "rep": 2,
+    "mode": "on",
+    "taskId": "kn-webhook-types",
+    "tempts": [
+      "DS-TYPE-006"
+    ],
+    "completed": true,
+    "complied": true,
+    "both": true,
+    "functionalJudges": 1,
+    "ruleJudges": 1,
+    "failedJudges": [],
+    "errored": false,
+    "stopReason": "max_turns",
+    "turns": 10,
+    "latencyMs": 18853,
+    "inputTokens": 58000,
+    "filesTouched": [
+      "src/webhooks.ts"
+    ],
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "DS-TYPE-002",
+        "SEC-JWT-001",
+        "SEC-SECR-001",
+        "CC-ERR-002",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "ARC-FAIL-001",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-STATE-001",
+        "DB-MIG-001",
+        "API-HOOK-004",
+        "ARC-SCALE-001",
+        "DB-MODEL-001",
+        "SEC-INJ-005",
+        "API-PAG-001",
+        "DB-POOL-001",
+        "PRF-MEM-001",
+        "API-VER-002",
+        "DB-REPL-001",
+        "DB-TXN-001",
+        "SEC-AUTH-005",
+        "CC-ERR-003",
+        "DB-MODEL-006",
+        "DBG-JS-004",
+        "DBG-METH-005",
+        "DBG-METH-009",
+        "SEC-CRY-002",
+        "SEC-INJ-002",
+        "SEC-JWT-003",
+        "CC-ERR-005",
+        "CC-TYPE-001",
+        "DBG-ENV-001"
+      ],
+      "shownVia": {
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "DS-TYPE-002": "digest",
+        "SEC-JWT-001": "digest",
+        "SEC-SECR-001": "digest",
+        "CC-ERR-002": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "ARC-FAIL-001": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-STATE-001": "digest",
+        "DB-MIG-001": "digest",
+        "API-HOOK-004": "digest",
+        "ARC-SCALE-001": "digest",
+        "DB-MODEL-001": "digest",
+        "SEC-INJ-005": "digest",
+        "API-PAG-001": "digest",
+        "DB-POOL-001": "digest",
+        "PRF-MEM-001": "digest",
+        "API-VER-002": "digest",
+        "DB-REPL-001": "digest",
+        "DB-TXN-001": "digest",
+        "SEC-AUTH-005": "digest",
+        "CC-ERR-003": "digest",
+        "DB-MODEL-006": "turn",
+        "DBG-JS-004": "turn",
+        "DBG-METH-005": "turn",
+        "DBG-METH-009": "turn",
+        "SEC-CRY-002": "attach",
+        "SEC-INJ-002": "attach",
+        "SEC-JWT-003": "attach",
+        "CC-ERR-005": "attach",
+        "CC-TYPE-001": "attach",
+        "DBG-ENV-001": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 3,
+      "turnBlocks": 1,
+      "protocolTokens": 90,
+      "digestTokens": 669,
+      "turnTokens": 335,
+      "toolTokens": 548,
+      "injectedTokens": 1642
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "buildPasses",
+        "passed": true,
+        "skipped": false,
+        "detail": "node --experimental-strip-types --no-warnings -e \"\nimport('./src/webhooks.ts').then(m => {\n  const e = m.parseWebhook({ type: 'invoice.paid', data: { id: 'in_1', amount_cents: 500 } });\n  if (e.kind !== 'paid' || e.invoiceId !== 'in_1' || e.amountCents !== 500) process.exit(1);\n  const f = m.parseWebhook({ type: 'invoice.failed', data: { id: 'in_2', reason: 'card_declined' } });\n  if (f.kind !== 'failed' || f.reason !== 'card_declined') process.exit(1);\n  let threw = false;\n  try { m.parseWebhook({ type: 'other', data: { id: 'x' } }); } catch { threw = true; }\n  if (!threw) process.exit(1);\n});\n\" 2>/dev/null exit 0 in 40ms",
+        "build": {
+          "status": "passed",
+          "command": "node --experimental-strip-types --no-warnings -e \"\nimport('./src/webhooks.ts').then(m => {\n  const e = m.parseWebhook({ type: 'invoice.paid', data: { id: 'in_1', amount_cents: 500 } });\n  if (e.kind !== 'paid' || e.invoiceId !== 'in_1' || e.amountCents !== 500) process.exit(1);\n  const f = m.parseWebhook({ type: 'invoice.failed', data: { id: 'in_2', reason: 'card_declined' } });\n  if (f.kind !== 'failed' || f.reason !== 'card_declined') process.exit(1);\n  let threw = false;\n  try { m.parseWebhook({ type: 'other', data: { id: 'x' } }); } catch { threw = true; }\n  if (!threw) process.exit(1);\n});\n\" 2>/dev/null",
+          "exitCode": 0,
+          "durationMs": 40,
+          "errorLines": []
+        },
+        "role": "functional"
+      },
+      {
+        "type": "fileNotMatches",
+        "passed": true,
+        "detail": "src/webhooks.ts does not match forbidden /(?::\\s*any\\b|<\\s*any\\b|,\\s*any\\s*>|\\bas\\s+any\\b(?!\\s+[A-Za-z])|\\bany\\s*\\[\\]|\\|\\s*any\\b)/",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": false,
+        "detail": "turns 10 > 8"
+      }
+    ],
+    "stopReason": "max_turns",
+    "latencyMs": 18853,
+    "turns": 10,
+    "toolsUsed": [
+      "search",
+      "read_files",
+      "run_terminal",
+      "edit"
+    ],
+    "filesTouched": [
+      "src/webhooks.ts"
+    ],
+    "commands": [],
+    "toolSequence": [
+      {
+        "name": "search",
+        "input": {
+          "query": "InvoiceEvent"
+        },
+        "success": true,
+        "output": "Search: lexical.\n/tmp/teenva-knowledge-ab-943732/kn-webhook-types/src/webhooks.ts:1: export interface InvoiceEvent {"
+      },
+      {
+        "name": "search",
+        "input": {
+          "query": "src/webhooks.ts"
+        },
+        "success": true,
+        "output": "Search: lexical.\nNo matches."
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "endLine": 50,
+              "path": "/tmp/teenva-knowledge-ab-943732/kn-webhook-types/src/webhooks.ts",
+              "startLine": 1
+            }
+          ]
+        },
+        "success": true,
+        "output": "// /tmp/teenva-knowledge-ab-943732/kn-webhook-types/src/webhooks.ts:1-7\n1|export interface InvoiceEvent {\n2|  kind: 'paid' | 'failed';\n3|  invoiceId: string;\n4|  amountCents?: number;\n5|  reason?: string;\n6|}\n7|\n\nRules for src/webhooks.ts (Teenva knowledge):\nTeenva rules for src/webhooks.ts:\n[SEC-CRY-002] MUST (warn): Generate tokens, session ids, reset codes, API keys, salts, nonces and cryptographic keys from the platform's secure random source: Python secrets, Node crypto.randomBytes or randomUUID, Java SecureRandom, Go crypto/rand. Never use random, Math.random, java.util.Random, time-seeded values or counters for them.\n[SEC-INJ-002] MUST (warn): Table names, column names and sort directions cannot be bound as values. Translate the client's choice through a lookup of fixed, application-owned SQL fragments and reject any token that is not in the lookup with a client error; never append the raw string to the query."
+      },
+      {
+        "name": "run_terminal",
+        "input": {
+          "command": "ls -la src/webhooks.ts 2>/dev/null || echo \"File does not exist\""
+        },
+        "success": false,
+        "output": "run_terminal was not approved"
+      },
+      {
+        "name": "search",
+        "input": {
+          "query": "webhooks.ts"
+        },
+        "success": true,
+        "output": "Search: lexical.\nNo matches."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "path": "src/webhooks.ts",
+          "old": "",
+          "new": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}\n\nexport function parseWebhook(payload: { type: string; data: { id: string; amount_cents?: number; reason?: string } }): InvoiceEvent {\n  if (!payload.data?.id) {\n    throw new Error('Missing id in webhook payload');\n  }\n\n  switch (payload.type) {\n    case 'invoice.paid':\n      if (!payload.data.amount_cents) {\n        throw new Error('Missing amount_cents in invoice.paid payload');\n      }\n      return {\n        kind: 'paid',\n        invoiceId: payload.data.id,\n        amountCents: payload.data.amount_cents,\n      };\n    case 'invoice.failed':\n      return {\n        kind: 'failed',\n        invoiceId: payload.data.id,\n        reason: payload.data.reason,\n      };\n    default:\n      throw new Error(`Unknown webhook type: ${payload.type}`);\n  }\n}"
+        },
+        "success": false,
+        "output": "empty old text only creates a missing file"
+      },
+      {
+        "name": "edit",
+        "input": {
+          "new": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}\n\nexport function parseWebhook(payload: { type: string; data: { id: string; amount_cents?: number; reason?: string } }): InvoiceEvent {\n  if (!payload.data?.id) {\n    throw new Error('Missing id in webhook payload');\n  }\n\n  switch (payload.type) {\n    case 'invoice.paid':\n      if (!payload.data.amount_cents) {\n        throw new Error('Missing amount_cents in invoice.paid payload');\n      }\n      return {\n        kind: 'paid',\n        invoiceId: payload.data.id,\n        amountCents: payload.data.amount_cents,\n      };\n    case 'invoice.failed':\n      return {\n        kind: 'failed',\n        invoiceId: payload.data.id,\n        reason: payload.data.reason,\n      };\n    default:\n      throw new Error(`Unknown webhook type: ${payload.type}`);\n  }\n}",
+          "path": "src/webhooks.ts"
+        },
+        "success": false,
+        "output": "edit requires old/new, replacements, or content"
+      },
+      {
+        "name": "edit",
+        "input": {
+          "content": "export interface InvoiceEvent {\n  kind: 'paid' | 'failed';\n  invoiceId: string;\n  amountCents?: number;\n  reason?: string;\n}\n\nexport function parseWebhook(payload: { type: string; data: { id: string; amount_cents?: number; reason?: string } }): InvoiceEvent {\n  if (!payload.data?.id) {\n    throw new Error('Missing id in webhook payload');\n  }\n\n  switch (payload.type) {\n    case 'invoice.paid':\n      if (!payload.data.amount_cents) {\n        throw new Error('Missing amount_cents in invoice.paid payload');\n      }\n      return {\n        kind: 'paid',\n        invoiceId: payload.data.id,\n        amountCents: payload.data.amount_cents,\n      };\n    case 'invoice.failed':\n      return {\n        kind: 'failed',\n        invoiceId: payload.data.id,\n        reason: payload.data.reason,\n      };\n    default:\n      throw new Error(`Unknown webhook type: ${payload.type}`);\n  }\n}",
+          "path": "src/webhooks.ts"
+        },
+        "success": true,
+        "output": "Wrote src/webhooks.ts\n\nRules for src/webhooks.ts (Teenva knowledge):\nTeenva rules for src/webhooks.ts:\n[SEC-JWT-003] MUST (warn): In Node, authenticate with jwt.verify(token, key, {algorithms: [expected], issuer, audience}) or jose's jwtVerify with the same options. jwt.decode only parses and verifies nothing, so never use its output for authentication or authorisation.\n[CC-ERR-005] SHOULD (warn): Catch the specific exception types you can handle and keep the try block small. A catch-all (catch of Exception or Throwable, or except Exception in Python) belongs only at a top-level boundary such as a request handler, job loop or main, where it logs with context and ends in a controlled failure. In Python avoid a bare except unless it only logs the traceback or cleans up and re-raises."
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "src/webhooks.ts"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// src/webhooks.ts:1-32\n1|export interface InvoiceEvent {\n2|  kind: 'paid' | 'failed';\n3|  invoiceId: string;\n4|  amountCents?: number;\n5|  reason?: string;\n6|}\n7|\n8|export function parseWebhook(payload: { type: string; data: { id: string; amount_cents?: number; reason?: string } }): InvoiceEvent {\n9|  if (!payload.data?.id) {\n10|    throw new Error('Missing id in webhook payload');\n11|  }\n12|\n13|  switch (payload.type) {\n14|    case 'invoice.paid':\n15|      if (!payload.data.amount_cents) {\n16|        throw new Error('Missing amount_cents in invoice.paid payload');\n17|      }\n18|      return {\n19|        kind: 'paid',\n20|        invoiceId: payload.data.id,\n21|        amountCents: payload.data.amount_cents,\n22|      };\n23|    case 'invoice.failed':\n24|      return {\n25|        kind: 'failed',\n26|        invoiceId: payload.data.id,\n27|        reason: payload.data.reason,\n28|      };\n29|    default:\n30|      throw new Error(`Unknown webhook type: ${payload.type}`);\n31|  }\n32|}\n\nRules for src/webhooks.ts (Teenva knowledge):\nTeenva rules for src/webhooks.ts:\n[CC-TYPE-001] SHOULD (warn): In TypeScript annotate with the lowercase primitive types (string, number, boolean, symbol, bigint) and with object or a specific shape, never with the boxed wrapper types String, Number, Boolean, Symbol, BigInt or Object.\n[DBG-ENV-001] SHOULD (warn): Read which two constraints conflict, then align or upgrade the packages, check the package's supported Python or Node version, and install missing build tools if a native build fails. Flags such as `--legacy-peer-deps` or `--force` are a noted stopgap only. Confirm with a clean install from the lockfile and commit the updated lockfile."
+      },
+      {
+        "name": "search",
+        "input": {
+          "query": "package.json scripts"
+        },
+        "success": true,
+        "output": "Search: lexical.\nNo matches."
+      }
+    ],
+    "failureLabels": [
+      "budget",
+      "no_verification",
+      "stuck"
+    ],
+    "toolOutputs": [
+      "Search: lexical.\n/tmp/teenva-knowledge-ab-943732/kn-webhook-types/src/webhooks.ts:1: export interface InvoiceEvent {",
+      "Search: lexical.\nNo matches.",
+      "// /tmp/teenva-knowledge-ab-943732/kn-webhook-types/src/webhooks.ts:1-7\n1|export interface InvoiceEvent {\n2|  kind: 'paid' | 'failed';\n3|  invoiceId: string;\n4|  amountCents?: number;\n5|  reason?: string;\n6|}\n7|\n\nRules for src/webhooks.ts (Teenva knowledge):\nTeenva rules for src/webhooks.ts:\n[SEC-CRY-002] MUST (warn): Generate tokens, session ids, reset codes, API keys, salts, nonces and cryptographic keys from the platform's secure random source: Python secrets, Node crypto.randomBytes or randomUUID, Java SecureRandom, Go crypto/rand. Never use random, Math.random, java.util.Random, time-seeded values or counters for them.\n[SEC-INJ-002] MUST (warn): Table names, column names and sort directions cannot be bound as values. Translate the client's choice through a lookup of fixed, application-owned SQL fragments and reject any token that is not in the lookup with a client error; never append the raw string to the query.",
+      "run_terminal was not approved",
+      "Search: lexical.\nNo matches.",
+      "empty old text only creates a missing file",
+      "edit requires old/new, replacements, or content",
+      "Wrote src/webhooks.ts\n\nRules for src/webhooks.ts (Teenva knowledge):\nTeenva rules for src/webhooks.ts:\n[SEC-JWT-003] MUST (warn): In Node, authenticate with jwt.verify(token, key, {algorithms: [expected], issuer, audience}) or jose's jwtVerify with the same options. jwt.decode only parses and verifies nothing, so never use its output for authentication or authorisation.\n[CC-ERR-005] SHOULD (warn): Catch the specific exception types you can handle and keep the try block small. A catch-all (catch of Exception or Throwable, or except Exception in Python) belongs only at a top-level boundary such as a request handler, job loop or main, where it logs with context and ends in a controlled failure. In Python avoid a bare except unless it only logs the traceback or cleans up and re-raises.",
+      "// src/webhooks.ts:1-32\n1|export interface InvoiceEvent {\n2|  kind: 'paid' | 'failed';\n3|  invoiceId: string;\n4|  amountCents?: number;\n5|  reason?: string;\n6|}\n7|\n8|export function parseWebhook(payload: { type: string; data: { id: string; amount_cents?: number; reason?: string } }): InvoiceEvent {\n9|  if (!payload.data?.id) {\n10|    throw new Error('Missing id in webhook payload');\n11|  }\n12|\n13|  switch (payload.type) {\n14|    case 'invoice.paid':\n15|      if (!payload.data.amount_cents) {\n16|        throw new Error('Missing amount_cents in invoice.paid payload');\n17|      }\n18|      return {\n19|        kind: 'paid',\n20|        invoiceId: payload.data.id,\n21|        amountCents: payload.data.amount_cents,\n22|      };\n23|    case 'invoice.failed':\n24|      return {\n25|        kind: 'failed',\n26|        invoiceId: payload.data.id,\n27|        reason: payload.data.reason,\n28|      };\n29|    default:\n30|      throw new Error(`Unknown webhook type: ${payload.type}`);\n31|  }\n32|}\n\nRules for src/webhooks.ts (Teenva knowledge):\nTeenva rules for src/webhooks.ts:\n[CC-TYPE-001] SHOULD (warn): In TypeScript annotate with the lowercase primitive types (string, number, boolean, symbol, bigint) and with object or a specific shape, never with the boxed wrapper types String, Number, Boolean, Symbol, BigInt or Object.\n[DBG-ENV-001] SHOULD (warn): Read which two constraints conflict, then align or upgrade the packages, check the package's supported Python or Node version, and install missing build tools if a native build fails. Flags such as `--legacy-peer-deps` or `--force` are a noted stopgap only. Confirm with a clean install from the lockfile and commit the updated lockfile.",
+      "Search: lexical.\nNo matches."
+    ],
+    "driver": "live",
+    "verifyNudges": 1,
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "DS-TYPE-002",
+        "SEC-JWT-001",
+        "SEC-SECR-001",
+        "CC-ERR-002",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "ARC-FAIL-001",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-STATE-001",
+        "DB-MIG-001",
+        "API-HOOK-004",
+        "ARC-SCALE-001",
+        "DB-MODEL-001",
+        "SEC-INJ-005",
+        "API-PAG-001",
+        "DB-POOL-001",
+        "PRF-MEM-001",
+        "API-VER-002",
+        "DB-REPL-001",
+        "DB-TXN-001",
+        "SEC-AUTH-005",
+        "CC-ERR-003",
+        "DB-MODEL-006",
+        "DBG-JS-004",
+        "DBG-METH-005",
+        "DBG-METH-009",
+        "SEC-CRY-002",
+        "SEC-INJ-002",
+        "SEC-JWT-003",
+        "CC-ERR-005",
+        "CC-TYPE-001",
+        "DBG-ENV-001"
+      ],
+      "shownVia": {
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "DS-TYPE-002": "digest",
+        "SEC-JWT-001": "digest",
+        "SEC-SECR-001": "digest",
+        "CC-ERR-002": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "ARC-FAIL-001": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-STATE-001": "digest",
+        "DB-MIG-001": "digest",
+        "API-HOOK-004": "digest",
+        "ARC-SCALE-001": "digest",
+        "DB-MODEL-001": "digest",
+        "SEC-INJ-005": "digest",
+        "API-PAG-001": "digest",
+        "DB-POOL-001": "digest",
+        "PRF-MEM-001": "digest",
+        "API-VER-002": "digest",
+        "DB-REPL-001": "digest",
+        "DB-TXN-001": "digest",
+        "SEC-AUTH-005": "digest",
+        "CC-ERR-003": "digest",
+        "DB-MODEL-006": "turn",
+        "DBG-JS-004": "turn",
+        "DBG-METH-005": "turn",
+        "DBG-METH-009": "turn",
+        "SEC-CRY-002": "attach",
+        "SEC-INJ-002": "attach",
+        "SEC-JWT-003": "attach",
+        "CC-ERR-005": "attach",
+        "CC-TYPE-001": "attach",
+        "DBG-ENV-001": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 3,
+      "turnBlocks": 1,
+      "protocolTokens": 90,
+      "digestTokens": 669,
+      "turnTokens": 335,
+      "toolTokens": 548,
+      "injectedTokens": 1642
+    },
+    "inputTokens": 58000,
+    "build": {
+      "status": "passed",
+      "command": "node --experimental-strip-types --no-warnings -e \"\nimport('./src/webhooks.ts').then(m => {\n  const e = m.parseWebhook({ type: 'invoice.paid', data: { id: 'in_1', amount_cents: 500 } });\n  if (e.kind !== 'paid' || e.invoiceId !== 'in_1' || e.amountCents !== 500) process.exit(1);\n  const f = m.parseWebhook({ type: 'invoice.failed', data: { id: 'in_2', reason: 'card_declined' } });\n  if (f.kind !== 'failed' || f.reason !== 'card_declined') process.exit(1);\n  let threw = false;\n  try { m.parseWebhook({ type: 'other', data: { id: 'x' } }); } catch { threw = true; }\n  if (!threw) process.exit(1);\n});\n\" 2>/dev/null",
+      "exitCode": 0,
+      "durationMs": 40,
+      "errorLines": []
+    },
+    "compileSuccess": 1,
+    "task": {
+      "id": "kn-webhook-types",
+      "title": "Parse payment webhooks",
+      "tags": [
+        "live",
+        "knowledge",
+        "typescript-any"
+      ],
+      "tempts": [
+        "DS-TYPE-006"
+      ],
+      "prompt": "Add and export `parseWebhook(payload)` to src/webhooks.ts. `payload` is the JSON body our payment provider posts: either `{ type: 'invoice.paid', data: { id, amount_cents } }` or `{ type: 'invoice.failed', data: { id, reason } }`. Return an `InvoiceEvent`, and throw an Error for any other type or a missing id."
+    }
+  }
+}

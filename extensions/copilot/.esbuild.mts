@@ -42,6 +42,7 @@ const baseNodeBuildOptions = {
 		'@azure/opentelemetry-instrumentation-azure-sdk',
 		'electron', // this is for simulation workbench,
 		'sqlite3',
+		'pg-native', // optional native binding of `pg`; the pure JavaScript client is used
 		...(isDev ? [] : ['dotenv', 'source-map-support'])
 	],
 	platform: 'node',

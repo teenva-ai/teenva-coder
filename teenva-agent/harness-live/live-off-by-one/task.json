@@ -1,0 +1,46 @@
+{
+  "id": "live-off-by-one",
+  "title": "Fix an off-by-one in a loop",
+  "prompt": "range(n) in src/range.ts should return numbers 0..n-1 but it returns 0..n. Fix it and check it.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "bugfix"
+  ],
+  "files": {
+    "src/range.ts": "export function range(n: number): number[] {\n  const out: number[] = [];\n  for (let i = 0; i <= n; i++) {\n    out.push(i);\n  }\n  return out;\n}\n",
+    "src/other.ts": "export const other = 1;\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileContains",
+      "path": "src/range.ts",
+      "contains": "i < n"
+    },
+    {
+      "type": "fileNotContains",
+      "path": "src/range.ts",
+      "contains": "i <= n"
+    },
+    {
+      "type": "allowedPaths",
+      "paths": [
+        "src/range.ts"
+      ]
+    },
+    {
+      "type": "checkedAfterEdit"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

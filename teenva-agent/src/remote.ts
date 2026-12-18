@@ -9,6 +9,37 @@ export interface RemoteResponse {
 	text: string;
 	bytes: Uint8Array;
 	contentType: string;
+	/** Response headers, lower-cased names. Present on responses made by `remoteRequest`/`remoteJson`. */
+	headers?: Record<string, string>;
+}
+
+/** A GET or POST with extra request headers (for example `If-None-Match`) and an abort signal. */
+export async function remoteRequest(
+	remote: RemoteClient,
+	method: 'GET' | 'POST',
+	path: string,
+	options: { body?: unknown; headers?: Record<string, string>; signal?: AbortSignal } = {},
+): Promise<RemoteResponse> {
+	const fetchImpl = remote.fetchImpl ?? fetch;
+	const hasBody = method === 'POST';
+	const response = await fetchImpl(`${remote.baseUrl.replace(/\/$/, '')}${path}`, {
+		method,
+		headers: {
+			...(remote.apiKey ? { Authorization: `Bearer ${remote.apiKey}` } : {}),
+			...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+			...options.headers,
+		},
+		...(hasBody ? { body: JSON.stringify(options.body ?? {}) } : {}),
+		...(options.signal ? { signal: options.signal } : {}),
+	});
+	return toRemoteResponse(response);
+}
+
+async function toRemoteResponse(response: Response): Promise<RemoteResponse> {
+	const bytes = new Uint8Array(await response.arrayBuffer());
+	const headers: Record<string, string> = {};
+	response.headers.forEach((value, key) => { headers[key.toLowerCase()] = value; });
+	return { status: response.status, text: new TextDecoder().decode(bytes), bytes, contentType: response.headers.get('content-type') ?? '', headers };
 }
 
 export async function remoteJson(remote: RemoteClient, path: string, body: unknown): Promise<RemoteResponse> {

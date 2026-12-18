@@ -1,4 +1,5 @@
 import { codingAgentMetadata } from './chat-selection.ts';
+import { detectPlatform, platformMetadata, type PlatformInfo } from './platform-info.ts';
 import { ModelError, type AgentModel, type ModelProfile, type ModelRequest, type ModelResponse, type ToolCall } from './types.ts';
 
 export interface ChatCompletionsModelOptions {
@@ -8,6 +9,12 @@ export interface ChatCompletionsModelOptions {
 	vision: boolean;
 	maxInputTokens: number;
 	maxOutputTokens: number;
+	/** Sent as `temperature` when set. The editor sends 0, so the live harness does the same by default. */
+	temperature?: number;
+	/** A server-side prompt addendum version (`v1`, `v2`, `off`). Used to compare prompt versions in the live harness. */
+	promptAddendum?: string;
+	/** Sent as platform metadata. Defaults to the platform the runtime put on the request, then the local one. */
+	platform?: PlatformInfo;
 	fetchImpl?: typeof fetch;
 }
 
@@ -47,6 +54,7 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 						model: options.modelId,
 						messages: toApiMessages(request),
 						stream: true,
+						...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
 						// The server maps this to Ollama num_predict. Without it, finish_reason is never "length".
 						max_tokens: summarizing ? (request.maxOutputTokens ?? 2048) : replyCap,
 						...(summarizing ? {} : {
@@ -59,7 +67,10 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 								},
 							})),
 						}),
-						metadata: codingAgentMetadata(summarizing),
+						metadata: {
+							...codingAgentMetadata(summarizing, options.promptAddendum ? { modeName: 'agent', promptAddendum: options.promptAddendum } : undefined),
+							...platformMetadata(options.platform ?? request.platform ?? detectPlatform()),
+						},
 					}),
 					signal: request.signal,
 				});
@@ -70,7 +81,7 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 				throw error;
 			}
 			if (!response.ok) {
-				throw errorForStatus(response.status, await response.text());
+				throw errorForStatus(response.status, await response.text(), response.headers.get('retry-after') ?? undefined);
 			}
 			const contentType = response.headers.get('content-type') ?? '';
 			if (contentType.includes('text/event-stream')) {
@@ -129,7 +140,7 @@ function parseCompletion(body: string): ModelResponse {
 				tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
 			};
 		}>;
-		usage?: { prompt_tokens?: number };
+		usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
 	};
 	try {
 		parsed = JSON.parse(body);
@@ -158,7 +169,7 @@ function parseCompletion(body: string): ModelResponse {
 		text: message?.content ?? '',
 		toolCalls,
 		hitOutputLimit: choice?.finish_reason === 'length',
-		inputTokens: parsed.usage?.prompt_tokens,
+		...usageFields(parsed.usage),
 	};
 }
 
@@ -174,7 +185,7 @@ interface StreamChunk {
 			}>;
 		};
 	}>;
-	usage?: { prompt_tokens?: number };
+	usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
 }
 
 interface PartialToolCall {
@@ -231,7 +242,7 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 	const calls = new Map<number, PartialToolCall>();
 	let text = '';
 	let finishReason: string | undefined;
-	let inputTokens: number | undefined;
+	const usageAcc: ReturnType<typeof usageFields> = {};
 	let sawDone = false;
 	for (const event of body.split('\n\n')) {
 		for (const line of event.split('\n')) {
@@ -276,8 +287,8 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 			if (choice?.finish_reason && (chunk.usage || choice.finish_reason !== 'stop' || hasPayload)) {
 				finishReason = choice.finish_reason;
 			}
-			if (typeof chunk.usage?.prompt_tokens === 'number') {
-				inputTokens = chunk.usage.prompt_tokens;
+			if (chunk.usage) {
+				Object.assign(usageAcc, usageFields(chunk.usage));
 			}
 		}
 	}
@@ -291,8 +302,29 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 		text,
 		toolCalls: finishToolCalls([...calls.values()], finishReason),
 		hitOutputLimit: finishReason === 'length',
-		inputTokens,
+		...usageAcc,
 	};
+}
+
+function usageFields(usage: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined): {
+	inputTokens?: number;
+	completionTokens?: number;
+	cachedTokens?: number;
+} {
+	if (!usage) {
+		return {};
+	}
+	const fields: { inputTokens?: number; completionTokens?: number; cachedTokens?: number } = {};
+	if (typeof usage.prompt_tokens === 'number') {
+		fields.inputTokens = usage.prompt_tokens;
+	}
+	if (typeof usage.completion_tokens === 'number') {
+		fields.completionTokens = usage.completion_tokens;
+	}
+	if (typeof usage.prompt_tokens_details?.cached_tokens === 'number') {
+		fields.cachedTokens = usage.prompt_tokens_details.cached_tokens;
+	}
+	return fields;
 }
 
 function finishToolCalls(calls: PartialToolCall[], finishReason: string | undefined): ToolCall[] {
@@ -328,17 +360,17 @@ function isOnlyToolMarkup(text: string): boolean {
 }
 
 /** Ollama 0.40 forwards llama-server's 400, or its own 413, with one of these phrases. */
-const CONTEXT_OVERFLOW = /context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
+const CONTEXT_OVERFLOW = /context_length_exceeded|context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
 
-function errorForStatus(status: number, body: string): ModelError {
+function errorForStatus(status: number, body: string, retryAfter?: string): ModelError {
 	if (status === 401 || status === 403) {
-		return new ModelError(`The model endpoint rejected the API key (${status})`, 'auth', status);
+		return new ModelError(`The model endpoint rejected the API key (${status})`, 'auth', status, retryAfter);
 	}
 	if ((status === 400 || status === 413) && CONTEXT_OVERFLOW.test(body)) {
-		return new ModelError('The request exceeded the model context window', 'overflow', status);
+		return new ModelError('The request exceeded the model context window', 'overflow', status, retryAfter);
 	}
 	if (status === 408 || status === 429 || status >= 500) {
-		return new ModelError(`The model endpoint returned ${status}`, 'retryable', status);
+		return new ModelError(`The model endpoint returned ${status}`, 'retryable', status, retryAfter);
 	}
-	return new ModelError(`The model endpoint returned ${status}`, 'fatal', status);
+	return new ModelError(`The model endpoint returned ${status}`, 'fatal', status, retryAfter);
 }

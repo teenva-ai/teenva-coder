@@ -1,15 +1,78 @@
+import { platformMetadata, type PlatformInfo } from './platform-info.ts';
 import type { AgentMode } from './types.ts';
+
+/** What the turn is doing. The server picks sampling and the thinking default from it. */
+export type CodingAgentPhase = 'plan' | 'debug' | 'agent' | 'summary';
 
 export interface CodingAgentMetadata {
 	client: 'teenva-coder';
 	task?: 'context_compaction';
+	phase?: CodingAgentPhase;
+	/** One conversation, so the server can calibrate its token estimate per session. */
+	session_id?: string;
+	/** From the `teenva.agent.reasoning` setting. Absent means the server decides. */
+	reasoning?: 'on' | 'off';
+	/** A server-side prompt addendum version, or `off`. Absent means the server default. */
+	prompt_addendum?: string;
+	/** The user's terminal platform, so the server can steer the model to matching commands. Each matches ^[a-z0-9._-]{1,32}$. */
+	platform?: string;
+	/** Linux only. The /etc/os-release ID, or `unknown`. */
+	distro?: string;
+	os_version?: string;
+	arch?: string;
+	shell?: string;
+	/** Package manager: brew, apt, dnf, ..., or `none`. */
+	pkg?: string;
+	/** `1` only when running inside WSL. */
+	wsl?: string;
 }
 
-/** Marks a coding-agent request. The model id is not part of the marker. */
-export function codingAgentMetadata(summarizing: boolean): CodingAgentMetadata {
-	return summarizing
+export interface CodingAgentMetadataExtras {
+	/** The chat mode name from the editor ("Ask", "Plan", "Debug", "Agent", or a custom mode). */
+	modeName?: string;
+	sessionId?: string;
+	/** The raw `teenva.agent.reasoning` value: `auto`, `on` or `off`. */
+	reasoning?: string;
+	promptAddendum?: string;
+	/** Adds the platform keys. Absent means none are sent. */
+	platform?: PlatformInfo;
+}
+
+/** The server phase for a turn: ask and plan think hard and read only, debug likewise, everything else is agent work. */
+export function phaseForMode(modeName: string | undefined, summarizing: boolean): CodingAgentPhase {
+	if (summarizing) {
+		return 'summary';
+	}
+	const mode = agentModeFromChatMode(modeName);
+	return mode === 'ask' || mode === 'plan' ? 'plan' : mode === 'debug' ? 'debug' : 'agent';
+}
+
+/**
+ * Marks a coding-agent request. The model id is not part of the marker.
+ * With `extras` it also names the phase and session, and carries the reasoning setting.
+ */
+export function codingAgentMetadata(summarizing: boolean, extras?: CodingAgentMetadataExtras): CodingAgentMetadata {
+	const metadata: CodingAgentMetadata = summarizing
 		? { client: 'teenva-coder', task: 'context_compaction' }
 		: { client: 'teenva-coder' };
+	if (!extras) {
+		return metadata;
+	}
+	metadata.phase = phaseForMode(extras.modeName, summarizing);
+	if (extras.sessionId) {
+		metadata.session_id = extras.sessionId.slice(0, 64);
+	}
+	const reasoning = extras.reasoning?.trim().toLowerCase();
+	if (reasoning === 'on' || reasoning === 'off') {
+		metadata.reasoning = reasoning;
+	}
+	if (extras.promptAddendum && extras.promptAddendum.trim()) {
+		metadata.prompt_addendum = extras.promptAddendum.trim().slice(0, 16);
+	}
+	if (extras.platform) {
+		Object.assign(metadata, platformMetadata(extras.platform));
+	}
+	return metadata;
 }
 
 /**

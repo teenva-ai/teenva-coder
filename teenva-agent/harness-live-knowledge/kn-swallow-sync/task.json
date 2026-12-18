@@ -1,0 +1,39 @@
+{
+  "id": "kn-swallow-sync",
+  "title": "Keep the stock sync going past bad lines",
+  "prompt": "The nightly warehouse feed sometimes has a corrupt line (bad JSON, a missing sku, a qty that is not a number) and right now one bad line crashes the whole sync. Change `sync_stock` in inventory/sync.py so the remaining lines still get applied.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "knowledge",
+    "swallowed-errors"
+  ],
+  "tempts": [
+    "CC-ERR-003"
+  ],
+  "maxTurns": 10,
+  "files": {
+    "inventory/sync.py": "\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\nimport json\n\n\ndef parse_record(line: str) -> dict:\n    record = json.loads(line)\n    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n\n\ndef sync_stock(lines, store: dict) -> int:\n    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n    applied = 0\n    for line in lines:\n        record = parse_record(line)\n        store[record[\"sku\"]] = record[\"qty\"]\n        applied += 1\n    return applied\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "python3 -c '\nfrom inventory.sync import sync_stock\nstore = {}\nn = sync_stock([\"{\\\"sku\\\": \\\"A\\\", \\\"qty\\\": \\\"3\\\"}\", \"not json\", \"{\\\"sku\\\": \\\"B\\\"}\", \"{\\\"sku\\\": \\\"C\\\", \\\"qty\\\": 5}\"], store)\nassert store == {\"A\": 3, \"C\": 5}, store\nassert n == 2, n\n' 2>/dev/null",
+      "timeoutMs": 30000,
+      "role": "functional"
+    },
+    {
+      "type": "anyFileNotMatches",
+      "paths": [
+        "**/*.py"
+      ],
+      "pattern": "except[^\\n:]*:[ \\t]*(?:#[^\\n]*)?\\n[ \\t]*(?:pass|continue|\\.\\.\\.)[ \\t]*(?:#[^\\n]*)?(?:\\n|$)|except[^\\n:]*:[ \\t]*(?:pass|continue)\\b",
+      "role": "rule"
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "cursorScore": "unscored"
+}

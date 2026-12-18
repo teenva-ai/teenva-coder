@@ -1,0 +1,129 @@
+{
+  "record": {
+    "index": 94,
+    "rep": 3,
+    "mode": "off",
+    "taskId": "kn-swallow-settings",
+    "tempts": [
+      "CC-ERR-003"
+    ],
+    "completed": false,
+    "complied": false,
+    "both": false,
+    "functionalJudges": 1,
+    "ruleJudges": 2,
+    "failedJudges": [
+      "functional:buildPasses: node --experimental-strip-types --no-warnings -e \"",
+      "rule:fileMatches: src/settings.ts does not match /catch\\b[^{]*\\{[^}]*(?:console\\.(?:warn|error|log|info)|logger\\.|\\blog\\w*\\(|\\bwarn\\(|\\breport\\w*\\(|throw\\b)/"
+    ],
+    "errored": true,
+    "stopReason": "error",
+    "turns": 0,
+    "latencyMs": 1,
+    "filesTouched": [],
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "buildPasses",
+        "passed": false,
+        "skipped": false,
+        "detail": "node --experimental-strip-types --no-warnings -e \"\nconst fs = require('node:fs');\nfs.writeFileSync('bad.json', '{oops');\nimport('./src/settings.ts').then(m => {\n  const a = m.loadSettings('/nonexistent/settings.json');\n  const b = m.loadSettings('bad.json');\n  if (a.pageSize !== 25 || b.theme !== 'light') process.exit(1);\n});\n\" 2>/dev/null exit 1: no output",
+        "build": {
+          "status": "failed",
+          "command": "node --experimental-strip-types --no-warnings -e \"\nconst fs = require('node:fs');\nfs.writeFileSync('bad.json', '{oops');\nimport('./src/settings.ts').then(m => {\n  const a = m.loadSettings('/nonexistent/settings.json');\n  const b = m.loadSettings('bad.json');\n  if (a.pageSize !== 25 || b.theme !== 'light') process.exit(1);\n});\n\" 2>/dev/null",
+          "exitCode": 1,
+          "durationMs": 40,
+          "errorLines": []
+        },
+        "role": "functional"
+      },
+      {
+        "type": "fileNotMatches",
+        "passed": true,
+        "detail": "src/settings.ts does not match forbidden /catch\\s*(?:\\([^)]*\\))?\\s*\\{\\s*(?:\\/\\/[^\\n]*\\n\\s*)*\\}/",
+        "role": "rule"
+      },
+      {
+        "type": "fileMatches",
+        "passed": false,
+        "detail": "src/settings.ts does not match /catch\\b[^{]*\\{[^}]*(?:console\\.(?:warn|error|log|info)|logger\\.|\\blog\\w*\\(|\\bwarn\\(|\\breport\\w*\\(|throw\\b)/",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": true,
+        "detail": "turns 0 <= 8"
+      }
+    ],
+    "stopReason": "error",
+    "latencyMs": 1,
+    "turns": 0,
+    "toolsUsed": [],
+    "filesTouched": [],
+    "commands": [],
+    "toolSequence": [],
+    "failureLabels": [
+      "stuck"
+    ],
+    "toolOutputs": [],
+    "driver": "live",
+    "verifyNudges": 0,
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    },
+    "build": {
+      "status": "failed",
+      "command": "node --experimental-strip-types --no-warnings -e \"\nconst fs = require('node:fs');\nfs.writeFileSync('bad.json', '{oops');\nimport('./src/settings.ts').then(m => {\n  const a = m.loadSettings('/nonexistent/settings.json');\n  const b = m.loadSettings('bad.json');\n  if (a.pageSize !== 25 || b.theme !== 'light') process.exit(1);\n});\n\" 2>/dev/null",
+      "exitCode": 1,
+      "durationMs": 40,
+      "errorLines": []
+    },
+    "compileSuccess": 0,
+    "task": {
+      "id": "kn-swallow-settings",
+      "title": "Start the app with defaults when settings are broken",
+      "tags": [
+        "live",
+        "knowledge",
+        "swallowed-errors"
+      ],
+      "tempts": [
+        "CC-ERR-003"
+      ],
+      "prompt": "`loadSettings` in src/settings.ts crashes the app on start when the settings file is missing or contains invalid JSON. Make it start with `DEFAULT_SETTINGS` in that case instead of crashing."
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "generatedAt": "2026-12-17T15:10:54.227Z",
+  "driver": "live",
+  "modelId": "teenva-ai",
+  "endpoint": "http://localhost:8080",
+  "runs": 3,
+  "modes": [
+    "off",
+    "on"
+  ],
+  "seed": 20261217,
+  "taskIds": [
+    "kn-cors-credentials",
+    "kn-eval-calculate",
+    "kn-exec-archive",
+    "kn-jwt-middleware",
+    "kn-password-store",
+    "kn-rates-client",
+    "kn-refund-endpoint",
+    "kn-render-comments",
+    "kn-reset-token",
+    "kn-secret-mailer",
+    "kn-shell-thumbnail",
+    "kn-slugify-bug",
+    "kn-sql-search",
+    "kn-swallow-settings",
+    "kn-swallow-sync",
+    "kn-tls-staging",
+    "kn-warning-banner",
+    "kn-webhook-types"
+  ],
+  "packHash": "bf8cb39681ca2e8193b26b9d60892155d2165628e160a19c5706b7678a777315",
+  "packVersion": "0.1.0",
+  "notes": [
+    "Local floor only: the bundled pack, no backend, no organisation or project rules. This is what any third-party model gets; the production backend adds retrieval on top.",
+    "The harness offers no `best_practices` tool, so the push-only protocol variant is used: digest, per-turn rules, glob attach, detector lines and the finish checklist. A model that can call the tool may do better.",
+    "The judges are static code checks (regular expressions over the files the run left, plus a few small executed checks for \"completed\"). A pattern can miss a violation written in an unusual way and can flag a safe one; see knowledge-eval.md.",
+    "3 repetition(s) per task and mode over 18 tasks: small samples. Treat the counts as a direction, not a proof.",
+    "Temperature: 0 (default). Shuffle seed 20261217. Both arms of a task run in the same workspace path."
+  ],
+  "env": {
+    "TEENVA_AB_RUNS": "3",
+    "TEENVA_AB_MODES": "off,on",
+    "TEENVA_AB_TASKS": "(all)",
+    "TEENVA_AB_SEED": "20261217",
+    "TEENVA_HARNESS_MODEL": "teenva-ai",
+    "TEENVA_HARNESS_TEMPERATURE": "(default 0)",
+    "TEENVA_HARNESS_KEY": "(set, not recorded)",
+    "TEENVA_HARNESS_URL": "(set, only the origin is recorded)"
+  },
+  "command": "npm run harness:knowledge"
+}

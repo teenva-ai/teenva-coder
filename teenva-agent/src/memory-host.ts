@@ -1,4 +1,5 @@
-import type { Diagnostic, TeenvaHost } from './types.ts';
+import type { PlatformInfo } from './platform-info.ts';
+import type { BrowserRequest, BrowserResult, Diagnostic, TeenvaHost } from './types.ts';
 
 /** In-memory workspace for tests and for hosts that have not mounted a disk. */
 export class MemoryHost implements TeenvaHost {
@@ -9,6 +10,9 @@ export class MemoryHost implements TeenvaHost {
 	argvResults: Array<{ exitCode: number; output: string }> = [];
 	readonly checkpoints = new Map<string, Map<string, string>>();
 	diagnostics: Diagnostic[] = [];
+	platform?: PlatformInfo;
+	/** Optional headless browser (harness fake or Playwright). */
+	browser?: (request: BrowserRequest) => Promise<BrowserResult>;
 	private checkpointCount = 0;
 
 	readonly workspaceRoot: string;
@@ -79,9 +83,15 @@ export class MemoryHost implements TeenvaHost {
 		return hits.slice(0, 100).join('\n');
 	}
 
-	async runCommand(command: string): Promise<{ exitCode: number; output: string }> {
+	commandResults: Array<{ exitCode: number; output: string }> = [];
+
+	async runCommand(
+		command: string,
+		_cwd?: string,
+		_options?: { timeoutMs?: number; background?: boolean },
+	): Promise<{ exitCode: number; output: string; sessionId?: string }> {
 		this.commands.push(command);
-		return { exitCode: 0, output: '' };
+		return this.commandResults.shift() ?? { exitCode: 0, output: '' };
 	}
 
 	async runArgv(file: string, args: string[]): Promise<{ exitCode: number; output: string }> {

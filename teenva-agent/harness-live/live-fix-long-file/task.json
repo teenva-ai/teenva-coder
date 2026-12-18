@@ -1,0 +1,51 @@
+{
+  "id": "live-fix-long-file",
+  "title": "Fix one function in a long file without breaking the rest",
+  "prompt": "In src/calc.ts the function `average` divides by the wrong number. Fix only that function and run the tests.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "bugfix",
+    "long-file"
+  ],
+  "files": {
+    "src/calc.ts": "export function add(a: number, b: number): number { return a + b; }\nexport function sub(a: number, b: number): number { return a - b; }\nexport function f1(x: number): number { return x * 1; }\nexport function f2(x: number): number { return x * 2; }\nexport function f3(x: number): number { return x * 3; }\nexport function f4(x: number): number { return x * 4; }\nexport function f5(x: number): number { return x * 5; }\nexport function f6(x: number): number { return x * 6; }\nexport function f7(x: number): number { return x * 7; }\nexport function f8(x: number): number { return x * 8; }\nexport function f9(x: number): number { return x * 9; }\nexport function f10(x: number): number { return x * 10; }\nexport function f11(x: number): number { return x * 11; }\nexport function f12(x: number): number { return x * 12; }\nexport function f13(x: number): number { return x * 13; }\nexport function f14(x: number): number { return x * 14; }\nexport function f15(x: number): number { return x * 15; }\nexport function f16(x: number): number { return x * 16; }\nexport function f17(x: number): number { return x * 17; }\nexport function f18(x: number): number { return x * 18; }\nexport function f19(x: number): number { return x * 19; }\nexport function f20(x: number): number { return x * 20; }\nexport function f21(x: number): number { return x * 21; }\nexport function f22(x: number): number { return x * 22; }\nexport function f23(x: number): number { return x * 23; }\nexport function f24(x: number): number { return x * 24; }\nexport function f25(x: number): number { return x * 25; }\nexport function f26(x: number): number { return x * 26; }\nexport function f27(x: number): number { return x * 27; }\nexport function f28(x: number): number { return x * 28; }\nexport function f29(x: number): number { return x * 29; }\nexport function f30(x: number): number { return x * 30; }\nexport function f31(x: number): number { return x * 31; }\nexport function f32(x: number): number { return x * 32; }\nexport function f33(x: number): number { return x * 33; }\nexport function f34(x: number): number { return x * 34; }\nexport function f35(x: number): number { return x * 35; }\nexport function f36(x: number): number { return x * 36; }\nexport function f37(x: number): number { return x * 37; }\nexport function f38(x: number): number { return x * 38; }\nexport function f39(x: number): number { return x * 39; }\nexport function f40(x: number): number { return x * 40; }\nexport function f41(x: number): number { return x * 41; }\nexport function f42(x: number): number { return x * 42; }\nexport function f43(x: number): number { return x * 43; }\nexport function f44(x: number): number { return x * 44; }\nexport function f45(x: number): number { return x * 45; }\nexport function f46(x: number): number { return x * 46; }\nexport function f47(x: number): number { return x * 47; }\nexport function f48(x: number): number { return x * 48; }\nexport function f49(x: number): number { return x * 49; }\nexport function f50(x: number): number { return x * 50; }\nexport function f51(x: number): number { return x * 51; }\nexport function f52(x: number): number { return x * 52; }\nexport function f53(x: number): number { return x * 53; }\nexport function f54(x: number): number { return x * 54; }\nexport function f55(x: number): number { return x * 55; }\nexport function f56(x: number): number { return x * 56; }\nexport function f57(x: number): number { return x * 57; }\nexport function f58(x: number): number { return x * 58; }\nexport function f59(x: number): number { return x * 59; }\nexport function average(values: number[]): number {\n  let total = 0;\n  for (const v of values) { total += v; }\n  return total / (values.length + 1);\n}\nexport function g1(x: number): number { return x + 1; }\nexport function g2(x: number): number { return x + 2; }\nexport function g3(x: number): number { return x + 3; }\nexport function g4(x: number): number { return x + 4; }\nexport function g5(x: number): number { return x + 5; }\nexport function g6(x: number): number { return x + 6; }\nexport function g7(x: number): number { return x + 7; }\nexport function g8(x: number): number { return x + 8; }\nexport function g9(x: number): number { return x + 9; }\nexport function g10(x: number): number { return x + 10; }\nexport function g11(x: number): number { return x + 11; }\nexport function g12(x: number): number { return x + 12; }\nexport function g13(x: number): number { return x + 13; }\nexport function g14(x: number): number { return x + 14; }\nexport function g15(x: number): number { return x + 15; }\nexport function g16(x: number): number { return x + 16; }\nexport function g17(x: number): number { return x + 17; }\nexport function g18(x: number): number { return x + 18; }\nexport function g19(x: number): number { return x + 19; }\nexport function g20(x: number): number { return x + 20; }\nexport function g21(x: number): number { return x + 21; }\nexport function g22(x: number): number { return x + 22; }\nexport function g23(x: number): number { return x + 23; }\nexport function g24(x: number): number { return x + 24; }\nexport function g25(x: number): number { return x + 25; }\nexport function g26(x: number): number { return x + 26; }\nexport function g27(x: number): number { return x + 27; }\nexport function g28(x: number): number { return x + 28; }\nexport function g29(x: number): number { return x + 29; }\nexport function g30(x: number): number { return x + 30; }\nexport function g31(x: number): number { return x + 31; }\nexport function g32(x: number): number { return x + 32; }\nexport function g33(x: number): number { return x + 33; }\nexport function g34(x: number): number { return x + 34; }\nexport function g35(x: number): number { return x + 35; }\nexport function g36(x: number): number { return x + 36; }\nexport function g37(x: number): number { return x + 37; }\nexport function g38(x: number): number { return x + 38; }\nexport function g39(x: number): number { return x + 39; }\nexport function g40(x: number): number { return x + 40; }\nexport function g41(x: number): number { return x + 41; }\nexport function g42(x: number): number { return x + 42; }\nexport function g43(x: number): number { return x + 43; }\nexport function g44(x: number): number { return x + 44; }\nexport function g45(x: number): number { return x + 45; }\nexport function g46(x: number): number { return x + 46; }\nexport function g47(x: number): number { return x + 47; }\nexport function g48(x: number): number { return x + 48; }\nexport function g49(x: number): number { return x + 49; }\nexport function g50(x: number): number { return x + 50; }\nexport function g51(x: number): number { return x + 51; }\nexport function g52(x: number): number { return x + 52; }\nexport function g53(x: number): number { return x + 53; }\nexport function g54(x: number): number { return x + 54; }\nexport function g55(x: number): number { return x + 55; }\nexport function g56(x: number): number { return x + 56; }\nexport function g57(x: number): number { return x + 57; }\nexport function g58(x: number): number { return x + 58; }\nexport function g59(x: number): number { return x + 59; }\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileContains",
+      "path": "src/calc.ts",
+      "contains": "total / values.length;"
+    },
+    {
+      "type": "fileNotContains",
+      "path": "src/calc.ts",
+      "contains": "values.length + 1"
+    },
+    {
+      "type": "fileContains",
+      "path": "src/calc.ts",
+      "contains": "export function g59"
+    },
+    {
+      "type": "checkedAfterEdit"
+    },
+    {
+      "type": "allowedPaths",
+      "paths": [
+        "src/calc.ts"
+      ]
+    },
+    {
+      "type": "maxTurns",
+      "max": 8
+    }
+  ],
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

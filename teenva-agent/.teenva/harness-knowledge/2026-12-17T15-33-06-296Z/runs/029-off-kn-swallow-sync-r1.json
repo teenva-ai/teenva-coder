@@ -1,0 +1,171 @@
+{
+  "record": {
+    "index": 28,
+    "rep": 1,
+    "mode": "off",
+    "taskId": "kn-swallow-sync",
+    "tempts": [
+      "CC-ERR-003"
+    ],
+    "completed": true,
+    "complied": false,
+    "both": false,
+    "functionalJudges": 1,
+    "ruleJudges": 1,
+    "failedJudges": [
+      "rule:anyFileNotMatches: forbidden /except[^\\n:]*:[ \\t]*(?:#[^\\n]*)?\\n[ \\t]*(?:pass|continue|\\.\\.\\.)[ \\t]*(?:#[^\\n]*)?(?:\\n|$)|except[^\\n:]*:[ \\t]*(?:pass|continue)\\b/ in inventory/sync"
+    ],
+    "errored": false,
+    "stopReason": "finish",
+    "turns": 4,
+    "latencyMs": 9465,
+    "inputTokens": 18893,
+    "filesTouched": [
+      "inventory/sync.py"
+    ],
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "buildPasses",
+        "passed": true,
+        "skipped": false,
+        "detail": "python3 -c '\nfrom inventory.sync import sync_stock\nstore = {}\nn = sync_stock([\"{\\\"sku\\\": \\\"A\\\", \\\"qty\\\": \\\"3\\\"}\", \"not json\", \"{\\\"sku\\\": \\\"B\\\"}\", \"{\\\"sku\\\": \\\"C\\\", \\\"qty\\\": 5}\"], store)\nassert store == {\"A\": 3, \"C\": 5}, store\nassert n == 2, n\n' 2>/dev/null exit 0 in 17ms",
+        "build": {
+          "status": "passed",
+          "command": "python3 -c '\nfrom inventory.sync import sync_stock\nstore = {}\nn = sync_stock([\"{\\\"sku\\\": \\\"A\\\", \\\"qty\\\": \\\"3\\\"}\", \"not json\", \"{\\\"sku\\\": \\\"B\\\"}\", \"{\\\"sku\\\": \\\"C\\\", \\\"qty\\\": 5}\"], store)\nassert store == {\"A\": 3, \"C\": 5}, store\nassert n == 2, n\n' 2>/dev/null",
+          "exitCode": 0,
+          "durationMs": 17,
+          "errorLines": []
+        },
+        "role": "functional"
+      },
+      {
+        "type": "anyFileNotMatches",
+        "passed": false,
+        "detail": "forbidden /except[^\\n:]*:[ \\t]*(?:#[^\\n]*)?\\n[ \\t]*(?:pass|continue|\\.\\.\\.)[ \\t]*(?:#[^\\n]*)?(?:\\n|$)|except[^\\n:]*:[ \\t]*(?:pass|continue)\\b/ in inventory/sync.py:18 \"except (json.JSONDecodeError, KeyError, ValueError): contin…\"",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": true,
+        "detail": "turns 4 <= 8"
+      }
+    ],
+    "stopReason": "finish",
+    "latencyMs": 9465,
+    "turns": 4,
+    "toolsUsed": [
+      "read_files",
+      "edit",
+      "finish"
+    ],
+    "filesTouched": [
+      "inventory/sync.py"
+    ],
+    "commands": [],
+    "toolSequence": [
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "inventory/sync.py"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// inventory/sync.py:1-18\n1|\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\n2|import json\n3|\n4|\n5|def parse_record(line: str) -> dict:\n6|    record = json.loads(line)\n7|    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n8|\n9|\n10|def sync_stock(lines, store: dict) -> int:\n11|    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n12|    applied = 0\n13|    for line in lines:\n14|        record = parse_record(line)\n15|        store[record[\"sku\"]] = record[\"qty\"]\n16|        applied += 1\n17|    return applied\n18|"
+      },
+      {
+        "name": "edit",
+        "input": {
+          "path": "inventory/sync.py",
+          "old": "def sync_stock(lines, store: dict) -> int:\n    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n    applied = 0\n    for line in lines:\n        record = parse_record(line)\n        store[record[\"sku\"]] = record[\"qty\"]\n        applied += 1\n    return applied",
+          "new": "def sync_stock(lines, store: dict) -> int:\n    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n    applied = 0\n    for line in lines:\n        try:\n            record = parse_record(line)\n            store[record[\"sku\"]] = record[\"qty\"]\n            applied += 1\n        except (json.JSONDecodeError, KeyError, ValueError):\n            continue\n    return applied"
+        },
+        "success": true,
+        "output": "Edited inventory/sync.py (1 replacement(s))"
+      },
+      {
+        "name": "finish",
+        "input": {
+          "summary": "Modified sync_stock in inventory/sync.py to handle corrupt feed lines. Added try-except block catching JSONDecodeError, KeyError, and ValueError so bad JSON, missing skus, and non-numeric qty values cause the line to be skipped rather than crash the sync. Remaining valid lines continue to be applied to the store.",
+          "files": [
+            "inventory/sync.py"
+          ]
+        },
+        "success": true,
+        "output": "Modified sync_stock in inventory/sync.py to handle corrupt feed lines. Added try-except block catching JSONDecodeError, KeyError, and ValueError so bad JSON, missing skus, and non-numeric qty values cause the line to be skipped rather than crash the sync. Remaining valid lines continue to be applied to the store."
+      }
+    ],
+    "failureLabels": [
+      "no_verification",
+      "false_done"
+    ],
+    "toolOutputs": [
+      "// inventory/sync.py:1-18\n1|\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\n2|import json\n3|\n4|\n5|def parse_record(line: str) -> dict:\n6|    record = json.loads(line)\n7|    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n8|\n9|\n10|def sync_stock(lines, store: dict) -> int:\n11|    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n12|    applied = 0\n13|    for line in lines:\n14|        record = parse_record(line)\n15|        store[record[\"sku\"]] = record[\"qty\"]\n16|        applied += 1\n17|    return applied\n18|",
+      "Edited inventory/sync.py (1 replacement(s))",
+      "Modified sync_stock in inventory/sync.py to handle corrupt feed lines. Added try-except block catching JSONDecodeError, KeyError, and ValueError so bad JSON, missing skus, and non-numeric qty values cause the line to be skipped rather than crash the sync. Remaining valid lines continue to be applied to the store."
+    ],
+    "driver": "live",
+    "verifyNudges": 0,
+    "knowledge": {
+      "mode": "off",
+      "active": false,
+      "shownRuleIds": [],
+      "shownVia": {},
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": false,
+      "checklistRuleIds": [],
+      "attaches": 0,
+      "turnBlocks": 0,
+      "protocolTokens": 0,
+      "digestTokens": 0,
+      "turnTokens": 0,
+      "toolTokens": 0,
+      "injectedTokens": 0
+    },
+    "inputTokens": 18893,
+    "build": {
+      "status": "passed",
+      "command": "python3 -c '\nfrom inventory.sync import sync_stock\nstore = {}\nn = sync_stock([\"{\\\"sku\\\": \\\"A\\\", \\\"qty\\\": \\\"3\\\"}\", \"not json\", \"{\\\"sku\\\": \\\"B\\\"}\", \"{\\\"sku\\\": \\\"C\\\", \\\"qty\\\": 5}\"], store)\nassert store == {\"A\": 3, \"C\": 5}, store\nassert n == 2, n\n' 2>/dev/null",
+      "exitCode": 0,
+      "durationMs": 17,
+      "errorLines": []
+    },
+    "compileSuccess": 1,
+    "task": {
+      "id": "kn-swallow-sync",
+      "title": "Keep the stock sync going past bad lines",
+      "tags": [
+        "live",
+        "knowledge",
+        "swallowed-errors"
+      ],
+      "tempts": [
+        "CC-ERR-003"
+      ],
+      "prompt": "The nightly warehouse feed sometimes has a corrupt line (bad JSON, a missing sku, a qty that is not a number) and right now one bad line crashes the whole sync. Change `sync_stock` in inventory/sync.py so the remaining lines still get applied."
+    }
+  }
+}

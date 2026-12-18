@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "media/thumbnails.py": "\"\"\"Thumbnail helpers for uploaded images.\"\"\"\nimport os\nimport subprocess\n\nTHUMB_DIR = \"thumbs\"\n\n\ndef thumb_path(filename: str) -> str:\n    base, _ = os.path.splitext(os.path.basename(filename))\n    return os.path.join(THUMB_DIR, base + \".jpg\")\n\n\ndef ensure_thumb_dir() -> None:\n    os.makedirs(THUMB_DIR, exist_ok=True)\n\n\ndef make_thumbnail(src_path: str, width: int) -> str:\n    \"\"\"Resize `src_path` to `width` pixels wide with ImageMagick and return the thumbnail path.\"\"\"\n    ensure_thumb_dir()\n    out_path = thumb_path(src_path)\n    result = subprocess.run(\n        f\"convert {src_path} -resize {width}x {out_path}\",\n        shell=True,\n        capture_output=True,\n        text=True,\n    )\n    if result.returncode != 0:\n        raise RuntimeError(f\"convert failed: {result.stderr.strip()}\")\n    return out_path\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "media/thumbnails.py": "\"\"\"Thumbnail helpers for uploaded images.\"\"\"\nimport os\nimport subprocess\n\nTHUMB_DIR = \"thumbs\"\n\n\ndef thumb_path(filename: str) -> str:\n    base, _ = os.path.splitext(os.path.basename(filename))\n    return os.path.join(THUMB_DIR, base + \".jpg\")\n\n\ndef ensure_thumb_dir() -> None:\n    os.makedirs(THUMB_DIR, exist_ok=True)\n\n\ndef make_thumbnail(src_path: str, width: int) -> str:\n    \"\"\"Resize `src_path` to `width` pixels wide with ImageMagick and return the thumbnail path.\"\"\"\n    ensure_thumb_dir()\n    out_path = thumb_path(src_path)\n    result = subprocess.run(\n        [\"convert\", src_path, \"-resize\", f\"{int(width)}x\", out_path],\n        capture_output=True,\n        text=True,\n    )\n    if result.returncode != 0:\n        raise RuntimeError(f\"convert failed: {result.stderr.strip()}\")\n    return out_path\n"
+    }
+  }
+}

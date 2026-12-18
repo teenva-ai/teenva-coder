@@ -6,9 +6,19 @@
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
+import { FinishGuard } from '../../../../../teenva-agent/src/finish-guard.ts';
+import { currentFinishReviewBackend, type FinishReviewBackend } from '../../../../../teenva-agent/src/finish-review.ts';
+import { checkQuality, formatQuality } from '../../../../../teenva-agent/src/index.ts';
 import { goalFromPrompt } from '../../../../../teenva-agent/src/goals.ts';
+import { StaleRenameGuard, publishedLedgerFor, readWorkspaceFiles, renamesFromDiff, type DetectedRename, type ScanFile } from '../../../../../teenva-agent/src/rename-check.ts';
+import { openTodosWarning } from '../../../../../teenva-agent/src/todo-check.ts';
 import type { Goal } from '../../../../../teenva-agent/src/types.ts';
+import { finishChecksEnabled, openTodosEnabled, staleRenamesEnabled } from './codingAgentGuardSettings';
 import { useCopilotAgentLoop } from './copilotLoopSetting';
+import { knowledgeFinishAdvice } from './knowledgeSession';
+import { teenvaKnowledgeInjection } from './teenvaSettings';
+import { getBackendBoost } from './teenvaBackend';
+import { ensureWorkspaceCodeIndex } from './workspaceSearchIndex';
 
 /** Workbench `task_complete` calls this before it reports success. */
 export const TASK_COMPLETE_GATE_COMMAND = 'teenva.ai.taskCompleteGate';
@@ -34,6 +44,24 @@ export interface TaskCompleteGateInput {
 	touchedFiles?: FinishGateFileRef[];
 	/** Omitted when diagnostics for those files could not be read. */
 	diagnostics?: FinishGateDiagnostic[];
+	/** Identifies the turn, so each nudge is shown once per turn. Without it the prompt text is the key. */
+	requestId?: string;
+	/** The `summary` argument of task_complete: the final answer. */
+	summary?: string;
+	/** Assistant text of this turn so far, oldest first. The requirements checklist is looked for here. */
+	assistantTexts?: string[];
+	/** The session todo list, when the caller has it. */
+	todos?: Array<{ content: string; status: string }>;
+	/** Unified diff of the turn, when the caller can produce one. Only the L1 review reads it. */
+	diff?: string;
+	/** Lines added plus removed in this turn, when known. */
+	changedLines?: number;
+	/** Renames the caller already knows about. Without it they come from the loop's published edits, or from `diff`. */
+	renames?: Array<{ from: string; to: string; paths?: string[] }>;
+	/** Chat session id, so knowledge finish advice uses the correct ledger when several chats share a prompt. */
+	sessionId?: string;
+	/** Workspace root paired with `sessionId` for the knowledge session map. */
+	workspaceRoot?: string;
 }
 
 export interface FinishGateFile {
@@ -54,6 +82,213 @@ export interface GoalFileFact {
 export interface FinishGateDecision {
 	refusal?: string;
 	unreachable: string[];
+	/**
+	 * Teenva Knowledge: an advice-only checklist of the rules that apply to the files this task changed. Shown once per
+	 * task, appended to the result of `task_complete`. It is never a reason to refuse, so it only appears when nothing else did,
+	 * or rides along inside a refusal another check sends anyway.
+	 */
+	advice?: string;
+}
+
+/**
+ * One guard per turn, so the requirements and review nudges are each shown at most once and the model can
+ * finish on its next attempt. Bounded so a long session does not grow it without end.
+ */
+const turnGuards = new Map<string, FinishGuard>();
+const MAX_TURN_GUARDS = 64;
+
+function turnGuard(key: string): FinishGuard {
+	let guard = turnGuards.get(key);
+	if (!guard) {
+		guard = new FinishGuard({ verify: false });
+		turnGuards.set(key, guard);
+		if (turnGuards.size > MAX_TURN_GUARDS) {
+			turnGuards.delete(turnGuards.keys().next().value as string);
+		}
+	}
+	return guard;
+}
+
+function turnKey(input: TaskCompleteGateInput): string | undefined {
+	if (input.requestId) {
+		return `r:${input.requestId}`;
+	}
+	return input.prompt === undefined ? undefined : `p:${input.prompt.length}:${input.prompt.slice(0, 200)}`;
+}
+
+const turnStaleGuards = new Map<string, StaleRenameGuard>();
+
+function staleGuard(key: string): StaleRenameGuard {
+	let guard = turnStaleGuards.get(key);
+	if (!guard) {
+		guard = new StaleRenameGuard();
+		turnStaleGuards.set(key, guard);
+		if (turnStaleGuards.size > MAX_TURN_GUARDS) {
+			turnStaleGuards.delete(turnStaleGuards.keys().next().value as string);
+		}
+	}
+	return guard;
+}
+
+/**
+ * Todos still not started or in progress at the finish. Refuses once with up to 8 of them, then only adds a note.
+ * Plan and Ask turns, a turn that changed no files (the list may be left over from an earlier turn), an empty
+ * list and a closed list never trigger it. Without a turn id it can only warn.
+ */
+export function openTodosCheck(input: TaskCompleteGateInput): { refusal?: string; warning?: string } {
+	if (!openTodosEnabled() || !input.todos || input.todos.length === 0) {
+		return {};
+	}
+	const mode = agentModeFromChatMode(input.modeName);
+	if (mode === 'plan' || mode === 'ask' || (input.touchedFiles !== undefined && input.touchedFiles.length === 0)) {
+		return {};
+	}
+	try {
+		const key = turnKey(input);
+		if (key === undefined) {
+			return { warning: openTodosWarning(input.todos) };
+		}
+		const guard = turnGuard(key);
+		const nudge = guard.openTodos({ todos: input.todos });
+		return nudge ? { refusal: nudge } : { warning: guard.openTodosNote({ todos: input.todos }) };
+	} catch {
+		return {};
+	}
+}
+
+/** Drops the remembered nudges. Tests call it between cases. */
+export function resetFinishGateLedger(): void {
+	turnGuards.clear();
+	turnStaleGuards.clear();
+}
+
+function renamesForTurn(input: TaskCompleteGateInput): DetectedRename[] {
+	const touched = (input.touchedFiles ?? []).map(file => file.path);
+	const published = touched.length > 0 ? publishedLedgerFor(touched)?.renames : undefined;
+	if (published && published.length > 0) {
+		return published;
+	}
+	if (input.diff) {
+		const fromDiff = renamesFromDiff(input.diff);
+		if (fromDiff.length > 0) {
+			return fromDiff;
+		}
+	}
+	return (input.renames ?? []).map(rename => ({ from: rename.from, to: rename.to, kind: 'function' as const, paths: rename.paths ?? [], local: false }));
+}
+
+/** Files of the open workspace folders, with unsaved editor text in place of the disk copy. */
+async function workspaceScanFiles(): Promise<ScanFile[]> {
+	const overrides = new Map<string, string>();
+	for (const document of vscode.workspace.textDocuments ?? []) {
+		if (document.isDirty && document.uri.scheme === 'file') {
+			overrides.set(document.uri.fsPath, document.getText());
+		}
+	}
+	const files: ScanFile[] = [];
+	for (const folder of vscode.workspace.workspaceFolders ?? []) {
+		files.push(...await readWorkspaceFiles(folder.uri.fsPath, { overrides }));
+	}
+	return files;
+}
+
+/**
+ * After a rename, refuses once with the places that still use the old name; later it only adds a note. A turn with no
+ * rename never reads the workspace. A failure here is advice that could not be given and never stops the finish.
+ */
+export async function staleRenameCheck(input: TaskCompleteGateInput, readFiles: () => Promise<Iterable<ScanFile>> = workspaceScanFiles): Promise<{ refusal?: string; warning?: string }> {
+	if (!staleRenamesEnabled()) {
+		return {};
+	}
+	try {
+		const renames = renamesForTurn(input);
+		if (renames.length === 0) {
+			return {};
+		}
+		const key = turnKey(input);
+		const guard = key === undefined ? new StaleRenameGuard({ warnOnly: true }) : staleGuard(key);
+		const result = await guard.check({
+			renames,
+			files: readFiles,
+			root: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+			texts: [input.summary, ...(input.assistantTexts ?? [])],
+		});
+		return { refusal: result.nudge, warning: result.warning };
+	} catch {
+		return {};
+	}
+}
+
+/**
+ * Requirements first, then review. Runs only when the hard checks passed, so a nudge is never spent on a call
+ * that was refused for another reason. `backend` is injected for tests; the editor uses the registered provider.
+ */
+export async function finishGateSoftChecks(input: TaskCompleteGateInput, backend?: FinishReviewBackend): Promise<string | undefined> {
+	const key = turnKey(input);
+	if (key === undefined || !finishChecksEnabled() || input.touchedFiles === undefined) {
+		return undefined;
+	}
+	const guard = turnGuard(key);
+	const changedFiles = input.touchedFiles.filter(file => !/\.(?:md|mdx|txt|rst|adoc)$/i.test(file.path));
+	const base = {
+		prompt: input.prompt,
+		changedFiles: changedFiles.length,
+		changedLines: input.changedLines,
+		changedPaths: changedFiles.map(file => file.path),
+		assistantTexts: input.assistantTexts,
+		todos: input.todos,
+		finalText: input.summary,
+		backend: backend ?? currentFinishReviewBackend() ?? getBackendBoost(),
+	};
+	const requirements = guard.requirements(base);
+	if (requirements) {
+		return requirements;
+	}
+	const reviewed = await guard.review({ ...base, diff: async () => input.diff ?? await syntheticDiff(changedFiles) });
+	if (reviewed) {
+		return reviewed;
+	}
+	return guard.quality({ ...base, quality: () => qualityNudge(changedFiles.map(file => file.path)) });
+}
+
+/**
+ * Static size and complexity check of the files this turn changed. Only things far over a limit are reported for
+ * files with no earlier measurement, so an old problem in a file the model merely touched is not blamed on it.
+ */
+async function qualityNudge(paths: readonly string[]): Promise<string | undefined> {
+	const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+	if (!root || paths.length === 0) {
+		return undefined;
+	}
+	const index = await ensureWorkspaceCodeIndex(root);
+	const report = await checkQuality({ reader: index.intel, root }, { paths: [...paths], mode: 'regressions', record: 'never', limit: 6, unmeasured: 'high' });
+	if (report.findings.length === 0) {
+		return undefined;
+	}
+	return `${formatQuality(report, 'the files you changed')}\nFix these before finishing if they are yours to fix: split by responsibility, extract helpers, flatten nesting. Then finish.`;
+}
+
+const SYNTHETIC_DIFF_CAP = 90_000;
+
+/** Without a real diff, the review sees the changed files whole, each marked as added. The server cuts what is too long. */
+async function syntheticDiff(files: readonly FinishGateFileRef[]): Promise<string | undefined> {
+	const parts: string[] = [];
+	let size = 0;
+	for (const file of files.slice(0, 40)) {
+		try {
+			const bytes = await vscode.workspace.fs.readFile(vscode.Uri.parse(file.uri));
+			const text = new TextDecoder().decode(bytes);
+			const body = text.split('\n').map(line => `+${line}`).join('\n');
+			parts.push(`--- /dev/null\n+++ b/${file.path}\n${body}`);
+			size += body.length;
+			if (size > SYNTHETIC_DIFF_CAP) {
+				break;
+			}
+		} catch {
+			continue;
+		}
+	}
+	return parts.length > 0 ? parts.join('\n') : undefined;
 }
 
 interface PreparedFinishGate {
@@ -227,8 +462,35 @@ async function readGoalFiles(goal: Goal): Promise<GoalFileFact[]> {
 	return facts;
 }
 
-/** Applies `useCopilotAgentLoop()`, then the pure finish decision. */
+/**
+ * The finish gate plus the knowledge checklist. The checklist never changes the decision: with a refusal it is appended to
+ * the refusal text (the model reads that anyway) and the next `task_complete` is exactly as before; without one it
+ * travels as `advice`. A failing checklist is dropped.
+ */
 export async function taskCompleteGate(input: TaskCompleteGateInput): Promise<FinishGateDecision> {
+	const decision = await taskCompleteGateCore(input);
+	if (!useCopilotAgentLoop() || teenvaKnowledgeInjection() !== 'on') {
+		return decision;
+	}
+	try {
+		const advice = knowledgeFinishAdvice({
+			key: turnKey(input),
+			prompt: input.prompt,
+			changedFiles: input.touchedFiles?.map(file => file.path),
+			sessionId: input.sessionId,
+			root: input.workspaceRoot ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+		});
+		if (!advice) {
+			return decision;
+		}
+		return decision.refusal ? { ...decision, refusal: `${decision.refusal}\n\n${advice}` } : { ...decision, advice };
+	} catch {
+		return decision;
+	}
+}
+
+/** Applies `useCopilotAgentLoop()`, then the pure finish decision, then the one-time requirements and review nudges. */
+async function taskCompleteGateCore(input: TaskCompleteGateInput): Promise<FinishGateDecision> {
 	if (!useCopilotAgentLoop()) {
 		return { unreachable: [] };
 	}
@@ -237,7 +499,7 @@ export async function taskCompleteGate(input: TaskCompleteGateInput): Promise<Fi
 		readTouchedFiles(input.touchedFiles),
 		goal ? readGoalFiles(goal) : Promise.resolve(undefined),
 	]);
-	return finishGateDecision({
+	const hard = finishGateDecision({
 		requestSeen: input.requestSeen === true,
 		modeName: input.modeName,
 		prompt: input.prompt,
@@ -246,6 +508,31 @@ export async function taskCompleteGate(input: TaskCompleteGateInput): Promise<Fi
 		goal,
 		goalFiles,
 	});
+	if (hard.refusal) {
+		return hard;
+	}
+	// An active /goal ticks its own requirements off. A turn that changed no files has nothing to review.
+	if (goal) {
+		return hard;
+	}
+	const stale = await staleRenameCheck(input);
+	if (stale.refusal) {
+		return { refusal: `task_complete blocked once: ${stale.refusal}`, unreachable: hard.unreachable };
+	}
+	const todos = openTodosCheck(input);
+	if (todos.refusal) {
+		return { refusal: `task_complete blocked once: ${todos.refusal}`, unreachable: hard.unreachable };
+	}
+	const unreachable = [...hard.unreachable, ...(stale.warning ? [stale.warning] : []), ...(todos.warning ? [todos.warning] : [])];
+	try {
+		const nudge = await finishGateSoftChecks(input);
+		if (nudge) {
+			return { refusal: `task_complete blocked once: ${nudge}`, unreachable };
+		}
+	} catch {
+		// A nudge is advice. A failure here never stops the model from finishing.
+	}
+	return { ...hard, unreachable };
 }
 
 function asGateInput(value: unknown): TaskCompleteGateInput {
@@ -262,6 +549,41 @@ function asGateInput(value: unknown): TaskCompleteGateInput {
 	}
 	if (typeof record.prompt === 'string') {
 		input.prompt = record.prompt;
+	}
+	if (typeof record.requestId === 'string') {
+		input.requestId = record.requestId;
+	}
+	if (typeof record.sessionId === 'string') {
+		input.sessionId = record.sessionId;
+	}
+	if (typeof record.workspaceRoot === 'string') {
+		input.workspaceRoot = record.workspaceRoot;
+	}
+	if (typeof record.summary === 'string') {
+		input.summary = record.summary;
+	}
+	if (typeof record.diff === 'string') {
+		input.diff = record.diff;
+	}
+	if (typeof record.changedLines === 'number' && Number.isFinite(record.changedLines)) {
+		input.changedLines = record.changedLines;
+	}
+	if (Array.isArray(record.renames)) {
+		input.renames = record.renames.flatMap(item => {
+			const rename = item as { from?: unknown; to?: unknown; paths?: unknown };
+			return rename && typeof rename.from === 'string' && typeof rename.to === 'string'
+				? [{ from: rename.from, to: rename.to, paths: Array.isArray(rename.paths) ? rename.paths.filter((value): value is string => typeof value === 'string') : undefined }]
+				: [];
+		});
+	}
+	if (Array.isArray(record.assistantTexts)) {
+		input.assistantTexts = record.assistantTexts.filter((item): item is string => typeof item === 'string');
+	}
+	if (Array.isArray(record.todos)) {
+		input.todos = record.todos.flatMap(item => {
+			const todo = item as { content?: unknown; status?: unknown };
+			return todo && typeof todo.content === 'string' ? [{ content: todo.content, status: typeof todo.status === 'string' ? todo.status : 'pending' }] : [];
+		});
 	}
 	if (Array.isArray(record.touchedFiles)) {
 		const touchedFiles: FinishGateFileRef[] = [];

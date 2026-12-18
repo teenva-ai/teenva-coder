@@ -1370,6 +1370,408 @@
         }
       },
       {
+        "name": "get_symbol_outline",
+        "toolReferenceName": "get_symbol_outline",
+        "displayName": "Symbol Outline",
+        "icon": "$(symbol-class)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "List the classes, functions and methods in a file with signatures",
+        "modelDescription": "List every class, function, method and type in one workspace file, with line ranges, signatures, doc comments, parent class and whether it is exported. Reads the code index, so it is much cheaper than read_file for a first look at a big file. Read-only.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Workspace path of the file."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      },
+      {
+        "name": "go_to_definition",
+        "toolReferenceName": "go_to_definition",
+        "displayName": "Go To Definition",
+        "icon": "$(go-to-file)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Find where a symbol is defined",
+        "modelDescription": "Find where a function, class, type or variable is defined. Pass a symbol name to search the code index (definitions in the calling file or in files it imports rank first). Pass path plus line (and optionally column) of a use to ask the language server for the exact definition. Read-only.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "symbol": {
+              "type": "string",
+              "description": "Symbol name. Optional when path and line are given."
+            },
+            "path": {
+              "type": "string",
+              "description": "Workspace path of the file that uses the symbol. Ranks definitions it can see first."
+            },
+            "line": {
+              "type": "number",
+              "description": "1-based line of the use, for an exact language-server lookup."
+            },
+            "column": {
+              "type": "number",
+              "description": "1-based column of the use. Optional."
+            }
+          }
+        }
+      },
+      {
+        "name": "find_references",
+        "toolReferenceName": "find_references",
+        "displayName": "Find References",
+        "icon": "$(references)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Find where a symbol is used",
+        "modelDescription": "Find every use of a function, class, type or variable. With path and line of the symbol, the language server returns exact references. With only a symbol name, the code index returns uses ranked by whether the file imports a defining file. Use this before renaming or changing a signature. Read-only.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "symbol": {
+              "type": "string",
+              "description": "Symbol name. Optional when path and line are given."
+            },
+            "path": {
+              "type": "string",
+              "description": "Workspace path of the file that defines or uses the symbol."
+            },
+            "line": {
+              "type": "number",
+              "description": "1-based line of the symbol, for an exact language-server lookup."
+            },
+            "column": {
+              "type": "number",
+              "description": "1-based column of the symbol. Optional."
+            }
+          }
+        }
+      },
+      {
+        "name": "dependency_graph",
+        "toolReferenceName": "dependency_graph",
+        "displayName": "Dependency Graph",
+        "icon": "$(type-hierarchy)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Show what imports a file, what it imports, or the import path between two files",
+        "modelDescription": "Query the import graph. mode \"dependents\" (default) is the blast radius: files that import this file directly or through others, up to depth hops. mode \"dependencies\" lists what this file imports and what it re-exports. mode \"path\" finds the shortest import chain from path to \"to\". Use it before changing a widely imported file. Read-only.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Workspace path of the file."
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "dependents",
+                "dependencies",
+                "path"
+              ],
+              "description": "Default dependents."
+            },
+            "to": {
+              "type": "string",
+              "description": "Target file for mode path."
+            },
+            "depth": {
+              "type": "number",
+              "description": "Hops to follow, 1 to 8. Default 3."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      },
+      {
+        "name": "call_graph",
+        "toolReferenceName": "call_graph",
+        "displayName": "Call Graph",
+        "icon": "$(call-incoming)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Show which functions use a symbol, or which symbols a function uses",
+        "modelDescription": "Link references to definitions across files. direction \"callers\" (default) lists the functions that contain each use of the symbol. direction \"callees\" lists the indexed symbols the function uses in its body. Names are matched, not type-checked, so pass path to narrow an ambiguous name. Read-only.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "symbol": {
+              "type": "string",
+              "description": "Function, method or class name."
+            },
+            "path": {
+              "type": "string",
+              "description": "Workspace path of the file that defines the symbol. Required for callees when the name is ambiguous."
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "callers",
+                "callees"
+              ],
+              "description": "Default callers."
+            }
+          },
+          "required": [
+            "symbol"
+          ]
+        }
+      },
+      {
+        "name": "repo_intel",
+        "toolReferenceName": "repo_intel",
+        "displayName": "Repository Intelligence",
+        "icon": "$(graph)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Architecture, HTTP endpoints, database schema, dependencies and environment variables",
+        "modelDescription": "Project-level views from the code index. kind \"architecture\": module clusters, layers, entrypoints, hub files, circular imports. \"endpoints\": HTTP routes with method, composed path, handler, request/response models and the frontend calls that hit each one (filter by path text, method). \"schema\": tables, columns, types and foreign keys from SQL, Prisma, Drizzle, TypeORM, SQLAlchemy and Django (filter by table name). \"packages\": declared dependencies with versions (filter by name). \"env\": environment variable names, where they are defined and where code reads them. \"sqlite\": the live structure of a SQLite file at \"path\", opened read-only with no rows read. \"database\": the live structure of a configured Postgres or MySQL connection (tables, views, columns, types, keys, foreign keys, indexes); pass \"connection\" when more than one is configured and \"filter\" to narrow by table name. The user configures connections and passwords; never ask for a password or connection string in chat. Rows are never read. \"quality\": static size and responsibility check of a file or folder (\"path\"): long functions, many parameters, high complexity, deep nesting, big classes and files, import fan-out/fan-in, with file:line, the limit and a suggestion; after an edit it reports only what got worse. Run it on the files you changed before you finish. \"docs_sync\": pass \"paths\" (the files you changed): lists README/docs/OpenAPI text that still names a removed or renamed public symbol or HTTP route, and new public items no doc mentions. \"refactor\": whole-repo refactor signals: identical files, hub files, files that import too much, exports nothing references, oversized files. Read-only.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "architecture",
+                "endpoints",
+                "schema",
+                "packages",
+                "env",
+                "sqlite",
+                "database",
+                "quality",
+                "docs_sync",
+                "refactor"
+              ],
+              "description": "Which view."
+            },
+            "filter": {
+              "type": "string",
+              "description": "Narrow the result: route text, table, package or variable name."
+            },
+            "method": {
+              "type": "string",
+              "description": "HTTP method filter for endpoints."
+            },
+            "path": {
+              "type": "string",
+              "description": "SQLite file path for kind sqlite, or the file or folder to check for kind quality."
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Workspace-relative files you changed, for kinds docs_sync and quality."
+            },
+            "connection": {
+              "type": "string",
+              "description": "Connection name from teenva.agent.databases for kind database. Optional when only one is configured."
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      },
+      {
+        "name": "best_practices",
+        "toolReferenceName": "best_practices",
+        "displayName": "Best Practices",
+        "icon": "$(book)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Short engineering guidance cards: design, security, performance, testing, docs and debugging",
+        "modelDescription": "Look up the Teenva engineering rules (security, accessibility, API design, performance, testing, architecture, database, debugging and more), each with a stable id such as SEC-INJ-001. Call it BEFORE designing a module or choosing a pattern, before writing security-sensitive code (auth, input handling, SQL, secrets, file paths), before building UI, forms or an API, before optimising, before writing tests or documentation, before a refactor, or when an error or smell looks familiar. Describe the concern in \"query\" (for example \"class does too many things\", \"n+1 queries loop database\", \"sql injection string concatenation\"), or pass a rule \"id\" to read one rule in full with its reasoning and a good and bad example. Optionally narrow with \"topics\" and \"phase\", ask for \"detail\" (why plus a good and bad example for the top rule) and cap the count with \"limit\". Returns a few one-line rules (MUST or SHOULD, with severity) that you apply and cite by id. Rules marked defer-to-project yield to the project's own conventions. Read-only; it does not touch the workspace.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The design question, pattern, risk or error you want guidance on, in a few words."
+            },
+            "id": {
+              "type": "string",
+              "description": "A rule id such as SEC-INJ-001. Returns that rule in full (reasoning, good and bad example) instead of searching."
+            },
+            "topics": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                "accessibility",
+                "api",
+                "architecture",
+                "clean-code",
+                "compliance",
+                "database",
+                "debugging",
+                "design-patterns",
+                "docs",
+                "infra",
+                "performance",
+                "refactoring",
+                "security",
+                "seo",
+                "solid",
+                "testing",
+                "ui"
+                ]
+              },
+              "description": "Optional: only rules of these topics."
+            },
+            "topic": {
+              "type": "string",
+              "enum": [
+                "architecture",
+                "design-patterns",
+                "solid",
+                "performance",
+                "docs",
+                "security",
+                "testing",
+                "debugging",
+                "refactoring",
+                "api",
+                "database"
+              ],
+              "description": "Optional: one topic. Same as topics with a single entry."
+            },
+            "phase": {
+              "type": "string",
+              "enum": [
+                "plan",
+                "implement",
+                "review",
+                "debug",
+                "refactor"
+              ],
+              "description": "Optional: the kind of work you are doing; rules that do not apply to it are left out."
+            },
+            "detail": {
+              "type": "boolean",
+              "description": "Optional: add the reasoning and a good and bad example of the top rule."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8,
+              "description": "Optional: at most this many rules (default 4)."
+            }
+          },
+          "required": []
+        }
+      },
+      {
+        "name": "explore_code",
+        "toolReferenceName": "explore_code",
+        "displayName": "Explore Code",
+        "icon": "$(search)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Find the code that answers a question, following the symbols it uses",
+        "modelDescription": "Answer \"where / how is X done\" with real source, in one call. Searches the code index for the question (symbols, text, imports, optional embeddings), prints the best matching code with line numbers within a token budget, then automatically follows the project symbols that code uses (up to two rounds, three symbols per round) and prints their definitions too. The result ends with Next steps: files and symbols not shown yet. To go deeper, call again with the same question and \"follow\" set to symbol names from Next steps. Prefer this over several grep and read_file calls when you need to understand how a feature works. It reads the index, so a file changed a moment ago may be slightly out of date: read_file before editing. Read-only.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "description": "What you want to find, as a sentence or an identifier. Example: \"where is the session token refreshed\"."
+            },
+            "follow": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Symbol names to open first, taken from a previous Next steps list. Optional."
+            }
+          },
+          "required": [
+            "question"
+          ]
+        }
+      },
+      {
+        "name": "find_components",
+        "toolReferenceName": "find_components",
+        "displayName": "Find Components",
+        "icon": "$(symbol-class)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "List the UI components in the workspace with props and importer counts. Read-only.",
+        "modelDescription": "Read-only. List the UI components in the workspace (React/Solid, Svelte, Vue, Angular) with their props and how many files import each, most imported first. Shared components (under components/ui, common, shared, primitives, atoms, or imported by 3 or more files) are marked. query filters by name, path or prop; dir limits to a directory such as components/ui. Call it before creating a new component, and reuse or extend what exists instead of adding a look-alike.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Filter by component name, path or prop. Optional."
+            },
+            "dir": {
+              "type": "string",
+              "description": "Limit to a directory such as components/ui. Optional."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "At most this many components (default 30, max 200). Optional."
+            }
+          },
+          "required": []
+        }
+      },
+      {
+        "name": "ui_lint",
+        "toolReferenceName": "ui_lint",
+        "displayName": "UI Lint",
+        "icon": "$(checklist)",
+        "when": "config.teenva.agent.useCopilotLoop",
+        "canBeReferencedInPrompt": true,
+        "userDescription": "Check a stylesheet, component or snippet against the workspace design tokens. Read-only.",
+        "modelDescription": "Read-only. Check a stylesheet, component or snippet against the workspace design tokens. Reports raw hex or rgb colors, px or rem spacing and font sizes, arbitrary Tailwind values such as p-[13px] and inline style literals, names the token or class to use, and flags values off the spacing or type scale. Pass path (a workspace file) or text. kind is css, tailwind or jsx and is inferred from the extension. Run it on UI files you changed.",
+        "tags": [],
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Workspace file to check. Optional when text is given."
+            },
+            "text": {
+              "type": "string",
+              "description": "A snippet to check instead of a file. Optional."
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "css",
+                "tailwind",
+                "jsx"
+              ],
+              "description": "Inferred from the file extension when omitted."
+            }
+          },
+          "required": []
+        }
+      },
+      {
         "name": "teenva_agent",
         "toolReferenceName": "teenva_agent",
         "displayName": "Custom Agent",
@@ -2521,6 +2923,21 @@
     ],
     "commands": [
       {
+        "command": "teenva.ai.setDatabasePassword",
+        "title": "Set Database Password",
+        "category": "Teenva AI"
+      },
+      {
+        "command": "teenva.ai.clearDatabasePassword",
+        "title": "Clear Database Password",
+        "category": "Teenva AI"
+      },
+      {
+        "command": "teenva.ai.testDatabaseConnection",
+        "title": "Test Database Connection",
+        "category": "Teenva AI"
+      },
+      {
         "command": "teenva.ai.probeModel",
         "title": "Probe Model",
         "category": "Teenva AI"
@@ -2533,6 +2950,11 @@
       {
         "command": "teenva.ai.searchIndexStatus",
         "title": "Search Index Status",
+        "category": "Teenva AI"
+      },
+      {
+        "command": "teenva.ai.showSessionMetrics",
+        "title": "Show Session Metrics",
         "category": "Teenva AI"
       },
       {
@@ -3153,6 +3575,187 @@
             "type": "boolean",
             "default": true,
             "description": "Apply Teenva coding-agent policies inside Copilot's loop for whichever model is selected. Chat always uses Copilot's loop."
+          },
+          "teenva.agent.allowOutsideWorkspace": {
+            "type": "boolean",
+            "default": false,
+            "description": "Let the coding agent create, edit, move, or delete files and folders outside the open workspace folders. Off by default: such writes are blocked."
+          },
+          "teenva.agent.trimTools": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Send the model only the tool schemas a request can use. Ask mode loses the tools that write files or run commands, and browser, notebook, GitHub and VS Code API tools are left out unless the request mentions them. Fewer tools means a shorter prompt and fewer wrong-tool choices."
+          },
+          "teenva.agent.trimPrompt": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "For a small, narrow request (a bug fix, a rename, a one-file change), send a compact repository map, shortened rules and a shorter skill list instead of the full blocks. The workspace boundary note, the safety and mode blocks, and every rule's source path and its never/always/must lines are kept. Anything cut can still be read with a tool. An open-ended, long or unclear request always gets the full prompt. The environment variable `TEENVA_PROMPT_TRIM=0` also turns it off."
+          },
+          "teenva.agent.delegationNote": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Add a short block to the agent prompt that says when to hand work to a subagent (broad exploration, a review of a large change, independent subtasks) and when not to (a small fix). The environment variable `TEENVA_DELEGATION_NOTE=0` also turns it off."
+          },
+          "teenva.agent.guards.readBeforeEdit": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Block an edit to a file the agent never read, and a rename or signature change of an exported symbol whose usages it never looked up. Each is blocked once with a message that names the tool to call, then allowed."
+          },
+          "teenva.agent.guards.finishChecks": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Before `task_complete`, ask once for a requirements checklist that the final answer maps to, and once for a review of a change that touches 3 or more files or 150 or more lines."
+          },
+          "teenva.agent.guards.staleRenames": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "After the agent renames a function, class, type, constant or member, check the workspace for code that still uses the old name before `task_complete`. The first finish is refused with a list of up to 10 `file:line` locations. The model then updates them or states that they are kept on purpose, and the next finish goes through with a note."
+          },
+          "teenva.agent.guards.openTodos": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Before `task_complete`, check the todo list. When items are still not started or in progress, the first finish is refused with up to 8 of them. The model finishes them, marks them done, or states why they are dropped, and the next finish goes through with a note. Skipped in Plan and Ask mode, in `/goal` runs, and in a turn that changed no files."
+          },
+          "teenva.agent.guards.checkpointSideEffects": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "A checkpoint restores files only. When you restore one, list the terminal commands the agent ran after it that change more than those files (package installs, migrations, builds, generators, git operations, file writes) and the new files that appeared, and say they were not reverted. A warning only: nothing outside the snapshot is deleted."
+          },
+          "teenva.agent.guards.planQuality": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Check a plan before it is shown for approval (files to touch, a verification step, risks for multi-file plans, no empty or duplicate steps). A thin plan goes back to the model at most twice."
+          },
+          "teenva.agent.guards.scriptScan": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Before a terminal command runs a script the agent wrote in this session (`bash x.sh`, `./x.sh`, `python x.py`, `node x.js`, `python -c '...'`, ...), scan the script text and block it when it writes, deletes, or creates files outside the workspace or on a path that cannot be worked out. A static text scan, not a sandbox. Scripts the agent did not write are not scanned. The environment variable `TEENVA_SCRIPT_SCAN=0` also turns it off."
+          },
+          "teenva.agent.guards.componentReuse": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Before `create_file` (or an `apply_patch` that adds a file) creates a UI component, check the workspace index for a similar existing component (same name after normalising `Btn`/`Button`, `Modal`/`Dialog`, `Card`/`Panel`, and similar props). The first attempt is refused once with up to 3 candidates (path, props, importers); repeat the same `create_file` to go ahead. Tests, stories and mocks are never blocked, and nothing is blocked when no components are indexed. The environment variable `TEENVA_COMPONENT_REUSE=0` also turns it off."
+          },
+          "teenva.agent.reasoning": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "on",
+              "off"
+            ],
+            "enumDescriptions": [
+              "The server decides from the kind of turn: planning and debugging think, summaries do not.",
+              "Always let the model think before it answers or calls a tool. Slower, usually better on hard problems.",
+              "Never let the model think. Fastest, best for small edits."
+            ],
+            "default": "auto",
+            "markdownDescription": "Whether the Teenva model thinks before it answers. Applies to the coding agent."
+          },
+          "teenva.agent.temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 0,
+            "markdownDescription": "Sampling temperature for the coding agent. `0` uses the server's coding profile for the kind of turn (about 0.3 for edits, 0.6 for planning). Any value above 0 is sent as is."
+          },
+          "teenva.agent.indexFileCap": {
+            "type": "number",
+            "minimum": 1000,
+            "maximum": 200000,
+            "default": 40000,
+            "markdownDescription": "The most files the code index scans in one workspace. A larger workspace is indexed up to this limit and the agent is told the index is partial. Raise it for a big monorepo; scanning and indexing take longer."
+          },
+          "teenva.agent.preRetrievalTokens": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20000,
+            "default": 6000,
+            "markdownDescription": "How many tokens of relevant code the agent is handed at the start of each turn, found by searching the code index with your message (before the model calls any tool). Works with any model and needs no network. It is also capped to 15% of the model's prompt window. `0` turns it off."
+          },
+          "teenva.agent.knowledgeInjection": {
+            "type": "string",
+            "enum": [
+              "on",
+              "digest-only",
+              "off"
+            ],
+            "enumDescriptions": [
+              "The agent is told that engineering rules exist, gets a short digest for your stack, the few rules that fit your task and the file it touches, one-line findings when an edit breaks a rule, and an advice-only checklist when it finishes. Works with any model.",
+              "Only the short protocol and the stack digest, once per session. Nothing per task, per file or at the end.",
+              "Nothing from the knowledge base is added to the agent's prompt or tool results. The best_practices tool stays available unless you turn it off."
+            ],
+            "default": "on",
+            "markdownDescription": "What the Teenva Knowledge base adds to the agent without the model asking. The cost is small and fixed: about 90 to 120 tokens of protocol plus a digest of 250 tokens (small windows) to 700 tokens (32k and up), once per session, and at most 400 tokens of task rules per turn that are never added when nothing matches well. The task rules share the 15% prompt-window cap with `#teenva.agent.preRetrievalTokens#` (retrieved code goes first). It never blocks the agent from finishing."
+          },
+          "teenva.agent.databases": {
+            "type": "array",
+            "scope": "machine",
+            "default": [],
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "url"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.-]{1,40}$",
+                  "description": "A short name the agent uses to pick this connection."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "postgresql://user@host:5432/database or mysql://user@host:3306/database. No password. Remote hosts use TLS unless the URL ends with ?sslmode=disable (Postgres) or ?ssl=disable (MySQL); add sslmode=verify-full to check the certificate."
+                },
+                "schemas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Postgres only. Limit to these schemas. Empty means every non-system schema."
+                }
+              }
+            },
+            "markdownDescription": "Live databases the agent may inspect through the `repo_intel` tool (`kind: database`). Only structure is read: tables, views, columns, types, keys, foreign keys and indexes. Rows are never read, the session is read-only, and each statement has a ten second limit. Use a read-only database role. Do not put the password in the URL: run **Teenva AI: Set Database Password** and it is kept in the editor's secret storage. This setting is only read from your user settings, never from a workspace, so a repository cannot add a connection."
+          },
+          "teenva.agent.remoteArchitectureSummary": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "When you are signed in to Teenva, let the backend model write a short prose summary of the project's architecture. It is built only from the import graph (module names, entrypoints, hub files and cycles), never from file contents, and it is regenerated at most every ten minutes. Turn it off to keep the summary local: a plain description derived from the import graph is used either way."
+          },
+          "teenva.agent.backendBoost": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "When signed in to Teenva, let the coding agent use Teenva's backend for extra guidance: a requirements check at the start of a new task, plans that survive across sessions, a cached project overview, and known fixes for errors that keep recurring. Off keeps everything local; the agent works the same way with any model and no account, only without these extras. Diffs and task text are redacted for secrets before they are sent. Environment override: `TEENVA_BACKEND_BOOST=off`."
+          },
+          "teenva.agent.remoteRerankMs": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5000,
+            "default": 700,
+            "markdownDescription": "When you are signed in to Teenva, the code search may ask the backend to rerank and add to its results, within this many milliseconds. If the server is slower, down, or you are signed out, the local result is used unchanged; after 3 failures in a row the backend is skipped for 5 minutes. `0` keeps search fully local. Environment override: `TEENVA_CODER_REMOTE_RERANK=0` (off) or `TEENVA_CODER_REMOTE_RERANK_MS`."
+          },
+          "teenva.agent.fallbackModel": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "A model id on the Teenva endpoint to use when the main model keeps failing. The agent retries a transient failure up to 3 times and switches to this model from the second retry. Empty means no fallback."
+          },
+          "teenva.agent.promptAddendum": {
+            "type": "string",
+            "enum": [
+              "default",
+              "off",
+              "v1",
+              "v2"
+            ],
+            "enumDescriptions": [
+              "Use the server's default.",
+              "Send no extra server-side system prompt.",
+              "Add the server's tool-call discipline reminder (version 1).",
+              "Version 1 plus short worked examples of the search, read, edit, check loop (version 2)."
+            ],
+            "default": "default",
+            "markdownDescription": "A short, versioned reminder the server appends to the agent's system prompt about how to call tools. Useful for A/B comparisons."
           }
         }
       },
@@ -6371,6 +6974,60 @@
         ]
       },
       {
+        "path": "./assets/prompts/skills/architecture-review/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/design-patterns/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/solid-review/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/a11y-check/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/responsive-check/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/visual-critique/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/refactor/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/security-review/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
+        "path": "./assets/prompts/skills/perf/SKILL.md",
+        "sessionTypes": [
+          "local"
+        ]
+      },
+      {
         "path": "./assets/prompts/skills/chronicle/SKILL.md",
         "when": "github.copilot.sessionSearch.enabled",
         "sessionTypes": [
@@ -6452,6 +7109,7 @@
     "@types/minimist": "^1.2.5",
     "@types/mocha": "^10.0.10",
     "@types/node": "24.x",
+    "@types/pg": "^8.23.1",
     "@types/picomatch": "^4.0.0",
     "@types/react": "17.0.44",
     "@types/react-dom": "^18.2.17",
@@ -6547,6 +7205,8 @@
     "lru-cache": "^11.1.0",
     "markdown-it": "^14.3.3",
     "minimatch": "^10.2.6",
+    "mysql2": "^3.26.5",
+    "pg": "^8.23.1",
     "undici": "^7.30.5",
     "vscode-tas-client": "^0.3.3",
     "web-tree-sitter": "^0.23.0"

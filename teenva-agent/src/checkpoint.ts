@@ -21,3 +21,15 @@ function isInsideRoot(root: string, target: string): boolean {
 	const relative = path.relative(root, target);
 	return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
+
+/**
+ * What the user is told after a restore. Without a side-effect warning it is the plain notice. With one, the warning
+ * already starts with "Restored N files." and names the terminal commands that were not reverted.
+ */
+export function restoreNotice(restored: number, warning?: string): { message: string; warning: boolean } {
+	if (warning) {
+		return { message: `${warning}\nThe chat transcript was left in place.`, warning: true };
+	}
+	const files = restored === 1 ? '1 file' : `${restored} files`;
+	return { message: `Restored ${files}. The chat transcript was left in place.`, warning: false };
+}

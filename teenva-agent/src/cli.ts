@@ -3,6 +3,9 @@ import { pathToFileURL } from 'node:url';
 import { createChatCompletionsModel, teenvaProfile } from './chat-completions.ts';
 import { prepareCloudRun } from './cloud.ts';
 import { DiskHost } from './disk-host.ts';
+import { getKnowledgeService } from './knowledge/service.ts';
+import { normalizeInjectionMode } from './knowledge/protocol.ts';
+import { setKnowledgeServiceFactory } from './knowledge/provider.ts';
 import { runAgent } from './runtime.ts';
 import { parseAllowlist, parseSchedule, scheduleBlockReason } from './schedule.ts';
 import type { AgentMode, AgentModel, TeenvaHost } from './types.ts';
@@ -21,7 +24,7 @@ export interface CliDeps {
 export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Promise<number> {
 	const command = argv[0];
 	if (!command || command === '--help' || command === 'help') {
-		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug]\nteenva schedule --file .teenva/schedule.json [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
+		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug] [--knowledge on|digest-only|off]\nteenva schedule --file .teenva/schedule.json [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
 		return command ? 0 : 2;
 	}
 	const root = readFlag(argv, '--root') ?? io.env.TEENVA_ROOT ?? process.cwd();
@@ -58,6 +61,8 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Pro
 		profile: teenvaProfile(),
 		mode: mode ?? 'agent',
 		userMessage: message,
+		// `--knowledge on|digest-only|off` or TEENVA_KNOWLEDGE_INJECTION; same values as the editor setting `teenva.agent.knowledgeInjection`.
+		knowledge: { mode: normalizeInjectionMode(readFlag(argv, '--knowledge') ?? io.env.TEENVA_KNOWLEDGE_INJECTION) },
 		backoff: async () => {},
 		onAssistantDelta: delta => {
 			streamed = true;
@@ -181,6 +186,8 @@ function readFlag(argv: string[], name: string): string | undefined {
 
 const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invokedDirectly) {
+	// The real process uses the local knowledge service (offline pack, no account needed). Library callers and tests plug their own.
+	setKnowledgeServiceFactory(getKnowledgeService);
 	runCli(process.argv.slice(2), {
 		stdout: text => process.stdout.write(text),
 		stderr: text => process.stderr.write(text),

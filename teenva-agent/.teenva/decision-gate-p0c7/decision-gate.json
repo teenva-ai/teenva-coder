@@ -1,0 +1,24 @@
+{
+  "ok": false,
+  "passRate": 0.25,
+  "minPassRate": 0.8,
+  "failureCounts": {
+    "budget": 4,
+    "stuck": 3,
+    "false_done": 1
+  },
+  "failedRuns": 6,
+  "loopFailures": 1,
+  "modelFailures": 3,
+  "belowThreshold": true,
+  "fixAgentFirst": false,
+  "recommendStrongerModel": true,
+  "exportTraces": true,
+  "reasons": [
+    "pass rate 25.0% is below 80.0%",
+    "loop labels are low; remaining failures look model-side (bad_edit, wrong_file, stuck, other counts: 3). Try a stronger candidate model, then fine-tune on exported traces if needed",
+    "2 successful run(s) available for read/edit/verify/finish JSONL export"
+  ],
+  "generatedAt": "2026-12-18T03:24:40.279Z",
+  "driver": "live"
+}

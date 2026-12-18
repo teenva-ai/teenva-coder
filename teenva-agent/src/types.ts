@@ -1,7 +1,8 @@
 import type { HookHandler } from './hooks.ts';
+import type { PlatformInfo } from './platform-info.ts';
 import type { SearchIndex } from './search-index.ts';
 import type { SteerQueue } from './steer.ts';
-import type { SubagentRegistry } from './subagents.ts';
+import type { SubagentProfile, SubagentRegistry } from './subagents.ts';
 import type { ToolResultCache } from './tool-cache.ts';
 
 export type AgentMode = 'ask' | 'plan' | 'agent' | 'debug';
@@ -24,12 +25,15 @@ export type ModelErrorKind = 'retryable' | 'auth' | 'overflow' | 'filtered' | 'f
 export class ModelError extends Error {
 	readonly kind: ModelErrorKind;
 	readonly status: number | undefined;
+	/** Raw `Retry-After` header when the provider sent one. */
+	readonly retryAfter?: string;
 
-	constructor(message: string, kind: ModelErrorKind, status?: number) {
+	constructor(message: string, kind: ModelErrorKind, status?: number, retryAfter?: string) {
 		super(message);
 		this.name = 'ModelError';
 		this.kind = kind;
 		this.status = status;
+		this.retryAfter = retryAfter;
 	}
 }
 
@@ -67,7 +71,7 @@ export interface ModelRequest {
 	tools: ToolDefinition[];
 	modelId: string;
 	/** Parent requests use `parent`. Subagents use their profile so a stub can tell them apart. */
-	profile: 'parent' | 'explore' | 'review';
+	profile: 'parent' | SubagentProfile;
 	/** `summarize` writes the session summary and must not run tools. */
 	purpose?: 'turn' | 'summarize';
 	/** Caps a summary. Ordinary turns omit this and leave the reply cap to the server. */
@@ -76,6 +80,8 @@ export interface ModelRequest {
 	signal?: AbortSignal;
 	/** Assistant text as it arrives. Tool-call arguments are not streamed. */
 	onTextDelta?: (delta: string) => void;
+	/** The platform the system prompt describes. A model client may send it as request metadata. */
+	platform?: PlatformInfo;
 }
 
 export interface ModelResponse {
@@ -83,6 +89,10 @@ export interface ModelResponse {
 	toolCalls?: ToolCall[];
 	hitOutputLimit?: boolean;
 	inputTokens?: number;
+	/** Completion tokens when the provider reported them. */
+	completionTokens?: number;
+	/** Cached prompt tokens when the provider reported them. */
+	cachedTokens?: number;
 }
 
 export interface AgentModel {
@@ -101,10 +111,14 @@ export interface CommandResult {
 }
 
 export interface BrowserRequest {
-	action: 'open' | 'snapshot' | 'click' | 'type' | 'navigate' | 'screenshot';
+	action: 'open' | 'snapshot' | 'click' | 'type' | 'navigate' | 'screenshot' | 'a11y_audit';
 	url?: string;
 	selector?: string;
 	text?: string;
+	/** Screenshot viewport (5.4.F3). */
+	viewport?: { width: number; height: number };
+	/** axe-core tags for `a11y_audit`. */
+	tags?: string[];
 }
 
 export interface BrowserResult {
@@ -127,7 +141,9 @@ export interface TeenvaHost {
 	readTerminal?(sessionId: string): Promise<{ running: boolean; output: string } | undefined>;
 	killTerminal?(sessionId: string): Promise<string | undefined>;
 	/** Runs one program with an argument list. Forge tools use this so titles and paths are not shell text. */
-	runArgv?(file: string, args: string[], cwd: string): Promise<{ exitCode: number; output: string }>;
+	runArgv?(file: string, args: string[], cwd: string, options?: { timeoutMs?: number }): Promise<{ exitCode: number; output: string }>;
+	/** Workspace-relative files that import `file`, from the code index. Absent hosts make run_tests scan imports itself. */
+	importersOf?(file: string): Promise<string[] | undefined>;
 	checkpoint(): Promise<string>;
 	restore(checkpointId: string): Promise<void>;
 	deleteFile(path: string): Promise<void>;
@@ -141,6 +157,8 @@ export interface TeenvaHost {
 	listMcpTools?(): Promise<ToolDefinition[]>;
 	/** Runs one of those tools. The editor connects the server and applies its approval. */
 	callMcpTool?(name: string, input: unknown): Promise<{ output: string; images?: MessageImage[] }>;
+	/** The platform `runCommand` runs on. Absent means the runtime detects the local one. */
+	platform?: PlatformInfo;
 }
 
 export interface Skill {
@@ -179,6 +197,8 @@ export interface ModelProfile {
 }
 
 export interface RunOptions {
+	/** Overrides the host and the local detection. */
+	platform?: PlatformInfo;
 	model: AgentModel;
 	host: TeenvaHost;
 	profile: ModelProfile;
@@ -197,7 +217,7 @@ export interface RunOptions {
 	maxTurns?: number;
 	subagentModels?: string[];
 	exploreModelId?: string;
-	backoff?: (attempt: number) => Promise<void>;
+	backoff?: (attempt: number, retryAfter?: string) => Promise<void>;
 	/**
 	 * Asked before a delete, a non-allowlisted command, and `ask_user`.
 	 * The editor renders this in the chat approval UI. The runtime decides when to ask.
@@ -220,7 +240,7 @@ export interface RunOptions {
 	/** Assistant text as the stream arrives. The full turn is still passed to onAssistantText. */
 	onAssistantDelta?: (delta: string) => void;
 	/** Internal: subagent runs do not see the parent transcript. */
-	agentProfile?: 'parent' | 'explore' | 'review';
+	agentProfile?: 'parent' | SubagentProfile;
 	isChild?: boolean;
 	/** Re-entering the same root is allowed. A different id is refused. */
 	sessionId?: string;
@@ -231,6 +251,17 @@ export interface RunOptions {
 	/** User notes delivered at the next tool boundary. */
 	steer?: SteerQueue;
 	subagents?: SubagentRegistry;
+	/** Headless harness only: offers read_files/edit/delete_file/run_terminal. The editor uses Copilot's tools. */
+	harnessTools?: boolean;
+	/** Engineering gates (read before edit, verify, requirements, review, plan quality). All on by default. */
+	guards?: import('./finish-guard.ts').RuntimeGuardOptions;
+	/** Teenva knowledge base injection (`knowledge/session.ts`). Without a registered service nothing changes, whatever the mode. */
+	knowledge?: {
+		/** `on` (default), `digest-only` or `off`. Same meaning as the editor setting `teenva.agent.knowledgeInjection`. */
+		mode?: import('./knowledge/protocol.ts').KnowledgeInjectionMode;
+		/** Overrides the service registered with `setKnowledgeService` / `setKnowledgeServiceFactory`. Tests pass a fake. */
+		service?: import('./knowledge/api.ts').KnowledgeService;
+	};
 }
 
 export interface ToolEvent {
@@ -250,6 +281,12 @@ export interface RunResult {
 	checkpointId?: string;
 	/** Stable id for `.teenva/sessions/<id>.jsonl`. The editor sends it back on the next turn. */
 	sessionId?: string;
+	/** Did the last build, type check or `get_errors` pass at the end of the run? `null` when unknown (no check, or an edit after it). Absent when tracking is off. */
+	buildOk?: boolean | null;
+	/** What that check was: `build`, `typecheck`, `diagnostics` or `test`. */
+	buildKind?: string;
+	/** Knowledge counters of this run. Absent when no knowledge session was active. */
+	knowledge?: { shownRules: number; checklistShown: number; attaches: number; detectorFindings: number; turnBlocks: number };
 }
 
 export interface ToolOutcome {

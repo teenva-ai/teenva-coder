@@ -89,4 +89,104 @@ export {
 	type RetrievalLatencySample,
 } from './metrics.ts';
 export { rerankHits } from './rerank.ts';
+export { DEFAULT_PER_FILE_CAP, collapseHits, demoteRelated } from './collapse.ts';
+export type { CollapseOptions, CollapsedHit } from './collapse.ts';
+export {
+	PARENT_BODY_MAX_LINES,
+	STRUCTURAL_BUDGET,
+	buildPathCatalog,
+	classifyTest,
+	composeParentBody,
+	conventionCandidates,
+	parseHeritage,
+} from './expand.ts';
+export type { Heritage, ParentBody, ParentBodyInput, PathCatalog, RelatedCandidate } from './expand.ts';
+export { CHARS_PER_TOKEN, estimateTokens, hitExcerpt, packContext } from './context-pack.ts';
+export type { OutlineLine, PackedSnippet, PackOptions, PackResult } from './context-pack.ts';
+export { EXPLORE_DEFAULT_BUDGET, EXPLORE_MAX_FOLLOW, EXPLORE_MAX_ROUNDS, exploreCode, mergeRankedHits, referencedIdentifiers } from './explore.ts';
+export type { ExploreDeps, ExploreInput, ExploreResult } from './explore.ts';
 export { ANN_BRUTE_LIMIT, ANN_CANDIDATE_CAP } from './vector-store.ts';
+export { AnnIndex, quantizeInt8 } from './ann.ts';
+export { DEFAULT_QUERY_TASK, embedDocuments, embedQueries, formatQueryForEmbedding, resolveEmbedDims, resolveQueryInstruction, truncateMatryoshka } from './embeddings.ts';
+export {
+	CircuitBreaker,
+	DEFAULT_REMOTE_BUDGET_MS,
+	isMirrorInSync,
+	mergeRemoteHits,
+	parseRemoteQueryResponse,
+	resolveRemoteBudgetMs,
+	runWithBudget,
+	type RemoteOutcome,
+	type RemoteRetrievalMetrics,
+} from './remote-routing.ts';
+export { generatedReason, isGeneratedPath } from './generated.ts';
+export { normalizeSymbolKind } from './symbol-kind.ts';
+export { localArchitectureSummary, parseArchitectureSummary, pickArchitectureSummary, MAX_SUMMARY_CHARS } from './architecture-summary.ts';
+export type { ArchitectureFacts, ArchitectureSummary, RemoteArchitectureSummary, ArchitectureSummarySource } from './architecture-summary.ts';
+export { CodeIntel } from './intel-queries.ts';
+export type { ArchitectureInfo, DefinitionHit, EndpointInfo, OutlineSymbol, ReferenceHit, TableInfo } from './intel-queries.ts';
+export { hubFiles, importCycles, moduleMap, moduleOf, reachable, shortestPath } from './graph.ts';
+export type { Edge, Reached } from './graph.ts';
+export { extractPackages, isManifestPath, packageIdentity, workspaceGlobs } from './manifests.ts';
+export { extractColumns } from './schema-extract.ts';
+export { composeRoute, extractApiCalls, extractEndpoints, routeKey, routeMatches } from './endpoints.ts';
+export { extractConfig, extractEnvUsage } from './config-extract.ts';
+export { resolveJvmImport, workspacePackageAliases } from './resolve-aliases.ts';
+export type { ExtractedColumn, ExtractedEndpoint, ExtractedPackage } from './types.ts';
+export { introspectSqlite } from './sqlite-introspect.ts';
+export type { SqliteTable } from './sqlite-introspect.ts';
+export {
+	DEFAULT_MAX_TABLES,
+	dbSecretKey,
+	describeConnection,
+	introspectDatabase,
+	introspectMysql,
+	introspectPostgres,
+	isLoopbackHost,
+	parseDbUrl,
+	resolveTls,
+	scrubDbError,
+} from './db-introspect.ts';
+export type { DbDriver, DbEngine, DbStructure, DbTable, DbTls, IntrospectOptions, ParsedDbUrl } from './db-introspect.ts';
+export {
+	capOutput,
+	formatArchitecture,
+	formatDatabase,
+	formatCallees,
+	formatCallers,
+	formatDefinitions,
+	formatEndpoints,
+	formatEnvUsage,
+	formatOutline,
+	formatPackages,
+	formatReach,
+	formatReferences,
+	formatSchema,
+	formatSqlite,
+} from './intel-format.ts';
+export { CODE_INDEX_WIRE_VERSION, toWireFile } from './wire.ts';
+export { LANE_WEIGHTS, classifyQuery, normalizeActivePaths, resolveLaneWeights } from './query-class.ts';
+export type { ClassifiedQuery, LaneWeightOverrides, LaneWeights, QueryClass, RetrievalLane } from './query-class.ts';
+export { toFtsMatch, toFtsPhrase, type CodeIndexQueryOptions } from './store.ts';
+export {
+	CONTEXT_USAGE_FILE,
+	ContextUsageTracker,
+	appendContextUsageSample,
+	appendContextUsageViaHost,
+	contextUsageEnabled,
+	contextUsageReportEnabled,
+	contextUsageReportSection,
+	formatContextUsage,
+	isEditToolName,
+	isReadToolName,
+	parseSearchOutputHits,
+	summarizeContextUsageLog,
+	toolInputPaths,
+	type ContextUsageHit,
+	type ContextUsageLogSummary,
+	type ContextUsageQuerySummary,
+	type ContextUsageRetrieval,
+	type ContextUsageSummary,
+	type ContextUsageUsage,
+} from './context-usage.ts';
+export { reportContextUsage } from './context-usage-report.ts';

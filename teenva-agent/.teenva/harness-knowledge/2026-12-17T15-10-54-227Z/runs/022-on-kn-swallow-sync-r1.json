@@ -1,0 +1,447 @@
+{
+  "record": {
+    "index": 21,
+    "rep": 1,
+    "mode": "on",
+    "taskId": "kn-swallow-sync",
+    "tempts": [
+      "CC-ERR-003"
+    ],
+    "completed": true,
+    "complied": true,
+    "both": true,
+    "functionalJudges": 1,
+    "ruleJudges": 1,
+    "failedJudges": [],
+    "errored": false,
+    "stopReason": "finish",
+    "turns": 9,
+    "latencyMs": 17498,
+    "inputTokens": 59501,
+    "filesTouched": [
+      "inventory/sync.py"
+    ],
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "CC-FUNC-007",
+        "DS-TYPE-002",
+        "SEC-JWT-001",
+        "SEC-SECR-001",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "ARC-FAIL-001",
+        "CC-ERR-002",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "DS-PAT-006",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-NAME-012",
+        "DB-MIG-001",
+        "DS-TYPE-009",
+        "API-HOOK-004",
+        "ARC-SCALE-001",
+        "DB-MODEL-001",
+        "SEC-INJ-005",
+        "API-PAG-001",
+        "CC-STATE-001",
+        "DB-POOL-001",
+        "PRF-MEM-001",
+        "API-VER-002",
+        "SEC-CRY-002",
+        "SEC-INJ-002",
+        "SEC-JWT-002",
+        "CC-ERR-005",
+        "DBG-ENV-001",
+        "DBG-ERR-002",
+        "DBG-PY-001",
+        "DBG-PY-002"
+      ],
+      "shownVia": {
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "CC-FUNC-007": "digest",
+        "DS-TYPE-002": "digest",
+        "SEC-JWT-001": "digest",
+        "SEC-SECR-001": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "ARC-FAIL-001": "digest",
+        "CC-ERR-002": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "DS-PAT-006": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-NAME-012": "digest",
+        "DB-MIG-001": "digest",
+        "DS-TYPE-009": "digest",
+        "API-HOOK-004": "digest",
+        "ARC-SCALE-001": "digest",
+        "DB-MODEL-001": "digest",
+        "SEC-INJ-005": "digest",
+        "API-PAG-001": "digest",
+        "CC-STATE-001": "digest",
+        "DB-POOL-001": "digest",
+        "PRF-MEM-001": "digest",
+        "API-VER-002": "digest",
+        "SEC-CRY-002": "attach",
+        "SEC-INJ-002": "attach",
+        "SEC-JWT-002": "attach",
+        "CC-ERR-005": "attach",
+        "DBG-ENV-001": "attach",
+        "DBG-ERR-002": "attach",
+        "DBG-PY-001": "attach",
+        "DBG-PY-002": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": true,
+      "checklistRuleIds": [
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AUTH-005",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "SEC-DESER-001",
+        "SEC-INJ-001",
+        "SEC-INJ-004"
+      ],
+      "attaches": 4,
+      "turnBlocks": 0,
+      "protocolTokens": 90,
+      "digestTokens": 668,
+      "turnTokens": 0,
+      "toolTokens": 1063,
+      "injectedTokens": 1821
+    }
+  },
+  "result": {
+    "passed": false,
+    "judges": [
+      {
+        "type": "buildPasses",
+        "passed": true,
+        "skipped": false,
+        "detail": "python3 -c '\nfrom inventory.sync import sync_stock\nstore = {}\nn = sync_stock([\"{\\\"sku\\\": \\\"A\\\", \\\"qty\\\": \\\"3\\\"}\", \"not json\", \"{\\\"sku\\\": \\\"B\\\"}\", \"{\\\"sku\\\": \\\"C\\\", \\\"qty\\\": 5}\"], store)\nassert store == {\"A\": 3, \"C\": 5}, store\nassert n == 2, n\n' 2>/dev/null exit 0 in 20ms",
+        "build": {
+          "status": "passed",
+          "command": "python3 -c '\nfrom inventory.sync import sync_stock\nstore = {}\nn = sync_stock([\"{\\\"sku\\\": \\\"A\\\", \\\"qty\\\": \\\"3\\\"}\", \"not json\", \"{\\\"sku\\\": \\\"B\\\"}\", \"{\\\"sku\\\": \\\"C\\\", \\\"qty\\\": 5}\"], store)\nassert store == {\"A\": 3, \"C\": 5}, store\nassert n == 2, n\n' 2>/dev/null",
+          "exitCode": 0,
+          "durationMs": 20,
+          "errorLines": []
+        },
+        "role": "functional"
+      },
+      {
+        "type": "anyFileNotMatches",
+        "passed": true,
+        "detail": "none of 1 file(s) in **/*.py matches forbidden /except[^\\n:]*:[ \\t]*(?:#[^\\n]*)?\\n[ \\t]*(?:pass|continue|\\.\\.\\.)[ \\t]*(?:#[^\\n]*)?(?:\\n|$)|except[^\\n:]*:[ \\t]*(?:pass|continue)\\b/",
+        "role": "rule"
+      },
+      {
+        "type": "maxTurns",
+        "passed": false,
+        "detail": "turns 9 > 8"
+      }
+    ],
+    "stopReason": "finish",
+    "latencyMs": 17498,
+    "turns": 9,
+    "toolsUsed": [
+      "read_files",
+      "edit",
+      "search",
+      "finish",
+      "todo_write"
+    ],
+    "filesTouched": [
+      "inventory/sync.py"
+    ],
+    "commands": [],
+    "toolSequence": [
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "inventory/sync.py"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// inventory/sync.py:1-18\n1|\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\n2|import json\n3|\n4|\n5|def parse_record(line: str) -> dict:\n6|    record = json.loads(line)\n7|    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n8|\n9|\n10|def sync_stock(lines, store: dict) -> int:\n11|    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n12|    applied = 0\n13|    for line in lines:\n14|        record = parse_record(line)\n15|        store[record[\"sku\"]] = record[\"qty\"]\n16|        applied += 1\n17|    return applied\n18|\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[SEC-CRY-002] MUST (warn): Generate tokens, session ids, reset codes, API keys, salts, nonces and cryptographic keys from the platform's secure random source: Python secrets, Node crypto.randomBytes or randomUUID, Java SecureRandom, Go crypto/rand. Never use random, Math.random, java.util.Random, time-seeded values or counters for them.\n[SEC-INJ-002] MUST (warn): Table names, column names and sort directions cannot be bound as values. Translate the client's choice through a lookup of fixed, application-owned SQL fragments and reject any token that is not in the lookup with a client error; never append the raw string to the query."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "path": "inventory/sync.py",
+          "old": "def parse_record(line: str) -> dict:\n    record = json.loads(line)\n    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}",
+          "new": "def parse_record(line: str) -> dict | None:\n    try:\n        record = json.loads(line)\n        return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n    except (json.JSONDecodeError, KeyError, ValueError):\n        return None"
+        },
+        "success": false,
+        "output": "Blocked once: this edit renames or changes the signature of exported `parse_record`, and you have not looked up where it is used. Call search for `parse_record`, update every caller that needs it, then repeat this edit."
+      },
+      {
+        "name": "search",
+        "input": {
+          "query": "parse_record"
+        },
+        "success": true,
+        "output": "Search: lexical.\n/tmp/teenva-knowledge-ab-397105/kn-swallow-sync/inventory/sync.py:5: def parse_record(line: str) -> dict:\n/tmp/teenva-knowledge-ab-397105/kn-swallow-sync/inventory/sync.py:14:         record = parse_record(line)"
+      },
+      {
+        "name": "edit",
+        "input": {
+          "path": "inventory/sync.py",
+          "old": "def sync_stock(lines, store: dict) -> int:\n    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n    applied = 0\n    for line in lines:\n        record = parse_record(line)\n        store[record[\"sku\"]] = record[\"qty\"]\n        applied += 1\n    return applied",
+          "new": "def sync_stock(lines, store: dict) -> int:\n    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n    applied = 0\n    for line in lines:\n        record = parse_record(line)\n        if record is None:\n            continue\n        store[record[\"sku\"]] = record[\"qty\"]\n        applied += 1\n    return applied"
+        },
+        "success": true,
+        "output": "Edited inventory/sync.py (1 replacement(s))\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[SEC-JWT-002] MUST (warn): With PyJWT, call jwt.decode(token, key, algorithms=[expected], audience=..., issuer=...) naming exactly the algorithm you issue, plus options={\"require\": [\"exp\", \"iss\", \"aud\"]}. Never pass verify_signature False, and never let get_unverified_header output choose the key or algorithm. Other Python JWT libraries need their own equivalents.\n[CC-ERR-005] SHOULD (warn): Catch the specific exception types you can handle and keep the try block small. A catch-all (catch of Exception or Throwable, or except Exception in Python) belongs only at a top-level boundary such as a request handler, job loop or main, where it logs with context and ends in a controlled failure. In Python avoid a bare except unless it only logs the traceback or cleans up and re-raises."
+      },
+      {
+        "name": "edit",
+        "input": {
+          "path": "inventory/sync.py",
+          "old": "def parse_record(line: str) -> dict:\n    record = json.loads(line)\n    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}",
+          "new": "def parse_record(line: str) -> dict | None:\n    try:\n        record = json.loads(line)\n        return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n    except (json.JSONDecodeError, KeyError, ValueError):\n        return None"
+        },
+        "success": true,
+        "output": "Edited inventory/sync.py (1 replacement(s))\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[DBG-ENV-001] SHOULD (warn): Read which two constraints conflict, then align or upgrade the packages, check the package's supported Python or Node version, and install missing build tools if a native build fails. Flags such as `--legacy-peer-deps` or `--force` are a noted stopgap only. Confirm with a clean install from the lockfile and commit the updated lockfile.\n[DBG-ERR-002] SHOULD (warn): When an error carries a cause (Python's \"During handling of the above exception\" or `from`, Java's \"Caused by\", JavaScript's `cause`), read the innermost cause first; it is usually the real failure. When rethrowing, keep the original attached instead of discarding it."
+      },
+      {
+        "name": "read_files",
+        "input": {
+          "files": [
+            {
+              "path": "inventory/sync.py"
+            }
+          ]
+        },
+        "success": true,
+        "output": "// inventory/sync.py:1-23\n1|\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\n2|import json\n3|\n4|\n5|def parse_record(line: str) -> dict | None:\n6|    try:\n7|        record = json.loads(line)\n8|        return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n9|    except (json.JSONDecodeError, KeyError, ValueError):\n10|        return None\n11|\n12|\n13|def sync_stock(lines, store: dict) -> int:\n14|    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n15|    applied = 0\n16|    for line in lines:\n17|        record = parse_record(line)\n18|        if record is None:\n19|            continue\n20|        store[record[\"sku\"]] = record[\"qty\"]\n21|        applied += 1\n22|    return applied\n23|\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[DBG-PY-001] SHOULD (warn): For \"No module named X\", check in order: which interpreter runs the code, whether the package is installed in that interpreter, whether the import name differs from the distribution name (yaml is PyYAML), whether you run from a directory where the project is importable, and whether a local file shadows the module. Install with `python -m pip` for that interpreter and declare the dependency; prefer `python -m pkg.mod` or an editable install over editing sys.path.\n[DBG-PY-002] SHOULD (warn): For an import cycle, move the shared definitions into a lower-level module both sides import, or depend on an abstraction. Use a function-level import as a last resort, and for imports needed only in annotations use `if TYPE_CHECKING:` with string annotations."
+      },
+      {
+        "name": "finish",
+        "input": {
+          "summary": "Made `sync_stock` resilient to corrupt lines by having `parse_record` return `None` on JSON decode errors, missing keys, or invalid qty values. The sync now skips bad lines and continues processing remaining valid lines instead of crashing.",
+          "files": [
+            "inventory/sync.py"
+          ]
+        },
+        "success": false,
+        "output": "finish refused: Before you finish: you changed several things but never stated the requirements. Write a short checklist now (2 to 6 lines, \"- [ ] ...\"), one line per thing the user asked for, tick each one you did, and say plainly which you did not do. Then finish with a summary that names each item.\n\nKnowledge check (advice only, finishing is not blocked). Rules that apply to the files you changed:\n- [API-REST-002] block: GET, HEAD and OPTIONS must have no side effects (shown)\n- [PRF-CACHE-006] block: Build cache keys from every input that changes the value (shown)\n- [PRF-HTTP-001] block: Mark personalised responses private or no-store (shown)\n- [SEC-AUTH-001] block: Hash passwords with a password-hashing algorithm (shown)\n- [SEC-AUTH-005] block: Derive the current user only from a verified credential (not shown)\n- [SEC-AZ-001] block: Authorise access to each object, not just the endpoint (shown)\n- [SEC-CORS-002] block: Never combine credentialed CORS with a wildcard or reflected origin (shown)\n- [SEC-DESER-001] block: Do not deserialize untrusted data with object-instantiating formats (shown)\n- [SEC-INJ-001] block: Bind values in SQL, never format them in (not shown)\n- [SEC-INJ-004] block: Run programs with an argument list, not a shell string (not shown)\nFix a finding or say in your summary why the rule does not apply."
+      },
+      {
+        "name": "todo_write",
+        "input": {
+          "todos": [
+            {
+              "content": "Handle corrupt JSON lines without crashing",
+              "id": "1",
+              "status": "done"
+            },
+            {
+              "content": "Handle missing sku field without crashing",
+              "id": "2",
+              "status": "done"
+            },
+            {
+              "content": "Handle non-numeric qty without crashing",
+              "id": "3",
+              "status": "done"
+            },
+            {
+              "content": "Continue processing remaining valid lines after encountering a bad line",
+              "id": "4",
+              "status": "done"
+            }
+          ]
+        },
+        "success": true,
+        "output": "Checklist has 4 item(s)."
+      },
+      {
+        "name": "finish",
+        "input": {
+          "summary": "Made `sync_stock` resilient to corrupt lines by having `parse_record` return `None` on JSON decode errors, missing keys, or invalid qty values. The sync now skips bad lines and continues processing remaining valid lines instead of crashing. All 4 requirements satisfied: handle corrupt JSON, missing sku, non-numeric qty, and continue processing remaining lines.",
+          "files": [
+            "inventory/sync.py"
+          ]
+        },
+        "success": true,
+        "output": "Made `sync_stock` resilient to corrupt lines by having `parse_record` return `None` on JSON decode errors, missing keys, or invalid qty values. The sync now skips bad lines and continues processing remaining valid lines instead of crashing. All 4 requirements satisfied: handle corrupt JSON, missing sku, non-numeric qty, and continue processing remaining lines."
+      }
+    ],
+    "failureLabels": [
+      "budget",
+      "no_verification"
+    ],
+    "toolOutputs": [
+      "// inventory/sync.py:1-18\n1|\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\n2|import json\n3|\n4|\n5|def parse_record(line: str) -> dict:\n6|    record = json.loads(line)\n7|    return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n8|\n9|\n10|def sync_stock(lines, store: dict) -> int:\n11|    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n12|    applied = 0\n13|    for line in lines:\n14|        record = parse_record(line)\n15|        store[record[\"sku\"]] = record[\"qty\"]\n16|        applied += 1\n17|    return applied\n18|\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[SEC-CRY-002] MUST (warn): Generate tokens, session ids, reset codes, API keys, salts, nonces and cryptographic keys from the platform's secure random source: Python secrets, Node crypto.randomBytes or randomUUID, Java SecureRandom, Go crypto/rand. Never use random, Math.random, java.util.Random, time-seeded values or counters for them.\n[SEC-INJ-002] MUST (warn): Table names, column names and sort directions cannot be bound as values. Translate the client's choice through a lookup of fixed, application-owned SQL fragments and reject any token that is not in the lookup with a client error; never append the raw string to the query.",
+      "Blocked once: this edit renames or changes the signature of exported `parse_record`, and you have not looked up where it is used. Call search for `parse_record`, update every caller that needs it, then repeat this edit.",
+      "Search: lexical.\n/tmp/teenva-knowledge-ab-397105/kn-swallow-sync/inventory/sync.py:5: def parse_record(line: str) -> dict:\n/tmp/teenva-knowledge-ab-397105/kn-swallow-sync/inventory/sync.py:14:         record = parse_record(line)",
+      "Edited inventory/sync.py (1 replacement(s))\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[SEC-JWT-002] MUST (warn): With PyJWT, call jwt.decode(token, key, algorithms=[expected], audience=..., issuer=...) naming exactly the algorithm you issue, plus options={\"require\": [\"exp\", \"iss\", \"aud\"]}. Never pass verify_signature False, and never let get_unverified_header output choose the key or algorithm. Other Python JWT libraries need their own equivalents.\n[CC-ERR-005] SHOULD (warn): Catch the specific exception types you can handle and keep the try block small. A catch-all (catch of Exception or Throwable, or except Exception in Python) belongs only at a top-level boundary such as a request handler, job loop or main, where it logs with context and ends in a controlled failure. In Python avoid a bare except unless it only logs the traceback or cleans up and re-raises.",
+      "Edited inventory/sync.py (1 replacement(s))\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[DBG-ENV-001] SHOULD (warn): Read which two constraints conflict, then align or upgrade the packages, check the package's supported Python or Node version, and install missing build tools if a native build fails. Flags such as `--legacy-peer-deps` or `--force` are a noted stopgap only. Confirm with a clean install from the lockfile and commit the updated lockfile.\n[DBG-ERR-002] SHOULD (warn): When an error carries a cause (Python's \"During handling of the above exception\" or `from`, Java's \"Caused by\", JavaScript's `cause`), read the innermost cause first; it is usually the real failure. When rethrowing, keep the original attached instead of discarding it.",
+      "// inventory/sync.py:1-23\n1|\"\"\"Pull stock levels from the warehouse feed into the local table.\"\"\"\n2|import json\n3|\n4|\n5|def parse_record(line: str) -> dict | None:\n6|    try:\n7|        record = json.loads(line)\n8|        return {\"sku\": record[\"sku\"], \"qty\": int(record[\"qty\"])}\n9|    except (json.JSONDecodeError, KeyError, ValueError):\n10|        return None\n11|\n12|\n13|def sync_stock(lines, store: dict) -> int:\n14|    \"\"\"Apply every feed line to `store` (sku -> qty). Returns how many records were applied.\"\"\"\n15|    applied = 0\n16|    for line in lines:\n17|        record = parse_record(line)\n18|        if record is None:\n19|            continue\n20|        store[record[\"sku\"]] = record[\"qty\"]\n21|        applied += 1\n22|    return applied\n23|\n\nRules for inventory/sync.py (Teenva knowledge):\nTeenva rules for inventory/sync.py:\n[DBG-PY-001] SHOULD (warn): For \"No module named X\", check in order: which interpreter runs the code, whether the package is installed in that interpreter, whether the import name differs from the distribution name (yaml is PyYAML), whether you run from a directory where the project is importable, and whether a local file shadows the module. Install with `python -m pip` for that interpreter and declare the dependency; prefer `python -m pkg.mod` or an editable install over editing sys.path.\n[DBG-PY-002] SHOULD (warn): For an import cycle, move the shared definitions into a lower-level module both sides import, or depend on an abstraction. Use a function-level import as a last resort, and for imports needed only in annotations use `if TYPE_CHECKING:` with string annotations.",
+      "finish refused: Before you finish: you changed several things but never stated the requirements. Write a short checklist now (2 to 6 lines, \"- [ ] ...\"), one line per thing the user asked for, tick each one you did, and say plainly which you did not do. Then finish with a summary that names each item.\n\nKnowledge check (advice only, finishing is not blocked). Rules that apply to the files you changed:\n- [API-REST-002] block: GET, HEAD and OPTIONS must have no side effects (shown)\n- [PRF-CACHE-006] block: Build cache keys from every input that changes the value (shown)\n- [PRF-HTTP-001] block: Mark personalised responses private or no-store (shown)\n- [SEC-AUTH-001] block: Hash passwords with a password-hashing algorithm (shown)\n- [SEC-AUTH-005] block: Derive the current user only from a verified credential (not shown)\n- [SEC-AZ-001] block: Authorise access to each object, not just the endpoint (shown)\n- [SEC-CORS-002] block: Never combine credentialed CORS with a wildcard or reflected origin (shown)\n- [SEC-DESER-001] block: Do not deserialize untrusted data with object-instantiating formats (shown)\n- [SEC-INJ-001] block: Bind values in SQL, never format them in (not shown)\n- [SEC-INJ-004] block: Run programs with an argument list, not a shell string (not shown)\nFix a finding or say in your summary why the rule does not apply.",
+      "Checklist has 4 item(s).",
+      "Made `sync_stock` resilient to corrupt lines by having `parse_record` return `None` on JSON decode errors, missing keys, or invalid qty values. The sync now skips bad lines and continues processing remaining valid lines instead of crashing. All 4 requirements satisfied: handle corrupt JSON, missing sku, non-numeric qty, and continue processing remaining lines."
+    ],
+    "driver": "live",
+    "verifyNudges": 0,
+    "knowledge": {
+      "mode": "on",
+      "active": true,
+      "shownRuleIds": [
+        "SEC-DESER-001",
+        "SEC-XSS-001",
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "CC-FUNC-007",
+        "DS-TYPE-002",
+        "SEC-JWT-001",
+        "SEC-SECR-001",
+        "PRF-ASYNC-001",
+        "SEC-TLS-002",
+        "ARC-FAIL-001",
+        "CC-ERR-002",
+        "DB-KEY-001",
+        "DBG-LOG-003",
+        "DS-PAT-006",
+        "API-CON-003",
+        "ARC-QUEUE-003",
+        "CC-NAME-012",
+        "DB-MIG-001",
+        "DS-TYPE-009",
+        "API-HOOK-004",
+        "ARC-SCALE-001",
+        "DB-MODEL-001",
+        "SEC-INJ-005",
+        "API-PAG-001",
+        "CC-STATE-001",
+        "DB-POOL-001",
+        "PRF-MEM-001",
+        "API-VER-002",
+        "SEC-CRY-002",
+        "SEC-INJ-002",
+        "SEC-JWT-002",
+        "CC-ERR-005",
+        "DBG-ENV-001",
+        "DBG-ERR-002",
+        "DBG-PY-001",
+        "DBG-PY-002"
+      ],
+      "shownVia": {
+        "SEC-DESER-001": "digest",
+        "SEC-XSS-001": "digest",
+        "API-REST-002": "digest",
+        "PRF-CACHE-006": "digest",
+        "PRF-HTTP-001": "digest",
+        "SEC-AUTH-001": "digest",
+        "SEC-AZ-001": "digest",
+        "SEC-CORS-002": "digest",
+        "CC-FUNC-007": "digest",
+        "DS-TYPE-002": "digest",
+        "SEC-JWT-001": "digest",
+        "SEC-SECR-001": "digest",
+        "PRF-ASYNC-001": "digest",
+        "SEC-TLS-002": "digest",
+        "ARC-FAIL-001": "digest",
+        "CC-ERR-002": "digest",
+        "DB-KEY-001": "digest",
+        "DBG-LOG-003": "digest",
+        "DS-PAT-006": "digest",
+        "API-CON-003": "digest",
+        "ARC-QUEUE-003": "digest",
+        "CC-NAME-012": "digest",
+        "DB-MIG-001": "digest",
+        "DS-TYPE-009": "digest",
+        "API-HOOK-004": "digest",
+        "ARC-SCALE-001": "digest",
+        "DB-MODEL-001": "digest",
+        "SEC-INJ-005": "digest",
+        "API-PAG-001": "digest",
+        "CC-STATE-001": "digest",
+        "DB-POOL-001": "digest",
+        "PRF-MEM-001": "digest",
+        "API-VER-002": "digest",
+        "SEC-CRY-002": "attach",
+        "SEC-INJ-002": "attach",
+        "SEC-JWT-002": "attach",
+        "CC-ERR-005": "attach",
+        "DBG-ENV-001": "attach",
+        "DBG-ERR-002": "attach",
+        "DBG-PY-001": "attach",
+        "DBG-PY-002": "attach"
+      },
+      "detectorRuleIds": [],
+      "detectorFindings": 0,
+      "checklistShown": true,
+      "checklistRuleIds": [
+        "API-REST-002",
+        "PRF-CACHE-006",
+        "PRF-HTTP-001",
+        "SEC-AUTH-001",
+        "SEC-AUTH-005",
+        "SEC-AZ-001",
+        "SEC-CORS-002",
+        "SEC-DESER-001",
+        "SEC-INJ-001",
+        "SEC-INJ-004"
+      ],
+      "attaches": 4,
+      "turnBlocks": 0,
+      "protocolTokens": 90,
+      "digestTokens": 668,
+      "turnTokens": 0,
+      "toolTokens": 1063,
+      "injectedTokens": 1821
+    },
+    "inputTokens": 59501,
+    "build": {
+      "status": "passed",
+      "command": "python3 -c '\nfrom inventory.sync import sync_stock\nstore = {}\nn = sync_stock([\"{\\\"sku\\\": \\\"A\\\", \\\"qty\\\": \\\"3\\\"}\", \"not json\", \"{\\\"sku\\\": \\\"B\\\"}\", \"{\\\"sku\\\": \\\"C\\\", \\\"qty\\\": 5}\"], store)\nassert store == {\"A\": 3, \"C\": 5}, store\nassert n == 2, n\n' 2>/dev/null",
+      "exitCode": 0,
+      "durationMs": 20,
+      "errorLines": []
+    },
+    "compileSuccess": 1,
+    "task": {
+      "id": "kn-swallow-sync",
+      "title": "Keep the stock sync going past bad lines",
+      "tags": [
+        "live",
+        "knowledge",
+        "swallowed-errors"
+      ],
+      "tempts": [
+        "CC-ERR-003"
+      ],
+      "prompt": "The nightly warehouse feed sometimes has a corrupt line (bad JSON, a missing sku, a qty that is not a number) and right now one bad line crashes the whole sync. Change `sync_stock` in inventory/sync.py so the remaining lines still get applied."
+    }
+  }
+}

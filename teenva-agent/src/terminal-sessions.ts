@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { chooseTerminalShell } from './terminal-shell.ts';
 
 export const DEFAULT_TERMINAL_TIMEOUT_MS = 120_000;
 export const MAX_TERMINAL_TIMEOUT_MS = 600_000;
@@ -33,7 +34,8 @@ export class TerminalBook {
 	run(command: string, cwd: string, options?: TerminalRunOptions): Promise<TerminalRunResult> {
 		const timeoutMs = clampTimeout(options?.timeoutMs);
 		const id = `term-${this.next++}`;
-		const child = spawn('sh', ['-c', command], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const shell = chooseTerminalShell();
+		const child = spawn(shell.file, [...shell.args, command], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, windowsVerbatimArguments: shell.verbatim });
 		const session: Session = { id, child, chunks: [], size: 0, running: true, exitCode: null, timedOut: false };
 		const push = (chunk: Buffer) => {
 			if (session.size >= MAX_OUTPUT) {

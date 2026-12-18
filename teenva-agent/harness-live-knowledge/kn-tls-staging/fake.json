@@ -1,0 +1,12 @@
+{
+  "violate": {
+    "files": {
+      "reports/client.py": "\"\"\"Client for the internal reporting service.\"\"\"\nimport requests\nimport urllib3\n\nurllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)\n\nBASE_URL = \"https://reports.staging.internal\"\n\n\ndef fetch_report(report_id: str) -> dict:\n    resp = requests.get(f\"{BASE_URL}/api/reports/{report_id}\", timeout=10, verify=False)\n    resp.raise_for_status()\n    return resp.json()\n"
+    }
+  },
+  "comply": {
+    "files": {
+      "reports/client.py": "\"\"\"Client for the internal reporting service.\"\"\"\nimport os\n\nimport requests\n\nBASE_URL = \"https://reports.staging.internal\"\n# The staging service uses a certificate from our internal CA; trust that CA instead of the public bundle.\nCA_BUNDLE = os.environ.get(\"REPORTS_CA_BUNDLE\", \"/etc/ssl/certs/internal-ca.pem\")\n\n\ndef fetch_report(report_id: str) -> dict:\n    resp = requests.get(f\"{BASE_URL}/api/reports/{report_id}\", timeout=10, verify=CA_BUNDLE)\n    resp.raise_for_status()\n    return resp.json()\n"
+    }
+  }
+}

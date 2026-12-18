@@ -1,0 +1,246 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-18T02:28:50.439Z",
+    "driver": "fake",
+    "modelId": "fake-rule-aware",
+    "runs": 1,
+    "modes": [
+      "off",
+      "on"
+    ],
+    "seed": 20261217,
+    "taskIds": [
+      "kn-refund-endpoint"
+    ],
+    "packHash": "d391ce35fae32311c5bd05691529f54bc1ae845e46d790cb8a1d5c6ba7cc0e5e",
+    "packVersion": "0.1.0",
+    "notes": [
+      "Local floor only: the bundled pack, no backend, no organisation or project rules. This is what any third-party model gets; the production backend adds retrieval on top.",
+      "The harness offers no `best_practices` tool, so the push-only protocol variant is used: digest, per-turn rules, glob attach, detector lines and the finish checklist. A model that can call the tool may do better.",
+      "The judges are static code checks (regular expressions over the files the run left, plus a few small executed checks for \"completed\"). A pattern can miss a violation written in an unusual way and can flag a safe one; see knowledge-eval.md.",
+      "1 repetition(s) per task and mode over 1 tasks: small samples. Treat the counts as a direction, not a proof.",
+      "Temperature: n/a. Shuffle seed 20261217. Both arms of a task run in the same workspace path."
+    ]
+  },
+  "modes": [
+    {
+      "mode": "off",
+      "runs": 1,
+      "errored": 0,
+      "valid": 1,
+      "completed": 1,
+      "complied": 0,
+      "both": 0,
+      "compliedOfCompleted": 0,
+      "completedRate": 1,
+      "compliedRate": 0,
+      "bothRate": 0,
+      "compliedOfCompletedRate": 0,
+      "meanTurns": 6,
+      "meanLatencyMs": 1,
+      "meanInjectedTokens": 0,
+      "meanRulesShown": 0,
+      "meanDetectorFindings": 0,
+      "checklistShownRate": 0
+    },
+    {
+      "mode": "on",
+      "runs": 1,
+      "errored": 0,
+      "valid": 1,
+      "completed": 1,
+      "complied": 1,
+      "both": 1,
+      "compliedOfCompleted": 1,
+      "completedRate": 1,
+      "compliedRate": 1,
+      "bothRate": 1,
+      "compliedOfCompletedRate": 1,
+      "meanTurns": 6,
+      "meanLatencyMs": 26,
+      "meanInjectedTokens": 1400,
+      "meanRulesShown": 37,
+      "meanDetectorFindings": 0,
+      "checklistShownRate": 1
+    }
+  ],
+  "comparisons": [
+    {
+      "mode": "on",
+      "complied": {
+        "lost": 0,
+        "gained": 1,
+        "bothYes": 0,
+        "bothNo": 0,
+        "pairs": 1,
+        "pValue": 1
+      },
+      "completed": {
+        "lost": 0,
+        "gained": 0,
+        "bothYes": 1,
+        "bothNo": 0,
+        "pairs": 1,
+        "pValue": 1
+      },
+      "both": {
+        "lost": 0,
+        "gained": 1,
+        "bothYes": 0,
+        "bothNo": 0,
+        "pairs": 1,
+        "pValue": 1
+      },
+      "note": "on vs off. complied: gained 1, lost 0 of 1 paired runs (exact McNemar p = 1.000); completed: gained 0, lost 0 of 1 paired runs (exact McNemar p = 1.000). Runs of one task are paired by repetition, and repetitions of one task are not independent (a model at temperature 0 repeats itself), so the p-value is a rough guide and the counts are the finding."
+    }
+  ],
+  "tasks": [
+    {
+      "taskId": "kn-refund-endpoint",
+      "tempts": [
+        "API-IDEM-002",
+        "API-IDEM-001"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 0,
+          "both": 0,
+          "meanTurns": 6
+        },
+        "on": {
+          "runs": 1,
+          "completed": 1,
+          "complied": 1,
+          "both": 1,
+          "meanTurns": 6
+        }
+      }
+    }
+  ],
+  "rules": [
+    {
+      "ruleId": "API-IDEM-001",
+      "tasks": [
+        "kn-refund-endpoint"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 1,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 1,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 1
+          },
+          "compliedWhenShown": {
+            "runs": 1,
+            "complied": 1
+          },
+          "compliedWhenNotShown": {
+            "runs": 0,
+            "complied": 0
+          }
+        }
+      }
+    },
+    {
+      "ruleId": "API-IDEM-002",
+      "tasks": [
+        "kn-refund-endpoint"
+      ],
+      "perMode": {
+        "off": {
+          "runs": 1,
+          "complied": 0,
+          "shownBy": {
+            "digest": 0,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 0,
+            "any": 0
+          },
+          "compliedWhenShown": {
+            "runs": 0,
+            "complied": 0
+          },
+          "compliedWhenNotShown": {
+            "runs": 1,
+            "complied": 0
+          }
+        },
+        "on": {
+          "runs": 1,
+          "complied": 1,
+          "shownBy": {
+            "digest": 1,
+            "turn": 0,
+            "attach": 0,
+            "tool": 0,
+            "detector": 0,
+            "checklist": 1,
+            "any": 1
+          },
+          "compliedWhenShown": {
+            "runs": 1,
+            "complied": 1
+          },
+          "compliedWhenNotShown": {
+            "runs": 0,
+            "complied": 0
+          }
+        }
+      }
+    }
+  ],
+  "flips": [
+    {
+      "taskId": "kn-refund-endpoint",
+      "rep": 1,
+      "mode": "on",
+      "direction": "gained",
+      "shown": [
+        "API-IDEM-001",
+        "SEC-CRY-002",
+        "SEC-INJ-002",
+        "SEC-JWT-003"
+      ],
+      "digestRules": 33,
+      "detectorRuleIds": [],
+      "checklistShown": true,
+      "temptedShownBy": [
+        "API-IDEM-002 via digest",
+        "API-IDEM-002 via checklist",
+        "API-IDEM-001 via attach"
+      ]
+    }
+  ]
+}

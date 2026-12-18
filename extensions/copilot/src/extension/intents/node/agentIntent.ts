@@ -3,6 +3,9 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { toolTaskSize, trimCodingAgentTools } from '../../teenvaAgent/codingAgentToolTrim';
+import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
+import { teenvaTrimTools } from '../../teenvaAgent/teenvaSettings';
 import * as l10n from '@vscode/l10n';
 import { Raw, RenderPromptResult } from '@vscode/prompt-tsx';
 import { BudgetExceededError } from '@vscode/prompt-tsx/dist/base/materialized';
@@ -326,6 +329,18 @@ export const getAgentTools = async (accessor: ServicesAccessor, request: vscode.
 		if (mrs !== -1) {
 			tools[mrs] = { ...tools[mrs], description: multiReplaceStringPrimaryDescription };
 		}
+	}
+
+	// Teenva: send only the tool schemas this request can use (see codingAgentToolTrim).
+	if (useCopilotAgentLoop() && teenvaTrimTools()) {
+		const trimContext = { modeName: (request as { modeInstructions2?: { name?: string } }).modeInstructions2?.name, prompt: request.prompt };
+		const requestIds = request as { sessionId?: string; sessionResource?: { toString(): string } };
+		const taskSize = toolTaskSize({ ...trimContext, sessionKey: requestIds.sessionId ?? requestIds.sessionResource?.toString() });
+		const trimmed = trimCodingAgentTools(tools, { ...trimContext, taskSize });
+		if (trimmed.dropped.length > 0) {
+			logService.debug(`getAgentTools: trimmed ${trimmed.dropped.length} tool schemas for this request: ${trimmed.dropped.join(', ')}`);
+		}
+		return trimmed.tools;
 	}
 
 	return tools;
