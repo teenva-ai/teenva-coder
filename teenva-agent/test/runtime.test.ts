@@ -641,8 +641,9 @@ describe('Teenva model selection', () => {
 		assert.deepEqual(codingAgentMetadata(false), { client: 'teenva-coder' });
 		assert.deepEqual(codingAgentMetadata(true), { client: 'teenva-coder', task: 'context_compaction' });
 		assert.deepEqual(codingAgentMetadata(false, { modeName: 'Plan', sessionId: 's1', reasoning: 'off', promptAddendum: 'v1' }), {
-			client: 'teenva-coder', phase: 'plan', session_id: 's1', reasoning: 'off', prompt_addendum: 'v1',
+			client: 'teenva-coder', phase: 'plan', mode: 'plan', session_id: 's1', reasoning: 'off', prompt_addendum: 'v1',
 		});
+		assert.equal(codingAgentMetadata(false, { repoId: 'abc123' }).repo_id, 'abc123');
 		assert.deepEqual(codingAgentMetadata(true, { modeName: 'Agent', reasoning: 'auto' }), { client: 'teenva-coder', task: 'context_compaction', phase: 'summary' });
 		assert.equal(codingAgentMetadata(false, { modeName: 'Ask' }).phase, 'plan');
 		assert.equal(codingAgentMetadata(false, { modeName: 'Debug' }).phase, 'debug');

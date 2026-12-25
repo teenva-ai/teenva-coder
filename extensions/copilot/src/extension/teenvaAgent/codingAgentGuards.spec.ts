@@ -131,6 +131,19 @@ test('review (L1): backend findings are in the nudge, and the diff sent is redac
 	expect(JSON.stringify(bodies)).not.toContain('hunter2');
 });
 
+test('ask and plan refuse an edit before it runs', async () => {
+	const edit = { id: 'e-ask', name: 'replace_string_in_file', arguments: JSON.stringify({ filePath: '/home/dev/app/src/a.ts', oldString: 'a', newString: 'b' }), isEdit: true };
+	const ask = createCodingAgentTurn('guard-ask', '/home/dev/app', () => { });
+	ask.setTurnMode('Ask');
+	expect((await ask.decideToolCall(edit)).blockMessage).toMatch(/not available in ask mode/);
+	const plan = createCodingAgentTurn('guard-plan', '/home/dev/app', () => { });
+	plan.setTurnMode('Plan');
+	expect((await plan.decideToolCall({ ...edit, id: 'e-plan' })).blockMessage).toMatch(/not available in plan mode/);
+	const agent = createCodingAgentTurn('guard-agent', '/home/dev/app', () => { });
+	agent.setTurnMode('Agent');
+	expect((await agent.decideToolCall({ ...edit, id: 'e-agent' })).blockMessage ?? '').not.toMatch(/not available in/);
+});
+
 test('the shared tracker blocks an edit on a file that was never read, once, unless the setting is off', async () => {
 	const turn = () => createCodingAgentTurn('guard-spec', '/home/dev/app', () => { });
 	const edit = { id: 'e1', name: 'replace_string_in_file', arguments: JSON.stringify({ filePath: '/home/dev/app/src/a.ts', oldString: 'a', newString: 'b' }), isEdit: true };

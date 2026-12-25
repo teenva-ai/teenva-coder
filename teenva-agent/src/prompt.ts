@@ -70,6 +70,12 @@ export const OUTPUT_LIMIT_NUDGE = `Your previous response was cut off because it
 
 export const EMPTY_AGENT_NUDGE = `Call finish when the task is done, or call a tool if it is not.`;
 
+/**
+ * Copilot / editor loop: the model ended a turn with no visible text and no tool calls
+ * (common after a tool streak when thinking-only tokens are emitted). Ask once for a real reply.
+ */
+export const EMPTY_TURN_NUDGE = `Your previous turn had no user-visible reply and no tool call. Answer the user's request now with a clear summary of what you found, or call a tool to continue. Do not stop with an empty message.`;
+
 export function buildSystemPrompt(input: {
 	maxOutputTokens: number;
 	rules: string[];

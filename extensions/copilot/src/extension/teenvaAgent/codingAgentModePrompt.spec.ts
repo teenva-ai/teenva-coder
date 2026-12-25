@@ -6,10 +6,16 @@
 import { expect, test } from 'vitest';
 import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
 import {
+	CODING_AGENT_AGENT_CONTRACT,
+	CODING_AGENT_ASK_CONTRACT,
+	CODING_AGENT_AUTOPILOT_CONTRACT,
 	CODING_AGENT_DEBUG_CONTRACT,
+	CODING_AGENT_PLAN_CONTRACT,
 	appendCodingAgentDebugOverlay,
+	appendCodingAgentModeOverlay,
 	codingAgentModeChangeNotice,
 	codingAgentModeChangeNoticeForTurn,
+	codingAgentModeContract,
 	codingAgentUserInputMode,
 } from './codingAgentModePrompt';
 
@@ -43,4 +49,17 @@ test('debug contract is added only for debug mode', () => {
 	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('task_complete');
 	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('State one hypothesis.');
 	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('Ask the user to reproduce or run the test.');
+});
+
+test('each chat mode gets its own contract, and autopilot adds the keep-going block', () => {
+	expect(codingAgentModeContract('Ask')).toBe(CODING_AGENT_ASK_CONTRACT);
+	expect(codingAgentModeContract('Plan')).toBe(CODING_AGENT_PLAN_CONTRACT);
+	expect(codingAgentModeContract('Agent')).toBe(CODING_AGENT_AGENT_CONTRACT);
+	expect(codingAgentModeContract('Debug')).toBe(CODING_AGENT_DEBUG_CONTRACT);
+	expect(codingAgentModeContract('Agent', 'autopilot')).toBe(`${CODING_AGENT_AGENT_CONTRACT}\n\n${CODING_AGENT_AUTOPILOT_CONTRACT}`);
+	expect(codingAgentModeContract('Ask', 'autopilot')).toBe(CODING_AGENT_ASK_CONTRACT);
+	expect(appendCodingAgentModeOverlay('rules', 'Ask')).toContain('Never edit files');
+	expect(appendCodingAgentModeOverlay('rules', 'Plan')).toContain('present a concrete implementation plan');
+	expect(CODING_AGENT_ASK_CONTRACT).toContain('switch to Agent or Plan');
+	expect(CODING_AGENT_PLAN_CONTRACT).toContain('Wait for the user to approve');
 });

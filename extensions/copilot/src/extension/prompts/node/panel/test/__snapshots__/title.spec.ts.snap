@@ -8,17 +8,17 @@ Avoid content that violates copyrights.
 If you are asked to generate content that is harmful, hateful, racist, sexist, lewd, or violent, only respond with "Sorry, I can't assist with that."
 Keep your answers short and impersonal.
 Write the title in sentence case, not title case. Preserve product names, abbreviations, code symbols, and proper nouns.
-Aim for 3-6 words. Prefer the shortest accurate title.
+Aim for 2-3 words. Prefer the shortest accurate title; never exceed three words.
 Drop articles like "a", "an", and "the" unless needed for clarity.
 Drop filler and generic framing like "help with", "question about", "request for", or "issue with".
 Prefer short, concrete synonyms and omit unnecessary words.
 Do not wrap the title in quotes or add trailing punctuation.
 Here are some examples of good titles:
-- Git rebase question
-- Install Python packages
-- LinkedList implementation location
-- Add VS Code tree view
-- React useState usage",
+- Git rebase
+- Install packages
+- LinkedList location
+- Tree view
+- React useState",
   "user": "Please write a brief title for the following request:
 
 How do I sort an array?",
@@ -34,17 +34,17 @@ If you are asked to generate content that is harmful, hateful, racist, sexist, l
 Keep your answers short and impersonal.
 Respond in the following locale: zh-CN
 Write the title in sentence case, not title case. Preserve product names, abbreviations, code symbols, and proper nouns.
-Aim for 3-6 words. Prefer the shortest accurate title.
+Aim for 2-3 words. Prefer the shortest accurate title; never exceed three words.
 Drop articles like "a", "an", and "the" unless needed for clarity.
 Drop filler and generic framing like "help with", "question about", "request for", or "issue with".
 Prefer short, concrete synonyms and omit unnecessary words.
 Do not wrap the title in quotes or add trailing punctuation.
 Here are some examples of good titles:
-- Git rebase question
-- Install Python packages
-- LinkedList implementation location
-- Add VS Code tree view
-- React useState usage",
+- Git rebase
+- Install packages
+- LinkedList location
+- Tree view
+- React useState",
   "user": "Please write a brief title for the following request:
 
 请你分析该脚本有何优化空间",

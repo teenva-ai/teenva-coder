@@ -127,7 +127,7 @@ export interface IEndpointBody {
 	/** ChatCompletions API for Anthropic models */
 	thinking_budget?: number;
 	/** Coding-agent marker. teenva-web branches on this, not on the model id. */
-	metadata?: { client: 'teenva-coder'; task?: 'context_compaction' };
+	metadata?: { client: 'teenva-coder'; task?: 'context_compaction'; repo_id?: string };
 }
 
 export interface IEndpointFetchOptions {

@@ -26,6 +26,7 @@ import { CopilotToolMode, ICopilotTool, ToolRegistry } from '../common/toolsRegi
 import { IToolsService } from '../common/toolsService';
 import { formatUriForFileWidget } from '../common/toolUtils';
 import { sendSkillContentReadTelemetry } from '../common/skillTelemetry';
+import { loadBackendCatalogSkill } from '../../teenvaAgent/workspaceContext';
 
 export interface ISkillParams {
 	/** The skill name. E.g., "commit", "review-pr", or "pdf" */
@@ -56,7 +57,16 @@ class SkillTool implements ICopilotTool<ISkillParams> {
 	) { }
 
 	async invoke(options: vscode.LanguageModelToolInvocationOptions<ISkillParams>, token: vscode.CancellationToken) {
-		const uri = this.resolveSkillUri(options.input.skill);
+		let uri: URI;
+		try {
+			uri = this.resolveSkillUri(options.input.skill);
+		} catch (error) {
+			const catalog = await loadBackendCatalogSkill(options.input.skill);
+			if (catalog?.content) {
+				return this.invokeCatalogSkill(String(catalog.name || catalog.id || options.input.skill), catalog.content);
+			}
+			throw error;
+		}
 
 		// Read the skill file content
 		const document = await this.workspaceService.openTextDocument(uri);
@@ -76,6 +86,21 @@ class SkillTool implements ICopilotTool<ISkillParams> {
 		} else {
 			return this.invokeInline(skillContent, uri);
 		}
+	}
+
+	private invokeCatalogSkill(skillLabel: string, skillContent: string) {
+		const resultText = `<skill-context name="${skillLabel}">
+Base directory: backend-catalog
+${skillContent}
+</skill-context>`;
+		const result = new ExtendedLanguageModelToolResult([new LanguageModelTextPart(resultText)]);
+		result.toolResultMessage = new MarkdownString(l10n.t`Loaded skill: ${skillLabel}`);
+		result.toolMetadata = {
+			skill: skillLabel,
+			skillUri: `teenva-catalog:${skillLabel}`,
+			agentName: 'skill'
+		};
+		return result;
 	}
 
 	private async invokeInline(skillContent: string, uri: URI) {

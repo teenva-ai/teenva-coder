@@ -673,6 +673,10 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	}
 
 	placeContextUsageWidget(container?: HTMLElement): void {
+		if (!container && this.executeToolbar) {
+			this.executeToolbar.getElement().before(this.contextUsageWidgetContainer);
+			return;
+		}
 		(container ?? this.contextUsageWidgetHome).append(this.contextUsageWidgetContainer);
 	}
 
@@ -1076,24 +1080,40 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	public get currentModeInfo(): IChatRequestModeInfo {
 		const mode = this._currentModeObservable.get();
 		const modeId: 'ask' | 'agent' | 'edit' | 'custom' | undefined = mode.isBuiltin ? this.currentModeKind : 'custom';
-
-		const modeInstructions = mode.modeInstructions?.get();
+		const execution = this._supportsUnifiedAgentHostModes.get()
+			? (this._agentHostExecutionMode.get() ?? 'interactive')
+			: 'interactive';
+		const ask = this.currentModeKind === ChatModeKind.Ask;
+		const planSelected = !ask && (execution === 'plan'
+			|| mode.name.get().toLowerCase() === 'plan'
+			|| mode.label.get().toLowerCase() === 'plan');
+		const planMode = planSelected
+			? this._currentChatModesObservable.get().custom.find(candidate =>
+				candidate.name.get().toLowerCase() === 'plan' || candidate.label.get().toLowerCase() === 'plan')
+			: undefined;
+		const source = planMode ?? mode;
+		const sourceInstructions = source.modeInstructions?.get();
+		// Builtin Ask / Agent have no modeInstructions. Without a name the coding agent treats the turn as Agent and can edit.
+		const name = planSelected ? 'Plan' : (mode.isBuiltin ? mode.label.get() : mode.name.get());
+		const permissionLevel = (!ask && execution === 'autopilot')
+			? ChatPermissionLevel.Autopilot
+			: this._currentPermissionLevel.get();
 		return {
 			kind: this.currentModeKind,
-			isBuiltin: mode.isBuiltin,
-			modeInstructions: modeInstructions ? {
-				uri: mode.uri?.get(),
-				name: mode.name.get(),
-				content: modeInstructions.content,
-				toolReferences: this.toolService.toToolReferences(modeInstructions.toolReferences),
-				allowedSubagents: mode.agents?.get(),
-				metadata: modeInstructions.metadata,
-				isBuiltin: mode.isBuiltin
-			} : undefined,
-			telemetryModeId: modeId,
-			telemetryModeName: getModeNameForTelemetry(mode),
+			isBuiltin: planSelected ? false : mode.isBuiltin,
+			modeInstructions: {
+				uri: source.uri?.get(),
+				name,
+				content: sourceInstructions?.content ?? '',
+				toolReferences: sourceInstructions ? this.toolService.toToolReferences(sourceInstructions.toolReferences) : [],
+				allowedSubagents: source.agents?.get(),
+				metadata: sourceInstructions?.metadata,
+				isBuiltin: planSelected ? false : mode.isBuiltin,
+			},
+			telemetryModeId: planSelected ? 'custom' : modeId,
+			telemetryModeName: planSelected ? 'Plan' : getModeNameForTelemetry(mode),
 			applyCodeBlockSuggestionId: undefined,
-			permissionLevel: this._currentPermissionLevel.get(),
+			permissionLevel,
 		};
 	}
 
@@ -1943,10 +1963,31 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	private async _setAgentHostExecutionMode(mode: AgentHostExecutionMode): Promise<void> {
 		this._agentHostExecutionMode.set(mode, undefined);
 		const widget = this._widget;
-		if (!widget || !this._isAgentHostPermissionsSession()) {
+		if (widget && this._isAgentHostPermissionsSession()) {
+			await this._getOrCreateAgentHostModePicker(widget).selectValue(mode);
 			return;
 		}
-		await this._getOrCreateAgentHostModePicker(widget).selectValue(mode);
+		// Local Teenva session: Plan and Autopilot must change the request, not only the picker label.
+		if (mode === 'plan') {
+			const modes = this._currentChatModesObservable.get();
+			const plan = modes.findModeByName('Plan')
+				?? modes.custom.find(candidate => candidate.name.get().toLowerCase() === 'plan' || candidate.label.get().toLowerCase() === 'plan');
+			if (plan) {
+				this.setChatMode2(plan, true);
+			}
+			return;
+		}
+		if (this.currentModeKind !== ChatModeKind.Ask) {
+			const agent = this._currentChatModesObservable.get().findModeById(ChatMode.Agent.id) ?? ChatMode.Agent;
+			if (this._currentModeObservable.get().id !== agent.id) {
+				this.setChatMode2(agent, true);
+			}
+		}
+		if (mode === 'autopilot') {
+			this.setPermissionLevel(ChatPermissionLevel.Autopilot);
+		} else if (this._currentPermissionLevel.get() === ChatPermissionLevel.Autopilot) {
+			this.setPermissionLevel(this.getDefaultPermissionLevel());
+		}
 	}
 
 	private _getOrCreateAgentHostModePicker(widget: IChatWidget): AgentHostChatInputPicker {
@@ -4158,13 +4199,14 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 						dom.h('.interactive-input-and-side-toolbar@inputAndSideToolbar', [
 							dom.h('.chat-input-container@inputContainer', [
 								dom.h('.chat-editor-container@editorContainer'),
-								dom.h('.chat-input-toolbars@inputToolbars'),
+								dom.h('.chat-input-toolbars@inputToolbars', [
+									dom.h('.chat-context-usage-container@contextUsageWidgetContainer'),
+								]),
 							]),
 						]),
 					]),
 					dom.h('.chat-secondary-toolbar@secondaryToolbar', [
 						dom.h('.chat-responsive-picker-container@responsivePickerContainer'),
-						dom.h('.chat-context-usage-container@contextUsageWidgetContainer'),
 						dom.h('.chat-input-status-container@statusToolbarContainer'),
 					]),
 					dom.h(`.chat-attachments-container.${chatInputSurfaceStackSlotClass}@attachmentsContainer`, [
@@ -4198,13 +4240,14 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 								dom.h('.chat-attached-context@attachedContextContainer'),
 							]),
 							dom.h('.chat-editor-container@editorContainer'),
-							dom.h('.chat-input-toolbars@inputToolbars'),
+							dom.h('.chat-input-toolbars@inputToolbars', [
+								dom.h('.chat-context-usage-container@contextUsageWidgetContainer'),
+							]),
 						]),
 					]),
 				]),
 				dom.h('.chat-secondary-toolbar@secondaryToolbar', [
 					dom.h('.chat-responsive-picker-container@responsivePickerContainer'),
-					dom.h('.chat-context-usage-container@contextUsageWidgetContainer'),
 					dom.h('.chat-input-status-container@statusToolbarContainer'),
 				]),
 			]);
@@ -4267,13 +4310,9 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 		this.chatGoalBannerContainer = elements.chatGoalBannerContainer;
 		this.contextUsageWidgetContainer = elements.contextUsageWidgetContainer;
 		this.statusToolbarContainer = elements.statusToolbarContainer;
-		this.contextUsageWidgetHome = this.options.renderStyle === 'compact' ? toolbarsContainer : this.secondaryToolbarContainer;
+		this.contextUsageWidgetHome = toolbarsContainer;
 
-		if (this.options.renderStyle === 'compact') {
-			this.contextUsageWidgetHome.prepend(this.contextUsageWidgetContainer);
-		}
-
-		// Context usage widget — will be positioned in the toolbar after toolbars are created
+		// Context usage widget sits in the input toolbar, left of the execute actions.
 		this.contextUsageWidget = this._register(this.instantiationService.createInstance(ChatContextUsageWidget));
 		this.contextUsageWidget.setChatWidget(widget);
 		this.contextUsageWidget.setSelectedModel(this._currentLanguageModel.get()?.identifier);
@@ -4841,6 +4880,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 		}));
 		this.executeToolbar.getElement().classList.add('chat-execute-toolbar');
 		this.executeToolbar.context = createChatInputToolbarContext(widget);
+		this.placeContextUsageWidget();
 		// The lone dictation / Voice Mode control drops its circular border and
 		// only regains it when both share the row (see the matching rules in
 		// chat.css). Count the voice-input actions from the toolbar's action

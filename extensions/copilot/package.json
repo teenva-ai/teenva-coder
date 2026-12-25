@@ -5308,7 +5308,7 @@
           },
           "github.copilot.chat.skillTool.enabled": {
             "type": "boolean",
-            "default": false,
+            "default": true,
             "markdownDescription": "%github.copilot.config.skill.enabled%",
             "tags": [
               "advanced",

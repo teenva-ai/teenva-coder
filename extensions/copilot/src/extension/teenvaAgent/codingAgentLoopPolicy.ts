@@ -28,7 +28,7 @@ import { matchingGlobRules } from '../../../../../teenva-agent/src/context.ts';
 import { consultHook, type HookEvent, type HookHandler } from '../../../../../teenva-agent/src/hooks.ts';
 import { claimSession, releaseSession } from '../../../../../teenva-agent/src/isolation.ts';
 import { createLoopDetectionState, inspectRepeatedCall, type LoopDetectionState } from '../../../../../teenva-agent/src/loop-detection.ts';
-import { OUTPUT_LIMIT_NUDGE } from '../../../../../teenva-agent/src/prompt.ts';
+import { EMPTY_TURN_NUDGE, OUTPUT_LIMIT_NUDGE } from '../../../../../teenva-agent/src/prompt.ts';
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
 import { ToolResultCache } from '../../../../../teenva-agent/src/tool-cache.ts';
 import type { GlobRule, Message } from '../../../../../teenva-agent/src/types.ts';
@@ -51,6 +51,7 @@ import {
 import { rebuildWorkspaceNow, teenvaCodingAgentContextText } from './codingAgentContextPrompt';
 import { beginCheckpoint, persistCheckpoint, recordTerminalRun } from './checkpointLedger';
 import { allowOutsideWorkspace } from './copilotLoopSetting';
+import { codingAgentReadOnlyBlock } from './codingAgentToolTrim';
 import { knowledgeAfterTool, knowledgeCounters } from './knowledgeSession';
 import { observeBackendToolResult } from './teenvaBackend';
 import { publishTurnMetrics } from './sessionStatusBus';
@@ -58,7 +59,12 @@ import { buildMetricsFields, type MetricsLine } from '../../../../../teenva-agen
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 import { createWorkspaceHook } from './workspaceHooks';
 
-export { OUTPUT_LIMIT_NUDGE };
+export { EMPTY_TURN_NUDGE, OUTPUT_LIMIT_NUDGE };
+
+/** True when a successful model turn had no tool calls and no visible assistant text. */
+export function isEmptyAgentTurn(toolCallCount: number, responseText: string | undefined): boolean {
+	return toolCallCount === 0 && !(responseText ?? '').trim();
+}
 
 /** Tool the model calls to page a result kept by {@link ToolResultCache}. */
 export const CACHED_OUTPUT_TOOL_NAME = 'read_cached_output';
@@ -204,6 +210,8 @@ export class CodingAgentTurn {
 	/** Share of retrieved files the turn later read, edited or cited. Written to `.teenva/index/context-usage.jsonl` at the end of the turn. */
 	private readonly contextUsage: ContextUsageTracker | undefined;
 	private contextUsageFlushed = false;
+	/** Chat mode for this turn. Ask and Plan refuse write tools even if the model calls one. */
+	private modeName: string | undefined;
 
 	constructor(
 		private readonly sessionId: string,
@@ -213,6 +221,11 @@ export class CodingAgentTurn {
 		this.workspaceRoot = codingAgentWorkspaceRoot(workspaceHint);
 		this.contextUsage = contextUsageEnabled() ? new ContextUsageTracker({ workspaceRoot: this.workspaceRoot }) : undefined;
 		this.primeCodeIndex();
+	}
+
+	/** Record the chat mode before tools run. */
+	setTurnMode(modeName: string | undefined): void {
+		this.modeName = modeName;
 	}
 
 	/** Open the workspace code index in the background for the defs/refs signature gate. */
@@ -252,6 +265,11 @@ export class CodingAgentTurn {
 		const verdict = inspectRepeatedCall(this.loop, call.name, parsed.input);
 		if (verdict === 'hard') {
 			return { blockMessage: `Stopped after 5 identical ${call.name} calls.`, stopTurn: true, stopReason: 'loop_detected' };
+		}
+
+		const readOnly = codingAgentReadOnlyBlock(this.modeName, call.name);
+		if (readOnly) {
+			return { blockMessage: readOnly, surface: true };
 		}
 
 		// File writes must stay inside the open folders. Runs before hooks and the edit claim.

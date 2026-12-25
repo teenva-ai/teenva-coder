@@ -16,15 +16,19 @@ import { sessionScriptLedger } from './scriptLedger';
 export const PLAN_MODE_TERMINAL_BLOCK_COMMAND = 'teenva.ai.planModeTerminalBlock';
 
 /**
- * Plan mode refuses a shell command, including `bash -c "rm …"`.
- * `planModeBlockReason` already walks wrapper scripts. Other modes, and a
- * disabled Copilot loop, leave the command alone.
+ * Ask mode refuses every shell command. Plan mode refuses a write, including
+ * `bash -c "rm …"`. `planModeBlockReason` already walks wrapper scripts.
+ * Other modes, and a disabled Copilot loop, leave the command alone.
  */
 export function planModeTerminalBlock(command: string, modeName: string | undefined): string | undefined {
 	if (!useCopilotAgentLoop()) {
 		return undefined;
 	}
-	if (agentModeFromChatMode(modeName) !== 'plan') {
+	const mode = agentModeFromChatMode(modeName);
+	if (mode === 'ask') {
+		return 'Ask mode cannot run terminal commands.';
+	}
+	if (mode !== 'plan') {
 		return undefined;
 	}
 	return planModeBlockReason(command);

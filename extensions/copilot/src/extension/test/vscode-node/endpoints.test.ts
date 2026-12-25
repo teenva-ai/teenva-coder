@@ -255,7 +255,7 @@ suite('ProductionEndpointProvider — utility model overrides', () => {
 	});
 
 	test('main agent default uses the selected BYOK model for utility families', async () => {
-		const mainAgentModel = makeFakeLanguageModelChat({ vendor: 'customendpoint', id: 'qwen3.6' });
+		const mainAgentModel = makeFakeLanguageModelChat({ vendor: 'customendpoint', id: 'teenva-ai' });
 		await endpointProvider.getChatEndpoint(mainAgentModel);
 		await configService.setNonExtensionConfig('chat.byokUtilityModelDefault', 'mainAgent');
 
@@ -263,9 +263,9 @@ suite('ProductionEndpointProvider — utility model overrides', () => {
 		const smallUtilityEndpoint = await endpointProvider.getChatEndpoint('copilot-utility-small');
 
 		assert.ok(utilityEndpoint instanceof ExtensionContributedChatEndpoint);
-		assert.strictEqual(utilityEndpoint.model, 'qwen3.6');
+		assert.strictEqual(utilityEndpoint.model, 'teenva-ai');
 		assert.ok(smallUtilityEndpoint instanceof ExtensionContributedChatEndpoint);
-		assert.strictEqual(smallUtilityEndpoint.model, 'qwen3.6');
+		assert.strictEqual(smallUtilityEndpoint.model, 'teenva-ai');
 	});
 
 	test('BYOK utility default does not replace utility models for a Copilot main agent model', async () => {
@@ -281,13 +281,13 @@ suite('ProductionEndpointProvider — utility model overrides', () => {
 
 	test('main agent default follows changes to the selected BYOK model', async () => {
 		await configService.setNonExtensionConfig('chat.byokUtilityModelDefault', 'mainAgent');
-		await endpointProvider.getChatEndpoint(makeFakeLanguageModelChat({ vendor: 'customendpoint', id: 'qwen3.6' }));
+		await endpointProvider.getChatEndpoint(makeFakeLanguageModelChat({ vendor: 'customendpoint', id: 'teenva-ai' }));
 		const firstEndpoint = await endpointProvider.getChatEndpoint('copilot-utility');
 
 		await endpointProvider.getChatEndpoint(makeFakeLanguageModelChat({ vendor: 'customendpoint', id: 'gemma4' }));
 		const secondEndpoint = await endpointProvider.getChatEndpoint('copilot-utility');
 
-		assert.strictEqual(firstEndpoint.model, 'qwen3.6');
+		assert.strictEqual(firstEndpoint.model, 'teenva-ai');
 		assert.strictEqual(secondEndpoint.model, 'gemma4');
 	});
 

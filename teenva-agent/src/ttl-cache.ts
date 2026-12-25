@@ -39,6 +39,14 @@ export class TtlCache<T> {
 		}
 	}
 
+	clearMatching(predicate: (key: string) => boolean): void {
+		for (const key of [...this.entries.keys()]) {
+			if (predicate(key)) {
+				this.entries.delete(key);
+			}
+		}
+	}
+
 	get size(): number {
 		return this.entries.size;
 	}

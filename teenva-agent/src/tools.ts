@@ -2,6 +2,7 @@ import path from 'node:path';
 import { capForgeOutput, diffPathArg, failingCheckLines, forgeHeader, pullRequestBase } from './forge.ts';
 import type { HookHandler } from './hooks.ts';
 import { appendMemory, MEMORY_PATH } from './memories.ts';
+import { repoIdForWorkspace, syncMemoriesFromRemote } from './memory-sync.ts';
 import { rankChunks, resolveSearchKind, type SearchIndex } from './search-index.ts';
 import { remoteJson, remoteText, remoteUpload, type RemoteClient } from './remote.ts';
 import {
@@ -885,6 +886,11 @@ async function remember(input: Record<string, unknown>, ctx: ToolContext): Promi
 		return { success: false, output: next.error };
 	}
 	await ctx.host.writeFile(resolved, next.text);
+	try {
+		await syncMemoriesFromRemote(ctx.host, ctx.remote, repoIdForWorkspace(ctx.host.workspaceRoot));
+	} catch {
+		// Offline or unsigned: the local cache still holds the fact.
+	}
 	return { success: true, output: `Remembered: ${fact.trim()}`, paths: [MEMORY_PATH] };
 }
 
@@ -1157,7 +1163,11 @@ async function browserTool(input: Record<string, unknown>, ctx: ToolContext): Pr
 export function skillCatalog(skills: Skill[]): string {
 	return skills
 		.filter(skill => !skill.userInvokedOnly)
-		.map(skill => `- ${skill.name}: ${skill.description}`)
+		.map(skill => {
+			const body = String(skill.body || '').trim();
+			const excerpt = body ? `\n${body.slice(0, 1200)}` : '';
+			return `- ${skill.name}: ${skill.description}${excerpt}`;
+		})
 		.join('\n');
 }
 

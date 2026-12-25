@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createChatCompletionsModel, teenvaProfile } from './chat-completions.ts';
+import { repoIdForWorkspace } from './memory-sync.ts';
 import { prepareCloudRun } from './cloud.ts';
 import { DiskHost } from './disk-host.ts';
 import { getKnowledgeService } from './knowledge/service.ts';
@@ -49,7 +50,7 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Pro
 		io.stderr('teenva run requires --message\n');
 		return 2;
 	}
-	const model = deps.model ?? modelFromEnv(io);
+	const model = deps.model ?? modelFromEnv(io, host.workspaceRoot);
 	if (!model) {
 		io.stderr('Set TEENVA_API_URL or pass a model. The CLI did not call the network.\n');
 		return 2;
@@ -102,7 +103,7 @@ async function runSchedule(argv: string[], io: CliIo, host: TeenvaHost, model: A
 		io.stderr(`${blocked}\n`);
 		return 1;
 	}
-	const runner = model ?? modelFromEnv(io);
+	const runner = model ?? modelFromEnv(io, host.workspaceRoot);
 	if (!runner) {
 		io.stderr('Set TEENVA_API_URL or pass a model. The CLI did not call the network.\n');
 		return 2;
@@ -133,7 +134,7 @@ async function runCloud(argv: string[], io: CliIo, host: TeenvaHost, model: Agen
 		io.stderr('teenva cloud requires --message\n');
 		return 2;
 	}
-	const runner = model ?? modelFromEnv(io);
+	const runner = model ?? modelFromEnv(io, host.workspaceRoot);
 	if (!runner) {
 		io.stderr('Set TEENVA_API_URL or pass a model. The CLI did not call the network.\n');
 		return 2;
@@ -154,7 +155,7 @@ async function runCloud(argv: string[], io: CliIo, host: TeenvaHost, model: Agen
 	return 0;
 }
 
-function modelFromEnv(io: CliIo): AgentModel | undefined {
+function modelFromEnv(io: CliIo, root: string): AgentModel | undefined {
 	const url = io.env.TEENVA_API_URL;
 	if (!url) {
 		return undefined;
@@ -166,6 +167,7 @@ function modelFromEnv(io: CliIo): AgentModel | undefined {
 		vision: true,
 		maxInputTokens: 131_072,
 		maxOutputTokens: 16_000,
+		repoId: repoIdForWorkspace(root),
 	});
 }
 

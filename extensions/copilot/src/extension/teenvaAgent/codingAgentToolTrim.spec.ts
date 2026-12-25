@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { expect, test } from 'vitest';
-import { resetToolTaskSizeMemo, toolTaskSize, trimCodingAgentTools } from './codingAgentToolTrim';
+import { codingAgentReadOnlyBlock, resetToolTaskSizeMemo, toolTaskSize, trimCodingAgentTools } from './codingAgentToolTrim';
 
 const names = ['read_file', 'grep_search', 'replace_string_in_file', 'run_in_terminal', 'open_browser_page', 'screenshot_page', 'edit_notebook_file', 'github_repo', 'get_vscode_api', 'get_errors'];
 const tools = names.map(name => ({ name }));
@@ -26,6 +26,19 @@ test('naming a surface brings its tools back', () => {
 test('ask mode only reads', () => {
 	const result = trimCodingAgentTools(tools, { modeName: 'Ask', prompt: 'how does the loader work in the browser?' });
 	expect(keptNames(result)).toEqual(['read_file', 'grep_search', 'open_browser_page', 'screenshot_page', 'get_errors']);
+});
+
+test('plan mode only reads', () => {
+	const result = trimCodingAgentTools(tools, { modeName: 'Plan', prompt: 'plan the loader change' });
+	expect(keptNames(result)).toEqual(['read_file', 'grep_search', 'get_errors']);
+	expect(result.dropped).toEqual(expect.arrayContaining(['replace_string_in_file', 'run_in_terminal']));
+});
+
+test('ask and plan refuse a write tool even if the model calls it', () => {
+	expect(codingAgentReadOnlyBlock('Ask', 'apply_patch')).toMatch(/not available in ask mode/);
+	expect(codingAgentReadOnlyBlock('Plan', 'run_in_terminal')).toMatch(/not available in plan mode/);
+	expect(codingAgentReadOnlyBlock('Agent', 'apply_patch')).toBeUndefined();
+	expect(codingAgentReadOnlyBlock('Ask', 'read_file')).toBeUndefined();
 });
 
 test('a request with no text only drops the surface tools', () => {

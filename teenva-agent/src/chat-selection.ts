@@ -25,6 +25,12 @@ export interface CodingAgentMetadata {
 	pkg?: string;
 	/** `1` only when running inside WSL. */
 	wsl?: string;
+	/** Chat mode the editor is in: ask, plan, agent, or debug. */
+	mode?: AgentMode;
+	/** `1` when the user picked Autopilot. */
+	autopilot?: string;
+	/** Stable workspace repo id so the server can inject project facts. */
+	repo_id?: string;
 }
 
 export interface CodingAgentMetadataExtras {
@@ -36,6 +42,10 @@ export interface CodingAgentMetadataExtras {
 	promptAddendum?: string;
 	/** Adds the platform keys. Absent means none are sent. */
 	platform?: PlatformInfo;
+	/** `autopilot` when the permission level is Autopilot. */
+	permissionLevel?: string;
+	/** Workspace repo id for project-fact injection. */
+	repoId?: string;
 }
 
 /** The server phase for a turn: ask and plan think hard and read only, debug likewise, everything else is agent work. */
@@ -59,6 +69,14 @@ export function codingAgentMetadata(summarizing: boolean, extras?: CodingAgentMe
 		return metadata;
 	}
 	metadata.phase = phaseForMode(extras.modeName, summarizing);
+	if (!summarizing) {
+		if (extras.modeName?.trim()) {
+			metadata.mode = agentModeFromChatMode(extras.modeName);
+		}
+		if (extras.permissionLevel?.trim().toLowerCase() === 'autopilot') {
+			metadata.autopilot = '1';
+		}
+	}
 	if (extras.sessionId) {
 		metadata.session_id = extras.sessionId.slice(0, 64);
 	}
@@ -71,6 +89,9 @@ export function codingAgentMetadata(summarizing: boolean, extras?: CodingAgentMe
 	}
 	if (extras.platform) {
 		Object.assign(metadata, platformMetadata(extras.platform));
+	}
+	if (extras.repoId?.trim()) {
+		metadata.repo_id = extras.repoId.trim().slice(0, 200);
 	}
 	return metadata;
 }

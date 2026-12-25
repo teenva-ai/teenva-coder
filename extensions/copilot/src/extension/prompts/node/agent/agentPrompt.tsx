@@ -134,7 +134,7 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 					query: this.props.promptContext.query,
 					historyLength: this.props.promptContext.history.length,
 					sessionKey: this.props.promptContext.conversation?.sessionId,
-				}),
+				}, this.props.promptContext.request?.permissionLevel),
 				loadCustomAgents(workspaceRoot),
 				// Code found for the user's message, before any tool call. Empty when off, skipped, or not ready in time.
 				teenvaPreRetrievalText(workspaceRoot, this.props.promptContext.query, this.promptEndpoint.modelMaxPromptTokens),

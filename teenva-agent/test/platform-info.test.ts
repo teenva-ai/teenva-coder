@@ -168,9 +168,9 @@ describe('metadata', () => {
 	it('includes platform keys only when platform info is passed', () => {
 		const info = detectPlatform(ubuntu());
 		assert.deepEqual(codingAgentMetadata(false), { client: 'teenva-coder' });
-		assert.deepEqual(codingAgentMetadata(false, { modeName: 'Agent' }), { client: 'teenva-coder', phase: 'agent' });
+		assert.deepEqual(codingAgentMetadata(false, { modeName: 'Agent' }), { client: 'teenva-coder', phase: 'agent', mode: 'agent' });
 		assert.deepEqual(codingAgentMetadata(false, { modeName: 'Agent', platform: info }), {
-			client: 'teenva-coder', phase: 'agent', platform: 'linux', distro: 'ubuntu', os_version: '24.04', arch: 'x64', shell: 'bash', pkg: 'apt',
+			client: 'teenva-coder', phase: 'agent', mode: 'agent', platform: 'linux', distro: 'ubuntu', os_version: '24.04', arch: 'x64', shell: 'bash', pkg: 'apt',
 		});
 	});
 });

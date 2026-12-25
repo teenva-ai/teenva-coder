@@ -1,18 +1,19 @@
 /**
- * Optional mirror of `.teenva/memories.md` to the server, per user and repo (checklist 6.10.B2).
+ * Cache sync for `.teenva/memories.md` (Phase G).
  *
- * The file stays the source of truth on a machine. `syncMemories` pulls the server copy, merges it with the
- * local file (a line-set union, so two machines that each added a fact keep both), writes the file when it
- * changed, and pushes the merge back with optimistic concurrency (`base_etag`, retried on 409).
+ * The server copy is the source of truth. `syncMemories` pulls the server copy first, merges local-only
+ * lines into it, writes the local cache when it changed, and pushes with optimistic concurrency
+ * (`base_etag`, retried on 409). On conflict the server copy wins, then local-only facts are merged back.
  *
- * Opt-in: nothing runs unless `TEENVA_MEMORY_SYNC=1` (editor wiring can pass `enabled: true` from a setting
- * later). The network is injected as a {@link MemorySyncClient}, so tests use a fake. Usage from the editor:
+ * Sync is on by default for a signed-in client. Set `TEENVA_MEMORY_SYNC=0` to keep the local file only.
+ * Offline failures leave the local file unchanged.
  *
  *   const client = createHttpMemoryClient({ baseUrl: 'https://host/api/v1', apiKey, fetchImpl: fetch });
- *   await syncMemories(host, client, repoId); // repoId: hash of the normalised git remote url, or the folder name
+ *   await syncMemories(host, client, repoId);
  *
  * Server contract: `GET/PUT/DELETE {baseUrl}/coder-memories`, see `tnv/routers/coder_memories.py`.
  */
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { MEMORY_LINE_CAP, MEMORY_PATH, readMemoryFile } from './memories.ts';
 import type { TeenvaHost } from './types.ts';
@@ -30,7 +31,7 @@ export interface MemorySyncClient {
 }
 
 export interface SyncResult {
-	status: 'disabled' | 'unchanged' | 'synced' | 'conflict';
+	status: 'disabled' | 'unchanged' | 'synced' | 'conflict' | 'offline';
 	pulled: boolean;
 	pushed: boolean;
 	lines: number;
@@ -39,7 +40,13 @@ export interface SyncResult {
 export const SYNC_MAX_ATTEMPTS = 3;
 
 export function memorySyncEnabled(env: Record<string, string | undefined> = process.env): boolean {
-	return /^(?:1|on|true|yes)$/i.test((env.TEENVA_MEMORY_SYNC ?? '').trim());
+	return !/^(?:0|off|false|no)$/i.test((env.TEENVA_MEMORY_SYNC ?? '').trim());
+}
+
+/** Same repo id the code index uses: a short hash of the workspace folder name. */
+export function repoIdForWorkspace(root: string): string {
+	const name = path.basename(root).toLowerCase() || 'workspace';
+	return createHash('sha256').update(name).digest('hex').slice(0, 24);
 }
 
 function normalise(line: string): string {
@@ -90,6 +97,18 @@ function capLines(text: string): string {
 	return lines.length > MEMORY_LINE_CAP ? `${lines.slice(lines.length - MEMORY_LINE_CAP).join('\n')}\n` : text;
 }
 
+/** Drop task-list lines so a cache push stays one durable fact per line. */
+function durableFacts(text: string): string {
+	const lines = text.replace(/\r/g, '').split('\n').filter((line) => {
+		const trimmed = line.trim();
+		if (!trimmed) {
+			return false;
+		}
+		return !/^\s*(?:[-*]\s+\[[ xX]\]|TODO\b|\d+\.\s)/.test(line);
+	});
+	return lines.length > 0 ? `${lines.join('\n')}\n` : '';
+}
+
 export async function syncMemories(
 	host: TeenvaHost,
 	client: MemorySyncClient,
@@ -100,31 +119,68 @@ export async function syncMemories(
 		return { status: 'disabled', pulled: false, pushed: false, lines: 0 };
 	}
 	const local = (await readMemoryFile(host)) ?? '';
-	let remote = await client.get(repoId);
-	let merged = capLines(mergeMemories(local, remote.content));
+	let remote: RemoteMemories;
+	try {
+		remote = await client.get(repoId);
+	} catch {
+		const lines = local.trim() ? local.trim().split('\n').length : 0;
+		return { status: 'offline', pulled: false, pushed: false, lines };
+	}
+	// Server copy first, then local-only facts. The server wins on a conflicting rewrite.
+	let merged = durableFacts(capLines(mergeMemories(remote.content, local)));
 	let pushed = false;
 	let conflict = false;
 	for (let attempt = 0; attempt < SYNC_MAX_ATTEMPTS; attempt++) {
 		if (merged.trim() === remote.content.trim()) {
 			break;
 		}
-		const result = await client.put(repoId, merged, remote.etag);
+		let result: RemotePutResult;
+		try {
+			result = await client.put(repoId, merged, remote.etag);
+		} catch {
+			const pulled = merged.trim() !== local.trim();
+			if (pulled) {
+				await host.writeFile(path.resolve(host.workspaceRoot, MEMORY_PATH), merged);
+			}
+			const lines = merged.trim() ? merged.trim().split('\n').length : 0;
+			return { status: 'offline', pulled, pushed: false, lines };
+		}
 		if (result.ok) {
 			pushed = true;
 			conflict = false;
+			remote = { content: result.content, etag: result.etag };
+			merged = capLines(result.content || merged);
 			break;
 		}
 		conflict = true;
 		remote = { content: result.content, etag: result.etag };
-		merged = capLines(mergeMemories(merged, remote.content));
+		merged = durableFacts(capLines(mergeMemories(remote.content, merged)));
 	}
 	const pulled = merged.trim() !== local.trim();
 	if (pulled) {
 		await host.writeFile(path.resolve(host.workspaceRoot, MEMORY_PATH), merged);
 	}
 	const lines = merged.trim() ? merged.trim().split('\n').length : 0;
-	const status = conflict ? 'conflict' : pushed || pulled ? 'synced' : 'unchanged';
+	const status = conflict && !pushed ? 'conflict' : pushed || pulled ? 'synced' : 'unchanged';
 	return { status, pulled, pushed, lines };
+}
+
+export async function syncMemoriesFromRemote(
+	host: TeenvaHost,
+	remote: { baseUrl: string; apiKey?: string; fetchImpl?: typeof fetch } | undefined,
+	repoId: string,
+): Promise<SyncResult> {
+	if (!remote?.apiKey || !memorySyncEnabled()) {
+		const local = (await readMemoryFile(host)) ?? '';
+		return { status: remote?.apiKey ? 'disabled' : 'offline', pulled: false, pushed: false, lines: local.trim() ? local.trim().split('\n').length : 0 };
+	}
+	const fetchImpl = remote.fetchImpl ?? fetch;
+	const client = createHttpMemoryClient({
+		baseUrl: remote.baseUrl,
+		apiKey: remote.apiKey,
+		fetchImpl: (url, init) => fetchImpl(url, init as RequestInit),
+	});
+	return syncMemories(host, client, repoId);
 }
 
 export interface HttpMemoryClientOptions {

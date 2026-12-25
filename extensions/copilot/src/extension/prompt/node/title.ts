@@ -15,6 +15,9 @@ import { IInstantiationService } from '../../../util/vs/platform/instantiation/c
 import { ChatRequestTurn } from '../../../vscodeTypes';
 import { renderPromptElement } from '../../prompts/node/base/promptRenderer';
 import { TitlePrompt } from '../../prompts/node/panel/title';
+import { resolvePreferredChatEndpoint } from './preferredChatEndpoint';
+
+const MAX_TITLE_WORDS = 3;
 
 export class ChatTitleProvider implements vscode.ChatTitleProvider {
 
@@ -41,7 +44,9 @@ export class ChatTitleProvider implements vscode.ChatTitleProvider {
 		const sessionResource = context.sessionResource;
 		const parentChatSessionId = sessionResource ? sessionResourceToId(URI.from(sessionResource)) : undefined;
 
-		const endpoint = await this.endpointProvider.getChatEndpoint('copilot-utility-small');
+		// Prefer the model selected for this chat turn; fall back to default / Teenva / utility.
+		const selectedModelId = (firstRequest as vscode.ChatRequestTurn2).modelId;
+		const endpoint = await resolvePreferredChatEndpoint(this.endpointProvider, selectedModelId);
 		const { messages } = await renderPromptElement(this.instantiationService, endpoint, TitlePrompt, { userRequest: firstRequest.prompt });
 
 		const capturingToken = new CapturingToken(
@@ -82,10 +87,24 @@ export class ChatTitleProvider implements vscode.ChatTitleProvider {
 				return undefined;
 			}
 
-			return title;
+			return sanitizeChatTitle(title);
 		} else {
 			this.logService.error(`Failed to fetch conversation title because of response type (${response.type}) and reason (${response.reason})`);
 			return '';
 		}
 	}
+}
+
+/** Keep tab labels short: at most three words, strip trailing punctuation. */
+export function sanitizeChatTitle(raw: string): string {
+	const cleaned = raw
+		.replace(/^["'`]+|["'`]+$/g, '')
+		.replace(/[.!?]+$/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (!cleaned) {
+		return '';
+	}
+	const words = cleaned.split(' ').filter(Boolean);
+	return words.slice(0, MAX_TITLE_WORDS).join(' ');
 }

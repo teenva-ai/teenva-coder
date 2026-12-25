@@ -55,14 +55,13 @@ describe('syncMemories (6.10.B2)', () => {
 		delete process.env.TEENVA_MEMORY_SYNC;
 	});
 
-	it('does nothing unless opted in', async () => {
+	it('syncs by default and stays local when opted out', async () => {
 		const host = new MemoryHost('/ws');
 		const server = new FakeServer();
-		const result = await syncMemories(host, server, 'repo');
-		assert.equal(result.status, 'disabled');
-		assert.deepEqual(server.calls, []);
-		process.env.TEENVA_MEMORY_SYNC = '1';
 		assert.notEqual((await syncMemories(host, server, 'repo')).status, 'disabled');
+		process.env.TEENVA_MEMORY_SYNC = '0';
+		const disabled = await syncMemories(host, server, 'repo');
+		assert.equal(disabled.status, 'disabled');
 	});
 
 	it('pushes local memories, then a second machine pulls them and adds its own', async () => {
@@ -75,8 +74,8 @@ describe('syncMemories (6.10.B2)', () => {
 		two.files.set(FILE, '- from desktop\n');
 		const result = await syncMemories(two, server, 'repo', { enabled: true });
 		assert.deepEqual([result.pulled, result.pushed], [true, true]);
-		assert.equal(two.files.get(FILE), '- from desktop\n- from laptop\n');
-		assert.equal(server.content, '- from desktop\n- from laptop\n');
+		assert.equal(two.files.get(FILE), '- from laptop\n- from desktop\n');
+		assert.equal(server.content, '- from laptop\n- from desktop\n');
 		assert.equal((await syncMemories(two, server, 'repo', { enabled: true })).status, 'unchanged');
 	});
 
@@ -90,8 +89,8 @@ describe('syncMemories (6.10.B2)', () => {
 		};
 		const result = await syncMemories(host, server, 'repo', { enabled: true });
 		assert.equal(result.status, 'synced');
-		assert.equal(server.content, '- mine\n- theirs\n');
-		assert.equal(host.files.get(FILE), '- mine\n- theirs\n');
+		assert.equal(server.content, '- theirs\n- mine\n');
+		assert.equal(host.files.get(FILE), '- theirs\n- mine\n');
 		assert.deepEqual(server.calls, ['get', 'put', 'put']);
 	});
 
@@ -103,6 +102,32 @@ describe('syncMemories (6.10.B2)', () => {
 		host.files.set(FILE, Array.from({ length: 150 }, (_, i) => `- local ${i}`).join('\n') + '\n');
 		const result = await syncMemories(host, server, 'repo', { enabled: true });
 		assert.equal(result.lines, 200);
+	});
+
+	it('drops task-list lines before pushing durable facts', async () => {
+		const server = new FakeServer();
+		const host = new MemoryHost('/ws');
+		host.files.set(FILE, '- the api listens on port 8787\n- [ ] ship the port\nTODO later\n');
+		const result = await syncMemories(host, server, 'repo');
+		assert.equal(result.status, 'synced');
+		assert.equal(server.content, '- the api listens on port 8787\n');
+		assert.equal(host.files.get(FILE), '- the api listens on port 8787\n');
+	});
+
+	it('keeps the local cache when the server is unreachable', async () => {
+		const host = new MemoryHost('/ws');
+		host.files.set(FILE, '- local only\n');
+		const client: MemorySyncClient = {
+			async get() {
+				throw new Error('offline');
+			},
+			async put() {
+				throw new Error('offline');
+			},
+		};
+		const result = await syncMemories(host, client, 'repo');
+		assert.equal(result.status, 'offline');
+		assert.equal(host.files.get(FILE), '- local only\n');
 	});
 });
 

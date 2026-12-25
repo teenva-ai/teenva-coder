@@ -19,7 +19,8 @@ import {
 import { TtlCache } from '../../../../../teenva-agent/src/ttl-cache.ts';
 import { buildDesignSystemBlock } from '../../../../../teenva-agent/src/design-tokens.ts';
 import { createHash } from 'node:crypto';
-import { storeRepoMapRemote } from './codeIndexSync';
+import { resolveRemote, storeRepoMapRemote } from './codeIndexSync';
+import { remoteRequest } from '../../../../../teenva-agent/src/remote.ts';
 import { backendOverviewNotes } from './teenvaBackend';
 import { teenvaIndexFileCap } from './teenvaSettings';
 import { workspaceArchitecture, workspaceIndexCoverage } from './workspaceSearchIndex';
@@ -44,13 +45,24 @@ const contextCache = new TtlCache<TeenvaContext>(WORKSPACE_CONTEXT_TTL_MS);
 
 /** Drops the cached map. Pass a root to drop only that folder. */
 export function clearTeenvaWorkspaceContextCache(root?: string): void {
+	if (!root) {
+		contextCache.clear();
+		return;
+	}
 	contextCache.clear(root);
+	contextCache.clearMatching(key => key.startsWith(`${root}::`));
 }
 
 /** Reads the workspace map and Teenva, Cursor, and Claude instruction files. Cached for {@link WORKSPACE_CONTEXT_TTL_MS}. */
+async function catalogCacheKey(root: string): Promise<string> {
+	const remote = await resolveRemote();
+	const identity = remote?.apiKey ? createHash('sha256').update(remote.apiKey).digest('hex').slice(0, 16) : 'anon';
+	return `${root}::${identity}`;
+}
+
 export async function loadTeenvaWorkspaceContext(root: string): Promise<TeenvaContext> {
 	try {
-		return await contextCache.get(root, async () => {
+		return await contextCache.get(await catalogCacheKey(root), async () => {
 			const [listing, sources] = await Promise.all([loadListing(root), loadSources(root)]);
 			const assembled = assembleContext(listing, sources);
 			// Static per workspace (cached with the scan). Appended to the map so the prompt trim keeps its own sections.
@@ -59,11 +71,62 @@ export async function loadTeenvaWorkspaceContext(root: string): Promise<TeenvaCo
 				assembled.repoMap = assembled.repoMap ? `${assembled.repoMap}\n\n${design}` : design;
 			}
 			pushRepoMap(root, assembled.repoMap);
+			assembled.skills = mergeCatalogSkills(assembled.skills, await loadBackendCatalogSkills());
 			return assembled;
 		});
 	} catch {
 		return EMPTY_CONTEXT;
 	}
+}
+
+type CatalogSkill = { id?: string; name?: string; description?: string; content?: string; trust_status?: string };
+
+export async function loadBackendCatalogSkill(name: string): Promise<CatalogSkill | undefined> {
+	const needle = name.trim().toLowerCase();
+	if (!needle) {
+		return undefined;
+	}
+	const catalog = await loadBackendCatalogSkills();
+	return catalog.find(item => String(item.name || item.id || '').trim().toLowerCase() === needle);
+}
+
+async function loadBackendCatalogSkills(): Promise<CatalogSkill[]> {
+	try {
+		const remote = await resolveRemote();
+		if (!remote) {
+			return [];
+		}
+		const response = await remoteRequest(remote, 'GET', '/skills/catalog');
+		if (response.status < 200 || response.status >= 300) {
+			return [];
+		}
+		const parsed = JSON.parse(response.text) as unknown;
+		return Array.isArray(parsed) ? parsed as CatalogSkill[] : [];
+	} catch {
+		return [];
+	}
+}
+
+function mergeCatalogSkills(local: TeenvaContext['skills'], catalog: CatalogSkill[]): TeenvaContext['skills'] {
+	const names = new Set(local.map(skill => skill.name.toLowerCase()));
+	const merged = [...local];
+	for (const item of catalog) {
+		const name = String(item.name || item.id || '').trim();
+		const status = String(item.trust_status || 'trusted');
+		if (!name || names.has(name.toLowerCase())) {
+			continue;
+		}
+		if (status !== 'verified' && status !== 'trusted') {
+			continue;
+		}
+		names.add(name.toLowerCase());
+		merged.push({
+			name,
+			description: String(item.description || name),
+			body: String(item.content || ''),
+		});
+	}
+	return merged;
 }
 
 /** The 'Design system' block (frameworks, token files, key tokens). Empty when none is detected or TEENVA_DESIGN_SYSTEM=0. */

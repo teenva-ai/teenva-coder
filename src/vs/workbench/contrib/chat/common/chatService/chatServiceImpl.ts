@@ -2585,8 +2585,8 @@ export class ChatService extends Disposable implements IChatService {
 	}
 
 	private generateInitialChatTitleIfNeeded(model: ChatModel, request: IChatAgentRequest, defaultAgent: IChatAgentData, token: CancellationToken): void {
-		// Generate a title only for the first request, and only via the default agent.
-		// Use a single-entry history based on the current request (no full chat history).
+		// Generate a title only for the first request of an untitled chat (no customTitle yet).
+		// The default agent's titleProvider uses the request's selected model when available.
 		if (model.getRequests().length !== 1 || model.customTitle) {
 			return;
 		}
@@ -2598,9 +2598,12 @@ export class ChatService extends Disposable implements IChatService {
 		}];
 		const generate = async () => {
 			const title = await this.chatAgentService.getChatTitle(defaultAgent.id, singleEntryHistory, token);
-			if (title && !model.customTitle) {
-				model.setCustomTitle(title);
+			const trimmed = title?.trim();
+			if (!trimmed || model.customTitle || token.isCancellationRequested) {
+				return;
 			}
+			// Persist like a manual rename so the open tab + history index both update.
+			await this.setChatSessionTitle(model.sessionResource, trimmed);
 		};
 		void generate();
 	}

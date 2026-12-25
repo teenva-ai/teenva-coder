@@ -42,6 +42,62 @@ import { IWorkbenchAssignmentService } from '../../../../../services/assignment/
 /** Agent Host execution mode (Cursor-style Plan / Autopilot), orthogonal to Ask vs Agent. */
 export type AgentHostExecutionMode = 'interactive' | 'plan' | 'autopilot';
 
+/** Visible mode chip color. Cursor uses gray Agent, blue Ask, and yellow Plan. */
+export type ModePickerTone = 'agent' | 'ask' | 'plan' | 'autopilot' | 'default';
+
+const MODE_PICKER_TONE_CLASSES = ['chat-mode-agent', 'chat-mode-ask', 'chat-mode-plan', 'chat-mode-autopilot'] as const;
+
+/**
+ * Which color the mode picker should show for the current selection.
+ * Ask wins over a leftover Plan/Autopilot execution mode, matching the request path.
+ */
+export function getModePickerTone(mode: IChatMode, executionMode: AgentHostExecutionMode | undefined): ModePickerTone {
+	if (mode.kind === ChatModeKind.Ask) {
+		return 'ask';
+	}
+	if (executionMode === 'plan' && mode.kind === ChatModeKind.Agent) {
+		return 'plan';
+	}
+	if (executionMode === 'autopilot' && mode.kind === ChatModeKind.Agent) {
+		return 'autopilot';
+	}
+	const name = mode.name.get().toLowerCase();
+	const label = mode.label.get().toLowerCase();
+	if (name === 'plan' || label === 'plan') {
+		return 'plan';
+	}
+	if (name === 'ask' || label === 'ask') {
+		return 'ask';
+	}
+	if (mode.id === ChatMode.Agent.id || name === 'agent' || label === 'agent') {
+		return 'agent';
+	}
+	return 'default';
+}
+
+function applyModePickerTone(element: HTMLElement, tone: ModePickerTone): void {
+	const toneClass = tone === 'default' ? undefined : `chat-mode-${tone}`;
+	for (const cls of MODE_PICKER_TONE_CLASSES) {
+		element.classList.toggle(cls, cls === toneClass);
+	}
+	if (tone === 'default') {
+		element.removeAttribute('data-mode');
+	} else {
+		element.dataset.mode = tone;
+	}
+	const item = element.closest('.chat-mode-picker-item');
+	if (item instanceof HTMLElement && item !== element) {
+		for (const cls of MODE_PICKER_TONE_CLASSES) {
+			item.classList.toggle(cls, cls === toneClass);
+		}
+		if (tone === 'default') {
+			item.removeAttribute('data-mode');
+		} else {
+			item.dataset.mode = tone;
+		}
+	}
+}
+
 export interface IModePickerDelegate {
 	readonly currentMode: IObservable<IChatMode>;
 	readonly currentChatModes: IObservable<IChatModes>;
@@ -408,6 +464,12 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 	override render(container: HTMLElement): void {
 		super.render(container);
 		container.classList.add('chat-mode-picker-item');
+		if (this.element) {
+			const executionMode = this.delegate.supportsUnifiedAgentHostModes?.get()
+				? (this.delegate.agentHostExecutionMode?.get() ?? 'interactive')
+				: undefined;
+			applyModePickerTone(this.element, getModePickerTone(this.delegate.currentMode.get(), executionMode));
+		}
 	}
 
 	get isConnected(): boolean {
@@ -435,6 +497,8 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 			// Every built-in mode should have an icon. // TODO: this should be provided by the mode itself
 			icon = builtinDefaultIcon(currentMode);
 		}
+
+		applyModePickerTone(element, getModePickerTone(currentMode, executionMode));
 
 		const labelElements = [];
 		const collapsed = this.pickerOptions.compact.get();

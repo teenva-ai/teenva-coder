@@ -180,7 +180,7 @@ Then run again without the frozen variables for the live repos. The baseline JSO
 
 ## BASELINE (old code, 91 questions)
 
-All numbers are file-level. "neural on" means `qwen3-embedding:4b` through Ollama, the model the plan uses. The old editor code embeds queries without an instruction and the old server does the same, so neither tier is measured with the Qwen3 query prefix yet.
+All numbers are file-level. "neural on" means `qwen3-embedding:4b` through Ollama, the model the plan uses. The old editor code embeds queries without an instruction and the old server does the same, so neither tier is measured with the embedding query prefix yet.
 
 ### Editor-local pipeline (third-party-model user), `queryAsync`
 

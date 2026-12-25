@@ -15,6 +15,8 @@ export interface ChatCompletionsModelOptions {
 	promptAddendum?: string;
 	/** Sent as platform metadata. Defaults to the platform the runtime put on the request, then the local one. */
 	platform?: PlatformInfo;
+	/** Workspace repo id so a later API call can load the same project facts. */
+	repoId?: string;
 	fetchImpl?: typeof fetch;
 }
 
@@ -68,7 +70,15 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 							})),
 						}),
 						metadata: {
-							...codingAgentMetadata(summarizing, options.promptAddendum ? { modeName: 'agent', promptAddendum: options.promptAddendum } : undefined),
+							...codingAgentMetadata(
+								summarizing,
+								options.promptAddendum || options.repoId
+									? {
+										...(options.promptAddendum ? { modeName: 'agent', promptAddendum: options.promptAddendum } : {}),
+										...(options.repoId ? { repoId: options.repoId } : {}),
+									}
+									: undefined,
+							),
 							...platformMetadata(options.platform ?? request.platform ?? detectPlatform()),
 						},
 					}),

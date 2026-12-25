@@ -6,6 +6,7 @@ import { consultHook } from './hooks.ts';
 import { allocateSessionId, claimSession, releaseSession } from './isolation.ts';
 import { inspectRepeatedCall, createLoopDetectionState } from './loop-detection.ts';
 import { readMemoriesForTask } from './memories.ts';
+import { repoIdForWorkspace, syncMemoriesFromRemote } from './memory-sync.ts';
 import { terminalNeedsApproval, PlanKnowledgeGate, PlanQualityGate, planWarningNote } from './plan-guard.ts';
 import { FinishGuard } from './finish-guard.ts';
 import { StaleRenameGuard } from './rename-check.ts';
@@ -313,6 +314,13 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			return stopped('aborted', messages, checkpointId, 'Interrupted.');
 		}
 		const roundStart = Date.now();
+		if (!options.isChild) {
+			try {
+				await syncMemoriesFromRemote(options.host, options.remote, repoIdForWorkspace(options.host.workspaceRoot));
+			} catch {
+				// Offline: keep using the local cache.
+			}
+		}
 		const memories = await readMemoriesForTask(options.host, options.isChild ? undefined : options.userMessage);
 		const tools = withoutSmallTaskTools(
 			await toolsForTurn(options.host, mode, profile, mcpToolNames, options.harnessTools === true),

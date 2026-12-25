@@ -9,7 +9,7 @@ import { classifyTask, promptTrimEnabled, TrimSessionMemo, type TaskSize } from 
 /**
  * Fewer tool schemas per request: less prompt for the model to read on every round, and fewer wrong-tool
  * choices. Two rules, both about what the task cannot need:
- *  - Ask mode only reads, so it does not get the tools that write files or run commands.
+ *  - Ask and Plan only read, so they do not get the tools that write files or run commands.
  *  - Tools for a surface the request never mentions (browser, notebooks, the VS Code API, GitHub search)
  *    are left out. Say "notebook" or "browser" in the request and they are back.
  *  - A small, narrow task (see `classifyTask`: a fix, a rename, a named file) also loses the tools made for
@@ -48,7 +48,39 @@ const WRITE_TOOLS = new Set([
 	'kill_terminal',
 	'create_and_run_task',
 	'run_task',
+	'runTests',
+	'run_tests',
+	'vscode_renameSymbol',
+	'execution_subagent',
+	'edit_files',
+	'task_complete',
+	'copilot_applyPatch',
+	'copilot_insertEdit',
+	'copilot_createFile',
+	'copilot_replaceString',
+	'copilot_multiReplaceString',
+	'copilot_editNotebook',
+	'copilot_runNotebookCell',
+	'copilot_createNewJupyterNotebook',
+	'copilot_createDirectory',
+	'copilot_editFiles',
 ]);
+
+const WRITE_TOOLS_LOWER = new Set([...WRITE_TOOLS].map(name => name.toLowerCase()));
+
+/** True when this tool writes files, runs a mutating command, or otherwise changes the workspace. */
+export function isCodingAgentWriteTool(name: string): boolean {
+	return WRITE_TOOLS.has(name) || WRITE_TOOLS_LOWER.has(name.trim().toLowerCase());
+}
+
+/** Ask and Plan must not run a write tool even if one slipped into the request. */
+export function codingAgentReadOnlyBlock(modeName: string | undefined, toolName: string): string | undefined {
+	const mode = agentModeFromChatMode(modeName);
+	if ((mode === 'ask' || mode === 'plan') && isCodingAgentWriteTool(toolName)) {
+		return `${toolName} is not available in ${mode} mode. ${mode === 'ask' ? 'Ask only reads and searches.' : 'Plan only researches and writes a plan. Switch to Agent to implement.'}`;
+	}
+	return undefined;
+}
 
 const BROWSER_TOOLS = new Set([
 	'open_browser_page', 'click_element', 'screenshot_page', 'navigate_page', 'read_page',
@@ -83,7 +115,7 @@ export function trimCodingAgentTools<T extends { name: string }>(tools: readonly
 	const prompt = context.prompt ?? '';
 	const mode = agentModeFromChatMode(context.modeName);
 	const dropSets: Array<Set<string>> = [];
-	if (mode === 'ask') {
+	if (mode === 'ask' || mode === 'plan') {
 		dropSets.push(WRITE_TOOLS);
 	}
 	if (!MENTIONS.browser.test(prompt)) {

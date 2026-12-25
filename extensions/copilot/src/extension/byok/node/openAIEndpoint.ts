@@ -2,6 +2,7 @@
  *  Copyright (c) Microsoft Corporation. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
+import * as vscode from 'vscode';
 import type { CancellationToken } from 'vscode';
 import { IChatMLFetcher } from '../../../platform/chat/common/chatMLFetcher';
 import { ChatFetchResponseType, ChatResponse } from '../../../platform/chat/common/commonTypes';
@@ -14,6 +15,7 @@ import { ILogService } from '../../../platform/log/common/logService';
 import { isOpenAiFunctionTool } from '../../../platform/networking/common/fetch';
 import { createCapiRequestBody, IChatEndpoint, ICreateEndpointBodyOptions, IEndpointBody, IMakeChatRequestOptions } from '../../../platform/networking/common/networking';
 import { codingAgentMetadata } from '../../../../../../teenva-agent/src/chat-selection.ts';
+import { repoIdForWorkspace } from '../../../../../../teenva-agent/src/memory-sync.ts';
 import { hostPlatformForMetadata } from '../../teenvaAgent/terminalPlatform';
 import { teenvaPromptAddendum, teenvaReasoning, teenvaTemperature } from '../../teenvaAgent/teenvaSettings';
 import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
@@ -349,11 +351,16 @@ export class OpenAIEndpoint extends ChatEndpoint {
 		const custom = options.customMetadata;
 		body.metadata = codingAgentMetadata(summarizing, {
 			modeName: typeof custom?.teenvaMode === 'string' ? custom.teenvaMode : undefined,
+			permissionLevel: typeof custom?.teenvaPermission === 'string' ? custom.teenvaPermission : undefined,
 			sessionId: options.conversationId,
 			reasoning: teenvaReasoning(),
 			promptAddendum: teenvaPromptAddendum(),
 			// The extension host is the machine where the terminal runs. Only this Teenva path adds the keys.
 			platform: hostPlatformForMetadata(),
+			repoId: (() => {
+				const root = vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
+				return root ? repoIdForWorkspace(root) : undefined;
+			})(),
 		});
 		// After repeated failures the loop asks for the fallback model (`teenva.agent.fallbackModel`).
 		if (typeof custom?.teenvaFallbackModel === 'string' && custom.teenvaFallbackModel) {

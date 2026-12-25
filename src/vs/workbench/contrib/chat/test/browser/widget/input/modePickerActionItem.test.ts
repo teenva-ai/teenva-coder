@@ -33,7 +33,7 @@ import { TestExperimentTriggerTelemetryService } from '../../../../../../../plat
 import { IWorkbenchAssignmentService } from '../../../../../../services/assignment/common/assignmentService.js';
 import { TestProductService } from '../../../../../../test/common/workbenchTestServices.js';
 import { workbenchInstantiationService } from '../../../../../../test/browser/workbenchTestServices.js';
-import { createAgentPickerInAttachContext, getModeConfigurationActionId, ModePickerActionItem } from '../../../../browser/widget/input/modePickerActionItem.js';
+import { createAgentPickerInAttachContext, getModeConfigurationActionId, getModePickerTone, ModePickerActionItem } from '../../../../browser/widget/input/modePickerActionItem.js';
 import { ChatInputPart, getToolbarPickerResponsiveItems } from '../../../../browser/widget/input/chatInputPart.js';
 import { ChatInputPickerResponsiveLayout } from '../../../../browser/widget/input/chatInputPickerResponsiveLayout.js';
 import { OpenModePickerAction } from '../../../../browser/actions/chatExecuteActions.js';
@@ -397,6 +397,40 @@ suite('ModePickerActionItem host Ask', () => {
 			});
 		}
 	}
+});
+
+suite('getModePickerTone', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('colors Agent, Ask, Plan, and Autopilot', () => {
+		const plan = new CustomChatMode({
+			id: 'file:///plan.agent.md',
+			uri: URI.file('/plan.agent.md'),
+			name: 'Plan',
+			source: { storage: PromptsStorage.builtIn },
+			target: Target.Undefined,
+			agentInstructions: { content: '', toolReferences: [] },
+			visibility: { userInvocable: true, agentInvocable: false },
+			enabled: true,
+		});
+		assert.deepStrictEqual({
+			agent: getModePickerTone(ChatMode.Agent, 'interactive'),
+			ask: getModePickerTone(ChatMode.Ask, 'interactive'),
+			askWins: getModePickerTone(ChatMode.Ask, 'plan'),
+			planExecution: getModePickerTone(ChatMode.Agent, 'plan'),
+			planMode: getModePickerTone(plan, undefined),
+			autopilot: getModePickerTone(ChatMode.Agent, 'autopilot'),
+			edit: getModePickerTone(ChatMode.Edit, undefined),
+		}, {
+			agent: 'agent',
+			ask: 'ask',
+			askWins: 'ask',
+			planExecution: 'plan',
+			planMode: 'plan',
+			autopilot: 'autopilot',
+			edit: 'default',
+		});
+	});
 });
 
 suite('getModeConfigurationActionId', () => {

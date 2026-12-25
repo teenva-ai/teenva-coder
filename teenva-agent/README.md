@@ -43,7 +43,7 @@ The tests use a stub model and an in-memory workspace. They cover the runtime ch
 - `task` with profile `edit` runs in a `createWorktree` checkout (foreground, agent/debug mode, `TEENVA_EDIT_SUBAGENTS=0` turns it off), returns summary, patch, files and check result, and `apply_task_patch` writes it back only if no file changed in the parent since the checkout
 - `interrupt_task` stops a background subagent before its next tool, and `resume_task` continues that child without the parent transcript
 - a steered note is delivered after the current tool
-- `remember` appends one fact to `.teenva/memories.md` and rejects a todo line
+- `remember` appends one fact to `.teenva/memories.md` and rejects a todo line. Signed-in Coder syncs that cache with `/api/v1/coder-memories` by default; `TEENVA_MEMORY_SYNC=0` keeps the local file only
 - Tab builds a prompt from the prefix, the suffix, and edits in the last 60 seconds, and the completion request sends no tools
 - GitHub forge tools `git_status`, `diff_stat`, and `failing_checks` are read-only and capped; `create_pull_request` asks for approval, passes the title as one argument, and does not push
 

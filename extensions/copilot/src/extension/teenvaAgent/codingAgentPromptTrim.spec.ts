@@ -123,6 +123,15 @@ test('debug mode keeps its contract after the trim', async () => {
 	expect(text).toMatch(/TEENVA_DEBUG/);
 });
 
+test('ask and plan keep their read-only contracts after the trim', async () => {
+	const ask = await teenvaCodingAgentContextText('/home/dev/app', 'Ask', { query: 'how does the loader work', sessionKey: 'session-trim-ask' });
+	expect(ask).toContain('# Ask mode');
+	expect(ask).toContain('Never edit files');
+	const plan = await teenvaCodingAgentContextText('/home/dev/app', 'Plan', { query: 'plan the loader change', sessionKey: 'session-trim-plan' });
+	expect(plan).toContain('# Plan mode');
+	expect(plan).toContain('Wait for the user to approve');
+});
+
 test('formatCodingContext is unchanged by the trim feature', () => {
 	const text = formatCodingContext({ boundary: '# Workspace boundary\n\nx', rules: ['r'], skillCatalog: '' });
 	expect(text.startsWith('# Workspace boundary')).toBe(true);

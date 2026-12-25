@@ -20,17 +20,17 @@ export class TitlePrompt extends PromptElement<TitlePromptProps> {
 					<SafetyRules />
 					<ResponseTranslationRules />
 					Write the title in sentence case, not title case. Preserve product names, abbreviations, code symbols, and proper nouns.<br />
-					Aim for 3-6 words. Prefer the shortest accurate title.<br />
+					Aim for 2-3 words. Prefer the shortest accurate title; never exceed three words.<br />
 					Drop articles like "a", "an", and "the" unless needed for clarity.<br />
 					Drop filler and generic framing like "help with", "question about", "request for", or "issue with".<br />
 					Prefer short, concrete synonyms and omit unnecessary words.<br />
 					Do not wrap the title in quotes or add trailing punctuation.<br />
 					Here are some examples of good titles:<br />
-					- Git rebase question<br />
-					- Install Python packages<br />
-					- LinkedList implementation location<br />
-					- Add VS Code tree view<br />
-					- React useState usage
+					- Git rebase<br />
+					- Install packages<br />
+					- LinkedList location<br />
+					- Tree view<br />
+					- React useState
 				</SystemMessage>
 				<UserMessage priority={900}>
 					Please write a brief title for the following request:<br />

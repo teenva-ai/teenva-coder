@@ -1528,7 +1528,7 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	}
 }
 
-/* Context usage widget container - positioned in the secondary toolbar below input */
+/* Context usage circle sits in the chat input toolbar, left of the execute actions. */
 .interactive-session .chat-input-toolbars .chat-context-usage-container,
 .interactive-session .chat-secondary-toolbar .chat-context-usage-container {
 	display: flex;
@@ -1536,6 +1536,12 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	flex-shrink: 0;
 	margin-left: auto;
 	order: 1;
+}
+
+.interactive-session .chat-input-toolbars .chat-context-usage-widget {
+	box-sizing: border-box;
+	height: var(--chat-input-control-height);
+	align-items: center;
 }
 
 /* Status indicator container — sits at the rightmost end of the secondary toolbar, next to the context usage button. Intentionally non-responsive so contributed status items never collapse into an overflow menu. */
@@ -1551,7 +1557,7 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	display: none;
 }
 
-/* When context usage is inside the toolbars (compact mode), keep the ordering */
+/* Keep the context circle between the input pickers and the execute actions. */
 .interactive-session .chat-input-toolbars .chat-context-usage-container {
 	order: 1;
 }
@@ -2340,6 +2346,133 @@ have to be updated for changes to the rules above, or to support more deeply nes
 .interactive-session .chat-input-toolbar .action-label[aria-expanded="true"],
 .interactive-session .chat-secondary-toolbar .action-label[aria-expanded="true"] {
 	background-color: var(--vscode-toolbar-hoverBackground);
+}
+
+/* Mode picker chip colors, matching Cursor: Agent gray, Ask blue, Plan yellow. Autopilot is green. */
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot {
+	border-radius: var(--vscode-cornerRadius-small);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent .chat-input-picker-label {
+	color: var(--vscode-icon-foreground);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent .codicon {
+	color: var(--vscode-icon-foreground) !important;
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent {
+	background-color: color-mix(in srgb, var(--vscode-foreground) 10%, transparent);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask .chat-input-picker-label {
+	color: #6cb6ff;
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask .codicon {
+	color: #6cb6ff !important;
+}
+
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask,
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask .chat-input-picker-label,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask .chat-input-picker-label {
+	color: #0b6bcb;
+}
+
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask .codicon,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask .codicon {
+	color: #0b6bcb !important;
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask {
+	background-color: color-mix(in srgb, #3794ff 18%, transparent);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan .chat-input-picker-label {
+	color: #e2c044;
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan .codicon {
+	color: #e2c044 !important;
+}
+
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan,
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan .chat-input-picker-label,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan .chat-input-picker-label {
+	color: #8a6d00;
+}
+
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan .codicon,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan .codicon {
+	color: #8a6d00 !important;
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan {
+	background-color: color-mix(in srgb, #e2c044 22%, transparent);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot .chat-input-picker-label {
+	color: #3fb950;
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot .codicon {
+	color: #3fb950 !important;
+}
+
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot,
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot .chat-input-picker-label,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot .chat-input-picker-label {
+	color: #1a7f37;
+}
+
+.monaco-workbench.vs .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot .codicon,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot .codicon {
+	color: #1a7f37 !important;
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot {
+	background-color: color-mix(in srgb, #3fb950 18%, transparent);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent:hover,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent[aria-expanded="true"] {
+	background-color: color-mix(in srgb, var(--vscode-foreground) 16%, transparent);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask:hover,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask[aria-expanded="true"] {
+	background-color: color-mix(in srgb, #3794ff 28%, transparent);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan:hover,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan[aria-expanded="true"] {
+	background-color: color-mix(in srgb, #e2c044 34%, transparent);
+}
+
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot:hover,
+.monaco-workbench .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot[aria-expanded="true"] {
+	background-color: color-mix(in srgb, #3fb950 28%, transparent);
+}
+
+.monaco-workbench.hc-black .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-agent,
+.monaco-workbench.hc-black .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-ask,
+.monaco-workbench.hc-black .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-plan,
+.monaco-workbench.hc-black .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot,
+.monaco-workbench.hc-light .interactive-session .chat-mode-picker-item > .action-label.chat-mode-autopilot {
+	border: var(--vscode-strokeThickness) solid currentColor;
 }
 
 /* Compact picker controls match the 22px toolbar control tier. */

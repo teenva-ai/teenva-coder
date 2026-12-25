@@ -135,6 +135,24 @@ describe('chat completions model', () => {
 		assert.deepEqual(bodies[1].metadata, { client: 'teenva-coder', task: 'context_compaction', ...platformMetadata(detectPlatform()) });
 	});
 
+	it('stamps the workspace repo id when the client has one', async () => {
+		const bodies: Array<Record<string, unknown>> = [];
+		const model = createChatCompletionsModel({
+			url,
+			modelId: 'teenva-ai',
+			vision: false,
+			maxInputTokens: 131_072,
+			maxOutputTokens: 16_000,
+			repoId: 'repo-phase-g',
+			fetchImpl: async (_input, init) => {
+				bodies.push(JSON.parse(String(init?.body)));
+				return jsonResponse(200, { choices: [{ finish_reason: 'stop', message: { content: 'ok' } }] });
+			},
+		});
+		await model.complete({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [], modelId: 'teenva-ai', profile: 'parent' });
+		assert.equal((bodies[0].metadata as { repo_id?: string }).repo_id, 'repo-phase-g');
+	});
+
 	it('assembles a stream and does not run a tool call that was cut off', async () => {
 		const deltas: string[] = [];
 		const finished = parseSseEvents([

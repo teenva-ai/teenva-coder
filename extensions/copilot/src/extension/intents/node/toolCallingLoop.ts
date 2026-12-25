@@ -63,7 +63,7 @@ import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { fallbackModelFor, retryDelayMs, retryNotice, shouldRetryTransient } from '../../teenvaAgent/codingAgentRetryPolicy';
 import { teenvaFallbackModel } from '../../teenvaAgent/teenvaSettings';
 import { roundTimingFields, type RoundTimingFields } from '../../../../../../teenva-agent/src/turn-timing.ts';
-import { CACHED_OUTPUT_TOOL, CACHED_OUTPUT_TOOL_NAME, codingAgentOverflowStop, codingAgentRetryClass, codingAgentToolResultFailed, createCodingAgentTurn, isCodingAgentContextOverflow, OUTPUT_LIMIT_NUDGE, type CodingAgentTurn } from '../../teenvaAgent/codingAgentLoopPolicy';
+import { CACHED_OUTPUT_TOOL, CACHED_OUTPUT_TOOL_NAME, codingAgentOverflowStop, codingAgentRetryClass, codingAgentToolResultFailed, createCodingAgentTurn, EMPTY_TURN_NUDGE, isCodingAgentContextOverflow, isEmptyAgentTurn, OUTPUT_LIMIT_NUDGE, type CodingAgentTurn } from '../../teenvaAgent/codingAgentLoopPolicy';
 
 export const enum ToolCallLimitBehavior {
 	Confirm,
@@ -383,6 +383,12 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	 */
 	public codingAgentOutputLimitNudges = 0;
 	private static readonly maxCodingAgentOutputLimitNudges = 3;
+	/**
+	 * Empty-stop nudges (model returned Success with no text and no tool calls).
+	 * At most one per user turn so a stuck empty model cannot loop forever.
+	 */
+	public codingAgentEmptyNudges = 0;
+	private static readonly maxCodingAgentEmptyNudges = 1;
 	private codingAgentNudge: string | undefined;
 	private codingAgentHardStop: string | undefined;
 	private codingAgentStopReason: string | undefined;
@@ -658,6 +664,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		// as a final summary and let the loop stop. Nudging in this case typically just
 		// wastes a turn — the model considers itself done. The user can always continue
 		// the conversation if it wasn't.
+		// Empty replies are handled earlier in `_runLoop` via EMPTY_TURN_NUDGE (all modes).
 		if (result.round.toolCalls.length === 0 && result.round.response.trim().length > 0) {
 			this._logService.info('[ToolCallingLoop] Autopilot: model produced a text-only response, treating as done');
 			return undefined;
@@ -1643,6 +1650,21 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						}
 					}
 
+					// Empty stop after tools/thinking: nudge once so the user gets a real answer
+					// instead of a truncated "I'll look at…" thread with no summary.
+					if (
+						result.response.type === ChatFetchResponseType.Success &&
+						!this.options.request.subAgentInvocationId &&
+						isEmptyAgentTurn(result.round.toolCalls.length, result.round.response) &&
+						this.codingAgentEmptyNudges < ToolCallingLoop.maxCodingAgentEmptyNudges
+					) {
+						this.codingAgentEmptyNudges++;
+						this._logService.info('[ToolCallingLoop] Empty turn: model stopped with no text and no tool calls; nudging once');
+						this.codingAgentNudge = EMPTY_TURN_NUDGE;
+						this.noteCodingAgentRetry('empty_nudge');
+						continue;
+					}
+
 					// Before stopping, execute the stop hook
 					if (this.options.request.subAgentInvocationId) {
 						const stopHookResult = await this.executeSubagentStopHook({
@@ -2130,6 +2152,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			// The endpoint reads these to name the phase for the server and to switch to the fallback model.
 			customMetadata: useCopilotAgentLoop() ? {
 				teenvaMode: this.options.request.modeInstructions2?.name,
+				teenvaPermission: this.options.request.permissionLevel,
 				teenvaFallbackModel: fallbackModelFor(this.autopilotRetryCount, teenvaFallbackModel()),
 			} : undefined,
 		};
@@ -2587,6 +2610,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				line => this._logService.info(line),
 			);
 		}
+		this.codingAgentTurnState.setTurnMode(this.options.request.modeInstructions2?.name);
 		return this.codingAgentTurnState;
 	}
 

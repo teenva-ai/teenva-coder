@@ -230,7 +230,7 @@ export { parseDoubleQuoted, parseShell, ShellParseError } from './shell-parse.ts
 export type { Script as ShellScript } from './shell-parse.ts';
 export { judgeCommandAst } from './shell-ast.ts';
 export { shellAstEnabled } from './workspace-boundary.ts';
-export { createHttpMemoryClient, mergeMemories, memorySyncEnabled, syncMemories } from './memory-sync.ts';
+export { createHttpMemoryClient, mergeMemories, memorySyncEnabled, repoIdForWorkspace, syncMemories, syncMemoriesFromRemote } from './memory-sync.ts';
 export type { MemorySyncClient, SyncResult } from './memory-sync.ts';
 export { acquireEditSlot, collectEditChanges, editSubagentsEnabled, planPatchApply, releaseEditSlot } from './edit-subagent.ts';
 export type { EditFileChange, EditSubagentResult } from './edit-subagent.ts';

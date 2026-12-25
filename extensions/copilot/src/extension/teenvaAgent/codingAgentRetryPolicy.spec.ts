@@ -37,16 +37,16 @@ test('retries stop at the limit', () => {
 });
 
 test('the fallback model starts on the second retry and only when one is set', () => {
-	expect(fallbackModelFor(0, 'qwen3.5:9b')).toBeUndefined();
-	expect(fallbackModelFor(1, 'qwen3.5:9b')).toBeUndefined();
-	expect(fallbackModelFor(2, 'qwen3.5:9b')).toBe('qwen3.5:9b');
+	expect(fallbackModelFor(0, 'teenva-ai-mini')).toBeUndefined();
+	expect(fallbackModelFor(1, 'teenva-ai-mini')).toBeUndefined();
+	expect(fallbackModelFor(2, 'teenva-ai-mini')).toBe('teenva-ai-mini');
 	expect(fallbackModelFor(2, '  ')).toBeUndefined();
 	expect(fallbackModelFor(3, undefined)).toBeUndefined();
 });
 
 test('the retry notice says the model is unavailable', () => {
 	expect(retryNotice(1, 3, undefined)).toBe('Model unavailable, retrying (1 of 3)\u2026');
-	expect(retryNotice(2, 3, 'qwen3.5:9b')).toContain('with the fallback model qwen3.5:9b');
+	expect(retryNotice(2, 3, 'teenva-ai-mini')).toContain('with the fallback model teenva-ai-mini');
 });
 
 test('backoff grows exponentially with jitter and honours Retry-After', () => {

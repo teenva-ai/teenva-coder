@@ -8,13 +8,15 @@ import { promisify } from 'node:util';
 import { BasePromptElementProps, PromptElement, TextChunk, type PromptPiece } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
 import { readMemories } from '../../../../../teenva-agent/src/memories.ts';
+import { repoIdForWorkspace, syncMemoriesFromRemote } from '../../../../../teenva-agent/src/memory-sync.ts';
+import { resolveRemote } from './codeIndexSync';
 import { classifyTask, promptTrimEnabled, TrimSessionMemo, trimContextForTask } from '../../../../../teenva-agent/src/prompt-trim.ts';
 import { skillCatalog } from '../../../../../teenva-agent/src/tools.ts';
 import { workspaceBoundaryNote } from '../../../../../teenva-agent/src/workspace-boundary.ts';
 import { uiGuidanceBlock } from '../../../../../teenva-agent/src/ui-guidance.ts';
 import { DELEGATION_NOTE, WORKING_STYLE_NOTE } from '../../../../../teenva-agent/src/working-style.ts';
 import type { TeenvaHost } from '../../../../../teenva-agent/src/types.ts';
-import { appendCodingAgentDebugOverlay } from './codingAgentModePrompt';
+import { appendCodingAgentModeOverlay } from './codingAgentModePrompt';
 import { allowOutsideWorkspace, useCopilotAgentLoop } from './copilotLoopSetting';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 
@@ -96,15 +98,15 @@ export class TeenvaCodingAgentContext extends PromptElement<TeenvaCodingAgentCon
 }
 
 /**
- * Capped workspace block, plus the debug contract when `modeName` is debug.
- * Returns empty when {@link useCopilotAgentLoop} is off. A debug chat with no
- * workspace root still returns the debug contract.
+ * Capped workspace block, plus the contract for Ask, Plan, Agent, Debug, or Autopilot.
+ * Returns empty when {@link useCopilotAgentLoop} is off. A mode with no
+ * workspace root still returns the mode contract.
  */
-export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo): Promise<string> {
+export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo, permissionLevel?: string): Promise<string> {
 	if (!useCopilotAgentLoop()) {
 		return '';
 	}
-	return appendCodingAgentDebugOverlay(await loadWorkspaceCodingContext(workspaceRoot, modeName, turn), modeName);
+	return appendCodingAgentModeOverlay(await loadWorkspaceCodingContext(workspaceRoot, modeName, turn), modeName, permissionLevel);
 }
 
 async function loadWorkspaceCodingContext(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo): Promise<string> {
@@ -114,9 +116,15 @@ async function loadWorkspaceCodingContext(workspaceRoot?: string, modeName?: str
 	}
 	const boundary = allowOutsideWorkspace() ? '' : workspaceBoundaryNote(workspaceFolderPaths(root));
 	try {
+		const host = memoryHost(root);
+		try {
+			await syncMemoriesFromRemote(host, await resolveRemote(), repoIdForWorkspace(root));
+		} catch {
+			// Offline or unsigned: keep the local cache.
+		}
 		const [context, memories] = await Promise.all([
 			loadTeenvaWorkspaceContext(root),
-			readMemories(memoryHost(root)),
+			readMemories(host),
 		]);
 		// The boundary note and the working-style block are added by formatCodingContext and are never trimmed.
 		return formatCodingContext({
@@ -261,6 +269,9 @@ function memoryHost(root: string): TeenvaHost {
 		async readFile(filePath: string): Promise<string> {
 			const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(filePath));
 			return new TextDecoder().decode(bytes);
+		},
+		async writeFile(filePath: string, content: string): Promise<void> {
+			await vscode.workspace.fs.writeFile(vscode.Uri.file(filePath), new TextEncoder().encode(content));
 		},
 	};
 	return host as TeenvaHost;
