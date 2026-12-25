@@ -52,7 +52,7 @@ _prompt_line() {
 
 	if [[ "${secret}" == "1" ]]; then
 		read -r -s -p "${label}${hint}: " entered
-		echo
+		echo >&2
 	else
 		read -r -p "${label}${hint}: " entered
 	fi
