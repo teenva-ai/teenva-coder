@@ -7,8 +7,9 @@
 #   1) SSH username
 #   2) Server IP or host
 #   3) SSH password
+# Leave a prompt blank to use the matching value from scripts/deploy/.env
 #
-# Optional environment (skips the matching prompt when set):
+# Optional environment (used when the matching prompt is left blank):
 #   TEENVA_DEPLOY_USER, TEENVA_DEPLOY_HOST, TEENVA_DEPLOY_PASSWORD
 #   TEENVA_DEPLOY_PORT   default: 22
 #   TEENVA_DEPLOY_DIR    default: /ai-storage/downloads/teenva-coder
@@ -37,10 +38,59 @@ $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $ParentDir = Split-Path $RepoRoot -Parent
 Set-Location $RepoRoot
 
-$DeployPort = if ($env:TEENVA_DEPLOY_PORT) { $env:TEENVA_DEPLOY_PORT } else { "22" }
-$DeployDir = if ($env:TEENVA_DEPLOY_DIR) { $env:TEENVA_DEPLOY_DIR } else { "/ai-storage/downloads/teenva-coder" }
 $PassFile = $null
 $AskPassFile = $null
+$DeployEnvFile = Join-Path $PSScriptRoot ".env"
+
+function Import-DeployEnvFile {
+	if (-not (Test-Path $DeployEnvFile)) {
+		return
+	}
+	Get-Content -Path $DeployEnvFile | ForEach-Object {
+		$line = $_.TrimEnd("`r")
+		if ([string]::IsNullOrWhiteSpace($line) -or $line.TrimStart().StartsWith("#")) {
+			return
+		}
+		if ($line -match '^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+			$key = $Matches[1]
+			$value = $Matches[2]
+			if (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'"))) {
+				$value = $value.Substring(1, $value.Length - 2)
+			}
+			$existing = [Environment]::GetEnvironmentVariable($key)
+			if ([string]::IsNullOrEmpty($existing)) {
+				[Environment]::SetEnvironmentVariable($key, $value)
+				Set-Item -Path "Env:$key" -Value $value
+			}
+		}
+	}
+}
+
+function Read-DeployValue([string]$Label, [string]$Fallback, [switch]$Secret) {
+	$hint = ""
+	if (-not [string]::IsNullOrEmpty($Fallback)) {
+		if ($Secret) {
+			$hint = " [saved]"
+		} else {
+			$hint = " [$Fallback]"
+		}
+	}
+	if ($Secret) {
+		$secure = Read-Host "$Label$hint" -AsSecureString
+		$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+		try {
+			$entered = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+		} finally {
+			[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+		}
+	} else {
+		$entered = Read-Host "$Label$hint"
+	}
+	if ([string]::IsNullOrWhiteSpace($entered)) {
+		return $Fallback
+	}
+	return $entered
+}
 
 function Clear-DeploySecrets {
 	if ($PassFile -and (Test-Path $PassFile)) {
@@ -60,37 +110,26 @@ trap {
 }
 
 function Read-DeployLogin {
-	if ($env:TEENVA_DEPLOY_USER) {
-		$script:DeployUser = $env:TEENVA_DEPLOY_USER
-	} else {
-		$entered = Read-Host "SSH username [teenva]"
-		if ([string]::IsNullOrWhiteSpace($entered)) {
-			$script:DeployUser = "teenva"
-		} else {
-			$script:DeployUser = $entered
-		}
+	Import-DeployEnvFile
+	$script:DeployPort = if ($env:TEENVA_DEPLOY_PORT) { $env:TEENVA_DEPLOY_PORT } else { "22" }
+	$script:DeployDir = if ($env:TEENVA_DEPLOY_DIR) { $env:TEENVA_DEPLOY_DIR } else { "/ai-storage/downloads/teenva-coder" }
+
+	$userFallback = if ($env:TEENVA_DEPLOY_USER) { $env:TEENVA_DEPLOY_USER } else { "teenva" }
+	$hostFallback = if ($env:TEENVA_DEPLOY_HOST) { $env:TEENVA_DEPLOY_HOST } else { "" }
+	$passwordFallback = if ($env:TEENVA_DEPLOY_PASSWORD) { $env:TEENVA_DEPLOY_PASSWORD } else { "" }
+
+	Write-Host "Press Enter to use the saved value from scripts/deploy/.env"
+	$script:DeployUser = Read-DeployValue "SSH username" $userFallback
+	if ([string]::IsNullOrWhiteSpace($script:DeployUser)) {
+		Die "SSH username is required"
 	}
 
-	if ($env:TEENVA_DEPLOY_HOST) {
-		$script:DeployHost = $env:TEENVA_DEPLOY_HOST
-	} else {
-		$script:DeployHost = Read-Host "Server IP or host"
-	}
+	$script:DeployHost = Read-DeployValue "Server IP or host" $hostFallback
 	if ([string]::IsNullOrWhiteSpace($script:DeployHost)) {
 		Die "server IP or host is required"
 	}
 
-	if ($env:TEENVA_DEPLOY_PASSWORD) {
-		$script:DeployPassword = $env:TEENVA_DEPLOY_PASSWORD
-	} else {
-		$secure = Read-Host "SSH password" -AsSecureString
-		$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-		try {
-			$script:DeployPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
-		} finally {
-			[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
-		}
-	}
+	$script:DeployPassword = Read-DeployValue "SSH password" $passwordFallback -Secret
 	if ([string]::IsNullOrEmpty($script:DeployPassword)) {
 		Die "SSH password is required"
 	}

@@ -61,3 +61,5 @@ dist
 .agent-validation/
 # Teenva hashed search index written by the editor
 .teenva/search-index.json
+# Local SSH login for Teenva Coder installer publish
+scripts/deploy/.env

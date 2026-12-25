@@ -8,8 +8,9 @@
 #   1) SSH username
 #   2) Server IP or host
 #   3) SSH password
+# Leave a prompt blank to use the matching value from scripts/deploy/.env
 #
-# Optional environment (skips the matching prompt when set):
+# Optional environment (used when the matching prompt is left blank):
 #   TEENVA_DEPLOY_USER, TEENVA_DEPLOY_HOST, TEENVA_DEPLOY_PASSWORD
 #   TEENVA_DEPLOY_PORT   default: 22
 #   TEENVA_DEPLOY_DIR    default: /ai-storage/downloads/teenva-coder
@@ -36,8 +37,9 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PARENT_DIR="$(cd "${REPO_ROOT}/.." && pwd)"
 cd "${REPO_ROOT}"
 
-DEPLOY_PORT="${TEENVA_DEPLOY_PORT:-22}"
-DEPLOY_DIR="${TEENVA_DEPLOY_DIR:-/ai-storage/downloads/teenva-coder}"
+# shellcheck source=load-deploy-env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/load-deploy-env.sh"
+
 ASKPASS_FILE=""
 PASS_FILE=""
 
@@ -51,30 +53,6 @@ cleanup() {
 	unset DEPLOY_PASSWORD SSHPASS TEENVA_SSH_PASSWORD 2>/dev/null || true
 }
 trap cleanup EXIT
-
-prompt_deploy_login() {
-	if [[ -z "${TEENVA_DEPLOY_USER:-}" ]]; then
-		read -r -p "SSH username [teenva]: " DEPLOY_USER
-		DEPLOY_USER="${DEPLOY_USER:-teenva}"
-	else
-		DEPLOY_USER="${TEENVA_DEPLOY_USER}"
-	fi
-
-	if [[ -z "${TEENVA_DEPLOY_HOST:-}" ]]; then
-		read -r -p "Server IP or host: " DEPLOY_HOST
-	else
-		DEPLOY_HOST="${TEENVA_DEPLOY_HOST}"
-	fi
-	[[ -n "${DEPLOY_HOST}" ]] || die "server IP or host is required"
-
-	if [[ -z "${TEENVA_DEPLOY_PASSWORD:-}" ]]; then
-		read -r -s -p "SSH password: " DEPLOY_PASSWORD
-		echo
-	else
-		DEPLOY_PASSWORD="${TEENVA_DEPLOY_PASSWORD}"
-	fi
-	[[ -n "${DEPLOY_PASSWORD}" ]] || die "SSH password is required"
-}
 
 setup_password_ssh() {
 	ssh_opts=(

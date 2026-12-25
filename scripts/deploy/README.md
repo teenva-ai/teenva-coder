@@ -8,13 +8,23 @@ These scripts build Teenva Coder on the machine you run them on, then copy the i
 | `publish-windows.ps1` | Windows | `TeenvaCoder-windows-{arch}-{version}.exe` |
 | `publish-ubuntu.sh` | Ubuntu/Linux | `TeenvaCoder-ubuntu-{arch}-{version}.deb` |
 
-## What you will be asked
+## SSH login
 
-When you run either script it asks for:
+Copy the example env file once, then fill in the password:
 
-1. SSH username (press Enter for `teenva`)
+```bash
+cp scripts/deploy/.env.example scripts/deploy/.env
+```
+
+`scripts/deploy/.env` is gitignored. It holds the download-server SSH host, username, and password.
+
+When you run a publish script it asks for:
+
+1. SSH username
 2. Server IP or host
 3. SSH password (hidden)
+
+Press Enter on any prompt to use the matching value from `.env`. A typed value overrides `.env` for that run.
 
 No SSH key is used. Login is password-only.
 
@@ -57,7 +67,7 @@ Optional: `sudo apt install sshpass` when uploading to a remote host.
 
 ## Optional overrides
 
-You can set these before running to skip a prompt:
+Values already exported in the shell are used when the matching prompt is left blank, and they take precedence over `.env`:
 
 ```bash
 export TEENVA_DEPLOY_USER=teenva
@@ -65,4 +75,4 @@ export TEENVA_DEPLOY_HOST=192.168.29.137
 export TEENVA_DEPLOY_PASSWORD='your-password'
 ```
 
-Other options: `TEENVA_DEPLOY_PORT` (default `22`), `TEENVA_DEPLOY_DIR` (default `/ai-storage/downloads/teenva-coder`), `TEENVA_SKIP_BUILD=1` with `TEENVA_DMG_PATH` / `TEENVA_EXE_PATH` to upload an existing installer without rebuilding.
+Other options: `TEENVA_DEPLOY_PORT` (default `22`), `TEENVA_DEPLOY_DIR` (default `/ai-storage/downloads/teenva-coder`), `TEENVA_SKIP_BUILD=1` with `TEENVA_DMG_PATH` / `TEENVA_EXE_PATH` / `TEENVA_DEB_PATH` to upload an existing installer without rebuilding.

@@ -8,12 +8,13 @@
 #   1) SSH username
 #   2) Server IP or host
 #   3) SSH password
+# Leave a prompt blank to use the matching value from scripts/deploy/.env
 #
 # If the host is localhost / 127.0.0.1, the .deb is copied straight into the
 # download folder (no SSH). That is the usual path when you build on this
 # Teenva server.
 #
-# Optional environment (skips the matching prompt when set):
+# Optional environment (used when the matching prompt is left blank):
 #   TEENVA_DEPLOY_USER, TEENVA_DEPLOY_HOST, TEENVA_DEPLOY_PASSWORD
 #   TEENVA_DEPLOY_PORT   default: 22
 #   TEENVA_DEPLOY_DIR    default: /ai-storage/downloads/teenva-coder
@@ -41,8 +42,9 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PARENT_DIR="$(cd "${REPO_ROOT}/.." && pwd)"
 cd "${REPO_ROOT}"
 
-DEPLOY_PORT="${TEENVA_DEPLOY_PORT:-22}"
-DEPLOY_DIR="${TEENVA_DEPLOY_DIR:-/ai-storage/downloads/teenva-coder}"
+# shellcheck source=load-deploy-env.sh
+source "$(dirname "${BASH_SOURCE[0]}")/load-deploy-env.sh"
+
 ASKPASS_FILE=""
 PASS_FILE=""
 LOCAL_DEPLOY=0
@@ -64,39 +66,6 @@ deb_arch_of() {
 		arm64) echo arm64 ;;
 		*) die "unsupported arch for .deb: $1" ;;
 	esac
-}
-
-prompt_deploy_login() {
-	if [[ -z "${TEENVA_DEPLOY_USER:-}" ]]; then
-		read -r -p "SSH username [teenva]: " DEPLOY_USER
-		DEPLOY_USER="${DEPLOY_USER:-teenva}"
-	else
-		DEPLOY_USER="${TEENVA_DEPLOY_USER}"
-	fi
-
-	if [[ -z "${TEENVA_DEPLOY_HOST:-}" ]]; then
-		read -r -p "Server IP or host [127.0.0.1]: " DEPLOY_HOST
-		DEPLOY_HOST="${DEPLOY_HOST:-127.0.0.1}"
-	else
-		DEPLOY_HOST="${TEENVA_DEPLOY_HOST}"
-	fi
-	[[ -n "${DEPLOY_HOST}" ]] || die "server IP or host is required"
-
-	case "${DEPLOY_HOST}" in
-		localhost | 127.0.0.1 | ::1)
-			LOCAL_DEPLOY=1
-			echo "==> host is local; the .deb will be copied without SSH"
-			return
-			;;
-	esac
-
-	if [[ -z "${TEENVA_DEPLOY_PASSWORD:-}" ]]; then
-		read -r -s -p "SSH password: " DEPLOY_PASSWORD
-		echo
-	else
-		DEPLOY_PASSWORD="${TEENVA_DEPLOY_PASSWORD}"
-	fi
-	[[ -n "${DEPLOY_PASSWORD}" ]] || die "SSH password is required"
 }
 
 setup_password_ssh() {
@@ -202,7 +171,7 @@ need dpkg-deb
 
 echo "Teenva Coder Ubuntu publish"
 echo "Enter the SSH login for the download server (use 127.0.0.1 when building here)."
-prompt_deploy_login
+prompt_deploy_login "127.0.0.1" 1
 if [[ "${LOCAL_DEPLOY}" != "1" ]]; then
 	need scp
 	need ssh
