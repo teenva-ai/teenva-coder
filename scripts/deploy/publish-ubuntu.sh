@@ -38,12 +38,13 @@ need() {
 	command -v "$1" >/dev/null 2>&1 || die "missing command: $1"
 }
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 PARENT_DIR="$(cd "${REPO_ROOT}/.." && pwd)"
 cd "${REPO_ROOT}"
 
 # shellcheck source=load-deploy-env.sh
-source "$(dirname "${BASH_SOURCE[0]}")/load-deploy-env.sh"
+source "${SCRIPT_DIR}/load-deploy-env.sh"
 
 ASKPASS_FILE=""
 PASS_FILE=""
