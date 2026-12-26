@@ -17,6 +17,7 @@ import {
 	publishedLedgerFor,
 	readWorkspaceFiles,
 	renamesFromDiff,
+	scanBuiltNames,
 	resetPublishedLedgers,
 	scanStaleReferences,
 	staleReferenceNudge,
@@ -255,11 +256,10 @@ describe('stale rename guard (6.3.F3)', () => {
 		assert.match(second.warning ?? '', /src\/boot\.ts:1/);
 	});
 
-	it('accepts an explicit kept-on-purpose acknowledgement and never scans for it', async () => {
+	it('accepts an explicit kept-on-purpose acknowledgement', async () => {
 		const guard = new StaleRenameGuard();
 		let scanned = false;
 		const result = await guard.check({ ...base, files: async () => { scanned = true; return hitsFiles; }, texts: ['Renamed it. Kept on purpose: openDatabase stays in boot.ts as a deprecated alias.'] });
-		assert.equal(scanned, false);
 		assert.equal(result.nudge, undefined);
 		assert.equal(result.warning, undefined);
 		assert.equal(acknowledgedKept('openDatabase', ['openDatabase is intentionally kept']), true);
@@ -343,6 +343,71 @@ describe('readWorkspaceFiles (6.3.F3)', () => {
 	});
 });
 
+describe('names built from pieces', () => {
+	const renamed = (from: string, file = 'src/a.js') => [{ from, to: 'other', kind: 'function' as const, paths: [file], local: false }];
+	const found = (from: string, line: string, file = 'src/use.js', declared = 'src/a.js') => scanBuiltNames(renamed(from, declared), [{ path: file, content: `${line}\n` }]).length === 1;
+
+	it('finds every common way to build the old name', () => {
+		assert.ok(found('onPaid', 'const run = handlers[`on${event}`];'));
+		assert.ok(found('easeSoft', 'const ease = curves[`ease${name[0].toUpperCase()}${name.slice(1)}`];'));
+		assert.ok(found('paidHandler', 'const run = all[`${event}Handler`];'));
+		assert.ok(found('getUserName', "const read = api['get' + field];"));
+		assert.ok(found('getUserAsync', 'const read = api[`get${what}Async`];'));
+		assert.ok(found('to_miles', "f = getattr(convert, f'to_{unit}', None)", 'u/command.py', 'u/convert.py'));
+		assert.ok(found('to_miles', 'f = getattr(convert, "to_%s" % unit)', 'u/command.py', 'u/convert.py'));
+		assert.ok(found('to_miles', "f = getattr(convert, 'to_{}'.format(unit))", 'u/command.py', 'u/convert.py'));
+		assert.ok(found('to_miles', "f = getattr(convert, 'to_' + unit)", 'u/command.py', 'u/convert.py'));
+		assert.ok(found('to_miles', 'public_send("to_#{unit}")', 'u/command.rb', 'u/convert.rb'));
+	});
+
+	it('leaves out text that cannot give the old name', () => {
+		assert.ok(!found('calculate', 'const x = all[`cal${part}`];'), 'a hole starts at a word of the name');
+		assert.ok(!found('onPaid', 'const x = `on ${day}`;'), 'a sentence is not a name');
+		assert.ok(!found('onPaid', 'const x = `${a}${b}`;'), 'nothing fixed');
+		assert.ok(!found('onPaid', '// handlers[`on${event}`]'), 'a comment');
+		assert.ok(!found('onPaid', 'const x = handlers[`off${event}`];'));
+		assert.ok(!found('run_report', "id = f'run_{run.id}'", 'a.py', 'b.py'), 'Python without a lookup');
+		assert.ok(!found('to_miles', "f = getattr(convert, f'to_{unit}')", 'u/command.py', 'src/a.js'), 'another language');
+		assert.ok(!found('onPaid', 'const x = handlers[`on${event}`];', 'src/use.test.js'), 'a test');
+		assert.equal(scanBuiltNames([{ ...renamed('onPaid')[0]!, local: true }], [{ path: 'src/use.js', content: 'handlers[`on${event}`]' }]).length, 0, 'a local variable');
+	});
+
+	it('says nothing when the old name is still declared as an alias', () => {
+		const files = [{ path: 'src/a.js', content: 'export const onPaid = other;' }, { path: 'src/use.js', content: 'handlers[`on${event}`]' }];
+		assert.equal(scanBuiltNames(renamed('onPaid'), files).length, 0);
+		assert.equal(scanBuiltNames(renamed('onPaid'), files.slice(1)).length, 1);
+	});
+
+	it('is not switched off by an answer that only says the rename is done', () => {
+		for (const text of [
+			'Renamed check_email to check_address in forms/checks.py and updated all references: forms/newsletter.py (import alias).',
+			'Renamed `check_email` to `check_address` (validation logic unchanged) and updated all references. No check_email remains.',
+			'No references to check_email remain, the behaviour is unchanged.',
+		]) {
+			assert.equal(acknowledgedKept('check_email', [text]), false, text);
+		}
+		assert.ok(acknowledgedKept('check_email', ['Renamed check_email to check_address and kept check_email as a deprecated alias.']));
+		assert.ok(acknowledgedKept('check_email', ['check_email is kept on purpose for old plugins.']));
+	});
+
+	it('asks even when a text says that another name is kept', async () => {
+		const files = async () => [{ path: 'src/use.js', content: 'handlers[`on${event}`]();\n' }];
+		const texts = ['I rename onPaid everywhere and keep onPaidLate unchanged.'];
+		assert.match((await new StaleRenameGuard().check({ renames: renamed('onPaid'), files, texts })).nudge ?? '', /src\/use\.js:1/);
+	});
+
+	it('asks once, and not about a line the turn already edited', async () => {
+		const files = async () => [{ path: 'src/use.js', content: 'const run = handlers[`on${alias[event] ?? event}`];\n' }];
+		const input = { renames: renamed('onPaid'), files };
+		const guard = new StaleRenameGuard();
+		const first = await guard.check(input);
+		assert.match(first.nudge ?? '', /`onPaid` \(renamed to `other`\)[^]*- src\/use\.js:1: /);
+		assert.deepEqual(await guard.check(input), { hits: [] });
+		const edits = [edit('const run = handlers[`on${event}`];', 'const run = handlers[`on${alias[event] ?? event}`];', 'src/use.js')];
+		assert.equal((await new StaleRenameGuard().check({ ...input, edits })).nudge, undefined);
+	});
+});
+
 describe('runtime finish gate on a rename (6.3.F3)', () => {
 	const baseFiles = {
 		'/work/src/db.ts': 'export function openDatabase() { return 1; }\n',
@@ -353,9 +418,9 @@ describe('runtime finish gate on a rename (6.3.F3)', () => {
 	const profile = { id: 'teenva-ai', vision: false, maxInputTokens: 128_000, maxOutputTokens: 16_000 };
 	const OFF = { review: false, requirements: false, verify: false, readBeforeEdit: false, referencesBeforeChange: false };
 
-	async function run(script: ModelResponse[], guards: RunOptions['guards'] = OFF) {
+	async function run(script: ModelResponse[], guards: RunOptions['guards'] = OFF, files: Record<string, string> = {}) {
 		const host = new MemoryHost('/work');
-		for (const [file, content] of Object.entries(baseFiles)) {
+		for (const [file, content] of Object.entries({ ...baseFiles, ...files })) {
 			host.files.set(file, content);
 		}
 		const result = await runAgent({ profile, host, mode: 'agent', userMessage: 'Rename openDatabase to openStore in src/', model: scriptModel(script), backoff: async () => {}, harnessTools: true, approve: async () => true, maxTurns: 30, guards });
@@ -379,6 +444,16 @@ describe('runtime finish gate on a rename (6.3.F3)', () => {
 		assert.match(refusal!, /src\/legacy\.ts:1/);
 		assert.match(refusal!, /src\/legacy\.ts:2/);
 		assert.doesNotMatch(refusal!, /src\/boot\.ts/);
+		assert.equal(result.stopReason, 'finish');
+	});
+
+	it('refuses the first finish when a line can still build the old name', async () => {
+		const { result, outputs } = await run([edit1, edit2, edit3, finish('done'), finish('done')], OFF, {
+			'/work/src/legacy.ts': "import * as db from './db';\nexport const open = (what: string) => db[`open${what}`]();\n",
+		});
+		const refusals = outputs.filter(output => output.startsWith('finish refused'));
+		assert.equal(refusals.length, 1);
+		assert.match(refusals[0]!, /src\/legacy\.ts:2/);
 		assert.equal(result.stopReason, 'finish');
 	});
 

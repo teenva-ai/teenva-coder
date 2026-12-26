@@ -10,7 +10,7 @@ import { FinishGuard } from '../../../../../teenva-agent/src/finish-guard.ts';
 import { currentFinishReviewBackend, type FinishReviewBackend } from '../../../../../teenva-agent/src/finish-review.ts';
 import { checkQuality, formatQuality } from '../../../../../teenva-agent/src/index.ts';
 import { goalFromPrompt } from '../../../../../teenva-agent/src/goals.ts';
-import { StaleRenameGuard, publishedLedgerFor, readWorkspaceFiles, renamesFromDiff, type DetectedRename, type ScanFile } from '../../../../../teenva-agent/src/rename-check.ts';
+import { StaleRenameGuard, editsFromPatch, publishedLedgerFor, readWorkspaceFiles, renamesFromDiff, type DetectedRename, type EditRecord, type ScanFile } from '../../../../../teenva-agent/src/rename-check.ts';
 import { openTodosWarning } from '../../../../../teenva-agent/src/todo-check.ts';
 import type { Goal } from '../../../../../teenva-agent/src/types.ts';
 import { finishChecksEnabled, openTodosEnabled, staleRenamesEnabled } from './codingAgentGuardSettings';
@@ -162,19 +162,20 @@ export function resetFinishGateLedger(): void {
 	turnStaleGuards.clear();
 }
 
-function renamesForTurn(input: TaskCompleteGateInput): DetectedRename[] {
+function renamesForTurn(input: TaskCompleteGateInput): { renames: DetectedRename[]; edits?: readonly EditRecord[] } {
 	const touched = (input.touchedFiles ?? []).map(file => file.path);
-	const published = touched.length > 0 ? publishedLedgerFor(touched)?.renames : undefined;
-	if (published && published.length > 0) {
-		return published;
+	const ledger = touched.length > 0 ? publishedLedgerFor(touched) : undefined;
+	const published = ledger?.renames ?? [];
+	if (published.length > 0) {
+		return { renames: published, edits: ledger?.all };
 	}
 	if (input.diff) {
 		const fromDiff = renamesFromDiff(input.diff);
 		if (fromDiff.length > 0) {
-			return fromDiff;
+			return { renames: fromDiff, edits: editsFromPatch(input.diff) };
 		}
 	}
-	return (input.renames ?? []).map(rename => ({ from: rename.from, to: rename.to, kind: 'function' as const, paths: rename.paths ?? [], local: false }));
+	return { renames: (input.renames ?? []).map(rename => ({ from: rename.from, to: rename.to, kind: 'function' as const, paths: rename.paths ?? [], local: false })) };
 }
 
 /** Files of the open workspace folders, with unsaved editor text in place of the disk copy. */
@@ -201,7 +202,7 @@ export async function staleRenameCheck(input: TaskCompleteGateInput, readFiles: 
 		return {};
 	}
 	try {
-		const renames = renamesForTurn(input);
+		const { renames, edits } = renamesForTurn(input);
 		if (renames.length === 0) {
 			return {};
 		}
@@ -212,6 +213,7 @@ export async function staleRenameCheck(input: TaskCompleteGateInput, readFiles: 
 			files: readFiles,
 			root: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
 			texts: [input.summary, ...(input.assistantTexts ?? [])],
+			edits,
 		});
 		return { refusal: result.nudge, warning: result.warning };
 	} catch {

@@ -60,11 +60,11 @@ export function agentStopChecksEnabled(): boolean {
 	return enabled(TEENVA_GUARD_AGENT_STOP_CHECKS);
 }
 
-/** One review of a large change by the same model with fresh context. Off unless switched on. */
+/** One review of a large change by the same model with fresh context. On unless switched off. */
 export const TEENVA_GUARD_INDEPENDENT_REVIEW = 'teenva.agent.guards.independentReview';
 
 export function independentReviewEnabled(): boolean {
-	return vscode.workspace?.getConfiguration?.()?.get<boolean>(TEENVA_GUARD_INDEPENDENT_REVIEW) === true;
+	return enabled(TEENVA_GUARD_INDEPENDENT_REVIEW);
 }
 
 /** Short notes: reproduce a reported bug first, name the cause of a failed check, stop going in circles. */

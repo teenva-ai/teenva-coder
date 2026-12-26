@@ -921,6 +921,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			files: () => options.host.listFiles(),
 			root: options.host.workspaceRoot,
 			texts: [finalText, ...assistantTexts.slice(-6)],
+			edits: tracker.renames.all,
 		});
 		staleWarning = result.warning;
 		return result.nudge;

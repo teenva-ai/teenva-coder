@@ -14,7 +14,7 @@ const MAX_FINDING_CHARS = 300;
 
 export const FRESH_REVIEW_SYSTEM = `You review a code change that someone else made. You see the request and the diff. Use read_file to open files and search to find text in the workspace. You cannot change anything.
 
-The diff does not show the code that was not changed. Before you answer, open the changed files and look for code elsewhere that depends on what changed.
+The diff does not show the code that was not changed. Before you answer, open the changed files and look for code elsewhere that depends on what changed. When a name was changed or removed, search for its parts too, because code can build a name from a prefix and a variable.
 
 Report only problems this change causes, or a part of the request it leaves out. Leave out style, praise, old problems and guesses. Open the file when you are not sure.
 

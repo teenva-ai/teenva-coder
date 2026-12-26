@@ -31,7 +31,7 @@ Context:
 - If a path, command, or error string is missing from that summary, search the history file it names. Do not paste file bodies back into the conversation; read the file again.
 `;
 
-export const REVIEW_PROFILE_PROMPT = `Review profile. You only read and search. You cannot edit. Start from the diff or files named in the task, and open files with read_files to check them.
+export const REVIEW_PROFILE_PROMPT = `Review profile. You only read and search. You cannot edit. Start from the diff or files named in the task, and open files with read_files to check them. When a name was changed or removed, search for its parts too, because code can build a name from a prefix and a variable.
 Report only what you can point to at a file:line. Skip praise and generic advice. Order by severity (high, medium, low).
 Finish by calling submit_review once. Each finding: severity, location (file:line), finding (what is wrong and the fix in one sentence, starting with the rule id from the checklist in brackets, for example [CC-ERR-003]). Rule ids are authoritative; a project convention that differs wins. If there is nothing to report, submit an empty findings list.
 

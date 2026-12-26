@@ -123,6 +123,13 @@ test('refuses task_complete once with the files that still use the old name, the
 	expect(second.unreachable.join('\n')).toMatch(/rename check:.*src\/legacy\.ts:1/);
 });
 
+test('refuses once for a line that can still build the old name', async () => {
+	renameEdits();
+	await writeFile(path.join(dir, 'src/legacy.ts'), "import * as db from './db';\nexport const open = (what: string) => db[`open${what}`]();\n");
+	expect((await taskCompleteGate(input())).refusal).toContain('src/legacy.ts:2');
+	expect(await taskCompleteGate(input())).toEqual({ unreachable: [] });
+});
+
 test('finishes at once when the model updated every use', async () => {
 	renameEdits();
 	await writeFile(path.join(dir, 'src/legacy.ts'), "import { openStore } from './db';\nexport const legacy = openStore();\n");

@@ -439,6 +439,11 @@ export class RenameLedger {
 		return detectRenames(this.edits);
 	}
 
+	/** The edits so far, oldest first. */
+	get all(): readonly EditRecord[] {
+		return this.edits;
+	}
+
 	get touchedPaths(): string[] {
 		return [...this.touched];
 	}
@@ -676,6 +681,12 @@ function displayPath(file: string, root: string | undefined): string {
 	return file.split(path.sep).join('/');
 }
 
+/** True when one of the edited files still declares the old name: an alias the model kept. */
+function keepsAlias(rename: DetectedRename, files: readonly ScanFile[]): boolean {
+	const exportedAs = new RegExp(`\\bas\\s+${escapeRegex(rename.from)}\\b`);
+	return files.some(file => codeLines(file.content, file.path).some(line => parseDeclLine(line)?.name === rename.from || exportedAs.test(line)));
+}
+
 /**
  * Whole-word uses of each renamed identifier that are still in code. A hit in a comment, a string, a prose or lock
  * file, or in a file that declares the same name itself (another class with its own method of that name) is not
@@ -692,11 +703,7 @@ export function scanStaleReferences(renames: readonly DetectedRename[], files: I
 	const active: Array<{ rename: DetectedRename; pattern: RegExp; fileOnly: boolean }> = [];
 	for (const rename of renames) {
 		const declFiles = all.filter(file => edited(rename, file.path));
-		const alias = declFiles.some(file => codeLines(file.content, file.path).some(line => {
-			const decl = parseDeclLine(line);
-			return decl?.name === rename.from || new RegExp(`\\bas\\s+${escapeRegex(rename.from)}\\b`).test(line);
-		}));
-		if (alias) {
+		if (keepsAlias(rename, declFiles)) {
 			continue;
 		}
 		const fileOnly = rename.local && !declFiles.some(file => exportsName(file.content, rename.to));
@@ -739,17 +746,118 @@ export function scanStaleReferences(renames: readonly DetectedRename[], files: I
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Names built from pieces
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A string that is one name with holes in it: `on${event}`, f'to_{unit}', "get#{Name}", 'to_%s' % unit, 'to_' + unit. */
+const BUILT_NAMES: ReadonlyArray<{ find: RegExp; hole: RegExp }> = [
+	{ find: /`((?:\w|\$\{[^{}`]+\})+)`/g, hole: /\$\{[^{}`]+\}/ },
+	{ find: /(?:\b[fF][rR]?|\$)(?:"((?:\w|\{[^{}"]+\})+)"|'((?:\w|\{[^{}']+\})+)')/g, hole: /\{[^{}]+\}/ },
+	{ find: /"((?:\w|#\{[^{}"]+\})+)"/g, hole: /#\{[^{}]+\}/ },
+	{ find: /["']((?:\w|\{\w*\})+)["']\s*\.format\b/g, hole: /\{\w*\}/ },
+	{ find: /["']((?:\w|%[sv])+)["']\s*[%,]/g, hole: /%[sv]/ },
+];
+const NAME_THEN_VALUE = /["'](\w+)["']\s*(?:\+|\.\.)\s*[\w$(]/g;
+const VALUE_THEN_NAME = /[\w$)\]]\s*(?:\+|\.\.)\s*["'](\w+)["']/g;
+
+/** Python reaches a name that is built at run time only through one of these. Without one the string is an id, a column or a message. */
+const PYTHON_LOOKUP = /\b(?:getattr|setattr|hasattr|delattr|globals|locals|vars|attrgetter|methodcaller|import_module|__dict__|__getattribute__)\b/;
+/** Test names and database columns look like built names and hardly ever are. */
+const NO_BUILT_NAMES = /(?:^|\/)(?:tests?|__tests__|migrations)\/|(?:\.(?:test|spec)\.\w+|_test\.\w+|(?:^|\/)test_[^/]*)$/i;
+const SCRIPT_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
+
+function language(file: string): string {
+	return SCRIPT_FILE.test(file) ? 'script' : path.extname(file).toLowerCase();
+}
+
+/** The fixed parts of every name that a line builds. A hole sits between two parts; an empty part is an open end. */
+function builtNames(line: string): string[][] {
+	const found: string[][] = [];
+	for (const { find, hole } of BUILT_NAMES) {
+		for (const match of line.matchAll(find)) {
+			const parts = (match[1] ?? match[2] ?? '').split(hole);
+			if (parts.length > 1) {
+				// Two holes next to each other are one hole.
+				found.push(parts.filter((part, index) => part !== '' || index === 0 || index === parts.length - 1));
+			}
+		}
+	}
+	found.push(...[...line.matchAll(NAME_THEN_VALUE)].map(match => [match[1]!, '']));
+	found.push(...[...line.matchAll(VALUE_THEN_NAME)].map(match => ['', match[1]!]));
+	return found;
+}
+
+/** True when filling the holes can give `name`. A hole has to start and end where a word of the name does. */
+function canBuild(parts: readonly string[], name: string): boolean {
+	if (parts.join('').replace(/[^A-Za-z]/g, '').length < 2) {
+		return false;
+	}
+	const pattern = parts.map((part, index) => {
+		const start = index === 0 || part === '' ? '' : '(?:(?<=_)|(?=[A-Z_]))';
+		const end = index === parts.length - 1 ? '' : part === '' ? '\\w+' : '(?:(?<=[_\\d])|(?=[A-Z_]))\\w+';
+		return `${start}${escapeRegex(part)}${end}`;
+	}).join('');
+	return new RegExp(`^${pattern}$`).test(name);
+}
+
+/**
+ * Lines that build a name from pieces and can still produce the old one. A search for the old name does not find them.
+ * A line that is part of an edit is left out, because the model had it in front of it.
+ */
+export function scanBuiltNames(renames: readonly DetectedRename[], files: Iterable<ScanFile>, edits: readonly EditRecord[] = [], options: ScanOptions = {}): StaleHit[] {
+	const all = [...files];
+	const active = renames.filter(rename => !rename.local && !keepsAlias(rename, all.filter(file => rename.paths.some(known => samePath(known, file.path)))));
+	if (active.length === 0) {
+		return [];
+	}
+	const edited = new Set(edits.filter(edit => edit.before !== edit.after).flatMap(edit => edit.after.split('\n').map(line => line.trim())));
+	const maxHits = options.maxHits ?? 200;
+	const hits: StaleHit[] = [];
+	for (const file of all) {
+		if (!isScannablePath(file.path) || file.content.length > SCAN_MAX_FILE_BYTES || file.content.includes('\u0000')) {
+			continue;
+		}
+		const shown = displayPath(file.path, options.root);
+		const here = language(shown);
+		const possible = active.filter(rename => rename.paths.length === 0 || rename.paths.some(known => language(known) === here));
+		if (possible.length === 0 || NO_BUILT_NAMES.test(shown) || (here === '.py' && !PYTHON_LOOKUP.test(file.content))) {
+			continue;
+		}
+		for (const [index, raw] of file.content.split('\n').entries()) {
+			const text = raw.trim();
+			if (raw.length > 400 || !/["'`]/.test(raw) || /^(?:\/\/|\/?\*|#)/.test(text) || edited.has(text)) {
+				continue;
+			}
+			const built = builtNames(raw);
+			const rename = built.length > 0 ? possible.find(item => built.some(parts => canBuild(parts, item.from))) : undefined;
+			if (rename) {
+				hits.push({ name: rename.from, to: rename.to, file: shown, line: index + 1, text: text.slice(0, 120) });
+				if (hits.length >= maxHits) {
+					return hits;
+				}
+			}
+		}
+	}
+	return hits;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Acknowledgement and the nudge
 // ---------------------------------------------------------------------------------------------------------------
 
 const ACK_WORDS = /\b(?:intentional(?:ly)?|on purpose|deliberate(?:ly)?|kept|keep|keeping|retain(?:ed|ing)?|preserv(?:ed|ing)|backwards?[- ]compat\w*|compat\w*|deprecated|alias(?:ed)?|legacy|migration|left as|unchanged)\b/i;
 
-/** True when one line of the texts names `name` and says it was kept on purpose. */
+/**
+ * True when one line of the texts names `name` and says it was kept on purpose. "Renamed `name` to x, logic unchanged"
+ * and "no `name` remains" say the opposite, so a mention of that kind does not count.
+ */
 export function acknowledgedKept(name: string, texts: ReadonlyArray<string | undefined>): boolean {
 	const word = wordPattern(name);
+	const plain = `(?<![\\w$])${escapeRegex(name)}(?![\\w$])`;
+	const gone = new RegExp(`${plain}[^\\w\\n]{0,3}\\s*(?:to\\b|into\\b|→|[-=]>)|\\b(?:no|without|zero|removed?|replaced?)\\b[^,;:]*?${plain}`, 'gi');
 	for (const text of texts) {
 		for (const part of (text ?? '').split(/\n|(?<=[.!?])\s+/)) {
-			if (word.test(part) && ACK_WORDS.test(part)) {
+			if (ACK_WORDS.test(part) && word.test(part.replace(gone, ' '))) {
 				return true;
 			}
 		}
@@ -768,6 +876,15 @@ export function staleReferenceNudge(hits: readonly StaleHit[]): string {
 	return `You renamed ${heads}, but the old name is still used in ${hits.length} place${hits.length === 1 ? '' : 's'}:\n${listed}${more}\nUpdate each of them to the new name. If one is kept on purpose (a deprecated alias, a migration note), say so in your final answer, for example "kept on purpose: ${names[0]}". Then finish.`;
 }
 
+/** What to say about lines that build the old name. They may be fine, so the model is asked to check them. */
+export function builtNameNudge(hits: readonly StaleHit[]): string {
+	const names = [...new Set(hits.map(hit => hit.name))];
+	const heads = names.map(name => `\`${name}\` (renamed to \`${hits.find(hit => hit.name === name)!.to}\`)`).join(', ');
+	const listed = hits.slice(0, MAX_LISTED_HITS).map(hit => `- ${hit.file}:${hit.line}: ${hit.text}`).join('\n');
+	const more = hits.length > MAX_LISTED_HITS ? `\n...and ${hits.length - MAX_LISTED_HITS} more` : '';
+	return `You renamed ${heads}. ${hits.length === 1 ? 'This line builds' : 'These lines build'} a name from pieces and may still ask for the old one, which a search for the full name does not find:\n${listed}${more}\nWork out which names each line can build. If one of them is the old name, fix it so that everything that worked before still works. If not, leave the line as it is. Then finish.`;
+}
+
 export function staleReferenceWarning(hits: readonly StaleHit[]): string {
 	const names = [...new Set(hits.map(hit => hit.name))].map(name => `\`${name}\``).join(', ');
 	const where = hits.slice(0, 3).map(hit => `${hit.file}:${hit.line}`).join(', ');
@@ -781,6 +898,8 @@ export interface StaleCheckInput {
 	root?: string;
 	/** The final answer and the assistant's earlier text, where "kept on purpose" is looked for. */
 	texts?: ReadonlyArray<string | undefined>;
+	/** The edits of the turn. A line in one of them that builds a name was already looked at. */
+	edits?: readonly EditRecord[];
 }
 
 export interface StaleCheckResult {
@@ -806,24 +925,31 @@ export class StaleRenameGuard {
 
 	async check(input: StaleCheckInput): Promise<StaleCheckResult> {
 		const renames = input.renames.filter(rename => !acknowledgedKept(rename.from, input.texts ?? []));
-		if (renames.length === 0) {
+		// A line that builds the old name breaks whatever the texts say. Only a real alias helps, and the scan looks for one.
+		const scanBuilt = !this.asked && input.renames.length > 0;
+		if (renames.length === 0 && !scanBuilt) {
 			return { hits: [] };
 		}
 		let hits: StaleHit[];
+		let built: StaleHit[] = [];
 		try {
-			hits = scanStaleReferences(renames, await input.files(), { root: input.root });
+			const files = [...await input.files()];
+			hits = scanStaleReferences(renames, files, { root: input.root });
+			if (scanBuilt) {
+				built = scanBuiltNames(input.renames, files, input.edits, { root: input.root });
+			}
 		} catch {
 			// A scan that fails is advice that could not be given. It never stops the finish.
 			return { hits: [] };
 		}
-		if (hits.length === 0) {
+		if (hits.length === 0 && built.length === 0) {
 			return { hits };
 		}
 		if (this.asked) {
 			return { hits, warning: staleReferenceWarning(hits) };
 		}
 		this.asked = true;
-		return { hits, nudge: staleReferenceNudge(hits) };
+		return { hits, nudge: [...(hits.length > 0 ? [staleReferenceNudge(hits)] : []), ...(built.length > 0 ? [builtNameNudge(built)] : [])].join('\n\n') };
 	}
 }
 

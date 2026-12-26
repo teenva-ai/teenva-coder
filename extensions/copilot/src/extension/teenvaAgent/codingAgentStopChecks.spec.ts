@@ -187,7 +187,8 @@ test('the size estimate counts the reasoning that is sent back', async () => {
 	expect(summaries).toBe(1);
 });
 
-const REVIEW_ON = { 'teenva.agent.guards.independentReview': true };
+/** The review is on without a setting. */
+const REVIEW_ON = {};
 
 /** Changes `count` files through the agent, the first of them new. */
 async function editMany(agent: CodingAgentTurn, count: number): Promise<void> {
@@ -276,7 +277,7 @@ test.each([
 	expect(await agent.finishNudge(facts({ requestId: name, askReviewer }))).toContain('review it once');
 });
 
-test('3 files, or the setting left off, send no review request', async () => {
+test('3 files, or the setting switched off, send no review request', async () => {
 	let asked = 0;
 	const askReviewer = async () => { asked++; return 'No findings.'; };
 	state.settings = REVIEW_ON;
@@ -284,7 +285,7 @@ test('3 files, or the setting left off, send no review request', async () => {
 	await editMany(small, 3);
 	await small.finishNudge(facts({ requestId: 'small', askReviewer }));
 	small.release();
-	state.settings = {};
+	state.settings = { 'teenva.agent.guards.independentReview': false };
 	const off = turn();
 	await editMany(off, 4);
 	await off.finishNudge(facts({ requestId: 'off', askReviewer }));

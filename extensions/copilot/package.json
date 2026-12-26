@@ -3623,7 +3623,7 @@
           },
           "teenva.agent.guards.independentReview": {
             "type": "boolean",
-            "default": false,
+            "default": true,
             "markdownDescription": "In Agent mode, when the agent stops after changing more than 3 code files, send the request and the diff to the selected model once more with a fresh context, and hand its findings back to the agent once. The reviewer can open and search workspace files, but it cannot edit or run anything. This adds a few model requests per large change. When the review fails or takes longer than 3 minutes, the agent reviews its own work as before. Autopilot is not covered."
           },
           "teenva.agent.guards.workHabits": {
