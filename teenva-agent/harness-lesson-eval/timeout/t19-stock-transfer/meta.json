@@ -1,0 +1,4 @@
+{
+  "title": "Stock transfers time out",
+  "prompt": "During the evening rebalancing some stock transfers fail with 'transfer timed out' (src/transfers.js). Rerunning them one by one always works. Please fix it, keeping the 5 second lock wait."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Searching for c++ finds nothing",
+  "prompt": "A search for \"c++ lang\" does not work. matchRoute(routes, '/search?q=c%2B%2B+lang') in src/router.js returns the wrong query: q is 'c   lang' (three spaces) but should be 'c++ lang'. Please fix."
+}

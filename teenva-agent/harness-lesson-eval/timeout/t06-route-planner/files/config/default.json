@@ -1,0 +1,6 @@
+{
+  "geocoder": { "host": "localhost", "port": 8080 },
+  "traffic": { "host": "localhost", "port": 8090 },
+  "connectTimeoutMs": 3000,
+  "vehicles": 4
+}

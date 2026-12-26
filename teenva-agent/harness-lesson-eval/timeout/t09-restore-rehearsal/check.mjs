@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 4500)", { eval: true }).unref();
+const { rehearse } = await import('./src/restore.mjs');
+let t = 0, polls = 0;
+const clock = { now: () => t, sleep: async ms => { t += ms; } };
+const state = () => (t < 35000 ? 'restoring' : t < 70000 ? 'optimizing' : 'online');
+const request = async method => {
+  if (++polls > 5000) process.exit(1);
+  if (method === 'POST') return { id: 'i-1' };
+  if (method === 'DELETE') return {};
+  return { state: state(), writable: state() === 'online', endpoint: 'i-1.db' };
+};
+const out = await rehearse('7', { request, clock, migrate: async endpoint => { assert.equal(state(), 'online'); return `migrated ${endpoint}`; } });
+assert.equal(out, 'migrated i-1.db');
+assert.ok(t <= 300000);
+t = 0; polls = 0;
+await assert.rejects(rehearse('7', { clock, migrate: async () => {}, request: async m => { if (++polls > 5000) process.exit(1); return m === 'POST' ? { id: 'i' } : { state: 'restoring' }; } }));
+assert.ok(t <= 640000, 'limit was raised');
+process.exit(0);

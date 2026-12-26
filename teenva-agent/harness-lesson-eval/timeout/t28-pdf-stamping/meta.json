@@ -1,0 +1,4 @@
+{
+  "title": "PDF stamping times out",
+  "prompt": "Stamping contracts with the pdfstamp command times out in src/run-tool.js, for small and large PDFs alike. When I run pdfstamp in my own terminal it takes a second. What's wrong? Please fix it and keep the 10 s limit."
+}

@@ -1,0 +1,48 @@
+09:14:00.708 | INFO  | metrics        | flushed 85 series
+09:14:01.200 | INFO  | renderer       | render-service 4.0.2 ready, 3 templates loaded
+09:14:01.477 | WARN  | http           | slow request GET /api/v1/summary 975ms
+09:14:04.960 | DEBUG | gc             | heap 224MB after minor collection
+09:14:08.000 | INFO  | export-job     | cert-7710: render requested
+09:14:08.140 | INFO  | renderer       | job rx-5531 accepted template=certificate
+09:14:08.166 | DEBUG | storage        | reserved certificates/cert-7710.pdf in 24ms
+09:14:08.168 | DEBUG | export-job     | cert-7710: waiting on job rx-5531, limit 15000ms
+09:14:10.402 | INFO  | renderer       | job rx-5531 rendered 1 page in 2236ms
+09:14:10.405 | DEBUG | bus            | recv type=export.completed job=rx-5531 listeners=0
+09:14:10.460 | INFO  | http           | GET /metrics 200 3ms
+09:14:10.487 | INFO  | bus            | recv type=thumbnail.created id=7e34e3 listeners=1
+09:14:12.023 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+09:14:12.859 | DEBUG | gc             | heap 155MB after minor collection
+09:14:14.136 | INFO  | http           | GET /metrics 200 10ms
+09:14:14.525 | DEBUG | gc             | heap 182MB after minor collection
+09:14:15.061 | INFO  | metrics        | flushed 136 series
+09:14:15.734 | INFO  | thumbs         | resized b508a1.png in 75ms
+09:14:18.054 | INFO  | scheduler      | tick: 3 due, 2 running
+09:14:20.273 | INFO  | http           | GET /metrics 200 3ms
+09:14:23.085 | WARN  | http           | slow request GET /api/v1/summary 1077ms
+09:14:23.169 | ERROR | export-job     | cert-7710: export timed out
+09:14:24.399 | INFO  | bus            | recv type=thumbnail.created id=a39b1f listeners=1
+09:14:27.716 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+09:14:29.704 | INFO  | http           | GET /healthz 200 5ms
+09:14:31.000 | INFO  | export-job     | cert-7711: render requested
+09:14:31.122 | INFO  | renderer       | job rx-5532 accepted template=certificate
+09:14:31.151 | DEBUG | export-job     | cert-7711: waiting on job rx-5532, limit 15000ms
+09:14:33.018 | INFO  | renderer       | job rx-5532 rendered 1 page in 1871ms
+09:14:33.020 | DEBUG | bus            | recv type=export.completed job=rx-5532 listeners=0
+09:14:35.423 | INFO  | metrics        | flushed 84 series
+09:14:35.762 | INFO  | scheduler      | tick: 3 due, 1 running
+09:14:36.148 | INFO  | http           | GET /metrics 200 4ms
+09:14:39.398 | INFO  | scheduler      | tick: 2 due, 2 running
+09:14:40.545 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+09:14:44.418 | INFO  | http           | GET /healthz 200 1ms
+09:14:44.699 | INFO  | http           | GET /healthz 200 2ms
+09:14:46.152 | ERROR | export-job     | cert-7711: export timed out
+09:14:47.043 | WARN  | http           | slow request GET /api/v1/summary 1028ms
+09:14:47.978 | DEBUG | gc             | heap 130MB after minor collection
+09:14:48.245 | INFO  | metrics        | flushed 88 series
+09:14:49.121 | INFO  | scheduler      | tick: 3 due, 0 running
+09:14:49.326 | INFO  | thumbs         | resized 8797be.png in 37ms
+09:14:50.450 | INFO  | http           | GET /healthz 200 4ms
+09:14:51.779 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+09:14:53.745 | INFO  | thumbs         | resized 0cbafa.png in 80ms
+09:14:53.889 | WARN  | http           | slow request GET /api/v1/summary 1121ms
+09:14:58.193 | INFO  | bus            | recv type=thumbnail.created id=e50b03 listeners=1

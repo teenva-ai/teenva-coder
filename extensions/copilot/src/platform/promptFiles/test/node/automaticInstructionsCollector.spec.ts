@@ -643,18 +643,20 @@ suite('AutomaticInstructionsCollector', () => {
 			});
 		});
 
-		test('uses skill adherence prompt when experiment is enabled', async () => {
-			await configService.setNonExtensionConfig(PromptConfig.USE_SKILL_ADHERENCE_PROMPT, true);
-			const skillUri = URI.joinPath(rootFolderUri, '.claude/skills/test/SKILL.md');
+		test('names the tool that loads a skill and the tool that runs an agent', async () => {
 			promptsService.setSkills([
-				{ uri: skillUri, name: 'test', source: 'local', description: 'Test skill', disableModelInvocation: false } as ChatSkill,
+				{ uri: URI.joinPath(rootFolderUri, '.claude/skills/test/SKILL.md'), name: 'test', source: 'local', description: 'Test skill', disableModelInvocation: false } as ChatSkill,
+			]);
+			promptsService.setCustomAgents([
+				{ uri: URI.joinPath(rootFolderUri, '.github/agents/a.agent.md'), name: 'a', source: 'local', description: 'A', userInvocable: true, disableModelInvocation: false, enabled: true } as ChatCustomAgent,
 			]);
 
-			const result = await callCollect({ tools: [tool(ToolName.ReadFile), tool(ToolName.Skill)] });
+			const withSkillTool = (await callCollect({ tools: [tool(ToolName.ReadFile), tool(ToolName.Skill), tool(ToolName.CoreRunSubagent)], allowedSubagents: ['*'] })).find(isCustomizationsIndex)!.value;
+			const withoutSkillTool = (await callCollect({ tools: [tool(ToolName.ReadFile)] })).find(isCustomizationsIndex)!.value;
 
-			const indexEntry = result.find(isCustomizationsIndex)!;
-			const content = indexEntry.value;
-			expect(content).toContain('BLOCKING REQUIREMENT');
+			expect(withSkillTool).toContain(`load it by name with the '${ToolName.Skill}' tool before you start that part of the work.`);
+			expect(withSkillTool).toContain(`These agents can be run by name with the '${ToolName.CoreRunSubagent}' tool.`);
+			expect(withoutSkillTool).toContain(`read its file with the '${ToolName.ReadFile}' tool before you start that part of the work.`);
 		});
 	});
 

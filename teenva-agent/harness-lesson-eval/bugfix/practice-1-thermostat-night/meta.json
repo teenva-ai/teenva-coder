@@ -1,0 +1,4 @@
+{
+  "title": "Heating has no target after midnight",
+  "prompt": "targetAt(schedule, 'mon', '02:00') in src/thermostat.js returns undefined, which is wrong. With the schedule from the tests nothing is planned on Sunday, so the last entry of Saturday (22:00, 16 degrees) should still be active and it should return 16. Please fix."
+}

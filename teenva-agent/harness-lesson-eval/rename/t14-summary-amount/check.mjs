@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+const { summarize } = await import('./src/orders/summary.js');
+const { pageOf } = await import('./src/paging/page.js');
+const { ranking } = await import('./src/reports/ranking.js');
+const { exportSummaries } = await import('./src/reports/export.js');
+const { discountFor } = await import('./src/customers/discount.js');
+const { letter } = await import('./src/customers/letter.js');
+const orders = [{ customer: 'a', price: 5 }, { customer: 'b', price: 1200 }, { customer: 'c', price: 70 }, { customer: 'a', price: 6 }];
+assert.deepEqual(summarize('a', orders), { customer: 'a', orders: 2, amount: 11 });
+assert.deepEqual(pageOf([1, 2, 3], 2, 2), { rows: [3], number: 2, total: 3 });
+assert.deepEqual(ranking(orders), { names: ['b', 'c'], footer: '2 of 3' });
+assert.equal(exportSummaries(orders), 'CUSTOMER;ORDERS;TOTAL\na;2;11\nb;1;1200\nc;1;70');
+assert.equal(discountFor('b', orders), 10);
+assert.equal(discountFor('c', orders), 0);
+assert.equal(letter('a', orders), 'Dear a, your 2 orders are worth 11 EUR.');

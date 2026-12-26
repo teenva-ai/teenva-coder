@@ -8,8 +8,6 @@ import type { ChatLanguageModelToolReference, ChatRequestEditedFileEvent, Langua
 import { sessionResourceToId } from '../../../../platform/chat/common/chatDebugFileLoggerService';
 import { ChatLocation } from '../../../../platform/chat/common/commonTypes';
 import { ConfigKey, IConfigurationService } from '../../../../platform/configuration/common/configurationService';
-import { ICustomInstructionsService } from '../../../../platform/customInstructions/common/customInstructionsService';
-import { USE_SKILL_ADHERENCE_PROMPT_SETTING } from '../../../../platform/customInstructions/common/promptTypes';
 import { CacheType } from '../../../../platform/endpoint/common/endpointTypes';
 import { IEnvService, OperatingSystem } from '../../../../platform/env/common/envService';
 import { IIgnoreService } from '../../../../platform/ignore/common/ignoreService';
@@ -21,7 +19,7 @@ import { ITabsAndEditorsService } from '../../../../platform/tabs/common/tabsAnd
 import { ITasksService } from '../../../../platform/tasks/common/tasksService';
 import { IExperimentationService } from '../../../../platform/telemetry/common/nullExperimentationService';
 import { WorkingDirectory } from '../../../../platform/workspace/common/workingDirectory';
-import { isDefined, isString } from '../../../../util/vs/base/common/types';
+import { isDefined } from '../../../../util/vs/base/common/types';
 import { URI } from '../../../../util/vs/base/common/uri';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { ChatRequestEditedFileEventKind, Position, Range } from '../../../../vscodeTypes';
@@ -177,7 +175,7 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 		const hasMemoryTool = !!this.props.promptContext.tools?.availableTools?.find(tool => tool.name === ToolName.Memory);
 		const baseAgentInstructions = <>
 			<SystemMessage>
-				You are an expert AI programming assistant, working with a user in the VS Code editor.<br />
+				You are Teenva AI, a coding agent in this workspace.<br />
 				<CopilotIdentityRules />
 				<SafetyRules />
 			</SystemMessage>
@@ -190,7 +188,6 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 				<MemoryInstructionsPrompt />
 			</SystemMessage>}
 		</>;
-		const isAutopilot = this.props.promptContext.request?.permissionLevel === 'autopilot';
 		const isVoiceModeInput = this.props.promptContext.request?.isVoiceModeInput && !this.props.promptContext.request.subAgentInvocationId;
 		const sessionResource = this.props.promptContext.request?.sessionResource;
 		const sessionId = sessionResource ? sessionResourceToId(sessionResource) : undefined;
@@ -204,14 +201,17 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 			{useCopilotAgentLoop() && customAgentPrompt ? <SystemMessage>
 				<TeenvaCustomAgentPrompt text={customAgentPrompt} />
 			</SystemMessage> : undefined}
-			{isAutopilot && <SystemMessage priority={80}>
-				When you have fully completed the task, call the task_complete tool to signal that you are done.<br />
-				IMPORTANT: Before calling task_complete, you MUST provide a brief text summary of what was accomplished in your message. The task is not complete until both the summary and the task_complete call are present.
-			</SystemMessage>}
 			{isVoiceModeInput && <SystemMessage priority={80}>
-				Voice Mode is active, and you are GitHub Copilot speaking directly to the user. Keep the final response concise and easy to understand aloud. Do not expose internal reasoning.<br />
-				You MUST call the report_voice_progress tool in the same response as your first real work tool calls, using investigating before reading or searching. Call it again at later meaningful stage changes, not for every operation, and in parallel with actual work when possible. Use planning when deciding the approach, editing while making changes, validating while running tests, builds, lint, or checks, and recovering after a concrete failure or change of approach.<br />
-				Each summary must be a concise factual update in plain speech, at most 240 characters, with no markdown, paths, commands, identifiers, secrets, reasoning, or raw source and tool output. Do not repeat the acknowledgement or final response. Questions, confirmations, questionnaires, and the final response use their existing structured flows instead.
+				Voice mode is on, so the user hears your replies. Keep the final reply short and easy to follow when read aloud.<br />
+				<br />
+				Call report_voice_progress together with your first work tool calls, and again only when the stage changes. The stages are:<br />
+				- investigating: reading or searching<br />
+				- planning: choosing the approach<br />
+				- editing: making changes<br />
+				- validating: running tests, builds or checks<br />
+				- recovering: after a failure or a change of approach<br />
+				<br />
+				Write each summary as one plain factual sentence of at most 240 characters. Leave out markdown, paths, commands, identifiers, secrets, reasoning and raw output. Do not use this tool for questions, confirmations or the final reply.
 			</SystemMessage>}
 			{templateVariablesContext.length > 0 && <SystemMessage>{templateVariablesContext}</SystemMessage>}
 			<UserMessage>
@@ -282,7 +282,6 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 				chatVariables={this.props.promptContext.chatVariables}
 				customizationsIndexOverride={frozenCustomizationsIndex?.value}
 				customizationsIndexToolReferencesOverride={frozenCustomizationsIndex?.toolReferences}
-				includeSystemMessageConflictWarning={!putCustomInstructionsInSystemMessage}
 				customIntroduction={putCustomInstructionsInSystemMessage ? '' : undefined} // If in system message, skip the "follow these user-provided coding instructions" intro
 			/>
 		);
@@ -292,7 +291,7 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 
 			customInstructionsBodyParts.push(
 				<Tag name='modeInstructions'>
-					You are currently running in "{name}" mode. Below are your instructions for this mode, they must take precedence over any instructions above.<br />
+					You are in "{name}" mode. These are the instructions for this mode:<br />
 					<br />
 					{resolvedContent}
 				</Tag>
@@ -540,8 +539,7 @@ export class AgentUserMessage extends PromptElement<AgentUserMessageProps> {
 	constructor(
 		props: AgentUserMessageProps,
 		@IPromptVariablesService private readonly promptVariablesService: IPromptVariablesService,
-		@ILogService private readonly logService: ILogService,
-		@IConfigurationService private readonly configurationService: IConfigurationService
+		@ILogService private readonly logService: ILogService
 	) {
 		super(props);
 	}
@@ -621,17 +619,20 @@ export class AgentUserMessage extends PromptElement<AgentUserMessageProps> {
 						{this.props.customizationsIndexUpdate && <CustomizationsIndexUpdate update={this.props.customizationsIndexUpdate} />}
 					</Tag>
 					<CurrentEditorContext endpoint={this.props.endpoint} />
-					<Tag name='reminderInstructions'>
-						{/* Critical reminders that are effective when repeated right next to the user message */}
-						<ReminderInstructionsClass {...reminderProps} />
-						<NotebookReminderInstructions chatVariables={this.props.chatVariables} query={this.props.request} />
-						{this.configurationService.getNonExtensionConfig<boolean>(USE_SKILL_ADHERENCE_PROMPT_SETTING) && <SkillAdherenceReminder chatVariables={this.props.chatVariables} />}
-					</Tag>
+					{/* The default reminder sends nothing, so skip its tag instead of sending an empty one */}
+					{ReminderInstructionsClass === DefaultReminderInstructions ?
+						<TaggedNotebookReminder chatVariables={this.props.chatVariables} query={this.props.request} /> :
+						<Tag name='reminderInstructions'>
+							{/* Critical reminders that are effective when repeated right next to the user message */}
+							<ReminderInstructionsClass {...reminderProps} />
+							<NotebookReminderInstructions chatVariables={this.props.chatVariables} query={this.props.request} />
+						</Tag>}
 					{query && <Tag name={userQueryTagName} priority={900} flexGrow={7}>
 						<CodingAgentUserInputStamp
 							modeName={this.props.codingAgentModeName}
 							hasPreviousTurn={this.props.codingAgentHasPreviousTurn}
 							previousModeName={this.props.codingAgentPreviousModeName}
+							message={this.props.request}
 						>
 							<UserQuery chatVariables={this.props.chatVariables} query={query} />
 						</CodingAgentUserInputStamp>
@@ -768,48 +769,13 @@ class CustomizationsIndexUpdate extends PromptElement<CustomizationsIndexUpdateP
 	}
 }
 
-interface SkillAdherenceReminderProps extends BasePromptElementProps {
-	readonly chatVariables: ChatVariablesCollection;
-}
-
 /**
- * Skill adherence reminder that prompts the model to read SKILL.md files when skills are available
- * in the instruction index.
- * Shown whenever the instruction index variable contains at least one skill or skill folder entry.
+ * The notebook reminder in its own tag, for prompts without other reminders. Renders nothing when no notebook is involved.
  */
-class SkillAdherenceReminder extends PromptElement<SkillAdherenceReminderProps> {
-	constructor(
-		props: SkillAdherenceReminderProps,
-		@ICustomInstructionsService private readonly customInstructionsService: ICustomInstructionsService,
-		@IConfigurationService private readonly configurationService: IConfigurationService,
-		@IExperimentationService private readonly experimentationService: IExperimentationService,
-	) {
-		super(props);
-	}
-
-	async render() {
-		// Check if any skills are available from the instruction index
-		const indexVariable = this.props.chatVariables.find(p => isCustomizationsIndex(p.reference));
-		if (!indexVariable || !isString(indexVariable.value)) {
-			return undefined;
-		}
-
-		const indexFile = this.customInstructionsService.parseInstructionIndexFile(indexVariable.value);
-		if (indexFile.skills.size === 0) {
-			return undefined;
-		}
-
-		const skillToolEnabled = this.configurationService.getExperimentBasedConfig(ConfigKey.Advanced.SkillToolEnabled, this.experimentationService);
-
-		if (skillToolEnabled) {
-			return <Tag name='additional_skills_reminder'>
-				Always check if any skills apply to the user's request. If so, use the {ToolName.Skill} tool to invoke the skill by name. Multiple skill files may be needed for a single request. These files contain best practices built from testing that are needed for high-quality outputs.<br />
-			</Tag>;
-		}
-
-		return <Tag name='additional_skills_reminder'>
-			Always check if any skills apply to the user's request. If so, use the {ToolName.ReadFile} tool to read the corresponding SKILL.md files. Multiple skill files may be needed for a single request. These files contain best practices built from testing that are needed for high-quality outputs.<br />
-		</Tag>;
+class TaggedNotebookReminder extends NotebookReminderInstructions {
+	override render(state: void, sizing: PromptSizing) {
+		const reminder = super.render(state, sizing);
+		return reminder && <Tag name='reminderInstructions'>{reminder}</Tag>;
 	}
 }
 

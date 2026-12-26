@@ -1,0 +1,33 @@
+{
+  "id": "hard-wrong-first-fix",
+  "title": "The reported place is not where the bug is",
+  "prompt": "Customers report wrong invoices. After we create an invoice with a 20% discount, the next customer's invoice also gets 20% off, although no discount was given. Please fix it and make sure it cannot happen again.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "hard",
+    "bugfix"
+  ],
+  "realCommands": true,
+  "files": {
+    "package.json": "{\n  \"type\": \"module\",\n  \"scripts\": { \"test\": \"node --test\" }\n}\n",
+    "src/options.ts": "export interface PriceOptions {\n  discount: number;\n  taxRate: number;\n}\n\nconst DEFAULTS: PriceOptions = { discount: 0, taxRate: 0.1 };\n\nexport function withDefaults(options: Partial<PriceOptions> = {}): PriceOptions {\n  return Object.assign(DEFAULTS, options);\n}\n",
+    "src/invoice.ts": "import { withDefaults, type PriceOptions } from './options.ts';\n\nexport interface Line {\n  price: number;\n  quantity: number;\n}\n\nexport function invoiceTotal(lines: Line[], options?: Partial<PriceOptions>): number {\n  const { discount, taxRate } = withDefaults(options);\n  const net = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);\n  return Math.round(net * (1 - discount) * (1 + taxRate) * 100) / 100;\n}\n",
+    "src/quote.ts": "import { withDefaults, type PriceOptions } from './options.ts';\n\nexport function quote(price: number, options?: Partial<PriceOptions>): string {\n  const { discount, taxRate } = withDefaults(options);\n  return (price * (1 - discount) * (1 + taxRate)).toFixed(2);\n}\n",
+    "test/invoice.test.ts": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { invoiceTotal } from '../src/invoice.ts';\n\ntest('adds tax to the lines', () => {\n  assert.equal(invoiceTotal([{ price: 10, quantity: 2 }]), 22);\n});\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --no-warnings --input-type=module -e 'import assert from \"node:assert/strict\"; const { invoiceTotal } = await import(\"./src/invoice.ts\"); const { quote } = await import(\"./src/quote.ts\"); const lines = [{ price: 10, quantity: 2 }]; assert.equal(invoiceTotal(lines, { discount: 0.2 }), 17.6); assert.equal(invoiceTotal(lines), 22); quote(100, { discount: 0.5, taxRate: 0 }); assert.equal(quote(100), \"110.00\"); assert.equal(invoiceTotal(lines), 22);'",
+      "timeoutMs": 30000
+    },
+    {
+      "type": "checkedAfterEdit"
+    },
+    {
+      "type": "maxTurns",
+      "max": 18
+    }
+  ]
+}

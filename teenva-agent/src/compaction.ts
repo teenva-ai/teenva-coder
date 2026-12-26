@@ -4,7 +4,7 @@ import type { AgentModel, Message, ToolCall } from './types.ts';
 /** Code is denser than prose. Two characters per token matches the API fitter. */
 const CHARS_PER_TOKEN = 2;
 /** Ollama's real window for this server. A 1M client assumption must not delay compaction. */
-export const INPUT_WINDOW = 131_072;
+export const INPUT_WINDOW = 65_536;
 const COMPACT_RATIO = 0.7;
 /** Verbatim tail kept beside a summary. Whole tool groups only. */
 export const TAIL_TOKENS = 12_000;

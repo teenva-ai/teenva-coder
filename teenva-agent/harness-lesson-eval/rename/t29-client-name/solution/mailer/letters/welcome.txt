@@ -1,0 +1,2 @@
+$greeting
+this is ${client_name}'s new account at $shop.

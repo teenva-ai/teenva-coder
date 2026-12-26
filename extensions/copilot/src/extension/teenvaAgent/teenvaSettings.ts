@@ -4,7 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
+import { isTeenvaModelSelection } from '../../../../../teenva-agent/src/chat-selection.ts';
 import { normalizeInjectionMode, type KnowledgeInjectionMode } from '../../../../../teenva-agent/src/knowledge/protocol.ts';
+import { useCopilotAgentLoop } from './copilotLoopSetting';
 import { normalizePreRetrievalTokens } from './preRetrieval';
 
 /** `auto` lets the server decide from the phase. `on` and `off` force the model's thinking. */
@@ -88,6 +90,27 @@ const REMOTE_RERANK_MS_SETTING = 'teenva.agent.remoteRerankMs';
 export function teenvaRemoteRerankMs(): number | undefined {
 	const value = read<number>(REMOTE_RERANK_MS_SETTING);
 	return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+const REASONING_FLOW_SETTING = 'teenva.agent.reasoningFlow';
+
+/** Whether the loop picks reasoning per step. Off unless switched on. A user's own `on` or `off` always wins. */
+export function teenvaReasoningFlow(modelId: string | undefined): boolean {
+	return !!modelId && isTeenvaModelSelection({ id: modelId, vendor: 'customendpoint' }) && teenvaReasoning() === 'auto' && read<boolean>(REASONING_FLOW_SETTING) === true;
+}
+
+const SHORT_PROMPT_SETTING = 'teenva.agent.shortPrompt';
+
+/** Whether the Teenva model gets its own shorter base prompt. It relies on the working-style block, so it needs the coding-agent loop. */
+export function teenvaShortPrompt(modelId: string | undefined): boolean {
+	return !!modelId && isTeenvaModelSelection({ id: modelId, vendor: 'customendpoint' }) && read<boolean>(SHORT_PROMPT_SETTING) === true && useCopilotAgentLoop();
+}
+
+const REPLAY_REASONING_SETTING = 'teenva.agent.replayReasoning';
+
+/** Whether the model gets its own earlier reasoning of this turn back on the next step. Only for the Teenva model. Default on. */
+export function teenvaReplaysReasoning(modelId: string | undefined): boolean {
+	return !!modelId && isTeenvaModelSelection({ id: modelId, vendor: 'customendpoint' }) && read<boolean>(REPLAY_REASONING_SETTING) !== false;
 }
 
 export function teenvaFallbackModel(): string | undefined {

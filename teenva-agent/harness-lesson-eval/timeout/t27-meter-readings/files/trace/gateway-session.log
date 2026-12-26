@@ -1,0 +1,44 @@
+Oct 29 01:00:02 edge-1 gc[902]: debug: heap 208MB after minor collection
+Oct 29 01:00:03 edge-1 sync[1145]: info: connecting to gw.grid-operator.example
+Oct 29 01:00:03 edge-1 gateway[1454]: info: reader-3 connected from 203.0.113.9
+Oct 29 01:00:03 edge-1 gateway[1454]: debug: reader-3 SUBSCRIBE topic=readings window=64 held until session is open
+Oct 29 01:00:03 edge-1 gateway[1454]: info: reader-3 HELLO proto=2 not answered, accepted range is 3-4
+Oct 29 01:00:04 edge-1 gateway[1454]: info: 169 readings queued for zone 1
+Oct 29 01:00:07 edge-1 sync[1145]: error: Error: opening the session timed out
+Oct 29 01:00:07 edge-1 gateway[1454]: info: reader-3 disconnected
+Oct 29 01:00:07 edge-1 scheduler[759]: info: tick: 2 due, 1 running
+Oct 29 01:00:08 edge-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Oct 29 01:00:10 edge-1 gateway[1454]: warn: reader-14 acknowledged late
+Oct 29 01:00:10 edge-1 gateway[1454]: info: reader-17 WELCOME window=34
+Oct 29 01:00:10 edge-1 scheduler[759]: info: tick: 3 due, 0 running
+Oct 29 01:00:11 edge-1 gateway[1454]: info: 443 readings queued for zone 1
+Oct 29 01:00:11 edge-1 metrics[1459]: info: flushed 140 series
+Oct 29 01:00:12 edge-1 gateway[1454]: warn: reader-7 acknowledged late
+Oct 29 01:00:14 edge-1 gateway[1454]: warn: reader-12 acknowledged late
+Oct 29 01:00:14 edge-1 scheduler[759]: info: tick: 4 due, 2 running
+Oct 29 01:00:16 edge-1 gc[902]: debug: heap 144MB after minor collection
+Oct 29 01:00:17 edge-1 gateway[1454]: info: reader-8 WELCOME window=41
+Oct 29 01:00:17 edge-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Oct 29 01:00:18 edge-1 gc[902]: debug: heap 236MB after minor collection
+Oct 29 01:00:20 edge-1 sync[1145]: info: connecting to gw.grid-operator.example
+Oct 29 01:00:20 edge-1 gateway[1454]: debug: reader-3 SUBSCRIBE topic=readings window=64 held until session is open
+Oct 29 01:00:20 edge-1 gateway[1454]: info: reader-3 HELLO proto=2 not answered, accepted range is 3-4
+Oct 29 01:00:20 edge-1 gateway[1454]: debug: keep-alive reader-10
+Oct 29 01:00:21 edge-1 gateway[1454]: info: reader-16 WELCOME window=58
+Oct 29 01:00:22 edge-1 scheduler[759]: info: tick: 1 due, 0 running
+Oct 29 01:00:23 edge-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Oct 29 01:00:24 edge-1 metrics[1459]: info: flushed 151 series
+Oct 29 01:00:24 edge-1 sync[1145]: error: Error: opening the session timed out
+Oct 29 01:00:24 edge-1 gateway[1454]: debug: keep-alive reader-17
+Oct 29 01:00:27 edge-1 gc[902]: debug: heap 210MB after minor collection
+Oct 29 01:00:29 edge-1 gateway[1454]: info: 351 readings queued for zone 1
+Oct 29 01:00:30 edge-1 gateway[1454]: warn: reader-13 acknowledged late
+Oct 29 01:00:33 edge-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Oct 29 01:00:34 edge-1 scheduler[759]: info: tick: 4 due, 1 running
+Oct 29 01:00:34 edge-1 gc[902]: debug: heap 160MB after minor collection
+Oct 29 01:00:35 edge-1 gateway[1454]: debug: keep-alive reader-9
+Oct 29 01:00:36 edge-1 gateway[1454]: info: 329 readings queued for zone 3
+Oct 29 01:00:37 edge-1 metrics[1459]: info: flushed 49 series
+Oct 29 01:00:41 edge-1 gateway[1454]: info: reader-9 WELCOME window=45
+Oct 29 01:00:41 edge-1 gateway[1454]: debug: keep-alive reader-15
+Oct 29 01:00:42 edge-1 metrics[1459]: info: flushed 174 series

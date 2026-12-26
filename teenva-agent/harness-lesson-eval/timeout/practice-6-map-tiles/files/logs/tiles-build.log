@@ -1,0 +1,40 @@
+21:00:02.000 | INFO  | tiles          | zoom 6: 4096 tiles
+21:00:02.582 | INFO  | metrics        | flushed 142 series
+21:00:06.278 | INFO  | scheduler      | tick: 1 due, 2 running
+21:00:07.158 | INFO  | scheduler      | tick: 3 due, 2 running
+21:00:08.097 | DEBUG | gc             | heap 195MB after minor collection
+21:00:12.385 | DEBUG | gc             | heap 229MB after minor collection
+21:00:13.113 | INFO  | metrics        | flushed 185 series
+21:00:13.383 | DEBUG | tiles          | 6/39/2 200 67ms
+21:00:13.875 | DEBUG | tiles          | 6/21/18 200 90ms
+21:00:13.971 | INFO  | metrics        | flushed 145 series
+21:00:14.000 | INFO  | tileserver     | load 0.93, shedding for 750 ms
+21:00:14.000 | WARN  | tiles          | 6/12/3 503 x-cooldown=750
+21:00:14.000 | DEBUG | tiles          | 6/12/3 again in 750000ms
+21:00:14.000 | ERROR | tiles          | Error: tile build timed out
+21:00:14.800 | INFO  | tileserver     | load 0.61, accepting requests
+21:00:22.550 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+21:00:23.124 | INFO  | scheduler      | tick: 1 due, 2 running
+21:00:24.406 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+21:00:27.148 | INFO  | metrics        | flushed 49 series
+21:00:28.405 | INFO  | metrics        | flushed 97 series
+21:00:28.989 | DEBUG | gc             | heap 190MB after minor collection
+21:00:30.763 | INFO  | scheduler      | tick: 3 due, 1 running
+21:00:31.165 | DEBUG | gc             | heap 178MB after minor collection
+21:00:37.244 | INFO  | scheduler      | tick: 3 due, 1 running
+21:00:40.105 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+21:00:40.858 | DEBUG | tiles          | 6/57/49 200 37ms
+21:00:41.979 | DEBUG | gc             | heap 194MB after minor collection
+21:00:42.244 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+21:00:45.402 | DEBUG | tiles          | 6/63/40 200 74ms
+21:00:51.520 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+21:00:53.919 | INFO  | scheduler      | tick: 1 due, 2 running
+21:00:54.525 | INFO  | metrics        | flushed 88 series
+21:00:57.133 | INFO  | metrics        | flushed 95 series
+21:00:59.400 | INFO  | scheduler      | tick: 2 due, 0 running
+21:00:59.924 | DEBUG | gc             | heap 156MB after minor collection
+21:01:01.999 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+21:01:04.742 | DEBUG | tiles          | 6/42/19 200 54ms
+21:01:07.813 | DEBUG | tiles          | 6/36/20 200 58ms
+21:01:07.988 | DEBUG | gc             | heap 226MB after minor collection
+21:01:08.407 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0

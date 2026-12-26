@@ -1,0 +1,4 @@
+{
+  "title": "Removed group still has access",
+  "prompt": "Access is wrong after we take a group out of another one. 'wiki' is granted to 'company', which contains 'staff', which contains 'contractors' with eve in it. After directory.remove_group('staff', 'contractors') from access/directory.py, access.can('eve', 'wiki') is still True if it was asked before, but it should be False. Please fix it."
+}

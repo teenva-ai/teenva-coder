@@ -1,0 +1,4 @@
+{
+  "title": "Rename the total key of summarize",
+  "prompt": "`summarize()` in src/orders/summary.js returns an object with a key called `total`; rename that key to `amount` please, without keeping the old one. The page object from src/paging/page.js also has a `total`, which is the number of rows and must stay as it is. The CSV and the texts must not change."
+}

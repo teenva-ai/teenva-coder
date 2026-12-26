@@ -1,0 +1,4 @@
+{
+  "title": "Rename Sensor.read to measure",
+  "prompt": "Please rename the method `read` of the sensors in sensors/base.py to `measure`. Log files have a `read` as well, that one is not meant. The sensors shouldn't have a `read` afterwards."
+}

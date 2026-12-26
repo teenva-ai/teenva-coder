@@ -6,9 +6,9 @@
 import * as vscode from 'vscode';
 import type { RuntimeGuardOptions } from '../../../../../teenva-agent/src/finish-guard.ts';
 
-/** Block an edit to a file that was not read, and a signature change with no usage lookup. One nudge each. */
+/** Block an edit to a file that was not read since it last changed, and a signature change with no usage lookup. One nudge each. */
 export const TEENVA_GUARD_READ_BEFORE_EDIT = 'teenva.agent.guards.readBeforeEdit';
-/** Ask for a requirements checklist and a review of a large change before task_complete. One nudge each. */
+/** Before task_complete: name open todos and stated requirements the answer leaves out, and ask for a review of a large change. One nudge each. */
 export const TEENVA_GUARD_FINISH_CHECKS = 'teenva.agent.guards.finishChecks';
 /** After a rename, refuse `task_complete` once while the old name is still used in the workspace. */
 export const TEENVA_GUARD_STALE_RENAMES = 'teenva.agent.guards.staleRenames';
@@ -51,6 +51,27 @@ export const TEENVA_GUARD_OPEN_TODOS = 'teenva.agent.guards.openTodos';
 
 export function openTodosEnabled(): boolean {
 	return enabled(TEENVA_GUARD_OPEN_TODOS);
+}
+
+/** Run the finish checks when the model stops in Agent mode too, where `task_complete` is not offered. */
+export const TEENVA_GUARD_AGENT_STOP_CHECKS = 'teenva.agent.guards.agentStopChecks';
+
+export function agentStopChecksEnabled(): boolean {
+	return enabled(TEENVA_GUARD_AGENT_STOP_CHECKS);
+}
+
+/** One review of a large change by the same model with fresh context. Off unless switched on. */
+export const TEENVA_GUARD_INDEPENDENT_REVIEW = 'teenva.agent.guards.independentReview';
+
+export function independentReviewEnabled(): boolean {
+	return vscode.workspace?.getConfiguration?.()?.get<boolean>(TEENVA_GUARD_INDEPENDENT_REVIEW) === true;
+}
+
+/** Short notes: reproduce a reported bug first, name the cause of a failed check, stop going in circles. */
+export const TEENVA_GUARD_WORK_HABITS = 'teenva.agent.guards.workHabits';
+
+export function workHabitsEnabled(): boolean {
+	return enabled(TEENVA_GUARD_WORK_HABITS);
 }
 
 /** After a checkpoint restore, list the terminal commands that ran since and were not reverted. */

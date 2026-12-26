@@ -1,0 +1,1 @@
+{ "lockWaitMs": 15000, "lockPollMs": 50, "ledgerRetries": 2 }

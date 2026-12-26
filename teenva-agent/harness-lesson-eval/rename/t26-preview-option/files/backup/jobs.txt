@@ -1,0 +1,2 @@
+photos: /home/photos --keep 30
+check: /home/photos --dry-run --target /mnt/check

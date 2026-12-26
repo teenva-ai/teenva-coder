@@ -135,8 +135,6 @@ class BestPracticesTool implements ICopilotTool<IBestPracticesParams> {
 				await ensureKnowledgeDetail();
 				const rule = await service.getDetailed(id);
 				if (rule) {
-					const { notePlanKnowledgeHit } = await import('../codingAgentPlanGuard');
-					notePlanKnowledgeHit(undefined, [rule.id]);
 					return textResult(capKnowledgeText(formatKnowledgeRule(rule)));
 				}
 				return textResult(capKnowledgeText(`No rule with the id ${id.slice(0, 40)}. Search by describing the concern in "query" instead.`));
@@ -164,8 +162,6 @@ class BestPracticesTool implements ICopilotTool<IBestPracticesParams> {
 					tokenBudget: 450,
 				}, abort.signal);
 				if (result.text.trim()) {
-					const { notePlanKnowledgeHit } = await import('../codingAgentPlanGuard');
-					notePlanKnowledgeHit(undefined, result.rules.map(hit => hit.id));
 					return textResult(capKnowledgeText(result.text));
 				}
 				return textResult(NOTHING_FOUND);

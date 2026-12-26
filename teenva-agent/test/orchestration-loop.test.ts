@@ -7,7 +7,7 @@ import { MemoryHost } from '../src/memory-host.ts';
 import { buildSystemPrompt, SYSTEM_PROMPT } from '../src/prompt.ts';
 import { runAgent } from '../src/runtime.ts';
 import { isVerifyNudge, verifyNudgeEnabledByEnv } from '../src/verification.ts';
-import { DELEGATION_NOTE, delegationNoteEnabled, WORKING_STYLE_NOTE } from '../src/working-style.ts';
+import { DELEGATION_NOTE, delegationNoteEnabled, WORKING_STYLE_NOTE, workingStyleNote } from '../src/working-style.ts';
 import type { AgentModel, ModelRequest, ModelResponse, RunOptions } from '../src/types.ts';
 
 const profile = { id: 'teenva-ai', vision: false, maxInputTokens: 128_000, maxOutputTokens: 16_000 };
@@ -251,8 +251,8 @@ describe('delegation guidance (6.11.F4)', () => {
 	it('is short, static and names when to delegate and when not to', () => {
 		assert.ok(DELEGATION_NOTE.length < 700, `${DELEGATION_NOTE.length} chars`);
 		assert.match(DELEGATION_NOTE, /broad exploration/);
-		assert.match(DELEGATION_NOTE, /explore or review/);
-		assert.match(DELEGATION_NOTE, /best_of_n/);
+		assert.match(DELEGATION_NOTE, /review of a large change/);
+		assert.doesNotMatch(DELEGATION_NOTE, /best_of_n/);
 		assert.match(DELEGATION_NOTE, /Do not delegate a small fix/);
 		assert.doesNotMatch(DELEGATION_NOTE, /\d{4}-\d{2}-\d{2}/);
 		assert.ok(WORKING_STYLE_NOTE.includes(DELEGATION_NOTE));
@@ -263,6 +263,16 @@ describe('delegation guidance (6.11.F4)', () => {
 		assert.equal(delegationNoteEnabled({ TEENVA_DELEGATION_NOTE: 'off' }), false);
 		assert.equal(buildSystemPrompt({ maxOutputTokens: 32_000, rules: [], skillCatalog: '' }), SYSTEM_PROMPT);
 		assert.doesNotMatch(SYSTEM_PROMPT, /Delegating/);
+	});
+
+	it('each host gets its own tool names', () => {
+		const editor = /manage_todo_list|get_errors|vscode_askQuestions|runSubagent/;
+		const standalone = /todo_write|run_tests|ask_user|\btask only for/;
+		assert.match(WORKING_STYLE_NOTE, editor);
+		assert.doesNotMatch(WORKING_STYLE_NOTE, standalone);
+		assert.match(workingStyleNote('standalone'), standalone);
+		assert.doesNotMatch(workingStyleNote('standalone'), editor);
+		assert.equal(workingStyleNote('editor', { TEENVA_DELEGATION_NOTE: '0' }).includes('# Delegating'), false);
 	});
 
 	it('the whole working-style block stays small enough for a small-task prompt', () => {

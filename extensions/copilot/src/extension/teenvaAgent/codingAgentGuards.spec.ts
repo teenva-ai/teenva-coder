@@ -78,10 +78,13 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-test('task_complete asks once for a requirements checklist, then lets the model finish', async () => {
-	const first = await taskCompleteGate(input());
-	expect(first.refusal).toMatch(/task_complete blocked once: .*never stated the requirements/);
-	const second = await taskCompleteGate(input());
+const CHECKLIST = ['Requirements:\n- [ ] add retry option to the http client\n- [ ] document the setting in the readme'];
+
+test('task_complete asks nothing when no requirements were stated, and names a stated one only once', async () => {
+	expect((await taskCompleteGate(input({ requestId: 'none' }))).refusal).toBeUndefined();
+	const first = await taskCompleteGate(input({ assistantTexts: CHECKLIST }));
+	expect(first.refusal).toMatch(/task_complete blocked once: [^]*document the setting/);
+	const second = await taskCompleteGate(input({ assistantTexts: CHECKLIST }));
 	expect(second.refusal).toBeUndefined();
 });
 
@@ -103,8 +106,8 @@ test('question turns, no-change turns and a switched-off gate are left alone', a
 test('a hard refusal does not spend the nudge', async () => {
 	const blocked = await taskCompleteGate(input({ diagnostics: [{ path: 'a.ts', message: 'boom' }] }));
 	expect(blocked.refusal).toMatch(/diagnostic/);
-	const next = await taskCompleteGate(input());
-	expect(next.refusal).toMatch(/requirements/);
+	const next = await taskCompleteGate(input({ assistantTexts: CHECKLIST }));
+	expect(next.refusal).toMatch(/document the setting/);
 });
 
 test('a multi-file change gets one review nudge (L0) after the requirements are done', async () => {

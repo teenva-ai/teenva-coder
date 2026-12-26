@@ -6,7 +6,9 @@ import { runAgent } from '../runtime.ts';
 import type { RuntimeGuardOptions } from '../finish-guard.ts';
 import { isVerifyNudge } from '../verification.ts';
 import type { AgentModel, Message, ModelProfile, ToolEvent } from '../types.ts';
-import { runTaskBuildCheck, type BuildRunner } from './build-judge.ts';
+import { runTaskBuildCheck, workspaceFilesOf, type BuildRunner } from './build-judge.ts';
+import { runRealCheck } from './real-check.ts';
+import { liveReasoningOptions } from './live.ts';
 import { getKnowledgeService } from '../knowledge/service.ts';
 import { labelFailures } from './failures.ts';
 import { collectKnowledgeInfo, emptyKnowledgeInfo, recordRequests } from './knowledge-info.ts';
@@ -31,6 +33,7 @@ const SCRIPT_GUARDS_OFF: RuntimeGuardOptions = {
 	review: false,
 	planQuality: false,
 	verify: false,
+	workHabits: false,
 };
 
 const DEFAULT_PROFILE: ModelProfile = {
@@ -100,6 +103,12 @@ async function runTask(
 	}
 
 	host.commandResults = (task.commandResults ?? []).map(entry => ({ ...entry }));
+	if (task.realCommands && liveModel) {
+		host.runCommand = async command => {
+			host.commands.push(command);
+			return runRealCheck(command, workspaceFilesOf(host), workspaceRoot, buildRunner);
+		};
+	}
 
 	const toolsUsed: string[] = [];
 	const steps: ToolStep[] = [];
@@ -133,8 +142,9 @@ async function runTask(
 		model,
 		backoff: async () => {},
 		harnessTools: true,
-		guards: task.guards ?? (driver === 'script' ? SCRIPT_GUARDS_OFF : undefined),
+		guards: task.guards ?? (driver === 'script' ? SCRIPT_GUARDS_OFF : process.env.TEENVA_HARNESS_HABITS === '0' ? { workHabits: false } : undefined),
 		approve: async () => false,
+		...(driver === 'live' ? liveReasoningOptions() : {}),
 		...(knowledge ? { knowledge } : {}),
 		...(task.maxTurns !== undefined ? { maxTurns: task.maxTurns } : {}),
 		onTool: (event: ToolEvent) => {

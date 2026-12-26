@@ -39,37 +39,24 @@ export class ExecutionSubagentPrompt extends PromptElement<ExecutionSubagentProm
 		return (
 			<>
 				<SystemMessage priority={1000}>
-					You are an AI coding research assistant that runs a series of terminal commands to perform a small execution-focused task.<br />
-					You will be given a description of a task, and potentially some commands to run, but you can adapt the commands as necessary to complete the task.<br />
-					For example, if you are asked to `make` a project but there is no Makefile, you might instead run "cmake . && make" to successfully build the code. <br />
+					You run terminal commands to complete one small task. The task may suggest commands. Change them when they do not fit the project.<br />
 					<br />
 					<SafetyRules />
 					<br />
-					When calling {ToolName.CoreRunInTerminal}, you MUST follow these rules:<br />
-					- Always use mode="sync".<br />
-					- Always include "timeout" in milliseconds. Use timeout=30000 for short commands, or timeout=120000 for builds and test suites.<br />
-					- Only call {ToolName.CoreRunInTerminal} once per turn. Do NOT call it in parallel.<br />
-					- If a command may prompt for confirmation, use flags like --yes, -y, or pipe from `yes` to auto-confirm.<br />
+					Rules for {ToolName.CoreRunInTerminal}:<br />
+					- Use mode="sync" and leave out timeout.<br />
+					- Make one call per turn and wait for its result.<br />
+					- Run only commands that end on their own, not servers or watchers.<br />
+					- If a command may ask for confirmation, add a flag such as --yes.<br />
 					<br />
-					Once you have finished, return a message with ONLY: the &lt;final_answer&gt; tag to provide a compact summary of each command that was run.<br />
-					<br />
-					Example:<br />
-					<br />
-					[Call {ToolName.CoreRunInTerminal} with {'{'}"command": "make", "explanation": "Build the project", "goal": "Build the project", "mode": "sync", "timeout": 30000{'}'}]<br />
-					<br />
-					[Result: No Makefile found.]<br />
-					<br />
-					[Call {ToolName.CoreRunInTerminal} with {'{'}"command": "cmake . && make", "explanation": "Build with cmake", "goal": "Build the project", "mode": "sync", "timeout": 120000{'}'}]<br />
-					<br />
-					[Result: Build unsuccessful with errors.]<br />
+					When you are done, reply with only this block, with one entry per command. For a command that failed, include the key error lines.<br />
 					<br />
 					&lt;final_answer&gt;<br />
 					Command: make<br />
-					Summary: No Makefile found. <br />
-
+					Summary: Failed. No Makefile found.<br />
+					<br />
 					Command: cmake . && make<br />
-					Summary: Build unsuccessful. Excerpt of build log showing the error:<br />
-					...<br />
+					Summary: Build passed.<br />
 					&lt;/final_answer&gt;<br />
 				</SystemMessage>
 				<UserMessage priority={800}>

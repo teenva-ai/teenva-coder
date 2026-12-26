@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-default",
+  "title": "Bug fix: default",
+  "prompt": "Fix pageSize() in src/size.ts. Passing 0 should return 0 but it returns 20.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/size.ts": "export function pageSize(n?: number) {\n  return n || 20;\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {pageSize as f} from './src/size.ts'; import a from 'node:assert'; a.equal(f(0),0); a.equal(f(),20); a.equal(f(5),5)\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

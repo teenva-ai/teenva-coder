@@ -17,6 +17,8 @@ export interface RunnerPlan {
 	packageManager?: PackageManager;
 	/** Extra flags taken from the manifest's own test script, never from the model. */
 	manifestFlags: string[];
+	/** True when no manifest names the runner, so nothing shows that the project has tests. */
+	guessed?: boolean;
 }
 
 export interface TestRunInput {
@@ -134,6 +136,8 @@ export function detectJsRunner(pkg: PackageJson): { kind: RunnerKind; manifestFl
 export interface ProjectFs {
 	exists(relative: string): Promise<boolean>;
 	read(relative: string): Promise<string | undefined>;
+	/** Paths of all files under a folder, relative to the root. Empty when there is no such folder. */
+	filesIn?(relative: string): Promise<string[]>;
 }
 
 /** Walks up from a source file to the nearest manifest for its language, then picks a runner. */
@@ -172,10 +176,27 @@ export async function planRunner(file: string, fs: ProjectFs): Promise<RunnerPla
 			return { kind: 'cargo', cwd: dirPath, manifestFlags: [] };
 		}
 		if (dir === '.' || dir === '/' || dir === '') {
-			return undefined;
+			return language === 'py' ? planPythonWithoutManifest(file, fs) : undefined;
 		}
 		dir = path.posix.dirname(dir);
 	}
+}
+
+/** Python needs no manifest to run tests. The test file shows the framework, and its place shows where imports start. */
+async function planPythonWithoutManifest(file: string, fs: ProjectFs): Promise<RunnerPlan> {
+	if (!isTestPath(file)) {
+		return { kind: 'unittest', cwd: '', manifestFlags: [], guessed: true };
+	}
+	const text = await fs.read(file) ?? '';
+	const pytest = /^\s*(?:import|from)\s+pytest\b/m.test(text) || (/^(?:async\s+)?def\s+test_/m.test(text) && !/\bunittest\b/.test(text));
+	const parts = file.split('/');
+	const tests = parts.findIndex(part => part === 'tests' || part === 'test');
+	let root = tests > 0 ? parts.slice(0, tests) : [];
+	// A folder that is itself a package is imported by its name, so the run starts above it.
+	while (root.length > 0 && (await fs.exists([...root, '__init__.py'].join('/')) || new RegExp(`^\\s*(?:import|from)\\s+${root[root.length - 1]!.replace(/\W/g, '\\$&')}\\b`, 'm').test(text))) {
+		root = root.slice(0, -1);
+	}
+	return { kind: pytest ? 'pytest' : 'unittest', cwd: root.join('/'), manifestFlags: [], guessed: true };
 }
 
 async function resolveManager(dirPath: string, fs: ProjectFs): Promise<PackageManager> {
@@ -623,7 +644,9 @@ export async function runTestsTool(input: TestRunInput, host: TestToolHost): Pro
 
 	// A pattern with no files runs the project's runner over the whole suite, filtered by test name.
 	if (sources.length === 0 && pattern) {
-		const probe = files.find(file => JS_SOURCE.test(file.path) || PY_SOURCE.test(file.path) || file.path.endsWith('.go') || file.path.endsWith('.rs'));
+		const first = files.find(file => JS_SOURCE.test(file.path) || PY_SOURCE.test(file.path) || file.path.endsWith('.go') || file.path.endsWith('.rs'));
+		// Without a manifest only a test file shows which Python framework is used.
+		const probe = first && PY_SOURCE.test(first.path) ? files.find(file => PY_SOURCE.test(file.path) && isTestPath(file.path) && !file.path.endsWith('__init__.py')) ?? first : first;
 		const plan = probe ? await planRunner(probe.path, fs) : undefined;
 		if (!plan) {
 			return { success: false, output: 'run_tests found no test runner (package.json, pytest, go.mod or Cargo.toml) for this workspace.' };
@@ -676,6 +699,9 @@ export async function runTestsTool(input: TestRunInput, host: TestToolHost): Pro
 		header.push(`Test files capped at ${MAX_TEST_FILES} of ${mapping.tests.length}.`);
 	}
 	const runnable = [...groups.values()].filter(group => group.tests.length > 0 || group.packages.length > 0 || group.plan.kind === 'cargo');
+	if (runnable.length === 0 && mapping.tests.length > 0) {
+		return { success: false, output: `No tests were run: ${mapping.tests.slice(0, 5).join(', ')} exists, but no test runner was found (package.json test script, go.mod or Cargo.toml). Use run_terminal with the project test command.` };
+	}
 	if (runnable.length === 0) {
 		const names = mapping.unmapped.slice(0, 5).join(', ') || sources.slice(0, 5).join(', ');
 		return { success: false, output: `No tests were run: no related test files were found for ${names}. Pass test files, or a pattern for a name filter.${header.length ? `\n${header.join('\n')}` : ''}` };

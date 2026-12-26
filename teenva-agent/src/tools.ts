@@ -26,6 +26,7 @@ import type { ToolResultCache } from './tool-cache.ts';
 import type { AgentMode, Goal, Message, RunOptions, Skill, TeenvaHost, ToolOutcome } from './types.ts';
 import { toolBoundaryReason } from './workspace-boundary.ts';
 import { commitMessageTool, gitCommitTool, type CommitDeps } from './commit-tool.ts';
+import { searchGlobMatches } from './search-glob.ts';
 import { parsePorcelain, runTestsTool, type TestToolHost } from './test-tool.ts';
 import { toolSwitchOn } from './tool-definitions.ts';
 import { findComponentsTool } from './components-tool.ts';
@@ -108,8 +109,30 @@ export interface ToolContext {
 	mcpToolNames: ReadonlySet<string>;
 	/** Headless harness opt-in for read_files/edit/delete_file/run_terminal. */
 	harnessTools?: boolean;
+	/** Review, security and ui-consistency subagents may read files on every host. */
+	reviewer?: boolean;
 	/** Blocks a near-duplicate UI component create once per path in this run. */
 	componentReuse?: ComponentReuseGuard;
+}
+
+/** What reading and searching need. A reviewer outside the agent loop has no more than this. */
+export type ReaderContext = Pick<ToolContext, 'host' | 'vision' | 'hook' | 'searchIndex'>;
+
+/** `read_file` and `search` for the editor's independent review. Nothing else runs here, so the review cannot change anything. */
+export async function runReviewerTool(name: string, rawInput: unknown, ctx: ReaderContext): Promise<string> {
+	const input = asRecord(rawInput);
+	try {
+		if (name === 'read_file') {
+			const file = { ...input, path: input.path ?? input.filePath };
+			return capResult(redactSecrets((await readFiles({ files: [file] }, ctx)).output));
+		}
+		if (name === 'search') {
+			return capResult(redactSecrets((await search({ ...input, kind: input.kind === 'files' ? 'files' : 'lexical' }, ctx)).output));
+		}
+		return `Unknown tool ${name}. Use read_file or search.`;
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
 }
 
 async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
@@ -117,7 +140,7 @@ async function dispatch(name: string, input: Record<string, unknown>, ctx: ToolC
 		case 'search':
 			return search(input, ctx);
 		case 'read_files':
-			return ctx.harnessTools ? readFiles(input, ctx) : { success: false, output: `Unknown tool ${name}` };
+			return ctx.harnessTools || ctx.reviewer ? readFiles(input, ctx) : { success: false, output: `Unknown tool ${name}` };
 		case 'edit':
 			return ctx.harnessTools ? editFile(input, ctx) : { success: false, output: `Unknown tool ${name}` };
 		case 'delete_file':
@@ -207,7 +230,7 @@ async function callMcpTool(name: string, input: Record<string, unknown>, ctx: To
 	}
 }
 
-async function readFiles(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+async function readFiles(input: Record<string, unknown>, ctx: ReaderContext): Promise<ToolOutcome> {
 	const files = Array.isArray(input.files) ? input.files : [];
 	if (files.length === 0) {
 		return { success: false, output: 'read_files requires files' };
@@ -381,20 +404,24 @@ async function runTerminal(input: Record<string, unknown>, ctx: ToolContext): Pr
 	};
 }
 
-async function search(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutcome> {
+async function search(input: Record<string, unknown>, ctx: ReaderContext): Promise<ToolOutcome> {
 	const query = String(input.query ?? '');
 	if (!query) {
 		return { success: false, output: 'search requires a query' };
 	}
 	const scope = typeof input.path === 'string' ? input.path : undefined;
 	const glob = typeof input.glob === 'string' ? input.glob : undefined;
+	if (input.kind === 'files') {
+		const found = await filesByName(ctx.host, query, glob, scope);
+		return { success: true, output: `Search: file names.\n${fileNameReport(found, MAX_NAME_HITS) || 'No file has a matching name.'}` };
+	}
 	const decision = resolveSearchKind({
 		requested: typeof input.kind === 'string' ? input.kind : undefined,
 		query,
 		index: ctx.searchIndex,
 	});
 	if (decision.kind === 'semantic' && ctx.searchIndex) {
-		const hits = rankChunks(query, chunksInScope(ctx.searchIndex.chunks, scope, glob));
+		const hits = rankChunks(query, chunksInScope(ctx.searchIndex.chunks, ctx.host.workspaceRoot, scope, glob));
 		if (hits.length > 0) {
 			const body = hits.map(chunk => `${chunk.path}:${chunk.startLine}: ${chunk.symbol}`).join('\n');
 			return { success: true, output: `${decision.note}\n${body}`, paths: scope ? [scope] : hits.map(chunk => chunk.path) };
@@ -403,19 +430,52 @@ async function search(input: Record<string, unknown>, ctx: ToolContext): Promise
 		return { success: true, output: `Search: lexical. Semantic index had no confident hit.\n${output}`, paths: scope ? [scope] : undefined };
 	}
 	const output = await ctx.host.search({ query, glob, path: scope });
-	return { success: true, output: `${decision.note}\n${output}`, paths: scope ? [scope] : undefined };
+	const hint = output.startsWith('No matches') ? await noMatchHint(ctx.host, query, glob, scope) : '';
+	return { success: true, output: `${decision.note}\n${output}${hint}`, paths: scope ? [scope] : undefined };
 }
 
-function chunksInScope(chunks: SearchIndex['chunks'], scope: string | undefined, glob: string | undefined): SearchIndex['chunks'] {
+const MAX_NAME_HITS = 100;
+const MAX_HINT_FILES = 10;
+
+/** Workspace files whose name or path matches the query, which is a glob or a part of the path. Relative to the root. */
+async function filesByName(host: TeenvaHost, query: string | undefined, glob: string | undefined, scope: string | undefined): Promise<string[]> {
+	const root = host.workspaceRoot;
+	const paths = await host.listPaths?.() ?? (await host.listFiles()).map(file => file.path);
+	const wanted = query?.trim().toLowerCase();
+	const isGlob = wanted !== undefined && /[*?{]/.test(wanted);
+	return paths
+		.map(file => path.relative(root, file).split(path.sep).join('/'))
+		.filter(file => !file.startsWith('../') && !file.startsWith('.teenva/')
+			&& (!scope || `${root}/${file}`.includes(scope.replace(/^\.\//, '')))
+			&& (!glob || searchGlobMatches(root, file, glob))
+			&& (wanted === undefined || (isGlob ? searchGlobMatches(root, file.toLowerCase(), wanted) : file.toLowerCase().includes(wanted))))
+		.sort();
+}
+
+function fileNameReport(files: readonly string[], limit: number): string {
+	const more = files.length > limit ? `\n... and ${files.length - limit} more. Narrow the query.` : '';
+	return `${files.slice(0, limit).join('\n')}${more}`;
+}
+
+/** Search looks inside files. When nothing is found, say which files the call was about, so a wrong query is not read as a missing file. */
+async function noMatchHint(host: TeenvaHost, query: string, glob: string | undefined, scope: string | undefined): Promise<string> {
+	const named = await filesByName(host, query, undefined, scope);
+	if (named.length > 0) {
+		return `\nNo file contains this text, but these files have a matching name:\n${fileNameReport(named, MAX_HINT_FILES)}`;
+	}
+	if (!glob) {
+		return '';
+	}
+	const searched = await filesByName(host, undefined, glob, scope);
+	return searched.length > 0 ? `\nThese files were searched and do not contain the text:\n${fileNameReport(searched, MAX_HINT_FILES)}` : '\nNo file matches the glob.';
+}
+
+function chunksInScope(chunks: SearchIndex['chunks'], root: string, scope: string | undefined, glob: string | undefined): SearchIndex['chunks'] {
 	return chunks.filter(chunk => {
 		if (scope && !chunk.path.includes(scope)) {
 			return false;
 		}
-		if (!glob) {
-			return true;
-		}
-		const suffix = glob.startsWith('*.') ? glob.slice(1) : undefined;
-		return suffix ? chunk.path.endsWith(suffix) : chunk.path.includes(glob);
+		return !glob || searchGlobMatches(root, chunk.path, glob);
 	});
 }
 
@@ -895,9 +955,12 @@ async function remember(input: Record<string, unknown>, ctx: ToolContext): Promi
 }
 
 function submitReview(input: Record<string, unknown>): ToolOutcome {
-	const findings = Array.isArray(input.findings) ? input.findings : [];
+	if (!Array.isArray(input.findings)) {
+		return { success: false, output: 'submit_review requires findings. Pass an empty list when there is nothing to report.' };
+	}
+	const findings = input.findings;
 	if (findings.length === 0) {
-		return { success: false, output: 'submit_review requires at least one finding' };
+		return { success: true, output: 'No findings', endRun: true };
 	}
 	const security = findings.some(finding => {
 		const record = asRecord(finding);

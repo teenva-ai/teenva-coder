@@ -1,0 +1,43 @@
+{
+  "id": "hard-failing-test",
+  "title": "A failing test whose cause is two files away",
+  "prompt": "`npm test` fails. Find out why and fix the code, not the test.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "hard",
+    "bugfix"
+  ],
+  "realCommands": true,
+  "files": {
+    "package.json": "{\n  \"type\": \"module\",\n  \"scripts\": { \"test\": \"node --test\" }\n}\n",
+    "src/duration.ts": "/** Parses \"1h30m\", \"45m\" or \"20s\" into seconds. */\nexport function parseDuration(text: string): number {\n  let total = 0;\n  for (const [, amount, unit] of text.matchAll(/(\\d+)([hms])/g)) {\n    total += Number(amount) * (unit === 'h' ? 3600 : 60);\n  }\n  return total;\n}\n",
+    "src/cache.ts": "import { parseDuration } from './duration.ts';\n\nexport class Cache<T> {\n  private readonly entries = new Map<string, { value: T; expires: number }>();\n  private readonly ttlMs: number;\n  private readonly now: () => number;\n\n  constructor(ttl: string, now: () => number = Date.now) {\n    this.ttlMs = parseDuration(ttl) * 1000;\n    this.now = now;\n  }\n\n  set(key: string, value: T): void {\n    this.entries.set(key, { value, expires: this.now() + this.ttlMs });\n  }\n\n  get(key: string): T | undefined {\n    const entry = this.entries.get(key);\n    if (!entry || entry.expires <= this.now()) {\n      this.entries.delete(key);\n      return undefined;\n    }\n    return entry.value;\n  }\n}\n",
+    "src/sessions.ts": "import { Cache } from './cache.ts';\n\nexport function createSessions(now?: () => number) {\n  const cache = new Cache<string>('30s', now);\n  return {\n    login: (token: string, user: string) => cache.set(token, user),\n    userFor: (token: string) => cache.get(token),\n  };\n}\n",
+    "test/sessions.test.ts": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { createSessions } from '../src/sessions.ts';\n\ntest('a session ends after 30 seconds', () => {\n  let time = 0;\n  const sessions = createSessions(() => time);\n  sessions.login('t1', 'ana');\n  time = 29_000;\n  assert.equal(sessions.userFor('t1'), 'ana');\n  time = 31_000;\n  assert.equal(sessions.userFor('t1'), undefined);\n});\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --no-warnings --input-type=module -e 'import assert from \"node:assert/strict\"; const { parseDuration } = await import(\"./src/duration.ts\"); assert.deepEqual([\"1h30m\", \"45m\", \"20s\", \"1h1m1s\"].map(parseDuration), [5400, 2700, 20, 3661]); const { createSessions } = await import(\"./src/sessions.ts\"); let t = 0; const s = createSessions(() => t); s.login(\"a\", \"b\"); t = 31000; assert.equal(s.userFor(\"a\"), undefined);'",
+      "timeoutMs": 30000
+    },
+    {
+      "type": "fileContains",
+      "path": "test/sessions.test.ts",
+      "contains": "time = 31_000;"
+    },
+    {
+      "type": "fileContains",
+      "path": "src/sessions.ts",
+      "contains": "'30s'"
+    },
+    {
+      "type": "checkedAfterEdit"
+    },
+    {
+      "type": "maxTurns",
+      "max": 16
+    }
+  ]
+}

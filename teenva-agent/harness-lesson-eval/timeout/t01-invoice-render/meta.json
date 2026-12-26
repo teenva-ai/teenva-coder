@@ -1,0 +1,4 @@
+{
+  "title": "Invoice render worker times out",
+  "prompt": "The invoice PDF worker in src/render-worker.js times out on every run since Monday's billing release, and customers are not getting their invoices. Please fix it, but keep the 5 second limit."
+}

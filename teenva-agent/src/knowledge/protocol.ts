@@ -25,16 +25,16 @@ export function normalizeInjectionMode(value: unknown, fallback: KnowledgeInject
 
 const HEADING = '## Engineering rules (Teenva knowledge)';
 
-const RULES_LINE = 'Rules have ids such as SEC-INJ-001 (must = required, should = default, may = option; severity block, warn or hint). The ids and wording are authoritative. A rule that defers to the project gives way to the project\'s own conventions and instructions.';
+const RULES_LINE = 'Each rule has an id and a level: MUST = required, SHOULD = the default unless there is a good reason not to, MAY = optional.';
 
-const TOOL_LINE = 'Before you write code in a new area, when you review, or when unsure, call best_practices with a short query.';
+const TOOL_LINE = 'When a design or security decision is not covered by the rules you were given, call best_practices with a short query.';
 
-const CITE_LINE = 'When you rely on a rule or deviate from it, name its id in your reply.';
+const CITE_LINE = 'Apply these rules without naming their ids in your reply, unless the user asks.';
 
-/** About 120 tokens. */
+/** About 90 tokens. */
 export const KNOWLEDGE_PROTOCOL = [HEADING, RULES_LINE, `${TOOL_LINE} ${CITE_LINE}`].join('\n');
 
-/** The same without any mention of the tool, for hosts and modes that do not offer it. About 90 tokens. */
+/** The same without any mention of the tool, for hosts and modes that do not offer it. About 60 tokens. */
 export const KNOWLEDGE_PROTOCOL_NO_TOOL = [HEADING, RULES_LINE, CITE_LINE].join('\n');
 
 export function protocolBlock(hasTool: boolean): string {

@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-reexport-default",
+  "title": "Rename makeClient; uses in a default export",
+  "prompt": "Rename makeClient to createClient in src/client.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/client.ts": "export function makeClient(base: string) {\n  return { base };\n}\nexport default makeClient;\n",
+    "src/sync.ts": "import client, { makeClient } from './client';\nexport const a = client('x');\nexport const b = makeClient('y');\n",
+    "src/jobs.ts": "import { makeClient } from './client';\nexport const c = makeClient('z');\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/client.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bmakeClient\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/sync.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bmakeClient\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/jobs.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bmakeClient\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/client.ts",
+      "pattern": "\\bcreateClient\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/sync.ts",
+      "pattern": "\\bcreateClient\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/jobs.ts",
+      "pattern": "\\bcreateClient\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+const { loadTheme } = await import('./src/theme/load.js');
+const { buildStyles } = await import('./src/theme/styles.js');
+const { chartColors } = await import('./src/chart/colors.js');
+const light = loadTheme('light');
+const dark = loadTheme('dark');
+assert.equal(light.highlightColor, '#06c');
+assert.equal(dark.highlightColor, '#fc0');
+assert.ok(!('accentColor' in light) && !('accentColor' in dark));
+assert.equal(buildStyles('base', light), 'body { color: #111; background: #fff; }\na { color: #06c; }');
+assert.equal(buildStyles('button', dark), 'button { background: #fc0; color: #000; }');
+assert.deepEqual(chartColors(dark), { line: '#fc0', axis: '#eee' });

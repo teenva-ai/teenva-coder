@@ -1,0 +1,4 @@
+{
+  "title": "Rename slugify to toSlug",
+  "prompt": "Could you rename `slugify` (packages/text/src/slug.js) to `toSlug` across the packages? It isn't published yet, so no alias is needed and the old export should disappear. `slugifyPath` is used by a customer and stays."
+}

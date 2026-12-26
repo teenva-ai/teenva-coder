@@ -1,0 +1,4 @@
+{
+  "title": "Order discount loses a cent",
+  "prompt": "The discount on an order with three equal lines is a cent short: `buildInvoice` in src/invoice.js with three items of 1000 cents and a discount of 100 returns a `discountTotal` of 99 and a total of 2901 instead of 100 and 2900. Please fix this bug."
+}

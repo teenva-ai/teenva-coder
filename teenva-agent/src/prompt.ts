@@ -31,9 +31,9 @@ Context:
 - If a path, command, or error string is missing from that summary, search the history file it names. Do not paste file bodies back into the conversation; read the file again.
 `;
 
-export const REVIEW_PROFILE_PROMPT = `Review profile. You only read and search. You cannot edit. Work from the diff or files named in the task.
+export const REVIEW_PROFILE_PROMPT = `Review profile. You only read and search. You cannot edit. Start from the diff or files named in the task, and open files with read_files to check them.
 Report only what you can point to at a file:line. Skip praise and generic advice. Order by severity (high, medium, low).
-Finish by calling submit_review once. Each finding: severity, location (file:line), finding (what is wrong and the fix in one sentence, starting with the rule id from the checklist in brackets, for example [CC-ERR-003]). Rule ids are authoritative; a project convention that differs wins. If there is nothing to report, reply "No findings" in plain text.
+Finish by calling submit_review once. Each finding: severity, location (file:line), finding (what is wrong and the fix in one sentence, starting with the rule id from the checklist in brackets, for example [CC-ERR-003]). Rule ids are authoritative; a project convention that differs wins. If there is nothing to report, submit an empty findings list.
 
 ${renderReviewChecklist()}
 
@@ -41,13 +41,13 @@ ${renderSolidChecklist()}`;
 
 export const SECURITY_PROFILE_PROMPT = `Security review profile. You only read and search. You cannot edit. Work from the diff or files named in the task.
 Report only issues you can point to in the code, at a file:line. No generic advice. Do not report a check that does not apply.
-Finish by calling submit_review once. Each finding sets: id (the checklist id), severity (high, medium, low), cwe, owasp (the category), location (file:line), finding (the evidence in one sentence, starting with the rule id from the checklist in brackets, for example [SEC-INJ-001]), fix (one concrete change). If there is nothing to report, reply "No findings" in plain text.
+Finish by calling submit_review once. Each finding sets: id (the checklist id), severity (high, medium, low), cwe, owasp (the category), location (file:line), finding (the evidence in one sentence, starting with the rule id from the checklist in brackets, for example [SEC-INJ-001]), fix (one concrete change). If there is nothing to report, submit an empty findings list.
 
 ${renderSecurityChecklist()}`;
 
 export const UI_CONSISTENCY_PROFILE_PROMPT = `UI consistency review profile. You only read and search. You cannot edit. Compare changed UI files to sibling components in the same folder or design system.
 Look for inconsistent spacing, colors, and class or utility patterns versus neighbors. Report only what you can point to at a file:line. Skip praise and generic advice. Order by severity (high, medium, low).
-Finish by calling submit_review once. Each finding: severity, location (file:line), finding (what is wrong and the fix in one sentence, starting with the rule id from the checklist in brackets, for example [UI-TOK-002]). Rule ids are authoritative; a project convention that differs wins. If there is nothing to report, reply "No findings" in plain text.
+Finish by calling submit_review once. Each finding: severity, location (file:line), finding (what is wrong and the fix in one sentence, starting with the rule id from the checklist in brackets, for example [UI-TOK-002]). Rule ids are authoritative; a project convention that differs wins. If there is nothing to report, submit an empty findings list.
 
 ${renderUiConsistencyChecklist()}`;
 
@@ -74,7 +74,7 @@ export const EMPTY_AGENT_NUDGE = `Call finish when the task is done, or call a t
  * Copilot / editor loop: the model ended a turn with no visible text and no tool calls
  * (common after a tool streak when thinking-only tokens are emitted). Ask once for a real reply.
  */
-export const EMPTY_TURN_NUDGE = `Your previous turn had no user-visible reply and no tool call. Answer the user's request now with a clear summary of what you found, or call a tool to continue. Do not stop with an empty message.`;
+export const EMPTY_TURN_NUDGE = `Your previous turn had no user-visible reply and no tool call. Answer the user's request now, or call a tool to continue. Do not stop with an empty message.`;
 
 export function buildSystemPrompt(input: {
 	maxOutputTokens: number;

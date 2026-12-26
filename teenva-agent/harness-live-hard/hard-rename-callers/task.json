@@ -1,0 +1,51 @@
+{
+  "id": "hard-rename-callers",
+  "title": "Rename with many callers and a look-alike name",
+  "prompt": "Rename the function getUser in src/users.ts to findUser, everywhere it is used. Do not rename anything else, and keep the tests passing.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "hard",
+    "multi-file",
+    "rename"
+  ],
+  "realCommands": true,
+  "files": {
+    "package.json": "{\n  \"type\": \"module\",\n  \"scripts\": { \"test\": \"node --test\" }\n}\n",
+    "src/users.ts": "export interface User {\n  id: number;\n  name: string;\n}\n\nconst USERS: User[] = [{ id: 1, name: 'ana' }, { id: 2, name: 'ben' }];\n\nexport function getUser(id: number): User {\n  const user = USERS.find(item => item.id === id);\n  if (!user) {\n    throw new Error(`No user ${id}`);\n  }\n  return user;\n}\n\n/** Not the same function: returns only the name. */\nexport function getUserName(id: number): string {\n  return getUser(id).name;\n}\n",
+    "src/header.ts": "import { getUser } from './users.ts';\n\nexport function header(id: number): string {\n  return `Signed in as ${getUser(id).name}`;\n}\n",
+    "src/profile.ts": "import { getUser } from './users.ts';\n\nexport const profile = (id: number) => ({ ...getUser(id), url: `/u/${id}` });\n",
+    "src/audit.ts": "import { getUser } from './users.ts';\n\nexport function audit(ids: number[]): string[] {\n  return ids.map(getUser).map(user => user.name);\n}\n",
+    "src/mail.ts": "import { getUser } from './users.ts';\n\nconst load = getUser;\nexport const mailTo = (id: number) => `${load(id).name}@example.com`;\n",
+    "src/index.ts": "export { getUser, getUserName } from './users.ts';\nexport { header } from './header.ts';\nexport { profile } from './profile.ts';\nexport { audit } from './audit.ts';\nexport { mailTo } from './mail.ts';\n",
+    "src/lazy.ts": "export async function lazyName(id: number): Promise<string> {\n  const users = await import('./users.ts');\n  return users.getUser(id).name;\n}\n",
+    "test/users.test.ts": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport * as api from '../src/index.ts';\n\ntest('the public functions work', () => {\n  assert.equal(api.getUser(1).name, 'ana');\n  assert.equal(api.getUserName(2), 'ben');\n  assert.equal(api.header(1), 'Signed in as ana');\n  assert.deepEqual(api.audit([1, 2]), ['ana', 'ben']);\n});\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --no-warnings --input-type=module -e 'import assert from \"node:assert/strict\"; const api = await import(\"./src/index.ts\"); const { lazyName } = await import(\"./src/lazy.ts\"); assert.equal(api.findUser(1).name, \"ana\"); assert.equal(api.getUser, undefined); assert.equal(api.getUserName(2), \"ben\"); assert.equal(api.header(1), \"Signed in as ana\"); assert.equal(api.profile(2).url, \"/u/2\"); assert.deepEqual(api.audit([1, 2]), [\"ana\", \"ben\"]); assert.equal(api.mailTo(1), \"ana@example.com\"); assert.equal(await lazyName(2), \"ben\");'",
+      "timeoutMs": 30000
+    },
+    {
+      "type": "anyFileNotMatches",
+      "pattern": "\\bgetUser\\b",
+      "paths": [
+        "src/**",
+        "test/**"
+      ]
+    },
+    {
+      "type": "fileContains",
+      "path": "src/users.ts",
+      "contains": "export function getUserName("
+    },
+    {
+      "type": "checkedAfterEdit"
+    },
+    {
+      "type": "maxTurns",
+      "max": 30
+    }
+  ]
+}

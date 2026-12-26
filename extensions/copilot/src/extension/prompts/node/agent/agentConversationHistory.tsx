@@ -44,6 +44,7 @@ export class AgentUserMessageInHistory extends PromptElement<AgentUserMessageInH
 						modeName={turn.modeInstructions?.name}
 						hasPreviousTurn={this.props.hasPreviousTurn}
 						previousModeName={this.props.previousModeName}
+						message={turn.request.message}
 					>
 						{turn.request.message}
 					</CodingAgentUserInputStamp>}

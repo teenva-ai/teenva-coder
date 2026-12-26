@@ -1,0 +1,1 @@
+{ "heartbeatMs": 45000, "limitMs": 120000, "parallelSegments": 4, "preset": "fast" }

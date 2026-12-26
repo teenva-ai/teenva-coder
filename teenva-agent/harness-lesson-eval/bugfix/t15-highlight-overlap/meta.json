@@ -1,0 +1,4 @@
+{
+  "title": "Search highlight loses part of a word",
+  "prompt": "highlight('JavaScript and Java', ['and', 'javascript', 'java']) in src/highlight.js gives the wrong markup. It should be '<mark>JavaScript</mark> <mark>and</mark> <mark>Java</mark>' but I get 'JavaScript <mark></mark>Script and <mark>Java</mark>'. Please fix."
+}

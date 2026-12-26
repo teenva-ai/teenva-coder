@@ -1,0 +1,4 @@
+{
+  "title": "Rename the user_created event",
+  "prompt": "We'd like to rename the event `user_created` to `user_registered`, see events/dispatcher.py for how events reach the subscribers. New log entries should use the new name, but replaying old log files that contain `user_created` has to work as before."
+}

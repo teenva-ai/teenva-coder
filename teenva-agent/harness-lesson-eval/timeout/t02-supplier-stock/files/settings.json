@@ -1,0 +1,5 @@
+{
+  "lock_wait_s": 20,
+  "chunk_rows": 50,
+  "suppliers": ["northwind", "halden", "brightparts", "osei-tools"]
+}

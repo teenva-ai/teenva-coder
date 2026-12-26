@@ -1,0 +1,4 @@
+{
+  "orders": { "base_url": "http://orders-green.internal:9000", "path": "/health", "interval_s": 5, "successes": 6, "grace_s": 25, "limit_s": 90 },
+  "catalog": { "base_url": "http://catalog-green.internal:9100", "path": "/health", "interval_s": 5, "successes": 2, "grace_s": 5, "limit_s": 90 }
+}

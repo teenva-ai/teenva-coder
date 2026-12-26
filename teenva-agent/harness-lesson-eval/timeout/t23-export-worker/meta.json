@@ -1,0 +1,4 @@
+{
+  "title": "Export worker times out after a quiet period",
+  "prompt": "After a quiet night the first export request always times out: exporter/worker.py quits after its 40 seconds and finance never gets the file. Requests during the day are fine. Can you fix it without a longer limit?"
+}

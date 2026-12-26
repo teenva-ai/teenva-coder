@@ -1,0 +1,4 @@
+{
+  "title": "Redo brings back old text",
+  "prompt": "Redo is wrong in our editor. Type 'a', type 'b', undo, type 'c' and then redo(): the text in src/editor.js becomes 'ab' but it should stay 'ac', as there is nothing left to redo. Please fix it."
+}

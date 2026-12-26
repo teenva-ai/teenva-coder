@@ -49,6 +49,8 @@ export interface Message {
 	toolCallId?: string;
 	/** Present on assistant messages that requested tools. Required to replay the turn to a chat-completions API. */
 	toolCalls?: ToolCall[];
+	/** The model's own reasoning for this assistant message, when it is sent back to it on the next step. */
+	reasoning?: string;
 	/** Image bytes for the vision model. The session log does not store these. */
 	images?: MessageImage[];
 }
@@ -78,6 +80,8 @@ export interface ModelRequest {
 	maxOutputTokens?: number;
 	/** Aborts the in-flight completion. A partial tool call is discarded. */
 	signal?: AbortSignal;
+	/** Whether the model should think before this step. Absent leaves it to the server. */
+	reasoning?: 'on' | 'off';
 	/** Assistant text as it arrives. Tool-call arguments are not streamed. */
 	onTextDelta?: (delta: string) => void;
 	/** The platform the system prompt describes. A model client may send it as request metadata. */
@@ -86,6 +90,8 @@ export interface ModelRequest {
 
 export interface ModelResponse {
 	text?: string;
+	/** The reasoning before the reply, when the provider sent it. */
+	reasoning?: string;
 	toolCalls?: ToolCall[];
 	hitOutputLimit?: boolean;
 	inputTokens?: number;
@@ -136,6 +142,8 @@ export interface TeenvaHost {
 	writeBytes?(path: string, bytes: Uint8Array): Promise<void>;
 	fileExists(path: string): Promise<boolean>;
 	listFiles(): Promise<Array<{ path: string; content: string }>>;
+	/** Paths of all files, also binary ones, without reading them. Absent hosts use `listFiles`. */
+	listPaths?(): Promise<string[]>;
 	search(input: { query: string; glob?: string; path?: string }): Promise<string>;
 	runCommand(command: string, cwd: string, options?: { timeoutMs?: number; background?: boolean }): Promise<CommandResult>;
 	readTerminal?(sessionId: string): Promise<{ running: boolean; output: string } | undefined>;
@@ -165,6 +173,8 @@ export interface Skill {
 	name: string;
 	description: string;
 	body: string;
+	/** Display path of the file it was read from. Unset for a skill from the server catalogue. */
+	source?: string;
 	/** When true, `load_skill` works only if the user invoked `/name`. */
 	userInvokedOnly?: boolean;
 }
@@ -214,6 +224,10 @@ export interface RunOptions {
 	/** Shared with subagents so a cached tool result can be read later in the same run. */
 	toolResultCache?: ToolResultCache;
 	ignoreLints?: boolean;
+	/** Send the model its own earlier reasoning of this run with each step. Default false. */
+	replayReasoning?: boolean;
+	/** `flow` picks per step whether the model thinks (`reasoning-flow.ts`). `on` and `off` force it. Default: the server decides. */
+	reasoning?: 'flow' | 'on' | 'off';
 	maxTurns?: number;
 	subagentModels?: string[];
 	exploreModelId?: string;

@@ -66,7 +66,13 @@ export function createManageTodoListToolData(): IToolData {
 		icon: ThemeIcon.fromId(Codicon.checklist.id),
 		displayName: localize('tool.manageTodoList.displayName', 'Manage and track todo items for task planning'),
 		userDescription: localize('tool.manageTodoList.userDescription', 'Manage and track todo items for task planning'),
-		modelDescription: 'Manage a structured todo list to track progress and plan tasks throughout your coding session. Use this tool VERY frequently to ensure task visibility and proper planning.\n\nWhen to use this tool:\n- Complex multi-step work requiring planning and tracking\n- When user provides multiple tasks or requests (numbered/comma-separated)\n- After receiving new instructions that require multiple steps\n- BEFORE starting work on any todo (mark as in-progress)\n- IMMEDIATELY after completing each todo (mark completed individually)\n- When breaking down larger tasks into smaller actionable steps\n- To give users visibility into your progress and planning\n\nWhen NOT to use:\n- Single, trivial tasks that can be completed in one step\n- Purely conversational/informational requests\n- When just reading files or performing simple searches\n\nCRITICAL workflow:\n1. Plan tasks by writing todo list with specific, actionable items\n2. Mark ONE todo as in-progress before starting work\n3. Complete the work for that specific todo\n4. Mark that todo as completed IMMEDIATELY\n5. Move to next todo and repeat\n\nTodo states:\n- not-started: Todo not yet begun\n- in-progress: Currently working (limit ONE at a time)\n- completed: Finished successfully\n\nIMPORTANT: Mark todos completed as soon as they are done. Do not batch completions.',
+		modelDescription:
+			'Create and update the todo list for this task. Use it only for work with 3 or more real steps, or when the user gives several tasks. Skip it for small changes, questions and searches.\n\n' +
+			'- Each call replaces the whole list, so send every item, old and new.\n' +
+			'- Give each item a number, a short concrete title and a status: not-started, in-progress or completed.\n' +
+			'- Keep one item in-progress at a time.\n' +
+			'- Mark an item completed as soon as it is done, and start the next one in the same call.\n' +
+			'- If the plan changes, update the list. Leave no item open when you finish.',
 		source: ToolDataSource.Internal,
 		inputSchema: inputSchema
 	};

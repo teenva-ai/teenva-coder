@@ -1,0 +1,4 @@
+{
+  "title": "Label job times out",
+  "prompt": "On busy mornings the shipping label job times out (src/label-job.js) and the warehouse has to print labels by hand. Please sort it out without going over the 30 second budget, and still respect the carrier's throttling."
+}

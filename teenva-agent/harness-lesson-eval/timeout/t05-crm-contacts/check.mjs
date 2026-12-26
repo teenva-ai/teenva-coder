@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 4500)", { eval: true }).unref();
+const { syncContacts } = await import('./src/sync-contacts.js');
+const all = Array.from({ length: 450 }, (_, i) => ({ id: `c_${i}` }));
+let t = 0;
+const clock = { now: () => t };
+const get = async url => {
+  t += 400;
+  const q = new URL(url).searchParams;
+  const size = Math.min(100, Number(q.get('page_size') ?? 100));
+  const at = q.get('page_token') ? Number(q.get('page_token').slice(1)) : 0;
+  return { contacts: all.slice(at, at + size), ...(at + size < all.length ? { next: `o${at + size}` } : {}) };
+};
+const seen = new Set();
+await syncContacts('1377', { get, clock, store: { upsert: async (a, c) => { t += 20; seen.add(c.id); } } });
+assert.equal(seen.size, 450);
+assert.ok(t <= 60000);
+t = 0;
+let n = 0;
+await assert.rejects(syncContacts('1', { clock, store: { upsert: async () => { t += 20; } }, get: async () => { t += 400; if (n++ > 5000) process.exit(1); return { contacts: all.slice(0, 100), next: `x${n}` }; } }));
+assert.ok(t <= 66000, 'limit was raised');
+process.exit(0);

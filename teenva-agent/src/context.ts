@@ -11,6 +11,8 @@ const README_LINES = 40;
 const AGENTS_EXCERPT_LINES = 40;
 const RULE_CAP = 4_000;
 const RULES_TOTAL_CAP = 16_000;
+/** A cut rule shorter than this says nothing useful, so it is left out. */
+const MIN_RULE_ROOM = 200;
 const SKILL_BODY_CAP = 24_000;
 const DESCRIPTION_CAP = 240;
 
@@ -130,12 +132,19 @@ export interface TeenvaContext {
 	globRules: GlobRule[];
 }
 
-export function assembleContext(listing: WorkspaceListing, sources: ContextSource[]): TeenvaContext {
+/**
+ * `attached` holds the source paths of rule files the caller already puts elsewhere in the same prompt. They are
+ * left out of `rules`. The AGENTS.md excerpt stays in the map only when the prompt has no other copy of that file.
+ */
+export function assembleContext(listing: WorkspaceListing, sources: ContextSource[], attached: ReadonlySet<string> = new Set()): TeenvaContext {
 	const rules: string[] = [];
 	const skills: Skill[] = [];
 	const globRules: GlobRule[] = [];
 	const ordered = [...sources].sort((a, b) => sourceRank(a) - sourceRank(b) || a.path.localeCompare(b.path));
 	for (const source of ordered) {
+		if (source.role !== 'skill' && attached.has(source.path)) {
+			continue;
+		}
 		const forced = source.role === 'agents' ? agentsForce(source.path) : undefined;
 		const classified = classifyInstruction(source.path, source.content, source.role === 'skill' ? 'skill' : 'rule', forced);
 		if (classified.kind === 'rule') {
@@ -146,9 +155,11 @@ export function assembleContext(listing: WorkspaceListing, sources: ContextSourc
 			skills.push(classified.skill);
 		}
 	}
+	const keptRules = capRules(rules);
+	const hasAgents = attached.has('AGENTS.md') || keptRules.some(rule => rule.startsWith(formatRule('AGENTS.md', '')));
 	return {
-		repoMap: buildRepoMap(listing),
-		rules: capRules(rules),
+		repoMap: buildRepoMap(hasAgents ? { ...listing, agentsExcerpt: undefined } : listing),
+		rules: keptRules,
 		skills,
 		globRules,
 	};
@@ -221,7 +232,7 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 	}
 	const agents = firstLines(listing.agentsExcerpt ?? '', AGENTS_EXCERPT_LINES);
 	if (agents) {
-		lines.push('', 'AGENTS.md (excerpt; the rules block has the copy the agent must follow):', agents);
+		lines.push('', 'AGENTS.md (excerpt; read the file for the full rules):', agents);
 	}
 
 	const map = lines.join('\n');
@@ -477,14 +488,14 @@ function classifyInstruction(
 		if (role === 'rule' && applyOf(source, data, force, hasFrontMatter) === 'globs') {
 			return { kind: 'glob', rule: { source, globs: globsOf(data, force), body: text } };
 		}
-		return { kind: 'skill', skill: toSkill(name, description, text, manual || stringField(data, 'apply') === 'manual') };
+		return { kind: 'skill', skill: toSkill(source, name, description, text, manual || stringField(data, 'apply') === 'manual') };
 	}
 	const apply = applyOf(source, data, force, hasFrontMatter);
 	if (apply === 'globs') {
 		return { kind: 'glob', rule: { source, globs: globsOf(data, force), body: text } };
 	}
 	if (apply === 'auto') {
-		return { kind: 'skill', skill: toSkill(name, description, text, false) };
+		return { kind: 'skill', skill: toSkill(source, name, description, text, false) };
 	}
 	return { kind: 'rule', text: formatRule(source, text) };
 }
@@ -570,8 +581,8 @@ function isCursorRule(filePath: string): boolean {
 	return path.includes('.cursor/rules') || path === '.cursorrules' || path.endsWith('/.cursorrules');
 }
 
-function toSkill(name: string, description: string, body: string, userInvokedOnly: boolean): Skill {
-	const skill: Skill = { name, description: description || name, body };
+function toSkill(source: string, name: string, description: string, body: string, userInvokedOnly: boolean): Skill {
+	const skill: Skill = { name, description: description || name, body, source };
 	if (userInvokedOnly) {
 		skill.userInvokedOnly = true;
 	}
@@ -582,16 +593,17 @@ function formatRule(source: string, body: string): string {
 	return `Source: ${source}\n\n${body}`;
 }
 
+/** Fills the cap from the end, because a later rule wins. The first rules are cut, and the order does not change. */
 function capRules(rules: string[]): string[] {
 	const kept: string[] = [];
 	let used = 0;
-	for (const rule of rules) {
-		if (used >= RULES_TOTAL_CAP) {
+	for (const rule of [...rules].reverse()) {
+		const room = RULES_TOTAL_CAP - used;
+		if (rule.length > room && room < MIN_RULE_ROOM) {
 			break;
 		}
-		const room = RULES_TOTAL_CAP - used;
 		const text = rule.length <= room ? rule : `${rule.slice(0, room)}\n…[rule truncated]`;
-		kept.push(text);
+		kept.unshift(text);
 		used += text.length;
 	}
 	return kept;

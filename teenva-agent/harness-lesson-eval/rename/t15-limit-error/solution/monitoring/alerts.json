@@ -1,0 +1,5 @@
+[
+	{ "metric": "errors.LimitError", "above": 2, "message": "Many customers hit their limit" },
+	{ "metric": "errors.DiskQuotaError", "above": 0, "message": "Buy more disks" },
+	{ "metric": "errors.LoginError", "above": 5, "message": "Somebody guesses passwords" }
+]

@@ -17,7 +17,7 @@ import { createCapiRequestBody, IChatEndpoint, ICreateEndpointBodyOptions, IEndp
 import { codingAgentMetadata } from '../../../../../../teenva-agent/src/chat-selection.ts';
 import { repoIdForWorkspace } from '../../../../../../teenva-agent/src/memory-sync.ts';
 import { hostPlatformForMetadata } from '../../teenvaAgent/terminalPlatform';
-import { teenvaPromptAddendum, teenvaReasoning, teenvaTemperature } from '../../teenvaAgent/teenvaSettings';
+import { teenvaPromptAddendum, teenvaReasoning, teenvaReplaysReasoning, teenvaTemperature } from '../../teenvaAgent/teenvaSettings';
 import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { RawMessageConversionCallback } from '../../../platform/networking/common/openai';
 import { IChatWebSocketManager } from '../../../platform/networking/node/chatWebSocketManager';
@@ -162,6 +162,7 @@ export class OpenAIEndpoint extends ChatEndpoint {
 
 	protected override getCompletionsCallback(): RawMessageConversionCallback {
 		const supportsThinking = !!this.modelMetadata.capabilities.supports.thinking;
+		const replaysReasoning = useCopilotAgentLoop() && teenvaReplaysReasoning(this.model);
 		return (out, data) => {
 			if (data) {
 				const text = Array.isArray(data.text) ? data.text.join('') : data.text;
@@ -172,6 +173,10 @@ export class OpenAIEndpoint extends ChatEndpoint {
 				if (supportsThinking) {
 					out.reasoning_content = text;
 					out.reasoning = text;
+				} else if (replaysReasoning && text) {
+					// The Teenva server passes this to the model as its earlier thinking. It does not read `cot_summary`.
+					// The model is not declared as `thinking`, because that would also drop the user's temperature.
+					out.reasoning_content = text;
 				}
 			}
 		};
@@ -353,7 +358,8 @@ export class OpenAIEndpoint extends ChatEndpoint {
 			modeName: typeof custom?.teenvaMode === 'string' ? custom.teenvaMode : undefined,
 			permissionLevel: typeof custom?.teenvaPermission === 'string' ? custom.teenvaPermission : undefined,
 			sessionId: options.conversationId,
-			reasoning: teenvaReasoning(),
+			// The step's own choice is only sent while the setting is `auto`.
+			reasoning: teenvaReasoning() === 'auto' && typeof custom?.teenvaStepReasoning === 'string' ? custom.teenvaStepReasoning : teenvaReasoning(),
 			promptAddendum: teenvaPromptAddendum(),
 			// The extension host is the machine where the terminal runs. Only this Teenva path adds the keys.
 			platform: hostPlatformForMetadata(),

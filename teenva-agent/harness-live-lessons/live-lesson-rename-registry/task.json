@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-registry",
+  "title": "Rename loadUser; uses in a handler table",
+  "prompt": "Rename loadUser to fetchUser in src/user.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/user.ts": "export async function loadUser(id: string) {\n  return { id };\n}\n",
+    "src/handlers.ts": "import { loadUser } from './user';\nexport const handlers = { user: loadUser };\n",
+    "src/page.ts": "import { loadUser } from './user';\nexport const page = async () => (await loadUser('1')).id;\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/user.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bloadUser\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/handlers.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bloadUser\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/page.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bloadUser\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/user.ts",
+      "pattern": "\\bfetchUser\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/handlers.ts",
+      "pattern": "\\bfetchUser\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/page.ts",
+      "pattern": "\\bfetchUser\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

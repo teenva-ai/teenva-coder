@@ -1,0 +1,47 @@
+2026-07-01T08:00:00.628Z DEBUG [db] checkpoint complete, 123 buffers written
+2026-07-01T08:00:01.668Z WARN  [canvas] font fallback used for glyph U+2031
+2026-07-01T08:00:02.415Z INFO  [db] autovacuum on table sessions: removed 389 rows
+2026-07-01T08:00:03.392Z INFO  [http] GET /healthz 200 2ms
+2026-07-01T08:00:04.931Z INFO  [http] GET /healthz 200 3ms
+2026-07-01T08:00:05.000Z INFO  [queue] added report#410 (2026-06), active 1/1, waiting 0
+2026-07-01T08:00:05.042Z INFO  [http] GET /metrics 200 17ms
+2026-07-01T08:00:05.100Z INFO  [report] 2026-06: loading sales
+2026-07-01T08:00:06.666Z WARN  [canvas] font fallback used for glyph U+2781
+2026-07-01T08:00:08.800Z WARN  [db] query took 3702ms (threshold 500ms): sales by customer 2026-06
+2026-07-01T08:00:08.800Z INFO  [queue] added chart#411, active 1/1 [report#410], waiting 1
+2026-07-01T08:00:09.188Z WARN  [http] slow request GET /api/v1/summary 1209ms
+2026-07-01T08:00:18.800Z DEBUG [queue] waiting: chart#411 for 10s, active: report#410
+2026-07-01T08:00:22.313Z WARN  [db] query took 699ms (threshold 500ms): refresh of view daily_totals
+2026-07-01T08:00:23.541Z INFO  [db] autovacuum on table sessions: removed 106 rows
+2026-07-01T08:00:26.581Z WARN  [http] slow request GET /api/v1/summary 1205ms
+2026-07-01T08:00:27.255Z DEBUG [db] checkpoint complete, 838 buffers written
+2026-07-01T08:00:27.441Z INFO  [mailer] digest sent to 41 users
+2026-07-01T08:00:28.800Z ERROR [report] report#410 failed: report timed out after 20000ms
+2026-07-01T08:00:28.800Z INFO  [queue] started chart#411
+2026-07-01T08:00:29.600Z INFO  [queue] finished chart#411 in 812ms
+2026-07-01T08:00:30.866Z WARN  [http] slow request GET /api/v1/summary 935ms
+2026-07-01T08:00:34.143Z WARN  [db] query took 735ms (threshold 500ms): refresh of view daily_totals
+2026-07-01T08:00:34.479Z DEBUG [db] checkpoint complete, 261 buffers written
+2026-07-01T08:00:37.946Z INFO  [mailer] digest sent to 81 users
+2026-07-01T08:00:38.186Z WARN  [db] query took 959ms (threshold 500ms): refresh of view daily_totals
+2026-07-01T08:00:39.146Z WARN  [db] query took 725ms (threshold 500ms): refresh of view daily_totals
+2026-07-01T08:00:40.000Z INFO  [queue] added report#412 (2026-05), active 1/1, waiting 0
+2026-07-01T08:00:43.217Z WARN  [db] query took 937ms (threshold 500ms): refresh of view daily_totals
+2026-07-01T08:00:43.300Z WARN  [db] query took 3288ms (threshold 500ms): sales by customer 2026-05
+2026-07-01T08:00:43.300Z INFO  [queue] added chart#413, active 1/1 [report#412], waiting 1
+2026-07-01T08:00:45.943Z WARN  [canvas] font fallback used for glyph U+2303
+2026-07-01T08:00:46.479Z INFO  [http] GET /metrics 200 4ms
+2026-07-01T08:00:50.441Z DEBUG [db] checkpoint complete, 303 buffers written
+2026-07-01T08:00:51.951Z DEBUG [db] checkpoint complete, 812 buffers written
+2026-07-01T08:00:53.118Z INFO  [http] GET /metrics 200 17ms
+2026-07-01T08:00:59.632Z INFO  [mailer] digest sent to 18 users
+2026-07-01T08:01:00.365Z INFO  [db] autovacuum on table sessions: removed 603 rows
+2026-07-01T08:01:00.500Z INFO  [db] autovacuum on table sessions: removed 631 rows
+2026-07-01T08:01:01.682Z INFO  [http] GET /metrics 200 5ms
+2026-07-01T08:01:03.300Z ERROR [report] report#412 failed: report timed out after 20000ms
+2026-07-01T08:01:04.000Z INFO  [queue] finished chart#413 in 694ms
+2026-07-01T08:01:04.833Z WARN  [http] slow request GET /api/v1/summary 1212ms
+2026-07-01T08:01:05.123Z INFO  [http] GET /healthz 200 6ms
+2026-07-01T08:01:05.550Z INFO  [mailer] digest sent to 67 users
+2026-07-01T08:01:08.629Z INFO  [http] GET /healthz 200 2ms
+2026-07-01T08:01:09.440Z WARN  [canvas] font fallback used for glyph U+2892

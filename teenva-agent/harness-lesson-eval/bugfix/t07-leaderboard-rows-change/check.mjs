@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { addPoints, createClub, join, members, startWeek } from './src/club.js';
+import { allTimeBoard, weeklyBoard } from './src/boards.js';
+import { medalOf, renderBoard } from './src/render.js';
+
+const club = createClub();
+['Cy', 'Ann', 'Bob'].forEach(name => join(club, name));
+addPoints(club, 'Bob', 90);
+addPoints(club, 'Cy', 50);
+startWeek(club);
+addPoints(club, 'Ann', 30);
+addPoints(club, 'Bob', 20);
+addPoints(club, 'Cy', 10);
+const week = weeklyBoard(club);
+assert.equal(renderBoard(week), '1 Ann, 2 Bob, 3 Cy');
+const all = allTimeBoard(club);
+assert.equal(renderBoard(all), '1 Bob, 2 Cy, 3 Ann');
+assert.equal(renderBoard(week), '1 Ann, 2 Bob, 3 Cy');
+assert.equal(medalOf(week, 'Ann'), 'gold');
+assert.equal(renderBoard(weeklyBoard(club)), '1 Ann, 2 Bob, 3 Cy');
+assert.equal(renderBoard(all), '1 Bob, 2 Cy, 3 Ann');
+assert.deepEqual(members(club), ['Cy', 'Ann', 'Bob']);
+addPoints(club, 'Cy', 10);
+assert.equal(renderBoard(weeklyBoard(club)), '1 Ann, 2 Cy, 2 Bob');

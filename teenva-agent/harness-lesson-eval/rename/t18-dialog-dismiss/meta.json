@@ -1,0 +1,4 @@
+{
+  "title": "Rename the onClose option of Dialog",
+  "prompt": "For `Dialog` in src/widgets/dialog.js we want to rename the callback option `onClose` to `onDismiss`. Update everything that opens dialogs too, and don't accept the old option any more. `Drawer` also takes an `onClose`, leave that one."
+}

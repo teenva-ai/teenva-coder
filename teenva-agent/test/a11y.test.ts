@@ -131,7 +131,7 @@ test('a11yAuditEnabled switch and the prompt note', () => {
 	assert.equal(a11yAuditEnabled({ TEENVA_A11Y_AUDIT: '0' }), false);
 	assert.equal(a11yAuditEnabled({ TEENVA_A11Y_AUDIT: 'off' }), false);
 	assert.ok(A11Y_NOTE.length <= 450, String(A11Y_NOTE.length));
-	assert.match(A11Y_NOTE, /axe/);
+	assert.match(A11Y_NOTE, /a11y-check/);
 	assert.match(A11Y_NOTE, /critical and serious/);
 });
 

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+const { loadSettings } = await import('./src/settings.js');
+const { createOrder } = await import('./src/orders/create.js');
+const { formatOrder } = await import('./src/orders/format.js');
+const { footer } = await import('./src/pages/footer.js');
+const { facts } = await import('./src/pages/facts.js');
+const eu = loadSettings();
+const uk = loadSettings('uk');
+assert.equal(eu.defaultCurrency, 'EUR');
+assert.equal(uk.defaultCurrency, 'GBP');
+assert.ok(!('currency' in eu) && !('currency' in uk));
+assert.deepEqual(createOrder('tea', 2, uk), { id: 'tea', count: 2, total: 10, currency: 'USD' });
+assert.deepEqual(createOrder('mug', 1, uk), { id: 'mug', count: 1, total: 9, currency: 'GBP' });
+assert.equal(formatOrder({ id: 'mug', count: 1, total: 9, currency: 'CHF' }), '1 x mug: 9 CHF');
+assert.equal(footer(uk), 'Teashop, prices in GBP');
+assert.deepEqual(facts(eu), ['Country: DE', 'Currency: EUR']);

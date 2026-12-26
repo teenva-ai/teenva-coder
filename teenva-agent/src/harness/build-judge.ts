@@ -281,9 +281,17 @@ export const tempDirBuildRunner: BuildRunner = async input => {
 	}
 };
 
+/**
+ * The code that runs was written by the model, so it does not get the API key. NODE_TEST_CONTEXT would make a
+ * `node --test` started from another test run exit 0 without running anything.
+ */
+function commandEnv(): NodeJS.ProcessEnv {
+	return Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'NODE_TEST_CONTEXT' && !/KEY|TOKEN|SECRET|PASSWORD/i.test(name)));
+}
+
 function spawnClipped(command: string, cwd: string, timeoutMs: number): Promise<{ exitCode: number; output: string }> {
 	return new Promise(resolve => {
-		const child = spawn('sh', ['-c', command], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+		const child = spawn('sh', ['-c', command], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: commandEnv() });
 		let output = '';
 		let timedOut = false;
 		const push = (chunk: Buffer) => {

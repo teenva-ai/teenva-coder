@@ -1,0 +1,4 @@
+{
+  "title": "Last week of 2020 is wrong in the weekly totals",
+  "prompt": "weekly_totals in weeks/totals.py loses the last week of 2020. With 5 on 2020-12-30 and 7 on 2021-01-02, the totals from 2020-12-21 to 2021-01-10 should be {'2020-W52': 0, '2020-W53': 12, '2021-W01': 0}, but I get the wrong result {'2020-W52': 0, '2021-W01': 0}. Please fix."
+}

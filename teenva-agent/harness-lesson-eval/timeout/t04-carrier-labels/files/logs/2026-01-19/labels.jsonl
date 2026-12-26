@@ -1,0 +1,46 @@
+{"ts": "2026-01-19T07:40:00.404Z", "level": "info", "svc": "labels", "msg": "picked up 11 shipments"}
+{"ts": "2026-01-19T07:40:06.287Z", "level": "warn", "svc": "printer", "msg": "zebra-3 media low"}
+{"ts": "2026-01-19T07:40:07.680Z", "level": "info", "svc": "labels", "msg": "nordpost retry succeeded attempt=2"}
+{"ts": "2026-01-19T07:40:10.542Z", "level": "info", "svc": "scanner", "msg": "dock 1 scanned 7d3bc2"}
+{"ts": "2026-01-19T07:40:12.000Z", "level": "info", "svc": "labels", "msg": "S-88412 parcelway attempt=1"}
+{"ts": "2026-01-19T07:40:12.300Z", "level": "warn", "svc": "labels", "msg": "S-88412 parcelway answered 429 {\"error\":\"throttled\",\"retryAfter\":1500,\"unit\":\"ms\",\"limit\":\"40/min\"}"}
+{"ts": "2026-01-19T07:40:12.300Z", "level": "debug", "svc": "labels", "msg": "S-88412 next attempt would start in 1500000ms, budget left 29700ms"}
+{"ts": "2026-01-19T07:40:12.300Z", "level": "error", "svc": "labels", "msg": "LabelTimeout: label for S-88412 timed out"}
+{"ts": "2026-01-19T07:40:15.211Z", "level": "warn", "svc": "printer", "msg": "zebra-1 media low"}
+{"ts": "2026-01-19T07:40:17.680Z", "level": "warn", "svc": "printer", "msg": "zebra-1 media low"}
+{"ts": "2026-01-19T07:40:17.813Z", "level": "info", "svc": "labels", "msg": "picked up 7 shipments"}
+{"ts": "2026-01-19T07:40:18.920Z", "level": "warn", "svc": "labels", "msg": "nordpost answered 503, retrying in 500ms"}
+{"ts": "2026-01-19T07:40:22.188Z", "level": "info", "svc": "labels", "msg": "nordpost retry succeeded attempt=2"}
+{"ts": "2026-01-19T07:40:22.743Z", "level": "warn", "svc": "labels", "msg": "nordpost answered 503, retrying in 500ms"}
+{"ts": "2026-01-19T07:40:26.684Z", "level": "info", "svc": "scanner", "msg": "dock 4 scanned 55c113"}
+{"ts": "2026-01-19T07:40:27.983Z", "level": "info", "svc": "labels", "msg": "picked up 7 shipments"}
+{"ts": "2026-01-19T07:40:33.000Z", "level": "info", "svc": "labels", "msg": "S-88430 parcelway attempt=1"}
+{"ts": "2026-01-19T07:40:33.131Z", "level": "info", "svc": "labels", "msg": "nordpost retry succeeded attempt=2"}
+{"ts": "2026-01-19T07:40:33.400Z", "level": "warn", "svc": "labels", "msg": "S-88430 parcelway answered 503 upstream_unavailable"}
+{"ts": "2026-01-19T07:40:34.029Z", "level": "info", "svc": "labels", "msg": "picked up 11 shipments"}
+{"ts": "2026-01-19T07:40:34.200Z", "level": "info", "svc": "labels", "msg": "S-88430 parcelway attempt=2"}
+{"ts": "2026-01-19T07:40:34.600Z", "level": "info", "svc": "labels", "msg": "S-88430 parcelway label created tracking=PW55120"}
+{"ts": "2026-01-19T07:40:36.882Z", "level": "info", "svc": "labels", "msg": "picked up 9 shipments"}
+{"ts": "2026-01-19T07:40:37.610Z", "level": "info", "svc": "labels", "msg": "S-88855 nordpost label created in 784ms"}
+{"ts": "2026-01-19T07:40:39.501Z", "level": "info", "svc": "scanner", "msg": "dock 6 scanned e4e6e0"}
+{"ts": "2026-01-19T07:40:45.940Z", "level": "warn", "svc": "printer", "msg": "zebra-1 media low"}
+{"ts": "2026-01-19T07:40:47.898Z", "level": "info", "svc": "scanner", "msg": "dock 6 scanned 7131b3"}
+{"ts": "2026-01-19T07:40:48.223Z", "level": "info", "svc": "labels", "msg": "S-88185 nordpost label created in 424ms"}
+{"ts": "2026-01-19T07:40:51.000Z", "level": "info", "svc": "labels", "msg": "S-88437 parcelway attempt=1"}
+{"ts": "2026-01-19T07:40:51.022Z", "level": "info", "svc": "labels", "msg": "S-88303 nordpost label created in 860ms"}
+{"ts": "2026-01-19T07:40:51.200Z", "level": "warn", "svc": "labels", "msg": "S-88437 parcelway answered 429 {\"error\":\"throttled\",\"retryAfter\":2200,\"unit\":\"ms\",\"limit\":\"40/min\"}"}
+{"ts": "2026-01-19T07:40:51.200Z", "level": "debug", "svc": "labels", "msg": "S-88437 next attempt would start in 2200000ms, budget left 29800ms"}
+{"ts": "2026-01-19T07:40:51.200Z", "level": "error", "svc": "labels", "msg": "LabelTimeout: label for S-88437 timed out"}
+{"ts": "2026-01-19T07:40:54.108Z", "level": "info", "svc": "labels", "msg": "S-88411 nordpost label created in 350ms"}
+{"ts": "2026-01-19T07:40:56.040Z", "level": "warn", "svc": "printer", "msg": "zebra-3 media low"}
+{"ts": "2026-01-19T07:40:56.352Z", "level": "warn", "svc": "labels", "msg": "nordpost answered 503, retrying in 500ms"}
+{"ts": "2026-01-19T07:40:57.889Z", "level": "info", "svc": "labels", "msg": "S-88636 nordpost label created in 759ms"}
+{"ts": "2026-01-19T07:40:58.091Z", "level": "warn", "svc": "labels", "msg": "nordpost answered 503, retrying in 500ms"}
+{"ts": "2026-01-19T07:41:01.440Z", "level": "info", "svc": "labels", "msg": "nordpost retry succeeded attempt=2"}
+{"ts": "2026-01-19T07:41:03.781Z", "level": "info", "svc": "labels", "msg": "picked up 15 shipments"}
+{"ts": "2026-01-19T07:41:06.178Z", "level": "info", "svc": "scanner", "msg": "dock 1 scanned 3dda23"}
+{"ts": "2026-01-19T07:41:06.846Z", "level": "warn", "svc": "printer", "msg": "zebra-2 media low"}
+{"ts": "2026-01-19T07:41:10.302Z", "level": "info", "svc": "labels", "msg": "S-88665 nordpost label created in 524ms"}
+{"ts": "2026-01-19T07:41:10.524Z", "level": "info", "svc": "scanner", "msg": "dock 5 scanned 241f36"}
+{"ts": "2026-01-19T07:41:11.952Z", "level": "warn", "svc": "labels", "msg": "nordpost answered 503, retrying in 500ms"}
+{"ts": "2026-01-19T07:41:17.692Z", "level": "info", "svc": "labels", "msg": "nordpost retry succeeded attempt=2"}

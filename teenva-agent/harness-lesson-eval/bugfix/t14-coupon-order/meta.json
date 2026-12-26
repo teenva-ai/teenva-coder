@@ -1,0 +1,4 @@
+{
+  "title": "Coupons are applied in the wrong order",
+  "prompt": "checkout(10000, [SAVE500, TEN]) from src/checkout.js returns a total of 9040, which is wrong, we expect 8990. The 10% coupon should come off first and only then the fixed 5.00 (SAVE500 and TEN are in src/catalog.js). Fix it please."
+}

@@ -74,6 +74,38 @@ describe('runner detection', () => {
 		assert.equal((await planRunner('rs/src/lib.rs', fs))?.kind, 'cargo');
 		assert.equal(await planRunner('README.md', fs), undefined);
 	});
+
+	it('runs Python tests in a project without a manifest', async () => {
+		const files: Record<string, string> = {
+			'library/fines.py': 'def fine(): return 0',
+			'tests/__init__.py': '',
+			'tests/test_fines.py': 'import unittest\nfrom library.fines import fine\n',
+			'checks/test_plain.py': 'def test_ok():\n    assert True\n',
+			'svc/tests/test_api.py': 'import pytest\nfrom api import app\n',
+			'pkg/__init__.py': '',
+			'pkg/tests/test_mod.py': 'import unittest\nfrom pkg.mod import x\n',
+			'plain/tests/test_mod.py': 'import unittest\nfrom plain.mod import x\n',
+		};
+		const fs = { exists: async (rel: string) => rel in files, read: async (rel: string) => files[rel] };
+		const at = async (file: string) => { const found = await planRunner(file, fs); return [found?.kind, found?.cwd]; };
+		assert.deepEqual(await at('tests/test_fines.py'), ['unittest', '']);
+		assert.deepEqual(await at('checks/test_plain.py'), ['pytest', '']);
+		assert.deepEqual(await at('svc/tests/test_api.py'), ['pytest', 'svc']);
+		assert.deepEqual(await at('pkg/tests/test_mod.py'), ['unittest', '']);
+		assert.deepEqual(await at('plain/tests/test_mod.py'), ['unittest', '']);
+		const runs: Argv[] = [];
+		const ok = { exitCode: 0, output: 'Ran 5 tests in 0.01s\n\nOK\n' };
+		for (const named of ['library/fines.py', 'tests/test_fines.py']) {
+			const result = await runTestsTool({ files: [named] }, fakeHost(files, [], runs, ok));
+			assert.equal(result.success, true, result.output);
+			assert.deepEqual(runs.pop()?.args.slice(0, 3), ['-m', 'unittest', 'tests.test_fines']);
+		}
+	});
+
+	it('says that the runner is missing, not the test file', async () => {
+		const result = await runTestsTool({ files: ['test/a.test.js'] }, fakeHost({ 'test/a.test.js': '' }, [], [], { exitCode: 0, output: '' }));
+		assert.match(result.output, /test\/a\.test\.js exists, but no test runner was found/);
+	});
 });
 
 describe('mapping changed files to tests', () => {

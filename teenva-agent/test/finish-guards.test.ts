@@ -23,9 +23,9 @@ describe('requirements check (4.1.F2)', () => {
 		assert.equal(requirementsNudge({ prompt: 'Fix a typo in the readme', changedFiles: 1 }), undefined);
 	});
 
-	it('asks for a checklist when a non-trivial change has none', () => {
+	it('asks nothing when a non-trivial change has no checklist and no todos', () => {
 		assert.equal(taskNeedsRequirements(LONG_PROMPT, 1), true);
-		assert.match(requirementsNudge({ prompt: LONG_PROMPT, changedFiles: 2, assistantTexts: ['working on it'], finalText: 'done' }) ?? '', /never stated the requirements/);
+		assert.equal(requirementsNudge({ prompt: LONG_PROMPT, changedFiles: 2, assistantTexts: ['working on it'], finalText: 'done' }), undefined);
 	});
 
 	it('finds a checklist in markdown tasks, under a Requirements heading, or in the todo list', () => {
@@ -47,7 +47,7 @@ describe('requirements check (4.1.F2)', () => {
 
 	it('FinishGuard asks only once', () => {
 		const guard = new FinishGuard();
-		const input = { prompt: LONG_PROMPT, changedFiles: 2, finalText: 'done' };
+		const input = { prompt: LONG_PROMPT, changedFiles: 2, assistantTexts: ['- [ ] add retry option\n- [ ] update readme docs'], finalText: 'done' };
 		assert.ok(guard.requirements(input));
 		assert.equal(guard.requirements(input), undefined);
 	});
@@ -315,17 +315,19 @@ describe('scripted weak model: the gates nudge once, then let it proceed', () =>
 		assert.equal(result.messages.filter(message => message.role === 'user' && /have not checked/.test(message.content)).length, 0);
 	});
 
-	it('requirements: a non-trivial change needs a checklist once, then finishes', async () => {
+	it('requirements: an item the final answer leaves out is named once, then the run finishes', async () => {
 		const host = new MemoryHost('/repo');
 		host.files.set('/repo/a.ts', 'one\n');
 		const result = await run(host, [
 			call('r', 'read_files', { files: [{ path: 'a.ts' }] }),
 			call('e', 'edit', { path: 'a.ts', old: 'one', new: 'two' }),
 			call('c', 'run_terminal', { command: 'npm test' }),
-			call('f1', 'finish', { summary: 'done' }),
+			{ ...call('f1', 'finish', { summary: 'Retry option added.' }), text: 'Requirements:\n- [ ] add retry option\n- [ ] update readme docs' },
 			call('f2', 'finish', { summary: 'Retry option added.' }),
 		], { userMessage: LONG_PROMPT });
-		assert.match(toolTexts(result).join('\n'), /never stated the requirements/);
+		const refused = toolTexts(result).filter(text => /finish refused/.test(text));
+		assert.equal(refused.length, 1);
+		assert.match(refused[0]!, /update readme docs/);
 		assert.equal(result.stopReason, 'finish');
 	});
 

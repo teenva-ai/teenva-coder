@@ -1,0 +1,10 @@
+{
+	"checkout": {
+		"address": "Your address",
+		"pay": "Pay now",
+		"done": "Thank you"
+	},
+	"account": {
+		"pay": "Payment methods"
+	}
+}

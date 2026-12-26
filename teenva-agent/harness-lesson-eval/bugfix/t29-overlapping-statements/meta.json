@@ -1,0 +1,4 @@
+{
+  "title": "Payments counted twice after the second import",
+  "prompt": "We import bank statements that overlap by a few days and the book is wrong afterwards. In the example, book.import_statement(first) and then book.import_statement(second) in ledger/book.py stores the rent of 2025-03-10 twice and shows a balance of -1050, but it should have three payments and a balance of -550. Please fix this. first = \"2025-03-02;Shop;-20\\n2025-03-10;Rent;-500\", second = \"2025-03-10;Rent;-500\\n2025-03-20;Phone;-30\"."
+}

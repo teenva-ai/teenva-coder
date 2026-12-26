@@ -1,0 +1,4 @@
+{
+  "title": "Worker shutdown times out",
+  "prompt": "Each deploy hangs: the background worker's shutdown in src/worker/shutdown.js times out after 25 seconds and gets killed. It must still let running jobs finish first, and 25 s is all the platform gives us. Please fix."
+}

@@ -1,0 +1,1 @@
+{ "lockTtlMs": 900000, "lockWaitMs": 20000, "retryEveryMs": 250, "cdnPurgeBatch": 30 }

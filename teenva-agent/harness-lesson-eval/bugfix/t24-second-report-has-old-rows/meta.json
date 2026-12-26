@@ -1,0 +1,4 @@
+{
+  "title": "Second report contains the first one",
+  "prompt": "Wrong numbers when we make two reports in one run. After a SalesReport('March') with a sale of 100 for Ann, a new SalesReport('April') with one sale of 40 for Bob renders Ann's line too and a total of 240. It should only have Bob and 40. Please fix reports/sales.py."
+}

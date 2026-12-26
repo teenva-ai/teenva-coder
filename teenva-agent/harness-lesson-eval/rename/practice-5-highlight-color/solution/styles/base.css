@@ -1,0 +1,2 @@
+body { color: var(--text-color); background: var(--page-color); }
+a { color: var(--highlight-color); }

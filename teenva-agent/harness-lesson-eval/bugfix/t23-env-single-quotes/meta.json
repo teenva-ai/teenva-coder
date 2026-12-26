@@ -1,0 +1,4 @@
+{
+  "title": "Password from the env file is cut off",
+  "prompt": "load_env in envfile/loader.py returns the wrong password. The line `PASSWORD='pa#ss$word' # database` gives `'pa` but it should give `pa#ss$word`. Please fix it."
+}

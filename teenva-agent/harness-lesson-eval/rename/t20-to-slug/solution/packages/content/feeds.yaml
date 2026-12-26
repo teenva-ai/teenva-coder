@@ -1,0 +1,2 @@
+blog: link=slugifyPath id=toSlug
+news: link=toSlug id=toSlug

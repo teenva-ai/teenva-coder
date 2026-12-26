@@ -1,0 +1,4 @@
+{
+  "title": "Rename the Call node class",
+  "prompt": "In our little expression language, rename the node class `Call` in lang/nodes.py to `Invocation`, without an alias for the old class. Parsing, checks and limits must work as before. `CallStats` in the profiler is something else and keeps its name."
+}

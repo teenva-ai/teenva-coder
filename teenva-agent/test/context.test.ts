@@ -143,6 +143,39 @@ describe('rules and skills', () => {
 		assert.equal(globMatches('src/frontend/**/*.tsx', 'src/api/handler.ts'), false);
 	});
 
+	it('leaves out an attached rule file, and keeps the AGENTS.md excerpt only without another copy', () => {
+		const sources: ContextSource[] = [
+			{ path: 'AGENTS.md', content: 'Root agents file.', role: 'agents' },
+			{ path: 'CLAUDE.md', content: 'Root claude file.', role: 'agents' },
+		];
+		const own = assembleContext(listing, sources);
+		assert.match(own.rules.join('\n'), /Root agents file/);
+		assert.match(own.rules.join('\n'), /Root claude file/);
+		assert.doesNotMatch(own.repoMap, /Use the edit tool/);
+
+		const attached = assembleContext(listing, sources, new Set(['AGENTS.md']));
+		assert.doesNotMatch(attached.rules.join('\n'), /Root agents file/);
+		assert.match(attached.rules.join('\n'), /Root claude file/);
+		assert.doesNotMatch(attached.repoMap, /Use the edit tool/);
+
+		const onlyExcerpt = assembleContext(listing, []);
+		assert.match(onlyExcerpt.repoMap, /read the file for the full rules[\s\S]*Use the edit tool/);
+	});
+
+	it('cuts the lowest-priority rules at the total cap and keeps the order', () => {
+		const sources: ContextSource[] = [
+			{ path: 'AGENTS.md', content: `agents-file ${'a'.repeat(3_500)}`, role: 'agents' },
+			...[1, 2, 3, 4, 5].map((n): ContextSource => ({ path: `.teenva/rules/r${n}.md`, content: `rule-${n} ${'x'.repeat(3_500)} end-${n}`, role: 'project-rule' })),
+		];
+		const { rules } = assembleContext(listing, sources);
+		const text = rules.join('\n');
+		assert.ok(text.length < 16_200, `${text.length} chars`);
+		assert.match(rules.at(-1) ?? '', /agents-file/);
+		assert.doesNotMatch(text, /rule-1 /);
+		assert.match(rules[0], /rule-2 [\s\S]*rule truncated/);
+		assert.deepEqual([...text.matchAll(/end-(\d)/g)].map(match => match[1]), ['3', '4', '5']);
+	});
+
 	it('matches path globs and a bare extension', () => {
 		assert.equal(globMatches('src/db/**/*.ts', 'src/db/migrations/a.ts'), true);
 		assert.equal(globMatches('src/db/**/*.ts', 'src/web/a.ts'), false);

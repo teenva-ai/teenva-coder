@@ -1,0 +1,4 @@
+{
+  "title": "Month-end subscriptions renew on the wrong day",
+  "prompt": "Customers who subscribe on the 31st get a wrong billing date. For a monthly subscription started on 2025-01-31, `upcoming(sub, 3)` in src/preview.js gives 2025-03-03 first, but it should be 2025-02-28, 2025-03-31, 2025-04-30. Can you fix it?"
+}

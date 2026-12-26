@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-clamp",
+  "title": "Bug fix: clamp",
+  "prompt": "clamp() in src/clamp.ts has a bug: values above max are not limited.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/clamp.ts": "export function clamp(v: number, min: number, max: number) {\n  return Math.max(min, v);\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {clamp as f} from './src/clamp.ts'; import a from 'node:assert'; a.equal(f(11,0,10),10); a.equal(f(-1,0,10),0); a.equal(f(5,0,10),5)\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

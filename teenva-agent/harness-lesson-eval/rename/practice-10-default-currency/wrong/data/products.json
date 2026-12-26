@@ -1,0 +1,4 @@
+[
+	{ "id": "tea", "price": 5, "defaultCurrency": "USD" },
+	{ "id": "mug", "price": 9 }
+]

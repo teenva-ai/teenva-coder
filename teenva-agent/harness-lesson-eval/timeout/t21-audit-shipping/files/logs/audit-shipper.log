@@ -1,0 +1,45 @@
+2026-12-01T00:05:03.000Z INFO  [audit] 2026-11-29: 300 events
+2026-12-01T00:05:03.058Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-12-01T00:05:03.729Z INFO  [metrics] flushed 47 series
+2026-12-01T00:05:04.100Z DEBUG [audit] batch 1 stored, 100 events, 1040ms
+2026-12-01T00:05:05.000Z DEBUG [audit] batch 2 stored, 100 events, 930ms
+2026-12-01T00:05:06.100Z DEBUG [audit] batch 3 stored, 100 events, 1105ms
+2026-12-01T00:05:06.100Z INFO  [audit] 2026-11-29: 300 events confirmed
+2026-12-01T00:05:08.518Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-12-01T00:05:09.447Z INFO  [metrics] flushed 111 series
+2026-12-01T00:05:13.720Z WARN  [archive] PUT latency p99 1211ms
+2026-12-01T00:05:15.377Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-12-01T00:05:15.581Z INFO  [metrics] flushed 51 series
+2026-12-01T00:05:17.856Z INFO  [scheduler] tick: 3 due, 1 running
+2026-12-01T00:05:18.927Z INFO  [archive] lifecycle rule applied to 78 objects
+2026-12-01T00:05:21.018Z INFO  [metrics] flushed 171 series
+2026-12-01T00:05:26.399Z INFO  [scheduler] tick: 1 due, 1 running
+2026-12-01T00:05:30.000Z INFO  [audit] 2026-11-30: 237 events
+2026-12-01T00:05:31.200Z DEBUG [audit] batch 1 stored, 100 events, 1180ms
+2026-12-01T00:05:32.200Z DEBUG [audit] batch 2 stored, 100 events, 1015ms
+2026-12-01T00:05:34.298Z INFO  [archive] lifecycle rule applied to 82 objects
+2026-12-01T00:05:34.463Z WARN  [archive] PUT latency p99 1034ms
+2026-12-01T00:05:34.692Z INFO  [login] 10 sessions closed
+2026-12-01T00:05:37.200Z DEBUG [audit] 37 receipts outstanding, 37 events in buffer
+2026-12-01T00:05:38.277Z WARN  [archive] PUT latency p99 804ms
+2026-12-01T00:05:40.507Z DEBUG [gc] heap 219MB after minor collection
+2026-12-01T00:05:40.939Z INFO  [archive] lifecycle rule applied to 63 objects
+2026-12-01T00:05:42.200Z DEBUG [audit] 37 receipts outstanding, 37 events in buffer
+2026-12-01T00:05:42.741Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-12-01T00:05:45.000Z ERROR [audit] Error: audit shipping timed out
+2026-12-01T00:05:45.387Z DEBUG [gc] heap 143MB after minor collection
+2026-12-01T00:05:51.532Z INFO  [login] 3 sessions closed
+2026-12-01T00:05:52.658Z WARN  [archive] PUT latency p99 1189ms
+2026-12-01T00:05:53.877Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-12-01T00:05:55.719Z DEBUG [gc] heap 146MB after minor collection
+2026-12-01T00:05:56.458Z INFO  [login] 5 sessions closed
+2026-12-01T00:05:56.803Z INFO  [archive] lifecycle rule applied to 44 objects
+2026-12-01T00:05:57.941Z INFO  [scheduler] tick: 3 due, 0 running
+2026-12-01T00:05:58.295Z INFO  [metrics] flushed 101 series
+2026-12-01T00:05:59.183Z INFO  [login] 32 sessions closed
+2026-12-01T00:05:59.767Z DEBUG [gc] heap 148MB after minor collection
+2026-12-01T00:06:00.023Z INFO  [scheduler] tick: 2 due, 1 running
+2026-12-01T00:06:00.279Z INFO  [scheduler] tick: 4 due, 1 running
+2026-12-01T00:06:05.546Z DEBUG [gc] heap 157MB after minor collection
+2026-12-01T00:06:11.858Z WARN  [archive] PUT latency p99 1241ms
+2026-12-01T00:06:13.538Z INFO  [archive] lifecycle rule applied to 77 objects

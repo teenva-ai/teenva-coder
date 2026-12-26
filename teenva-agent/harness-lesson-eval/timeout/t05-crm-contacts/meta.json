@@ -1,0 +1,4 @@
+{
+  "title": "CRM contact sync times out",
+  "prompt": "src/sync-contacts.js times out for every account with more than 100 contacts, small accounts are fine. Fix the sync so large accounts finish inside the existing 60 second limit."
+}

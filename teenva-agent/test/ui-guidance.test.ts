@@ -14,7 +14,7 @@ describe('UI guidance block (5.3.F1, 5.5.F2)', () => {
 		assert.match(block, /design tokens/);
 		assert.match(block, /responsive-check/);
 		assert.match(block, /visual-critique/);
-		assert.match(block, /axe-core/);
+		assert.match(block, /a11y-check/);
 	});
 
 	it('is also added when a design system block was detected', () => {
@@ -23,6 +23,6 @@ describe('UI guidance block (5.3.F1, 5.5.F2)', () => {
 
 	it('can be switched off, and drops the accessibility line when the audit is off', () => {
 		assert.equal(uiGuidanceBlock('a.tsx', { TEENVA_UI_GUIDANCE: '0' }), '');
-		assert.doesNotMatch(uiGuidanceBlock('a.tsx', { TEENVA_A11Y_AUDIT: '0' }), /axe-core/);
+		assert.doesNotMatch(uiGuidanceBlock('a.tsx', { TEENVA_A11Y_AUDIT: '0' }), /a11y-check/);
 	});
 });

@@ -1,0 +1,46 @@
+2026-09-11T14:00:04.000Z INFO  [broker] delivered vid-771 to worker-2 attempt=1 lease=30s
+2026-09-11T14:00:04.100Z INFO  [transcode] vid-771: 2 segments, limit 120000ms
+2026-09-11T14:00:07.863Z INFO  [metrics] flushed 64 series
+2026-09-11T14:00:08.310Z INFO  [scheduler] tick: 1 due, 0 running
+2026-09-11T14:00:13.870Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-11T14:00:14.849Z INFO  [metrics] flushed 165 series
+2026-09-11T14:00:16.541Z DEBUG [broker] heartbeat ok client=worker-3
+2026-09-11T14:00:24.896Z WARN  [encoder] preset medium runs at 95% cpu
+2026-09-11T14:00:27.456Z INFO  [broker] channel opened id=46
+2026-09-11T14:00:33.593Z INFO  [broker] channel opened id=12
+2026-09-11T14:00:34.000Z WARN  [broker] vid-771 lease ran out, back in queue
+2026-09-11T14:00:35.079Z INFO  [broker] channel opened id=27
+2026-09-11T14:00:37.647Z WARN  [encoder] preset medium runs at 89% cpu
+2026-09-11T14:00:39.304Z INFO  [scheduler] tick: 1 due, 1 running
+2026-09-11T14:00:40.606Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-11T14:00:49.100Z DEBUG [broker] extend vid-771 from worker-2 refused: not the holder
+2026-09-11T14:00:49.162Z INFO  [scheduler] tick: 3 due, 1 running
+2026-09-11T14:00:52.700Z INFO  [encoder] vid-771 segment 1/2 encoded in 48.6s
+2026-09-11T14:00:53.708Z DEBUG [gc] heap 122MB after minor collection
+2026-09-11T14:00:56.476Z INFO  [metrics] flushed 65 series
+2026-09-11T14:01:00.509Z DEBUG [gc] heap 128MB after minor collection
+2026-09-11T14:01:08.012Z DEBUG [broker] heartbeat ok client=worker-4
+2026-09-11T14:01:08.912Z INFO  [broker] ack tag=1475 queue=notifications.email
+2026-09-11T14:01:11.358Z INFO  [metrics] flushed 117 series
+2026-09-11T14:01:15.334Z DEBUG [gc] heap 239MB after minor collection
+2026-09-11T14:01:28.560Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-11T14:01:34.628Z INFO  [scheduler] tick: 3 due, 1 running
+2026-09-11T14:01:39.900Z INFO  [encoder] vid-771 segment 2/2 encoded in 47.2s
+2026-09-11T14:01:40.000Z DEBUG [broker] complete vid-771 from worker-2 refused: not the holder
+2026-09-11T14:01:40.000Z ERROR [transcode] TranscodeTimeout: transcode of vid-771 timed out
+2026-09-11T14:01:40.001Z DEBUG [broker] heartbeat ok client=worker-4
+2026-09-11T14:01:40.820Z INFO  [broker] ack tag=3978 queue=notifications.email
+2026-09-11T14:01:41.000Z INFO  [broker] delivered vid-771 to worker-5 attempt=2 lease=30s
+2026-09-11T14:01:41.453Z INFO  [thumbs] poster for vid-500 done
+2026-09-11T14:01:46.939Z WARN  [encoder] preset medium runs at 89% cpu
+2026-09-11T14:01:46.978Z DEBUG [gc] heap 136MB after minor collection
+2026-09-11T14:01:50.000Z INFO  [broker] delivered vid-780 to worker-2 attempt=1 lease=30s
+2026-09-11T14:01:51.674Z INFO  [thumbs] poster for vid-622 done
+2026-09-11T14:01:56.760Z INFO  [thumbs] poster for vid-628 done
+2026-09-11T14:01:58.411Z INFO  [broker] ack tag=6454 queue=notifications.email
+2026-09-11T14:01:59.200Z INFO  [transcode] vid-780: done in 9.2s
+2026-09-11T14:02:11.000Z WARN  [broker] vid-771 lease ran out, back in queue
+2026-09-11T14:02:20.810Z INFO  [broker] channel opened id=62
+2026-09-11T14:02:44.766Z INFO  [broker] ack tag=2616 queue=notifications.email
+2026-09-11T14:02:54.603Z DEBUG [broker] heartbeat ok client=worker-1
+2026-09-11T14:02:59.749Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0

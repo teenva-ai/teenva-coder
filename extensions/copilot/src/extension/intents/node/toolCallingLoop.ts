@@ -11,14 +11,16 @@ import { IChatDebugFileLoggerService } from '../../../platform/chat/common/chatD
 import { IChatHookService, SessionStartHookInput, SessionStartHookOutput, StopHookInput, StopHookOutput, SubagentStartHookInput, SubagentStartHookOutput, SubagentStopHookInput, SubagentStopHookOutput } from '../../../platform/chat/common/chatHookService';
 import { FetchStreamSource, IResponsePart } from '../../../platform/chat/common/chatMLFetcher';
 import { CanceledResult, ChatFetchResponseType, ChatLocation, ChatResponse, isVisionAttachmentInaccessibleError } from '../../../platform/chat/common/commonTypes';
+import { toTextPart } from '../../../platform/chat/common/globalStringUtils';
 import { IHistoricalTurn, ISessionTranscriptService, ToolRequest } from '../../../platform/chat/common/sessionTranscriptService';
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { isAnthropicFamily, isGeminiFamily } from '../../../platform/endpoint/common/chatModelCapabilities';
 import { IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
 import { rawPartAsThinkingData } from '../../../platform/endpoint/common/thinkingDataContainer';
 import { IGitService } from '../../../platform/git/common/gitService';
+import { IIgnoreService } from '../../../platform/ignore/common/ignoreService';
 import { ILogService } from '../../../platform/log/common/logService';
-import { isOpenAIContextManagementResponse, OpenAiFunctionDef } from '../../../platform/networking/common/fetch';
+import { ICopilotToolCall, isOpenAIContextManagementResponse, OpenAiFunctionDef } from '../../../platform/networking/common/fetch';
 import { IChatEndpoint, IMakeChatRequestOptions } from '../../../platform/networking/common/networking';
 import { nanoAiuToCredits, OpenAIContextManagementResponse } from '../../../platform/networking/common/openai';
 import { CopilotChatAttr, emitAgentTurnEvent, emitSessionStartEvent, GenAiAttr, GenAiMetrics, GenAiOperationName, GenAiProviderName, GitHubCopilotAttr, normalizeResponseModel, resolveWorkspaceOTelMetadata, StdAttr, stringifyToolDefinitionsForOTel, truncateForOTel, workspaceMetadataToOTelAttributes } from '../../../platform/otel/common/index';
@@ -33,7 +35,7 @@ import { computePromptTokenDetails } from '../../../platform/tokenizer/node/prom
 import { asThinkingOriginApi } from '../../../platform/thinking/common/thinking';
 import { tryFinalizeResponseStream } from '../../../util/common/chatResponseStreamImpl';
 import { ChatExtPerfMark, markChatExt } from '../../../util/common/performance';
-import { DeferredPromise, timeout } from '../../../util/vs/base/common/async';
+import { DeferredPromise, raceCancellation, timeout } from '../../../util/vs/base/common/async';
 import { CancellationTokenSource } from '../../../util/vs/base/common/cancellation';
 import { CancellationError, isCancellationError } from '../../../util/vs/base/common/errors';
 import { Emitter } from '../../../util/vs/base/common/event';
@@ -63,7 +65,8 @@ import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { fallbackModelFor, retryDelayMs, retryNotice, shouldRetryTransient } from '../../teenvaAgent/codingAgentRetryPolicy';
 import { teenvaFallbackModel } from '../../teenvaAgent/teenvaSettings';
 import { roundTimingFields, type RoundTimingFields } from '../../../../../../teenva-agent/src/turn-timing.ts';
-import { CACHED_OUTPUT_TOOL, CACHED_OUTPUT_TOOL_NAME, codingAgentOverflowStop, codingAgentRetryClass, codingAgentToolResultFailed, createCodingAgentTurn, EMPTY_TURN_NUDGE, isCodingAgentContextOverflow, isEmptyAgentTurn, OUTPUT_LIMIT_NUDGE, type CodingAgentTurn } from '../../teenvaAgent/codingAgentLoopPolicy';
+import { FRESH_REVIEW_ANSWER_NOW } from '../../../../../../teenva-agent/src/fresh-review.ts';
+import { CACHED_OUTPUT_TOOL, CACHED_OUTPUT_TOOL_NAME, codingAgentOverflowStop, codingAgentRetryClass, codingAgentToolResultFailed, createCodingAgentTurn, EMPTY_TURN_NUDGE, isCodingAgentContextOverflow, isEmptyAgentTurn, OUTPUT_LIMIT_NUDGE, type CodingAgentTurn, type ReviewTools } from '../../teenvaAgent/codingAgentLoopPolicy';
 
 export const enum ToolCallLimitBehavior {
 	Confirm,
@@ -363,6 +366,13 @@ function formatHookContext(reasons: readonly string[]): string {
 export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions = IToolCallingLoopOptions> extends Disposable {
 	private static NextToolCallId = Date.now();
 
+	/** After this long the independent review is given up and the agent reviews its own work. */
+	private static readonly CODING_AGENT_REVIEW_TIMEOUT_MS = 180_000;
+	/** Limits on what the reviewer may read. After any of them it is asked to answer, so it still ends within the time above. */
+	private static readonly CODING_AGENT_REVIEW_READING_MS = 100_000;
+	private static readonly CODING_AGENT_REVIEW_ROUNDS = 8;
+	private static readonly CODING_AGENT_REVIEW_CALLS_PER_ROUND = 8;
+	private static readonly CODING_AGENT_REVIEW_READ_CHARS = 80_000;
 	private static readonly VOICE_PROGRESS_TOOL_NAME = 'report_voice_progress';
 
 	private toolCallResults: Record<string, LanguageModelToolResult2> = Object.create(null);
@@ -685,18 +695,10 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		}
 
 		this.autopilotIterationCount++;
-		return 'You have not yet marked the task as complete using the task_complete tool. ' +
-			'You must call task_complete when done — whether the task involved code changes, answering a question, or any other interaction.\n\n' +
-			'Do NOT repeat or restate your previous response. Pick up where you left off.\n\n' +
-			'If you were planning, stop planning and start implementing. ' +
-			'You are not done until you have fully completed the task.\n\n' +
-			'IMPORTANT: Do NOT call task_complete if:\n' +
-			'- You have open questions or ambiguities — make good decisions and keep working\n' +
-			'- You encountered an error — try to resolve it or find an alternative approach\n' +
-			'- There are remaining steps — complete them first\n\n' +
-			'When you ARE done, first provide a brief text summary of what was accomplished, then call task_complete. ' +
-			'Both the summary message and the tool call are required.\n\n' +
-			'Keep working autonomously until the task is truly finished, then call task_complete.';
+		return 'You stopped without calling task_complete. If work is left, continue from the last step. ' +
+			'If the request is done, or was a question you have answered, call task_complete. ' +
+			'If you are still blocked after trying a different approach, report the blocker and call task_complete. ' +
+			'Do not repeat your last message.';
 	}
 
 	/**
@@ -745,9 +747,8 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		}
 		this.autopilotIterationCount++;
 		this._logService.warn('[ToolCallingLoop] Advanced Autopilot classifier returned no decision; falling back to a generic nudge');
-		return 'Keep working autonomously until the original request is fully satisfied. ' +
-			'Do NOT repeat or restate your previous response — pick up where you left off. ' +
-			'If you were planning, stop planning and start implementing, and resolve any errors or remaining steps before you stop.';
+		return 'Keep working autonomously until the original request is done. ' +
+			'Continue from the last step and do not repeat your last message.';
 	}
 
 	/**
@@ -1641,7 +1642,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 
 					// The model is about to stop. If it changed code and no check passed since, ask it to check first.
 					if (useCopilotAgentLoop() && result.response.type === ChatFetchResponseType.Success && !this.options.request.subAgentInvocationId) {
-						const verify = this.codingAgentPolicies()?.verificationNudge(result.availableTools.map(tool => tool.name));
+						const verify = await this.codingAgentPolicies()?.verificationNudge(result.availableTools.map(tool => tool.name), this.turn.request.message);
 						if (verify) {
 							this._logService.info('[ToolCallingLoop] Verify nudge: the model stopped after an edit with no passing check');
 							this.codingAgentNudge = verify;
@@ -1663,6 +1664,29 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						this.codingAgentNudge = EMPTY_TURN_NUDGE;
 						this.noteCodingAgentRetry('empty_nudge');
 						continue;
+					}
+
+					// Autopilot runs these checks in `task_complete`. Agent mode does not have that tool, so they run here.
+					if (
+						useCopilotAgentLoop() &&
+						result.response.type === ChatFetchResponseType.Success &&
+						!this.options.request.subAgentInvocationId &&
+						this.options.request.permissionLevel !== 'autopilot'
+					) {
+						const finish = await this.codingAgentPolicies()?.finishNudge({
+							prompt: this.turn.request.message,
+							requestId: this.turn.id,
+							assistantTexts: this.toolCallRounds.map(round => round.response).filter(text => text.trim().length > 0),
+							toolCalls: this.toolCallRounds.flatMap(round => round.toolCalls),
+							askReviewer: (system, prompt, tools) => this.askCodingAgentReviewer(system, prompt, tools, outputStream, token),
+							isIgnored: file => this._instantiationService.invokeFunction(accessor => accessor.get(IIgnoreService)).isCopilotIgnored(URI.file(file), token),
+						});
+						if (finish && !token.isCancellationRequested) {
+							this._logService.info('[ToolCallingLoop] Finish nudge: the model stopped with something left to do');
+							this.codingAgentNudge = finish;
+							this.noteCodingAgentRetry('finish_nudge');
+							continue;
+						}
 					}
 
 					// Before stopping, execute the stop hook
@@ -2153,6 +2177,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			customMetadata: useCopilotAgentLoop() ? {
 				teenvaMode: this.options.request.modeInstructions2?.name,
 				teenvaPermission: this.options.request.permissionLevel,
+				teenvaStepReasoning: this.options.request.subAgentInvocationId ? undefined : this.codingAgentPolicies()?.nextStepReasoning(endpoint.model, this.turn.request.message),
 				teenvaFallbackModel: fallbackModelFor(this.autopilotRetryCount, teenvaFallbackModel()),
 			} : undefined,
 		};
@@ -2612,6 +2637,77 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		}
 		this.codingAgentTurnState.setTurnMode(this.options.request.modeInstructions2?.name);
 		return this.codingAgentTurnState;
+	}
+
+	/** One request with fresh context and no tools, for the independent review. Never throws: undefined means there is no answer. */
+	private async askCodingAgentReviewer(system: string, prompt: string, tools: ReviewTools, outputStream: ChatResponseStream | undefined, token: CancellationToken): Promise<string | undefined> {
+		const source = new CancellationTokenSource(token);
+		const timer = setTimeout(() => source.cancel(), ToolCallingLoop.CODING_AGENT_REVIEW_TIMEOUT_MS);
+		const started = Date.now();
+		const messages: Raw.ChatMessage[] = [
+			{ role: Raw.ChatRole.System, content: [toTextPart(system)] },
+			{ role: Raw.ChatRole.User, content: [toTextPart(prompt)] },
+		];
+		try {
+			outputStream?.progress(l10n.t('Reviewing the changes'));
+			const endpoint = await this._endpointProvider.getChatEndpoint(this.options.request);
+			let left = ToolCallingLoop.CODING_AGENT_REVIEW_READ_CHARS;
+			for (let round = 1; !source.token.isCancellationRequested; round++) {
+				const answerNow = round > ToolCallingLoop.CODING_AGENT_REVIEW_ROUNDS || left <= 0 || Date.now() - started > ToolCallingLoop.CODING_AGENT_REVIEW_READING_MS;
+				if (answerNow) {
+					messages.push({ role: Raw.ChatRole.User, content: [toTextPart(FRESH_REVIEW_ANSWER_NOW)] });
+				}
+				const calls: ICopilotToolCall[] = [];
+				const response = await endpoint.makeChatRequest2({
+					debugName: 'teenvaReview',
+					messages: [...messages],
+					finishedCb: async (_text, _index, delta) => {
+						if (delta.retryReason) {
+							calls.length = 0;
+						}
+						calls.push(...delta.copilotToolCalls ?? []);
+						return undefined;
+					},
+					location: ChatLocation.Agent,
+					ignoreStatefulMarker: true,
+					userInitiatedRequest: false,
+					requestOptions: {
+						// Room for the model to think first. A reply that is cut off counts as no answer.
+						max_tokens: 8_000,
+						max_completion_tokens: 8_000,
+						...(answerNow ? {} : { tools: tools.definitions.map(tool => ({ type: 'function' as const, function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })) }),
+					},
+					// The Ask profile: the server adds the read-only rules instead of the ones for making changes.
+					customMetadata: { teenvaMode: 'Ask' },
+				}, source.token);
+				if (response.type !== ChatFetchResponseType.Success) {
+					return undefined;
+				}
+				if (answerNow || calls.length === 0) {
+					return response.value;
+				}
+				messages.push({
+					role: Raw.ChatRole.Assistant,
+					content: response.value ? [toTextPart(response.value)] : [],
+					toolCalls: calls.map(call => ({ type: 'function', id: call.id, function: { name: call.name, arguments: call.arguments || '{}' } })),
+				});
+				for (const [index, call] of calls.entries()) {
+					const output = index < ToolCallingLoop.CODING_AGENT_REVIEW_CALLS_PER_ROUND && left > 0
+						? await raceCancellation(tools.run(call.name, call.arguments), source.token) ?? ''
+						: 'Not run: too much was read at once.';
+					const shown = output.length > left && left > 0 ? `${output.slice(0, left)}\n(cut)` : output;
+					left -= shown.length;
+					messages.push({ role: Raw.ChatRole.Tool, toolCallId: call.id, content: [toTextPart(shown)] });
+				}
+			}
+			return undefined;
+		} catch (err) {
+			this._logService.warn(`[ToolCallingLoop] Independent review request failed: ${err instanceof Error ? err.message : String(err)}`);
+			return undefined;
+		} finally {
+			clearTimeout(timer);
+			source.dispose(true);
+		}
 	}
 
 	/**

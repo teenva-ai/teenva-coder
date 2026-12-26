@@ -1633,7 +1633,11 @@ suite('ComputeAutomaticInstructions', () => {
 			const variables = new ChatRequestVariableSet();
 			await contextComputer.collect(variables, CancellationToken.None);
 
-			const content = variables.asArray().find(isPromptTextVariableEntry)!.value;
+			const entry = variables.asArray().find(isPromptTextVariableEntry)!;
+			const content = entry.value;
+			assert.ok(content.includes('load it by name with the #tool:skill tool before you start that part of the work.'));
+			assert.ok(content.includes('These agents can be run by name with the #tool:runSubagent tool.'));
+			assert.deepStrictEqual(entry.toolReferences?.map(ref => ref.range && content.substring(ref.range.start, ref.range.endExclusive)), ['#tool:runSubagent', '#tool:skill']);
 			const skills = xmlContents(xmlContents(content, 'skills')[0], 'skill');
 			const agents = xmlContents(xmlContents(content, 'agents')[0], 'agent');
 			assert.deepStrictEqual({
@@ -1899,7 +1903,7 @@ suite('ComputeAutomaticInstructions', () => {
 
 			const textVariables = variables.asArray().filter(v => isPromptTextVariableEntry(v));
 			assert.equal(textVariables.length, 1, 'There should be one text variable for skills list');
-			assert.ok(textVariables[0].value.includes('#tool:runInTerminal'), 'Skills list should reference the runInTerminal tool');
+			assert.ok(textVariables[0].value.includes('read its file with the #tool:runInTerminal tool'), 'Skills list should reference the runInTerminal tool');
 			assert.ok(!textVariables[0].value.includes('#tool:readFile'), 'Skills list should not reference the readFile tool');
 
 			const skillsList = xmlContents(textVariables[0].value, 'skills');

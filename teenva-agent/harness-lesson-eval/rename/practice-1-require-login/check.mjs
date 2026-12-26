@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+const middleware = await import('./src/middleware/index.js');
+assert.deepEqual(middleware.requireLogin({}), { status: 401 });
+assert.ok(!('requireAuth' in middleware));
+const { staticPages } = await import('./src/pages/static.js');
+const { postComment } = await import('./src/pages/comments.js');
+const { upload } = await import('./src/pages/upload.js');
+assert.equal(staticPages['/']({}).status, 200);
+assert.equal(staticPages['/profile']({}).status, 401);
+assert.deepEqual(staticPages['/profile']({ user: {} }), { status: 200, body: 'Profile' });
+assert.equal(staticPages['/settings']({ user: {} }).status, 403);
+assert.equal(postComment({ body: 'x' }).status, 401);
+assert.equal(postComment({ user: {}, body: 'x' }).status, 200);
+assert.equal(upload({}).status, 401);

@@ -1,0 +1,4 @@
+{
+  "title": "Failed order still takes stock",
+  "prompt": "Stock is wrong after a failed order: with 10 pens and 3 mugs, placeOrder(stock, [{ sku: 'pen', quantity: 2 }, { sku: 'mug', quantity: 5 }]) from src/orders.js throws \"not enough mug\", which is fine, but then there are 8 pens instead of 10. Please fix that."
+}

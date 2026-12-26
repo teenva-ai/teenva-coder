@@ -1,0 +1,4 @@
+{
+  "title": "Undo does not clear the board",
+  "prompt": "Wrong board after an undo in our tic-tac-toe: game = Game(), game.play(0, 0), game.undo() and then game.render() from tictactoe/game.py gives 'X..\\nX..\\nX..' and it should be '...\\n...\\n...'. Please fix the bug."
+}

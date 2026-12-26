@@ -1,0 +1,4 @@
+{
+  "title": "Rename the text key checkout.pay",
+  "prompt": "Please rename the translation key `checkout.pay` to `checkout.submit` in locales/en.json and the other languages; no old key should remain there. The button and the progress line of the checkout must read as before. Our tracking tool has an event called `checkout.pay`, which must keep that name."
+}

@@ -11,11 +11,10 @@ import { readMemories } from '../../../../../teenva-agent/src/memories.ts';
 import { repoIdForWorkspace, syncMemoriesFromRemote } from '../../../../../teenva-agent/src/memory-sync.ts';
 import { resolveRemote } from './codeIndexSync';
 import { classifyTask, promptTrimEnabled, TrimSessionMemo, trimContextForTask } from '../../../../../teenva-agent/src/prompt-trim.ts';
-import { skillCatalog } from '../../../../../teenva-agent/src/tools.ts';
 import { workspaceBoundaryNote } from '../../../../../teenva-agent/src/workspace-boundary.ts';
 import { uiGuidanceBlock } from '../../../../../teenva-agent/src/ui-guidance.ts';
 import { DELEGATION_NOTE, WORKING_STYLE_NOTE } from '../../../../../teenva-agent/src/working-style.ts';
-import type { TeenvaHost } from '../../../../../teenva-agent/src/types.ts';
+import type { Skill, TeenvaHost } from '../../../../../teenva-agent/src/types.ts';
 import { appendCodingAgentModeOverlay } from './codingAgentModePrompt';
 import { allowOutsideWorkspace, useCopilotAgentLoop } from './copilotLoopSetting';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
@@ -41,7 +40,22 @@ export interface CodingAgentTurnInfo {
 	readonly historyLength?: number;
 	/** Pins the decision for a conversation so the prompt prefix does not change between turns. */
 	readonly sessionKey?: string;
+	/**
+	 * Paths of the instruction files attached to this request. A project rule file in this list is left out of
+	 * `# Rules`. When unset, the editor settings that attach AGENTS.md and CLAUDE.md decide.
+	 */
+	readonly attachedInstructions?: readonly string[];
 }
+
+/** The one order for conflicts. Other blocks rely on it, so it is sent even when the project has no rules. */
+const PRIORITY_NOTE = `# Priority
+
+When instructions disagree, follow the one that comes first in this list:
+1. Safety rules and workspace limits.
+2. The current mode.
+3. The user's latest message.
+4. Project rules and instruction files. Between two of these, the later one wins.
+5. Teenva knowledge rules and skills.`;
 
 const trimMemo = new TrimSessionMemo();
 
@@ -112,7 +126,7 @@ export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeN
 async function loadWorkspaceCodingContext(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo): Promise<string> {
 	const root = workspaceRoot || vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
 	if (!root) {
-		return '';
+		return PRIORITY_NOTE;
 	}
 	const boundary = allowOutsideWorkspace() ? '' : workspaceBoundaryNote(workspaceFolderPaths(root));
 	try {
@@ -123,7 +137,8 @@ async function loadWorkspaceCodingContext(workspaceRoot?: string, modeName?: str
 			// Offline or unsigned: keep the local cache.
 		}
 		const [context, memories] = await Promise.all([
-			loadTeenvaWorkspaceContext(root),
+			// Without turn info (the reload after compaction) every rule is sent.
+			loadTeenvaWorkspaceContext(root, turn ? turn.attachedInstructions : []),
 			readMemories(host),
 		]);
 		// The boundary note and the working-style block are added by formatCodingContext and are never trimmed.
@@ -132,13 +147,21 @@ async function loadWorkspaceCodingContext(workspaceRoot?: string, modeName?: str
 			...trimCodingContextForTurn({
 				rules: context.rules,
 				repoMap: context.repoMap,
-				skillCatalog: skillCatalog(context.skills),
+				skillCatalog: skillList(context.skills),
 				memories,
 			}, turn, modeName),
 		});
 	} catch {
-		return boundary;
+		return formatCodingContext({ boundary, rules: [], skillCatalog: '' });
 	}
+}
+
+/** One line per skill. The skill tool loads the body. */
+function skillList(skills: readonly Skill[]): string {
+	return skills
+		.filter(skill => !skill.userInvokedOnly)
+		.map(skill => `- ${skill.name}: ${skill.description.replace(/\s+/g, ' ').trim()}`)
+		.join('\n');
 }
 
 /** `root` first, then the other open folders. */
@@ -200,17 +223,18 @@ export function formatCodingContext(input: {
 	if (uiGuidance) {
 		blocks.push(uiGuidance);
 	}
+	blocks.push(PRIORITY_NOTE);
 	if (input.rules.length > 0) {
-		blocks.push(`# Rules\n\nWhen two rules disagree, the later one wins.\n\n${input.rules.join('\n\n')}`);
+		blocks.push(`# Rules\n\n${input.rules.join('\n\n')}`);
 	}
 	if (input.repoMap) {
 		blocks.push(`# Repository\n\n${input.repoMap}`);
 	}
 	if (input.skillCatalog) {
-		blocks.push(`# Skills\n\nLoad a skill with the skill tool when the task matches. Catalog:\n${input.skillCatalog}`);
+		blocks.push(`# Skills\n\nThese skills are not in the <skills> list. When a task matches one, load it by name with the skill tool:\n${input.skillCatalog}`);
 	}
 	if (input.memories) {
-		blocks.push(`# Memories\n\nFacts from .teenva/memories.md. The user can delete a line.\n\n${input.memories}`);
+		blocks.push(`# Memories\n\nProject facts from .teenva/memories.md. If a fact disagrees with the code, trust the code. When the user asks you to remember something about this project, add it to that file as one line.\n\n${input.memories}`);
 	}
 	return blocks.join('\n\n');
 }

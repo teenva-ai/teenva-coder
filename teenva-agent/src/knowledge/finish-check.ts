@@ -64,7 +64,7 @@ export function buildFinishChecklist(input: ChecklistInput): Checklist | undefin
 	const header = findings.length > 0 && rules.length === 0
 		? 'Knowledge check (advice only, finishing is not blocked). Open findings in the files you changed:'
 		: 'Knowledge check (advice only, finishing is not blocked). Rules that apply to the files you changed:';
-	const footer = 'Fix a finding or say in your summary why the rule does not apply.';
+	const footer = 'Fix a finding only if it is real and your change caused it. Otherwise finish; you do not need to answer this list.';
 	const room = FINISH_CHECK_MAX_LINES - 2;
 
 	const findingLines: string[] = [];

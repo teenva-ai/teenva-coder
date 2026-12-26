@@ -56,12 +56,9 @@ export class MemoryContextPrompt extends PromptElement<MemoryContextPromptProps>
 						: <>Session memory (/memories/session/) is empty. No session notes have been created yet.</>
 					}
 				</Tag>
-				<Tag name='repoMemory'>
-					{localRepoMemoryFiles && localRepoMemoryFiles.length > 0
-						? <>The following files exist in your repository memory (/memories/repo/). These are scoped to the current workspace. Use the {ToolName.Memory} tool to read them if needed.<br /><br />{localRepoMemoryFiles.join('\n')}</>
-						: <>Repository memory (/memories/repo/) is empty. No workspace-scoped notes have been created yet.</>
-					}
-				</Tag>
+				{localRepoMemoryFiles && localRepoMemoryFiles.length > 0 && <Tag name='repoMemory'>
+					The following files exist in your repository memory (/memories/repo/). These are scoped to the current workspace. Use the {ToolName.Memory} tool to read them if needed.<br /><br />{localRepoMemoryFiles.join('\n')}
+				</Tag>}
 			</>
 		);
 	}
@@ -185,8 +182,8 @@ export class MemoryContextPrompt extends PromptElement<MemoryContextPromptProps>
 }
 
 /**
- * Prompt component that provides comprehensive instructions for using the memory tool.
- * Covers all three memory tiers: user, session, and repository.
+ * When to use the memory tool, and what the user and session scopes hold.
+ * Project facts live in `.teenva/memories.md`, not in the memory tool.
  */
 export class MemoryInstructionsPrompt extends PromptElement<BasePromptElementProps> {
 	constructor(
@@ -197,26 +194,9 @@ export class MemoryInstructionsPrompt extends PromptElement<BasePromptElementPro
 
 	async render(state: void, sizing: PromptSizing) {
 		return <Tag name='memoryInstructions'>
-			As you work, consult your memory files to build on previous experience. When you encounter a mistake that seems like it could be common, check your memory for relevant notes — and if nothing is written yet, record what you learned.<br />
+			The memory tool keeps notes between conversations. Open a listed memory file only when it looks relevant to the task. Save a note only when the user asks you to remember something or states a lasting preference.<br />
 			<br />
-			<Tag name='memoryScopes'>
-				Memory is organized into the scopes defined below:<br />
-				- **User memory** (`/memories/`): Persistent notes that survive across all workspaces and conversations. Store user preferences, common patterns, frequently used commands, and general insights here. First {MAX_USER_MEMORY_LINES} lines are loaded into your context automatically.<br />
-				- **Session memory** (`/memories/session/`): Notes for the current conversation only. Store task-specific context, in-progress notes, and temporary working state here. Session files are listed in your context but not loaded automatically — use the memory tool to read them when needed.<br />
-				- **Repository memory** (`/memories/repo/`): Repository-scoped facts stored locally in the workspace. Store codebase conventions, build commands, project structure facts, and verified practices here.<br />
-			</Tag>
-			<br />
-			<Tag name='memoryGuidelines'>
-				Guidelines for user memory (`/memories/`):<br />
-				- Keep entries short and concise — use brief bullet points or single-line facts, not lengthy prose. User memory is loaded into context automatically, so brevity is critical.<br />
-				- Organize by topic in separate files (e.g., `debugging.md`, `patterns.md`).<br />
-				- Record only key insights: problem constraints, strategies that worked or failed, and lessons learned.<br />
-				- Update or remove memories that turn out to be wrong or outdated.<br />
-				- Do not create new files unless necessary — prefer updating existing files.<br />
-				Guidelines for session memory (`/memories/session/`):<br />
-				- Use session memory to keep plans up to date and reviewing historical summaries.<br />
-				- Do not create unnecessary session memory files. You should only view and update existing session files.<br />
-			</Tag>
+			`/memories/` holds user preferences for all workspaces, and its first {MAX_USER_MEMORY_LINES} lines are already in your context. `/memories/session/` holds notes for this conversation only. Facts about this project belong in `.teenva/memories.md`.<br />
 		</Tag>;
 	}
 }

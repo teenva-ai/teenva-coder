@@ -71,8 +71,8 @@ describe('requirements pre-pass (4.1.B1)', () => {
 		expect(block).toContain('Goal:');
 		expect(block).toContain('Acceptance criteria:');
 		expect(block).toContain('Open questions:');
-		expect(block).toContain('ask_user');
-		expect(block).toContain('only when it blocks progress');
+		expect(block).not.toContain('ask_user');
+		expect(block).toContain('Look for the answers to open questions in the workspace first.');
 		expect(block).not.toContain('sk-live-123456');
 		expect(block).not.toContain('abcdef');
 		expect(block).toContain('api_key=[redacted]');

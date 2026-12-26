@@ -1,0 +1,4 @@
+{
+  "title": "Meter reading sync times out",
+  "prompt": "The nightly meter sync stopped working some weeks ago, `lib/session.js` just reports that opening the session times out. Could you fix it? The gateway is run by the grid operator, so only our side can change, and the handshake limit of 4 s is theirs too."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Client stays blocked by the rate limiter",
+  "prompt": "Our limiter keeps clients blocked too long. With limit 3 per 60 s and calls at 0, 10 and 20 s, a call at 30 s is refused, which is right, but the retry at exactly 60 s is refused too and it should be allowed. Please fix `createLimiter` in src/limiter.js."
+}

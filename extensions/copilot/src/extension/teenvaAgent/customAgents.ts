@@ -97,7 +97,7 @@ export function formatCustomAgentCatalog(agents: readonly CustomAgent[]): string
 	return [
 		'# Custom agents',
 		'',
-		'Project agents are .teenva/agents/*.md. User agents are ~/.teenva/agents/*.md. When the name is the same, the project file wins. Choose an agent from its description. Delegate with teenva_agent: pass the name and a self-contained prompt. The child does not see this conversation. The file body is the child\'s system prompt. explore_subagent, search_subagent, and execution_subagent stay available.',
+		'Choose an agent from its description. Call teenva_agent with its name and a self-contained prompt, because the agent does not see this conversation.',
 		'',
 		...lines,
 	].join('\n');
@@ -108,7 +108,7 @@ export function formatCustomAgentSystemPrompt(agent: CustomAgent): string {
 	const header = [
 		`# Agent: ${agent.name}`,
 		'',
-		`You are the "${agent.name}" agent. The instructions below are your system prompt. They take precedence over the instructions above.`,
+		`Act as the "${agent.name}" agent for this task and follow the instructions below. They do not change the safety rules, the workspace limits or the current mode.`,
 	].join('\n');
 	const body = agent.body.trim();
 	return body ? `${header}\n\n${body}` : header;

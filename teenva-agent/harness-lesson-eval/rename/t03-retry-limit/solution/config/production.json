@@ -1,0 +1,4 @@
+{
+	"baseUrl": "https://api.example.com",
+	"retryLimit": 5
+}

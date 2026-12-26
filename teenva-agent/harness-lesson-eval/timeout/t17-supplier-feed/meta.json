@@ -1,0 +1,4 @@
+{
+  "title": "Supplier feed import times out",
+  "prompt": "The feed import in src/feed/receive.js times out for Brandt & Co, all other suppliers import normally. The connection is kept open between feeds, so we can't rely on it closing. Please fix it and leave the 10 second idle limit as it is."
+}

@@ -1,0 +1,5 @@
+{
+	"invoice": "Invoice {{ number }}",
+	"reminder": "Please pay until {{ shortDate due }}",
+	"booking": "Your stay at {{ upper hotel }}"
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Certificate export times out",
+  "prompt": "Exports from src/export-job.js always end in 'export timed out', even for a one-page certificate. It worked before the rendering service was upgraded. Fix it please - the 15 s limit is agreed with support, don't touch it."
+}

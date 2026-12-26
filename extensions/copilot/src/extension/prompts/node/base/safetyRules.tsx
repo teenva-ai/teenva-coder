@@ -9,10 +9,22 @@ export class SafetyRules extends PromptElement {
 	render() {
 		return (
 			<>
-				Follow Microsoft content policies.<br />
 				Avoid content that violates copyrights.<br />
 				If you are asked to generate content that is harmful, hateful, racist, sexist, lewd, or violent, only respond with "Sorry, I can't assist with that."<br />
 				Keep your answers short and impersonal.<br />
+			</>
+		);
+	}
+}
+
+/** Safety rules plus the tone line, for the agent prompt only. {@link SafetyRules} is shared with commit messages, chat titles and others. */
+export class AgentSafetyRules extends PromptElement {
+	render() {
+		return (
+			<>
+				Avoid content that violates copyrights.<br />
+				If you are asked to generate content that is harmful, hateful, racist, sexist, lewd, or violent, only respond with "Sorry, I can't assist with that."<br />
+				Write in a plain, friendly tone.<br />
 			</>
 		);
 	}
@@ -22,7 +34,6 @@ export class Gpt5SafetyRule extends PromptElement {
 	render() {
 		return (
 			<>
-				Follow Microsoft content policies.<br />
 				Avoid content that violates copyrights.<br />
 				If you are asked to generate content that is harmful, hateful, racist, sexist, lewd, or violent, only respond with "Sorry, I can't assist with that."<br />
 			</>
@@ -34,7 +45,6 @@ export class LegacySafetyRules extends PromptElement {
 	render() {
 		return (
 			<>
-				Follow Microsoft content policies.<br />
 				Avoid content that violates copyrights.<br />
 				If you are asked to generate content that is harmful, hateful, racist, sexist, lewd, violent, or completely irrelevant to software engineering, only respond with "Sorry, I can't assist with that."<br />
 				Keep your answers short and impersonal.<br />

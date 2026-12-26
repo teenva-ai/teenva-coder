@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+const { loadConfig } = await import('./src/config/load.js');
+const { withRetry } = await import('./src/http/retry.js');
+const { statusPage } = await import('./src/status/page.js');
+assert.equal(loadConfig('production').retryLimit, 5);
+assert.equal(loadConfig('staging').retryLimit, 2);
+const config = loadConfig('production', { APP_MAX_RETRIES: '1', APP_BATCH_SIZE: '3' });
+assert.equal(config.retryLimit, 1);
+assert.equal(config.batchSize, 3);
+assert.ok(!('maxRetries' in config));
+let calls = 0;
+assert.throws(() => withRetry(config, () => { calls++; throw new Error('no'); }));
+assert.equal(calls, 2);
+assert.equal(statusPage(config), 'API: https://api.example.com\nRetries: 1\nBatch: 3');

@@ -1,0 +1,11 @@
+{
+	"name": "shop-db",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "node --test",
+		"db:plan": "node -e \"import('./src/db/migrations.js').then(m => console.log(m.runMigrationsDry({ applied: [] }).join()))\"",
+		"db:up": "node -e \"import('./src/db/migrations.js').then(m => console.log(m.runMigrations({ applied: [] }).join()))\""
+	}
+}

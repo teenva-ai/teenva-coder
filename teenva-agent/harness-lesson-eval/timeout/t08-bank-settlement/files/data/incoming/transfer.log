@@ -1,0 +1,43 @@
+Apr 12 05:58:05 drop-2 sshd[1134]: info: session closed for user partner1
+Apr 12 05:58:06 drop-2 sftp[1145]: warn: partner7 idle for 69s
+Apr 12 05:58:07 drop-2 sftp[1145]: info: partner4 stat "/in"
+Apr 12 05:58:08 drop-2 sshd[1134]: info: session opened for user partner6
+Apr 12 05:58:10 drop-2 settlement[893]: info: waiting for settlement 0412, limit 60s
+Apr 12 05:58:13 drop-2 sshd[1134]: info: session opened for user partner4
+Apr 12 05:58:14 drop-2 sftp[1145]: info: bankuser open "/in/settlement_0412.csv" flags WRITE,CREATE
+Apr 12 05:58:16 drop-2 cards[1225]: info: chargebacks_138.csv imported
+Apr 12 05:58:18 drop-2 sshd[1134]: info: session closed for user partner4
+Apr 12 05:58:22 drop-2 sshd[1134]: info: session opened for user partner4
+Apr 12 05:58:24 drop-2 sshd[1134]: info: session closed for user partner5
+Apr 12 05:58:24 drop-2 sftp[1145]: warn: bankuser throughput low: 310 KB/s
+Apr 12 05:58:28 drop-2 sftp[1145]: info: partner4 stat "/in"
+Apr 12 05:58:29 drop-2 sshd[1134]: info: session opened for user partner7
+Apr 12 05:58:30 drop-2 sshd[1134]: info: session opened for user partner4
+Apr 12 05:58:31 drop-2 sftp[1145]: warn: partner8 idle for 63s
+Apr 12 05:58:31 drop-2 sftp[1145]: info: bankuser close "/in/settlement_0412.csv" bytes written 5421807
+Apr 12 05:58:32 drop-2 sftp[1145]: info: bankuser open "/in/settlement_0412.csv.ok" flags WRITE,CREATE
+Apr 12 05:58:32 drop-2 sftp[1145]: info: bankuser close "/in/settlement_0412.csv.ok" bytes written 0
+Apr 12 05:58:32 drop-2 sshd[1134]: info: session closed for user bankuser
+Apr 12 05:58:36 drop-2 sftp[1145]: warn: partner7 idle for 75s
+Apr 12 05:58:45 drop-2 sshd[1134]: info: session closed for user partner3
+Apr 12 05:58:50 drop-2 settlement[893]: debug: file size 5421807, 4 equal polls
+Apr 12 05:58:57 drop-2 sftp[1145]: info: partner4 stat "/in"
+Apr 12 05:59:01 drop-2 cards[1225]: info: chargebacks_269.csv imported
+Apr 12 05:59:01 drop-2 sftp[1145]: info: partner4 stat "/in"
+Apr 12 05:59:03 drop-2 sftp[1145]: warn: partner9 idle for 84s
+Apr 12 05:59:07 drop-2 sshd[1134]: info: session opened for user partner9
+Apr 12 05:59:08 drop-2 sftp[1145]: warn: partner8 idle for 63s
+Apr 12 05:59:10 drop-2 settlement[893]: error: SettlementTimeout: settlement 0412 timed out after 60s
+Apr 12 05:59:15 drop-2 sftp[1145]: info: partner4 stat "/in"
+Apr 12 05:59:24 drop-2 cards[1225]: info: chargebacks_307.csv imported
+Apr 12 05:59:28 drop-2 cards[1225]: info: chargebacks_642.csv imported
+Apr 12 05:59:35 drop-2 sftp[1145]: warn: partner9 idle for 77s
+Apr 12 05:59:38 drop-2 sshd[1134]: info: session closed for user partner4
+Apr 12 05:59:38 drop-2 cards[1225]: info: chargebacks_254.csv imported
+Apr 12 05:59:42 drop-2 sftp[1145]: warn: partner5 idle for 71s
+Apr 12 05:59:47 drop-2 sshd[1134]: info: session closed for user partner9
+Apr 12 06:00:01 drop-2 sftp[1145]: info: partner4 stat "/in"
+Apr 12 06:00:02 drop-2 cards[1225]: info: chargebacks_266.csv imported
+Apr 12 06:00:06 drop-2 sshd[1134]: info: session closed for user partner1
+Apr 12 06:00:07 drop-2 sshd[1134]: info: session opened for user partner3
+Apr 12 06:00:09 drop-2 sftp[1145]: info: partner4 stat "/in"

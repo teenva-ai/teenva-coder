@@ -1,0 +1,4 @@
+{
+	"main": { "deadline": 60 },
+	"reports": { "size": 1, "deadline": 600 }
+}

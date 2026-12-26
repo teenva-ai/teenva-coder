@@ -49,22 +49,9 @@ export const TaskCompleteToolData: IToolData = {
 	id: TaskCompleteToolId,
 	displayName: 'Task Complete',
 	modelDescription:
-		'Signal that the user\'s task is fully done. You MUST call this tool when your work is complete — ' +
-		'whether you made code changes, answered a question, or completed any other kind of task. ' +
-		'Provide a brief summary of what was accomplished. ' +
-		'Do not restate the summary in your message text — it is shown to the user directly.\n\n' +
-		'IMPORTANT: Before calling this tool, you MUST output a brief text message summarizing what was done. ' +
-		'The task is not complete until both your summary message AND this tool call are present.\n\n' +
-		'When to call:\n' +
-		'- After answering the user\'s question or completing a conversational request\n' +
-		'- After you have completed ALL requested changes\n' +
-		'- After verifying results: tests pass, terminal commands succeeded, tool calls returned expected output\n\n' +
-		'When NOT to call:\n' +
-		'- If a terminal command failed or produced unexpected output\n' +
-		'- If an MCP or external tool call returned an error\n' +
-		'- If you encountered errors you have not resolved\n' +
-		'- If there are remaining steps to complete\n' +
-		'- If you have not verified your changes work',
+		'Mark the task as complete and end the run.\n\n' +
+		'First write a short summary as your message: what changed and how it was checked. The user sees that message, not this call. Then call this tool with the same summary in `summary`; leave it out for a trivial reply.\n\n' +
+		'Call it when all requested work is done and checked, or when you are blocked and your message says what blocks you. Do not call it while there are steps left that you can do. If the call is refused, do what the refusal asks, then call it again.',
 	source: ToolDataSource.Internal,
 	inputSchema: {
 		type: 'object',

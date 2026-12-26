@@ -5,7 +5,7 @@
 
 import * as vscode from 'vscode';
 import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
-import { PlanKnowledgeGate, PlanQualityGate, planModeBlockReason, planWarningNote } from '../../../../../teenva-agent/src/plan-guard.ts';
+import { PlanQualityGate, planModeBlockReason, planWarningNote } from '../../../../../teenva-agent/src/plan-guard.ts';
 import { recordTerminalWrites, scriptRunBoundaryReason } from '../../../../../teenva-agent/src/script-ledger.ts';
 import { toolBoundaryReason } from '../../../../../teenva-agent/src/workspace-boundary.ts';
 import { planQualityEnabled, scriptScanEnabled } from './codingAgentGuardSettings';
@@ -67,48 +67,17 @@ export interface PlanQualityResult {
 }
 
 const planGates = new Map<string, PlanQualityGate>();
-const planKnowledgeGates = new Map<string, PlanKnowledgeGate>();
 const MAX_PLAN_GATES = 32;
-
-function planKnowledgeGateFor(key: string): PlanKnowledgeGate {
-	let gate = planKnowledgeGates.get(key);
-	if (!gate) {
-		gate = new PlanKnowledgeGate();
-		planKnowledgeGates.set(key, gate);
-		if (planKnowledgeGates.size > MAX_PLAN_GATES) {
-			planKnowledgeGates.delete(planKnowledgeGates.keys().next().value as string);
-		}
-	}
-	return gate;
-}
-
-/** Record a successful best_practices (or system-design rule ids) for the plan-mode knowledge gate (7.3.F1). */
-export function notePlanKnowledgeHit(key: string | undefined, ruleIds?: readonly string[]): void {
-	if (!useCopilotAgentLoop() || !planQualityEnabled()) {
-		return;
-	}
-	const gate = planKnowledgeGateFor(key ?? 'default');
-	if (ruleIds && ruleIds.length > 0) {
-		gate.noteRuleIds(ruleIds);
-	} else {
-		gate.noteBestPractices();
-	}
-}
 
 /**
  * Validates a plan. A plan is sent back at most twice per `key` (one chat turn), then shown with a note.
  * Returns undefined when the plan is fine or the check is off. Pure apart from the per-key counter.
- * Also requires one system-design knowledge hit before the first acceptance (7.3.F1).
  */
 export function planQualityCheck(plan: string, key: string | undefined): PlanQualityResult | undefined {
 	if (!useCopilotAgentLoop() || !planQualityEnabled()) {
 		return undefined;
 	}
 	const id = key ?? 'default';
-	const knowledgeVerdict = planKnowledgeGateFor(id).review();
-	if (!knowledgeVerdict.accept) {
-		return { message: knowledgeVerdict.message };
-	}
 	let gate = planGates.get(id);
 	if (!gate) {
 		gate = new PlanQualityGate();
@@ -122,8 +91,7 @@ export function planQualityCheck(plan: string, key: string | undefined): PlanQua
 		return { message: verdict.message };
 	}
 	planGates.delete(id);
-	planKnowledgeGates.delete(id);
-	const warnings = [...(knowledgeVerdict.warnings ?? []), ...(verdict.warnings ?? [])];
+	const warnings = verdict.warnings ?? [];
 	return warnings.length > 0 ? { note: planWarningNote(warnings) } : undefined;
 }
 

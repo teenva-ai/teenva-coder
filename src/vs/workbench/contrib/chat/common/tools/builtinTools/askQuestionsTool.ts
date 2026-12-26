@@ -163,7 +163,11 @@ export function createAskQuestionsToolData(): IToolData {
 		icon: ThemeIcon.fromId(Codicon.question.id),
 		displayName: localize('tool.askQuestions.displayName', 'Ask Clarifying Questions'),
 		userDescription: localize('tool.askQuestions.userDescription', 'Ask structured clarifying questions using single select, multi-select, or freeform inputs to collect task requirements before proceeding.'),
-		modelDescription: 'Use this tool to ask the user a small number of clarifying questions before proceeding. Provide the questions array with concise headers and prompts. Use options for fixed choices, set multiSelect when multiple selections are allowed. Users can always provide a freeform text answer alongside options unless you set allowFreeformInput to false.',
+		modelDescription:
+			'Ask the user one or more short questions and wait for the answers. Use it only when the answer changes the work and you cannot find it in the workspace. Otherwise choose a sensible default, state it and continue. In Autopilot nobody answers, so do not ask. Never ask for passwords, keys or other secrets.\n\n' +
+			'- Put all questions in one call, in `questions`. Each needs a unique short `header` and a one-sentence `question`.\n' +
+			'- For fixed choices, give at least two `options` and mark the best one `recommended`. Without options the answer is free text.\n' +
+			'- Set `multiSelect` to allow several choices. The user can also type an answer, unless you set `allowFreeformInput` to false.',
 		source: ToolDataSource.Internal,
 		inputSchema
 	};

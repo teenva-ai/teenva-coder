@@ -317,7 +317,7 @@ export class PlanQualityGate {
 		this.rejections++;
 		return {
 			accept: false,
-			message: `present_plan was not accepted yet (${this.rejections}/${MAX_PLAN_REJECTIONS}). Fix these and call present_plan again with the full plan:\n${problems.map(problem => `- ${problem}`).join('\n')}`,
+			message: `The plan was not accepted yet (${this.rejections}/${MAX_PLAN_REJECTIONS}). Fix these points, then call the same tool again with the full plan:\n${problems.map(problem => `- ${problem}`).join('\n')}`,
 		};
 	}
 }
@@ -325,56 +325,4 @@ export class PlanQualityGate {
 /** The line added to an accepted plan that still has problems. */
 export function planWarningNote(warnings: readonly string[]): string {
 	return `\n\n(Plan check: the plan was accepted with open issues: ${warnings.join(' ')})`;
-}
-
-/** Rule ids that count as a system-design knowledge hit before present_plan (7.3.F1). */
-export const SYSTEM_DESIGN_RULE_ID = /^(?:ARC-|DS-|API-(?:CON|REST|IDEM|ERR|CACHE|VER)-)/;
-
-export function isSystemDesignRuleId(id: string): boolean {
-	return SYSTEM_DESIGN_RULE_ID.test(id.trim().toUpperCase());
-}
-
-/**
- * Plan mode must consult system-design knowledge (best_practices or a shown ARC/DS/API rule)
- * before present_plan. One refusal with a nudge, then accept with a warning.
- */
-export class PlanKnowledgeGate {
-	private hits = 0;
-	private rejections = 0;
-
-	get hitCount(): number {
-		return this.hits;
-	}
-
-	/** A successful best_practices pull counts even when ids are not parsed. */
-	noteBestPractices(): void {
-		this.hits++;
-	}
-
-	/** Digest / turn / attach / tool rule ids that are system-design. */
-	noteRuleIds(ids: readonly string[]): void {
-		if (ids.some(id => isSystemDesignRuleId(id))) {
-			this.hits++;
-		}
-	}
-
-	review(): PlanVerdict {
-		if (this.hits > 0) {
-			return { accept: true };
-		}
-		if (this.rejections >= 1) {
-			return {
-				accept: true,
-				warnings: ['No system-design knowledge hit before present_plan; accepted after one nudge.'],
-			};
-		}
-		this.rejections++;
-		return {
-			accept: false,
-			message:
-				'present_plan needs a system-design knowledge hit first (P0-C / 7.3.F1). '
-				+ 'Call best_practices with a query about architecture, APIs, boundaries or trade-offs '
-				+ '(for example "system design for this feature" or "idempotent refund API"), then call present_plan again with the full plan.',
-		};
-	}
 }

@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-leap",
+  "title": "Bug fix: leap",
+  "prompt": "Fix isLeap() in src/leap.ts. 1900 is reported as a leap year.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/leap.ts": "export function isLeap(y: number) {\n  return y % 4 === 0;\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {isLeap as f} from './src/leap.ts'; import a from 'node:assert'; a.deepEqual([1900,2000,2023,2024].map(y=>!!f(y)),[false,true,false,true])\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

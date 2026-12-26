@@ -1,0 +1,12 @@
+{
+	"orders": [
+		{ "field": "id" },
+		{ "field": "placedAt", "format": "formatDate" },
+		{ "field": "total", "format": "formatMoney" }
+	],
+	"shipments": [
+		{ "field": "id" },
+		{ "field": "weight", "format": "formatWeight" },
+		{ "field": "fee", "format": "formatMoney" }
+	]
+}

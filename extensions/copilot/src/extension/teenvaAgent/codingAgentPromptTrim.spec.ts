@@ -118,6 +118,17 @@ test('the editor context text keeps the boundary and the working style first whe
 	expect(again).toBe(small);
 });
 
+test('the priority block is always sent, once, and before the rules', () => {
+	const withRules = formatCodingContext({ rules: ['Source: a.md\n\nUse tabs.'], skillCatalog: '' });
+	expect(withRules.split('# Priority')).toHaveLength(2);
+	expect(withRules.indexOf('# Priority')).toBeLessThan(withRules.indexOf('# Rules'));
+	expect(withRules).not.toContain('When two rules disagree');
+	const withoutRules = formatCodingContext({ rules: [], skillCatalog: '' });
+	expect(withoutRules).toContain('# Priority\n\nWhen instructions disagree');
+	expect(withoutRules).not.toContain('# Rules');
+	expect(withoutRules).not.toContain('# Skills');
+});
+
 test('debug mode keeps its contract after the trim', async () => {
 	const text = await teenvaCodingAgentContextText('/home/dev/app', 'debug', { query: 'fix the crash in src/a.ts', sessionKey: 'session-trim-3' });
 	expect(text).toMatch(/TEENVA_DEBUG/);

@@ -3,12 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Raw } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
 import { ChatFetchResponseType, ChatLocation, ChatResponse } from '../../platform/chat/common/commonTypes';
 import { getTextPart, toTextPart } from '../../platform/chat/common/globalStringUtils';
+import { rawPartAsThinkingData } from '../../platform/endpoint/common/thinkingDataContainer';
 import type { IChatEndpoint } from '../../platform/networking/common/networking';
 import {
 	compactionBudget,
@@ -24,20 +25,25 @@ import {
 	summarySystem,
 	summaryTranscript,
 } from '../../../../../teenva-agent/src/compaction.ts';
+import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
 import { matchingGlobRules } from '../../../../../teenva-agent/src/context.ts';
 import { consultHook, type HookEvent, type HookHandler } from '../../../../../teenva-agent/src/hooks.ts';
 import { claimSession, releaseSession } from '../../../../../teenva-agent/src/isolation.ts';
 import { createLoopDetectionState, inspectRepeatedCall, type LoopDetectionState } from '../../../../../teenva-agent/src/loop-detection.ts';
 import { EMPTY_TURN_NUDGE, OUTPUT_LIMIT_NUDGE } from '../../../../../teenva-agent/src/prompt.ts';
+import { findProjectChecks, projectCheckHint, testCommandText } from '../../../../../teenva-agent/src/project-checks.ts';
+import { FAILED_CHECK_NOTE, ProgressWatch, asksForFix } from '../../../../../teenva-agent/src/work-habits.ts';
+import { FRESH_REVIEW_SYSTEM, FRESH_REVIEW_TOOLS, freshReviewFindings, freshReviewNudge, freshReviewPrompt } from '../../../../../teenva-agent/src/fresh-review.ts';
+import { ReasoningFlow, type StepReasoning } from '../../../../../teenva-agent/src/reasoning-flow.ts';
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
 import { ToolResultCache } from '../../../../../teenva-agent/src/tool-cache.ts';
 import type { GlobRule, Message } from '../../../../../teenva-agent/src/types.ts';
-import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName } from '../../../../../teenva-agent/src/verification.ts';
+import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName, contentState, isEditOrCheck, isReadTool, readFileStates, sessionReadLedger, type FileStates } from '../../../../../teenva-agent/src/verification.ts';
 import { ContextUsageTracker, appendContextUsageSample, contextUsageEnabled } from '../../../../../teenva-agent/src/code-index/context-usage.ts';
 import { reportContextUsageRemote } from './codeIndexSync';
 import { isBackendQueryId, takePendingRetrievals } from './contextUsageBridge';
 import { recordTerminalWrites, recordToolWrite } from '../../../../../teenva-agent/src/script-ledger.ts';
-import { codingAgentGuardOptions, componentReuseGuardEnabled, scriptScanEnabled } from './codingAgentGuardSettings';
+import { agentStopChecksEnabled, codingAgentGuardOptions, componentReuseGuardEnabled, independentReviewEnabled, scriptScanEnabled, workHabitsEnabled } from './codingAgentGuardSettings';
 import { catalogFromIndex, newComponentFromWrite, newFilesFromToolCall, reuseNudge, type CatalogEntry } from '../../../../../teenva-agent/src/components.ts';
 import { sessionScriptLedger } from './scriptLedger';
 import { toolBoundaryReason } from '../../../../../teenva-agent/src/workspace-boundary.ts';
@@ -46,15 +52,19 @@ import {
 	codingAgentMessagesToSummarize,
 	codingAgentShouldCompact,
 	codingAgentTailTokens,
+	todosFromCalls,
 	workspaceSnapshotFromMessages,
 } from './codingAgentCompaction';
 import { rebuildWorkspaceNow, teenvaCodingAgentContextText } from './codingAgentContextPrompt';
 import { beginCheckpoint, persistCheckpoint, recordTerminalRun } from './checkpointLedger';
 import { allowOutsideWorkspace } from './copilotLoopSetting';
 import { codingAgentReadOnlyBlock } from './codingAgentToolTrim';
+import { ErrorBaseline } from './codingAgentErrorBaseline';
+import { TurnDiff } from './codingAgentTurnDiff';
 import { knowledgeAfterTool, knowledgeCounters } from './knowledgeSession';
 import { observeBackendToolResult } from './teenvaBackend';
 import { publishTurnMetrics } from './sessionStatusBus';
+import { teenvaReasoningFlow, teenvaReplaysReasoning } from './teenvaSettings';
 import { buildMetricsFields, type MetricsLine } from '../../../../../teenva-agent/src/turn-timing.ts';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 import { createWorkspaceHook } from './workspaceHooks';
@@ -70,6 +80,18 @@ export function isEmptyAgentTurn(toolCallCount: number, responseText: string | u
 export const CACHED_OUTPUT_TOOL_NAME = 'read_cached_output';
 
 const CONSECUTIVE_TOOL_FAILURES = 6;
+
+/** Larger files are compared by size and modified time instead of by content. */
+const MAX_HASHED_FILE_BYTES = 5_000_000;
+
+/** A change of more code files than this gets the independent review. */
+const REVIEW_ABOVE_FILES = 3;
+
+/** The error check can fire again after a fix, so the turn needs its own limit. */
+const MAX_STOP_CHECK_NUDGES = 2;
+
+const EDIT_LANDING_WAIT_MS = 2_000;
+const EDIT_LANDING_STEP_MS = 50;
 
 export const CACHED_OUTPUT_TOOL = {
 	name: CACHED_OUTPUT_TOOL_NAME,
@@ -95,6 +117,25 @@ export interface CodingAgentToolCall {
 	readonly isEdit: boolean;
 	readonly isRead?: boolean;
 	readonly isSubagent?: boolean;
+}
+
+/** Read-only tools for the independent review. */
+export interface ReviewTools {
+	readonly definitions: ReadonlyArray<{ readonly name: string; readonly description: string; readonly inputSchema: Record<string, unknown> }>;
+	run(name: string, args: string): Promise<string>;
+}
+
+/** What the loop knows about the turn when the model stops. */
+export interface AgentStopFacts {
+	readonly prompt: string;
+	readonly requestId: string;
+	/** Assistant text of each round of this turn, oldest first. The last one is the final answer. */
+	readonly assistantTexts: readonly string[];
+	readonly toolCalls: ReadonlyArray<{ readonly name: string; readonly arguments: string }>;
+	/** Asks the model with fresh context and only the given tools. Undefined when it failed or took too long. */
+	readonly askReviewer?: (system: string, prompt: string, tools: ReviewTools) => Promise<string | undefined>;
+	/** True for a file that is excluded from chat. */
+	readonly isIgnored?: (file: string) => Promise<boolean>;
 }
 
 export interface CodingAgentToolDecision {
@@ -192,11 +233,22 @@ export class CodingAgentTurn {
 	/** Code index, filled asynchronously so the signature gate can use defs/refs (P0-C.3.F2). */
 	private codeIndex: { intel: { definitions(name: string, fromPath?: string, limit?: number): Array<{ path: string }>; references(name: string, fromPath?: string, limit?: number): { references: Array<{ path: string }>; definitionFiles: string[] } } } | undefined;
 	/** Whether the model checked its own work: edits, checks, re-reads. One per turn. */
-	private readonly verification = new VerificationTracker({
-		...codingAgentGuardOptions(),
-		lookupTool: 'grep_search or find_references',
-		symbolLocations: symbol => this.symbolLocationsFromIndex(symbol),
-	});
+	private readonly verification: VerificationTracker;
+	/** Errors each file had before this turn first edited it. */
+	private readonly errorBaseline = new ErrorBaseline();
+	/** File contents from before this turn first edited them. Only kept while the independent review is on. */
+	private readonly turnDiff = new TurnDiff();
+	private independentReviewRan = false;
+	private reviewMs: number | undefined;
+	private stopCheckNudges = 0;
+	private lastReportedErrors = '';
+	private readonly progress = new ProgressWatch();
+	private readonly reasoningFlow = new ReasoningFlow();
+	private stepReasoning: StepReasoning;
+	/** The loop just asked the model to continue, so the next step has something to reconsider. */
+	private nudged = false;
+	/** Content states from just before a read or edit ran, keyed by call id. */
+	private readonly statesBefore = new Map<string, FileStates>();
 	/** Full redacted tool text, keyed by the call id the session archive stores. The model transcript keeps the preview. */
 	private readonly fullToolText = new Map<string, string>();
 	private globRules: GlobRule[] | undefined;
@@ -219,6 +271,13 @@ export class CodingAgentTurn {
 		private readonly log: (line: string) => void,
 	) {
 		this.workspaceRoot = codingAgentWorkspaceRoot(workspaceHint);
+		this.verification = new VerificationTracker({
+			...codingAgentGuardOptions(),
+			lookupTool: 'grep_search or find_references',
+			symbolLocations: symbol => this.symbolLocationsFromIndex(symbol),
+			root: this.workspaceRoot,
+			reads: sessionId ? sessionReadLedger(`${this.workspaceRoot ?? ''}\n${sessionId}`) : undefined,
+		});
 		this.contextUsage = contextUsageEnabled() ? new ContextUsageTracker({ workspaceRoot: this.workspaceRoot }) : undefined;
 		this.primeCodeIndex();
 	}
@@ -283,11 +342,13 @@ export class CodingAgentTurn {
 		}
 		this.recordScriptWrite(call);
 
-		// Fuzzy edits on a file never read, and another edit after two failed checks without looking.
-		const unverified = this.verification.beforeTool(call.name, call.arguments);
+		// Edits on a file not read since it last changed, and another edit after two failed checks without looking.
+		const states = await this.fileStates(this.verification.trackedFiles(call.name, call.arguments));
+		const unverified = this.verification.beforeTool(call.name, call.arguments, states);
 		if (unverified) {
 			return { blockMessage: unverified };
 		}
+		this.statesBefore.set(call.id, states);
 
 		// A new component that looks like an existing one: block once, list the candidates.
 		const reuse = await this.componentReuseBlock(call.name, parsed.input);
@@ -334,6 +395,11 @@ export class CodingAgentTurn {
 		}
 
 		if (call.isEdit) {
+			const editedFiles = this.verification.trackedFiles(call.name, call.arguments).map(file => path.resolve(this.workspaceRoot ?? '', file));
+			this.errorBaseline.remember(editedFiles);
+			if (independentReviewEnabled()) {
+				await this.turnDiff.remember(editedFiles);
+			}
 			await this.checkpointBeforeFirstEdit(parsed);
 			const refusal = this.claimForEdit();
 			if (refusal) {
@@ -383,6 +449,51 @@ export class CodingAgentTurn {
 			// The check is advice. It must never stop a tool call.
 		}
 		return undefined;
+	}
+
+	private fileStates(files: readonly string[]): Promise<Map<string, string | undefined>> {
+		return readFileStates(files, async file => {
+			const absolute = path.resolve(this.workspaceRoot ?? '', file);
+			const unsaved = (vscode.workspace?.textDocuments ?? []).find(document => document.isDirty && document.uri.scheme === 'file' && document.uri.fsPath === absolute);
+			if (unsaved) {
+				return contentState(unsaved.getText());
+			}
+			const notebook = (vscode.workspace?.notebookDocuments ?? []).find(document => document.uri.scheme === 'file' && document.uri.fsPath === absolute);
+			if (notebook) {
+				return contentState(notebook.getCells().map(cell => cell.document.getText()).join('\0'));
+			}
+			const info = await stat(absolute);
+			return info.size > MAX_HASHED_FILE_BYTES ? `${info.size}:${info.mtimeMs}` : contentState((await readFile(absolute, 'utf8')).replace(/^\uFEFF/, ''));
+		});
+	}
+
+	/**
+	 * States to record for a finished call. A read keeps the state from before it ran. The edit tools return before the
+	 * editor has applied their edit, so this waits until each file differs from before and has stopped changing. When that
+	 * takes too long the old state is recorded, and the model has to read the file once more.
+	 */
+	private async statesAfter(call: Pick<CodingAgentToolCall, 'id' | 'name' | 'arguments'>): Promise<FileStates> {
+		const before = this.statesBefore.get(call.id);
+		if (before && isReadTool(call.name)) {
+			return before;
+		}
+		const files = this.verification.trackedFiles(call.name, call.arguments);
+		let now = await this.fileStates(files);
+		if (!before) {
+			return now;
+		}
+		for (let waited = 0; waited < EDIT_LANDING_WAIT_MS; waited += EDIT_LANDING_STEP_MS) {
+			if (files.every(file => before.get(file) === undefined)) {
+				break;
+			}
+			const last = now;
+			await new Promise(resolve => setTimeout(resolve, EDIT_LANDING_STEP_MS));
+			now = await this.fileStates(files);
+			if (files.every(file => now.get(file) === last.get(file) && (before.get(file) === undefined || now.get(file) !== before.get(file)))) {
+				break;
+			}
+		}
+		return now;
 	}
 
 	/** Records retrievals parked since the last call, then this read or edit. Context relevance only; never blocks a tool. */
@@ -571,11 +682,14 @@ export class CodingAgentTurn {
 		const failed = !cancelled && codingAgentToolResultFailed(redacted, explicitFailure);
 		let knownFix = '';
 		if (!cancelled) {
-			this.verification.afterTool(call.name, call.arguments, redacted, failed);
+			const states = failed ? undefined : await this.statesAfter(call);
+			this.verification.afterTool(call.name, call.arguments, redacted, failed, { callId: coreToolCallId(call.id), states });
 			// Backend boosts (plan save, "Known fix" hint on a repeated failure). Best effort, bounded, silent on failure.
 			const hint = await observeBackendToolResult(this.sessionId, this.workspaceRoot, { name: call.name, arguments: call.arguments, text: redacted, failed });
 			knownFix = hint ? `\n${hint}` : '';
 		}
+		this.statesBefore.delete(call.id);
+		this.reasoningFlow.noteTool(isEditOrCheck(call.name, call.arguments), failed);
 		if (call.isEdit && !failed && !cancelled) {
 			const parsed = parseToolInput(call.arguments);
 			const edited = await this.fireHook('afterFileEdit', {
@@ -585,6 +699,7 @@ export class CodingAgentTurn {
 			}, false);
 			afterEdit = edited.note;
 		}
+		const habit = cancelled ? '' : this.workHabitNote(call, redacted, failed);
 		let subagentNote = '';
 		if (call.isSubagent && this.subagentsStarted.has(coreToolCallId(call.id))) {
 			this.subagentsStarted.delete(coreToolCallId(call.id));
@@ -603,11 +718,20 @@ export class CodingAgentTurn {
 				this.noteToolSuccess();
 			}
 		}
-		const extra = [afterEdit, subagentNote].filter(part => part.length > 0).join('\n');
+		const extra = [afterEdit, subagentNote, habit].filter(part => part.length > 0).join('\n');
 		return {
 			text: `${notes.prefix}${body}${notes.suffix}${glob}${knowledge}${extra ? `\n${extra}` : ''}${knownFix}`,
 			stopMessage,
 		};
+	}
+
+	/** At most one short note for this result. Not in Ask and Plan, which make no changes and run no checks. */
+	private workHabitNote(call: Pick<CodingAgentToolCall, 'name' | 'isEdit'>, text: string, failed: boolean): string {
+		const mode = agentModeFromChatMode(this.modeName);
+		if (mode === 'ask' || mode === 'plan' || !workHabitsEnabled()) {
+			return '';
+		}
+		return this.verification.takeFirstFailure() ? FAILED_CHECK_NOTE : this.progress.note(call.name, text, call.isEdit && !failed) ?? '';
 	}
 
 	/** One JSON line for this model turn. Counts and ids only — no file or command text. */
@@ -641,6 +765,13 @@ export class CodingAgentTurn {
 			tokenEstimate: this.lastTokenEstimate,
 			retryClass: record.retryClass,
 		};
+		if (this.reviewMs !== undefined) {
+			line.reviewMs = this.reviewMs;
+			this.reviewMs = undefined;
+		}
+		if (this.stepReasoning) {
+			line.reasoning = this.stepReasoning;
+		}
 		if (typeof record.providerInputTokens === 'number') {
 			line.providerInputTokens = record.providerInputTokens;
 		}
@@ -664,11 +795,128 @@ export class CodingAgentTurn {
 
 	/**
 	 * Text to send as the next user message when the model is about to stop after changing code
-	 * without a passing check. At most two per turn. `toolNames` are the tools the model could call.
+	 * without a passing check, or after a fix whose tests did not run. At most two per turn. `toolNames` are the tools
+	 * the model could call, `prompt` is the user's request.
 	 */
-	verificationNudge(toolNames: readonly string[]): string | undefined {
+	async verificationNudge(toolNames: readonly string[], prompt = ''): Promise<string | undefined> {
 		const canCheck = toolNames.some(name => CHECK_TOOL_NAMES.has(canonicalToolName(name)));
-		return this.verification.stopNudge(canCheck);
+		await this.nameProjectChecks(toolNames.some(name => canonicalToolName(name) === 'get_errors'), prompt);
+		const nudge = this.verification.stopNudge(canCheck);
+		this.nudged ||= nudge !== undefined;
+		return nudge;
+	}
+
+	/** Puts the project's own command into the verify nudge. Any failure keeps the general wording. */
+	private async nameProjectChecks(hasErrorTool: boolean, prompt: string): Promise<void> {
+		const root = this.workspaceRoot;
+		const changed = this.verification.changedFiles;
+		if (!root || changed.length === 0) {
+			return;
+		}
+		try {
+			const files = changed.map(file => path.relative(root, path.resolve(root, file)).split(path.sep).join('/')).filter(file => !file.startsWith('..'));
+			if (files.length === 0) {
+				return;
+			}
+			const checks = await findProjectChecks(files, {
+				exists: file => stat(path.join(root, file)).then(info => info.isFile(), () => false),
+				read: file => readFile(path.join(root, file), 'utf8').catch(() => undefined),
+				filesIn: folder => readdir(path.join(root, folder), { recursive: true }).then(names => names.map(name => `${folder}/${name.split(path.sep).join('/')}`), () => []),
+			});
+			this.verification.requiredTests = agentModeFromChatMode(this.modeName) === 'agent' && asksForFix(prompt) ? testCommandText(checks) : undefined;
+			this.verification.projectHasChecks = checks.hasManifest;
+			this.verification.checkHint = projectCheckHint(checks, hasErrorTool) ?? this.verification.checkHint;
+		} catch (err) {
+			this.log(`[CodingAgent] project check lookup failed: ${errorText(err)}`);
+		}
+	}
+
+	/**
+	 * The finish checks for a turn that has no `task_complete` tool. Text to send as the next user message when the
+	 * model stops after changing files, or undefined. At most two per turn, and a check that fails to run never blocks.
+	 */
+	async finishNudge(facts: AgentStopFacts): Promise<string | undefined> {
+		if (this.stopCheckNudges >= MAX_STOP_CHECK_NUDGES || !agentStopChecksEnabled()) {
+			return undefined;
+		}
+		try {
+			const mode = agentModeFromChatMode(this.modeName);
+			const changed = this.verification.changedFiles.map(file => path.resolve(this.workspaceRoot ?? '', file));
+			if (mode === 'ask' || mode === 'plan' || changed.length === 0) {
+				return undefined;
+			}
+			const present = await Promise.all(changed.map(file => stat(file).then(() => true, () => false)));
+			const files = changed.filter((_file, index) => present[index]);
+			const errors = this.errorBaseline.newErrors(files);
+			const errorKey = errors.map(error => `${error.path}:${error.message}`).join('\n');
+			const repeated = errorKey === this.lastReportedErrors;
+			const { agentStopNudge } = await import('./codingAgentFinishGate');
+			const nudge = await agentStopNudge({
+				requestSeen: true,
+				modeName: this.modeName,
+				prompt: facts.prompt,
+				requestId: facts.requestId,
+				sessionId: this.sessionId,
+				workspaceRoot: this.workspaceRoot,
+				touchedFiles: files.map(file => ({ uri: vscode.Uri.file(file).toString(), path: file })),
+				// The model has seen these errors already and stopped anyway, so asking again would not help.
+				diagnostics: repeated ? [] : errors,
+				changedLines: this.verification.changedLines,
+				summary: facts.assistantTexts.at(-1),
+				assistantTexts: [...facts.assistantTexts],
+				todos: todosFromCalls(facts.toolCalls),
+			}, undefined, paths => this.independentReview(paths, facts));
+			if (nudge) {
+				this.stopCheckNudges++;
+				this.nudged = true;
+				this.lastReportedErrors = errorKey;
+			}
+			return nudge;
+		} catch (err) {
+			this.log(`[CodingAgent] stop checks failed: ${errorText(err)}`);
+			return undefined;
+		}
+	}
+
+	/** Once per turn, for a change of more than 3 code files. Undefined when it did not run or gave no usable answer. */
+	private async independentReview(files: readonly string[], facts: AgentStopFacts): Promise<{ nudge?: string } | undefined> {
+		if (this.independentReviewRan || !facts.askReviewer || files.length <= REVIEW_ABOVE_FILES || !independentReviewEnabled()) {
+			return undefined;
+		}
+		this.independentReviewRan = true;
+		const started = Date.now();
+		try {
+			const root = this.workspaceRoot ?? '';
+			const diff = await this.turnDiff.unified(files, root);
+			if (!diff) {
+				return undefined;
+			}
+			const { reviewFileTool } = await import('./codingAgentReviewFiles');
+			const runTool = reviewFileTool(root, facts.isIgnored, async file => {
+				const read = await this.fireHook('beforeReadFile', { tool: 'read_file', path: file }, false);
+				return read.proceed ? undefined : read.note || 'beforeReadFile blocked the read';
+			});
+			let looked = 0;
+			const tools: ReviewTools = { definitions: FRESH_REVIEW_TOOLS, run: (name, args) => { looked++; return runTool(name, args); } };
+			const findings = freshReviewFindings(await facts.askReviewer(FRESH_REVIEW_SYSTEM, freshReviewPrompt({ request: facts.prompt, files: files.map(file => path.relative(root, file)), diff }), tools));
+			this.log(`[CodingAgent] independent review: ${findings === undefined ? 'no usable answer' : `${findings.length} findings`}, ${looked} file reads and searches`);
+			return findings && (findings.length > 0 ? { nudge: freshReviewNudge(files.length, findings) } : {});
+		} catch (err) {
+			this.log(`[CodingAgent] independent review failed: ${errorText(err)}`);
+			return undefined;
+		} finally {
+			this.reviewMs = Date.now() - started;
+		}
+	}
+
+	/** Whether the model should think before the request that is about to be sent. Undefined leaves it to the server. */
+	nextStepReasoning(modelId: string, prompt: string): StepReasoning {
+		const mode = agentModeFromChatMode(this.modeName);
+		const choice = this.reasoningFlow.next({ prompt, modeName: mode, nudged: this.nudged, tracker: this.verification });
+		this.nudged = false;
+		// Ask, Plan and Debug have their own profile on the server.
+		this.stepReasoning = mode === 'agent' && teenvaReasoningFlow(modelId) ? choice : undefined;
+		return this.stepReasoning;
 	}
 
 	overflowRetried(): boolean {
@@ -683,8 +931,11 @@ export class CodingAgentTurn {
 	async compactIfNeeded(messages: Raw.ChatMessage[], endpoint: IChatEndpoint, location: ChatLocation, token: vscode.CancellationToken): Promise<Raw.ChatMessage[] | undefined> {
 		try {
 			const converted = convertPrompt(messages);
+			// Also covers history that was shortened elsewhere, for example by the chat's own summary: those results are missing here.
+			this.verification.noteHistory(toolResultIds(converted.agents));
 			const manual = compactCommandFrom(converted.agents);
-			const estimated = estimateTokens(converted.agents, converted.systemText);
+			const reasoning = teenvaReplaysReasoning(endpoint.model) ? replayedReasoning(messages) : '';
+			const estimated = estimateTokens(converted.agents, converted.systemText + reasoning);
 			this.lastTokenEstimate = estimated;
 			const should = codingAgentShouldCompact(estimated) || manual !== undefined;
 			this.log(`[CodingAgent] tokens=${estimated} budget=${compactionBudget(0)} shouldCompact=${should} manual=${manual !== undefined}`);
@@ -937,6 +1188,7 @@ export class CodingAgentTurn {
 		}
 		this.tailAttempt++;
 		this.compactionCount++;
+		this.verification.noteHistory(toolResultIds(tail), toolResultIds(converted.agents));
 		this.log(`[CodingAgent] compacted attempt ${attempt} head=${head.length} tail=${tailRaw.length} tailTokens=${tailTokens}`);
 		const now = await this.workspaceNow(converted.agents);
 		return [...converted.system, ...(now ? [systemMessage(now)] : []), userMessage(summary.content), ...tailRaw];
@@ -1087,6 +1339,27 @@ function toAgentMessage(raw: Raw.ChatMessage): Message | undefined {
 		});
 	}
 	return message;
+}
+
+/** The reasoning text that is sent back with the assistant messages. It is not part of their visible content. */
+function replayedReasoning(messages: readonly Raw.ChatMessage[]): string {
+	const texts: string[] = [];
+	for (const message of messages) {
+		if (message.role !== Raw.ChatRole.Assistant) {
+			continue;
+		}
+		for (const part of message.content) {
+			const thinking = part.type === Raw.ChatCompletionContentPartKind.Opaque ? rawPartAsThinkingData(part) : undefined;
+			if (thinking?.text) {
+				texts.push(Array.isArray(thinking.text) ? thinking.text.join('') : thinking.text);
+			}
+		}
+	}
+	return texts.join('');
+}
+
+function toolResultIds(messages: readonly Message[]): string[] {
+	return messages.flatMap(message => message.role === 'tool' && message.toolCallId ? [message.toolCallId] : []);
 }
 
 function messageText(message: Raw.ChatMessage): string {

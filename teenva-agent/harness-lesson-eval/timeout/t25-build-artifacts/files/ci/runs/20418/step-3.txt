@@ -1,0 +1,45 @@
+11:10:00.972 | INFO  | squid          | TCP_TUNNEL/200 CONNECT mirror.opensource.example:443 from ci-3
+11:10:01.000 | INFO  | runner         | image ci-node 24.3, proxy proxy.corp.lan:3128
+11:10:02.448 | WARN  | runner         | disk at 82%
+11:10:02.800 | INFO  | squid          | TCP_TUNNEL/200 CONNECT mirror.opensource.example:443 from ci-2
+11:10:03.672 | INFO  | squid          | TCP_TUNNEL/200 CONNECT mirror.opensource.example:443 from ci-4
+11:10:06.200 | INFO  | artifact       | zlib@1.3 fetched, 118 chunks in 4.9s
+11:10:07.836 | WARN  | npm            | deprecated glob-stream@6: no longer supported
+11:10:07.844 | INFO  | cache          | restored layer 399cba
+11:10:08.000 | INFO  | cache          | GET https://cache.corp.local/layers direct 200 12ms
+11:10:08.685 | INFO  | npm            | http fetch GET 200 https://mirror.opensource.example/dist/pkg-771 117ms
+11:10:09.424 | INFO  | squid          | TCP_TUNNEL/200 CONNECT mirror.opensource.example:443 from ci-6
+11:10:13.447 | WARN  | runner         | disk at 71%
+11:10:15.187 | INFO  | cache          | restored layer 187491
+11:10:16.062 | INFO  | npm            | http fetch GET 200 https://mirror.opensource.example/dist/pkg-632 154ms
+11:10:16.683 | WARN  | runner         | disk at 85%
+11:10:17.615 | INFO  | npm            | http fetch GET 200 https://mirror.opensource.example/dist/pkg-725 98ms
+11:10:18.834 | INFO  | cache          | restored layer e209a7
+11:10:20.000 | INFO  | artifact       | web-ui@8.2.0 from registry.build.corp.lan
+11:10:20.100 | DEBUG | squid          | TCP_MISS CONNECT registry.build.corp.lan:443 from ci-7
+11:10:20.100 | WARN  | squid          | registry.build.corp.lan resolves to 10.4.0.18, no route from proxy to 10.0.0.0/8
+11:10:20.237 | INFO  | squid          | TCP_TUNNEL/200 CONNECT mirror.opensource.example:443 from ci-1
+11:10:22.742 | INFO  | npm            | http fetch GET 200 https://mirror.opensource.example/dist/pkg-531 131ms
+11:10:23.272 | WARN  | npm            | deprecated glob-stream@6: no longer supported
+11:10:24.595 | WARN  | npm            | deprecated glob-stream@6: no longer supported
+11:10:25.949 | WARN  | npm            | deprecated glob-stream@6: no longer supported
+11:10:26.960 | WARN  | runner         | disk at 82%
+11:10:27.413 | INFO  | npm            | http fetch GET 200 https://mirror.opensource.example/dist/pkg-362 114ms
+11:10:28.577 | WARN  | runner         | disk at 82%
+11:10:31.788 | INFO  | cache          | restored layer 62a3ca
+11:10:32.000 | ERROR | artifact       | Error: download of web-ui@8.2.0 timed out
+11:10:33.000 | INFO  | runner         | retrying step (2/2)
+11:10:33.200 | WARN  | squid          | registry.build.corp.lan resolves to 10.4.0.18, no route from proxy to 10.0.0.0/8
+11:10:37.091 | WARN  | npm            | deprecated glob-stream@6: no longer supported
+11:10:42.657 | INFO  | npm            | http fetch GET 200 https://mirror.opensource.example/dist/pkg-424 102ms
+11:10:45.100 | ERROR | artifact       | Error: download of web-ui@8.2.0 timed out
+11:10:45.173 | INFO  | squid          | TCP_TUNNEL/200 CONNECT mirror.opensource.example:443 from ci-2
+11:10:45.300 | ERROR | runner         | step 3 failed
+11:10:48.366 | WARN  | npm            | deprecated glob-stream@6: no longer supported
+11:10:49.068 | INFO  | cache          | restored layer 2eace7
+11:10:52.294 | WARN  | npm            | deprecated glob-stream@6: no longer supported
+11:10:53.290 | INFO  | npm            | http fetch GET 200 https://mirror.opensource.example/dist/pkg-645 49ms
+11:10:56.082 | INFO  | squid          | TCP_TUNNEL/200 CONNECT mirror.opensource.example:443 from ci-1
+11:10:56.851 | WARN  | runner         | disk at 77%
+11:10:57.113 | INFO  | cache          | restored layer 0e9042
+11:10:58.583 | INFO  | cache          | restored layer 72808a

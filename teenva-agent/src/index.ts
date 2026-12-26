@@ -241,7 +241,8 @@ export { classifyTerminalCommand, findNewWorkspaceFiles, restoreSideEffectWarnin
 export type { SideEffect, SideEffectKind, TerminalRun } from './side-effects.ts';
 export { restoreNotice } from './checkpoint.ts';
 export { autoReviewThreshold, DEFAULT_AUTO_REVIEW_FILES } from './auto-review.ts';
-export { DELEGATION_NOTE, delegationNoteEnabled } from './working-style.ts';
+export { DELEGATION_NOTE, delegationNote, delegationNoteEnabled, workingStyleNote } from './working-style.ts';
+export type { WorkingStyleHost } from './working-style.ts';
 export {
 	DEFAULT_DESIGN_SPEC_PATH,
 	designSpecFinishNote,

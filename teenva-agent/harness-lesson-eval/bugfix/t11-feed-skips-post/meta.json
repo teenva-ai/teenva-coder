@@ -1,0 +1,4 @@
+{
+  "title": "Feed skips a post between two pages",
+  "prompt": "Two posts created in the same second, and one of them never shows up. With posts p1 (time 100), p2 (time 200), p3 (time 200) and p4 (time 300), paging through `getPage` in src/feed.js with limit 2 returns p4, p2 and then only p1, which is wrong because p3 should be there as well. Please fix it."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Lead enrichment times out",
+  "prompt": "The lead enrichment (enrich/job.py) times out on our normal files of about 350 rows, tiny ones pass. Please make it finish within the 120 seconds it has. We may not go over the request rate the provider allows us, they block accounts for that."
+}

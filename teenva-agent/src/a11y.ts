@@ -57,7 +57,8 @@ export interface AxeSnippetOptions {
 }
 
 /**
- * Self-contained `async (page) => { ... }` for run_playwright_code. It loads axe-core into the
+ * Self-contained `async (page) => { ... }` for a Playwright page. In the editor, wrap it as
+ * `return (<snippet>)(page);`, because run_playwright_code already puts the code inside a function. It loads axe-core into the
  * open page (local file first, CDN only when `allowCdn`), runs it, and returns the compact JSON as a string.
  */
 export function buildAxeRunSnippet(options: AxeSnippetOptions = {}): string {
@@ -81,7 +82,7 @@ export function buildAxeRunSnippet(options: AxeSnippetOptions = {}): string {
 }
 
 /**
- * Ready-made snippet for run_playwright_code on an already open page.
+ * Ready-made snippet for an already open page. See {@link buildAxeRunSnippet} for the wrapper the editor needs.
  * It tries the CDN because the agent cannot know a local path. Offline it fails with a clear error.
  */
 export const AXE_RUN_SNIPPET: string = buildAxeRunSnippet({ allowCdn: true });

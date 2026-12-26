@@ -1,0 +1,4 @@
+{
+  "title": "Rename load_rows to read_table",
+  "prompt": "Rename the function `load_rows` in tabular/csvio.py to `read_table`. It should also be available from the package as `tabular.read_table`, and the old name should be gone in both places. The jobs, the preview and the self-check of the package must still work."
+}

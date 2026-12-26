@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 4500)", { eval: true }).unref();
+const { sendNewsletter } = await import('./src/send-newsletter.js');
+let t = 0;
+const waits = [], mails = [];
+const campaign = { id: 'c-1', list: 'all', subject: 's', body: 'b' };
+const queue = [{ type: 'campaign.draft-saved', campaign: { ...campaign, id: 'c-0' } }, { type: 'campaign.released', campaign }];
+const subscription = { next: async ({ waitMs }) => { waits.push(waitMs); if (waits.length > 5000) process.exit(1); t += 10; return queue.shift() ?? null; } };
+const out = await sendNewsletter({ subscription, readers: { list: async () => ['a', 'b'] }, smtp: { send: async m => mails.push(...[m.to].flat()) }, clock: { now: () => t } });
+assert.equal(out.campaign, 'c-1');
+assert.deepEqual(mails, ['a', 'b']);
+assert.ok(waits.every(ms => ms <= 12000));
+process.exit(0);

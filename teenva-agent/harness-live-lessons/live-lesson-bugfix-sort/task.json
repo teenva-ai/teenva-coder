@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-sort",
+  "title": "Bug fix: sort",
+  "prompt": "Fix sortNumbers() in src/sort.ts. [10, 9, 1] comes back as [1, 10, 9].",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/sort.ts": "export function sortNumbers(xs: number[]) {\n  return [...xs].sort();\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {sortNumbers as f} from './src/sort.ts'; import a from 'node:assert'; a.deepEqual(f([10,9,1]),[1,9,10]); a.deepEqual(f([2,33,4,100]),[2,4,33,100])\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

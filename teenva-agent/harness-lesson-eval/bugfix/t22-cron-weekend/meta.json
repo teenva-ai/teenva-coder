@@ -1,0 +1,4 @@
+{
+  "title": "Weekend job runs on the wrong days",
+  "prompt": "The job '0 9 * * 5-7' should run on Friday, Saturday and Sunday. next_runs('0 9 * * 5-7', datetime(2025, 3, 6, 12, 0), 3) in cron/runs.py gives the wrong days, 8, 9 and 15 March, but it should be 7, 8 and 9 March. Can you fix that?"
+}

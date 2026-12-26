@@ -124,7 +124,7 @@ export function shouldAnalyzeRequirements(turn: RequirementsTurn): RequirementsD
 	return { run: true, reason: 'new-task' };
 }
 
-const REQUIREMENTS_TRAILER = 'This is a second opinion from Teenva\'s backend, not the user\'s words. Check your plan against it. Ask the user with ask_user about an open question only when it blocks progress; otherwise state your assumption and continue.';
+const REQUIREMENTS_TRAILER = 'This is a second opinion from Teenva\'s backend, not the user\'s words. Use it to check your plan. Leave out anything that goes beyond what the user asked for. Look for the answers to open questions in the workspace first.';
 
 /**
  * The compact block for the prompt, or '' when the analysis has nothing usable. Redacted and at most
@@ -435,7 +435,7 @@ export function formatResumeBlock(plan: ResumePlan | undefined): string {
 		return '';
 	}
 	const header = ['# Unfinished plan from a previous session', '', `${oneLine(redactSecrets(plan.title), 100)}:`];
-	const trailer = ['', 'Do not continue it silently. Before resuming, confirm with the user (ask_user, or one plain sentence) that they still want it. If their request is about something else, ignore this plan.'];
+	const trailer = ['', 'Resume this plan only if the user\'s latest message asks to continue it. If it is unclear whether they mean this plan, confirm with the user first. If the message is about something else, ignore this plan.'];
 	const lines: string[] = [];
 	let used = header.join('\n').length + trailer.join('\n').length + 20;
 	let omitted = 0;

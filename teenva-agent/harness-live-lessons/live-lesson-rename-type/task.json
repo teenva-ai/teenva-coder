@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-type",
+  "title": "Rename UserRow; uses in type positions",
+  "prompt": "Rename UserRow to AccountRow in src/types.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/types.ts": "export interface UserRow {\n  id: string;\n}\n",
+    "src/repo.ts": "import type { UserRow } from './types';\nexport const all = (): UserRow[] => [];\n",
+    "src/map.ts": "import type { UserRow } from './types';\nexport const byId = new Map<string, UserRow>();\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/types.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bUserRow\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/repo.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bUserRow\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/map.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bUserRow\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/types.ts",
+      "pattern": "\\bAccountRow\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/repo.ts",
+      "pattern": "\\bAccountRow\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/map.ts",
+      "pattern": "\\bAccountRow\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

@@ -1,0 +1,2 @@
+{name}
+{weight|formatWeight} for {price|formatPrice}

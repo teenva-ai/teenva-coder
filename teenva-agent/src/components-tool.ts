@@ -49,7 +49,7 @@ function resolveLoose(specifier: string, byModule: ReadonlyMap<string, string>):
 
 /** Catalog of the host's workspace, importer counts from the files' own imports. */
 export async function workspaceComponentCatalog(host: TeenvaHost): Promise<CatalogEntry[]> {
-	const listed = (await host.listFiles()).slice(0, MAX_FILES * 3);
+	const listed = await host.listFiles();
 	const files = listed
 		.map(file => ({ path: normalize(file.path, host.workspaceRoot), content: file.content }))
 		.filter(file => UI_FILE.test(file.path) && !SKIP_DIR.test(`${file.path}`))

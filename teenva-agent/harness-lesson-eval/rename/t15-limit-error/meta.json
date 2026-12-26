@@ -1,0 +1,4 @@
+{
+  "title": "Rename QuotaError to LimitError",
+  "prompt": "Please rename the class `QuotaError` in src/errors.js to `LimitError` and remove the old name; `DiskQuotaError` stays. The error code `E_QUOTA` is part of our public API and doesn't change, and customers and monitoring should notice nothing."
+}

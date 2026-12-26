@@ -1,0 +1,43 @@
+2026-05-27T09:00:00.178Z INFO  [http] POST /webhooks/payments/result 200 4ms ua=paywire/6
+2026-05-27T09:00:00.981Z INFO  [http] GET /metrics 200 7ms
+2026-05-27T09:00:02.401Z WARN  [http] GET /wp-login.php 404 0ms ua=Mozilla/5.0
+2026-05-27T09:00:04.272Z INFO  [http] GET /metrics 200 8ms
+2026-05-27T09:00:05.723Z WARN  [http] slow request GET /api/v1/summary 1393ms
+2026-05-27T09:00:10.000Z INFO  [signup] customer 5531 submitted passport
+2026-05-27T09:00:10.800Z INFO  [identity] customer 5531: case vd-20017 opened in 792ms
+2026-05-27T09:00:11.093Z INFO  [http] GET /healthz 200 1ms
+2026-05-27T09:00:15.853Z WARN  [http] GET /wp-login.php 404 0ms ua=Mozilla/5.0
+2026-05-27T09:00:18.073Z INFO  [signup] step 2 completed by visitor f3eaa8
+2026-05-27T09:00:19.400Z INFO  [http] POST /webhooks/kyc/result 404 0ms ua=veridoc-hooks/2 bytes=64
+2026-05-27T09:00:21.577Z WARN  [http] GET /wp-login.php 404 0ms ua=Mozilla/5.0
+2026-05-27T09:00:22.470Z INFO  [http] GET /metrics 200 16ms
+2026-05-27T09:00:22.593Z INFO  [http] GET /metrics 200 18ms
+2026-05-27T09:00:24.400Z INFO  [http] POST /webhooks/kyc/result 404 0ms ua=veridoc-hooks/2 bytes=64
+2026-05-27T09:00:28.911Z WARN  [http] GET /wp-login.php 404 0ms ua=Mozilla/5.0
+2026-05-27T09:00:34.686Z INFO  [http] GET /healthz 200 5ms
+2026-05-27T09:00:36.270Z INFO  [http] GET /metrics 200 10ms
+2026-05-27T09:00:40.800Z ERROR [identity] Error: identity check for 5531 timed out
+2026-05-27T09:00:44.654Z INFO  [http] GET /healthz 200 1ms ua=kube-probe
+2026-05-27T09:00:45.000Z INFO  [signup] customer 5532 submitted id card
+2026-05-27T09:00:46.900Z WARN  [identity] customer 5532: case vd-20018 opened in 1904ms
+2026-05-27T09:00:50.973Z WARN  [http] GET /wp-login.php 404 0ms ua=Mozilla/5.0
+2026-05-27T09:00:51.293Z INFO  [http] POST /webhooks/payments/result 200 4ms ua=paywire/6
+2026-05-27T09:00:53.558Z WARN  [http] slow request GET /api/v1/summary 916ms
+2026-05-27T09:00:55.170Z WARN  [http] slow request GET /api/v1/summary 903ms
+2026-05-27T09:00:55.200Z INFO  [http] POST /webhooks/kyc/result 404 0ms ua=veridoc-hooks/2 bytes=64
+2026-05-27T09:00:58.070Z INFO  [http] GET /healthz 200 1ms
+2026-05-27T09:00:58.489Z WARN  [http] slow request GET /api/v1/summary 1806ms
+2026-05-27T09:00:59.354Z INFO  [http] GET /healthz 200 1ms
+2026-05-27T09:00:59.908Z INFO  [http] GET /healthz 200 1ms ua=kube-probe
+2026-05-27T09:01:00.505Z INFO  [http] GET /healthz 200 1ms ua=kube-probe
+2026-05-27T09:01:02.001Z INFO  [signup] step 2 completed by visitor 01aeef
+2026-05-27T09:01:02.948Z WARN  [http] slow request GET /api/v1/summary 1575ms
+2026-05-27T09:01:04.465Z INFO  [signup] step 2 completed by visitor f92023
+2026-05-27T09:01:04.864Z INFO  [signup] step 2 completed by visitor 9a7c64
+2026-05-27T09:01:07.722Z INFO  [http] POST /webhooks/payments/result 200 4ms ua=paywire/6
+2026-05-27T09:01:11.771Z INFO  [http] POST /webhooks/payments/result 200 4ms ua=paywire/6
+2026-05-27T09:01:13.498Z INFO  [http] POST /webhooks/payments/result 200 4ms ua=paywire/6
+2026-05-27T09:01:13.755Z INFO  [http] GET /healthz 200 1ms ua=kube-probe
+2026-05-27T09:01:16.900Z ERROR [identity] Error: identity check for 5532 timed out
+2026-05-27T09:01:23.738Z INFO  [http] GET /healthz 200 1ms ua=kube-probe
+2026-05-27T09:01:23.952Z INFO  [http] GET /healthz 200 4ms

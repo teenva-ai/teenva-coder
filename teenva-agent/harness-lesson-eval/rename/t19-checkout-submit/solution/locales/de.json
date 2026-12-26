@@ -1,0 +1,10 @@
+{
+	"checkout": {
+		"address": "Deine Adresse",
+		"submit": "Jetzt zahlen",
+		"done": "Danke"
+	},
+	"account": {
+		"pay": "Zahlungsarten"
+	}
+}

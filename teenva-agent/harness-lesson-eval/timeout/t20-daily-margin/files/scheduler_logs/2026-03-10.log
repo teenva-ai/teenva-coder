@@ -1,0 +1,45 @@
+2026-03-10 02:00:44,524 WARN ingest: late rows in clicks: 6
+2026-03-10 02:01:16,318 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-10 02:01:30,932 INFO scheduler: tick: 3 due, 2 running
+2026-03-10 02:02:00,000 INFO ingest: published fx_rates/dt=2026-03-10 rows=34
+2026-03-10 02:02:45,032 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-10 02:03:14,189 DEBUG gc: heap 133MB after minor collection
+2026-03-10 02:09:09,884 INFO metrics: flushed 121 series
+2026-03-10 02:09:28,207 INFO scheduler: tick: 4 due, 0 running
+2026-03-10 02:10:10,000 INFO ingest: sales: day closed at midnight, 88213 rows collected
+2026-03-10 02:10:29,485 INFO warehouse: compacted 4 files
+2026-03-10 02:10:55,000 INFO ingest: published sales/dt=2026-03-09 rows=88213
+2026-03-10 02:10:56,000 INFO ingest: published returns/dt=2026-03-09 rows=1204
+2026-03-10 02:11:28,073 WARN ingest: late rows in clicks: 48
+2026-03-10 02:11:52,750 DEBUG gc: heap 121MB after minor collection
+2026-03-10 02:12:00,000 INFO margin: run for 2026-03-10 started
+2026-03-10 02:12:00,100 DEBUG margin: fx_rates/dt=2026-03-10 present
+2026-03-10 02:12:00,200 DEBUG margin: sales/dt=2026-03-10 absent, next look in 300s
+2026-03-10 02:12:31,349 INFO warehouse: compacted 6 files
+2026-03-10 02:13:46,979 WARN ingest: late rows in clicks: 19
+2026-03-10 02:17:00,200 DEBUG margin: sales/dt=2026-03-10 absent, next look in 300s
+2026-03-10 02:17:25,184 INFO metrics: flushed 159 series
+2026-03-10 02:18:32,557 INFO metrics: flushed 176 series
+2026-03-10 02:22:00,200 DEBUG margin: sales/dt=2026-03-10 absent, next look in 300s
+2026-03-10 02:22:04,694 WARN ingest: late rows in clicks: 24
+2026-03-10 02:22:38,260 DEBUG gc: heap 128MB after minor collection
+2026-03-10 02:24:00,805 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-10 02:24:38,588 WARN ingest: late rows in clicks: 54
+2026-03-10 02:27:00,200 DEBUG margin: sales/dt=2026-03-10 absent, next look in 300s
+2026-03-10 02:27:27,601 INFO ingest: clicks batch 50 written
+2026-03-10 02:30:16,889 INFO ingest: clicks batch 31 written
+2026-03-10 02:31:52,366 INFO scheduler: tick: 1 due, 0 running
+2026-03-10 02:34:02,024 INFO scheduler: tick: 2 due, 1 running
+2026-03-10 02:34:02,986 INFO ingest: clicks batch 58 written
+2026-03-10 02:34:46,770 INFO ingest: clicks batch 11 written
+2026-03-10 02:35:51,414 INFO metrics: flushed 70 series
+2026-03-10 02:37:06,006 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-10 02:38:26,889 DEBUG gc: heap 142MB after minor collection
+2026-03-10 02:40:00,336 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-10 02:42:00,200 ERROR margin: InputTimeout: margin report timed out after 1800s
+2026-03-10 02:42:52,166 INFO metrics: flushed 167 series
+2026-03-10 02:42:59,523 INFO warehouse: compacted 13 files
+2026-03-10 02:43:16,622 INFO scheduler: tick: 2 due, 2 running
+2026-03-10 02:43:42,510 INFO ingest: clicks batch 26 written
+2026-03-10 02:44:35,910 INFO warehouse: compacted 9 files
+2026-03-10 02:44:44,804 DEBUG gc: heap 197MB after minor collection

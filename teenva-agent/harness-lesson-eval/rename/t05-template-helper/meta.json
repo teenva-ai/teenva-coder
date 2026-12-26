@@ -1,0 +1,4 @@
+{
+  "title": "Rename the shortDate template helper",
+  "prompt": "The template helper `shortDate` in src/helpers/dates.js should be called `formatDay`. Can you rename it, including in the mails that use it? All mails and documented examples must come out exactly as before, and I don't want `shortDate` to work any more."
+}

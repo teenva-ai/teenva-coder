@@ -1,10 +1,10 @@
 /**
  * Deterministic requirements check used when the model is about to finish (4.1.F2).
  *
- * The checklist is guidance: a model that states "what must be true when I am done" tends to build the right
- * thing and to say plainly what it left out. This module cannot judge the quality of a checklist. It checks the
- * cheap facts: for a non-trivial task that changed files, was a checklist stated at all, and does the final
- * answer account for every item. Question-only turns and one-line edits are left alone.
+ * This module cannot judge the quality of a checklist. It checks one cheap fact: for a non-trivial task that
+ * changed files, does the final answer account for every item of the todo list or of the requirements the model
+ * stated. When neither exists nothing is asked, because a list written after the work adds nothing. Question-only
+ * turns and one-line edits are left alone.
  */
 
 export interface ChecklistItem {
@@ -57,7 +57,7 @@ function wordCount(text: string): number {
 	return text.trim().split(/\s+/).filter(word => word.length > 0).length;
 }
 
-/** Does this turn deserve a requirements checklist? */
+/** Is this turn large enough to compare its final answer with the stated requirements? */
 export function taskNeedsRequirements(prompt: string | undefined, changedFiles: number): boolean {
 	if (prompt === undefined || changedFiles <= 0 || isQuestionOnly(prompt)) {
 		return false;
@@ -156,7 +156,7 @@ export function requirementsNudge(input: RequirementsInput): string | undefined 
 	}
 	const items = findRequirements(input);
 	if (items.length === 0) {
-		return 'Before you finish: you changed several things but never stated the requirements. Write a short checklist now (2 to 6 lines, "- [ ] ..."), one line per thing the user asked for, tick each one you did, and say plainly which you did not do. Then finish with a summary that names each item.';
+		return undefined;
 	}
 	// The last assistant message counts as part of the answer unless it is the message that stated the checklist.
 	const lastText = (input.assistantTexts ?? []).slice(-1).filter(text => extractChecklist(text).length === 0);

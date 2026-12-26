@@ -1,0 +1,4 @@
+{
+  "title": "Rename the theme key accentColor",
+  "prompt": "Can you rename the theme key `accentColor` in themes/light.json (and the other themes) to `highlightColor`? The pages must keep their colours, and the old key can go."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Rename the requireAuth middleware",
+  "prompt": "Please rename the middleware `requireAuth` in src/middleware/auth.js to `requireLogin`. The old name should be gone, and every page needs the same protection as before."
+}

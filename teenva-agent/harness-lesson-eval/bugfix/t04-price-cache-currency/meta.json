@@ -1,0 +1,4 @@
+{
+  "title": "Dollar price shown after a euro lookup",
+  "prompt": "There is a bug in `getPrice` (src/prices.js). After getPrice('mug', 'EUR') returns 1000, getPrice('mug', 'USD') also returns 1000 instead of 1100. Please fix it."
+}

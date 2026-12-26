@@ -1,0 +1,4 @@
+{
+  "title": "Column after Z has a strange name",
+  "prompt": "columnName(26) in src/columns.js returns '[' and that is wrong, the column after Z should be 'AA'. Please fix it, our sheets have up to 1000 columns."
+}

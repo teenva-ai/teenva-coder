@@ -1,0 +1,7 @@
+{
+  "connectMs": 8000,
+  "feeds": [
+    { "name": "metals", "host": "quotes-a.internal", "port": 7001 },
+    { "name": "energy", "host": "quotes-b.internal", "port": 7001 }
+  ]
+}

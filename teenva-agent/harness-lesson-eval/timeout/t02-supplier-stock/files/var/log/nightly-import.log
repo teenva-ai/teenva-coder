@@ -1,0 +1,48 @@
+2026-02-17 01:30:00,160 INFO metrics: flushed 49 series
+2026-02-17 01:30:00,729 INFO metrics: flushed 62 series
+2026-02-17 01:30:01,961 DEBUG db: checkpoint complete, 791 buffers written
+2026-02-17 01:30:03,000 INFO importer.nightly: supplier northwind: opening session
+2026-02-17 01:30:03,000 DEBUG importer.locks: stock acquired by northwind
+2026-02-17 01:30:05,200 INFO importer.feeds: northwind: 1840 rows, etag 9f1c
+2026-02-17 01:30:05,284 WARN smtp: greeting delayed 4s by mx2
+2026-02-17 01:30:07,066 WARN smtp: greeting delayed 4s by mx2
+2026-02-17 01:30:07,614 DEBUG gc: heap 217MB after minor collection
+2026-02-17 01:30:07,699 DEBUG gc: heap 131MB after minor collection
+2026-02-17 01:30:07,879 INFO scheduler: tick: 2 due, 1 running
+2026-02-17 01:30:09,379 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-17 01:30:09,900 WARN importer.store: northwind: 37 flushes in 4.6s
+2026-02-17 01:30:09,900 DEBUG importer.locks: stock released by northwind
+2026-02-17 01:30:10,000 INFO importer.nightly: supplier halden: opening session
+2026-02-17 01:30:10,000 DEBUG importer.locks: stock acquired by halden
+2026-02-17 01:30:12,700 INFO importer.feeds: halden: 2210 rows, etag 77ab
+2026-02-17 01:30:12,800 INFO importer.nightly: halden: feed unchanged since last run, discarded
+2026-02-17 01:30:12,800 INFO importer.nightly: supplier brightparts: opening session
+2026-02-17 01:30:12,800 DEBUG importer.locks: brightparts waiting for stock (holder: halden)
+2026-02-17 01:30:14,138 DEBUG db: checkpoint complete, 378 buffers written
+2026-02-17 01:30:15,249 WARN db: query took 565ms (threshold 500ms): refresh of view daily_totals
+2026-02-17 01:30:15,951 INFO db: autovacuum on table sessions: removed 198 rows
+2026-02-17 01:30:19,612 INFO metrics: flushed 40 series
+2026-02-17 01:30:19,688 INFO price-sync: 174 prices checked, 8 changed
+2026-02-17 01:30:22,800 DEBUG importer.locks: brightparts waiting for stock (holder: halden)
+2026-02-17 01:30:22,979 INFO scheduler: tick: 3 due, 0 running
+2026-02-17 01:30:25,666 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-17 01:30:25,987 DEBUG gc: heap 201MB after minor collection
+2026-02-17 01:30:32,800 ERROR importer.nightly: LockTimeout: brightparts: import timed out after 20s
+2026-02-17 01:30:32,831 DEBUG db: checkpoint complete, 467 buffers written
+2026-02-17 01:30:32,900 WARN importer.nightly: run aborted, 2 suppliers not imported
+2026-02-17 01:30:33,576 DEBUG db: checkpoint complete, 587 buffers written
+2026-02-17 01:30:34,103 WARN db: query took 537ms (threshold 500ms): refresh of view daily_totals
+2026-02-17 01:30:34,987 INFO db: autovacuum on table sessions: removed 561 rows
+2026-02-17 01:30:35,488 WARN db: query took 601ms (threshold 500ms): refresh of view daily_totals
+2026-02-17 01:30:35,557 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-17 01:30:37,746 WARN smtp: greeting delayed 3s by mx2
+2026-02-17 01:30:39,919 INFO metrics: flushed 137 series
+2026-02-17 01:30:41,908 INFO db: autovacuum on table sessions: removed 202 rows
+2026-02-17 01:30:45,079 DEBUG gc: heap 211MB after minor collection
+2026-02-17 01:30:49,692 INFO scheduler: tick: 1 due, 0 running
+2026-02-17 01:30:51,713 INFO price-sync: 452 prices checked, 7 changed
+2026-02-17 01:30:55,850 INFO price-sync: 367 prices checked, 8 changed
+2026-02-17 01:31:00,353 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-17 01:31:01,657 INFO scheduler: tick: 1 due, 1 running
+2026-02-17 01:31:05,672 WARN db: query took 666ms (threshold 500ms): refresh of view daily_totals
+2026-02-17 01:31:06,682 INFO db: autovacuum on table sessions: removed 570 rows

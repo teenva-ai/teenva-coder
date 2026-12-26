@@ -290,7 +290,7 @@
         "displayName": "%copilot.tools.skill.name%",
         "icon": "$(book)",
         "userDescription": "%copilot.tools.skill.description%",
-        "modelDescription": "Invoke a skill to handle a user's request with specialized instructions and workflows.\n\nSkills are domain-specific capabilities discovered from SKILL.md files. When a user's task matches an available skill, call this tool to load and apply it. If the user types a slash command (e.g. \"/deploy\", \"/test\"), treat it as a skill invocation.\n\nUsage:\n- Pass the skill name only (no arguments).\n- Examples: skill: \"docx\", skill: \"deploy\", skill: \"fix-ci-failures\"\n\nRules:\n- Available skills appear in system-reminder messages earlier in the conversation.\n- BLOCKING: When a matching skill exists, you MUST call this tool before producing any other output about the task.\n- Never reference a skill without calling this tool.\n- Do not call this tool for a skill that is already active in the current turn (indicated by a <command-name> tag).\n- Do not use this tool for built-in commands such as /help or /clear.",
+        "modelDescription": "Load a skill: instructions for one kind of task. The available skills are listed in the system prompt.\n\nCall it before you start the work when a listed skill clearly matches the task, or when the user types its name as a slash command such as /deploy. Small tasks usually need no skill. Pass only the exact skill name in `skill`. Follow the instructions it returns; some skills run on their own and return a finished result instead.\n\nDo not load a skill that is already loaded in this conversation. Do not use this tool for built-in commands such as /help or /clear.",
         "when": "config.github.copilot.chat.skillTool.enabled",
         "inputSchema": {
           "type": "object",
@@ -334,7 +334,7 @@
         "displayName": "%copilot.tools.getVSCodeAPI.name%",
         "icon": "$(references)",
         "userDescription": "%copilot.vscode.tool.description%",
-        "modelDescription": "Get comprehensive VS Code API documentation and references for extension development. This tool provides authoritative documentation for VS Code's extensive API surface, including proposed APIs, contribution points, and best practices. Use this tool for understanding complex VS Code API interactions.\n\nWhen to use this tool:\n- User asks about specific VS Code APIs, interfaces, or extension capabilities\n- Need documentation for VS Code extension contribution points (commands, views, settings, etc.)\n- Questions about proposed APIs and their usage patterns\n- Understanding VS Code extension lifecycle, activation events, and packaging\n- Best practices for VS Code extension development architecture\n- API examples and code patterns for extension features\n- Troubleshooting extension-specific issues or API limitations\n\nWhen NOT to use this tool:\n- Creating simple standalone files or scripts unrelated to VS Code extensions\n- General programming questions not specific to VS Code extension development\n- Questions about using VS Code as an editor (user-facing features)\n- Non-extension related development tasks\n- File creation or editing that doesn't involve VS Code extension APIs\n\nCRITICAL usage guidelines:\n1. Always include specific API names, interfaces, or concepts in your query\n2. Mention the extension feature you're trying to implement\n3. Include context about proposed vs stable APIs when relevant\n4. Reference specific contribution points when asking about extension manifest\n5. Be specific about the VS Code version or API version when known\n\nScope: This tool is for EXTENSION DEVELOPMENT ONLY - building tools that extend VS Code itself, not for general file creation or non-extension programming tasks.",
+        "modelDescription": "Search the VS Code extension API documentation: APIs, proposed APIs, contribution points, activation events and packaging. Use it only when you build or fix a VS Code extension, not for general code or for questions about using the editor. In `query`, give the exact API or contribution point names and what you want to do. Say so if you need a proposed API or a certain VS Code version.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1031,7 +1031,7 @@
         "toolReferenceName": "switchAgent",
         "displayName": "%copilot.tools.switchAgent.name%",
         "userDescription": "%copilot.tools.switchAgent.description%",
-        "modelDescription": "Switch to the Plan agent to align on approach before implementing. Plan will explore the codebase, gathers context, clarifies requirements with the user, and creates an actionable implementation plan.\n\nSWITCH TO PLAN when ANY of these apply:\n1. Adding new functionality - where should it go? What patterns to follow?\n2. Multiple valid approaches exist - choosing between technologies, patterns, or strategies\n3. Modifying existing behavior - unclear what should change or what side effects exist\n4. Architectural decisions required - choosing between design patterns or integration approaches\n5. Changes span multiple files - refactoring, migrations, or cross-cutting concerns\n6. Requirements are underspecified - need to explore before understanding scope\n\nEXAMPLES:\n✓ Switch to Plan:\n- \"Add authentication to the app\" → architectural decisions needed (session vs JWT, middleware)\n- \"Refactor this data flow\" → must understand component dependencies first\n- \"Migrate from X to Y\" → requires understanding current structure\n\n✗ Do NOT switch to Plan:\n- User attached a detailed spec, plan, or requirements doc → context already provided\n- You already started editing files in this conversation → too late to switch\n- Single obvious change like fixing a typo or renaming → just do it\n- User gave explicit step-by-step instructions → follow them directly",
+        "modelDescription": "Switch this chat to the Plan agent, which researches the workspace and writes a plan for the user to approve before any edit. Pass \"Plan\" as `agentName`; no other agent is supported.\n\nUse it only when the user asks for a plan first, or when the work is large and the user must choose between different designs before it can start. Otherwise do the work in the current mode. Do not switch after you have started editing, when the user already gave a plan or clear steps, or in Autopilot.",
         "when": "config.github.copilot.chat.switchAgent.enabled",
         "icon": "$(arrow-swap)",
         "inputSchema": {
@@ -1055,7 +1055,7 @@
         "displayName": "Memory",
         "toolReferenceName": "memory",
         "userDescription": "Manage persistent memory across conversations",
-        "modelDescription": "Manage a persistent memory system with three scopes for storing notes and information across conversations.\n\nMemory is organized under /memories/ with three tiers:\n- `/memories/` — User memory: persistent notes that survive across all workspaces and conversations. Store preferences, patterns, and general insights here.\n- `/memories/session/` — Session memory: notes scoped to the current conversation. Store task-specific context and in-progress notes here. Cleared after the conversation ends.\n- `/memories/repo/` — Repository memory: repository-scoped notes stored locally in the workspace. Store codebase conventions, build commands, project structure facts, and verified practices here.\n\nIMPORTANT: Before creating new memory files, first view the /memories/ directory to understand what already exists. This helps avoid duplicates and maintain organized notes.\n\nCommands:\n- `view`: View contents of a file or list directory contents. Can be used on files or directories (e.g., \"/memories/\" to see all top-level items).\n- `create`: Create a new file at the specified path with the given content. Fails if the file already exists.\n- `str_replace`: Replace an exact string in a file with a new string. The old_str must appear exactly once in the file.\n- `insert`: Insert text at a specific line number in a file. Line 0 inserts at the beginning.\n- `delete`: Delete a file or directory (and all its contents).\n- `rename`: Rename or move a file or directory from path to new_path. Cannot rename across scopes.",
+        "modelDescription": "Read and write note files under /memories/. Use it when the user asks you to remember something for later, or when saved notes would help this task. Project facts belong in .teenva/memories.md, not here.\n\nFolders:\n- /memories/: the user's notes and preferences, kept across all workspaces and chats.\n- /memories/session/: notes for this chat only.\n- /memories/repo/: notes for this workspace only.\n\nSet `command` to one of these:\n- view: show a file or list a folder. Needs `path`; `view_range` is optional.\n- create: write a new file. Needs `path` and `file_text`. Fails if the file exists, so view /memories/ first.\n- str_replace: replace text. Needs `path`, `old_str` and `new_str`. `old_str` must appear exactly once in the file.\n- insert: add text at a line. Needs `path`, `insert_line` (0 is the start of the file) and `insert_text`.\n- delete: remove a file, or a folder with everything in it. Needs `path`.\n- rename: move a file or folder within the same scope. Needs `old_path` and `new_path`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1123,14 +1123,14 @@
         "displayName": "Resolve Memory File URI",
         "toolReferenceName": "resolveMemoryFileUri",
         "userDescription": "Resolve a memory file path to its actual URI",
-        "modelDescription": "Resolve a memory file path (like /memories/session/plan.md or /memories/repo/notes.md) to its fully qualified URI. Use this when you need the actual URI for a memory file, for example to pass it to setArtifacts. The path must start with /memories/.",
+        "modelDescription": "Resolve a memory file path (like /memories/session/notes.md or /memories/repo/notes.md) to its fully qualified URI. Use this when you need the actual URI for a memory file, for example to pass it to setArtifacts. The path must start with /memories/.",
         "tags": [],
         "inputSchema": {
           "type": "object",
           "properties": {
             "path": {
               "type": "string",
-              "description": "The memory file path to resolve (e.g. /memories/session/plan.md)."
+              "description": "The memory file path to resolve (e.g. /memories/session/notes.md)."
             }
           },
           "required": [
@@ -1207,7 +1207,7 @@
         "when": "config.teenva.agent.useCopilotLoop",
         "canBeReferencedInPrompt": true,
         "userDescription": "Search the public web through the Teenva API",
-        "modelDescription": "Search the public web through the Teenva API. Returns titles, links, and snippets. Use fetch to read one result.",
+        "modelDescription": "Search the public web. Returns titles, links and snippets. To read a full page, pass its link to fetch_webpage if you have that tool.",
         "tags": [],
         "inputSchema": {
           "type": "object",
@@ -1303,7 +1303,7 @@
         "when": "config.teenva.agent.useCopilotLoop",
         "canBeReferencedInPrompt": true,
         "userDescription": "Create isolated git worktrees for 2 or 3 attempts",
-        "modelDescription": "Run 2 or 3 attempts of one prompt, each in its own detached git worktree. The attempts do not edit this workspace. The parent working tree is not the attempt checkout. Refuses when the folder is not a git repository. Does not push.",
+        "modelDescription": "Run 2 or 3 attempts of one prompt, each in its own detached git worktree. Use only for a hard task with several plausible fixes that a test can compare. The attempts do not edit this workspace. Refuses when the folder is not a git repository. Does not push.",
         "tags": [],
         "inputSchema": {
           "type": "object",
@@ -1539,7 +1539,7 @@
         "when": "config.teenva.agent.useCopilotLoop",
         "canBeReferencedInPrompt": true,
         "userDescription": "Architecture, HTTP endpoints, database schema, dependencies and environment variables",
-        "modelDescription": "Project-level views from the code index. kind \"architecture\": module clusters, layers, entrypoints, hub files, circular imports. \"endpoints\": HTTP routes with method, composed path, handler, request/response models and the frontend calls that hit each one (filter by path text, method). \"schema\": tables, columns, types and foreign keys from SQL, Prisma, Drizzle, TypeORM, SQLAlchemy and Django (filter by table name). \"packages\": declared dependencies with versions (filter by name). \"env\": environment variable names, where they are defined and where code reads them. \"sqlite\": the live structure of a SQLite file at \"path\", opened read-only with no rows read. \"database\": the live structure of a configured Postgres or MySQL connection (tables, views, columns, types, keys, foreign keys, indexes); pass \"connection\" when more than one is configured and \"filter\" to narrow by table name. The user configures connections and passwords; never ask for a password or connection string in chat. Rows are never read. \"quality\": static size and responsibility check of a file or folder (\"path\"): long functions, many parameters, high complexity, deep nesting, big classes and files, import fan-out/fan-in, with file:line, the limit and a suggestion; after an edit it reports only what got worse. Run it on the files you changed before you finish. \"docs_sync\": pass \"paths\" (the files you changed): lists README/docs/OpenAPI text that still names a removed or renamed public symbol or HTTP route, and new public items no doc mentions. \"refactor\": whole-repo refactor signals: identical files, hub files, files that import too much, exports nothing references, oversized files. Read-only.",
+        "modelDescription": "Get a read-only view of the project from the code index. Use it when you need the overall picture, not to read one file. Set `kind` to one of these:\n- \"architecture\": modules, layers, entry points, hub files and circular imports.\n- \"endpoints\": HTTP routes with their handler, models and frontend callers. Narrow with `filter` (route text) and `method`.\n- \"schema\": database tables, columns and foreign keys defined in the code. `filter` takes a table name.\n- \"packages\": declared dependencies and versions. `filter` takes a name.\n- \"env\": environment variables, where they are defined and where they are read. `filter` takes a name.\n- \"sqlite\": the structure of the SQLite file at `path`.\n- \"database\": the live structure of a configured Postgres or MySQL database. `filter` takes a table name. Pass `connection` if more than one is configured.\n- \"quality\": code that is too long or too complex, in `path` or `paths`. After an edit it reports only what got worse.\n- \"docs_sync\": docs that still name something removed or renamed, and new public items without docs. Needs `paths`, the files you changed.\n- \"refactor\": duplicate files, oversized files, hub files and unused exports in the whole project.\n\nDatabase rows are never read. The user configures connections, so never ask for a password or connection string.",
         "tags": [],
         "inputSchema": {
           "type": "object",
@@ -1597,7 +1597,7 @@
         "when": "config.teenva.agent.useCopilotLoop",
         "canBeReferencedInPrompt": true,
         "userDescription": "Short engineering guidance cards: design, security, performance, testing, docs and debugging",
-        "modelDescription": "Look up the Teenva engineering rules (security, accessibility, API design, performance, testing, architecture, database, debugging and more), each with a stable id such as SEC-INJ-001. Call it BEFORE designing a module or choosing a pattern, before writing security-sensitive code (auth, input handling, SQL, secrets, file paths), before building UI, forms or an API, before optimising, before writing tests or documentation, before a refactor, or when an error or smell looks familiar. Describe the concern in \"query\" (for example \"class does too many things\", \"n+1 queries loop database\", \"sql injection string concatenation\"), or pass a rule \"id\" to read one rule in full with its reasoning and a good and bad example. Optionally narrow with \"topics\" and \"phase\", ask for \"detail\" (why plus a good and bad example for the top rule) and cap the count with \"limit\". Returns a few one-line rules (MUST or SHOULD, with severity) that you apply and cite by id. Rules marked defer-to-project yield to the project's own conventions. Read-only; it does not touch the workspace.",
+        "modelDescription": "Look up Teenva engineering rules on security, accessibility, API design, performance, testing, architecture, databases and similar topics. Use it when a design or security decision is not covered by the rules you already have, or when the user asks for best practices. Skip it for small or routine changes.\n\nPass one of these:\n- `query`: the concern in a few words, for example \"n+1 queries in a loop\".\n- `id`: one rule id, such as SEC-INJ-001, to read that rule in full with examples.\n\nOptional with `query`: `topics` and `phase` narrow the search, `detail` adds the reason and examples for the top rule, and `limit` sets how many rules you get (default 4, at most 8).\n\nIt returns short rules marked MUST, SHOULD or MAY. Apply the ones that fit. Where a rule is marked defer-to-project, follow the project's own way.",
         "tags": [],
         "inputSchema": {
           "type": "object",
@@ -1779,7 +1779,7 @@
         "when": "config.teenva.agent.useCopilotLoop",
         "canBeReferencedInPrompt": true,
         "userDescription": "Run a custom agent from .teenva/agents",
-        "modelDescription": "Delegate to a custom agent whose markdown file is .teenva/agents/<name>.md in the workspace or ~/.teenva/agents/<name>.md. Pass the agent name and a self-contained prompt. The child does not see this conversation. The file body is the child's system prompt. Use explore_subagent, search_subagent, or execution_subagent for those jobs.",
+        "modelDescription": "Run a custom agent defined by the user in .teenva/agents/<name>.md or ~/.teenva/agents/<name>.md. Pass its exact `name` from the custom agents list and a `prompt`. The agent does not see this conversation, so put the full task, the relevant paths and what to report back in `prompt`. For general exploration or review, use runSubagent instead.",
         "tags": [],
         "inputSchema": {
           "type": "object",
@@ -3599,12 +3599,12 @@
           "teenva.agent.guards.readBeforeEdit": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Block an edit to a file the agent never read, and a rename or signature change of an exported symbol whose usages it never looked up. Each is blocked once with a message that names the tool to call, then allowed."
+            "markdownDescription": "Block an edit to a file the agent has not read since it last changed, and a rename or signature change of an exported symbol whose usages it never looked up. Each is blocked once with a message that names the tool to call, then allowed."
           },
           "teenva.agent.guards.finishChecks": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Before `task_complete`, ask once for a requirements checklist that the final answer maps to, and once for a review of a change that touches 3 or more files or 150 or more lines."
+            "markdownDescription": "Before `task_complete`, ask once about open todos and stated requirements the final answer leaves out, and once for a review of a change that touches 3 or more files or 150 or more lines."
           },
           "teenva.agent.guards.staleRenames": {
             "type": "boolean",
@@ -3615,6 +3615,21 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "Before `task_complete`, check the todo list. When items are still not started or in progress, the first finish is refused with up to 8 of them. The model finishes them, marks them done, or states why they are dropped, and the next finish goes through with a note. Skipped in Plan and Ask mode, in `/goal` runs, and in a turn that changed no files."
+          },
+          "teenva.agent.guards.agentStopChecks": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "In Agent mode, when the agent stops after changing files, check for new errors in those files, leftover uses of a renamed symbol, open todos, stated requirements the answer leaves out, and a large change with no review. The agent is asked to continue at most twice per turn. Autopilot runs the same checks through `task_complete`. Ask and Plan mode, subagents and turns that changed no files are skipped."
+          },
+          "teenva.agent.guards.independentReview": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "In Agent mode, when the agent stops after changing more than 3 code files, send the request and the diff to the selected model once more with a fresh context, and hand its findings back to the agent once. The reviewer can open and search workspace files, but it cannot edit or run anything. This adds a few model requests per large change. When the review fails or takes longer than 3 minutes, the agent reviews its own work as before. Autopilot is not covered."
+          },
+          "teenva.agent.guards.workHabits": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Add short notes at the moment they matter: reproduce a reported bug before editing (Agent mode), name the cause of the first failed check before the next edit, and change approach when several calls in a row return nothing new. Each note is sent at most once or twice per turn and never blocks a tool."
           },
           "teenva.agent.guards.checkpointSideEffects": {
             "type": "boolean",
@@ -3650,6 +3665,21 @@
             ],
             "default": "auto",
             "markdownDescription": "Whether the Teenva model thinks before it answers. Applies to the coding agent."
+          },
+          "teenva.agent.shortPrompt": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "Give the Teenva model a shorter base prompt that does not repeat the working-style rules, with one short worked example. Applies to the next message. Changing it in the middle of a chat makes the next answer start slower once. Other models are not affected."
+          },
+          "teenva.agent.reasoningFlow": {
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "In Agent mode, choose for each step whether the Teenva model thinks: on at the start of a larger task, after a failed check or edit, when the agent is asked to finish something, and once 3 or more files changed; off right after an edit or a check that went through in a small task. All other steps are left to the server. Only used while `#teenva.agent.reasoning#` is `auto`. Other models are not affected."
+          },
+          "teenva.agent.replayReasoning": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Send the Teenva model its own earlier reasoning from the current turn with each step, so it knows why it did something and not only what it did. Other models are not affected."
           },
           "teenva.agent.temperature": {
             "type": "number",
@@ -3745,14 +3775,12 @@
             "enum": [
               "default",
               "off",
-              "v1",
-              "v2"
+              "v1"
             ],
             "enumDescriptions": [
               "Use the server's default.",
               "Send no extra server-side system prompt.",
-              "Add the server's tool-call discipline reminder (version 1).",
-              "Version 1 plus short worked examples of the search, read, edit, check loop (version 2)."
+              "Add the server's tool-call discipline reminder (version 1)."
             ],
             "default": "default",
             "markdownDescription": "A short, versioned reminder the server appends to the agent's system prompt about how to call tools. Useful for A/B comparisons."

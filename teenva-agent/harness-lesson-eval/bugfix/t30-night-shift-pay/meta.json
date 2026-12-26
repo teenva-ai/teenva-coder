@@ -1,0 +1,4 @@
+{
+  "title": "Night shift gives negative pay",
+  "prompt": "shift_pay('22:00', '06:00', 20, 5) in payroll/pay.py returns the wrong pay, -320, instead of 200. That shift has 8 hours at 20, and all 8 of them are night hours with 5 extra. Please fix this."
+}

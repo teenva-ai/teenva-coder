@@ -115,74 +115,57 @@ export interface ISandboxingDisabledOptions {
 }
 export type ISandboxingOptions = ISandboxingOnOptions | ISandboxingDisabledOptions;
 
+/** The parts of the tool description that differ between shells. */
+interface IShellDescriptionParts {
+	name: string;
+	chain: string;
+	quote: string;
+	subShell: string;
+	/** Syntax notes that only this shell needs. */
+	syntax?: string;
+	pager: string;
+	filters: string;
+	wait: string;
+	elevation: string;
+}
+
+function createModelDescription(shell: IShellDescriptionParts, sandboxingOptions: ISandboxingOptions, includeElevationGuidance: boolean): string {
+	return `Run a command in a persistent ${shell.name} terminal. The working directory and environment variables carry over between sync commands.
+
+Mode:
+- mode='sync': waits for the command to end and returns its output. Use it for everything that ends by itself, such as builds, tests, installs and scripts. Leave out timeout unless the command might hang. After a timeout (in milliseconds) the command keeps running and you get its terminal ID.
+- mode='async': only for processes that keep running, such as servers and watchers. Returns a terminal ID and the first output. To wait for a certain output line, set notify_on to a JavaScript regular expression; timeout limits that wait.
+
+Output:
+- Sync output is complete. Call ${TerminalToolId.GetTerminalOutput} only if the result says the command moved to the background, timed out or needs input.
+- You are told on your next turn when an async or timed-out command ends or needs input. Do not run ${shell.wait} or poll for it.
+- Output over 20KB is saved to a file and the result gives the path. Read or search that file.
+${sandboxingOptions.sandboxMode !== 'off' ? createSandboxLines(sandboxingOptions).join('\n') + '\n' : ''}
+Commands:
+- ${shell.chain} Prefer relative paths. ${shell.quote} Do not start a sub-shell such as ${shell.subShell} unless asked.
+${shell.syntax ? `- ${shell.syntax}\n` : ''}- Turn off pagers, for example with git --no-pager or ${shell.pager}.
+- If a command cannot ask for input, you may shorten long output with ${shell.filters}. If it can ask for input, run it without a pipe, because a pipe hides the prompt.
+- Do not print passwords, keys or tokens.
+${includeElevationGuidance ? `- Do not run a command that asks for an admin password, such as ${shell.elevation}. Tell the user to run it themselves.\n` : ''}
+When a command waits for input:
+- Get the value from the user with vscode_askQuestions, send one answer with ${TerminalToolId.SendToTerminal}, then read the next prompt with ${TerminalToolId.GetTerminalOutput}. Repeat until the command ends.
+- For a password, key or other secret, do not ask for it or send it. Tell the user to type it in the terminal, then stop.`;
+}
+
 function createPowerShellModelDescription(shell: string, sandboxingOptions: ISandboxingOptions, includeElevationGuidance: boolean): string {
 	const isWinPwsh = isWindowsPowerShell(shell);
-	const parts = [
-		`This tool allows you to execute ${isWinPwsh ? 'Windows PowerShell 5.1' : 'PowerShell'} commands in a persistent terminal session, preserving environment variables, working directory, and other context across multiple commands.`,
-		'',
-		'Command Execution:',
+	return createModelDescription({
+		name: isWinPwsh ? 'Windows PowerShell 5.1' : 'PowerShell',
 		// IMPORTANT: PowerShell 5 does not support `&&` so always re-write them to `;`. Note that
 		// the behavior of `&&` differs a little from `;` but in general it's fine
-		isWinPwsh ? '- Use semicolons ; to chain commands on one line, NEVER use && even when asked explicitly' : '- Prefer ; when chaining commands on one line',
-		'- Prefer pipelines | for object-based data flow',
-		'- Never create a sub-shell (eg. powershell -c "command") unless explicitly asked',
-		'',
-		'Directory Management:',
-		'- Prefer relative paths when navigating directories, only use absolute when the path is far away or the current cwd is not expected',
-		'- By default (mode=sync), shell and cwd are reused by subsequent sync commands',
-		'- Use $PWD or Get-Location for current directory',
-		'- Use Push-Location/Pop-Location for directory stack',
-		'',
-		'Program Execution:',
-		'- Supports .NET, Python, Node.js, and other executables',
-		'- Install modules via Install-Module, Install-Package',
-		'- Use Get-Command to verify cmdlet/function availability',
-		'',
-		'Execution Mode:',
-		'- For ALL one-shot commands (builds, tests, installs, compilation, linting, downloads, scripts), use mode=sync and omit timeout. The tool waits for the command to complete and returns full output inline. This is the default and strongly preferred mode.',
-		`- Use mode=async ONLY for processes that must keep running indefinitely while you do other work (servers, watchers, dev daemons). Async waits for an initial idle/output signal, then returns a terminal ID and output snapshot while the process continues running. Set notify_on to a regular expression to wait for a matching output line instead of polling; timeout caps that wait.`,
-		`- In sync mode, the full output is returned when the command completes — you do NOT need to call ${TerminalToolId.GetTerminalOutput} afterward. Only use ${TerminalToolId.GetTerminalOutput} if the tool result explicitly says the command was moved to background, timed out, or needs input.`,
-		'- Returns a terminal ID for checking status and runtime later',
-		'- Use Start-Job for background PowerShell jobs',
-		'',
-		`Use ${TerminalToolId.SendToTerminal} to send commands or input to a terminal session.`,
-	];
-
-	if (sandboxingOptions.sandboxMode !== 'off') {
-		parts.push(...createSandboxLines(sandboxingOptions));
-	}
-
-	parts.push(
-		'',
-		'Output Management:',
-		'- Output exceeding 20KB is saved to a temp file; the result includes the file path so you can read the full output with readFile or search it with grep',
-		'- Use Select-Object, Where-Object, Format-Table to filter output',
-		'- Use -First/-Last parameters to limit results',
-		'- For pager commands, add | Out-String or | Format-List',
-		'',
-		'Best Practices:',
-		'- Use proper cmdlet names instead of aliases in scripts',
-		'- Quote paths with spaces: "C:\\Path With Spaces"',
-		'- Prefer PowerShell cmdlets over external commands when available',
-		'- Prefer idiomatic PowerShell like Get-ChildItem instead of dir or ls for file listings',
-		'- Use Test-Path to check file/directory existence',
-		'- Be specific with Select-Object properties to avoid excessive output',
-		'- Avoid printing credentials unless absolutely required',
-		...(includeElevationGuidance ? [
-			'- Avoid commands that trigger an interactive elevation prompt, such as Start-Process -Verb RunAs or runas.exe. They block on a UAC/password prompt that cannot be answered in this mode, and secrets must never be routed through the model. If elevated privileges are required, tell the user to run the command themselves and stop — do NOT retry the command with variations.',
-		] : []),
-		`- NEVER run Start-Sleep or similar wait commands. You will be automatically notified on your next turn when async terminal commands or timed-out sync commands complete or need input. Do NOT poll for completion.`,
-		'- NEVER pipe interactive commands through Select-Object, Where-Object, or other filters — this hides prompts and prevents the terminal from detecting when input is needed. Run interactive commands without pipes.',
-		'',
-		'Interactive Input Handling:',
-		'- When a terminal command is waiting for interactive input, do NOT suggest alternatives or ask the user whether to proceed. Instead, use the vscode_askQuestions tool to collect the needed values from the user, then send them.',
-		`- NEVER use vscode_askQuestions to request sensitive input such as passwords, passphrases, API keys, tokens, or other secrets — answers to that tool are sent through the model. If the prompt requires a secret, tell the user to type it directly into the terminal and stop; do not call vscode_askQuestions or ${TerminalToolId.SendToTerminal} for that prompt.`,
-		`- Send exactly one answer per prompt using ${TerminalToolId.SendToTerminal}. Never send multiple answers in a single send.`,
-		`- After each send, call ${TerminalToolId.GetTerminalOutput} to read the next prompt before sending the next answer.`,
-		'- Continue one prompt at a time until the command finishes.',
-	);
-
-	return parts.join('\n');
+		chain: isWinPwsh ? 'Chain commands with ;, never with &&.' : 'Chain commands with ;.',
+		quote: 'Quote paths with spaces: "C:\\Path With Spaces".',
+		subShell: 'powershell -c',
+		pager: '| Out-String',
+		filters: 'Select-Object -First or -Last, or Where-Object',
+		wait: 'Start-Sleep',
+		elevation: 'Start-Process -Verb RunAs or runas.exe',
+	}, sandboxingOptions, includeElevationGuidance);
 }
 
 export function createSandboxLines(sandboxingOptions: ISandboxingOnOptions): string[] {
@@ -275,98 +258,30 @@ export function createSandboxProperties(sandboxingOptions: ISandboxingOnOptions)
 	};
 }
 
-function createGenericDescription(sandboxingOptions: ISandboxingOptions, includeElevationGuidance: boolean): string {
-	const parts = [`
-Command Execution:
-- Use && to chain simple commands on one line
-- Prefer pipelines | over temporary files for data flow
-- Never create a sub-shell (eg. bash -c "command") unless explicitly asked
-
-Directory Management:
-- Prefer relative paths when navigating directories, only use absolute when the path is far away or the current cwd is not expected
-- By default (mode=sync), shell and cwd are reused by subsequent sync commands
-- Use $PWD for current directory references
-- Consider using pushd/popd for directory stack management
-- Supports directory shortcuts like ~ and -
-
-Program Execution:
-- Supports Python, Node.js, and other executables
-- Install packages via package managers (brew, apt, etc.)
-- Use which or command -v to verify command availability
-
-Execution Mode:
-- For ALL one-shot commands (builds, tests, installs, compilation, linting, downloads, scripts), use mode='sync' and omit timeout. The tool waits for the command to complete and returns full output inline. This is the default and strongly preferred mode.
-- Use mode='async' ONLY for processes that must keep running indefinitely while you do other work (servers, watchers, dev daemons). Async waits for an initial idle/output signal, then returns a terminal ID and output snapshot while the process continues running. Set notify_on to a regular expression to wait for a matching output line instead of polling; timeout caps that wait.
-- In sync mode, the full output is returned when the command completes — you do NOT need to call ${TerminalToolId.GetTerminalOutput} afterward. Only use ${TerminalToolId.GetTerminalOutput} if the tool result explicitly says the command was moved to background, timed out, or needs input.
-
-Use ${TerminalToolId.SendToTerminal} to send commands or input to a terminal session.`];
-
-	if (sandboxingOptions.sandboxMode !== 'off') {
-		parts.push(createSandboxLines(sandboxingOptions).join('\n'));
-	}
-
-	parts.push(`
-
-Output Management:
-- Output exceeding 20KB is saved to a temp file; the result includes the file path so you can read the full output with readFile or search it with grep
-- Use head, tail, grep, awk to filter and limit output size
-- For pager commands, disable paging: git --no-pager or add | cat
-- Use wc -l to count lines before displaying large outputs
-
-Best Practices:
-- Quote variables: "$var" instead of $var to handle spaces
-- Use find with -exec or xargs for file operations
-- Be specific with commands to avoid excessive output
-- Avoid printing credentials unless absolutely required
-${includeElevationGuidance ? '- Avoid commands that require interactive privilege escalation, such as sudo/su/doas without a non-interactive flag (e.g. sudo -n). They block on a password prompt that cannot be answered in this mode, and secrets must never be routed through the model. If a command needs elevated privileges, tell the user to run it themselves in the terminal and stop — do NOT retry the command with variations.\n' : ''}- NEVER run sleep or similar wait commands in a terminal. You will be automatically notified on your next turn when async terminal commands or timed-out sync commands complete or need input. Do NOT poll for completion.
-- NEVER pipe interactive commands through tail, head, grep, or other filters — this hides prompts and prevents the terminal from detecting when input is needed. Run interactive commands without pipes.
-
-Interactive Input Handling:
-- When a terminal command is waiting for interactive input, do NOT suggest alternatives or ask the user whether to proceed. Instead, use the vscode_askQuestions tool to collect the needed values from the user, then send them.
-- NEVER use vscode_askQuestions to request sensitive input such as passwords, passphrases, API keys, tokens, or other secrets — answers to that tool are sent through the model. If the prompt requires a secret, tell the user to type it directly into the terminal and stop; do not call vscode_askQuestions or send_to_terminal for that prompt.
-- Send exactly one answer per prompt using ${TerminalToolId.SendToTerminal}. Never send multiple answers in a single send.
-- After each send, call ${TerminalToolId.GetTerminalOutput} to read the next prompt before sending the next answer.
-- Continue one prompt at a time until the command finishes.`);
-
-	return parts.join('');
+function createPosixModelDescription(name: 'bash' | 'zsh' | 'fish', sandboxingOptions: ISandboxingOptions, includeElevationGuidance: boolean, syntax?: string): string {
+	return createModelDescription({
+		name,
+		chain: 'Chain commands with &&.',
+		quote: 'Quote paths and variables: "$var".',
+		subShell: `${name} -c`,
+		syntax,
+		pager: '| cat',
+		filters: 'head, tail or grep',
+		wait: 'sleep',
+		elevation: 'sudo without -n',
+	}, sandboxingOptions, includeElevationGuidance);
 }
 
 function createBashModelDescription(sandboxingOptions: ISandboxingOptions, includeElevationGuidance: boolean): string {
-	return [
-		'This tool allows you to execute shell commands in a persistent bash terminal session, preserving environment variables, working directory, and other context across multiple commands.',
-		createGenericDescription(sandboxingOptions, includeElevationGuidance),
-		'- Use [[ ]] for conditional tests instead of [ ]',
-		'- Prefer $() over backticks for command substitution'
-	].join('\n');
+	return createPosixModelDescription('bash', sandboxingOptions, includeElevationGuidance);
 }
 
 function createZshModelDescription(sandboxingOptions: ISandboxingOptions, includeElevationGuidance: boolean): string {
-	return [
-		'This tool allows you to execute shell commands in a persistent zsh terminal session, preserving environment variables, working directory, and other context across multiple commands.',
-		createGenericDescription(sandboxingOptions, includeElevationGuidance),
-		'- Use type to check command type (builtin, function, alias)',
-		'- Use jobs, fg, bg for job control',
-		'- Use [[ ]] for conditional tests instead of [ ]',
-		'- Prefer $() over backticks for command substitution',
-		'- Take advantage of zsh globbing features (**, extended globs). Note: unmatched globs fail by default (zsh: no matches found) — use a glob qualifier like *(N) or quote the glob if it should be literal',
-		'',
-		'zsh pitfalls — these WILL cause errors or hangs:',
-		'- NEVER use bare == or === as separators (e.g. echo === triggers zsh equals expansion). Quote them: echo \'===\'',
-		'- NEVER use status as a variable name (it is read-only in zsh). Use exit_code or ret instead',
-	].join('\n');
+	return createPosixModelDescription('zsh', sandboxingOptions, includeElevationGuidance, 'Quote globs and separators such as \'===\', and do not name a variable status.');
 }
 
 function createFishModelDescription(sandboxingOptions: ISandboxingOptions, includeElevationGuidance: boolean): string {
-	return [
-		'This tool allows you to execute shell commands in a persistent fish terminal session, preserving environment variables, working directory, and other context across multiple commands.',
-		createGenericDescription(sandboxingOptions, includeElevationGuidance),
-		'- Use type to check command type (builtin, function, alias)',
-		'- Use jobs, fg, bg for job control',
-		'- Use test expressions for conditionals (no [[ ]] syntax)',
-		'- Prefer command substitution with () syntax',
-		'- Variables are arrays by default, use $var[1] for first element',
-		'- Take advantage of fish\'s autosuggestions and completions'
-	].join('\n');
+	return createPosixModelDescription('fish', sandboxingOptions, includeElevationGuidance, 'Use test instead of [[ ]], and () for command substitution.');
 }
 
 export async function createRunInTerminalToolData(
@@ -452,7 +367,7 @@ export async function createRunInTerminalToolData(
 		toolReferenceName: TOOL_REFERENCE_NAME,
 		legacyToolReferenceFullNames: LEGACY_TOOL_REFERENCE_FULL_NAMES,
 		displayName: localize('runInTerminalTool.displayName', 'Run in Terminal'),
-		modelDescription: `${modelDescription}\n\nExecution mode:\n- mode='sync' (strongly preferred): waits for the command to complete and returns full output inline. Use for ALL one-shot commands (builds, tests, installs, compilation, scripts). Omit timeout to let the command run to completion — the tool handles idle detection and input prompts automatically.\n- mode='async': waits for an initial idle/output signal from the command, then returns a terminal ID and output snapshot while the process continues running. Use ONLY for processes that must keep running indefinitely (servers, watchers, daemons). Timeout caps how long to wait for the initial idle/output signal. Optional notify_on is a JavaScript regular expression used with mode='async': the tool waits until a new output line matches or that timeout elapses, then returns the matching line and the terminal ID. Do not poll ${TerminalToolId.GetTerminalOutput} for a pattern passed as notify_on.\n\nTimeout parameter: Usually omit timeout entirely for sync commands — the tool returns automatically on completion, input-needed, or cancellation. Only set a timeout as a safety net for commands you suspect might hang. Use 0 to explicitly indicate no timeout.\n\nSync output is final: When a sync command completes, the full output is returned inline — do NOT call ${TerminalToolId.GetTerminalOutput} afterward. Only use ${TerminalToolId.GetTerminalOutput} if the tool result explicitly indicates the command was moved to background, timed out, or needs input. Do NOT tell the user to check the terminal panel — all command output is already included in the tool result.\n\nTerminal notifications: When an async command finishes or a sync command times out, you will be automatically notified on your next turn with the exit code and terminal output. You will also be notified if the terminal needs input. Do NOT poll or sleep to wait for completion.`,
+		modelDescription,
 		userDescription: localize('runInTerminalTool.userDescription', 'Run commands in the terminal'),
 		source: ToolDataSource.Internal,
 		icon: Codicon.terminal,

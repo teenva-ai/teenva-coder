@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+const parsers = await import('./src/url/parsers.js');
+const index = await import('./src/index.js');
+assert.deepEqual(parsers.readQuery('/a?x=1'), { x: '1' });
+assert.ok(!('parseQuery' in parsers) && !('parseQuery' in index));
+assert.deepEqual(index.query('/a?x=1#t'), { x: '1' });
+assert.deepEqual(index.inspectUrl('/a/b?x=1#t'), { path: ['a', 'b'], query: { x: '1' }, hash: 't' });
+const { describeUrl } = await import('./src/debug/describe.js');
+assert.ok(describeUrl('/a?x=1').includes('query={"x":"1"}'));
+const { campaignOf } = await import('./src/tracking/campaign.js');
+assert.equal(await campaignOf('/?utm_campaign=may'), 'may');
+const { filtersFromUrl } = await import('./src/search/filters.js');
+assert.deepEqual(filtersFromUrl('/?tags=a,b'), { sort: 'name', tags: ['a', 'b'] });
+assert.equal(index.createRouter({ u: ({ query }) => query.t })('/u?t=9'), '9');

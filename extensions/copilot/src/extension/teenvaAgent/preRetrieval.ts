@@ -119,7 +119,7 @@ export function labelPreRetrievalBlock(packed: string): string {
 	if (!body) {
 		return '';
 	}
-	return `# ${PRE_RETRIEVAL_HEADER}\n\nFound automatically for the user's latest request, before any tool call. Ranked best first; it can be incomplete or out of date, so read a file before you edit it. Call explore_code to follow a symbol.\n\n${body}`;
+	return `# ${PRE_RETRIEVAL_HEADER}\n\nExcerpts found automatically for the user's latest request, best match first. They can be incomplete or out of date. Call explore_code to follow a symbol.\n\n${body}`;
 }
 
 /** Tokens the label itself costs, subtracted from the budget before packing so the whole block stays inside it. */

@@ -1,7 +1,7 @@
 import type { EditSubagentResult } from './edit-subagent.ts';
 import type { Message, RunResult } from './types.ts';
 
-/** explore reads only. review, security and ui-consistency search, then submit_review. edit works in its own worktree checkout. */
+/** explore reads only. review, security and ui-consistency search and read files, then submit_review. edit works in its own worktree checkout. */
 export type SubagentProfile = 'explore' | 'review' | 'security' | 'ui-consistency' | 'edit';
 
 export interface PendingChild {

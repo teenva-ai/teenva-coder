@@ -1,0 +1,9 @@
+{
+	"checkout": {
+		"address": "Votre adresse",
+		"pay": "Payer"
+	},
+	"account": {
+		"pay": "Moyens de paiement"
+	}
+}

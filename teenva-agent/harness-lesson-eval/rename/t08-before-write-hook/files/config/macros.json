@@ -1,0 +1,4 @@
+[
+	{ "hook": "beforeSave", "find": "(c)", "replace": "©" },
+	{ "hook": "beforeSave", "find": "...", "replace": "…" }
+]

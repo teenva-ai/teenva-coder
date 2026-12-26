@@ -1,0 +1,2 @@
+$greeting
+your order is still open. If you are not $client_name, please ignore this letter.

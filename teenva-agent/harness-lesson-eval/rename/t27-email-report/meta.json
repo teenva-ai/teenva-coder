@@ -1,0 +1,4 @@
+{
+  "title": "Rename the send_report task",
+  "prompt": "Rename the task function `send_report` in worker/tasks.py to `email_report`. Everything that runs or configures the task should use the new name, with the same results as today, and `send_report` should no longer be a known task. `send_report_reminder` is a separate task."
+}

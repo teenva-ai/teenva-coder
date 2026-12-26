@@ -89,6 +89,11 @@ export interface HarnessTask {
 	expectPass?: boolean;
 	/** Results for run_terminal commands, in order. The default is exit 0 with no output. */
 	commandResults?: Array<{ exitCode: number; output: string }>;
+	/**
+	 * Live runs only: test, build and type check commands really run, on a temporary copy of the workspace. Every other
+	 * command is refused. Without it the commands get `commandResults`, so a failing test could never be seen to pass.
+	 */
+	realCommands?: boolean;
 	/** For a scripted `buildPasses` task: the fake outcome of the build command. Without it a scripted run skips the judge. */
 	buildResult?: { exitCode: number; output: string };
 	/** Engineering gates for this task. A scripted task defaults to all off; a live run defaults to all on. */

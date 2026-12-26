@@ -9,7 +9,7 @@
  */
 
 export const DEFAULT_AUTO_REVIEW_FILES = 3;
-/** Most diff text put into the review prompt. The reviewer can still read files with search. */
+/** Most diff text put into the review prompt. The reviewer can read the files for the rest. */
 export const AUTO_REVIEW_MAX_DIFF_CHARS = 30_000;
 const MAX_FINDINGS_CHARS = 4_000;
 
@@ -37,13 +37,14 @@ export function autoReviewPrompt(input: { files: readonly string[]; intent?: str
 	if (input.intent) {
 		lines.push('', `The request was: ${input.intent.trim().slice(0, 800)}`);
 	}
-	if (input.diff) {
-		const cut = input.diff.length > AUTO_REVIEW_MAX_DIFF_CHARS;
-		lines.push('', 'Diff:', cut ? `${input.diff.slice(0, AUTO_REVIEW_MAX_DIFF_CHARS)}\n(diff cut; read the files for the rest)` : input.diff);
-	} else {
-		lines.push('', 'No diff is available. Read the changed files.');
-	}
+	lines.push('', input.diff ? reviewDiffBlock(input.diff) : 'No diff is available. Read the changed files.');
 	return lines.join('\n');
+}
+
+/** The changes as the reviewer sees them. */
+export function reviewDiffBlock(diff: string): string {
+	const cut = diff.length > AUTO_REVIEW_MAX_DIFF_CHARS;
+	return `Diff:\n${cut ? `${diff.slice(0, AUTO_REVIEW_MAX_DIFF_CHARS)}\n(diff cut; read the files for the rest)` : diff}`;
 }
 
 /** True when the review output is a findings table from `submit_review` (not "No findings" or an error). */

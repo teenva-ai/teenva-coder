@@ -268,8 +268,8 @@ function ruleStub(rule: string): string {
 /**
  * Compacts the text `buildRepoMap` writes. Keeps the header lines (including the PARTIAL SCAN
  * warning), a shallow tree, the architecture lines, the main languages, lockfile names and a few
- * manifests. Drops the README and AGENTS.md excerpts (the model can read them, and AGENTS.md is
- * already in the rules block), the config file list and the long language table.
+ * manifests. Drops the README and AGENTS.md excerpts (the last line names them, so the
+ * model can read them), the config file list and the long language table.
  */
 export function compactRepoMap(map: string): string {
 	if (map.length <= COMPACT_MAP_CAP) {
@@ -309,7 +309,7 @@ export function compactRepoMap(map: string): string {
 	if (manifests.length > 0) {
 		out.push('Manifests:', ...manifests.slice(0, COMPACT_MANIFEST_LINES), '');
 	}
-	out.push('Compact map for a small task. Use list_dir, grep and read_file for everything not shown here, including the README.');
+	out.push(`Compact map for a small task. Use list_dir, grep and read_file for everything not shown here, including the README${sections.byName.has('agents') ? ' and AGENTS.md' : ''}.`);
 	const text = out.join('\n');
 	return text.length <= COMPACT_MAP_CAP ? text : cutAtLine(text, COMPACT_MAP_CAP, '…[repository map shortened for a small task; use list_dir and grep for more]');
 }

@@ -1,0 +1,4 @@
+[
+    {"title": "Name", "field": "customer_name"},
+    {"title": "Town", "field": "customer_city"}
+]

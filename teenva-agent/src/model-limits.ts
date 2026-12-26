@@ -10,7 +10,7 @@ export interface ModelLimits {
 }
 
 /** Used when the server cannot be reached. Same as the backend defaults. */
-export const DEFAULT_MODEL_LIMITS: ModelLimits = { contextWindow: 131_072, maxInputTokens: 128_000, maxOutputTokens: 16_000 };
+export const DEFAULT_MODEL_LIMITS: ModelLimits = { contextWindow: 65_536, maxInputTokens: 49_000, maxOutputTokens: 16_000 };
 const MIN_INPUT_TOKENS = 4_096;
 
 /** `https://host/api/v1/chat/completions` -> `https://host/api/v1/agent-tools/model-limits`. */

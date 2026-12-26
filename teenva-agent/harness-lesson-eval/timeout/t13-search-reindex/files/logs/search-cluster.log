@@ -1,0 +1,45 @@
+Oct 05 04:00:00 search-1 search-node-3[993]: info: snapshot part 36 stored
+Oct 05 04:00:01 search-1 search-node-1[991]: info: cluster state v212: products shards=6 replicas=1, orders shards=8 replicas=1
+Oct 05 04:00:01 search-1 search-node-1[991]: info: status green, 14 primaries active
+Oct 05 04:00:01 search-1 http[1148]: info: GET /healthz 200 2ms
+Oct 05 04:00:03 search-1 http[1148]: info: GET /metrics 200 7ms
+Oct 05 04:00:08 search-1 http[1148]: info: GET /healthz 200 5ms
+Oct 05 04:00:10 search-1 reindex[1451]: info: products: 12400 rows in 62 bulks
+Oct 05 04:00:12 search-1 search-node-3[993]: info: snapshot part 16 stored
+Oct 05 04:00:15 search-1 search-node-2[992]: info: segment merge finished in 231ms
+Oct 05 04:00:16 search-1 http[1148]: warn: slow request GET /api/v1/summary 1227ms
+Oct 05 04:00:21 search-1 reindex[1451]: warn: bulk phase took 11.3s
+Oct 05 04:00:21 search-1 search-node-1[991]: info: refresh r-8841 products started on 6 primaries
+Oct 05 04:00:24 search-1 reindex[1451]: debug: refresh r-8841 confirmed by 0,1,2,4,5
+Oct 05 04:00:24 search-1 search-node-1[991]: debug: bulk orders 127 rows
+Oct 05 04:00:26 search-1 search-node-3[993]: warn: refresh r-8841 shard 3 slow: 4.6s
+Oct 05 04:00:27 search-1 search-node-1[991]: warn: old gen gc took 286ms
+Oct 05 04:00:27 search-1 reindex[1451]: debug: refresh r-8841 confirmed by 0,1,2,3,4,5
+Oct 05 04:00:27 search-1 search-node-2[992]: info: segment merge finished in 776ms
+Oct 05 04:00:30 search-1 reindex[1451]: debug: refresh r-8841 confirmed by 0,1,2,3,4,5
+Oct 05 04:00:36 search-1 search-node-1[991]: warn: old gen gc took 240ms
+Oct 05 04:00:37 search-1 search-node-2[992]: info: segment merge finished in 776ms
+Oct 05 04:00:38 search-1 http[1148]: warn: slow request GET /api/v1/summary 1340ms
+Oct 05 04:00:39 search-1 http[1148]: info: GET /healthz 200 3ms
+Oct 05 04:00:41 search-1 search-node-1[991]: debug: bulk orders 98 rows
+Oct 05 04:00:42 search-1 search-node-1[991]: debug: bulk orders 191 rows
+Oct 05 04:00:44 search-1 http[1148]: info: GET /metrics 200 14ms
+Oct 05 04:00:45 search-1 http[1148]: info: GET /metrics 200 11ms
+Oct 05 04:00:45 search-1 reindex[1451]: debug: refresh r-8841 confirmed by 0,1,2,3,4,5
+Oct 05 04:00:47 search-1 search-node-1[991]: warn: old gen gc took 481ms
+Oct 05 04:00:48 search-1 search-node-1[991]: debug: bulk orders 197 rows
+Oct 05 04:00:49 search-1 search-node-3[993]: info: snapshot part 4 stored
+Oct 05 04:00:50 search-1 search-node-3[993]: info: snapshot part 23 stored
+Oct 05 04:00:52 search-1 http[1148]: info: GET /metrics 200 15ms
+Oct 05 04:00:55 search-1 reindex[1451]: error: Error: reindex of products timed out
+Oct 05 04:00:55 search-1 search-node-1[991]: warn: old gen gc took 658ms
+Oct 05 04:00:58 search-1 search-node-3[993]: info: snapshot part 40 stored
+Oct 05 04:00:58 search-1 http[1148]: warn: slow request GET /api/v1/summary 1042ms
+Oct 05 04:01:02 search-1 search-node-2[992]: info: segment merge finished in 845ms
+Oct 05 04:01:08 search-1 search-node-1[991]: warn: old gen gc took 640ms
+Oct 05 04:01:12 search-1 http[1148]: warn: slow request GET /api/v1/summary 1575ms
+Oct 05 04:01:13 search-1 http[1148]: info: GET /metrics 200 11ms
+Oct 05 04:01:18 search-1 search-node-2[992]: info: segment merge finished in 225ms
+Oct 05 04:01:18 search-1 http[1148]: info: GET /healthz 200 2ms
+Oct 05 04:01:19 search-1 http[1148]: warn: slow request GET /api/v1/summary 1488ms
+Oct 05 04:01:20 search-1 http[1148]: info: GET /healthz 200 2ms

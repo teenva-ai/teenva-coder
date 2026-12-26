@@ -1,0 +1,44 @@
+2026-02-24 12:00:03,000 INFO enrich: leads_0224.csv: 352 rows, 120s
+2026-02-24 12:00:03,200 DEBUG geodata: GET /postcode/11122 200 88ms plan=business ratelimit-limit=200 ratelimit-window=60 ratelimit-remaining=199
+2026-02-24 12:00:03,200 DEBUG enrich: next call in 2.9s
+2026-02-24 12:00:06,200 DEBUG geodata: GET /postcode/41101 200 95ms plan=business ratelimit-limit=200 ratelimit-window=60 ratelimit-remaining=198
+2026-02-24 12:00:06,200 DEBUG enrich: next call in 2.9s
+2026-02-24 12:00:08,991 INFO metrics: flushed 127 series
+2026-02-24 12:00:09,200 WARN geodata: connection reset, retry 1
+2026-02-24 12:00:09,400 DEBUG geodata: GET /postcode/75310 200 91ms plan=business ratelimit-limit=200 ratelimit-window=60 ratelimit-remaining=196
+2026-02-24 12:00:14,116 INFO scheduler: tick: 3 due, 0 running
+2026-02-24 12:00:14,864 INFO crm: lead 13276 assigned
+2026-02-24 12:00:23,886 INFO metrics: flushed 170 series
+2026-02-24 12:00:24,205 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-24 12:00:25,944 WARN crm: duplicate lead 15004 merged
+2026-02-24 12:00:41,389 WARN crm: duplicate lead 11447 merged
+2026-02-24 12:00:43,898 INFO scheduler: tick: 3 due, 1 running
+2026-02-24 12:00:45,943 DEBUG gc: heap 176MB after minor collection
+2026-02-24 12:00:48,692 INFO crm: lead 16235 assigned
+2026-02-24 12:00:51,342 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-24 12:00:54,258 INFO scheduler: tick: 3 due, 2 running
+2026-02-24 12:00:55,994 INFO metrics: flushed 190 series
+2026-02-24 12:01:00,903 INFO scheduler: tick: 4 due, 1 running
+2026-02-24 12:01:04,502 INFO mailer: 7 welcome mails queued
+2026-02-24 12:01:06,200 DEBUG geodata: GET /postcode/22350 200 90ms plan=business ratelimit-limit=200 ratelimit-window=60 ratelimit-remaining=180
+2026-02-24 12:01:06,200 DEBUG enrich: next call in 2.9s
+2026-02-24 12:01:06,554 INFO scheduler: tick: 1 due, 0 running
+2026-02-24 12:01:15,635 WARN crm: duplicate lead 18072 merged
+2026-02-24 12:01:20,184 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-24 12:01:20,220 INFO metrics: flushed 161 series
+2026-02-24 12:01:21,261 INFO mailer: 8 welcome mails queued
+2026-02-24 12:01:22,506 INFO crm: lead 11353 assigned
+2026-02-24 12:01:28,273 WARN crm: duplicate lead 19068 merged
+2026-02-24 12:01:28,409 INFO metrics: flushed 158 series
+2026-02-24 12:01:29,325 WARN crm: duplicate lead 19057 merged
+2026-02-24 12:01:33,650 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-24 12:01:36,038 DEBUG gc: heap 237MB after minor collection
+2026-02-24 12:01:39,848 INFO mailer: 2 welcome mails queued
+2026-02-24 12:01:49,276 DEBUG gc: heap 209MB after minor collection
+2026-02-24 12:02:01,254 INFO mailer: 4 welcome mails queued
+2026-02-24 12:02:03,300 ERROR enrich: EnrichTimeout: enrichment timed out after 41 of 352 rows
+2026-02-24 12:02:03,865 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-02-24 12:02:05,336 INFO crm: lead 17977 assigned
+2026-02-24 12:02:09,719 DEBUG gc: heap 126MB after minor collection
+2026-02-24 12:02:17,932 INFO crm: lead 19371 assigned
+2026-02-24 12:02:19,783 DEBUG gc: heap 228MB after minor collection

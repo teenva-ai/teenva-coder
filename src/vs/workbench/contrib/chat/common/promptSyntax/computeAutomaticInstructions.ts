@@ -440,39 +440,14 @@ export class ComputeAutomaticInstructions {
 					debugInfo.debugDetails.push({ category: 'skill', name: skill.name, uri: skill.uri, reason: skill.storage });
 				}
 
-				const useSkillAdherencePrompt = this._configurationService.getValue(PromptsConfig.USE_SKILL_ADHERENCE_PROMPT);
-				// When the skill tool is available, direct the model to use it by name
-				// instead of reading SKILL.md files directly. This keeps file paths out of
-				// the listing and routes through the proper skill loading pipeline.
-				const skillLoadTool = skillTool ?? fileReadTool;
 				entries.push('<skills>');
-				if (useSkillAdherencePrompt) {
-					// Stronger skill adherence prompt for experimental feature
-					entries.push('Skills provide specialized capabilities, domain knowledge, and refined workflows for producing high-quality outputs. Each skill folder contains tested instructions for specific domains like testing strategies, API design, or performance optimization. Multiple skills can be combined when a task spans different domains.');
-					if (skillTool) {
-						entries.push(`BLOCKING REQUIREMENT: When a skill applies to the user's request, you MUST invoke it IMMEDIATELY as your first action, BEFORE generating any other response or taking action on the task. Use ${skillTool.variable} with the skill name to load the relevant skill(s).`);
-					} else {
-						entries.push(`BLOCKING REQUIREMENT: When a skill applies to the user's request, you MUST load and read the SKILL.md file IMMEDIATELY as your first action, BEFORE generating any other response or taking action on the task. Use ${fileReadTool.variable} to load the relevant skill(s).`);
-					}
-					entries.push('NEVER just mention or reference a skill in your response without actually loading it first. If a skill is relevant, load it before proceeding.');
-					entries.push('How to determine if a skill applies:');
-					entries.push('1. Review the available skills below and match their descriptions against the user\'s request');
-					entries.push('2. If any skill\'s domain overlaps with the task, load that skill immediately');
-					entries.push('3. When multiple skills apply (e.g., a flowchart in documentation), load all relevant skills');
-					entries.push('Examples:');
-					entries.push(`- "Help me write unit tests for this module" -> Load the testing skill via ${skillLoadTool.variable} FIRST, then proceed`);
-					entries.push(`- "Optimize this slow function" -> Load the performance-profiling skill via ${skillLoadTool.variable} FIRST, then proceed`);
-					entries.push(`- "Add a discount code field to checkout" -> Load both the checkout-flow and form-validation skills FIRST`);
-					entries.push('Available skills:');
+				// When the skill tool is available, direct the model to use it by name
+				// instead of reading SKILL.md files directly, so that loading goes
+				// through the proper skill loading pipeline.
+				if (skillTool) {
+					entries.push(`Each skill below has instructions for one kind of task. When a skill's description matches the task, load it by name with the ${skillTool.variable} tool before you start that part of the work.`);
 				} else {
-					if (skillTool) {
-						entries.push('Here is a list of skills that contain domain specific knowledge on a variety of topics.');
-						entries.push(`When a user asks you to perform a task that falls within the domain of a skill, use the ${skillTool.variable} tool with the skill name to load it.`);
-					} else {
-						entries.push('Here is a list of skills that contain domain specific knowledge on a variety of topics.');
-						entries.push('Each skill comes with a description of the topic and a file path that contains the detailed instructions.');
-						entries.push(`When a user asks you to perform a task that falls within the domain of a skill, use the ${fileReadTool.variable} tool to acquire the full instructions from the file URI.`);
-					}
+					entries.push(`Each skill below has instructions for one kind of task. When a skill's description matches the task, read its file with the ${fileReadTool.variable} tool before you start that part of the work.`);
 				}
 				const SKILL_DESCRIPTION_CHAR_BUDGET = 15000;
 				const TRUNCATED_NAMES_CHAR_BUDGET = 5000;
@@ -523,9 +498,7 @@ export class ComputeAutomaticInstructions {
 
 			if (agents.length > 0) {
 				entries.push('<agents>');
-				entries.push('Here is a list of agents that can be used when running a subagent.');
-				entries.push('Each agent has optionally a description with the agent\'s purpose and expertise. When asked to run a subagent, choose the most appropriate agent from this list.');
-				entries.push(`Use the ${runSubagentTool.variable} tool with the agent name to run the subagent.`);
+				entries.push(`These agents can be run by name with the ${runSubagentTool.variable} tool. Choose the one whose description fits the job.`);
 
 				for (const agent of agents) {
 					if (isAgentAllowedAsSubagent(agent, this._enabledSubagents) && matchesSessionType(agent.sessionTypes, currentSessionType)) {

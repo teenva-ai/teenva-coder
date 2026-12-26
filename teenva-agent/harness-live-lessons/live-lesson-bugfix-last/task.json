@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-last",
+  "title": "Bug fix: last",
+  "prompt": "Fix last() in src/last.ts. It always returns undefined.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/last.ts": "export function last<T>(items: T[]) {\n  return items[items.length];\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {last as f} from './src/last.ts'; import a from 'node:assert'; a.equal(f([1,2,3]),3); a.equal(f([]),undefined)\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

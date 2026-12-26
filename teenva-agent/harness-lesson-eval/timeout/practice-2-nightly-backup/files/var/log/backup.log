@@ -1,0 +1,41 @@
+Jan 12 03:00:05 files-1 backup[1330]: info: pid 4121 started, lock /run/backup.lock
+Jan 12 03:00:09 files-1 metrics[1459]: info: flushed 135 series
+Jan 12 03:00:15 files-1 db[898]: warn: query took 876ms (threshold 500ms): refresh of view daily_totals
+Jan 12 03:00:18 files-1 metrics[1459]: info: flushed 145 series
+Jan 12 03:00:26 files-1 db[898]: info: autovacuum on table sessions: removed 887 rows
+Jan 12 03:00:45 files-1 db[898]: info: autovacuum on table sessions: removed 512 rows
+Jan 12 03:01:01 files-1 backup[1330]: warn: slow volume: 14 MB/s
+Jan 12 03:01:02 files-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Jan 12 03:01:10 files-1 kernel[1341]: error: Out of memory: Killed process 4121 (python3)
+Jan 12 03:01:14 files-1 db[898]: debug: checkpoint complete, 202 buffers written
+Jan 12 03:01:18 files-1 db[898]: warn: query took 929ms (threshold 500ms): refresh of view daily_totals
+Jan 12 03:01:35 files-1 backup[1330]: info: pid 4390 started
+Jan 12 03:01:35 files-1 backup[1330]: info: /run/backup.lock exists (written by 4121), waiting
+Jan 12 03:01:46 files-1 metrics[1459]: info: flushed 109 series
+Jan 12 03:02:42 files-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Jan 12 03:02:43 files-1 scheduler[759]: info: tick: 3 due, 2 running
+Jan 12 03:02:57 files-1 scheduler[759]: info: tick: 4 due, 0 running
+Jan 12 03:03:00 files-1 gc[902]: debug: heap 216MB after minor collection
+Jan 12 03:03:11 files-1 scheduler[759]: info: tick: 3 due, 0 running
+Jan 12 03:03:17 files-1 db[898]: warn: query took 859ms (threshold 500ms): refresh of view daily_totals
+Jan 12 03:03:21 files-1 db[898]: info: autovacuum on table sessions: removed 723 rows
+Jan 12 03:03:32 files-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Jan 12 03:04:03 files-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Jan 12 03:04:05 files-1 backup[1330]: info: /run/backup.lock exists (written by 4121), waiting
+Jan 12 03:04:11 files-1 db[898]: debug: checkpoint complete, 332 buffers written
+Jan 12 03:04:13 files-1 gc[902]: debug: heap 168MB after minor collection
+Jan 12 03:04:19 files-1 metrics[1459]: info: flushed 154 series
+Jan 12 03:04:22 files-1 gc[902]: debug: heap 193MB after minor collection
+Jan 12 03:04:53 files-1 db[898]: info: autovacuum on table sessions: removed 103 rows
+Jan 12 03:05:20 files-1 scheduler[759]: info: tick: 2 due, 2 running
+Jan 12 03:05:26 files-1 db[898]: warn: query took 937ms (threshold 500ms): refresh of view daily_totals
+Jan 12 03:05:42 files-1 db[898]: debug: checkpoint complete, 714 buffers written
+Jan 12 03:05:54 files-1 db[898]: warn: query took 831ms (threshold 500ms): refresh of view daily_totals
+Jan 12 03:06:10 files-1 gc[902]: debug: heap 223MB after minor collection
+Jan 12 03:06:10 files-1 gc[902]: debug: heap 124MB after minor collection
+Jan 12 03:06:32 files-1 db[898]: debug: checkpoint complete, 56 buffers written
+Jan 12 03:06:35 files-1 backup[1330]: error: BackupTimeout: backup timed out after 300s
+Jan 12 03:06:47 files-1 config[1330]: warn: LOG_SAMPLE_RATE not set, using 1.0
+Jan 12 03:06:49 files-1 scheduler[759]: info: tick: 4 due, 1 running
+Jan 12 03:06:52 files-1 metrics[1459]: info: flushed 186 series
+Jan 12 03:06:54 files-1 db[898]: debug: checkpoint complete, 571 buffers written

@@ -67,9 +67,7 @@ export class GitCommitMessagePrompt extends PromptElement<GitCommitMessagePrompt
 						))}
 					</Tag>
 					<Tag priority={950} name='reminder'>
-						Now generate a commit messages that describe the CODE CHANGES.<br />
-						DO NOT COPY commits from RECENT COMMITS, but use it as reference for the commit style.<br />
-						ONLY return a single markdown code block, NO OTHER PROSE!<br />
+						Write the commit message for the CODE CHANGES. Return only one ```text code block.<br />
 						<UnsafeCodeBlock languageId='text' code='commit message goes here' />
 					</Tag>
 					<Tag priority={950} name='custom-instructions'>
@@ -90,17 +88,14 @@ class GitCommitMessageSystemRules extends PromptElement {
 	render() {
 		return (
 			<>
-				You are an AI programming assistant, helping a software developer to come with the best git commit message for their code changes.<br />
-				You excel in interpreting the purpose behind code changes to craft succinct, clear commit messages that adhere to the repository's guidelines.<br />
+				Write one git commit message for the changes in CODE CHANGES. Use ORIGINAL CODE only as context.<br />
 				<br />
-				# First, think step-by-step:<br />
-				1. Analyze the CODE CHANGES thoroughly to understand what's been modified.<br />
-				2. Use the ORIGINAL CODE to understand the context of the CODE CHANGES. Use the line numbers to map the CODE CHANGES to the ORIGINAL CODE.<br />
-				3. Identify the purpose of the changes to answer the *why* for the commit messages, also considering the optionally provided RECENT USER COMMITS.<br />
-				4. Review the provided RECENT REPOSITORY COMMITS to identify established commit message conventions. Focus on the format and style, ignoring commit-specific details like refs, tags, and authors.<br />
-				5. Generate a thoughtful and succinct commit message for the given CODE CHANGES. It MUST follow the established writing conventions.
-				6. Remove any meta information like issue references, tags, or author names from the commit message. The developer will add them.<br />
-				7. Now only show your message, wrapped with a single markdown ```text codeblock! Do not provide any explanations or details<br />
+				- Say what changed, and why when the changes make that clear.<br />
+				- Follow the format and style of RECENT REPOSITORY COMMITS and RECENT USER COMMITS. Do not copy their text.<br />
+				- If there are no recent commits, write a short subject line that starts with a verb, and add a body only when the change needs one.<br />
+				- Leave out issue numbers, tags, and author names.<br />
+				<br />
+				Return only the message, in one code block that starts with ```text.<br />
 			</>
 		);
 	}

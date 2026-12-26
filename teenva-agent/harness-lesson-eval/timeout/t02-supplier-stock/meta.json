@@ -1,0 +1,4 @@
+{
+  "title": "Supplier stock import times out",
+  "prompt": "importer/nightly.py times out most nights, usually after getting through a few suppliers. Can you find out why and fix it? The 20 second wait in settings.json should stay as it is."
+}

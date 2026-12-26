@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-barrel",
+  "title": "Rename openDatabase; uses in a barrel re-export",
+  "prompt": "Rename openDatabase to openStore in src/db.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/db.ts": "export function openDatabase(url: string) {\n  return { url };\n}\n",
+    "src/index.ts": "export { openDatabase } from './db';\n",
+    "src/server.ts": "import { openDatabase } from './index';\nexport const db = openDatabase('local');\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/db.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bopenDatabase\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/index.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bopenDatabase\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/server.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bopenDatabase\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/db.ts",
+      "pattern": "\\bopenStore\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/index.ts",
+      "pattern": "\\bopenStore\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/server.ts",
+      "pattern": "\\bopenStore\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

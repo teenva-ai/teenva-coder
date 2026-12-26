@@ -1,0 +1,4 @@
+{
+  "title": "Rename createMailer to createNotifier",
+  "prompt": "In src/services/factories.js, rename `createMailer` to `createNotifier` (it sends SMS as well by now). No old name left behind in the code, please, and the app should work as before. The service itself can still be called `mailer`."
+}

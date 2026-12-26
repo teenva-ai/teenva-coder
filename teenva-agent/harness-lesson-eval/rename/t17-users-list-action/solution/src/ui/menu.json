@@ -1,0 +1,4 @@
+[
+	{ "title": "Orders", "target": "orders#index" },
+	{ "title": "People", "target": "users#list" }
+]

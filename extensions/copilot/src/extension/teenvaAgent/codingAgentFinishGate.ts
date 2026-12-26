@@ -219,11 +219,14 @@ export async function staleRenameCheck(input: TaskCompleteGateInput, readFiles: 
 	}
 }
 
+/** Reviews the changed code files in a separate request. Undefined when it did not run or did not work: the usual review step follows. */
+export type IndependentReview = (files: readonly string[]) => Promise<{ nudge?: string } | undefined>;
+
 /**
  * Requirements first, then review. Runs only when the hard checks passed, so a nudge is never spent on a call
  * that was refused for another reason. `backend` is injected for tests; the editor uses the registered provider.
  */
-export async function finishGateSoftChecks(input: TaskCompleteGateInput, backend?: FinishReviewBackend): Promise<string | undefined> {
+export async function finishGateSoftChecks(input: TaskCompleteGateInput, backend?: FinishReviewBackend, independent?: IndependentReview): Promise<string | undefined> {
 	const key = turnKey(input);
 	if (key === undefined || !finishChecksEnabled() || input.touchedFiles === undefined) {
 		return undefined;
@@ -244,6 +247,13 @@ export async function finishGateSoftChecks(input: TaskCompleteGateInput, backend
 	if (requirements) {
 		return requirements;
 	}
+	const outside = await independent?.(changedFiles.map(file => file.path));
+	if (outside) {
+		guard.markReviewed();
+		if (outside.nudge) {
+			return outside.nudge;
+		}
+	}
 	const reviewed = await guard.review({ ...base, diff: async () => input.diff ?? await syntheticDiff(changedFiles) });
 	if (reviewed) {
 		return reviewed;
@@ -252,8 +262,8 @@ export async function finishGateSoftChecks(input: TaskCompleteGateInput, backend
 }
 
 /**
- * Static size and complexity check of the files this turn changed. Only things far over a limit are reported for
- * files with no earlier measurement, so an old problem in a file the model merely touched is not blamed on it.
+ * Static size and complexity check of the files this turn changed. A file with an earlier measurement reports only what
+ * got worse. A file without one reports everything far over a limit, old or new, so the text says that.
  */
 async function qualityNudge(paths: readonly string[]): Promise<string | undefined> {
 	const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -265,7 +275,8 @@ async function qualityNudge(paths: readonly string[]): Promise<string | undefine
 	if (report.findings.length === 0) {
 		return undefined;
 	}
-	return `${formatQuality(report, 'the files you changed')}\nFix these before finishing if they are yours to fix: split by responsibility, extract helpers, flatten nesting. Then finish.`;
+	const unmeasured = report.filesCompared < report.filesMeasured ? 'A file without an earlier measurement lists everything far over a limit, including older code. ' : '';
+	return `${formatQuality(report, 'the files you changed')}\n${unmeasured}Fix only what your change made worse. Do not refactor older code; mention it in your summary if it matters. Then finish.`;
 }
 
 const SYNTHETIC_DIFF_CAP = 90_000;
@@ -533,6 +544,33 @@ async function taskCompleteGateCore(input: TaskCompleteGateInput): Promise<Finis
 		// A nudge is advice. A failure here never stops the model from finishing.
 	}
 	return { ...hard, unreachable };
+}
+
+const MAX_LISTED_ERRORS = 5;
+
+/**
+ * The same checks for a turn that stops without `task_complete` (Agent mode). Returns the text for the next user
+ * message, or undefined when the turn may end. The caller limits how often this can happen.
+ */
+export async function agentStopNudge(input: TaskCompleteGateInput, backend?: FinishReviewBackend, independent?: IndependentReview): Promise<string | undefined> {
+	if (!useCopilotAgentLoop() || !input.touchedFiles?.length) {
+		return undefined;
+	}
+	const errors = input.diagnostics ?? [];
+	if (errors.length > 0) {
+		const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+		const shown = errors.slice(0, MAX_LISTED_ERRORS).map(error => `- ${root && error.path.startsWith(root + path.sep) ? path.relative(root, error.path) : error.path}: ${error.message}`);
+		if (errors.length > MAX_LISTED_ERRORS) {
+			shown.push(`- and ${errors.length - MAX_LISTED_ERRORS} more`);
+		}
+		return `Before you finish: the files you changed have ${errors.length === 1 ? 'an error that was' : `${errors.length} errors that were`} not reported before your edit:\n${shown.join('\n')}\nFix what your change caused, then check again. If an error was there before and has nothing to do with your change, leave it and say so in your answer.`;
+	}
+	// An active /goal has its own checks.
+	if (input.prompt !== undefined && goalFromPrompt(input.prompt)) {
+		return undefined;
+	}
+	const reason = (await staleRenameCheck(input)).refusal ?? openTodosCheck(input).refusal ?? await finishGateSoftChecks(input, backend, independent);
+	return reason && (/^before you finish/i.test(reason) ? reason : `Before you finish: ${reason}`);
 }
 
 function asGateInput(value: unknown): TaskCompleteGateInput {

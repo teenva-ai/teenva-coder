@@ -1,0 +1,4 @@
+{
+  "title": "Podcast transcripts time out",
+  "prompt": "Since this week src/transcripts.js times out for every episode we upload. Please fix it so that transcripts come through again, the 10 minute limit is enough."
+}

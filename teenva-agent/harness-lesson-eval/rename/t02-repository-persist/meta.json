@@ -1,0 +1,4 @@
+{
+  "title": "Rename Repository.save to persist",
+  "prompt": "Can you rename the `save` method of `Repository` (src/data/repository.js) to `persist`? All repositories should follow; don't leave a `save` method on them. Classes that aren't repositories keep their own `save`."
+}

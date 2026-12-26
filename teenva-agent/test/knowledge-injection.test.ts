@@ -89,12 +89,11 @@ describe('protocol and budgets', () => {
 		assert.ok(approxTokens(KNOWLEDGE_PROTOCOL) <= 150, `${approxTokens(KNOWLEDGE_PROTOCOL)} tokens`);
 		assert.ok(approxTokens(KNOWLEDGE_PROTOCOL_NO_TOOL) < approxTokens(KNOWLEDGE_PROTOCOL));
 		assert.match(KNOWLEDGE_PROTOCOL, /call best_practices/);
-		assert.match(KNOWLEDGE_PROTOCOL, /new area/);
-		assert.match(KNOWLEDGE_PROTOCOL, /name its id/);
-		assert.match(KNOWLEDGE_PROTOCOL, /authoritative/);
-		assert.match(KNOWLEDGE_PROTOCOL, /defers to the project/);
+		assert.match(KNOWLEDGE_PROTOCOL, /design or security decision/);
+		assert.match(KNOWLEDGE_PROTOCOL, /MUST = required/);
+		assert.match(KNOWLEDGE_PROTOCOL, /without naming their ids/);
 		assert.doesNotMatch(KNOWLEDGE_PROTOCOL_NO_TOOL, /best_practices|tool/i);
-		assert.match(KNOWLEDGE_PROTOCOL_NO_TOOL, /name its id/);
+		assert.match(KNOWLEDGE_PROTOCOL_NO_TOOL, /without naming their ids/);
 	});
 
 	it('adapts to the window: 8k gets a 250 digest and one per-turn rule, 32k and up 700 and 400', () => {

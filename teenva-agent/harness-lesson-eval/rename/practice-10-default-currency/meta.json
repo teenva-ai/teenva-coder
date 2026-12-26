@@ -1,0 +1,4 @@
+{
+  "prompt": "In config/shop.json, rename the setting `currency` to `defaultCurrency` and use the new key wherever the settings are read, without a fallback. Orders and products carry a `currency` of their own, that is saved data and must not change.",
+  "title": "Rename the config key currency"
+}

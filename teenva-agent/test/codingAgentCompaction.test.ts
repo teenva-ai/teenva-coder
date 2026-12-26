@@ -14,9 +14,9 @@ import {
 describe('coding agent compaction budget', () => {
 	const budget = compactionBudget(INPUT_WINDOW);
 
-	it('compacts once the estimate crosses 70% of 131072', () => {
-		assert.equal(INPUT_WINDOW, 131_072);
-		assert.equal(budget, Math.floor(131_072 * 0.7));
+	it('compacts once the estimate crosses 70% of the server window', () => {
+		assert.equal(INPUT_WINDOW, 65_536);
+		assert.equal(budget, Math.floor(65_536 * 0.7));
 		assert.equal(compactionBudget(1_000_000), budget);
 		assert.equal(codingAgentShouldCompact(budget), false);
 		assert.equal(codingAgentShouldCompact(budget + 1), true);

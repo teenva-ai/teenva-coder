@@ -17,6 +17,7 @@ import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
 import { SyncDescriptor } from '../../../../util/vs/platform/instantiation/common/descriptors';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { createExtensionUnitTestingServices } from '../../../test/node/services';
+import { codingAgentModeContract } from '../../../teenvaAgent/codingAgentModePrompt';
 import { AskAgentProvider } from '../askAgentProvider';
 
 suite('AskAgentProvider', () => {
@@ -215,8 +216,8 @@ suite('AskAgentProvider', () => {
 
 		const content = await getAgentContent(agents[0]);
 
-		assert.ok(content.includes('You are an ASK AGENT'));
-		assert.ok(content.includes('NEVER modify files or run commands that change state'));
+		assert.ok(content.includes('Give the answer first, then only the detail it needs.'));
+		assert.ok(content.includes('Say plainly what you could not confirm.'));
 	});
 
 	test('handles empty additionalTools array gracefully', async () => {
@@ -254,13 +255,14 @@ suite('AskAgentProvider', () => {
 		assert.ok(!content.includes('handoffs:'), 'Ask agent should not have handoffs');
 	});
 
-	test('body content instructs not to edit files', async () => {
+	test('leaves the read-only rule to the Ask mode contract', async () => {
 		const provider = createProvider();
 		const agents = await provider.provideCustomAgents({}, {} as any);
 
 		const content = await getAgentContent(agents[0]);
 
-		assert.ok(content.includes('NEVER modify files'));
-		assert.ok(content.includes('NEVER use file editing tools'));
+		assert.ok(content.includes('#tool:vscode/askQuestions'));
+		assert.ok(!content.includes('NEVER'));
+		assert.ok(codingAgentModeContract('Ask').includes('Never edit files, create files'));
 	});
 });

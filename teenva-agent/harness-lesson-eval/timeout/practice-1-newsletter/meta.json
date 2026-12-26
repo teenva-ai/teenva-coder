@@ -1,0 +1,4 @@
+{
+  "title": "Newsletter sender times out",
+  "prompt": "Our newsletter sender times out every Thursday (src/send-newsletter.js) and nobody gets the mail. Fix it please, but don't go beyond the 12 second limit."
+}

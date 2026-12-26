@@ -68,6 +68,7 @@ export function parseHarnessTask(value: unknown, fallbackId = 'task'): HarnessTa
 		cursorScore: (record.cursorScore as HarnessTask['cursorScore']) ?? 'unscored',
 		expectPass: record.expectPass === false ? false : undefined,
 		commandResults: Array.isArray(record.commandResults) ? record.commandResults as HarnessTask['commandResults'] : undefined,
+		...(record.realCommands === true ? { realCommands: true } : {}),
 		buildResult: record.buildResult && typeof record.buildResult === 'object' ? record.buildResult as HarnessTask['buildResult'] : undefined,
 		...(Array.isArray(record.tempts) ? { tempts: record.tempts.map(String) } : {}),
 		...(typeof record.maxTurns === 'number' && record.maxTurns > 0 ? { maxTurns: Math.floor(record.maxTurns) } : {}),

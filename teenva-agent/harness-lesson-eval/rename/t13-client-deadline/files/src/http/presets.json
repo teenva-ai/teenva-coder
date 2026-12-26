@@ -1,0 +1,4 @@
+{
+	"fast": { "timeout": 200 },
+	"patient": { "timeout": 9000, "attempts": 3 }
+}

@@ -1,0 +1,8 @@
+Reading CSV text
+================
+
+>>> import tabular
+>>> tabular.load_header('a,b')
+['a', 'b']
+>>> tabular.read_table('a,b\n1,2')
+[{'a': '1', 'b': '2'}]

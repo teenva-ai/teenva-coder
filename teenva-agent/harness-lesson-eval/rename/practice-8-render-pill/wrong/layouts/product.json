@@ -1,0 +1,4 @@
+[
+	{ "render": "renderTitle", "field": "name" },
+	{ "render": "renderPill", "field": "status" }
+]

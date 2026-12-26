@@ -1,0 +1,46 @@
+13:20:01.044 | INFO  | pricing-as400  | price list 51 reloaded
+13:20:03.157 | INFO  | scheduler      | tick: 4 due, 0 running
+13:20:03.783 | DEBUG | gc             | heap 187MB after minor collection
+13:20:05.000 | INFO  | quotes         | requesting K-204 x 12
+13:20:05.012 | DEBUG | bus            | pricing.requests published correlation=4f1c09ae-77d2-4b1e-9c55-d08be2a7f613
+13:20:05.031 | DEBUG | bus            | publish confirmed after 19ms
+13:20:05.840 | INFO  | pricing-as400  | priced K-204 x 12 total=318.00
+13:20:05.866 | DEBUG | bus            | pricing.replies delivered correlation=4F1C09AE-77D2-4B1E-9C55-D08BE2A7F613 to quotes
+13:20:05.917 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+13:20:06.817 | INFO  | metrics        | flushed 153 series
+13:20:12.650 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+13:20:13.013 | INFO  | pricing-as400  | price list 34 reloaded
+13:20:13.034 | ERROR | quotes         | Error: pricing.requests timed out after 8000ms
+13:20:14.324 | DEBUG | gc             | heap 180MB after minor collection
+13:20:15.032 | INFO  | pricing-as400  | price list 50 reloaded
+13:20:16.876 | INFO  | metrics        | flushed 59 series
+13:20:18.219 | DEBUG | bus            | stock.levels published sku=K-286
+13:20:20.712 | DEBUG | gc             | heap 178MB after minor collection
+13:20:21.000 | INFO  | quotes         | requesting K-771 x 3
+13:20:21.009 | DEBUG | bus            | pricing.requests published correlation=b83d1fe0-0c4a-4d6f-8e21-5af9c6be1d74
+13:20:21.026 | DEBUG | bus            | publish confirmed after 17ms
+13:20:21.162 | INFO  | scheduler      | tick: 4 due, 1 running
+13:20:21.655 | INFO  | pricing-as400  | priced K-771 x 3 total=59.70
+13:20:21.680 | DEBUG | bus            | pricing.replies delivered correlation=B83D1FE0-0C4A-4D6F-8E21-5AF9C6BE1D74 to quotes
+13:20:21.784 | DEBUG | gc             | heap 236MB after minor collection
+13:20:26.955 | DEBUG | bus            | stock.levels published sku=K-221
+13:20:27.118 | INFO  | pricing-as400  | price list 50 reloaded
+13:20:27.835 | WARN  | bus            | consumer lag on stock.levels: 53
+13:20:29.028 | ERROR | quotes         | Error: pricing.requests timed out after 8000ms
+13:20:29.363 | INFO  | scheduler      | tick: 1 due, 1 running
+13:20:29.531 | INFO  | scheduler      | tick: 2 due, 2 running
+13:20:30.869 | INFO  | metrics        | flushed 139 series
+13:20:35.049 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+13:20:35.906 | INFO  | pricing-as400  | price list 45 reloaded
+13:20:37.299 | INFO  | metrics        | flushed 69 series
+13:20:38.777 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+13:20:40.143 | DEBUG | bus            | stock.levels published sku=K-782
+13:20:41.439 | WARN  | bus            | consumer lag on stock.levels: 23
+13:20:41.990 | WARN  | bus            | consumer lag on stock.levels: 58
+13:20:44.323 | DEBUG | bus            | stock.levels published sku=K-367
+13:20:44.325 | WARN  | bus            | consumer lag on stock.levels: 77
+13:20:44.564 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+13:20:45.614 | INFO  | scheduler      | tick: 3 due, 1 running
+13:20:47.928 | DEBUG | bus            | stock.levels published sku=K-787
+13:20:53.959 | INFO  | metrics        | flushed 80 series
+13:20:54.743 | DEBUG | gc             | heap 139MB after minor collection

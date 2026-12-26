@@ -1,0 +1,4 @@
+{
+  "title": "Tag \"constructor\" breaks the tag list",
+  "prompt": "topTags in src/tags.js gives a wrong count for one tag. For topTags([[{ tags: ['js', 'constructor'] }], [{ tags: ['constructor'] }]], 1) I expect [['constructor', 2]] but the count is a long text that starts with \"function Object()\". Please fix it."
+}

@@ -121,7 +121,7 @@ function isPromptOrInstructionsFile(uri: URI): boolean {
  *      already in the variable set.
  *   4. The `<instructions>…<skills>…<agents>…` customizations index text
  *      variable consumed by `CustomInstructions` /
- *      `SkillAdherenceReminder` / `skillTool`.
+ *      `skillTool`.
  */
 export class AutomaticInstructionsCollector implements IAutomaticInstructionsCollector {
 
@@ -468,37 +468,13 @@ export class AutomaticInstructionsCollector implements IAutomaticInstructionsCol
 			if (modelInvocableSkills.length > 0) {
 				this._logSkillLoadedTelemetry(modelInvocableSkills);
 
-				const useSkillAdherencePrompt = this._configurationService.getNonExtensionConfig<boolean>(PromptConfig.USE_SKILL_ADHERENCE_PROMPT) === true;
+				lines.push('<skills>');
 				// Direct the model to invoke skills via the dedicated skill
 				// tool when available, falling back to readFile otherwise.
-				const skillLoadTool = skillTool ?? readTool;
-				lines.push('<skills>');
-				if (useSkillAdherencePrompt) {
-					lines.push('Skills provide specialized capabilities, domain knowledge, and refined workflows for producing high-quality outputs. Each skill folder contains tested instructions for specific domains like testing strategies, API design, or performance optimization. Multiple skills can be combined when a task spans different domains.');
-					if (skillTool) {
-						lines.push(`BLOCKING REQUIREMENT: When a skill applies to the user's request, you MUST invoke it IMMEDIATELY as your first action, BEFORE generating any other response or taking action on the task. Use ${getToolReferencePromptContent(skillLoadTool)} with the skill name to load the relevant skill(s).`);
-					} else {
-						lines.push(`BLOCKING REQUIREMENT: When a skill applies to the user's request, you MUST load and read the SKILL.md file IMMEDIATELY as your first action, BEFORE generating any other response or taking action on the task. Use ${getToolReferencePromptContent(readTool)} to load the relevant skill(s).`);
-					}
-					lines.push('NEVER just mention or reference a skill in your response without actually loading it first. If a skill is relevant, load it before proceeding.');
-					lines.push('How to determine if a skill applies:');
-					lines.push('1. Review the available skills below and match their descriptions against the user\'s request');
-					lines.push('2. If any skill\'s domain overlaps with the task, load that skill immediately');
-					lines.push('3. When multiple skills apply (e.g., a flowchart in documentation), load all relevant skills');
-					lines.push('Examples:');
-					lines.push(`- "Help me write unit tests for this module" -> Load the testing skill via ${getToolReferencePromptContent(skillLoadTool)} FIRST, then proceed`);
-					lines.push(`- "Optimize this slow function" -> Load the performance-profiling skill via ${getToolReferencePromptContent(skillLoadTool)} FIRST, then proceed`);
-					lines.push(`- "Add a discount code field to checkout" -> Load both the checkout-flow and form-validation skills FIRST`);
-					lines.push('Available skills:');
+				if (skillTool) {
+					lines.push(`Each skill below has instructions for one kind of task. When a skill's description matches the task, load it by name with the ${getToolReferencePromptContent(skillTool)} tool before you start that part of the work.`);
 				} else {
-					if (skillTool) {
-						lines.push('Here is a list of skills that contain domain specific knowledge on a variety of topics.');
-						lines.push(`When a user asks you to perform a task that falls within the domain of a skill, use the ${getToolReferencePromptContent(skillTool)} tool with the skill name to load it.`);
-					} else {
-						lines.push('Here is a list of skills that contain domain specific knowledge on a variety of topics.');
-						lines.push('Each skill comes with a description of the topic and a file path that contains the detailed instructions.');
-						lines.push(`When a user asks you to perform a task that falls within the domain of a skill, use the ${getToolReferencePromptContent(readTool)} tool to acquire the full instructions from the file URI.`);
-					}
+					lines.push(`Each skill below has instructions for one kind of task. When a skill's description matches the task, read its file with the ${getToolReferencePromptContent(readTool)} tool before you start that part of the work.`);
 				}
 
 				const SKILL_DESCRIPTION_CHAR_BUDGET = 15000;
@@ -561,9 +537,7 @@ export class AutomaticInstructionsCollector implements IAutomaticInstructionsCol
 
 			if (customAgents.length > 0) {
 				lines.push('<agents>');
-				lines.push('Here is a list of agents that can be used when running a subagent.');
-				lines.push('Each agent has optionally a description with the agent\'s purpose and expertise. When asked to run a subagent, choose the most appropriate agent from this list.');
-				lines.push(`Use the ${getToolReferencePromptContent(runSubagentTool)} tool with the agent name to run the subagent.`);
+				lines.push(`These agents can be run by name with the ${getToolReferencePromptContent(runSubagentTool)} tool. Choose the one whose description fits the job.`);
 
 				for (const agent of customAgents) {
 					if (!canInvokeAgent(agent)) {

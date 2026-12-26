@@ -1,0 +1,4 @@
+{
+  "title": "Wrong version picked for ^0.2.3",
+  "prompt": "Our resolver picks a breaking version. resolve('^0.2.3', ['0.2.9', '0.2.10', '0.3.0']) in src/resolve.js returns '0.3.0', but it should return '0.2.10'. Please fix this bug."
+}

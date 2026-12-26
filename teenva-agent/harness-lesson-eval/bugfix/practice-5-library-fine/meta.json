@@ -1,0 +1,4 @@
+{
+  "title": "Fine counts days on which the library is closed",
+  "prompt": "fine_for(date(2025, 3, 7), date(2025, 3, 10), RULES) in library/fines.py is wrong. The book was due on Friday and came back on Monday, and we are closed on Sunday, so only Saturday and Monday count and the fine should be 40, not 80. Please fix it."
+}

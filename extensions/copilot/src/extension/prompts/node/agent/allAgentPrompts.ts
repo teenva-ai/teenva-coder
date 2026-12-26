@@ -8,6 +8,7 @@ import './familyHPrompts';
 import './geminiPrompts';
 import './kimiPrompts';
 import './minimaxPrompts';
+import './teenvaPrompts';
 import './vscModelPrompts';
 // vscModelPrompts must be imported before gpt5Prompt to ensure VSC model prompt resolvers are registered first.
 import './openai/defaultOpenAIPrompt';

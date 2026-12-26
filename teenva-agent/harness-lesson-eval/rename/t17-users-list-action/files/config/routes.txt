@@ -1,0 +1,7 @@
+GET / orders#index
+GET /team pages#team
+GET /people users#index
+GET /users users#index
+GET /users/:id users#show
+GET /orders orders#index
+GET /orders/:id orders#show

@@ -1,0 +1,4 @@
+{
+    "cache_path": "/var/cache/app",
+    "log_level": "warning"
+}

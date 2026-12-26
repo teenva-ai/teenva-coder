@@ -1,0 +1,4 @@
+{
+  "title": "Text edits land in the wrong place",
+  "prompt": "apply_edits in edits/apply.py gives a wrong text if the edits are not in order. apply_edits('let a = b;', [Edit(8, 9, 'y'), Edit(4, 5, 'total')]) returns 'let totay = b;' but should return 'let total = y;'. Please fix."
+}

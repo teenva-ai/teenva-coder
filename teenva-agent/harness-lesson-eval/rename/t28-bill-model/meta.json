@@ -1,0 +1,4 @@
+{
+  "title": "Rename the Invoice model to Bill",
+  "prompt": "Rename the model class `Invoice` in shop/models.py to `Bill`, without keeping the old class name. The existing database can't be migrated right now, so tables and columns stay as they are in schema.sql, and `InvoiceLine` isn't renamed either."
+}

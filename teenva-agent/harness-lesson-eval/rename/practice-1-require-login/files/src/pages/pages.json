@@ -1,0 +1,5 @@
+{
+	"/": { "text": "Home" },
+	"/profile": { "text": "Profile", "level": "auth" },
+	"/settings": { "text": "Settings", "level": "admin" }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-slug",
+  "title": "Bug fix: slug",
+  "prompt": "Fix slugify() in src/slug.ts. \"Hello,  World\" becomes \"hello---world\" instead of \"hello-world\".",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/slug.ts": "export function slugify(s: string) {\n  return s.toLowerCase().replace(/[^a-z0-9]/g, '-');\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {slugify as f} from './src/slug.ts'; import a from 'node:assert'; a.equal(f('Hello,  World'),'hello-world'); a.equal(f('a b'),'a-b')\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

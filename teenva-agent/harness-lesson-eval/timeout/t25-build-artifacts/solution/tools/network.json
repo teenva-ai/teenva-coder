@@ -1,0 +1,6 @@
+{
+  "proxy": "proxy.corp.lan:3128",
+  "direct": ["localhost", ".corp.local", ".corp.lan"],
+  "chunkBytes": 1000,
+  "timeoutMs": 12000
+}

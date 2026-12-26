@@ -1,0 +1,4 @@
+{
+  "parcelway": { "baseUrl": "https://api.parcelway.example/v3", "maxAttempts": 10, "baseDelayMs": 200, "budgetMs": 30000 },
+  "nordpost": { "baseUrl": "https://nordpost.example/labels", "maxAttempts": 3, "baseDelayMs": 500, "budgetMs": 30000 }
+}

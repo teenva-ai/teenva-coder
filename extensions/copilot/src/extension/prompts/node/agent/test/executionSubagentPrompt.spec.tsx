@@ -45,6 +45,13 @@ suite('ExecutionSubagentPrompt', () => {
 		}
 	}
 
+	test('leaves the timeout out and keeps the final answer block', async () => {
+		const prompt = await renderPrompt(false, 0);
+		expect(prompt).toContain('- Use mode="sync" and leave out timeout.');
+		expect(prompt).not.toContain('30000');
+		expect(prompt).toContain('<final_answer>\nCommand: make\nSummary: Failed. No Makefile found.\n\nCommand: cmake . && make\nSummary: Build passed.\n</final_answer>');
+	});
+
 	test('preserves the legacy prompt before the last turn by default', async () => {
 		expect(await renderPrompt(false, 1)).not.toContain('allotted iterations');
 	});

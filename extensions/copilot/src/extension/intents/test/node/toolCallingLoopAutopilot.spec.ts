@@ -416,7 +416,7 @@ describe('ToolCallingLoop autopilot', () => {
 		it('should return a nudge message when task_complete was not called', async () => {
 			const loop = createLoop('autopilot');
 			const result = await loop.testShouldAutopilotContinue(createMockSingleResult());
-			expect(result).toContain('task_complete');
+			expect(result).toBe('You stopped without calling task_complete. If work is left, continue from the last step. If the request is done, or was a question you have answered, call task_complete. If you are still blocked after trying a different approach, report the blocker and call task_complete. Do not repeat your last message.');
 		});
 
 		it('should return undefined when task_complete was called in a previous round', async () => {
@@ -531,8 +531,7 @@ describe('ToolCallingLoop autopilot', () => {
 			enableAdvancedAutopilot(loop);
 			stubClassifier(loop, undefined);
 			const msg = await loop.testShouldAutopilotContinue(createMockSingleResult());
-			expect(msg).toContain('Keep working autonomously');
-			expect(msg).not.toContain('task_complete');
+			expect(msg).toBe('Keep working autonomously until the original request is done. Continue from the last step and do not repeat your last message.');
 		});
 
 		it('overrides the text-only completion shortcut so the classifier decides', async () => {

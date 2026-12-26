@@ -1,0 +1,4 @@
+{
+	"fast": { "deadline": 200 },
+	"patient": { "deadline": 9000, "attempts": 3 }
+}

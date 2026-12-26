@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-python",
+  "title": "Bug fix: python",
+  "prompt": "Fix page_count() in app/pages.py. 11 items with 10 per page should give 2 pages, not 1.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "app/pages.py": "def page_count(total, size):\n    return total // size\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "python3 -c \"import sys; sys.path.insert(0,'.'); from app.pages import page_count as f; assert [f(11,10),f(10,10),f(0,10),f(1,10)]==[2,1,0,1]\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

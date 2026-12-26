@@ -1,0 +1,5 @@
+{
+  "render": { "queue": "billing.invoices.render", "prefetch": 1, "limitMs": 5000 },
+  "archive": { "queue": "billing.invoice.archive", "prefetch": 20, "limitMs": 5000 },
+  "reminders": { "queue": "billing.reminders", "prefetch": 5, "limitMs": 8000 }
+}

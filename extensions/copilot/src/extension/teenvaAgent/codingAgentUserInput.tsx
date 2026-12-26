@@ -5,7 +5,7 @@
 
 import { BasePromptElementProps, PromptElement } from '@vscode/prompt-tsx';
 import { Tag } from '../prompts/node/base/tag';
-import { codingAgentModeChangeNoticeForTurn, codingAgentUserInputMode } from './codingAgentModePrompt';
+import { codingAgentBugReportNote, codingAgentModeChangeNoticeForTurn, codingAgentUserInputMode } from './codingAgentModePrompt';
 import { useCopilotAgentLoop } from './copilotLoopSetting';
 
 export interface CodingAgentUserInputStampProps extends BasePromptElementProps {
@@ -15,6 +15,8 @@ export interface CodingAgentUserInputStampProps extends BasePromptElementProps {
 	readonly hasPreviousTurn?: boolean;
 	/** Mode name stored on the previous turn. Missing means agent. */
 	readonly previousModeName?: string;
+	/** The user's own text. The same text gives the same note in the history, so the cached prefix stays valid. */
+	readonly message?: string;
 }
 
 /**
@@ -32,9 +34,11 @@ export class CodingAgentUserInputStamp extends PromptElement<CodingAgentUserInpu
 			this.props.previousModeName,
 			this.props.modeName,
 		);
+		const bugNote = codingAgentBugReportNote(this.props.modeName, this.props.message);
 		return <Tag name='user_input' attrs={{ mode }}>
 			{notice ? <>{notice}<br /></> : undefined}
 			{this.props.children}
+			{bugNote ? <><br />{bugNote}</> : undefined}
 		</Tag>;
 	}
 }

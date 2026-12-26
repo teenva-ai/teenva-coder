@@ -1,0 +1,4 @@
+{
+  "title": "Rename the timeout option of createClient",
+  "prompt": "The option `timeout` of `createClient` in src/http/client.js should be renamed to `deadline`, because it covers all attempts together. Unknown options are rejected there, so the old spelling should fail. The connection pool has its own `timeout` option, which keeps its name."
+}

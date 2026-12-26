@@ -1,0 +1,4 @@
+{
+  "title": "Map tile build times out",
+  "prompt": "Building the map tiles times out as soon as the tile server is a bit busy. Have a look at src/build-tiles.js. We have 60 seconds in total and we must wait as long as the server asks us to."
+}

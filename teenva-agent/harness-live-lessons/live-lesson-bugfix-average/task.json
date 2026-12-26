@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-average",
+  "title": "Bug fix: average",
+  "prompt": "Fix average() in src/avg.ts. It returns NaN for an empty list; it should return 0.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/avg.ts": "export function average(xs: number[]) {\n  return xs.reduce((a, b) => a + b, 0) / xs.length;\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {average as f} from './src/avg.ts'; import a from 'node:assert'; a.equal(f([]),0); a.equal(f([1,2,3]),2)\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

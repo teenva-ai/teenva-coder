@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 4500)", { eval: true }).unref();
+const { transcribeEpisode } = await import('./src/transcripts.js');
+let t = 0, polls = 0;
+const clock = { now: () => t, sleep: async ms => { t += ms; } };
+const speech = { create: async () => 'sp', get: async () => { if (++polls > 20000) process.exit(1); return t < 90000 ? { phase: t ? 'TRANSCRIBING' : 'QUEUED' } : { phase: 'READY', words: [{ text: 'Hi', start: 0, end: 1 }] }; } };
+const out = await transcribeEpisode({ id: 'ep', audioUrl: 'u', language: 'en' }, { speech, clock });
+assert.deepEqual(out.paragraphs, ['Hi']);
+t = 0;
+await assert.rejects(transcribeEpisode({ id: 'ep' }, { clock, speech: { create: async () => 'sp', get: async () => { if (++polls > 40000) process.exit(1); return { phase: 'TRANSCRIBING' }; } } }));
+assert.ok(t <= 670000, 'limit was raised');
+process.exit(0);

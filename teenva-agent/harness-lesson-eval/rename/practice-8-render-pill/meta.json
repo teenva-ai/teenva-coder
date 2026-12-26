@@ -1,0 +1,4 @@
+{
+  "prompt": "The design team calls them pills now, so please rename `renderBadge` in src/components/badge.js to `renderPill`. The old name should disappear from the code, and every page and mail has to look the same.",
+  "title": "Rename renderBadge to renderPill"
+}

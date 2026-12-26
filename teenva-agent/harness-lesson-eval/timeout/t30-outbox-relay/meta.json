@@ -1,0 +1,4 @@
+{
+  "title": "Outbox relay times out",
+  "prompt": "relayOutbox in src/relay/relay.js times out a few times per week and everything after that point stays undelivered. Please make it robust. Events must reach the target strictly in order, a really missing event must still stop the relay, and the limit stays at 10 s."
+}

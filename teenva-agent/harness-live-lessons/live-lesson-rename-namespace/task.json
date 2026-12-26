@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-namespace",
+  "title": "Rename readCfg; uses in namespace access",
+  "prompt": "Rename readCfg to readConfig in src/cfg.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/cfg.ts": "export function readCfg() {\n  return { port: 1 };\n}\n",
+    "src/boot.ts": "import * as cfg from './cfg';\nexport const port = cfg.readCfg().port;\n",
+    "src/job.ts": "import * as cfg from './cfg';\nexport const run = () => cfg.readCfg();\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/cfg.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\breadCfg\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/boot.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\breadCfg\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/job.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\breadCfg\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/cfg.ts",
+      "pattern": "\\breadConfig\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/boot.ts",
+      "pattern": "\\breadConfig\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/job.ts",
+      "pattern": "\\breadConfig\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

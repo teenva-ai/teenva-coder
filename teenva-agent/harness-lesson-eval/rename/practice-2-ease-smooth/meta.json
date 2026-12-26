@@ -1,0 +1,4 @@
+{
+  "title": "Rename easeSoft to easeSmooth",
+  "prompt": "Rename `easeSoft` to `easeSmooth` in src/easing/curves.js, no alias. `easeSoftOut` is a separate curve and stays."
+}

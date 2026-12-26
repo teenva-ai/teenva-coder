@@ -20,7 +20,7 @@ import type { Message } from '../../../../../teenva-agent/src/types.ts';
 export const CODING_AGENT_SUMMARY_MAX_TOKENS = SUMMARY_OUTPUT_TOKENS;
 
 /**
- * True when the estimate crosses 70% of 131072.
+ * True when the estimate crosses 70% of the server's window.
  * `compactionBudget` already caps the window at {@link INPUT_WINDOW}. Callers must pass an
  * estimate, not a model-profile window: a larger profile must not delay compaction.
  */
@@ -140,6 +140,24 @@ export function workspaceSnapshotFromMessages(messages: readonly Message[]): {
 		}
 	}
 	return { todos, filesWritten, filesTouched: lastUnique(touched, 5) };
+}
+
+/** The todo list as the last todo call of these calls left it. Undefined when there is none. */
+export function todosFromCalls(calls: ReadonlyArray<{ readonly name: string; readonly arguments: string }>): CodingAgentWorkspaceTodo[] | undefined {
+	for (let index = calls.length - 1; index >= 0; index--) {
+		if (!TODO_TOOLS.has(calls[index].name)) {
+			continue;
+		}
+		try {
+			const todos = todosFromInput(JSON.parse(calls[index].arguments));
+			if (todos) {
+				return todos;
+			}
+		} catch {
+			// A call with broken arguments did not change the list.
+		}
+	}
+	return undefined;
 }
 
 function lastUnique(paths: readonly string[], count: number): string[] {

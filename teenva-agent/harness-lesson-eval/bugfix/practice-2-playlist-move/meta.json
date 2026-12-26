@@ -1,0 +1,4 @@
+{
+  "title": "Moving a song changes what is playing",
+  "prompt": "Playlist bug: with songs a, b, c, d and c playing, move(0, 3) in src/playlist.js puts a at the end as it should, but then `playing` is wrong: d instead of c. Please fix it."
+}

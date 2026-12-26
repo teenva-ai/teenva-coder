@@ -165,7 +165,7 @@ function modelFromEnv(io: CliIo, root: string): AgentModel | undefined {
 		modelId: io.env.TEENVA_MODEL ?? 'teenva-ai',
 		apiKey: io.env.TEENVA_API_KEY,
 		vision: true,
-		maxInputTokens: 131_072,
+		maxInputTokens: 49_000,
 		maxOutputTokens: 16_000,
 		repoId: repoIdForWorkspace(root),
 	});

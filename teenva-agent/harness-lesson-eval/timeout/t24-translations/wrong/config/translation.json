@@ -1,0 +1,1 @@
+{ "baseUrl": "https://api.lingua.example/v2", "firstPauseMs": 1000, "pauseFactor": 1, "limitMs": 120000 }

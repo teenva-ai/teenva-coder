@@ -1,0 +1,4 @@
+[
+	{ "hook": "beforeWrite", "find": "(c)", "replace": "©" },
+	{ "hook": "beforeWrite", "find": "...", "replace": "…" }
+]

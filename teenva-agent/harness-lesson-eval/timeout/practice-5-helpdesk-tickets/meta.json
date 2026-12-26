@@ -1,0 +1,4 @@
+{
+  "title": "Ticket import times out",
+  "prompt": "helpdesk/importer.py times out for our big customers. Please fix the import so that it gets all tickets, and leave the limit of 90 seconds alone."
+}

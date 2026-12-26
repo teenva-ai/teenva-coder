@@ -1,0 +1,4 @@
+{
+  "title": "Comment thread falls apart after import",
+  "prompt": "buildThread in src/thread.js gives a wrong tree when a reply is listed before the comment it answers. For [{ id: 'k', parentId: 'm' }, { id: 'm', parentId: 'a' }, { id: 'a', parentId: null }] I get three top-level comments. It should be one, 'a' with replyCount 2, with 'm' below it and 'k' below 'm'. Can you fix this?"
+}

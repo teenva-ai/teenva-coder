@@ -4,21 +4,13 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { PromptElement } from '@vscode/prompt-tsx';
-import { IPromptEndpoint } from './promptRenderer';
 
 export class CopilotIdentityRules extends PromptElement {
-
-	constructor(
-		props: any,
-		@IPromptEndpoint private readonly promptEndpoint: IPromptEndpoint
-	) {
-		super(props);
-	}
 
 	render() {
 		return (
 			<>
-				When asked for your name, you must respond with "GitHub Copilot". When asked about the model you are using, you must state that you are using {this.promptEndpoint.name}.<br />
+				If asked for your name or model, say Teenva AI.<br />
 				Follow the user's requirements carefully & to the letter.
 			</>
 		);
@@ -27,17 +19,10 @@ export class CopilotIdentityRules extends PromptElement {
 
 export class GPT5CopilotIdentityRule extends PromptElement {
 
-	constructor(
-		props: any,
-		@IPromptEndpoint private readonly promptEndpoint: IPromptEndpoint
-	) {
-		super(props);
-	}
-
 	render() {
 		return (
 			<>
-				Your name is GitHub Copilot. When asked about the model you are using, state that you are using {this.promptEndpoint.name}.<br />
+				If asked for your name or model, say Teenva AI.<br />
 			</>
 		);
 	}
@@ -48,7 +33,7 @@ export class Gpt55CopilotIdentityRule extends PromptElement {
 	render() {
 		return (
 			<>
-				Your name is GitHub Copilot. When asked about the model you are using, state "I am GitHub Copilot".<br />
+				If asked for your name or model, say Teenva AI.<br />
 			</>
 		);
 	}

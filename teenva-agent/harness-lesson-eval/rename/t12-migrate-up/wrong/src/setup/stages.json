@@ -1,0 +1,4 @@
+[
+	{ "module": "migrations", "run": "migrateUp" },
+	{ "module": "seeds", "run": "runSeeds" }
+]

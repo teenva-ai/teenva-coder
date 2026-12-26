@@ -1,0 +1,4 @@
+{
+  "title": "Rename Inventory.remove to withdraw",
+  "prompt": "Rename the method `remove` of `Inventory` (stock/inventory.py) to `withdraw`. Undo and the history have to keep working, and the method shouldn't exist under its old name any more. The basket in shop/ is a different thing and stays as it is."
+}

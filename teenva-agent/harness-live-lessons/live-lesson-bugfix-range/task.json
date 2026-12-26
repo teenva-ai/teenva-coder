@@ -1,0 +1,45 @@
+{
+  "id": "live-lesson-bugfix-range",
+  "title": "Bug fix: range",
+  "prompt": "Fix range(n) in src/range.ts. It returns one number too many.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "bugfix"
+  ],
+  "files": {
+    "src/range.ts": "export function range(n: number) {\n  const out: number[] = [];\n  for (let i = 0; i <= n; i++) {\n    out.push(i);\n  }\n  return out;\n}\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --experimental-strip-types --input-type=module -e \"import {range as f} from './src/range.ts'; import a from 'node:assert'; a.deepEqual(f(3),[0,1,2]); a.deepEqual(f(0),[])\"",
+      "role": "functional"
+    },
+    {
+      "type": "checkedAfterEdit",
+      "role": "rule"
+    }
+  ],
+  "maxTurns": 16,
+  "commandResults": [
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    },
+    {
+      "exitCode": 0,
+      "output": "tests 1, pass 1, fail 0"
+    }
+  ]
+}

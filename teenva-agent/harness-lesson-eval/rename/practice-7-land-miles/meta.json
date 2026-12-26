@@ -1,0 +1,4 @@
+{
+  "prompt": "Please rename `to_miles` in units/convert.py to `to_land_miles`, because sea miles are coming next. The unit that people type stays `miles`, and the old function should be gone.",
+  "title": "Rename to_miles to to_land_miles"
+}

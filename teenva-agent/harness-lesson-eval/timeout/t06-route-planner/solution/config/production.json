@@ -1,0 +1,5 @@
+{
+  "geocoder": { "host": "geocoder.internal", "port": 8085 },
+  "traffic": { "host": "traffic.internal", "port": 8090 },
+  "vehicles": 22
+}

@@ -17,6 +17,8 @@ export interface ChatCompletionsModelOptions {
 	platform?: PlatformInfo;
 	/** Workspace repo id so a later API call can load the same project facts. */
 	repoId?: string;
+	/** Live A/B only: `off` withholds backend lessons, `only:<id>` narrows them to one of the caller's own rules. */
+	experienceLessons?: string;
 	fetchImpl?: typeof fetch;
 }
 
@@ -24,7 +26,7 @@ export function teenvaProfile(partial?: Partial<ModelProfile>): ModelProfile {
 	return {
 		id: partial?.id ?? 'teenva-ai',
 		vision: partial?.vision ?? false,
-		maxInputTokens: partial?.maxInputTokens ?? 131_072,
+		maxInputTokens: partial?.maxInputTokens ?? 49_000,
 		maxOutputTokens: partial?.maxOutputTokens ?? 16_000,
 	};
 }
@@ -79,6 +81,8 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 									}
 									: undefined,
 							),
+							...(request.reasoning && !summarizing ? { reasoning: request.reasoning } : {}),
+							...(options.experienceLessons ? { experience_lessons: options.experienceLessons } : {}),
 							...platformMetadata(options.platform ?? request.platform ?? detectPlatform()),
 						},
 					}),
@@ -125,6 +129,7 @@ function toApiMessages(request: ModelRequest): unknown[] {
 			messages.push({
 				role: 'assistant',
 				content: message.content,
+				...(message.reasoning ? { reasoning_content: message.reasoning } : {}),
 				tool_calls: message.toolCalls.map(call => ({
 					id: call.id,
 					type: 'function',
@@ -136,7 +141,11 @@ function toApiMessages(request: ModelRequest): unknown[] {
 			});
 			continue;
 		}
-		messages.push({ role: message.role, content: message.content });
+		messages.push({
+			role: message.role,
+			content: message.content,
+			...(message.role === 'assistant' && message.reasoning ? { reasoning_content: message.reasoning } : {}),
+		});
 	}
 	return messages;
 }
@@ -147,6 +156,7 @@ function parseCompletion(body: string): ModelResponse {
 			finish_reason?: string;
 			message?: {
 				content?: string | null;
+				reasoning_content?: string | null;
 				tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }>;
 			};
 		}>;
@@ -177,6 +187,7 @@ function parseCompletion(body: string): ModelResponse {
 	}
 	return {
 		text: message?.content ?? '',
+		...(message?.reasoning_content ? { reasoning: message.reasoning_content } : {}),
 		toolCalls,
 		hitOutputLimit: choice?.finish_reason === 'length',
 		...usageFields(parsed.usage),
@@ -188,6 +199,7 @@ interface StreamChunk {
 		finish_reason?: string | null;
 		delta?: {
 			content?: string | null;
+			reasoning_content?: string | null;
 			tool_calls?: Array<{
 				index?: number;
 				id?: string;
@@ -251,6 +263,7 @@ function takeSseEvents(buffer: string, events: string[]): string {
 export function parseSseEvents(body: string, onTextDelta?: (delta: string) => void): ModelResponse {
 	const calls = new Map<number, PartialToolCall>();
 	let text = '';
+	let reasoning = '';
 	let finishReason: string | undefined;
 	const usageAcc: ReturnType<typeof usageFields> = {};
 	let sawDone = false;
@@ -279,6 +292,7 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 				text += delta.content;
 				onTextDelta?.(delta.content);
 			}
+			reasoning += delta?.reasoning_content ?? '';
 			for (const [position, call] of (delta?.tool_calls ?? []).entries()) {
 				const index = typeof call.index === 'number' ? call.index : position;
 				const current = calls.get(index) ?? { name: '', arguments: '' };
@@ -310,6 +324,7 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 	}
 	return {
 		text,
+		...(reasoning ? { reasoning } : {}),
 		toolCalls: finishToolCalls([...calls.values()], finishReason),
 		hitOutputLimit: finishReason === 'length',
 		...usageAcc,

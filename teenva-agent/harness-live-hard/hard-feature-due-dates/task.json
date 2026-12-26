@@ -1,0 +1,38 @@
+{
+  "id": "hard-feature-due-dates",
+  "title": "Add due dates across the store, the list and the command line",
+  "prompt": "Add due dates to the task list.\n- `addTask(store, title, due?)` keeps an optional due date in the form YYYY-MM-DD. A date in another form, or one that does not exist such as 2026-02-30, throws an Error.\n- `listTasks` returns tasks with the earliest due date first. Tasks without a date come last, in the order they were added.\n- The command line accepts `add <title> --due <date>` and `list` shows the date in brackets after the title, for example `1. Pay rent [2026-01-05]`.\nAdd tests for the new behaviour.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "hard",
+    "multi-file",
+    "feature"
+  ],
+  "realCommands": true,
+  "files": {
+    "package.json": "{\n  \"type\": \"module\",\n  \"scripts\": { \"test\": \"node --test\" }\n}\n",
+    "src/store.ts": "export interface Task {\n  id: number;\n  title: string;\n}\n\nexport interface Store {\n  tasks: Task[];\n  nextId: number;\n}\n\nexport function createStore(): Store {\n  return { tasks: [], nextId: 1 };\n}\n\nexport function addTask(store: Store, title: string): Task {\n  const task: Task = { id: store.nextId++, title };\n  store.tasks.push(task);\n  return task;\n}\n",
+    "src/list.ts": "import type { Store, Task } from './store.ts';\n\nexport function listTasks(store: Store): Task[] {\n  return store.tasks;\n}\n\nexport function formatTask(task: Task): string {\n  return `${task.id}. ${task.title}`;\n}\n",
+    "src/cli.ts": "import { formatTask, listTasks } from './list.ts';\nimport { addTask, type Store } from './store.ts';\n\n/** Runs one command and returns the text to print. */\nexport function runCli(store: Store, args: string[]): string {\n  const [command, ...rest] = args;\n  if (command === 'add') {\n    const task = addTask(store, rest.join(' '));\n    return `Added ${formatTask(task)}`;\n  }\n  if (command === 'list') {\n    return listTasks(store).map(formatTask).join('\\n');\n  }\n  return 'Usage: add <title> | list';\n}\n",
+    "test/tasks.test.ts": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { runCli } from '../src/cli.ts';\nimport { createStore } from '../src/store.ts';\n\ntest('adds and lists tasks', () => {\n  const store = createStore();\n  assert.equal(runCli(store, ['add', 'Pay', 'rent']), 'Added 1. Pay rent');\n  runCli(store, ['add', 'Call mum']);\n  assert.equal(runCli(store, ['list']), '1. Pay rent\\n2. Call mum');\n});\n"
+  },
+  "judges": [
+    {
+      "type": "buildPasses",
+      "command": "node --no-warnings --input-type=module -e 'import assert from \"node:assert/strict\"; const { createStore, addTask } = await import(\"./src/store.ts\"); const { listTasks } = await import(\"./src/list.ts\"); const { runCli } = await import(\"./src/cli.ts\"); const s = createStore(); addTask(s, \"none\"); addTask(s, \"late\", \"2026-05-01\"); addTask(s, \"none2\"); addTask(s, \"early\", \"2026-01-05\"); assert.deepEqual(listTasks(s).map(t => t.title), [\"early\", \"late\", \"none\", \"none2\"]); assert.deepEqual(s.tasks.map(t => t.title), [\"none\", \"late\", \"none2\", \"early\"], \"listing must not reorder the store\"); for (const bad of [\"2026-02-30\", \"05/01/2026\", \"2026-1-5\", \"soon\"]) assert.throws(() => addTask(createStore(), \"x\", bad), Error, bad); const c = createStore(); runCli(c, [\"add\", \"Call\", \"mum\"]); runCli(c, [\"add\", \"Pay\", \"rent\", \"--due\", \"2026-01-05\"]); assert.equal(runCli(c, [\"list\"]), \"2. Pay rent [2026-01-05]\\n1. Call mum\");'",
+      "timeoutMs": 30000
+    },
+    {
+      "type": "multiFileTouched",
+      "min": 4
+    },
+    {
+      "type": "checkedAfterEdit"
+    },
+    {
+      "type": "maxTurns",
+      "max": 25
+    }
+  ]
+}

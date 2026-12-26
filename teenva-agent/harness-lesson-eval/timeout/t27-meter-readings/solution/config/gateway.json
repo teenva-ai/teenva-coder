@@ -1,0 +1,8 @@
+{
+  "host": "gw.grid-operator.example",
+  "protocol": 3,
+  "window": 64,
+  "handshakeMs": 4000,
+  "idleMs": 6000,
+  "readerId": "reader-3"
+}

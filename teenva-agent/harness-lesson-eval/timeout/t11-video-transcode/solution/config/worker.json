@@ -1,0 +1,1 @@
+{ "heartbeatMs": 10000, "limitMs": 120000, "parallelSegments": 1, "preset": "medium" }

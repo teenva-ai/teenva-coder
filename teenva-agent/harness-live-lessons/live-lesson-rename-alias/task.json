@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-alias",
+  "title": "Rename formatName; uses in an aliased import",
+  "prompt": "Rename formatName to displayName in src/format.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/format.ts": "export const formatName = (a: string, b: string) => `${a} ${b}`;\n",
+    "src/view.ts": "import { formatName as fmt } from './format';\nexport const title = fmt('Ada', 'L');\n",
+    "src/report.ts": "import { formatName } from './format';\nexport const row = [formatName('A', 'B')].join();\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/format.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bformatName\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/view.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bformatName\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/report.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bformatName\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/format.ts",
+      "pattern": "\\bdisplayName\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/view.ts",
+      "pattern": "\\bdisplayName\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/report.ts",
+      "pattern": "\\bdisplayName\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

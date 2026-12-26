@@ -26,7 +26,8 @@ import { CopilotToolMode, ICopilotTool, ToolRegistry } from '../common/toolsRegi
 import { IToolsService } from '../common/toolsService';
 import { formatUriForFileWidget } from '../common/toolUtils';
 import { sendSkillContentReadTelemetry } from '../common/skillTelemetry';
-import { loadBackendCatalogSkill } from '../../teenvaAgent/workspaceContext';
+import { workspaceRootFromToken } from '../../teenvaAgent/codingAgentContextPrompt';
+import { loadBackendCatalogSkill, loadLocalSkill } from '../../teenvaAgent/workspaceContext';
 
 export interface ISkillParams {
 	/** The skill name. E.g., "commit", "review-pr", or "pdf" */
@@ -61,9 +62,15 @@ class SkillTool implements ICopilotTool<ISkillParams> {
 		try {
 			uri = this.resolveSkillUri(options.input.skill);
 		} catch (error) {
+			const root = workspaceRootFromToken(this._inputContext?.tools?.toolInvocationToken) ?? this.workspaceService.getWorkspaceFolders()[0]?.fsPath;
+			const local = root ? await loadLocalSkill(root, options.input.skill) : undefined;
+			if (local) {
+				return this.invokeLocalSkill(local.skill.name, local.skill.body, URI.file(local.file));
+			}
 			const catalog = await loadBackendCatalogSkill(options.input.skill);
 			if (catalog?.content) {
-				return this.invokeCatalogSkill(String(catalog.name || catalog.id || options.input.skill), catalog.content);
+				const label = String(catalog.name || catalog.id || options.input.skill);
+				return this.skillTextResult(label, `Base directory: backend-catalog\n${catalog.content}`, `teenva-catalog:${label}`);
 			}
 			throw error;
 		}
@@ -88,16 +95,25 @@ class SkillTool implements ICopilotTool<ISkillParams> {
 		}
 	}
 
-	private invokeCatalogSkill(skillLabel: string, skillContent: string) {
+	/** A skill the editor does not list: a SKILL.md in a Teenva or Cursor folder, or a rule file with `apply: auto`. */
+	private async invokeLocalSkill(skillLabel: string, skillContent: string, uri: URI) {
+		const folderUri = extUriBiasedIgnorePathCase.dirname(uri);
+		if (!equalsIgnoreCase(extUriBiasedIgnorePathCase.basename(uri), SKILL_FILENAME)) {
+			return this.skillTextResult(skillLabel, `Source: ${uri.fsPath}\n${skillContent}`, uri.toString());
+		}
+		const relatedFilesSection = await this.relatedFilesSection(folderUri);
+		return this.skillTextResult(skillLabel, `Base directory: ${folderUri.fsPath}\n${relatedFilesSection}\n${skillContent}`, uri.toString());
+	}
+
+	private skillTextResult(skillLabel: string, text: string, skillUri: string) {
 		const resultText = `<skill-context name="${skillLabel}">
-Base directory: backend-catalog
-${skillContent}
+${text}
 </skill-context>`;
 		const result = new ExtendedLanguageModelToolResult([new LanguageModelTextPart(resultText)]);
 		result.toolResultMessage = new MarkdownString(l10n.t`Loaded skill: ${skillLabel}`);
 		result.toolMetadata = {
 			skill: skillLabel,
-			skillUri: `teenva-catalog:${skillLabel}`,
+			skillUri,
 			agentName: 'skill'
 		};
 		return result;
@@ -108,11 +124,7 @@ ${skillContent}
 		const skillLabel = skillInfo?.skillName ?? 'skill';
 		const skillFolderUri = skillInfo?.skillFolderUri ?? extUriBiasedIgnorePathCase.dirname(uri);
 
-		// List related files in the skill directory
-		const relatedFiles = await this.listRelatedFiles(skillFolderUri);
-		const relatedFilesSection = relatedFiles.length > 0
-			? `\nRelated files (use read_file tool to read):\n${relatedFiles.map(f => `  - ${f}`).join('\n')}\n`
-			: '';
+		const relatedFilesSection = await this.relatedFilesSection(skillFolderUri);
 
 		const resultText = `<skill-context name="${skillLabel}">
 Base directory: ${skillFolderUri.fsPath}
@@ -128,6 +140,13 @@ ${skillContent}
 			agentName: 'skill'
 		};
 		return result;
+	}
+
+	private async relatedFilesSection(skillFolderUri: URI): Promise<string> {
+		const relatedFiles = await this.listRelatedFiles(skillFolderUri);
+		return relatedFiles.length > 0
+			? `\nRelated files (use read_file tool to read):\n${relatedFiles.map(f => `  - ${f}`).join('\n')}\n`
+			: '';
 	}
 
 	private async invokeFork(skillContent: string, uri: URI, options: vscode.LanguageModelToolInvocationOptions<ISkillParams>, token: vscode.CancellationToken) {

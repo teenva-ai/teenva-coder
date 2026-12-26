@@ -1,0 +1,4 @@
+[
+	{ "method": "fetchTeam", "id": 1 },
+	{ "method": "loadUser", "id": 100 }
+]

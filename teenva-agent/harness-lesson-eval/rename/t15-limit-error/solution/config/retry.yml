@@ -1,0 +1,3 @@
+# seconds until a client may try again
+LimitError: 3600
+LoginError: 5

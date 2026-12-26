@@ -1,0 +1,6 @@
+{
+	"GET /pages": "CAN_VIEW",
+	"PUT /pages": "CAN_EDIT",
+	"DELETE /pages": "CAN_DELETE",
+	"PUT /roles": "CAN_EDIT_ROLES"
+}

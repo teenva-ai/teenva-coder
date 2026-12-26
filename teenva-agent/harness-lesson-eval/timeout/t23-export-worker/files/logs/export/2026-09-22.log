@@ -1,0 +1,45 @@
+2026-09-22T06:55:04.000Z INFO  [broker] group exporter: offsets for exports/0 expired after 6h without members
+2026-09-22T06:55:04.093Z WARN  [broker] group billing rebalanced, 4 members
+2026-09-22T06:55:04.890Z INFO  [scheduler] tick: 4 due, 0 running
+2026-09-22T06:55:06.226Z INFO  [metrics] flushed 95 series
+2026-09-22T06:55:07.022Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-22T06:55:07.068Z INFO  [http] GET /metrics 200 10ms
+2026-09-22T06:55:09.000Z INFO  [web] export e-9931 requested by finance
+2026-09-22T06:55:09.000Z DEBUG [broker] exports/0 append offset=1841 key=e-9931
+2026-09-22T06:55:09.100Z INFO  [autoscaler] exports lag > 0, starting exporter (0 -> 1)
+2026-09-22T06:55:15.911Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-22T06:55:19.600Z INFO  [exporter] ready after 10.4s, limit 40s
+2026-09-22T06:55:19.700Z INFO  [broker] group exporter joined exports/0: no committed offset, position=1842 end=1842
+2026-09-22T06:55:20.250Z INFO  [metrics] flushed 79 series
+2026-09-22T06:55:23.807Z WARN  [http] slow request GET /api/v1/summary 1563ms
+2026-09-22T06:55:24.829Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-22T06:55:25.854Z INFO  [scheduler] tick: 3 due, 1 running
+2026-09-22T06:55:25.862Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-22T06:55:26.296Z DEBUG [broker] topic clicks rolled segment 3352
+2026-09-22T06:55:27.700Z DEBUG [exporter] poll returned 0 records in 8.0s
+2026-09-22T06:55:28.081Z INFO  [http] GET /healthz 200 1ms
+2026-09-22T06:55:28.624Z INFO  [scheduler] tick: 3 due, 0 running
+2026-09-22T06:55:29.358Z WARN  [http] slow request GET /api/v1/summary 1565ms
+2026-09-22T06:55:32.001Z DEBUG [broker] topic clicks rolled segment 1627
+2026-09-22T06:55:35.700Z DEBUG [exporter] poll returned 0 records in 8.0s
+2026-09-22T06:55:39.313Z WARN  [http] slow request GET /api/v1/summary 1789ms
+2026-09-22T06:55:40.093Z INFO  [http] GET /healthz 200 6ms
+2026-09-22T06:55:40.570Z INFO  [http] GET /metrics 200 15ms
+2026-09-22T06:55:43.700Z DEBUG [exporter] poll returned 0 records in 8.0s
+2026-09-22T06:55:43.927Z INFO  [metrics] flushed 90 series
+2026-09-22T06:55:45.049Z INFO  [metrics] flushed 40 series
+2026-09-22T06:55:45.912Z DEBUG [gc] heap 212MB after minor collection
+2026-09-22T06:55:47.322Z INFO  [http] GET /healthz 200 4ms
+2026-09-22T06:55:49.051Z DEBUG [gc] heap 204MB after minor collection
+2026-09-22T06:55:54.324Z DEBUG [broker] topic clicks rolled segment 9858
+2026-09-22T06:55:55.101Z DEBUG [gc] heap 218MB after minor collection
+2026-09-22T06:55:56.305Z INFO  [scheduler] tick: 2 due, 0 running
+2026-09-22T06:55:59.700Z ERROR [exporter] ExportTimeout: export worker timed out after 40s
+2026-09-22T06:56:00.000Z INFO  [autoscaler] exporter stopped (1 -> 0)
+2026-09-22T06:56:01.266Z WARN  [broker] group billing rebalanced, 3 members
+2026-09-22T06:56:01.334Z INFO  [http] GET /healthz 200 4ms
+2026-09-22T06:56:02.733Z DEBUG [gc] heap 159MB after minor collection
+2026-09-22T06:56:06.053Z INFO  [http] GET /metrics 200 15ms
+2026-09-22T06:56:08.512Z WARN  [http] slow request GET /api/v1/summary 1483ms
+2026-09-22T06:56:09.753Z WARN  [broker] group billing rebalanced, 2 members
+2026-09-22T06:56:10.368Z INFO  [http] GET /metrics 200 4ms

@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-python",
+  "title": "Rename get_total; uses in Python module access",
+  "prompt": "Rename get_total to compute_total in app/totals.py.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "app/totals.py": "def get_total(items):\n    return sum(items)\n",
+    "app/invoice.py": "from app.totals import get_total\n\n\ndef invoice(items):\n    return {\"total\": get_total(items)}\n",
+    "app/cli.py": "from app import totals\n\nprint(totals.get_total([1, 2]))\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "app/totals.py",
+      "pattern": "^(?!\\s*#).*\\bget_total\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "app/invoice.py",
+      "pattern": "^(?!\\s*#).*\\bget_total\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "app/cli.py",
+      "pattern": "^(?!\\s*#).*\\bget_total\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "app/totals.py",
+      "pattern": "\\bcompute_total\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "app/invoice.py",
+      "pattern": "\\bcompute_total\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "app/cli.py",
+      "pattern": "\\bcompute_total\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

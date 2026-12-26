@@ -1,0 +1,4 @@
+{
+  "title": "Rename the customer_name placeholder",
+  "prompt": "Please rename the placeholder `customer_name` that mailer/context.py provides for our letters to `client_name` and stop providing the old one; `customer_email` and `customer_city` stay for now. Letters, labels and exports must read exactly as before."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Identity checks time out",
+  "prompt": "New customers are stuck: verifyCustomer in src/identity/verify.js times out for each of them, although the provider's dashboard shows their checks as finished. Please fix it on our side (we can't change anything at the provider) and stay within the 30 s limit."
+}

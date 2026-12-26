@@ -10,10 +10,10 @@ A pattern is a last step, not a goal. Use one only to remove a concrete problem 
 
 ## Procedure
 1. Name the problem in one sentence: what varies, what must stay stable, what hurts today (a switch that grows, a hard dependency in tests, duplicated setup).
-2. Detect what the repo already uses. Call `repo_intel` with `kind: architecture`, then `kind: symbols` if available, and `search` for names ending in Factory, Strategy, Adapter, Provider, Repository, Handler, Listener, Builder. If `repo_intel` is unavailable, use `search` alone. Read one existing example.
+2. Find what the repo already uses. Call `repo_intel` with `kind: architecture`, then use `grep_search` for names ending in Factory, Strategy, Adapter, Provider, Repository, Handler, Listener or Builder. Read one existing example.
 3. Prefer the repo's existing pattern when it fits. Follow its naming, folder and error handling.
 4. Otherwise choose the simplest option that works, in this order: a plain function, a function parameter, a lookup table (map of key to function), an interface plus implementations, then a named pattern.
-5. For guidance, call `best_practices` with `topic: design-patterns`. If it is missing or empty, rely on step 2 and say so in one line.
+5. If the choice is still unclear, call `best_practices` once with `topic: design-patterns` and a short `query`.
 
 ## When NOT to use a pattern
 - One implementation and no second one planned: no interface, no factory.

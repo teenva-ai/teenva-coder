@@ -1,0 +1,4 @@
+{
+  "title": "Rename CAN_EDIT to CAN_MODIFY",
+  "prompt": "Rename the constant `CAN_EDIT` in src/auth/permissions.js to `CAN_MODIFY` and drop the old export. The value `can_edit` is stored for every role in the database, so it has to stay."
+}

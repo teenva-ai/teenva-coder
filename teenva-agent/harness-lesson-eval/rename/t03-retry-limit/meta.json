@@ -1,0 +1,4 @@
+{
+  "title": "Rename config key maxRetries",
+  "prompt": "We want to rename the config key `maxRetries` to `retryLimit` everywhere, starting with config/default.json. The environment variables on the servers can't be changed, so `APP_MAX_RETRIES` has to keep working. The old key should not be accepted any more."
+}

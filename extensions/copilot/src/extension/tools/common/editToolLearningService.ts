@@ -19,6 +19,8 @@ export type EditTools = _EditTools;
 
 const CACHE_STORAGE_KEY = 'editToolLearning_cache';
 
+const TEENVA_MODEL_ID = 'teenva-ai';
+
 function mapToolsRecord<I, O>(record: { [K in EditTools]?: I }, fn: (input: I, tool: EditTools) => O) {
 	return mapValues(record, (value, key) => fn(value!, key as EditTools)) as { [K in EditTools]?: O };
 }
@@ -64,6 +66,15 @@ export class EditToolLearningService implements IEditToolLearningService {
 			return undefined;
 		}
 
+		const preferred = this._getPreferredExtensionEditTool(endpoint);
+		if (preferred && endpoint.model === TEENVA_MODEL_ID) {
+			// insert_edit_into_file is applied by separate Copilot models (see codeMapper.ts), so teenva-ai uses the replace tools.
+			return [ToolName.ReplaceString, ...preferred.filter(tool => tool !== ToolName.EditFile && tool !== ToolName.ReplaceString)];
+		}
+		return preferred;
+	}
+
+	private _getPreferredExtensionEditTool(endpoint: IChatEndpoint): EditTools[] | undefined {
 		const fromEndpoint = endpoint.supportedEditTools
 			?.map(e => byokEditToolNamesToToolNames.hasOwnProperty(e) ? byokEditToolNamesToToolNames[e] : undefined)
 			.filter(isDefined);

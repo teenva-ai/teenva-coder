@@ -1,0 +1,48 @@
+10:00:00.188 | INFO  | http           | GET /metrics 200 19ms
+10:00:01.621 | INFO  | cdn            | purged 29 paths in 114ms
+10:00:02.112 | INFO  | http           | GET /healthz 200 2ms
+10:00:03.419 | INFO  | http           | GET /metrics 200 18ms
+10:00:06.000 | INFO  | publish        | region "us-east" requested by h.lind
+10:00:06.000 | DEBUG | store          | SET lock:catalog:us-east NX PX 900000 -> OK
+10:00:09.700 | INFO  | publish        | us-east: 410 items in 3.7s
+10:00:09.700 | DEBUG | store          | DEL lock:catalog:us-east -> 1
+10:00:11.381 | INFO  | images         | variant 388039 stored
+10:00:16.090 | INFO  | http           | GET /healthz 200 2ms
+10:00:16.534 | INFO  | cdn            | purged 23 paths in 145ms
+10:00:18.792 | WARN  | http           | slow request GET /api/v1/summary 1727ms
+10:00:21.000 | INFO  | publish        | region "EU-North" requested by partner-portal
+10:00:21.000 | DEBUG | store          | SET lock:catalog:EU-North NX PX 900000 -> OK
+10:00:25.190 | INFO  | http           | GET /metrics 200 9ms
+10:00:26.200 | INFO  | publish        | eu-north: 388 items in 5.2s
+10:00:26.200 | DEBUG | store          | DEL lock:catalog:eu-north -> 0
+10:00:26.749 | INFO  | http           | GET /healthz 200 5ms
+10:00:27.043 | INFO  | http           | GET /healthz 200 1ms
+10:00:29.329 | WARN  | http           | slow request GET /api/v1/summary 1052ms
+10:00:31.413 | INFO  | http           | GET /metrics 200 17ms
+10:00:33.905 | INFO  | images         | variant 3514fb stored
+10:00:35.702 | INFO  | http           | GET /healthz 200 2ms
+10:00:40.000 | INFO  | publish        | region "us-east" requested by h.lind
+10:00:40.000 | DEBUG | store          | SET lock:catalog:us-east NX PX 900000 -> OK
+10:00:43.600 | DEBUG | store          | DEL lock:catalog:us-east -> 1
+10:00:48.632 | INFO  | images         | variant f60f93 stored
+10:00:52.026 | WARN  | cdn            | edge node ams3 slow to confirm purge
+10:00:52.969 | WARN  | cdn            | edge node ams2 slow to confirm purge
+10:00:53.229 | WARN  | http           | slow request GET /api/v1/summary 926ms
+10:00:58.757 | INFO  | cdn            | purged 30 paths in 339ms
+10:01:00.424 | WARN  | http           | slow request GET /api/v1/summary 1035ms
+10:01:02.000 | INFO  | publish        | region "EU-North" requested by partner-portal
+10:01:02.000 | DEBUG | store          | SET lock:catalog:EU-North NX PX 900000 -> nil (81 attempts)
+10:01:02.542 | INFO  | cdn            | purged 19 paths in 216ms
+10:01:04.416 | INFO  | http           | GET /healthz 200 3ms
+10:01:09.185 | INFO  | cdn            | purged 24 paths in 213ms
+10:01:10.803 | INFO  | images         | variant 892c8c stored
+10:01:13.324 | WARN  | http           | slow request GET /api/v1/summary 1116ms
+10:01:14.359 | WARN  | cdn            | edge node ams4 slow to confirm purge
+10:01:14.833 | WARN  | cdn            | edge node ams9 slow to confirm purge
+10:01:22.000 | ERROR | publish        | EU-North: Error: publish timed out after 20000ms
+10:01:25.644 | INFO  | http           | GET /metrics 200 12ms
+10:01:28.766 | WARN  | cdn            | edge node ams7 slow to confirm purge
+10:01:37.769 | INFO  | cdn            | purged 13 paths in 182ms
+10:01:38.075 | WARN  | http           | slow request GET /api/v1/summary 1358ms
+10:01:39.687 | INFO  | images         | variant a88162 stored
+10:01:39.703 | INFO  | http           | GET /metrics 200 9ms

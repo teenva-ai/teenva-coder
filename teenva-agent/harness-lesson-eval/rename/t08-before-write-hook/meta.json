@@ -1,0 +1,4 @@
+{
+  "title": "Rename the beforeSave hook",
+  "prompt": "Our plugin hook `beforeSave` is confusing next to the new cloud save. Rename it to `beforeWrite` (it is listed in src/plugins/manager.js) for all plugins in the repo; `afterSave` and the other hooks keep their names, and `beforeSave` should no longer be called."
+}

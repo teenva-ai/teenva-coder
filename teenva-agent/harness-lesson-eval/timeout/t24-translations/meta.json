@@ -1,0 +1,4 @@
+{
+  "title": "Translation jobs time out",
+  "prompt": "Product texts are not being translated any more: translateText (src/translate.js) times out after two minutes for even the shortest text. This started when we switched to v2 of their API. Fix please, two minutes must remain the maximum."
+}

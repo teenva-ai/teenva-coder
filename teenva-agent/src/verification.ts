@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { RenameLedger, publishRenameLedger, renameHint } from './rename-check.ts';
@@ -11,7 +12,8 @@ import { writtenPaths } from './workspace-boundary.ts';
  * without looking again, and it applies a fuzzy edit to a file it never read.
  *
  * The tracker is pure. The editor loop feeds it each tool call and result, asks it before an
- * edit runs, and asks it once more when the model is about to stop.
+ * edit runs, and asks it once more when the model is about to stop. The host reads the disk and
+ * passes the content states in, so a tracker without a disk still works.
  */
 
 const ALIASES: Record<string, string> = {
@@ -57,10 +59,11 @@ const FAILURE_TEXT = /\bExit code:\s*[1-9]\d*|\bexit(?:ed with)? code[: ]+[1-9]\
 /** Marks the two stop nudges so the harness can count how often the loop pushed back. */
 const VERIFY_NUDGE_UNCHECKED = 'but have not checked the change since.';
 const VERIFY_NUDGE_FAILED = 'The last check failed and the change is not done.';
+const VERIFY_NUDGE_TESTS = 'but the project\'s tests have not passed since.';
 
 /** True for the text `stopNudge` sends (also inside a `finish refused:` tool result). */
 export function isVerifyNudge(text: string): boolean {
-	return text.includes(VERIFY_NUDGE_UNCHECKED) || text.includes(VERIFY_NUDGE_FAILED);
+	return text.includes(VERIFY_NUDGE_UNCHECKED) || text.includes(VERIFY_NUDGE_FAILED) || text.includes(VERIFY_NUDGE_TESTS);
 }
 
 /** On unless `TEENVA_VERIFY_NUDGE` is `0`, `off`, `false` or `no`. An explicit `guards.verify` wins over this. */
@@ -75,6 +78,12 @@ export function canonicalToolName(name: string): string {
 /** True when the command looks like a test, build, lint, or type check. */
 export function isCheckCommand(command: string): boolean {
 	return CHECK_COMMAND.test(command);
+}
+
+/** True for a tool call that edits files or checks them, not one that looks something up. */
+export function isEditOrCheck(rawName: string, input: unknown): boolean {
+	const name = canonicalToolName(rawName);
+	return EDIT_TOOLS.has(name) || checkKind(name, toolInput(input)) !== undefined;
 }
 
 /** What a build-class check was: a build, a type check, the editor diagnostics, or a test run. */
@@ -166,6 +175,12 @@ function readPath(input: Record<string, unknown>): string | undefined {
 	return undefined;
 }
 
+/** Every file a read call names, for the single-file and the `files` list shape. */
+function readPaths(input: Record<string, unknown>): string[] {
+	const entries = Array.isArray(input.files) ? input.files.filter(entry => entry && typeof entry === 'object') as Array<Record<string, unknown>> : [];
+	return [input, ...entries].map(readPath).filter((file): file is string => file !== undefined);
+}
+
 function norm(file: string): string {
 	return path.normalize(file);
 }
@@ -203,8 +218,12 @@ export interface SymbolLocations {
 
 /** Switches and wording for the read-before-edit ledger. Everything defaults to on. */
 export interface VerificationOptions {
-	/** Block an edit to a file that was never read, once per file. Default true. */
+	/** Block an edit to a file that was not read since it last changed, once per version of the file. Default true. */
 	readBeforeEdit?: boolean;
+	/** Reads of the whole chat session. Without it only the reads of this turn count. */
+	reads?: FileReadLedger;
+	/** Folder that relative paths are resolved against, so both spellings of a path match. */
+	root?: string;
 	/** Block a signature change to an exported symbol whose usages were never looked up, once per symbol. Default true. */
 	referencesBeforeChange?: boolean;
 	/** After a rename, refuse the finish once while the old name is still used in the workspace. Default true. */
@@ -370,10 +389,99 @@ function samePath(a: string, b: string): boolean {
 	return a === b || a.endsWith(path.sep + b) || b.endsWith(path.sep + a);
 }
 
+/** Content state per file, keyed by the paths `trackedFiles` returns. Undefined when the file could not be read. */
+export type FileStates = ReadonlyMap<string, string | undefined>;
+
+/** The state of a text. Two equal states mean equal content, whatever the modified time says. */
+export function contentState(text: string): string {
+	return createHash('sha1').update(text).digest('base64');
+}
+
+/** Looks up the state of each file. A missing file or a failed read gives undefined and never throws. */
+export async function readFileStates(files: readonly string[], stateOf: (file: string) => Promise<string | undefined>): Promise<Map<string, string | undefined>> {
+	return new Map(await Promise.all(files.map(async file => {
+		try {
+			return [file, await stateOf(file)] as const;
+		} catch {
+			return [file, undefined] as const;
+		}
+	})));
+}
+
+/** True for a tool that shows the model a file's content. */
+export function isReadTool(rawName: string): boolean {
+	return READ_TOOLS.has(canonicalToolName(rawName));
+}
+
+interface ReadRecord {
+	file: string;
+	/** The tool call whose result holds the content. It tells whether the model still has it after a compaction. */
+	callId?: string;
+	/** Content state when the file was read, or after the agent's own last edit. */
+	state?: string;
+	/** The turn that wrote the record. An unknown state is only trusted within that turn. */
+	turn: symbol;
+}
+
+/** What one chat session has read. Outlives the per-turn tracker. The oldest records are dropped first. */
+export class FileReadLedger {
+	static readonly MAX_RECORDS = 500;
+	private records: ReadRecord[] = [];
+
+	get size(): number {
+		return this.records.length;
+	}
+
+	add(record: ReadRecord): void {
+		this.records = this.records.filter(item => item.file !== record.file || item.callId !== record.callId);
+		this.records.push(record);
+		if (this.records.length > FileReadLedger.MAX_RECORDS) {
+			this.records.shift();
+		}
+	}
+
+	of(file: string): ReadRecord[] {
+		return this.records.filter(item => samePath(item.file, file));
+	}
+
+	/** Drops the matching records and returns them. */
+	remove(matches: (record: ReadRecord) => boolean): ReadRecord[] {
+		const removed = this.records.filter(matches);
+		this.records = this.records.filter(record => !removed.includes(record));
+		return removed;
+	}
+}
+
+const MAX_SESSION_LEDGERS = 32;
+const sessionLedgers = new Map<string, FileReadLedger>();
+
+/** The read ledger of one chat session. Only the most recently used sessions are kept. */
+export function sessionReadLedger(sessionKey: string): FileReadLedger {
+	const ledger = sessionLedgers.get(sessionKey) ?? new FileReadLedger();
+	sessionLedgers.delete(sessionKey);
+	sessionLedgers.set(sessionKey, ledger);
+	if (sessionLedgers.size > MAX_SESSION_LEDGERS) {
+		sessionLedgers.delete(sessionLedgers.keys().next().value as string);
+	}
+	return ledger;
+}
+
+/** What the host knows about a finished call: its id, and the state of each file it touched. */
+export interface ToolSight {
+	callId?: string;
+	states?: FileStates;
+}
+
 export class VerificationTracker {
-	private readonly read = new Set<string>();
-	private readonly written = new Set<string>();
-	private readonly readGateShown = new Set<string>();
+	private readonly reads: FileReadLedger;
+	private readonly root: string | undefined;
+	private readonly turn = Symbol('turn');
+	/** Tool results the model still has. Undefined until the host reports the history. */
+	private visibleCalls: Set<string> | undefined;
+	/** Files the read gate blocked, with the content state it blocked at. A new state blocks again. */
+	private readonly readGateShown = new Map<string, string | undefined>();
+	/** Files whose gate a compaction opened again. Once per file, so repeated compactions cannot loop. */
+	private readonly readGateRearmed = new Set<string>();
 	private readonly symbolGateShown = new Set<string>();
 	/** Identifiers the model has searched for or listed usages of. */
 	private readonly lookedUp = new Set<string>();
@@ -395,6 +503,7 @@ export class VerificationTracker {
 	private lookedSinceFailure = true;
 	private replanArmed = false;
 	private nudges = 0;
+	private failureNoted = false;
 	/** Code edits so far, and the last build-class check (build, type check, diagnostics) and last test check. */
 	private editSeq = 0;
 	private lastBuild: BuildCheck | undefined;
@@ -421,6 +530,8 @@ export class VerificationTracker {
 			lookupTool: options.lookupTool ?? 'vscode_listCodeUsages or grep_search',
 			symbolLocations: options.symbolLocations,
 		};
+		this.reads = options.reads ?? new FileReadLedger();
+		this.root = options.root;
 		this.designSpecPath = options.designSpecPath === false ? false : (options.designSpecPath ?? DEFAULT_DESIGN_SPEC_PATH);
 		this.requirementBullets = options.requirementBullets ?? [];
 		this.designSpecPage = options.designSpecPage;
@@ -470,8 +581,38 @@ export class VerificationTracker {
 		return fresh.length > 0 ? renameHint(fresh) : undefined;
 	}
 
-	/** A message when this call should not run yet, otherwise undefined. */
-	beforeTool(rawName: string, rawInput: unknown): string | undefined {
+	/** Files whose content state the host should look up for this call. Empty for calls that neither read nor edit. */
+	trackedFiles(rawName: string, rawInput: unknown): string[] {
+		const name = canonicalToolName(rawName);
+		const input = toolInput(rawInput);
+		if (READ_TOOLS.has(name)) {
+			return readPaths(input);
+		}
+		return EDIT_TOOLS.has(name) ? this.editTargets(name, rawInput, input).all : [];
+	}
+
+	/**
+	 * The host reports which tool results the model still has, before each model request. After a compaction it also
+	 * passes the ids from before it: reads that were summarized away count as unread again.
+	 */
+	noteHistory(visible: Iterable<string>, beforeCompaction?: Iterable<string>): void {
+		const now = new Set(visible);
+		if (beforeCompaction) {
+			const gone = new Set([...beforeCompaction].filter(id => !now.has(id)));
+			const lost = this.reads.remove(record => record.callId === undefined ? record.turn === this.turn : gone.has(record.callId));
+			for (const { file } of lost) {
+				if (this.readGateShown.has(file) && !this.readGateRearmed.has(file)) {
+					this.readGateRearmed.add(file);
+					this.readGateShown.delete(file);
+				}
+			}
+			this.seenOutputs = this.seenOutputs.filter(output => output.callId !== undefined);
+		}
+		this.visibleCalls = now;
+	}
+
+	/** A message when this call should not run yet, otherwise undefined. `states` is the content on disk right now. */
+	beforeTool(rawName: string, rawInput: unknown, states?: FileStates): string | undefined {
 		const name = canonicalToolName(rawName);
 		if (!EDIT_TOOLS.has(name)) {
 			return undefined;
@@ -485,16 +626,18 @@ export class VerificationTracker {
 		}
 
 		for (const target of targets.existing) {
-			if (this.knows(target)) {
+			const key = this.resolve(target);
+			const state = states?.get(target);
+			if (this.knows(key, state) || (this.readGateShown.has(key) && this.readGateShown.get(key) === state)) {
 				continue;
 			}
-			if (FUZZY_EDIT_TOOLS.has(name) && !this.readGateShown.has(target)) {
-				this.readGateShown.add(target);
-				return `Blocked: ${target} has not been read in this turn, and ${name} does not fail when your idea of the file is wrong. Read it first, then repeat the edit.`;
+			if (FUZZY_EDIT_TOOLS.has(name)) {
+				this.readGateShown.set(key, state);
+				return `Blocked: ${target} has not been read since it last changed, and ${name} does not fail when your idea of the file is wrong. Read it first, then repeat the edit.`;
 			}
-			if (this.options.readBeforeEdit && !this.readGateShown.has(target) && !isNewFileEdit(name, input) && !this.sawEditedText(input)) {
-				this.readGateShown.add(target);
-				return `Blocked once: ${target} has not been read in this turn. Call ${this.options.readTool} on it, look at the definition you are changing and the code around it, then repeat the edit. Do not edit from memory.`;
+			if (this.options.readBeforeEdit && !isNewFileEdit(name, input) && !this.sawEditedText(input)) {
+				this.readGateShown.set(key, state);
+				return `Blocked once: ${target} has not been read since it last changed. Call ${this.options.readTool} on it, then repeat the edit.`;
 			}
 		}
 
@@ -554,7 +697,7 @@ export class VerificationTracker {
 	}
 
 	private pathCovered(file: string): boolean {
-		for (const known of [...this.read, ...this.coveredPaths]) {
+		for (const known of this.coveredPaths) {
 			if (samePath(known, file)) {
 				return true;
 			}
@@ -563,7 +706,7 @@ export class VerificationTracker {
 	}
 
 	/** Search results this turn. A search hit that shows the exact line being replaced counts as having seen it. */
-	private seenOutputs: string[] = [];
+	private seenOutputs: Array<{ text: string; callId?: string }> = [];
 
 	private sawEditedText(input: Record<string, unknown>): boolean {
 		const old = [input.old, input.old_string, input.oldString, input.oldText].find(value => typeof value === 'string') as string | undefined;
@@ -571,17 +714,50 @@ export class VerificationTracker {
 		if (!needle || needle.length < 6 || needle.includes('\n')) {
 			return false;
 		}
-		return this.seenOutputs.some(output => output.includes(needle));
+		return this.seenOutputs.some(output => this.isVisible(output.callId) && output.text.includes(needle));
 	}
 
-	/** True when the file was read or written in this turn, so its content is known. */
-	private knows(target: string): boolean {
-		for (const known of [...this.read, ...this.written]) {
-			if (samePath(known, target)) {
-				return true;
+	private resolve(file: string): string {
+		return this.root ? path.resolve(this.root, file) : file;
+	}
+
+	private isVisible(callId: string | undefined): boolean {
+		return callId === undefined || this.visibleCalls === undefined || this.visibleCalls.has(callId);
+	}
+
+	/** True when the model still has the read. Without a call id or a reported history that is only sure in the same turn. */
+	private holds(record: ReadRecord): boolean {
+		return record.callId === undefined || this.visibleCalls === undefined ? record.turn === this.turn : this.visibleCalls.has(record.callId);
+	}
+
+	/** True when the model has read the file, or edited it itself, and the content is still the same. */
+	private knows(file: string, state: string | undefined): boolean {
+		return this.reads.of(file).some(record => this.holds(record) && record.state === state && (state !== undefined || record.turn === this.turn));
+	}
+
+	private noteRead(file: string, sight: ToolSight | undefined): void {
+		this.reads.add({ file: this.resolve(file), callId: sight?.callId, state: sight?.states?.get(file), turn: this.turn });
+	}
+
+	/** The agent changed these files itself, so what it knew about them still holds for the new content. */
+	private noteOwnEdit(rawName: string, rawInput: unknown, sight?: ToolSight): void {
+		const name = canonicalToolName(rawName);
+		for (const target of this.editTargets(name, rawInput, toolInput(rawInput)).all) {
+			const file = this.resolve(target);
+			const state = sight?.states?.get(target);
+			// The read stays the source of the content: when a compaction drops it, the edit alone is not enough.
+			const held = name === 'create_file' ? [] : this.reads.of(file).filter(record => this.holds(record));
+			for (const record of held) {
+				record.state = state;
+				record.turn = this.turn;
+			}
+			if (held.length === 0) {
+				this.noteRead(target, sight);
+			}
+			if (this.readGateShown.has(file)) {
+				this.readGateShown.set(file, state);
 			}
 		}
-		return false;
 	}
 
 	private isCreated(target: string): boolean {
@@ -589,24 +765,17 @@ export class VerificationTracker {
 	}
 
 	/** Call after the tool ran. `failed` is the loop's own verdict (thrown error or failure text). */
-	afterTool(rawName: string, rawInput: unknown, text: string, failed: boolean): void {
+	afterTool(rawName: string, rawInput: unknown, text: string, failed: boolean, sight?: ToolSight): void {
 		const name = canonicalToolName(rawName);
 		const input = toolInput(rawInput);
+		if (sight?.callId !== undefined) {
+			this.visibleCalls?.add(sight.callId);
+		}
 
 		if (READ_TOOLS.has(name)) {
-			const file = readPath(input);
-			if (file && !failed) {
-				this.read.add(file);
+			for (const file of failed ? [] : readPaths(input)) {
+				this.noteRead(file, sight);
 				this.coveredPaths.add(file);
-			}
-			if (Array.isArray(input.files)) {
-				for (const entry of input.files) {
-					const item = entry && typeof entry === 'object' ? readPath(entry as Record<string, unknown>) : undefined;
-					if (item && !failed) {
-						this.read.add(item);
-						this.coveredPaths.add(item);
-					}
-				}
 			}
 			this.lookedSinceFailure = true;
 			return;
@@ -617,7 +786,7 @@ export class VerificationTracker {
 				this.noteLookup(input);
 				this.noteCoveredPaths(text);
 				if (this.seenOutputs.length < 20) {
-					this.seenOutputs.push(text.slice(0, 20000));
+					this.seenOutputs.push({ text: text.slice(0, 20000), callId: sight?.callId });
 				}
 			}
 			return;
@@ -632,11 +801,11 @@ export class VerificationTracker {
 			if (this.options.staleRenames) {
 				this.renames.record(name, input, targets.all);
 			}
+			this.noteOwnEdit(rawName, rawInput, sight);
 			for (const target of targets.all) {
 				if (!targets.existing.includes(target)) {
 					this.created.add(target);
 				}
-				this.written.add(target);
 				if (!isDocPath(target)) {
 					this.pending.add(target);
 					this.changed.add(target);
@@ -726,6 +895,10 @@ export class VerificationTracker {
 	/** False when the workspace has no manifest, so there is nothing to run and the nudge would only send the model searching. */
 	projectHasChecks = true;
 
+	/** The project's test command when the request was a fix, so another check (types, editor errors) does not replace the tests. */
+	requiredTests: string | undefined;
+	private testsAsked = false;
+
 
 	/**
 	 * Text to send as the next user message when the model is about to stop, or undefined.
@@ -747,7 +920,22 @@ export class VerificationTracker {
 			this.nudges++;
 			return `${VERIFY_NUDGE_FAILED} Read the failure, fix the cause, and run the same check again. Do not say it is fixed until it passes.`;
 		}
+		const testsPassed = this.lastTest?.ok === true && this.lastTest.editSeq === this.editSeq;
+		if (this.requiredTests && this.changed.size > 0 && !testsPassed && !this.testsAsked) {
+			this.testsAsked = true;
+			this.nudges++;
+			return `You fixed ${list([...this.changed])} ${VERIFY_NUDGE_TESTS} Run ${this.requiredTests} and read the result. If a test fails, fix the cause and run it again. A script or values of your own do not replace the project's tests. If they cannot run here, say so plainly.`;
+		}
 		return undefined;
+	}
+
+	/** True once per turn, right after its first failed check. */
+	takeFirstFailure(): boolean {
+		if (this.failureNoted || this.consecutiveCheckFailures !== 1 || this.lookedSinceFailure) {
+			return false;
+		}
+		this.failureNoted = true;
+		return true;
 	}
 
 	/** Read-only view of where the turn stands. Used by the harness to label failures. */

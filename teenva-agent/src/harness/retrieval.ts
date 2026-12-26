@@ -38,7 +38,7 @@ function labelBlock(packed: string): string {
 	if (!body) {
 		return '';
 	}
-	return `# ${PRE_RETRIEVAL_HEADER}\n\nFound automatically for the user's latest request, before any tool call. Ranked best first; it can be incomplete or out of date, so read a file before you edit it.\n\n${body}`;
+	return `# ${PRE_RETRIEVAL_HEADER}\n\nExcerpts found automatically for the user's latest request, best match first. They can be incomplete or out of date.\n\n${body}`;
 }
 
 function labelTokens(): number {

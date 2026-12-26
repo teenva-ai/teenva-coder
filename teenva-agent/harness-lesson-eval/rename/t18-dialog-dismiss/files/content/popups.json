@@ -1,0 +1,4 @@
+{
+	"cookies": { "widget": "Dialog", "title": "We use cookies", "onClose": "rememberCookies" },
+	"filters": { "widget": "Drawer", "side": "right", "onClose": "applyFilters" }
+}

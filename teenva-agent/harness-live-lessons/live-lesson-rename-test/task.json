@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-test",
+  "title": "Rename writeLog; uses in a test",
+  "prompt": "Rename writeLog to appendLog in src/log.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/log.ts": "export function writeLog(line: string) {\n  return line.length;\n}\n",
+    "src/app.ts": "import { writeLog } from './log';\nwriteLog('start');\n",
+    "test/log.test.ts": "import { writeLog } from '../src/log';\nif (writeLog('ab') !== 2) { throw new Error('bad'); }\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/log.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bwriteLog\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/app.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bwriteLog\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "test/log.test.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bwriteLog\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/log.ts",
+      "pattern": "\\bappendLog\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/app.ts",
+      "pattern": "\\bappendLog\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "test/log.test.ts",
+      "pattern": "\\bappendLog\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

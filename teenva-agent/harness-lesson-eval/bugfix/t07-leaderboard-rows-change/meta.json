@@ -1,0 +1,4 @@
+{
+  "title": "Weekly board changes after opening the other board",
+  "prompt": "We render the weekly board and later the all-time board, and then the weekly one is wrong. In the club from test/boards.test.js, `weeklyBoard(club)` first reads \"1 Ann, 2 Bob, 3 Cy\", but after a call to `allTimeBoard(club)` the same result reads \"1 Bob, 2 Cy, 3 Ann\". Please fix it in src/boards.js or wherever it comes from, the first result should not change."
+}

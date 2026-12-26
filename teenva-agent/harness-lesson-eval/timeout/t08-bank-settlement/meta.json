@@ -1,0 +1,4 @@
+{
+  "title": "Settlement import times out",
+  "prompt": "watcher/settlement.py times out every morning although the bank does deliver the file. Please repair it. It has to stay within limit_s = 60, and it must never import a file that the bank is still uploading (their uploads sometimes pause for minutes)."
+}

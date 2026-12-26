@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+const users = await import('./src/controllers/users.js');
+const orders = await import('./src/controllers/orders.js');
+assert.equal(users.list(), 'Ann, Bo');
+assert.ok(!('index' in users));
+assert.equal(orders.index(), 'all orders');
+const { get } = await import('./src/app.js');
+const expected = { '/': ['all orders', 5], '/team': ['Our team: Ann, Bo', 3600], '/people': ['Ann, Bo', 300], '/users': ['Ann, Bo', 300], '/users/1': ['Ann', 0], '/orders': ['all orders', 5], '/orders/3': ['order 3', 0] };
+for (const [url, [body, maxAge]] of Object.entries(expected)) assert.deepEqual(get(url), { status: 200, body, maxAge }, url);
+assert.equal(get('/users/1/x').status, 404);
+const { menu } = await import('./src/ui/menu.js');
+assert.deepEqual(menu(), ['Orders: /', 'People: /people']);

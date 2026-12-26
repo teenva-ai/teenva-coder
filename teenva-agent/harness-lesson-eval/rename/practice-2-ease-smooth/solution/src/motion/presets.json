@@ -1,0 +1,5 @@
+{
+	"fade": { "from": 0, "to": 1, "curve": "smooth" },
+	"slide": { "from": 0, "to": 100, "curve": "softOut" },
+	"tick": { "from": 0, "to": 10 }
+}

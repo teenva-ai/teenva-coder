@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+const { getters } = await import('./src/store/getters.js');
+const { createStore } = await import('./src/store/store.js');
+const { fromSnapshot, toSnapshot } = await import('./src/store/snapshot.js');
+const { page } = await import('./src/views/page.js');
+const { shippingCost } = await import('./src/checkout/shipping.js');
+assert.ok('cartSum' in getters && !('cartTotal' in getters));
+const store = createStore({ cart: [{ price: 30, count: 2 }], wishlist: [{ price: 4, count: 1 }] });
+assert.equal(store.get('cartSum'), 60);
+assert.equal(store.get('cartTotal'), undefined);
+assert.equal(page(store), '1 / 60\ncart: Total: 60\nwishlist: Total: 4');
+assert.equal(shippingCost(store), 0);
+const old = { version: 1, cart: [{ price: 2, count: 3 }], wishlist: [], cartTotal: 6 };
+assert.equal(fromSnapshot(JSON.stringify(old)).outdated, false);
+assert.equal(fromSnapshot(JSON.stringify({ ...old, cartTotal: 9 })).outdated, true);
+assert.equal(fromSnapshot(toSnapshot(store)).outdated, false);

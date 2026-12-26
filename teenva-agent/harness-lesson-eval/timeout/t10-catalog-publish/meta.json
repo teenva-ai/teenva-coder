@@ -1,0 +1,4 @@
+{
+  "title": "Catalog publish times out",
+  "prompt": "Publishing a catalog times out now and then for some of our regions and I can't see the pattern. Have a look at src/publish.js and fix the cause. The 20 s lock wait is deliberate, leave that number alone."
+}

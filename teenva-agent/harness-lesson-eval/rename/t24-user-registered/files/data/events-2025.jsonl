@@ -1,0 +1,3 @@
+{"event": "user_created", "data": {"name": "ann", "plan": "pro"}}
+{"event": "user_created", "data": {"name": "bo", "plan": "free"}}
+{"event": "user_removed", "data": {"name": "bo"}}

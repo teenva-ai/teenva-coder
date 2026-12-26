@@ -1,0 +1,7 @@
+[worker]
+topic = "exports"
+group = "exporter"
+start = "latest"
+poll_s = 2
+max_records = 50
+limit_s = 40

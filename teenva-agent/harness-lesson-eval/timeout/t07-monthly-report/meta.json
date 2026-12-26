@@ -1,0 +1,4 @@
+{
+  "title": "Monthly reports time out",
+  "prompt": "Since we moved charts out of the web process, every monthly report fails with a timeout. Please get src/jobs/report.js working again. Up to ten reports can be requested at the same moment and none of them may exceed the 20 second chart limit."
+}

@@ -1,8 +1,8 @@
 /**
  * Review before finishing a multi-file change (4.7.F2).
  *
- * L0 (any model, no account): the nudge tells the agent to review its own diff, with the `review` subagent
- * profile or a short checklist. L1 (signed in, server advertises `review` / `security_scan`): the diff is
+ * L0 (any model, no account): the nudge tells the agent to review its own diff against a short checklist, or to
+ * start one review subagent when the change is large. L1 (signed in, server advertises `review` / `security_scan`): the diff is
  * redacted and sent to the Teenva backend, and high and medium findings go into the nudge. A backend failure is
  * silent and falls back to L0. The caller nudges at most once per turn.
  */
@@ -129,5 +129,5 @@ export async function reviewNudge(input: ReviewNudgeInput): Promise<string | und
 		}
 	}
 	const checklist = input.checklist ?? REVIEW_CHECKLIST_TEXT;
-	return `Before you finish: this change touches ${input.files} files, so review it once. Start a review subagent (profile "review" if your tools offer one) on the changed files, or read the diff yourself and answer each question:\n- ${checklist}\nFix what you find, run your check again, then finish. You will not be asked twice.`;
+	return `Before you finish: this change touches ${input.files} files, so review it once. Read the diff yourself, or start one review subagent if the change is large, and check these points:\n- ${checklist}\nFix real problems that this change caused, run your check again, then finish. You will not be asked twice.`;
 }

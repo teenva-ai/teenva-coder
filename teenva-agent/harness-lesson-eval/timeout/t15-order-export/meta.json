@@ -1,0 +1,4 @@
+{
+  "title": "Order export times out",
+  "prompt": "The order export (src/orders/export.js) works in the morning but by the afternoon it times out, nearly every day. Can you fix this properly? The database only gives us 5 connections and the pool's 10 s wait is fixed."
+}

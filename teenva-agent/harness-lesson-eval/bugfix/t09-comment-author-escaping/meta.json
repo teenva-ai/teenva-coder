@@ -1,0 +1,4 @@
+{
+  "title": "Comment author shows entity codes",
+  "prompt": "Special characters in names are shown wrong: renderComment({ author: 'Tom <TJ>', text: 'hi' }) in src/comment.js puts `Tom &amp;amp;lt;TJ&amp;amp;gt;` in the page instead of `Tom &lt;TJ&gt;`. Please fix this bug."
+}

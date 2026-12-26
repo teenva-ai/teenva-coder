@@ -1,0 +1,4 @@
+{
+  "title": "Rename check_email to check_address",
+  "prompt": "In forms/checks.py, please rename `check_email` to `check_address`; it will check postal addresses later. The form field is still called `email` and must be validated as before. Don't leave the old function name."
+}

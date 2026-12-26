@@ -240,9 +240,9 @@ testFamilies.forEach(family => {
 				const typedPrompt = await agentPromptToString(accessor, promptContext);
 
 				expect({
-					topLevelVoice: topLevelVoicePrompt.includes('You MUST call the report_voice_progress tool in the same response as your first real work tool calls'),
-					subagentVoice: subagentVoicePrompt.includes('You MUST call the report_voice_progress tool in the same response as your first real work tool calls'),
-					typed: typedPrompt.includes('You MUST call the report_voice_progress tool in the same response as your first real work tool calls'),
+					topLevelVoice: topLevelVoicePrompt.includes('Call report_voice_progress together with your first work tool calls'),
+					subagentVoice: subagentVoicePrompt.includes('Call report_voice_progress together with your first work tool calls'),
+					typed: typedPrompt.includes('Call report_voice_progress together with your first work tool calls'),
 				}).toEqual({
 					topLevelVoice: true,
 					subagentVoice: false,

@@ -1,0 +1,42 @@
+2026-03-05T08:59:01.999Z INFO  [broker] ack tag=6531 queue=notifications.email
+2026-03-05T08:59:03.000Z INFO  [editor] campaign c-118 draft saved
+2026-03-05T08:59:03.100Z DEBUG [topic] campaigns <- type=campaign.draft-saved id=c-118
+2026-03-05T08:59:05.234Z INFO  [http] GET /healthz 200 3ms
+2026-03-05T08:59:06.572Z INFO  [http] GET /metrics 200 17ms
+2026-03-05T08:59:06.583Z INFO  [broker] channel opened id=62
+2026-03-05T08:59:10.594Z INFO  [http] GET /metrics 200 7ms
+2026-03-05T08:59:12.567Z INFO  [broker] channel opened id=33
+2026-03-05T08:59:14.383Z INFO  [broker] ack tag=4616 queue=notifications.email
+2026-03-05T08:59:17.647Z INFO  [http] GET /healthz 200 6ms
+2026-03-05T08:59:20.000Z INFO  [sender] waiting for a campaign, limit 12000ms
+2026-03-05T08:59:20.018Z WARN  [http] slow request GET /api/v1/summary 910ms
+2026-03-05T08:59:24.000Z INFO  [editor] campaign c-118 released by editor in chief
+2026-03-05T08:59:24.100Z DEBUG [topic] campaigns <- type=campaign.released id=c-118
+2026-03-05T08:59:24.200Z DEBUG [sender] got campaign.released, not for this step
+2026-03-05T08:59:26.000Z WARN  [smtp] connection reuse disabled, one mail per session
+2026-03-05T08:59:28.141Z INFO  [http] GET /healthz 200 1ms
+2026-03-05T08:59:29.555Z INFO  [http] GET /metrics 200 9ms
+2026-03-05T08:59:31.718Z DEBUG [broker] heartbeat ok client=worker-5
+2026-03-05T08:59:32.000Z ERROR [sender] Error: newsletter timed out
+2026-03-05T08:59:32.566Z DEBUG [broker] heartbeat ok client=worker-2
+2026-03-05T08:59:35.250Z WARN  [http] slow request GET /api/v1/summary 1622ms
+2026-03-05T08:59:36.476Z INFO  [http] GET /healthz 200 2ms
+2026-03-05T08:59:38.120Z DEBUG [broker] heartbeat ok client=worker-1
+2026-03-05T08:59:40.209Z DEBUG [broker] heartbeat ok client=worker-3
+2026-03-05T08:59:40.636Z INFO  [broker] ack tag=8839 queue=notifications.email
+2026-03-05T08:59:46.508Z WARN  [http] slow request GET /api/v1/summary 1477ms
+2026-03-05T08:59:48.051Z INFO  [broker] ack tag=6228 queue=notifications.email
+2026-03-05T08:59:49.535Z INFO  [http] GET /metrics 200 5ms
+2026-03-05T08:59:51.713Z DEBUG [broker] heartbeat ok client=worker-4
+2026-03-05T08:59:59.841Z INFO  [broker] ack tag=7758 queue=notifications.email
+2026-03-05T09:00:02.476Z DEBUG [broker] heartbeat ok client=worker-1
+2026-03-05T09:00:03.208Z INFO  [broker] channel opened id=50
+2026-03-05T09:00:06.729Z INFO  [broker] channel opened id=12
+2026-03-05T09:00:07.761Z INFO  [broker] ack tag=3044 queue=notifications.email
+2026-03-05T09:00:10.030Z INFO  [http] GET /metrics 200 12ms
+2026-03-05T09:00:11.598Z WARN  [http] slow request GET /api/v1/summary 1238ms
+2026-03-05T09:00:12.293Z WARN  [http] slow request GET /api/v1/summary 1146ms
+2026-03-05T09:00:13.975Z INFO  [broker] channel opened id=40
+2026-03-05T09:00:14.236Z INFO  [http] GET /healthz 200 4ms
+2026-03-05T09:00:18.066Z INFO  [http] GET /healthz 200 1ms
+2026-03-05T09:00:18.655Z INFO  [broker] channel opened id=16

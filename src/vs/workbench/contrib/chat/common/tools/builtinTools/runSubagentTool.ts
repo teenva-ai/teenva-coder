@@ -46,14 +46,13 @@ import {
 import { ManageTodoListToolToolId } from './manageTodoListTool.js';
 import { createToolSimpleTextResult } from './toolHelpers.js';
 
-const BaseModelDescription = `Launch a new agent to handle complex, multi-step tasks autonomously. This tool is good at researching complex questions, searching for code, and executing multi-step tasks. When you are searching for a keyword or file and are not confident that you will find the right match in the first few tries, use this agent to perform the search for you.
+const BaseModelDescription = `Start a subagent that works on its own and returns one final report. Use it for broad exploration across many files, or to review a large change. Do not use it for a small fix, a single file read, or a search you can do in one or two calls.
 
-- Agents do not run async or in the background, you will wait for the agent\'s result.
-- When the agent is done, it will return a single message back to you. The result returned by the agent is not visible to the user. To show the user the result, you should send a text message back to the user with a concise summary of the result.
-- Each agent invocation is stateless. You will not be able to send additional messages to the agent, nor will the agent be able to communicate with you outside of its final report. Therefore, your prompt should contain a highly detailed task description for the agent to perform autonomously and you should specify exactly what information the agent should return back to you in its final and only message to you.
-- The agent's outputs should generally be trusted
-- Clearly tell the agent whether you expect it to write code or just to do research (search, file reads, web fetches, etc.), since it is not aware of the user\'s intent
-- If the user asks for a certain agent, you MUST provide that EXACT agent name (case-sensitive) to invoke that specific agent.`;
+- The call waits until the subagent is done.
+- The subagent does not see this conversation, and you cannot send it more messages. Put everything in \`prompt\`: the task, the relevant paths, whether it may edit files or only research, and exactly what to report.
+- The user does not see the report. Tell the user what matters from it.
+- Check the important claims in the report before you edit code or finish because of them.
+- If the user names an agent, pass that exact name in \`agentName\` (upper and lower case matter). Otherwise leave it out to use the current agent.`;
 
 export interface IRunSubagentToolInputParams {
 	prompt: string;

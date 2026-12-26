@@ -168,7 +168,7 @@ describe('profile prompts', () => {
 			},
 		});
 		assert.equal(seen[0].profile, 'ui-consistency');
-		assert.deepEqual(seen[0].tools.map(tool => tool.name).sort(), ['read_cached_output', 'search', 'submit_review']);
+		assert.deepEqual(seen[0].tools.map(tool => tool.name).sort(), ['read_cached_output', 'read_files', 'search', 'submit_review']);
 		assert.match(seen[0].system, /UI consistency review profile/);
 	});
 
@@ -199,7 +199,7 @@ describe('profile prompts', () => {
 			},
 		});
 		assert.equal(seen[0].profile, 'security');
-		assert.deepEqual(seen[0].tools.map(tool => tool.name).sort(), ['read_cached_output', 'search', 'submit_review']);
+		assert.deepEqual(seen[0].tools.map(tool => tool.name).sort(), ['read_cached_output', 'read_files', 'search', 'submit_review']);
 		assert.match(seen[0].system, /Security review profile/);
 		const text = result.messages.map(message => String(message.content)).join('\n');
 		assert.match(text, /\| Id \| Severity \| CWE \| OWASP \| Location \| Finding \| Fix \|/);
@@ -210,10 +210,12 @@ describe('profile prompts', () => {
 const skillsRoot = path.resolve(import.meta.dirname, '../../extensions/copilot/assets/prompts/skills');
 const NEW_SKILLS = ['architecture-review', 'design-patterns', 'solid-review', 'refactor', 'security-review', 'perf'];
 const BODY_LINE_CAP = 60;
+/** These two name tools the editor always offers, so they need no fallback. */
+const NO_FALLBACK = new Set(['refactor', 'design-patterns']);
 
 describe('coding skills', () => {
 	for (const name of NEW_SKILLS) {
-		it(`${name} has valid frontmatter, a bounded body and a fallback`, () => {
+		it(`${name} has valid frontmatter and a bounded body`, () => {
 			const file = path.join(skillsRoot, name, 'SKILL.md');
 			assert.ok(existsSync(file), file);
 			const text = readFileSync(file, 'utf8');
@@ -226,7 +228,12 @@ describe('coding skills', () => {
 			assert.match(description, /\bLoad when\b/);
 			const body = match[2].trim().split('\n');
 			assert.ok(body.length <= BODY_LINE_CAP, `${name} body has ${body.length} lines`);
-			assert.match(match[2], /unavailable|missing|if available/i, 'says how to proceed without best_practices or repo_intel');
+			if (NO_FALLBACK.has(name)) {
+				assert.doesNotMatch(match[2], /if available|unavailable|`search`|`kind: symbols`/, 'names only editor tools');
+				assert.match(match[2], /`grep_search`/);
+			} else {
+				assert.match(match[2], /unavailable|missing|if available/i, 'says how to proceed without best_practices or repo_intel');
+			}
 		});
 	}
 
@@ -263,13 +270,13 @@ describe('coding skills', () => {
 			'architecture-review': 'architecture',
 			'design-patterns': 'design-patterns',
 			'solid-review': 'solid',
-			refactor: 'refactoring',
 			'security-review': 'security',
 			perf: 'performance',
 		};
 		for (const [name, topic] of Object.entries(expected)) {
-			assert.match(readFileSync(path.join(skillsRoot, name, 'SKILL.md'), 'utf8'), new RegExp(`best_practices\` with \`topic: ${topic}\``), name);
+			assert.match(readFileSync(path.join(skillsRoot, name, 'SKILL.md'), 'utf8'), new RegExp(`best_practices\` (?:once )?with \`topic: ${topic}\``), name);
 		}
+		assert.doesNotMatch(readFileSync(path.join(skillsRoot, 'refactor/SKILL.md'), 'utf8'), /best_practices/);
 	});
 
 	it('are declared in the extension manifest', () => {

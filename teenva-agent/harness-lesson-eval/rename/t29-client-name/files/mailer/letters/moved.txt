@@ -1,0 +1,2 @@
+$greeting
+our next shop opens in $customer_city.

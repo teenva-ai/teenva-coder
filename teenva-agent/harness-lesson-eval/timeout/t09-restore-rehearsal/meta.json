@@ -1,0 +1,4 @@
+{
+  "title": "Restore rehearsal times out",
+  "prompt": "The weekly restore rehearsal in src/restore.mjs times out even on our tiny staging database. I'd like it fixed rather than given more time: 5 minutes is plenty. Migrations must not start until the restored copy can take writes."
+}

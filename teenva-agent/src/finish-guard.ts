@@ -35,6 +35,8 @@ export interface RuntimeGuardOptions extends VerificationOptions, FinishGuardOpt
 	 * Default 3, 0 turns it off. `TEENVA_AUTO_REVIEW_FILES` sets the default. Off when `review` is false.
 	 */
 	autoReviewFiles?: number;
+	/** Short notes: reproduce a reported bug first, name the cause of a failed check, stop going in circles. Default true. */
+	workHabits?: boolean;
 }
 
 export interface FinishCheckInput {
@@ -103,6 +105,11 @@ export class FinishGuard {
 	/** After the nudge was shown, the note for a finish that left todos open anyway. */
 	openTodosNote(input: Pick<FinishCheckInput, 'todos'>): string | undefined {
 		return this.options.openTodos && this.todosAsked ? openTodosWarning(input.todos) : undefined;
+	}
+
+	/** Another review already covered this change, so the model is not asked to review it again. */
+	markReviewed(): void {
+		this.reviewAsked = true;
 	}
 
 	/** The review nudge, once. A failing diff source or backend never blocks the finish. */

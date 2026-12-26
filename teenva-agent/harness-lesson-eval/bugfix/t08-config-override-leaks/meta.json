@@ -1,0 +1,4 @@
+{
+  "title": "An override stays active for the next config",
+  "prompt": "loadConfig in src/config.js remembers old overrides. After `loadConfig('production', { tls: { minVersion: '1.3' } })`, a plain `loadConfig('production')` has tls.minVersion '1.3' instead of '1.2'. Fix this please, one call should never affect the next."
+}

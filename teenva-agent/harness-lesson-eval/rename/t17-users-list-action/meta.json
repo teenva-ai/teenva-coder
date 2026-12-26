@@ -1,0 +1,4 @@
+{
+  "title": "Rename the index action of the users controller",
+  "prompt": "rename the `index` action in src/controllers/users.js to `list`, the old one should be gone. All URLs and menus keep working and the orders controller isn't touched, its `index` stays."
+}

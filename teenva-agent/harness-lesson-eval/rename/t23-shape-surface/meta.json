@@ -1,0 +1,4 @@
+{
+  "title": "Rename Shape.area to surface",
+  "prompt": "Hi! Could you rename the method `area` of `Shape` and all shapes (shapes/base.py) to `surface`, without an alias? Regions on the map have an attribute `area` with their postal area, that's unrelated. The report keeps its `area` column because a spreadsheet reads it."
+}

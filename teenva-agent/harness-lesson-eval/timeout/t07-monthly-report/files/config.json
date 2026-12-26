@@ -1,0 +1,1 @@
+{ "concurrency": 1, "chartLimitMs": 20000, "chartWidth": 1600, "topCustomers": 25 }

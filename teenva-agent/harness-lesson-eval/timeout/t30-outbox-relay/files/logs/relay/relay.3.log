@@ -1,0 +1,45 @@
+2026-11-19T22:15:03.503Z INFO  [target] POST /events 202 23ms
+2026-11-19T22:15:04.340Z DEBUG [db] checkpoint complete, 161 buffers written
+2026-11-19T22:15:05.000Z INFO  [relay] range 1021..1060
+2026-11-19T22:15:05.400Z DEBUG [relay] read 20 messages, position 1041
+2026-11-19T22:15:05.900Z DEBUG [outbox] seq 1043 kind=void written for rolled back transaction tx-77180
+2026-11-19T22:15:06.200Z DEBUG [relay] read 20 messages, position 1043, holding 17
+2026-11-19T22:15:06.700Z DEBUG [relay] read 0 messages, position 1043, holding 17
+2026-11-19T22:15:07.132Z INFO  [target] POST /events 202 32ms
+2026-11-19T22:15:09.312Z INFO  [db] autovacuum on table sessions: removed 271 rows
+2026-11-19T22:15:09.791Z WARN  [db] query took 857ms (threshold 500ms): refresh of view daily_totals
+2026-11-19T22:15:11.700Z DEBUG [relay] read 0 messages, position 1043, holding 17
+2026-11-19T22:15:13.879Z WARN  [db] query took 666ms (threshold 500ms): refresh of view daily_totals
+2026-11-19T22:15:15.938Z INFO  [target] POST /events 202 40ms
+2026-11-19T22:15:16.200Z ERROR [relay] Error: outbox relay timed out
+2026-11-19T22:15:16.567Z WARN  [db] query took 902ms (threshold 500ms): refresh of view daily_totals
+2026-11-19T22:15:17.886Z DEBUG [db] checkpoint complete, 488 buffers written
+2026-11-19T22:15:19.322Z WARN  [db] query took 794ms (threshold 500ms): refresh of view daily_totals
+2026-11-19T22:15:25.737Z INFO  [outbox] table size 532 MB
+2026-11-19T22:15:26.596Z INFO  [outbox] table size 363 MB
+2026-11-19T22:15:29.776Z INFO  [target] POST /events 202 34ms
+2026-11-19T22:15:30.000Z INFO  [relay] range 1043..1060
+2026-11-19T22:15:30.300Z DEBUG [relay] read 18 messages, position 1043, holding 17
+2026-11-19T22:15:35.300Z DEBUG [relay] read 0 messages, position 1043, holding 17
+2026-11-19T22:15:36.551Z INFO  [outbox] table size 754 MB
+2026-11-19T22:15:39.356Z DEBUG [db] checkpoint complete, 835 buffers written
+2026-11-19T22:15:39.547Z INFO  [target] POST /events 202 40ms
+2026-11-19T22:15:40.400Z ERROR [relay] Error: outbox relay timed out
+2026-11-19T22:15:43.311Z INFO  [outbox] table size 729 MB
+2026-11-19T22:15:45.055Z WARN  [target] POST /events 202 1458ms (slow)
+2026-11-19T22:15:45.210Z WARN  [target] POST /events 202 1194ms (slow)
+2026-11-19T22:15:48.165Z INFO  [target] POST /events 202 15ms
+2026-11-19T22:15:50.363Z WARN  [db] query took 662ms (threshold 500ms): refresh of view daily_totals
+2026-11-19T22:15:53.426Z DEBUG [db] checkpoint complete, 620 buffers written
+2026-11-19T22:15:56.127Z WARN  [db] query took 607ms (threshold 500ms): refresh of view daily_totals
+2026-11-19T22:15:56.485Z INFO  [db] autovacuum on table sessions: removed 376 rows
+2026-11-19T22:15:57.790Z INFO  [outbox] table size 462 MB
+2026-11-19T22:15:58.157Z INFO  [db] autovacuum on table sessions: removed 492 rows
+2026-11-19T22:15:58.835Z DEBUG [db] checkpoint complete, 665 buffers written
+2026-11-19T22:16:01.261Z INFO  [db] autovacuum on table sessions: removed 795 rows
+2026-11-19T22:16:02.466Z WARN  [target] POST /events 202 1515ms (slow)
+2026-11-19T22:16:03.450Z WARN  [target] POST /events 202 1697ms (slow)
+2026-11-19T22:16:05.951Z INFO  [db] autovacuum on table sessions: removed 515 rows
+2026-11-19T22:16:06.310Z INFO  [db] autovacuum on table sessions: removed 171 rows
+2026-11-19T22:16:07.580Z DEBUG [db] checkpoint complete, 274 buffers written
+2026-11-19T22:16:09.666Z WARN  [target] POST /events 202 1467ms (slow)

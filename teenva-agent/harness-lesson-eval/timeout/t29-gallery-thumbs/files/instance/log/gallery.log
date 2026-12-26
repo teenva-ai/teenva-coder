@@ -1,0 +1,47 @@
+2026-04-02 18:00:00,782 WARN renderer: img-401.jpg is large: 26 MP
+2026-04-02 18:00:03,000 INFO page: /gallery/norway: 4 thumbnails
+2026-04-02 18:00:03,900 INFO page: /gallery/norway: complete in 0.9s
+2026-04-02 18:00:09,206 WARN renderer: img-412.jpg is large: 14 MP
+2026-04-02 18:00:10,272 WARN http: slow request GET /api/v1/summary 1251ms
+2026-04-02 18:00:10,694 INFO http: GET /healthz 200 1ms
+2026-04-02 18:00:12,345 INFO http: GET /healthz 200 2ms
+2026-04-02 18:00:14,289 WARN renderer: img-434.jpg is large: 26 MP
+2026-04-02 18:00:15,000 INFO page: /gallery/best-of: 3 thumbnails
+2026-04-02 18:00:15,200 DEBUG renderer: img-071.jpg scaled in 170ms
+2026-04-02 18:00:15,200 DEBUG renderer: img-012.jpg found in cache
+2026-04-02 18:00:15,600 DEBUG renderer: img-093.jpg scaled in 388ms
+2026-04-02 18:00:15,600 DEBUG renderer: queue empty
+2026-04-02 18:00:20,698 WARN http: slow request GET /api/v1/summary 987ms
+2026-04-02 18:00:21,200 ERROR page: /gallery/best-of: ThumbTimeout: img-012.jpg: thumbnail timed out
+2026-04-02 18:00:22,365 INFO upload: img-630.jpg received
+2026-04-02 18:00:24,175 DEBUG renderer: img-217.jpg scaled in 133ms
+2026-04-02 18:00:26,273 INFO upload: img-625.jpg received
+2026-04-02 18:00:26,679 INFO http: GET /healthz 200 3ms
+2026-04-02 18:00:27,222 DEBUG renderer: img-279.jpg scaled in 231ms
+2026-04-02 18:00:27,316 INFO http: GET /metrics 200 12ms
+2026-04-02 18:00:27,422 INFO http: GET /metrics 200 15ms
+2026-04-02 18:00:30,000 INFO page: /gallery/iceland: 5 thumbnails
+2026-04-02 18:00:31,100 INFO page: /gallery/iceland: complete in 1.1s
+2026-04-02 18:00:31,395 INFO http: GET /metrics 200 8ms
+2026-04-02 18:00:31,479 INFO upload: img-847.jpg received
+2026-04-02 18:00:33,252 WARN renderer: img-415.jpg is large: 30 MP
+2026-04-02 18:00:38,640 WARN renderer: img-444.jpg is large: 12 MP
+2026-04-02 18:00:39,193 WARN http: slow request GET /api/v1/summary 1234ms
+2026-04-02 18:00:39,567 INFO http: GET /metrics 200 8ms
+2026-04-02 18:00:40,000 INFO page: /gallery/norway: 4 thumbnails
+2026-04-02 18:00:40,000 DEBUG renderer: img-012.jpg found in cache
+2026-04-02 18:00:40,395 INFO http: GET /healthz 200 6ms
+2026-04-02 18:00:40,834 DEBUG renderer: img-310.jpg scaled in 136ms
+2026-04-02 18:00:41,030 DEBUG renderer: img-343.jpg scaled in 142ms
+2026-04-02 18:00:41,939 INFO http: GET /healthz 200 3ms
+2026-04-02 18:00:45,744 DEBUG renderer: img-282.jpg scaled in 101ms
+2026-04-02 18:00:46,000 ERROR page: /gallery/norway: ThumbTimeout: img-012.jpg: thumbnail timed out
+2026-04-02 18:00:47,730 WARN http: slow request GET /api/v1/summary 1576ms
+2026-04-02 18:00:49,259 INFO http: GET /metrics 200 12ms
+2026-04-02 18:00:49,794 INFO http: GET /healthz 200 5ms
+2026-04-02 18:00:50,350 INFO upload: img-569.jpg received
+2026-04-02 18:00:50,710 WARN http: slow request GET /api/v1/summary 1192ms
+2026-04-02 18:00:52,007 DEBUG renderer: img-211.jpg scaled in 145ms
+2026-04-02 18:00:52,540 WARN http: slow request GET /api/v1/summary 1848ms
+2026-04-02 18:00:53,560 INFO upload: img-547.jpg received
+2026-04-02 18:00:53,890 INFO http: GET /metrics 200 6ms

@@ -1,0 +1,4 @@
+{
+  "title": "Rename the setting cache_dir",
+  "prompt": "Please rename the field `cache_dir` of `Settings` in app/settings.py to `cache_path`, no fallback for the old spelling. Afterwards the app has to start with the files in deploy/ exactly like it does now."
+}

@@ -3,7 +3,6 @@
 exports[`TitlePrompt > does not include locale instruction when language is en 1`] = `
 {
   "system": "You are an expert in crafting ultra-compact titles for chatbot conversations. You are presented with a chat request, and you reply with only a brief title that captures the main topic of that request.
-Follow Microsoft content policies.
 Avoid content that violates copyrights.
 If you are asked to generate content that is harmful, hateful, racist, sexist, lewd, or violent, only respond with "Sorry, I can't assist with that."
 Keep your answers short and impersonal.
@@ -28,7 +27,6 @@ How do I sort an array?",
 exports[`TitlePrompt > includes locale instructions 1`] = `
 {
   "system": "You are an expert in crafting ultra-compact titles for chatbot conversations. You are presented with a chat request, and you reply with only a brief title that captures the main topic of that request.
-Follow Microsoft content policies.
 Avoid content that violates copyrights.
 If you are asked to generate content that is harmful, hateful, racist, sexist, lewd, or violent, only respond with "Sorry, I can't assist with that."
 Keep your answers short and impersonal.

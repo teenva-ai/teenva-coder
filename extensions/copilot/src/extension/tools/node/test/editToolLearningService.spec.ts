@@ -170,6 +170,35 @@ describe('EditToolLearningService', () => {
 
 			expect(result).toEqual([ToolName.EditFile]);
 		});
+
+		it('should never offer insert_edit_into_file to teenva-ai and always offer replace_string_in_file', async () => {
+			const model = createMockModel('teenva-ai');
+			const preferredWith = (editTools?: readonly string[]) => service.getPreferredEndpointEditTool(createMockEndpoint(true, 'teenva-ai', model, editTools));
+
+			expect(preferredWith()).toEqual([ToolName.ReplaceString]);
+			expect(preferredWith(['code-rewrite'])).toEqual([ToolName.ReplaceString]);
+			expect(preferredWith(['code-rewrite', 'find-replace', 'multi-find-replace'])).toEqual([ToolName.ReplaceString, ToolName.MultiReplaceString]);
+		});
+
+		it('should offer multi_replace_string_in_file to teenva-ai once replace_string_in_file works well', async () => {
+			const model = createMockModel('teenva-ai');
+			const endpoint = createMockEndpoint(true, 'teenva-ai', model);
+			vi.mocked(mockEndpointProvider.getChatEndpoint).mockResolvedValue(endpoint);
+
+			await simulateEdits(model, ToolName.ReplaceString, 70, 0);
+
+			expect(service.getPreferredEndpointEditTool(endpoint)).toEqual([ToolName.ReplaceString, ToolName.MultiReplaceString]);
+		});
+
+		it('should keep replace_string_in_file for teenva-ai when the learned state is insert_edit only', async () => {
+			const model = createMockModel('teenva-ai');
+			const endpoint = createMockEndpoint(true, 'teenva-ai', model);
+			vi.mocked(mockEndpointProvider.getChatEndpoint).mockResolvedValue(endpoint);
+
+			await simulateEdits(model, ToolName.ReplaceString, 0, 70);
+
+			expect(service.getPreferredEndpointEditTool(endpoint)).toEqual([ToolName.ReplaceString]);
+		});
 	});
 
 	describe('didMakeEdit', () => {

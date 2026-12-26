@@ -1,0 +1,5 @@
+{
+	"LimitError": "You reached your limit for today.",
+	"DiskQuotaError": "We are out of space, please try later.",
+	"LoginError": "Please sign in again."
+}

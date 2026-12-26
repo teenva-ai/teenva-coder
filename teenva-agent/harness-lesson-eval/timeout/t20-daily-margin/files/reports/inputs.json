@@ -1,0 +1,8 @@
+{
+  "limit_s": 1800,
+  "poll_s": 300,
+  "inputs": [
+    { "dataset": "fx_rates", "days_back": 0 },
+    { "dataset": "sales", "days_back": 0 }
+  ]
+}

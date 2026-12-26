@@ -1,0 +1,42 @@
+2026-05-11 04:00:00,945 DEBUG gc: heap 193MB after minor collection
+2026-05-11 04:00:02,276 DEBUG gc: heap 131MB after minor collection
+2026-05-11 04:00:03,000 INFO importer: acme: start, limit 90s
+2026-05-11 04:00:03,600 INFO api: /api/tickets?customer=acme&limit=50&page=1 200 items=50 ids=1..50 offset=0 total=430
+2026-05-11 04:00:04,361 INFO db: autovacuum on table sessions: removed 813 rows
+2026-05-11 04:00:05,000 WARN store: 50 single inserts in 1.4s
+2026-05-11 04:00:05,600 INFO api: /api/tickets?customer=acme&limit=50&page=2 200 items=50 ids=1..50 offset=0 total=430
+2026-05-11 04:00:07,600 INFO api: /api/tickets?customer=acme&limit=50&page=3 200 items=50 ids=1..50 offset=0 total=430
+2026-05-11 04:00:09,600 INFO api: /api/tickets?customer=acme&limit=50&page=4 200 items=50 ids=1..50 offset=0 total=430
+2026-05-11 04:00:09,764 DEBUG db: checkpoint complete, 349 buffers written
+2026-05-11 04:00:13,937 INFO db: autovacuum on table sessions: removed 673 rows
+2026-05-11 04:00:19,349 INFO db: autovacuum on table sessions: removed 521 rows
+2026-05-11 04:00:20,467 INFO metrics: flushed 162 series
+2026-05-11 04:00:21,926 INFO scheduler: tick: 4 due, 1 running
+2026-05-11 04:00:27,757 WARN db: query took 650ms (threshold 500ms): refresh of view daily_totals
+2026-05-11 04:00:28,824 INFO scheduler: tick: 4 due, 1 running
+2026-05-11 04:00:34,821 INFO metrics: flushed 134 series
+2026-05-11 04:00:36,082 WARN db: query took 523ms (threshold 500ms): refresh of view daily_totals
+2026-05-11 04:00:41,361 DEBUG gc: heap 177MB after minor collection
+2026-05-11 04:00:43,982 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-05-11 04:00:47,427 INFO scheduler: tick: 3 due, 0 running
+2026-05-11 04:00:53,098 DEBUG db: checkpoint complete, 324 buffers written
+2026-05-11 04:00:54,961 WARN db: query took 573ms (threshold 500ms): refresh of view daily_totals
+2026-05-11 04:00:55,822 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-05-11 04:00:55,883 INFO metrics: flushed 132 series
+2026-05-11 04:01:01,693 INFO db: autovacuum on table sessions: removed 441 rows
+2026-05-11 04:01:06,053 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-05-11 04:01:07,366 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-05-11 04:01:11,431 DEBUG db: checkpoint complete, 36 buffers written
+2026-05-11 04:01:16,170 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-05-11 04:01:19,335 DEBUG db: checkpoint complete, 200 buffers written
+2026-05-11 04:01:19,701 DEBUG db: checkpoint complete, 667 buffers written
+2026-05-11 04:01:24,161 INFO metrics: flushed 57 series
+2026-05-11 04:01:27,551 INFO scheduler: tick: 1 due, 1 running
+2026-05-11 04:01:33,900 ERROR importer: ImportTimeout: ticket import for acme timed out
+2026-05-11 04:01:35,033 DEBUG gc: heap 187MB after minor collection
+2026-05-11 04:01:35,419 DEBUG gc: heap 160MB after minor collection
+2026-05-11 04:01:36,517 INFO metrics: flushed 115 series
+2026-05-11 04:01:39,000 INFO dashboard: /api/tickets?customer=acme&limit=50&offset=50 200 items=50 ids=51..100 offset=50 total=430
+2026-05-11 04:01:42,558 WARN db: query took 925ms (threshold 500ms): refresh of view daily_totals
+2026-05-11 04:01:46,821 INFO scheduler: tick: 2 due, 2 running
+2026-05-11 04:01:49,005 WARN db: query took 874ms (threshold 500ms): refresh of view daily_totals

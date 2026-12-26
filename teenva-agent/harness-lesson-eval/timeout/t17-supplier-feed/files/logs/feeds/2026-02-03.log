@@ -1,0 +1,46 @@
+05:00:03.000 | INFO  | feed           | halden: header received, 611 items announced
+05:00:04.749 | INFO  | metrics        | flushed 137 series
+05:00:09.439 | INFO  | catalog        | price of 33799 updated
+05:00:09.800 | DEBUG | feed           | halden: line 613 END|611
+05:00:09.800 | INFO  | feed           | halden: 611 items imported
+05:00:12.890 | INFO  | catalog        | price of 18913 updated
+05:00:15.000 | INFO  | feed           | brandt: header received, 2480 items announced
+05:00:15.668 | WARN  | catalog        | save took 469ms
+05:00:16.173 | DEBUG | gc             | heap 134MB after minor collection
+05:00:18.436 | INFO  | scheduler      | tick: 2 due, 1 running
+05:00:19.081 | INFO  | scheduler      | tick: 4 due, 1 running
+05:00:22.411 | INFO  | metrics        | flushed 165 series
+05:00:24.000 | DEBUG | feed           | brandt: 1000 items read
+05:00:25.093 | INFO  | scheduler      | tick: 1 due, 0 running
+05:00:26.418 | INFO  | metrics        | flushed 168 series
+05:00:29.916 | DEBUG | gc             | heap 231MB after minor collection
+05:00:31.629 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:00:31.751 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:00:32.330 | WARN  | catalog        | save took 445ms
+05:00:33.000 | DEBUG | feed           | brandt: 2000 items read
+05:00:37.600 | DEBUG | feed           | brandt: line 2481 ITM|BR-90311|Hinge 40mm|118
+05:00:37.600 | DEBUG | feed           | brandt: line 2482 TRL|2480|crc=5be1
+05:00:37.600 | DEBUG | feed           | record type TRL skipped
+05:00:43.871 | INFO  | scheduler      | tick: 3 due, 1 running
+05:00:47.600 | ERROR | feed           | Error: feed import timed out (brandt)
+05:00:47.611 | INFO  | metrics        | flushed 190 series
+05:00:47.778 | INFO  | scheduler      | tick: 4 due, 1 running
+05:00:48.439 | INFO  | metrics        | flushed 87 series
+05:00:50.444 | DEBUG | feed           | record type CMT skipped
+05:00:52.349 | INFO  | catalog        | price of 74486 updated
+05:00:58.505 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:00:59.088 | DEBUG | gc             | heap 193MB after minor collection
+05:01:00.000 | INFO  | feed           | osei-tools: header received, 90 items announced
+05:01:00.505 | DEBUG | gc             | heap 120MB after minor collection
+05:01:02.100 | INFO  | feed           | osei-tools: 90 items imported
+05:01:04.930 | DEBUG | feed           | record type CMT skipped
+05:01:07.100 | DEBUG | feed           | record type CMT skipped
+05:01:09.879 | WARN  | catalog        | save took 455ms
+05:01:10.941 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:01:17.710 | INFO  | catalog        | price of 20283 updated
+05:01:18.396 | INFO  | catalog        | price of 86424 updated
+05:01:24.989 | WARN  | catalog        | save took 161ms
+05:01:34.616 | DEBUG | feed           | record type CMT skipped
+05:01:36.854 | DEBUG | gc             | heap 211MB after minor collection
+05:01:38.245 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:01:39.133 | WARN  | catalog        | save took 306ms

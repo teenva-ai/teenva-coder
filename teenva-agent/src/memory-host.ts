@@ -1,4 +1,5 @@
 import type { PlatformInfo } from './platform-info.ts';
+import { searchGlobMatches } from './search-glob.ts';
 import type { BrowserRequest, BrowserResult, Diagnostic, TeenvaHost } from './types.ts';
 
 /** In-memory workspace for tests and for hosts that have not mounted a disk. */
@@ -67,7 +68,7 @@ export class MemoryHost implements TeenvaHost {
 			if (input.path && !filePath.includes(input.path)) {
 				continue;
 			}
-			if (input.glob && !filePath.endsWith(input.glob.replace('*', ''))) {
+			if (input.glob && !searchGlobMatches(this.workspaceRoot, filePath, input.glob)) {
 				continue;
 			}
 			const lines = content.split('\n');

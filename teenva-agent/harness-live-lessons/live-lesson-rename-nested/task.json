@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-nested",
+  "title": "Rename parsePort; uses in a folder outside src",
+  "prompt": "Rename parsePort to readPort in src/net/port.ts.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/net/port.ts": "export function parsePort(v: string) {\n  return Number(v);\n}\n",
+    "src/main.ts": "import { parsePort } from './net/port';\nexport const p = parsePort('80');\n",
+    "tools/check/health.ts": "import { parsePort } from '../../src/net/port';\nexport const ok = parsePort('81') > 0;\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/net/port.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bparsePort\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/main.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bparsePort\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "tools/check/health.ts",
+      "pattern": "^(?!\\s*(?://|/?\\*)).*\\bparsePort\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/net/port.ts",
+      "pattern": "\\breadPort\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/main.ts",
+      "pattern": "\\breadPort\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "tools/check/health.ts",
+      "pattern": "\\breadPort\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

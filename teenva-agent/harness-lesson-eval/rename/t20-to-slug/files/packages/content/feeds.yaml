@@ -1,0 +1,2 @@
+blog: link=slugifyPath id=slugify
+news: link=slugify id=slugify

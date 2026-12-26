@@ -1,0 +1,4 @@
+{
+  "title": "Rename the action type todo/added",
+  "prompt": "I want to rename the action type `todo/added` in src/state/actions.js to `todo/created`; the reducers and everything else that reacts to it should follow, and nothing should react to the old type."
+}

@@ -14,12 +14,12 @@ const objectSchema = (properties: Record<string, unknown>, required: string[]): 
 export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	{
 		name: 'search',
-		description: 'Search workspace files. kind "lexical" is a literal search and is the default. kind "semantic" is used for a question only when the chunk index is trustworthy. If it is not, the tool searches lexically and says so. Results are capped. Prefer a specific query and glob over dumping a directory. Use this instead of grep or rg in the shell.',
+		description: 'Search workspace files. kind "lexical" is a literal search and is the default. kind "semantic" is used for a question only when the chunk index is trustworthy. If it is not, the tool searches lexically and says so. kind "files" finds files by name: the query is part of a name or path, or a glob such as *.log. Results are capped. Prefer a specific query and glob over dumping a directory. Use this instead of grep or rg in the shell.',
 		inputSchema: objectSchema({
 			query: { type: 'string' },
 			glob: { type: 'string' },
 			path: { type: 'string' },
-			kind: { type: 'string', enum: ['lexical', 'semantic'] },
+			kind: { type: 'string', enum: ['lexical', 'semantic', 'files'] },
 		}, ['query']),
 	},
 	{
@@ -205,7 +205,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	},
 	{
 		name: 'submit_review',
-		description: 'Review and security subagents only. Submit findings as severity, location (file:line), and finding. Security findings also carry the checklist id, cwe, owasp and fix. This ends the review.',
+		description: 'Review and security subagents only. Submit findings as severity, location (file:line), and finding. Security findings also carry the checklist id, cwe, owasp and fix. Pass an empty findings list when there is nothing to report. This ends the review.',
 		inputSchema: objectSchema({
 			findings: {
 				type: 'array',

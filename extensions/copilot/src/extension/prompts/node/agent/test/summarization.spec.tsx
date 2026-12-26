@@ -36,7 +36,7 @@ import { IToolsService } from '../../../../tools/common/toolsService';
 import { PromptRenderer } from '../../base/promptRenderer';
 import { AgentPrompt, AgentPromptProps } from '../agentPrompt';
 import { PromptRegistry } from '../promptRegistry';
-import { appendTranscriptHintToSummary, ConversationHistorySummarizationPrompt, extractSummary, stripToolSearchMessages, SummarizedConversationHistory, SummarizedConversationHistoryMetadata, SummarizedConversationHistoryPropsBuilder } from '../summarizedConversationHistory';
+import { appendTranscriptHintToSummary, ConversationHistorySummarizationPrompt, extractSummary, stripToolSearchMessages, SummarizationUserMessage, SummarizedConversationHistory, SummarizedConversationHistoryMetadata, SummarizedConversationHistoryPropsBuilder } from '../summarizedConversationHistory';
 
 suite('Agent Summarization', () => {
 	let accessor: ITestingServicesAccessor;
@@ -520,6 +520,22 @@ suite('Agent Summarization', () => {
 		expect(capturedRequests.length).toBeGreaterThan(0);
 		for (const request of capturedRequests) {
 			expect(request.requestOptions?.stream).not.toBe(false);
+		}
+	});
+
+	test('summary prompt asks for one <summary> block that the parser accepts, without an analysis', async () => {
+		const { instaService, endpoint, historyProps } = createSummarizationTestContext();
+		const propsInfo = instaService.createInstance(SummarizedConversationHistoryPropsBuilder).getProps(historyProps)!;
+
+		const foreground = (await PromptRenderer.create(instaService, endpoint, ConversationHistorySummarizationPrompt, propsInfo.props).render()).messages.map(m => messageToMarkdown(m));
+		const background = (await PromptRenderer.create(instaService, endpoint, SummarizationUserMessage, { endpoint }).render()).messages.map(m => messageToMarkdown(m)).join('\n');
+
+		expect(foreground.at(-1)).toContain('Write the summary now.');
+		for (const prompt of [foreground[0], background]) {
+			expect(prompt).not.toContain('<analysis>');
+			expect(prompt).not.toContain('IMPORTANT');
+			expect(prompt).toContain('<summary>\n1. Request: ');
+			expect(prompt).toContain('9. Next step: the next action, with a quote of the user\'s latest message.\n</summary>');
 		}
 	});
 

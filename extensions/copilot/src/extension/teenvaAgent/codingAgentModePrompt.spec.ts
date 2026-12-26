@@ -7,8 +7,10 @@ import { expect, test } from 'vitest';
 import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
 import {
 	CODING_AGENT_AGENT_CONTRACT,
+	CODING_AGENT_AGENT_QUESTIONS,
 	CODING_AGENT_ASK_CONTRACT,
 	CODING_AGENT_AUTOPILOT_CONTRACT,
+	CODING_AGENT_AUTOPILOT_DEFAULTS,
 	CODING_AGENT_DEBUG_CONTRACT,
 	CODING_AGENT_PLAN_CONTRACT,
 	appendCodingAgentDebugOverlay,
@@ -46,20 +48,37 @@ test('debug contract is added only for debug mode', () => {
 	expect(appendCodingAgentDebugOverlay('', 'Debug')).toBe(CODING_AGENT_DEBUG_CONTRACT);
 	expect(appendCodingAgentDebugOverlay('rules', 'debug')).toBe(`rules\n\n${CODING_AGENT_DEBUG_CONTRACT}`);
 	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('TEENVA_DEBUG');
-	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('task_complete');
+	// task_complete is offered only in Autopilot.
+	expect(CODING_AGENT_DEBUG_CONTRACT).not.toContain('task_complete');
 	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('State one hypothesis.');
-	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('Ask the user to reproduce or run the test.');
+	expect(CODING_AGENT_DEBUG_CONTRACT).toContain('Run the test or reproduce the problem yourself when you can. Ask the user to reproduce it only when you cannot.');
 });
 
 test('each chat mode gets its own contract, and autopilot adds the keep-going block', () => {
 	expect(codingAgentModeContract('Ask')).toBe(CODING_AGENT_ASK_CONTRACT);
 	expect(codingAgentModeContract('Plan')).toBe(CODING_AGENT_PLAN_CONTRACT);
-	expect(codingAgentModeContract('Agent')).toBe(CODING_AGENT_AGENT_CONTRACT);
+	expect(codingAgentModeContract('Agent')).toBe(`${CODING_AGENT_AGENT_CONTRACT}\n\n${CODING_AGENT_AGENT_QUESTIONS}`);
 	expect(codingAgentModeContract('Debug')).toBe(CODING_AGENT_DEBUG_CONTRACT);
-	expect(codingAgentModeContract('Agent', 'autopilot')).toBe(`${CODING_AGENT_AGENT_CONTRACT}\n\n${CODING_AGENT_AUTOPILOT_CONTRACT}`);
+	expect(codingAgentModeContract('Debug', 'autopilot')).toBe([CODING_AGENT_DEBUG_CONTRACT, CODING_AGENT_AUTOPILOT_CONTRACT, CODING_AGENT_AUTOPILOT_DEFAULTS].join('\n\n'));
 	expect(codingAgentModeContract('Ask', 'autopilot')).toBe(CODING_AGENT_ASK_CONTRACT);
 	expect(appendCodingAgentModeOverlay('rules', 'Ask')).toContain('Never edit files');
 	expect(appendCodingAgentModeOverlay('rules', 'Plan')).toContain('present a concrete implementation plan');
 	expect(CODING_AGENT_ASK_CONTRACT).toContain('switch to Agent or Plan');
 	expect(CODING_AGENT_PLAN_CONTRACT).toContain('Wait for the user to approve');
+});
+
+test('agent output holds the backend contracts in one piece, with the extra sentences after them', () => {
+	// Copied from CODER_MODE_CONTRACTS in backend/tnv/utils/payload.py. The backend appends this text again
+	// unless the system message contains it word for word.
+	const backendAgent = '# Agent mode\n\n'
+		+ 'Implement the request. Read the relevant code, make the edits, run the checks that show the '
+		+ 'change works, and finish with a short summary of what changed.';
+	const backendAutopilot = '# Autopilot\n\n'
+		+ 'Keep going until the task is done. Do not stop to ask for confirmation on routine steps. '
+		+ 'When the work is complete, summarize what changed and call task_complete.';
+	const defaults = 'If something is unclear, choose a sensible default and state it instead of asking. If you are still blocked after trying a different approach, report the blocker and call task_complete.';
+	const questions = 'When the user only asks a question, answer it and do not edit files. A polite request such as "can we fix this" is work.';
+
+	expect(appendCodingAgentModeOverlay('rules', 'Agent')).toBe(`rules\n\n${backendAgent}\n\n${questions}`);
+	expect(appendCodingAgentModeOverlay('rules', 'Agent', 'autopilot')).toBe(`rules\n\n${backendAgent}\n\n${backendAutopilot}\n\n${defaults}\n\n${questions}`);
 });

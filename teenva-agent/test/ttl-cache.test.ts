@@ -70,7 +70,9 @@ describe('working style note', () => {
 		assert.match(WORKING_STYLE_NOTE, /definition and search for where it is used/);
 		assert.match(WORKING_STYLE_NOTE, /Run the same check again/);
 		assert.match(WORKING_STYLE_NOTE, /same approach failed twice/);
-		assert.match(WORKING_STYLE_NOTE, /restate what was asked as a short checklist/);
+		assert.match(WORKING_STYLE_NOTE, /Change only what the task needs/);
+		assert.match(WORKING_STYLE_NOTE, /end with a short summary/);
+		assert.match(WORKING_STYLE_NOTE, /only after its check passed/);
 		assert.doesNotMatch(WORKING_STYLE_NOTE, /\d{4}-\d{2}-\d{2}/, 'must stay static so the prompt prefix does not change');
 	});
 });

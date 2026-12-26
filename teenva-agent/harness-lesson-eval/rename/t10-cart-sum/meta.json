@@ -1,0 +1,4 @@
+{
+  "title": "Rename the cartTotal getter",
+  "prompt": "I'd like to rename the getter `cartTotal` in src/store/getters.js to `cartSum`. Nothing should answer to the old getter name afterwards. Careful: browsers of our customers already hold saved snapshots, and those must still load."
+}

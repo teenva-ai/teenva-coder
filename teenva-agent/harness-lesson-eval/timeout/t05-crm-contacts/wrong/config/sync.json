@@ -1,0 +1,1 @@
+{ "pageSize": 500, "limitMs": 60000, "baseUrl": "https://crm-gateway.internal/v4" }

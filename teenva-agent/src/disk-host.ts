@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { BrowserSession, browserToolEnabled } from './browser-session.ts';
 import { detectPlatform, type PlatformInfo } from './platform-info.ts';
+import { searchGlobMatches } from './search-glob.ts';
 import { chooseTerminalShell } from './terminal-shell.ts';
 import { TerminalBook, type TerminalRunOptions } from './terminal-sessions.ts';
 import type { BrowserRequest, BrowserResult, Diagnostic, TeenvaHost } from './types.ts';
@@ -11,12 +12,29 @@ import { addGitWorktree, removeGitWorktree } from './worktree.ts';
 
 const execFileAsync = promisify(execFile);
 const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'dist', 'build']);
-const MAX_LIST = 200;
+/** Installed or generated folders that are left out as well. */
+const INSTALLED_DIRS = new Set(['.venv', 'venv', '__pycache__']);
+const MAX_FILES = 50_000;
+const MAX_FILE_BYTES = 2_000_000;
+/** Text that one `listFiles` call may hold. */
+const MAX_LISTED_BYTES = 300_000_000;
+const MAX_CHECKPOINT_BYTES = 200_000_000;
+const MAX_HITS = 80;
+const MAX_HIT_CHARS = 400;
+const HIT_NOTE = `Only the first ${MAX_HITS} matches are shown and there are more. Pass path or glob, or a more specific query.`;
+
+interface SavedFile {
+	bytes: Buffer;
+	mtimeMs: number;
+	size: number;
+}
 
 /** Filesystem host for the CLI. Paths outside the root are refused. */
 export class DiskHost implements TeenvaHost {
 	readonly workspaceRoot: string;
-	private checkpoints = new Map<string, Map<string, string | null>>();
+	/** Files at each checkpoint. A file without saved bytes was too large to keep. */
+	private checkpoints = new Map<string, { files: Map<string, SavedFile | undefined>; complete: boolean }>();
+	private saved = new Map<string, SavedFile>();
 	private checkpointCount = 0;
 	private terminals = new TerminalBook();
 	private browserSession: BrowserSession | undefined;
@@ -55,6 +73,7 @@ export class DiskHost implements TeenvaHost {
 
 	async writeFile(filePath: string, content: string): Promise<void> {
 		const target = this.inside(filePath);
+		await this.beforeChange(target);
 		if (content === '') {
 			await rm(target, { force: true });
 			return;
@@ -65,6 +84,7 @@ export class DiskHost implements TeenvaHost {
 
 	async writeBytes(filePath: string, bytes: Uint8Array): Promise<void> {
 		const target = this.inside(filePath);
+		await this.beforeChange(target);
 		await mkdir(path.dirname(target), { recursive: true });
 		await writeFile(target, bytes);
 	}
@@ -79,42 +99,75 @@ export class DiskHost implements TeenvaHost {
 	}
 
 	async deleteFile(filePath: string): Promise<void> {
-		await rm(this.inside(filePath), { force: true });
+		const target = this.inside(filePath);
+		await this.beforeChange(target);
+		await rm(target, { force: true });
 	}
 
+	/** Every text file with its content. Binary files and files over 2 MB are left out. */
 	async listFiles(): Promise<Array<{ path: string; content: string }>> {
 		const found: Array<{ path: string; content: string }> = [];
-		await walk(this.workspaceRoot, found);
+		let bytes = 0;
+		for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot)) {
+			if (found.length >= MAX_FILES || bytes >= MAX_LISTED_BYTES) {
+				break;
+			}
+			const text = await readText(file);
+			if (text && text !== 'too large') {
+				bytes += text.content.length;
+				found.push({ path: file, content: text.content });
+			}
+		}
+		return found;
+	}
+
+	async listPaths(): Promise<string[]> {
+		const found: string[] = [];
+		for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot)) {
+			found.push(file);
+		}
 		return found;
 	}
 
 	async search(input: { query: string; glob?: string; path?: string }): Promise<string> {
+		const hits: string[] = [];
+		let start = this.workspaceRoot;
+		let scope = input.path;
 		if (input.path) {
 			try {
-				const target = this.inside(input.path);
-				const content = await readFile(target, 'utf8');
-				return searchLines(path.relative(this.workspaceRoot, target), content, input.query);
-			} catch {
-				// A directory, or a missing file, falls through to the workspace walk.
-			}
-		}
-		const files = await this.listFiles();
-		const hits: string[] = [];
-		for (const file of files) {
-			if (input.path && !file.path.includes(input.path)) {
-				continue;
-			}
-			if (input.glob && !file.path.endsWith(input.glob.replace('*', ''))) {
-				continue;
-			}
-			const lines = file.content.split('\n');
-			for (let index = 0; index < lines.length && hits.length < 80; index++) {
-				if (lines[index].includes(input.query)) {
-					hits.push(`${path.relative(this.workspaceRoot, file.path)}:${index + 1}: ${lines[index].trim()}`);
+				const target = this.inside(input.path, true);
+				const info = await stat(target);
+				if (info.isFile()) {
+					const complete = addHits(hits, path.relative(this.workspaceRoot, target), await readFile(target, 'utf8'), input.query);
+					return searchReport(hits, complete ? [] : [HIT_NOTE]);
 				}
+				start = target;
+				scope = undefined;
+			} catch {
+				// Not a path in the workspace, so it only filters the paths below.
 			}
 		}
-		return hits.length > 0 ? hits.join('\n') : 'No matches.';
+		let searched = 0;
+		let tooLarge = 0;
+		for await (const file of workspaceFiles(start, this.workspaceRoot)) {
+			const relative = path.relative(this.workspaceRoot, file);
+			if ((scope && !file.includes(scope)) || (input.glob && !searchGlobMatches(this.workspaceRoot, file, input.glob))) {
+				continue;
+			}
+			if (searched >= MAX_FILES) {
+				return searchReport(hits, [`Search stopped after ${MAX_FILES} files, so later files were not searched. Pass path or glob to narrow it.`]);
+			}
+			const text = await readText(file);
+			if (text === 'too large') {
+				tooLarge++;
+				continue;
+			}
+			searched++;
+			if (text && !addHits(hits, relative, text.content, input.query)) {
+				return searchReport(hits, [HIT_NOTE]);
+			}
+		}
+		return searchReport(hits, tooLarge > 0 ? [`Not searched: ${tooLarge} file(s) over ${MAX_FILE_BYTES / 1_000_000} MB.`] : []);
 	}
 
 	async runArgv(file: string, args: string[], cwd: string, options?: { timeoutMs?: number }): Promise<{ exitCode: number; output: string }> {
@@ -152,36 +205,76 @@ export class DiskHost implements TeenvaHost {
 		await removeGitWorktree(this.workspaceRoot, host.workspaceRoot);
 	}
 
+	/**
+	 * Remembers every file. The bytes of files up to 2 MB are kept, within a total budget, and are shared by checkpoints
+	 * while a file does not change. A file that is not kept is saved when a tool of this host is about to change it.
+	 */
 	async checkpoint(): Promise<string> {
 		this.checkpointCount += 1;
 		const id = `cp-${this.checkpointCount}`;
-		const files = await this.listFiles();
-		const snapshot = new Map<string, string | null>();
-		for (const file of files) {
-			snapshot.set(file.path, file.content);
+		const files = new Map<string, SavedFile | undefined>();
+		let complete = true;
+		let kept = 0;
+		for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot)) {
+			if (files.size >= MAX_FILES) {
+				complete = false;
+				break;
+			}
+			const saved = await this.save(file, MAX_CHECKPOINT_BYTES - kept);
+			kept += saved?.bytes.length ?? 0;
+			files.set(file, saved);
 		}
-		this.checkpoints.set(id, snapshot);
+		this.checkpoints.set(id, { files, complete });
 		return id;
 	}
 
+	/** Puts changed files back and removes new ones. A file whose old content is unknown is left as it is, never deleted. */
 	async restore(checkpointId: string): Promise<void> {
-		const snapshot = this.checkpoints.get(checkpointId);
-		if (!snapshot) {
+		const checkpoint = this.checkpoints.get(checkpointId);
+		if (!checkpoint) {
 			throw new Error(`unknown checkpoint ${checkpointId}`);
 		}
-		const current = await this.listFiles();
-		for (const file of current) {
-			if (!snapshot.has(file.path)) {
-				await rm(file.path, { force: true });
+		if (checkpoint.complete) {
+			for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot)) {
+				if (!checkpoint.files.has(file)) {
+					await rm(file, { force: true });
+				}
 			}
 		}
-		for (const [filePath, content] of snapshot) {
-			if (content === null) {
-				await rm(filePath, { force: true });
-				continue;
+		for (const [file, saved] of checkpoint.files) {
+			if (saved && !(await readFile(file).catch(() => undefined))?.equals(saved.bytes)) {
+				await mkdir(path.dirname(file), { recursive: true });
+				await writeFile(file, saved.bytes);
 			}
-			await mkdir(path.dirname(filePath), { recursive: true });
-			await writeFile(filePath, content, 'utf8');
+		}
+	}
+
+	/** The bytes of a file, reused when it did not change since the last time. Undefined when it is larger than the budget. */
+	private async save(file: string, budget: number): Promise<SavedFile | undefined> {
+		try {
+			const info = await stat(file);
+			const known = this.saved.get(file);
+			if (known && known.mtimeMs === info.mtimeMs && known.size === info.size) {
+				return known;
+			}
+			if (info.size > Math.min(MAX_FILE_BYTES, budget)) {
+				return undefined;
+			}
+			const saved = { bytes: await readFile(file), mtimeMs: info.mtimeMs, size: info.size };
+			this.saved.set(file, saved);
+			return saved;
+		} catch {
+			return undefined;
+		}
+	}
+
+	/** Called before a tool of this host changes `file`: keeps the bytes for checkpoints that have none. */
+	private async beforeChange(file: string): Promise<void> {
+		this.saved.delete(file);
+		const missing = [...this.checkpoints.values()].filter(checkpoint => checkpoint.files.has(file) && !checkpoint.files.get(file));
+		const bytes = missing.length > 0 ? await readFile(file).catch(() => undefined) : undefined;
+		if (bytes) {
+			missing.forEach(checkpoint => checkpoint.files.set(file, { bytes, mtimeMs: 0, size: bytes.length }));
 		}
 	}
 
@@ -199,43 +292,55 @@ export class DiskHost implements TeenvaHost {
 	}
 }
 
-async function walk(directory: string, found: Array<{ path: string; content: string }>): Promise<void> {
-	if (found.length >= MAX_LIST) {
-		return;
-	}
-	const entries = await readdir(directory, { withFileTypes: true });
+/** Files of the workspace without installed and generated ones, in a stable order, one at a time. A folder that cannot be read is skipped. */
+async function* workspaceFiles(directory: string, root: string): AsyncGenerator<string> {
+	const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+	entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 	for (const entry of entries) {
-		if (found.length >= MAX_LIST) {
-			return;
-		}
-		if (SKIP_DIRS.has(entry.name)) {
-			continue;
-		}
 		const full = path.join(directory, entry.name);
 		if (entry.isDirectory()) {
-			await walk(full, found);
-			continue;
-		}
-		if (!entry.isFile()) {
-			continue;
-		}
-		try {
-			found.push({ path: full, content: await readFile(full, 'utf8') });
-		} catch {
-			continue;
+			if (!SKIP_DIRS.has(entry.name) && !INSTALLED_DIRS.has(entry.name) && path.relative(root, full) !== path.join('.teenva', 'sessions')) {
+				yield* workspaceFiles(full, root);
+			}
+		} else if (entry.isFile()) {
+			yield full;
 		}
 	}
 }
 
-function searchLines(filePath: string, content: string, query: string): string {
-	const hits: string[] = [];
-	const lines = content.split('\n');
-	for (let index = 0; index < lines.length && hits.length < 80; index++) {
-		if (lines[index].includes(query)) {
-			hits.push(`${filePath}:${index + 1}: ${lines[index].trim()}`);
+/** The text of a file. Undefined for a binary or unreadable file. */
+async function readText(file: string): Promise<{ content: string } | 'too large' | undefined> {
+	try {
+		if ((await stat(file)).size > MAX_FILE_BYTES) {
+			return 'too large';
 		}
+		const bytes = await readFile(file);
+		return bytes.subarray(0, 8_000).includes(0) ? undefined : { content: bytes.toString('utf8') };
+	} catch {
+		return undefined;
 	}
-	return hits.length > 0 ? hits.join('\n') : 'No matches.';
+}
+
+/** Adds the matching lines of one file. False when there are more matches than a search returns. */
+function addHits(hits: string[], filePath: string, content: string, query: string): boolean {
+	const lines = content.split('\n');
+	for (let index = 0; index < lines.length; index++) {
+		const at = lines[index]!.indexOf(query);
+		if (at < 0) {
+			continue;
+		}
+		if (hits.length >= MAX_HITS) {
+			return false;
+		}
+		const line = lines[index]!;
+		const text = line.length > MAX_HIT_CHARS ? `...${line.slice(Math.max(0, at - 100), Math.max(0, at - 100) + MAX_HIT_CHARS)}...` : line.trim();
+		hits.push(`${filePath}:${index + 1}: ${text}`);
+	}
+	return true;
+}
+
+function searchReport(hits: string[], notes: string[]): string {
+	return [hits.length > 0 ? hits.join('\n') : 'No matches.', ...notes].join('\n');
 }
 
 function commandFailure(error: unknown): { exitCode: number; output: string } {

@@ -1,0 +1,4 @@
+{
+  "title": "Import splits one contact in two",
+  "prompt": "importContacts in src/importer.js breaks on notes with a line break. The text `name,note\\n\"Ann \"\"AJ\"\" Jones\",\"line one\\nline two\"` (real newlines) gives two contacts instead of one with name `Ann \"AJ\" Jones`, and note `line one\\nline two`. Please fix."
+}

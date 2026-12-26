@@ -1,0 +1,44 @@
+2026-03-22 23:10:02,000 INFO addresscheck: customers_se.csv: 212 rows, 2 workers
+2026-03-22 23:10:04,400 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-22 23:10:04,603 INFO scheduler: tick: 4 due, 2 running
+2026-03-22 23:10:06,140 DEBUG lookup: Storgatan 57 found in 114ms
+2026-03-22 23:10:08,997 DEBUG gc: heap 165MB after minor collection
+2026-03-22 23:10:10,530 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-22 23:10:13,547 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-22 23:10:13,837 INFO metrics: flushed 177 series
+2026-03-22 23:10:14,600 INFO addresscheck: customers_se.csv: accepted 212, rejected 0
+2026-03-22 23:10:15,000 INFO addresscheck: customers_mix.csv: 87 rows, 2 workers
+2026-03-22 23:10:15,000 WARN lookup: geocoder slow: 1653ms
+2026-03-22 23:10:16,900 INFO addresscheck: rejected row 31: country not served (BR)
+2026-03-22 23:10:20,400 DEBUG addresscheck: row queue empty, workers finished
+2026-03-22 23:10:22,404 INFO scheduler: tick: 1 due, 2 running
+2026-03-22 23:10:23,228 INFO metrics: flushed 73 series
+2026-03-22 23:10:25,000 DEBUG addresscheck: still open: 1 (accepted 86, rejected 1)
+2026-03-22 23:10:25,842 INFO scheduler: tick: 3 due, 1 running
+2026-03-22 23:10:26,207 DEBUG lookup: Storgatan 71 found in 115ms
+2026-03-22 23:10:28,573 INFO scheduler: tick: 3 due, 0 running
+2026-03-22 23:10:35,000 DEBUG addresscheck: still open: 1 (accepted 86, rejected 1)
+2026-03-22 23:10:35,341 DEBUG lookup: Havnegade 24 found in 192ms
+2026-03-22 23:10:36,067 WARN lookup: geocoder slow: 1337ms
+2026-03-22 23:10:40,509 DEBUG gc: heap 140MB after minor collection
+2026-03-22 23:10:41,608 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-22 23:10:41,981 DEBUG gc: heap 226MB after minor collection
+2026-03-22 23:10:42,708 DEBUG gc: heap 215MB after minor collection
+2026-03-22 23:10:44,656 DEBUG gc: heap 193MB after minor collection
+2026-03-22 23:10:45,000 ERROR addresscheck: CheckTimeout: address check timed out after 30s
+2026-03-22 23:10:45,916 INFO scheduler: tick: 4 due, 0 running
+2026-03-22 23:10:46,000 INFO addresscheck: customers_no.csv: 64 rows, 2 workers
+2026-03-22 23:10:48,691 INFO metrics: flushed 127 series
+2026-03-22 23:10:51,221 DEBUG lookup: Havnegade 40 found in 222ms
+2026-03-22 23:10:52,200 INFO addresscheck: customers_no.csv: accepted 64, rejected 0
+2026-03-22 23:10:52,678 DEBUG lookup: Storgatan 13 found in 300ms
+2026-03-22 23:10:59,254 DEBUG lookup: Storgatan 28 found in 191ms
+2026-03-22 23:11:03,379 WARN lookup: geocoder slow: 937ms
+2026-03-22 23:11:05,936 DEBUG lookup: Havnegade 7 found in 126ms
+2026-03-22 23:11:11,683 WARN lookup: geocoder slow: 1105ms
+2026-03-22 23:11:12,433 DEBUG lookup: Storgatan 2 found in 191ms
+2026-03-22 23:11:13,041 INFO metrics: flushed 117 series
+2026-03-22 23:11:13,906 WARN lookup: geocoder slow: 1619ms
+2026-03-22 23:11:15,578 WARN config: LOG_SAMPLE_RATE not set, using 1.0
+2026-03-22 23:11:18,289 INFO metrics: flushed 137 series
+2026-03-22 23:11:18,686 DEBUG lookup: Havnegade 8 found in 203ms

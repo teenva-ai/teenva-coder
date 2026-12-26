@@ -1,83 +1,100 @@
 ---
 name: agent-customization
-user-invocable: false # don't show as slash command, we have sepcialized create-agent, create-instructions, create-hook prompts for that
-description: '**WORKFLOW SKILL** — Create, update, review, fix, or debug VS Code agent customization files (.instructions.md, .prompt.md, .agent.md, SKILL.md, copilot-instructions.md, AGENTS.md). USE FOR: saving coding preferences; troubleshooting why instructions/skills/agents are ignored or not invoked; configuring applyTo patterns; defining tool restrictions; creating custom agent modes or specialized workflows; packaging domain knowledge; fixing YAML frontmatter syntax. DO NOT USE FOR: general coding questions (use default agent); runtime debugging or error diagnosis; MCP server configuration (use MCP docs directly); VS Code extension development. INVOKES: file system tools (read/write customization files), ask-questions tool (interview user for requirements), subagents for codebase exploration. FOR SINGLE OPERATIONS: For quick YAML frontmatter fixes or creating a single file from a known pattern, edit the file directly — no skill needed.'
+user-invocable: false
+description: 'Create, update or fix the files that guide this agent: AGENTS.md, rules, skills, custom agents, prompt files and hooks. Load when the user wants to save a coding preference, or asks why one of these files is not picked up.'
 ---
 
-# Agent Customization
+# Agent customization
 
-## Decision Flow
+## Choose the file
 
-| Primitive | When to Use |
-|-----------|-------------|
-| agent instructions | Always-on, applies everywhere in the project |
-| File Instructions | Explicit via `applyTo` patterns, or on-demand via `description` |
-| MCP | Integrates external systems, APIs, or data |
-| Hooks | Deterministic shell commands at agent lifecycle points (block tools, auto-format, inject context) |
-| Custom Agents | Subagents for context isolation, or multi-stage workflows with tool restrictions |
-| Prompts | Single focused task with parameterized inputs |
-| Skills | On-demand workflow with bundled assets (scripts/templates) |
+| Need | File |
+| --- | --- |
+| Applies to every task in the project | `AGENTS.md` in the root |
+| Applies to some files only | Rule: `.teenva/rules/<name>.md` |
+| A workflow for one kind of task | Skill: `.agents/skills/<name>/SKILL.md` |
+| A helper with its own instructions | Custom agent: `.teenva/agents/<name>.md` |
+| A saved request the user runs with `/name` | Prompt: `.github/prompts/<name>.prompt.md` |
+| Something that must always happen or be blocked | Hook: `.teenva/hooks.json` |
 
-## Quick Reference
+Update an existing file that covers the subject instead of adding a second one. Files outside the workspace cannot be written from here. For a personal file, give the user the path and the content.
 
-Consult the reference docs for templates, domain examples, advanced frontmatter options, asset organization, anti-patterns, and creation checklists. If the references are not enough, load the official documentation links for each primitive.
+## Writing
 
-| Type | File | Location | Reference |
-|------|------|----------|-----------|
-| agent instructions | `copilot-instructions.md`, `AGENTS.md` | `.github/` or root | [Link](./references/agent-instructions.md) |
-| File Instructions | `*.instructions.md` | `.github/instructions/` | [Link](./references/instructions.md) |
-| Prompts | `*.prompt.md` | `.github/prompts/` | [Link](./references/prompts.md) |
-| Hooks | `*.json` | `.github/hooks/` | [Link](./references/hooks.md) |
-| Custom Agents | `*.agent.md` | `.github/agents/` | [Link](./references/agents.md) |
-| Skills | `SKILL.md` | `.github/skills/<name>/`, `.agents/skills/<name>/`, `.claude/skills/<name>/` | [Link](./references/skills.md) |
+- Keep only lines that change what the agent does. Link to existing docs instead of copying them.
+- Put front matter between `---` lines, use spaces, and quote a value that contains a colon.
+- The description decides when a skill or agent is used. Say what it does and when to use it, with the words a user would type.
 
-**User-level**: `{{VSCODE_USER_PROMPTS_FOLDER}}/` (*.prompt.md, *.instructions.md, *.agent.md; not skills)
-Customizations roam with user's settings sync
+## AGENTS.md and rules
 
-## Creation Process
+Cover build and test commands, structure, and conventions that differ from common practice. Keep each file under 4,000 characters, because longer ones are cut.
 
-If you need to explore or validate patterns in the codebase, use a read-only subagent. If the ask-questions tool is available, use it to interview the user and clarify requirements.
+A rule without front matter applies to every task. To limit it to some files, add `globs`:
 
-Follow these steps when creating any customization file.
+```markdown
+---
+globs: src/api/**/*.ts, src/routes/**/*.ts
+---
+Validate request bodies with the shared schema helpers.
+```
 
-### 1. Determine Scope
+## Skills
 
-Ask the user where they want the customization:
-- **Workspace**: For project-specific, team-shared customizations → `.github/` folder
-- **User profile**: For personal, cross-workspace customizations → `{{VSCODE_USER_PROMPTS_FOLDER}}/`
+Use the same name for the folder and `name`, in lowercase with hyphens. If they differ, the folder name is used. A skill without a `description` is not offered to the agent.
 
-### 2. Choose the Right Primitive
+```markdown
+---
+name: release-notes
+description: 'Write release notes from merged changes. Use when the user asks for release notes or a changelog.'
+---
+1. First step
+2. Second step
+```
 
-Use the Decision Flow above to select the appropriate file type based on the user's need.
+Put long reference text or scripts in the same folder and link to them with `./`. Add `disable-model-invocation: true` if only the user should start it.
 
-### 3. Create the File
+## Custom agents
 
-Create the file directly at the appropriate path:
-- Use the location tables in each reference file
-- Include required frontmatter as needed
-- Add the body content following the templates
+`name` is required, and the agent is chosen by its `description`. Keep each on one line. The text below them is the agent's instructions, up to 8,000 characters. The agent does not see this conversation.
 
-### 4. Validate
+```markdown
+---
+name: api-reviewer
+description: 'Reviews API changes for breaking changes. Use after editing routes.'
+---
+Compare the changed routes with their callers. Report each breaking change with file and line. Do not edit files.
+```
 
-After creating:
-- Confirm the file is in the correct location
-- Verify frontmatter syntax (YAML between `---` markers)
-- Check that `description` is present and meaningful
+If the user wants to pick the agent in the chat menu or limit its tools, use `.github/agents/<name>.agent.md` instead, with `tools: [read, search]` in the front matter. Other tool names are `edit`, `execute`, `web`, `agent` and `todo`.
 
-## Edge Cases
+## Prompts
 
-**Instructions vs Skill?** Does this apply to *most* work, or *specific* tasks? Most → Instructions. Specific → Skill.
+```markdown
+---
+description: 'Generate tests for the selected code'
+argument-hint: 'What to test'
+---
+Write tests for the given code. Follow the test style already in the project.
+```
 
-**Skill vs Prompt?** Both appear as slash commands in chat (type `/`). Multi-step workflow with bundled assets → Skill. Single focused task with inputs → Prompt.
+## Hooks
 
-**Skill vs Custom Agent?** Same capabilities for all steps → Skill. Need context isolation (subagent returns single output) or different tool restrictions per stage → Custom Agent.
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      { "command": "node .teenva/hooks/check-command.js", "matcher": "run_in_terminal", "failClosed": true }
+    ]
+  }
+}
+```
 
-**Hooks vs Instructions?** Instructions *guide* agent behavior (non-deterministic). Hooks *enforce* behavior via shell commands at lifecycle events like `preToolUse` or `postToolUse` — they can block operations, require approval, or run formatters deterministically. Hooks can be defined in standalone `.json` files (see [hooks reference](./references/hooks.md)) or inline in custom agent frontmatter via the `hooks` attribute (see [agents reference](./references/agents.md)).
+- Events: `TaskStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `beforeReadFile`, `afterFileEdit`, `subagentStart`, `subagentStop`, `PreCompact`, `TaskComplete`.
+- `command` runs a script inside the workspace, directly or with `node`, `python3` or `bash`. It has 5 seconds.
+- `matcher` is text to find in the tool name, command or path, or a pattern written as `/pattern/`.
+- The script reads JSON from standard input with `event`, `tool`, `path` and `command`. It prints `{"action": "allow"}`, or `block` or `inject` with a `message`. `block` can stop only `TaskStart`, `UserPromptSubmit`, `PreToolUse`, `beforeReadFile` and `subagentStart`.
+- `failClosed: true` blocks the action when the command cannot start, times out or prints invalid JSON. A script that crashes or prints nothing still allows it, so catch errors and print `block`.
 
-## Common Pitfalls
+## Check
 
-**Description is the discovery surface.** The `description` field is how the agent decides whether to load a skill, instruction, or agent. If trigger phrases aren't IN the description, the agent won't find it. Use the "Use when..." pattern with specific keywords.
-
-**YAML frontmatter silent failures.** Unescaped colons in values, tabs instead of spaces, `name` that doesn't match folder name — all cause silent failures with no error message. Always quote descriptions that contain colons: `description: "Use when: doing X"`.
-
-**`applyTo: "**"` burns context.** This means "always included for every file request" — it loads the instruction into the context window on every interaction, even when irrelevant. Use specific globs (`**/*.py`, `src/api/**`) unless the instruction truly applies to all files.
+Confirm the path, the front matter and the matching names. For a hook, run the script once with sample input.

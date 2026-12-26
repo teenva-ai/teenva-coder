@@ -1,0 +1,46 @@
+05:28:01.000 | INFO  | geocoder       | geocoder 5.1.0 starting, loading address index
+05:28:01.400 | INFO  | traffic        | http server listening addr=0.0.0.0:8090
+05:28:02.019 | INFO  | http           | GET /healthz 200 3ms
+05:28:02.165 | DEBUG | gc             | heap 137MB after minor collection
+05:28:02.810 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:28:06.660 | INFO  | metrics        | flushed 74 series
+05:28:06.666 | INFO  | http           | GET /metrics 200 11ms
+05:28:07.900 | INFO  | geocoder       | index loaded: 2.1M addresses
+05:28:08.000 | INFO  | geocoder       | http server listening addr=0.0.0.0:8085
+05:28:08.150 | INFO  | metrics        | flushed 143 series
+05:28:08.303 | DEBUG | gc             | heap 178MB after minor collection
+05:28:09.434 | WARN  | http           | slow request GET /api/v1/summary 1163ms
+05:28:12.000 | INFO  | traffic        | tile 3507db refreshed
+05:28:12.604 | WARN  | http           | slow request GET /api/v1/summary 1183ms
+05:28:13.221 | INFO  | scheduler      | tick: 1 due, 1 running
+05:28:13.325 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:28:17.715 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:28:19.762 | INFO  | http           | GET /healthz 200 6ms
+05:28:22.110 | WARN  | traffic        | provider answered slowly: 1266ms
+05:28:24.421 | WARN  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:28:26.790 | DEBUG | gc             | heap 195MB after minor collection
+05:28:28.374 | DEBUG | gc             | heap 189MB after minor collection
+05:28:30.000 | INFO  | planner        | planning 164 stops for 22 vehicles
+05:28:30.100 | DEBUG | planner        | connected traffic.internal:8090 in 41ms
+05:28:33.100 | WARN  | planner        | geocoder.internal:8080 no connection after 3000ms
+05:28:33.100 | ERROR | planner        | Error: route planning timed out
+05:28:33.819 | INFO  | scheduler      | tick: 4 due, 1 running
+05:28:34.203 | INFO  | http           | GET /healthz 200 5ms
+05:28:36.331 | WARN  | traffic        | provider answered slowly: 2246ms
+05:28:42.338 | INFO  | traffic        | tile c76902 refreshed
+05:28:48.222 | INFO  | scheduler      | tick: 4 due, 1 running
+05:28:50.000 | INFO  | planner        | planning 164 stops for 22 vehicles
+05:28:50.100 | DEBUG | planner        | connected traffic.internal:8090 in 38ms
+05:28:50.961 | WARN  | traffic        | provider answered slowly: 1738ms
+05:28:52.388 | INFO  | http           | GET /metrics 200 4ms
+05:28:53.100 | WARN  | planner        | geocoder.internal:8080 no connection after 3000ms
+05:28:53.100 | ERROR | planner        | Error: route planning timed out
+05:28:57.957 | INFO  | scheduler      | tick: 3 due, 0 running
+05:28:58.081 | INFO  | metrics        | flushed 47 series
+05:29:00.224 | INFO  | http           | GET /healthz 200 3ms
+05:29:00.383 | WARN  | http           | slow request GET /api/v1/summary 1556ms
+05:29:01.371 | INFO  | http           | GET /metrics 200 19ms
+05:29:05.509 | WARN  | http           | slow request GET /api/v1/summary 1648ms
+05:29:06.911 | INFO  | traffic        | tile 34d0eb refreshed
+05:29:10.225 | INFO  | http           | GET /metrics 200 13ms
+05:29:14.461 | INFO  | metrics        | flushed 107 series

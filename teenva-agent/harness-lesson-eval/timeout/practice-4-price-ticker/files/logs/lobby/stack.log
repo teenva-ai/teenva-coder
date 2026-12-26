@@ -1,0 +1,39 @@
+2026-09-01T07:00:00.256Z DEBUG [gc] heap 236MB after minor collection
+2026-09-01T07:00:00.571Z INFO  [metrics] flushed 130 series
+2026-09-01T07:00:01.000Z INFO  [quotes-a] accepting connections on 7001
+2026-09-01T07:00:01.600Z INFO  [quotes-b] accepting connections on 7011
+2026-09-01T07:00:02.135Z INFO  [http] GET /healthz 200 6ms
+2026-09-01T07:00:02.151Z INFO  [http] GET /healthz 200 1ms
+2026-09-01T07:00:05.324Z DEBUG [gc] heap 237MB after minor collection
+2026-09-01T07:00:07.309Z WARN  [http] slow request GET /api/v1/summary 1534ms
+2026-09-01T07:00:09.000Z DEBUG [ticker] quotes-a.internal:7001 connected in 1480ms
+2026-09-01T07:00:09.540Z DEBUG [gc] heap 220MB after minor collection
+2026-09-01T07:00:10.846Z INFO  [metrics] flushed 118 series
+2026-09-01T07:00:11.100Z WARN  [ticker] quotes-b.internal:7001 not connected after 2000ms
+2026-09-01T07:00:11.100Z ERROR [ticker] Error: price ticker timed out
+2026-09-01T07:00:13.040Z INFO  [http] GET /metrics 200 13ms
+2026-09-01T07:00:14.838Z INFO  [http] GET /metrics 200 3ms
+2026-09-01T07:00:14.863Z INFO  [http] GET /healthz 200 4ms
+2026-09-01T07:00:15.170Z INFO  [scheduler] tick: 1 due, 0 running
+2026-09-01T07:00:18.512Z DEBUG [gc] heap 122MB after minor collection
+2026-09-01T07:00:19.260Z INFO  [http] GET /metrics 200 10ms
+2026-09-01T07:00:19.759Z WARN  [http] slow request GET /api/v1/summary 1895ms
+2026-09-01T07:00:20.959Z INFO  [http] GET /healthz 200 4ms
+2026-09-01T07:00:21.230Z DEBUG [gc] heap 209MB after minor collection
+2026-09-01T07:00:24.000Z WARN  [http] slow request GET /api/v1/summary 1427ms
+2026-09-01T07:00:25.691Z INFO  [metrics] flushed 104 series
+2026-09-01T07:00:26.940Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-01T07:00:29.707Z INFO  [http] GET /healthz 200 4ms
+2026-09-01T07:00:33.691Z INFO  [scheduler] tick: 2 due, 0 running
+2026-09-01T07:00:34.182Z INFO  [http] GET /metrics 200 9ms
+2026-09-01T07:00:35.423Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-01T07:00:36.570Z INFO  [scheduler] tick: 2 due, 0 running
+2026-09-01T07:00:38.834Z INFO  [scheduler] tick: 1 due, 2 running
+2026-09-01T07:00:40.952Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-01T07:00:41.318Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-01T07:00:41.828Z INFO  [scheduler] tick: 3 due, 0 running
+2026-09-01T07:00:42.530Z INFO  [metrics] flushed 75 series
+2026-09-01T07:00:43.359Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-09-01T07:00:47.795Z WARN  [http] slow request GET /api/v1/summary 1841ms
+2026-09-01T07:00:48.767Z WARN  [http] slow request GET /api/v1/summary 1522ms
+2026-09-01T07:00:49.418Z INFO  [http] GET /metrics 200 9ms

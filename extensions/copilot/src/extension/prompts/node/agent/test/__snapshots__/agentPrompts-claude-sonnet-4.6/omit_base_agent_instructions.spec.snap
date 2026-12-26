@@ -1,6 +1,6 @@
 ### User
 ~~~md
-When generating code, please follow these user provided coding instructions. You can ignore an instruction if it contradicts a system message.
+Follow these project and user instructions when you write code.
 <instructions>
 This is a test custom instruction file
 </instructions>
@@ -27,9 +27,6 @@ No user preferences or notes saved yet. Use the memory tool to store persistent 
 <sessionMemory>
 Session memory (/memories/session/) is empty. No session notes have been created yet.
 </sessionMemory>
-<repoMemory>
-Repository memory (/memories/repo/) is empty. No workspace-scoped notes have been created yet.
-</repoMemory>
 
 ~~~
 

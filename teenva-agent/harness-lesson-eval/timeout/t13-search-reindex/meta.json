@@ -1,0 +1,4 @@
+{
+  "title": "Product reindex times out",
+  "prompt": "Hi! `src/reindex.js` times out since the search cluster maintenance last weekend. New products don't show up in search. Can you fix it so that a reindex still waits until every shard has confirmed, within the same 45 seconds?"
+}

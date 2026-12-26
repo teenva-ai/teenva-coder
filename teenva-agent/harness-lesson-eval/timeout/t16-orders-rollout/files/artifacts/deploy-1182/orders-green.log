@@ -1,0 +1,46 @@
+2026-05-19T16:02:01.000Z INFO  [boot] orders 9.0.0 starting (framework 4.0)
+2026-05-19T16:02:01.065Z WARN  [db] query took 687ms (threshold 500ms): refresh of view daily_totals
+2026-05-19T16:02:06.882Z INFO  [kafka] joined group orders, 2 partitions
+2026-05-19T16:02:08.201Z INFO  [kafka] joined group orders, 5 partitions
+2026-05-19T16:02:09.000Z INFO  [http] GET /healthz 503 1ms ua=kube-probe/1.31
+2026-05-19T16:02:11.417Z WARN  [jvm] biased locking option ignored
+2026-05-19T16:02:11.728Z WARN  [jvm] biased locking option ignored
+2026-05-19T16:02:16.296Z INFO  [kafka] joined group orders, 4 partitions
+2026-05-19T16:02:17.143Z WARN  [db] query took 940ms (threshold 500ms): refresh of view daily_totals
+2026-05-19T16:02:19.000Z INFO  [http] GET /healthz 503 1ms ua=kube-probe/1.31
+2026-05-19T16:02:19.350Z INFO  [db] autovacuum on table sessions: removed 472 rows
+2026-05-19T16:02:19.802Z INFO  [kafka] joined group orders, 5 partitions
+2026-05-19T16:02:22.327Z DEBUG [db] checkpoint complete, 266 buffers written
+2026-05-19T16:02:24.965Z WARN  [cache] warm-up at 68%
+2026-05-19T16:02:27.000Z INFO  [http] GET /health 404 1ms ua=rollout-wait/2
+2026-05-19T16:02:27.146Z INFO  [http] GET /version 200 1ms ua=curl/8.5
+2026-05-19T16:02:28.400Z INFO  [boot] started in 27.4s
+2026-05-19T16:02:29.000Z INFO  [http] GET /healthz 200 2ms ua=kube-probe/1.31
+2026-05-19T16:02:32.000Z INFO  [http] GET /health 404 1ms ua=rollout-wait/2
+2026-05-19T16:02:32.507Z INFO  [http] GET /version 200 2ms ua=curl/8.5
+2026-05-19T16:02:35.079Z INFO  [kafka] joined group orders, 7 partitions
+2026-05-19T16:02:36.222Z INFO  [http] GET /version 200 5ms ua=curl/8.5
+2026-05-19T16:02:37.000Z INFO  [http] GET /health 404 1ms ua=rollout-wait/2
+2026-05-19T16:02:39.000Z INFO  [http] GET /healthz 200 1ms ua=kube-probe/1.31
+2026-05-19T16:02:39.137Z WARN  [jvm] biased locking option ignored
+2026-05-19T16:02:47.877Z WARN  [db] query took 988ms (threshold 500ms): refresh of view daily_totals
+2026-05-19T16:02:53.460Z INFO  [db] autovacuum on table sessions: removed 640 rows
+2026-05-19T16:02:54.186Z WARN  [cache] warm-up at 90%
+2026-05-19T16:02:56.504Z DEBUG [db] checkpoint complete, 774 buffers written
+2026-05-19T16:03:00.923Z INFO  [db] autovacuum on table sessions: removed 670 rows
+2026-05-19T16:03:02.000Z INFO  [http] GET /health 404 1ms ua=rollout-wait/2
+2026-05-19T16:03:13.963Z DEBUG [db] checkpoint complete, 819 buffers written
+2026-05-19T16:03:14.922Z INFO  [db] autovacuum on table sessions: removed 84 rows
+2026-05-19T16:03:15.140Z INFO  [db] autovacuum on table sessions: removed 528 rows
+2026-05-19T16:03:19.436Z INFO  [http] GET /version 200 4ms ua=curl/8.5
+2026-05-19T16:03:23.032Z WARN  [jvm] biased locking option ignored
+2026-05-19T16:03:23.873Z WARN  [db] query took 884ms (threshold 500ms): refresh of view daily_totals
+2026-05-19T16:03:24.959Z DEBUG [db] checkpoint complete, 448 buffers written
+2026-05-19T16:03:26.249Z WARN  [cache] warm-up at 35%
+2026-05-19T16:03:30.259Z WARN  [jvm] biased locking option ignored
+2026-05-19T16:03:30.392Z WARN  [cache] warm-up at 14%
+2026-05-19T16:03:32.000Z ERROR [rollout] RolloutTimeout: rollout of orders timed out after 90s
+2026-05-19T16:03:35.000Z INFO  [boot] received SIGTERM, stopping
+2026-05-19T16:03:42.057Z DEBUG [db] checkpoint complete, 698 buffers written
+2026-05-19T16:03:46.271Z INFO  [http] GET /version 200 3ms ua=curl/8.5
+2026-05-19T16:03:48.240Z WARN  [db] query took 577ms (threshold 500ms): refresh of view daily_totals

@@ -1,0 +1,48 @@
+19:00:00.095 | INFO  | db             | autovacuum on table sessions: removed 366 rows
+19:00:00.277 | INFO  | db             | autovacuum on table sessions: removed 145 rows
+19:00:02.000 | INFO  | rebalance      | 46 transfers planned, 4 in parallel
+19:00:02.955 | DEBUG | db             | checkpoint complete, 239 buffers written
+19:00:03.353 | INFO  | ledger         | entry 42127 appended in 449ms
+19:00:07.673 | WARN  | ledger         | append retried once
+19:00:10.512 | DEBUG | db             | checkpoint complete, 566 buffers written
+19:00:11.276 | DEBUG | db             | checkpoint complete, 890 buffers written
+19:00:11.485 | INFO  | ledger         | entry 49605 appended in 181ms
+19:00:12.294 | WARN  | db             | query took 930ms (threshold 500ms): refresh of view daily_totals
+19:00:13.565 | INFO  | rebalance      | T-337 done
+19:00:15.640 | INFO  | ledger         | entry 49588 appended in 622ms
+19:00:16.720 | WARN  | ledger         | append retried once
+19:00:18.132 | INFO  | rebalance      | T-331 done
+19:00:20.000 | DEBUG | locks          | T-501 took oslo
+19:00:20.010 | DEBUG | locks          | T-502 took bergen
+19:00:20.060 | DEBUG | locks          | T-501 waits for bergen (held by T-502)
+19:00:20.070 | DEBUG | locks          | T-502 waits for oslo (held by T-501)
+19:00:21.287 | WARN  | ledger         | append retried once
+19:00:21.400 | WARN  | ledger         | append took 1310ms for T-499
+19:00:25.060 | ERROR | rebalance      | T-501 oslo -> bergen: Error: transfer timed out
+19:00:25.070 | ERROR | rebalance      | T-502 bergen -> oslo: Error: transfer timed out
+19:00:28.101 | WARN  | db             | query took 573ms (threshold 500ms): refresh of view daily_totals
+19:00:28.237 | WARN  | ledger         | append retried once
+19:00:31.668 | INFO  | db             | autovacuum on table sessions: removed 900 rows
+19:00:33.000 | DEBUG | locks          | T-517 took malmo
+19:00:33.020 | DEBUG | locks          | T-518 took oslo
+19:00:33.050 | DEBUG | locks          | T-517 waits for oslo (held by T-518)
+19:00:33.060 | DEBUG | locks          | T-518 waits for malmo (held by T-517)
+19:00:33.285 | INFO  | db             | autovacuum on table sessions: removed 388 rows
+19:00:33.989 | DEBUG | db             | checkpoint complete, 689 buffers written
+19:00:37.772 | WARN  | db             | query took 877ms (threshold 500ms): refresh of view daily_totals
+19:00:38.060 | ERROR | rebalance      | T-518 oslo -> malmo: Error: transfer timed out
+19:00:38.072 | INFO  | db             | autovacuum on table sessions: removed 566 rows
+19:00:38.832 | DEBUG | db             | checkpoint complete, 120 buffers written
+19:00:39.801 | WARN  | ledger         | append retried once
+19:00:40.000 | INFO  | rebalance      | 42 of 46 transfers done
+19:00:42.414 | INFO  | rebalance      | T-418 done
+19:00:42.630 | WARN  | db             | query took 701ms (threshold 500ms): refresh of view daily_totals
+19:00:44.383 | INFO  | ledger         | entry 40709 appended in 639ms
+19:00:44.732 | WARN  | db             | query took 670ms (threshold 500ms): refresh of view daily_totals
+19:00:44.893 | INFO  | rebalance      | T-438 done
+19:00:46.199 | INFO  | ledger         | entry 44116 appended in 405ms
+19:00:46.622 | INFO  | ledger         | entry 47038 appended in 332ms
+19:00:47.398 | INFO  | rebalance      | T-450 done
+19:00:49.140 | WARN  | db             | query took 607ms (threshold 500ms): refresh of view daily_totals
+19:00:49.659 | DEBUG | db             | checkpoint complete, 816 buffers written
+19:00:49.662 | INFO  | db             | autovacuum on table sessions: removed 267 rows

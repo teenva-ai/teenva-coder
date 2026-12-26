@@ -280,8 +280,8 @@ suite('PlanAgentProvider', () => {
 		const content = await getAgentContent(agents[0]);
 
 		// Should preserve body content
-		assert.ok(content.includes('You are a PLANNING AGENT, pairing with the user'));
-		assert.ok(content.includes('Your SOLE responsibility is planning. NEVER start implementation.'));
+		assert.ok(content.includes('Plan the work and stop there. Do not edit files or start the implementation.'));
+		assert.ok(content.includes('#tool:vscode/askQuestions'));
 	});
 
 	test('handles empty additionalTools array gracefully', async () => {
@@ -410,6 +410,17 @@ suite('PlanAgentProvider', () => {
 		assert.ok(body.includes('Search the codebase to gather context'));
 		assert.ok(!body.includes('Run the *Explore* subagent'));
 		assert.ok(!body.includes('#tool:searchSubagent'));
+	});
+
+	test('buildAgentBody fills the research section and does not save the plan to memory', () => {
+		for (const body of [PlanAgentProvider.buildAgentBody(true, true), PlanAgentProvider.buildAgentBody(false, true), PlanAgentProvider.buildAgentBody(false, false)]) {
+			assert.ok(!body.includes('discoverySection'));
+			assert.ok(!body.includes('Explore agent on'));
+			assert.ok(!body.includes('/memories/'));
+			assert.ok(!body.includes('#tool:vscode/memory'));
+			assert.ok(body.includes('```markdown\n## Plan: {short title}'));
+			assert.ok(body.endsWith('tell them to select Start Implementation.'));
+		}
 	});
 
 	test('excludes agent tool and Explore subagent when explore is disabled', async () => {

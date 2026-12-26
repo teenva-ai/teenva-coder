@@ -1,0 +1,4 @@
+{
+  "title": "Gallery thumbnails time out",
+  "prompt": "Some gallery pages fail with 'thumbnail timed out' while others load instantly, and I can't tell why. The code is in gallery/renderer.py. Please find the reason and fix it, the 6 second limit stays."
+}

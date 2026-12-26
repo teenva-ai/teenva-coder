@@ -1,0 +1,4 @@
+{
+  "title": "Interest is a cent too low",
+  "prompt": "yearly_interest(Decimal('200.50'), '1%') in bank/interest.py returns the wrong amount, 2.00 instead of 2.01. The exact interest is 2.005 and we always round half a cent up. Please fix."
+}

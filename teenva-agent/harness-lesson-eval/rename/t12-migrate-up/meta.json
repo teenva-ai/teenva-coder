@@ -1,0 +1,4 @@
+{
+  "title": "Rename runMigrations to migrateUp",
+  "prompt": "Please rename `runMigrations` from src/db/migrations.js to `migrateUp`, without an alias. `runMigrationsDry` is a different thing and keeps its name."
+}

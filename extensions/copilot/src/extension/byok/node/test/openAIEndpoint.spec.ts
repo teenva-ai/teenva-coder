@@ -5,6 +5,19 @@
 
 import { Raw } from '@vscode/prompt-tsx';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** Teenva settings of the current test. Undefined leaves the editor API without a workspace, as in the other tests. */
+const teenva = vi.hoisted(() => ({ settings: undefined as Record<string, unknown> | undefined }));
+
+vi.mock('vscode', async importOriginal => {
+	const actual = await importOriginal<object>();
+	const workspace = { getConfiguration: () => ({ get: (key: string) => teenva.settings?.[key] }) };
+	return new Proxy({ ...actual } as Record<string, unknown>, {
+		has: () => true,
+		get: (target, key) => key === 'workspace' && teenva.settings ? workspace : target[key as string],
+	});
+});
+
 import { ChatFetchResponseType, ChatResponse } from '../../../../platform/chat/common/commonTypes';
 import { ConfigKey, IConfigurationService } from '../../../../platform/configuration/common/configurationService';
 import { IChatModelInformation, ModelSupportedEndpoint } from '../../../../platform/endpoint/common/endpointProvider';
@@ -143,6 +156,7 @@ describe('OpenAIEndpoint - Reasoning Properties', () => {
 	});
 
 	afterEach(() => {
+		teenva.settings = undefined;
 		disposables.clear();
 		vi.restoreAllMocks();
 	});
@@ -297,6 +311,37 @@ describe('OpenAIEndpoint - Reasoning Properties', () => {
 			expect(messages[0].cot_summary).toBe('some reasoning');
 			expect(messages[0].reasoning_content).toBeUndefined();
 			expect(messages[0].reasoning).toBeUndefined();
+		});
+
+		describe('Teenva model that is not declared as thinking', () => {
+			const bodyFor = (id: string, settings: Record<string, unknown> = {}) => {
+				teenva.settings = settings;
+				const endpoint = instaService.createInstance(OpenAIEndpoint, {
+					...modelMetadata,
+					id,
+					supported_endpoints: [ModelSupportedEndpoint.ChatCompletions],
+					capabilities: { ...modelMetadata.capabilities, supports: { ...modelMetadata.capabilities.supports, thinking: false } }
+				}, 'test-api-key', 'http://localhost/api/chat/completions');
+				const body = endpoint.createRequestBody(createTestOptions([createThinkingMessage('r1', ['Read the file ', 'first.'])]));
+				endpoint.interceptBody(body);
+				return body;
+			};
+			const loopOn = { 'teenva.agent.useCopilotLoop': true };
+
+			it('sends its earlier reasoning back once and keeps the temperature the user set', () => {
+				const body = bodyFor('teenva-ai', { ...loopOn, 'teenva.agent.temperature': 0.4 });
+				const [message] = body.messages as ThinkingDataInMessage[];
+				expect({ reasoning: message.reasoning_content, alias: message.reasoning, temperature: body.temperature }).toEqual({ reasoning: 'Read the file first.', alias: undefined, temperature: 0.4 });
+			});
+
+			it.each([
+				['another model', 'test-model', loopOn],
+				['the setting off', 'teenva-ai', { ...loopOn, 'teenva.agent.replayReasoning': false }],
+				['the coding-agent loop off', 'teenva-ai', { 'teenva.agent.useCopilotLoop': false }],
+			])('sends no reasoning for %s', (_name, id, settings) => {
+				const [message] = bodyFor(id, settings).messages as ThinkingDataInMessage[];
+				expect(message.reasoning_content).toBeUndefined();
+			});
 		});
 
 		it('should handle multiple messages with thinking content', () => {

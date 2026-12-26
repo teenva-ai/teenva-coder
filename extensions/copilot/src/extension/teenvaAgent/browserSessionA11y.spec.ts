@@ -119,4 +119,19 @@ suite('a11y-check skill', () => {
 		const manifest = JSON.parse(fs.readFileSync(path.join(copilotRoot, 'package.json'), 'utf-8')) as { contributes: { chatSkills: { path: string }[] } };
 		expect(manifest.contributes.chatSkills.some(skill => skill.path === './assets/prompts/skills/a11y-check/SKILL.md')).toBe(true);
 	});
+
+	// run_playwright_code puts the code inside `async (page) => { ... }`, so a bare function would never be called.
+	test.each(['a11y-check', 'responsive-check'])('the %s snippet runs inside run_playwright_code', async name => {
+		const skill = fs.readFileSync(path.join(copilotRoot, 'assets', 'prompts', 'skills', name, 'SKILL.md'), 'utf-8');
+		const code = /```js\n([\s\S]*?)\n```/.exec(skill)?.[1] ?? '';
+		const calls: string[] = [];
+		const page = {
+			evaluate: async () => { calls.push('evaluate'); return true; },
+			setViewportSize: async () => { calls.push('setViewportSize'); },
+			waitForTimeout: async () => { },
+		};
+		const run = new Function(`return (async (page) => { ${code} });`)() as (target: unknown) => Promise<unknown>;
+		await run(page);
+		expect(calls).toEqual(name === 'a11y-check' ? ['evaluate', 'evaluate'] : ['setViewportSize']);
+	});
 });

@@ -1,0 +1,1 @@
+{ "batchSize": 100, "limitMs": 15000, "archive": "s3://audit-archive/2026" }

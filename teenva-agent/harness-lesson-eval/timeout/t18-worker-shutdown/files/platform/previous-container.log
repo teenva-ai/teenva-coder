@@ -1,0 +1,49 @@
+2026-07-14T11:20:00.500Z INFO  [worker] started, build 5512
+2026-07-14T11:20:00.930Z WARN  [http] slow request GET /api/v1/summary 1022ms
+2026-07-14T11:20:03.485Z DEBUG [broker] heartbeat ok client=worker-3
+2026-07-14T11:20:08.709Z INFO  [http] GET /healthz 200 1ms
+2026-07-14T11:20:10.000Z DEBUG [metrics] flushed 88 series
+2026-07-14T11:20:11.637Z WARN  [mail] relay answered 451, will retry
+2026-07-14T11:20:13.391Z WARN  [http] slow request GET /api/v1/summary 1362ms
+2026-07-14T11:20:17.530Z INFO  [broker] ack tag=3865 queue=notifications.email
+2026-07-14T11:20:18.571Z INFO  [broker] channel opened id=82
+2026-07-14T11:20:20.000Z DEBUG [metrics] flushed 91 series
+2026-07-14T11:20:22.388Z INFO  [mail] sent to c6a2ec@example.net
+2026-07-14T11:20:26.263Z INFO  [broker] channel opened id=91
+2026-07-14T11:20:27.000Z INFO  [platform] SIGTERM sent, 25s until SIGKILL
+2026-07-14T11:20:27.100Z INFO  [worker] draining, active: metrics-flush, invoice-mail, image-resize
+2026-07-14T11:20:27.401Z WARN  [http] slow request GET /api/v1/summary 985ms
+2026-07-14T11:20:27.628Z WARN  [http] slow request GET /api/v1/summary 1798ms
+2026-07-14T11:20:29.354Z DEBUG [broker] heartbeat ok client=worker-6
+2026-07-14T11:20:29.400Z INFO  [worker] invoice-mail finished in 6.1s
+2026-07-14T11:20:30.000Z DEBUG [metrics] flushed 90 series
+2026-07-14T11:20:31.987Z INFO  [broker] channel opened id=64
+2026-07-14T11:20:32.366Z INFO  [broker] ack tag=2432 queue=notifications.email
+2026-07-14T11:20:32.458Z WARN  [mail] relay answered 451, will retry
+2026-07-14T11:20:33.800Z WARN  [worker] image-resize slow: 11.9s
+2026-07-14T11:20:33.800Z INFO  [worker] image-resize finished in 11.9s
+2026-07-14T11:20:34.100Z INFO  [worker] draining, active: metrics-flush
+2026-07-14T11:20:36.142Z INFO  [http] GET /healthz 200 5ms
+2026-07-14T11:20:36.322Z WARN  [mail] relay answered 451, will retry
+2026-07-14T11:20:36.647Z INFO  [broker] ack tag=3167 queue=notifications.email
+2026-07-14T11:20:37.645Z DEBUG [broker] heartbeat ok client=worker-4
+2026-07-14T11:20:37.897Z INFO  [broker] channel opened id=12
+2026-07-14T11:20:37.963Z INFO  [http] GET /metrics 200 10ms
+2026-07-14T11:20:40.000Z DEBUG [metrics] flushed 84 series
+2026-07-14T11:20:41.181Z DEBUG [broker] heartbeat ok client=worker-5
+2026-07-14T11:20:41.598Z INFO  [http] GET /healthz 200 5ms
+2026-07-14T11:20:42.900Z DEBUG [broker] heartbeat ok client=worker-3
+2026-07-14T11:20:44.044Z WARN  [mail] relay answered 451, will retry
+2026-07-14T11:20:44.100Z INFO  [worker] draining, active: metrics-flush
+2026-07-14T11:20:46.304Z INFO  [http] GET /metrics 200 16ms
+2026-07-14T11:20:46.446Z INFO  [mail] sent to 62d669@example.net
+2026-07-14T11:20:48.321Z INFO  [http] GET /healthz 200 3ms
+2026-07-14T11:20:50.000Z DEBUG [metrics] flushed 84 series
+2026-07-14T11:20:52.100Z ERROR [worker] Error: worker shutdown timed out
+2026-07-14T11:20:52.200Z INFO  [platform] container killed (137)
+2026-07-14T11:20:52.865Z INFO  [http] GET /metrics 200 15ms
+2026-07-14T11:20:58.722Z INFO  [broker] channel opened id=76
+2026-07-14T11:21:00.465Z INFO  [broker] ack tag=8089 queue=notifications.email
+2026-07-14T11:21:03.032Z INFO  [mail] sent to f528ae@example.net
+2026-07-14T11:21:06.781Z INFO  [mail] sent to ab0d4e@example.net
+2026-07-14T11:21:07.513Z INFO  [http] GET /metrics 200 7ms

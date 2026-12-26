@@ -1,0 +1,4 @@
+{
+  "title": "A workout of 59m 60s",
+  "prompt": "formatDuration in src/format.js returns '59m 60s' for 3599.7 seconds, which is wrong. It should be '1h 0m 0s'. Please fix this."
+}

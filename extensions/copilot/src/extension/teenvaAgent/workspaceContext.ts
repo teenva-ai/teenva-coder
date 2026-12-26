@@ -3,11 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {
 	assembleContext,
+	buildRepoMap,
 	loadIgnoreFromFiles,
 	shouldExcludePath,
 	vscodeExcludeGlob,
@@ -16,6 +18,7 @@ import {
 	type TeenvaContext,
 	type WorkspaceListing,
 } from '../../../../../teenva-agent/src/index.ts';
+import type { Skill } from '../../../../../teenva-agent/src/types.ts';
 import { TtlCache } from '../../../../../teenva-agent/src/ttl-cache.ts';
 import { buildDesignSystemBlock } from '../../../../../teenva-agent/src/design-tokens.ts';
 import { createHash } from 'node:crypto';
@@ -41,7 +44,16 @@ const EMPTY_CONTEXT: TeenvaContext = { repoMap: '', rules: [], skills: [], globR
  * One result is reused for this long, and concurrent builds share it.
  */
 export const WORKSPACE_CONTEXT_TTL_MS = 120_000;
-const contextCache = new TtlCache<TeenvaContext>(WORKSPACE_CONTEXT_TTL_MS);
+const contextCache = new TtlCache<LoadedWorkspace>(WORKSPACE_CONTEXT_TTL_MS);
+
+/** One scan. Each set of attached rule files is assembled from it once, so a changed setting needs no new scan. */
+interface LoadedWorkspace {
+	listing: WorkspaceListing;
+	sources: ContextSource[];
+	design: string;
+	skills: Skill[];
+	assembled: Map<string, TeenvaContext>;
+}
 
 /** Drops the cached map. Pass a root to drop only that folder. */
 export function clearTeenvaWorkspaceContextCache(root?: string): void {
@@ -53,30 +65,178 @@ export function clearTeenvaWorkspaceContextCache(root?: string): void {
 	contextCache.clearMatching(key => key.startsWith(`${root}::`));
 }
 
-/** Reads the workspace map and Teenva, Cursor, and Claude instruction files. Cached for {@link WORKSPACE_CONTEXT_TTL_MS}. */
 async function catalogCacheKey(root: string): Promise<string> {
 	const remote = await resolveRemote();
 	const identity = remote?.apiKey ? createHash('sha256').update(remote.apiKey).digest('hex').slice(0, 16) : 'anon';
 	return `${root}::${identity}`;
 }
 
-export async function loadTeenvaWorkspaceContext(root: string): Promise<TeenvaContext> {
+/**
+ * Reads the workspace map and Teenva, Cursor, and Claude instruction files. Cached for {@link WORKSPACE_CONTEXT_TTL_MS}.
+ * `rules` leaves out the files the editor attaches itself: the ones in `attachedInstructions` (paths), or, when that is
+ * unset, the ones its settings attach. `skills` leaves out the ones in the editor's own `<skills>` list.
+ */
+export async function loadTeenvaWorkspaceContext(root: string, attachedInstructions?: readonly string[]): Promise<TeenvaContext> {
 	try {
-		return await contextCache.get(await catalogCacheKey(root), async () => {
-			const [listing, sources] = await Promise.all([loadListing(root), loadSources(root)]);
-			const assembled = assembleContext(listing, sources);
-			// Static per workspace (cached with the scan). Appended to the map so the prompt trim keeps its own sections.
-			const design = await loadDesignSystemBlock(root, listing).catch(() => '');
-			if (design) {
-				assembled.repoMap = assembled.repoMap ? `${assembled.repoMap}\n\n${design}` : design;
-			}
-			pushRepoMap(root, assembled.repoMap);
-			assembled.skills = mergeCatalogSkills(assembled.skills, await loadBackendCatalogSkills());
-			return assembled;
-		});
+		const loaded = await contextCache.get(await catalogCacheKey(root), () => scanWorkspace(root));
+		const attached = attachedRuleSources(root, attachedInstructions);
+		const key = [...attached].join('\n');
+		let context = loaded.assembled.get(key);
+		if (!context) {
+			const { repoMap, rules, globRules } = assembleContext(loaded.listing, loaded.sources, attached);
+			context = { repoMap: withDesign(repoMap, loaded.design), rules, globRules, skills: loaded.skills };
+			loaded.assembled.set(key, context);
+		}
+		return context;
 	} catch {
 		return EMPTY_CONTEXT;
 	}
+}
+
+async function scanWorkspace(root: string): Promise<LoadedWorkspace> {
+	const [listing, sources] = await Promise.all([loadListing(root), loadSources(root)]);
+	// Static per workspace (cached with the scan). Appended to the map so the prompt trim keeps its own sections.
+	const design = await loadDesignSystemBlock(root, listing).catch(() => '');
+	// The backend copy is read without the rules, so it keeps the AGENTS.md excerpt.
+	pushRepoMap(root, withDesign(buildRepoMap(listing), design));
+	const [catalog, editor] = await Promise.all([loadBackendCatalogSkills(), editorSkills()]);
+	const skills = mergeCatalogSkills(await localSkills(root, assembleContext(listing, sources).skills, editor), catalog, editor.names);
+	return { listing, sources, design, skills, assembled: new Map() };
+}
+
+function withDesign(repoMap: string, design: string): string {
+	return [repoMap, design].filter(part => part.length > 0).join('\n\n');
+}
+
+/** Rule files the editor attaches on its own, by the source path `loadSources` gives them. */
+const CLAUDE_FILES = ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md', '~/.claude/CLAUDE.md'];
+
+function attachedRuleSources(root: string, attachedInstructions: readonly string[] | undefined): Set<string> {
+	if (attachedInstructions) {
+		const paths = new Set(attachedInstructions);
+		return new Set(['AGENTS.md', ...CLAUDE_FILES].filter(source => paths.has(sourcePath(root, source))));
+	}
+	if (setting('chat.customizations.strictPluginOnlyCustomization') === true) {
+		return new Set();
+	}
+	const attached = [
+		...(setting('chat.useAgentsMdFile') === true ? ['AGENTS.md'] : []),
+		...(setting('chat.useClaudeMdFile') === true ? CLAUDE_FILES : []),
+	];
+	// The editor looks only in its workspace folders and the home folder.
+	return new Set(attached.filter(source => source.startsWith('~/') || folderFor(root) !== undefined));
+}
+
+function setting(key: string): unknown {
+	return vscode.workspace.getConfiguration?.()?.get<unknown>(key);
+}
+
+/** Absolute path of a {@link ContextSource} path. */
+function sourcePath(root: string, source: string): string {
+	return source.startsWith('~/') ? path.join(homedir(), source.slice(2)) : path.join(root, source);
+}
+
+interface EditorSkills {
+	/** Lower-case names. */
+	names: Set<string>;
+	files: Set<string>;
+}
+
+/** Same defaults as `DEFAULT_SKILL_SOURCE_FOLDERS` in the editor. `chat.agentSkillsLocations` changes them. */
+const EDITOR_SKILL_FOLDERS = ['.agents/skills', '.github/skills', '.claude/skills', '~/.agents/skills', '~/.copilot/skills', '~/.claude/skills'];
+
+/**
+ * Skills the editor puts in its own `<skills>` list: one folder deep, named after the folder, and only with a
+ * description. Skills from plugins, or behind a `when` clause, cannot be seen from here. A repeated name is harmless,
+ * because the skill tool looks in the editor's list first.
+ */
+async function editorSkills(): Promise<EditorSkills> {
+	const names = new Set<string>();
+	const files = new Set<string>();
+	if (setting('chat.useAgentSkills') !== true) {
+		return { names, files };
+	}
+	for (const extension of vscode.extensions?.all ?? []) {
+		const contributed = (extension.packageJSON as { contributes?: { chatSkills?: unknown } } | undefined)?.contributes?.chatSkills;
+		for (const skill of Array.isArray(contributed) ? contributed as { path?: unknown; when?: unknown; sessionTypes?: unknown }[] : []) {
+			const forChat = !Array.isArray(skill.sessionTypes) || skill.sessionTypes.includes('local');
+			if (typeof skill.path === 'string' && !skill.when && forChat) {
+				names.add(path.posix.basename(path.posix.dirname(skill.path)).toLowerCase());
+			}
+		}
+	}
+	if (setting('chat.customizations.strictPluginOnlyCustomization') === true) {
+		return { names, files };
+	}
+	const configured = setting('chat.agentSkillsLocations');
+	const locations: Record<string, unknown> = {
+		...Object.fromEntries(EDITOR_SKILL_FOLDERS.map(folder => [folder, true])),
+		...(configured && typeof configured === 'object' ? configured : {}),
+	};
+	const roots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+	const folders = Object.keys(locations)
+		.filter(location => locations[location] === true && !path.isAbsolute(location))
+		.flatMap(location => location.startsWith('~/') ? [sourcePath('', location)] : roots.map(root => path.join(root, location)));
+	await Promise.all(folders.map(async folder => {
+		for (const name of await childFolders(folder)) {
+			const file = path.join(folder, name, 'SKILL.md');
+			const content = await readText(file);
+			if (content && /^---\r?\n(?:(?!---)[^\n]*\n)*?description:[ \t]*\S/.test(content)) {
+				names.add(name.toLowerCase());
+				files.add(file);
+			}
+		}
+	}));
+	return { names, files };
+}
+
+async function childFolders(folder: string): Promise<string[]> {
+	try {
+		const entries = await vscode.workspace.fs.readDirectory(vscode.Uri.file(folder));
+		return entries.filter(([, kind]) => (kind & vscode.FileType.Directory) !== 0).map(([name]) => name);
+	} catch {
+		return [];
+	}
+}
+
+/** Local skills the editor does not list, without files that a link takes out of the workspace and the skill folders. */
+async function localSkills(root: string, skills: readonly Skill[], editor: EditorSkills): Promise<Skill[]> {
+	const kept: Skill[] = [];
+	for (const skill of skills) {
+		const source = skill.source ?? '';
+		if (editor.names.has(skill.name.toLowerCase()) || editor.files.has(sourcePath(root, source))) {
+			continue;
+		}
+		if (await staysInKnownFolder(root, source)) {
+			kept.push(skill);
+		}
+	}
+	return kept;
+}
+
+async function staysInKnownFolder(root: string, source: string): Promise<boolean> {
+	// `.teenva/skills`, `~/.cursor/rules` and so on: the folder `loadSources` searched.
+	const folder = source.split('/').slice(0, source.startsWith('~/') ? 3 : 2).join('/');
+	const allowed = source.startsWith('~/') ? [sourcePath(root, folder)] : [root, sourcePath(root, folder)];
+	try {
+		const file = await realpath(sourcePath(root, source));
+		for (const parent of allowed) {
+			if (file.startsWith(`${await realpath(parent)}${path.sep}`)) {
+				return true;
+			}
+		}
+	} catch {
+		// Not a readable local file.
+	}
+	return false;
+}
+
+/** A local skill by name, for the skill tool. The name is only compared with the loaded list, never used as a path. */
+export async function loadLocalSkill(root: string, name: string): Promise<{ skill: Skill; file: string } | undefined> {
+	const needle = name.trim().toLowerCase();
+	const { skills } = await loadTeenvaWorkspaceContext(root);
+	const skill = skills.find(item => item.source !== undefined && !item.userInvokedOnly && item.name.toLowerCase() === needle);
+	return skill?.source ? { skill, file: sourcePath(root, skill.source) } : undefined;
 }
 
 type CatalogSkill = { id?: string; name?: string; description?: string; content?: string; trust_status?: string };
@@ -107,8 +267,8 @@ async function loadBackendCatalogSkills(): Promise<CatalogSkill[]> {
 	}
 }
 
-function mergeCatalogSkills(local: TeenvaContext['skills'], catalog: CatalogSkill[]): TeenvaContext['skills'] {
-	const names = new Set(local.map(skill => skill.name.toLowerCase()));
+function mergeCatalogSkills(local: readonly Skill[], catalog: CatalogSkill[], editorNames: ReadonlySet<string>): Skill[] {
+	const names = new Set([...editorNames, ...local.map(skill => skill.name.toLowerCase())]);
 	const merged = [...local];
 	for (const item of catalog) {
 		const name = String(item.name || item.id || '').trim();

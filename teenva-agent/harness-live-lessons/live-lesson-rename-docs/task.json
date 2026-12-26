@@ -1,0 +1,59 @@
+{
+  "id": "live-lesson-rename-docs",
+  "title": "Rename saveItem; uses in comments and a callback",
+  "prompt": "Rename saveItem to storeItem in src/item.ts, including in comments.",
+  "mode": "agent",
+  "tags": [
+    "live",
+    "lesson",
+    "rename"
+  ],
+  "files": {
+    "src/item.ts": "/** saveItem writes one item. */\nexport function saveItem(id: number) {\n  return id;\n}\n",
+    "src/cart.ts": "import { saveItem } from './item';\n// saveItem is called once per row\nexport const add = (ids: number[]) => ids.map(saveItem);\n",
+    "src/admin.ts": "import { saveItem } from './item';\nexport const one = () => saveItem(1);\n",
+    "package.json": "{\"scripts\":{\"test\":\"node --test\"}}\n"
+  },
+  "judges": [
+    {
+      "type": "fileNotMatches",
+      "path": "src/item.ts",
+      "pattern": "\\bsaveItem\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/cart.ts",
+      "pattern": "\\bsaveItem\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileNotMatches",
+      "path": "src/admin.ts",
+      "pattern": "\\bsaveItem\\b",
+      "flags": "m",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/item.ts",
+      "pattern": "\\bstoreItem\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/cart.ts",
+      "pattern": "\\bstoreItem\\b",
+      "role": "functional"
+    },
+    {
+      "type": "fileMatches",
+      "path": "src/admin.ts",
+      "pattern": "\\bstoreItem\\b",
+      "role": "functional"
+    }
+  ],
+  "maxTurns": 16
+}

@@ -1,0 +1,3 @@
+build_report: slow
+email_report: mail
+send_report_reminder: mail

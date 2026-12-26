@@ -1,0 +1,48 @@
+2026-03-09T06:00:00.230Z INFO  [broker] ack tag=4159 queue=notifications.email
+2026-03-09T06:00:01.699Z WARN  [http] slow request GET /api/v1/summary 1862ms
+2026-03-09T06:00:02.048Z DEBUG [db] checkpoint complete, 186 buffers written
+2026-03-09T06:00:02.100Z INFO  [broker] queue declared name=billing.invoices.render durable=true by=billing-api@7.0.0
+2026-03-09T06:00:02.400Z INFO  [broker] queue declared name=billing.reminders durable=true by=billing-api@7.0.0
+2026-03-09T06:00:08.482Z WARN  [assets] cache miss for logo af766a.svg
+2026-03-09T06:00:11.000Z INFO  [billing-api] invoice inv-20931 finalised, publishing render request
+2026-03-09T06:00:11.100Z DEBUG [broker] publish queue=billing.invoices.render ready=14 consumers=0
+2026-03-09T06:00:20.000Z INFO  [render-worker] starting run 311, limit 5000ms
+2026-03-09T06:00:20.629Z INFO  [http] GET /metrics 200 5ms
+2026-03-09T06:00:20.900Z WARN  [render-worker] font loading took 870ms (4 families)
+2026-03-09T06:00:20.900Z DEBUG [broker] basic.get queue=billing.invoice.render ready=0 consumers=1
+2026-03-09T06:00:22.101Z WARN  [db] query took 704ms (threshold 500ms): refresh of view daily_totals
+2026-03-09T06:00:24.124Z DEBUG [broker] heartbeat ok client=worker-5
+2026-03-09T06:00:25.000Z ERROR [render-worker] run 311 failed: RenderTimeout: invoice render timed out after 5000ms
+2026-03-09T06:00:25.795Z WARN  [assets] cache miss for logo e29632.svg
+2026-03-09T06:00:26.623Z INFO  [reminders] sent reminder for acct 2468
+2026-03-09T06:00:28.126Z DEBUG [db] checkpoint complete, 596 buffers written
+2026-03-09T06:00:33.195Z INFO  [broker] channel opened id=62
+2026-03-09T06:00:36.606Z WARN  [http] slow request GET /api/v1/summary 1209ms
+2026-03-09T06:00:38.026Z WARN  [http] slow request GET /api/v1/summary 1002ms
+2026-03-09T06:00:38.539Z INFO  [db] autovacuum on table sessions: removed 580 rows
+2026-03-09T06:00:41.000Z INFO  [billing-api] invoice inv-20932 finalised, publishing render request
+2026-03-09T06:00:41.100Z DEBUG [broker] publish queue=billing.invoices.render ready=15 consumers=0
+2026-03-09T06:00:50.195Z INFO  [broker] channel opened id=35
+2026-03-09T06:00:52.267Z INFO  [http] GET /metrics 200 17ms
+2026-03-09T06:00:53.985Z INFO  [http] GET /healthz 200 2ms
+2026-03-09T06:00:56.227Z INFO  [broker] channel opened id=26
+2026-03-09T06:00:58.124Z INFO  [reminders] sent reminder for acct 2540
+2026-03-09T06:00:58.279Z INFO  [http] GET /metrics 200 14ms
+2026-03-09T06:01:00.000Z INFO  [render-worker] starting run 312, limit 5000ms
+2026-03-09T06:01:00.800Z WARN  [render-worker] font loading took 811ms (4 families)
+2026-03-09T06:01:00.800Z DEBUG [broker] basic.get queue=billing.invoice.render ready=0 consumers=1
+2026-03-09T06:01:02.503Z DEBUG [broker] heartbeat ok client=worker-1
+2026-03-09T06:01:04.018Z DEBUG [broker] heartbeat ok client=worker-2
+2026-03-09T06:01:05.000Z ERROR [render-worker] run 312 failed: RenderTimeout: invoice render timed out after 5000ms
+2026-03-09T06:01:07.443Z INFO  [http] GET /healthz 200 4ms
+2026-03-09T06:01:09.827Z INFO  [broker] ack tag=3050 queue=notifications.email
+2026-03-09T06:01:16.105Z INFO  [db] autovacuum on table sessions: removed 109 rows
+2026-03-09T06:01:18.149Z DEBUG [broker] heartbeat ok client=worker-1
+2026-03-09T06:01:19.922Z WARN  [db] query took 735ms (threshold 500ms): refresh of view daily_totals
+2026-03-09T06:01:21.952Z INFO  [http] GET /healthz 200 1ms
+2026-03-09T06:01:22.463Z INFO  [db] autovacuum on table sessions: removed 486 rows
+2026-03-09T06:01:26.534Z INFO  [reminders] sent reminder for acct 2235
+2026-03-09T06:01:30.434Z DEBUG [db] checkpoint complete, 311 buffers written
+2026-03-09T06:01:32.110Z WARN  [assets] cache miss for logo 39fe98.svg
+2026-03-09T06:01:32.331Z INFO  [broker] ack tag=4427 queue=notifications.email
+2026-03-09T06:01:34.772Z WARN  [db] query took 757ms (threshold 500ms): refresh of view daily_totals

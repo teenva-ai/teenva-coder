@@ -1,0 +1,4 @@
+{
+  "title": "Rename syncUsers to importUsers",
+  "prompt": "Please rename the function `syncUsers` in src/commands/users.js to `importUsers`, it hasn't synced anything back for a long time. The command people type stays `sync-users`, because it is in many crontabs."
+}

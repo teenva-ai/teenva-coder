@@ -1,0 +1,4 @@
+{
+  "title": "Rename parseQuery to readQuery",
+  "prompt": "In src/url/parsers.js, please rename `parseQuery` to `readQuery`. The package entry point src/index.js should still offer it as `query`, that public name is documented. Remove the old name completely."
+}

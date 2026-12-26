@@ -1,0 +1,3 @@
+LIMIT_S = 30
+WORKERS = 16
+COUNTRIES = {"SE", "NO", "DK", "FI", "IN"}

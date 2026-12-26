@@ -1,0 +1,4 @@
+{
+  "title": "Price ticker times out",
+  "prompt": "The price ticker on the lobby screens is empty, src/ticker.js just times out. Can you fix it? Keep the 2 second connect timeout, the screens must not hang."
+}

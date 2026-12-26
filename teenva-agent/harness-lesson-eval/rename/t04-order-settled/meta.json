@@ -1,0 +1,4 @@
+{
+  "title": "Rename the order:paid event",
+  "prompt": "Rename the event `order:paid` to `order:settled` in src/events/bus.js and everything that uses it; the old name should be unknown to the bus afterwards. The payment provider keeps sending the same webhook payloads as today."
+}

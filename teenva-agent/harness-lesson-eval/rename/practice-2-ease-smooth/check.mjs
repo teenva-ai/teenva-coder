@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+const { curves } = await import('./src/easing/index.js');
+assert.equal(curves.easeSmooth(0.25), 0.15625);
+assert.equal(curves.easeSoftOut(0.5), 0.75);
+assert.ok(!('easeSoft' in curves));
+const { play } = await import('./src/motion/play.js');
+assert.deepEqual(play('fade', 4), [0, 0.15625, 0.5, 0.84375, 1]);
+assert.deepEqual(play('slide', 2), [0, 75, 100]);
+assert.deepEqual(play('tick', 2), [0, 5, 10]);
+const { scrollTo } = await import('./src/scroll/scroll.js');
+assert.equal(scrollTo(1000, 0.25), 156);
+const { grow } = await import('./src/chart/grow.js');
+assert.deepEqual(grow([64], 0.25), [10]);

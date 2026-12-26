@@ -209,25 +209,39 @@ async function settle(agent: ReturnType<typeof turn>, id: string, name: string, 
 	await agent.settleToolResult({ id, name, arguments: JSON.stringify(args), isEdit, isSubagent: false }, text, false, false);
 }
 
-test('the loop asks for a check when the model stops after an edit, and only twice', async () => {
-	const agent = turn();
-	const tools = ['read_file', 'replace_string_in_file', 'get_errors', 'run_in_terminal'];
-	expect(agent.verificationNudge(tools)).toBeUndefined();
-	await settle(agent, 'e1', 'replace_string_in_file', { filePath: '/home/dev/app/src/a.ts', oldString: 'a', newString: 'b' }, 'ok', true);
-	expect(agent.verificationNudge(tools)).toMatch(/a\.ts/);
-	expect(agent.verificationNudge(tools)).toBeDefined();
-	expect(agent.verificationNudge(tools)).toBeUndefined();
+test('the loop asks for the check of the project when the model stops after an edit, and only twice', async () => {
+	const dir = mkdtempSync(path.join(tmpdir(), 'teenva-checks-spec-'));
+	try {
+		state.folders = [dir];
+		const tools = ['read_file', 'replace_string_in_file', 'get_errors', 'run_in_terminal'];
+		const file = path.join(dir, 'src/a.ts');
+		const bare = createCodingAgentTurn('checks-bare', dir, () => { });
+		await settle(bare, 'e1', 'replace_string_in_file', { filePath: file, oldString: 'a', newString: 'b' }, 'ok', true);
+		expect(await bare.verificationNudge(tools)).toBeUndefined();
+
+		writeFileSync(path.join(dir, 'package.json'), '{"scripts":{"test":"node --test"}}');
+		const agent = createCodingAgentTurn('checks', dir, () => { });
+		expect(await agent.verificationNudge(tools)).toBeUndefined();
+		await settle(agent, 'e2', 'replace_string_in_file', { filePath: file, oldString: 'a', newString: 'b' }, 'ok', true);
+		const nudge = await agent.verificationNudge(tools);
+		expect(nudge).toMatch(/a\.ts/);
+		expect(nudge).toContain('get_errors on those files, then the related tests with `npm test`');
+		expect(await agent.verificationNudge(tools)).toBeDefined();
+		expect(await agent.verificationNudge(tools)).toBeUndefined();
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test('the loop does not ask for a check once get_errors came back clean, or when it cannot check', async () => {
 	const clean = turn();
 	await settle(clean, 'e1', 'replace_string_in_file', { filePath: '/home/dev/app/src/a.ts' }, 'ok', true);
 	await settle(clean, 'g1', 'get_errors', { filePaths: ['/home/dev/app/src/a.ts'] }, 'No errors found.');
-	expect(clean.verificationNudge(['get_errors'])).toBeUndefined();
+	expect(await clean.verificationNudge(['get_errors'])).toBeUndefined();
 
 	const blind = turn();
 	await settle(blind, 'e1', 'replace_string_in_file', { filePath: '/home/dev/app/src/a.ts' }, 'ok', true);
-	expect(blind.verificationNudge(['read_file', 'replace_string_in_file'])).toBeUndefined();
+	expect(await blind.verificationNudge(['read_file', 'replace_string_in_file'])).toBeUndefined();
 });
 
 test('the loop blocks a fuzzy edit on a file the model never read', async () => {

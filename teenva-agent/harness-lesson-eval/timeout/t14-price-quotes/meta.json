@@ -1,0 +1,4 @@
+{
+  "title": "Price quotes time out",
+  "prompt": "Every quote we request through lib/rpc.js times out, though the pricing team says that they answer within a second. Please fix our side; callers rely on the 8 second limit so that must not change."
+}

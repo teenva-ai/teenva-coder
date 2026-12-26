@@ -297,6 +297,11 @@ function appendIndex(map: Map<string, Int32Array>, key: string, index: number): 
 	map.set(key, next);
 }
 
+/** The extra priority the pack build gives rules about decisions (build_pack.py), so a rebuilt pool keeps the same order. */
+function decisionBoost(digest: PackParams['digest'], concern: string): number {
+	return digest.decision_concern_prefixes?.some(prefix => concern.startsWith(prefix)) ? digest.decision_boost ?? 0 : 0;
+}
+
 function isSecurityBlock(pack: KnowledgePack, i: number): boolean {
 	return pack.severity[i] === 0 && (pack.concerns[i].startsWith('security.') || (pack.topics.get('security')?.includes(i) ?? false));
 }
@@ -526,7 +531,7 @@ function applyLayersUnsafe(base: KnowledgePack, parsed: ParsedLayers, packSource
 		}
 		const dg = params.digest;
 		const scoped = r.applies.languages.length > 0 || r.applies.frameworks.length > 0;
-		prio[i] = (dg.sev[r.severity] ?? 0) + (dg.lvl[r.level] ?? 0) + (scoped ? dg.scoped_bonus : 0);
+		prio[i] = (dg.sev[r.severity] ?? 0) + (dg.lvl[r.level] ?? 0) + (scoped ? dg.scoped_bonus : 0) + decisionBoost(dg, r.concern);
 		relatedCurated.push(Int32Array.from(r.related.map(id => byId.get(id)).filter((j): j is number => j !== undefined && j !== i)));
 		relatedComputed.push(new Int32Array(0));
 		if (r.why || r.good || r.bad || r.refs.length) {
@@ -542,7 +547,7 @@ function applyLayersUnsafe(base: KnowledgePack, parsed: ParsedLayers, packSource
 	const dg = params.digest;
 	for (let i = 0; i < n0; i++) {
 		const scoped = base.scopeLanguages[i].length > 0 || base.scopeFrameworks[i].length > 0;
-		prio[i] = (dg.sev[SEVERITIES[severity[i]]] ?? 0) + (dg.lvl[LEVELS[level[i]]] ?? 0) + (scoped ? dg.scoped_bonus : 0);
+		prio[i] = (dg.sev[SEVERITIES[severity[i]]] ?? 0) + (dg.lvl[LEVELS[level[i]]] ?? 0) + (scoped ? dg.scoped_bonus : 0) + decisionBoost(dg, concerns[i]);
 	}
 	// digest pools, rebuilt over the merged rule set with the build's rule: top `pool` by (-priority, index) per key
 	const poolSize = dg.pool;

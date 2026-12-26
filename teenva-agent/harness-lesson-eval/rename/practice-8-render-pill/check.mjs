@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const components = await import('./src/components/index.js');
+const pill = text => `<span class="pill">${text}</span>`;
+assert.equal(components.renderPill('x'), pill('x'));
+assert.ok(!('renderBadge' in components));
+const { productPage } = await import('./src/pages/product.js');
+assert.equal(productPage({ name: 'Tea', status: 'new' }), `<h1>Tea</h1>\n${pill('new')}`);
+const { userPage } = await import('./src/pages/user.js');
+assert.equal(userPage({ name: 'Bo', role: 'admin' }), `<h1>Bo</h1>${pill('admin')}`);
+const { fillMail } = await import('./src/mails/fill.js');
+assert.equal(fillMail('shipped', { name: 'Bo', status: 'sent' }), `<p>Dear Bo,</p>\n<p>your order is ${pill('sent')}</p>`);
+const { tagsPage } = await import('./src/pages/tags.js');
+assert.equal(tagsPage(['b', 'a']), `${pill('a')} ${pill('b')}`);
+assert.equal(await createRequire(import.meta.url)('./scripts/preview.cjs')('x'), `<body>${pill('x')}</body>`);

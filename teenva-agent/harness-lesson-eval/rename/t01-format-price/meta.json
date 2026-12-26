@@ -1,0 +1,4 @@
+{
+  "title": "Rename formatPrice to formatMoney",
+  "prompt": "Please rename `formatPrice` to `formatMoney` in src/format/price.js, since we also use it for refunds and fees now. No alias for the old name please, and nothing we print or export may look different."
+}

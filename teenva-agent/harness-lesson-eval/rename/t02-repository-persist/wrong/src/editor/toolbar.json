@@ -1,0 +1,4 @@
+[
+	{ "command": "persist", "label": "Save draft" },
+	{ "command": "clear", "label": "Start again" }
+]

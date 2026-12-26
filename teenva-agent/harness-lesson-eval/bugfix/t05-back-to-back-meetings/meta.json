@@ -1,0 +1,4 @@
+{
+  "title": "Back-to-back meetings are refused",
+  "prompt": "Bug: with room A booked 09:00-10:00, bookRoom(calendar, 'A', '10:00', '11:00') from src/rooms.js returns false. Meetings that follow each other directly should be allowed, so it should return true."
+}

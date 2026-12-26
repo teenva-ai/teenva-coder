@@ -1,0 +1,4 @@
+{
+  "prompt": "Could you rename `send_text` in sms/gateway.py to `send_sms`? It should be exported from the `sms` package under the new name only, and all alarms must still go out the way they do now.",
+  "title": "Rename send_text to send_sms"
+}

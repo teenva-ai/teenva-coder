@@ -1,0 +1,44 @@
+2026-06-07T02:00:03.000Z INFO  [rehearsal] restoring nightly-2026-06-06
+2026-06-07T02:00:03.900Z INFO  [cloud-api] POST /instances 202 id=i-7c1
+2026-06-07T02:00:04.100Z DEBUG [cloud-api] GET /instances/i-7c1 200 {"state":"restoring","progress":4}
+2026-06-07T02:00:09.200Z DEBUG [cloud-api] GET /instances/i-7c1 200 {"state":"restoring","progress":31}
+2026-06-07T02:00:16.124Z INFO  [backup] uploaded chunk 389 of 400
+2026-06-07T02:00:16.786Z DEBUG [gc] heap 222MB after minor collection
+2026-06-07T02:00:19.300Z DEBUG [cloud-api] GET /instances/i-7c1 200 {"state":"restoring","progress":88}
+2026-06-07T02:00:23.965Z INFO  [metrics] flushed 144 series
+2026-06-07T02:00:39.400Z DEBUG [cloud-api] GET /instances/i-7c1 200 {"state":"optimizing","writable":false}
+2026-06-07T02:00:51.459Z INFO  [backup] verified checksum 769c8b
+2026-06-07T02:01:11.410Z INFO  [metrics] flushed 55 series
+2026-06-07T02:01:12.389Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-06-07T02:01:13.958Z WARN  [cloud-api] rate limit at 61% of quota
+2026-06-07T02:01:18.553Z INFO  [backup] uploaded chunk 251 of 400
+2026-06-07T02:01:19.600Z DEBUG [cloud-api] GET /instances/i-7c1 200 {"state":"online","writable":true,"endpoint":"i-7c1.db.internal"}
+2026-06-07T02:01:26.886Z WARN  [cloud-api] rate limit at 79% of quota
+2026-06-07T02:02:02.096Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-06-07T02:02:02.308Z INFO  [scheduler] tick: 1 due, 2 running
+2026-06-07T02:02:04.701Z INFO  [scheduler] tick: 4 due, 0 running
+2026-06-07T02:02:09.397Z INFO  [scheduler] tick: 1 due, 2 running
+2026-06-07T02:02:10.610Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-06-07T02:02:12.859Z INFO  [backup] uploaded chunk 92 of 400
+2026-06-07T02:02:21.465Z INFO  [metrics] flushed 93 series
+2026-06-07T02:02:30.276Z DEBUG [gc] heap 214MB after minor collection
+2026-06-07T02:02:30.775Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-06-07T02:02:39.800Z DEBUG [cloud-api] GET /instances/i-7c1 200 {"state":"online","writable":true,"endpoint":"i-7c1.db.internal"}
+2026-06-07T02:03:13.229Z WARN  [cloud-api] rate limit at 61% of quota
+2026-06-07T02:03:16.398Z DEBUG [gc] heap 188MB after minor collection
+2026-06-07T02:03:20.685Z WARN  [cloud-api] rate limit at 60% of quota
+2026-06-07T02:03:32.869Z WARN  [config] LOG_SAMPLE_RATE not set, using 1.0
+2026-06-07T02:03:38.450Z INFO  [scheduler] tick: 3 due, 1 running
+2026-06-07T02:03:55.582Z INFO  [backup] verified checksum 8df93e
+2026-06-07T02:03:56.127Z INFO  [backup] uploaded chunk 351 of 400
+2026-06-07T02:04:03.917Z INFO  [scheduler] tick: 1 due, 0 running
+2026-06-07T02:04:07.344Z INFO  [backup] verified checksum ea9318
+2026-06-07T02:04:09.119Z INFO  [metrics] flushed 151 series
+2026-06-07T02:04:27.685Z INFO  [metrics] flushed 111 series
+2026-06-07T02:04:31.676Z WARN  [cloud-api] rate limit at 69% of quota
+2026-06-07T02:04:55.926Z DEBUG [gc] heap 235MB after minor collection
+2026-06-07T02:05:01.432Z DEBUG [gc] heap 216MB after minor collection
+2026-06-07T02:05:09.139Z INFO  [backup] uploaded chunk 351 of 400
+2026-06-07T02:05:20.000Z ERROR [rehearsal] Error: restore rehearsal timed out after 300s
+2026-06-07T02:05:21.100Z INFO  [cloud-api] DELETE /instances/i-7c1 204
+2026-06-07T02:05:27.481Z INFO  [backup] verified checksum 8da8fb

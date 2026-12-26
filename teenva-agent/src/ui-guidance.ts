@@ -9,8 +9,8 @@ import { A11Y_NOTE } from './ui-guidance-a11y.ts';
 /** Working-style note: UI edits reuse the project's tokens and classes. Roughly 400 characters. */
 export const UI_TOKEN_NOTE = 'UI edits: use the existing design tokens, CSS variables, theme values and utility classes instead of raw hex colors or px values. Look up the token or class first (the Design system block, find_components, search). Keep spacing and font sizes on the existing scale. When no token fits, say so and add one to the token file rather than hardcoding a literal. Run ui_lint on changed UI files when it is available.';
 
-/** After UI edits: run the responsive-check and visual-critique skills (5.4.F2, 5.7.F2). Static for prompt cache. */
-export const UI_SCREENSHOT_NOTE = 'After UI edits, run responsive-check (screenshots at 375/768/1280) and a short visual-critique against the requirements.';
+/** After a layout change: run the responsive-check skill (5.4.F2, 5.7.F2). Static for prompt cache. */
+export const UI_SCREENSHOT_NOTE = 'After a UI change that affects layout, load the responsive-check skill and check the page at 375, 768 and 1280 px. Skip this for a colour, text or other small change. Use the visual-critique skill only when the user gave a design or asked for a visual review.';
 
 const UI_FILE_HINT = /\.(tsx|jsx|svelte|vue|css|scss|sass|less|html)\b|Design system:/;
 

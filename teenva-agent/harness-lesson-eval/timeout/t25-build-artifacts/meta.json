@@ -1,0 +1,4 @@
+{
+  "title": "Artifact download times out on CI",
+  "prompt": "CI can't fetch our own build artifacts any more, tools/fetch-artifact.mjs times out after 12 seconds. Downloads from the public mirror still work and have to keep going through the proxy. Please repair it without touching the time limit."
+}

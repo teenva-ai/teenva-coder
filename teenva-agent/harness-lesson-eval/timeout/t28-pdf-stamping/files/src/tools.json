@@ -1,0 +1,4 @@
+{
+  "pdfstamp": { "command": "pdfstamp", "args": ["--in", "-", "--out", "-", "--text", "SIGNED"], "limitMs": 10000 },
+  "pdfinfo": { "command": "pdfinfo", "args": ["-"], "limitMs": 10000 }
+}

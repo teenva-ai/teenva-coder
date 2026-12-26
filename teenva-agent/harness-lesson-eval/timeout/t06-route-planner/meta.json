@@ -1,0 +1,4 @@
+{
+  "title": "Route planning times out in production",
+  "prompt": "In production the morning route plan (src/plan-routes.js) times out, on my laptop it is fine. Could you fix it? Dispatch needs the plan at 6, so the connect timeout has to stay at 3 seconds."
+}

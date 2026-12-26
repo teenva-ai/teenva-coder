@@ -1,0 +1,4 @@
+{
+  "title": "Payment date falls on a Saturday",
+  "prompt": "There is a bug in add_business_days (dates/business.py). Two business days after Wednesday 2025-04-30 with the holidays 2025-05-05 and 2025-05-01 gives 2025-05-03, a Saturday, which is wrong. The result should be 2025-05-06."
+}

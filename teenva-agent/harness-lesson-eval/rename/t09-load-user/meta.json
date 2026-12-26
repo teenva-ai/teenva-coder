@@ -1,0 +1,4 @@
+{
+  "title": "Rename fetchUser to loadUser",
+  "prompt": "Rename the method `fetchUser` of `ApiClient` in src/api/client.js to `loadUser`; there should be no `fetchUser` left on the client. `fetchTeam` and `fetchInvoices` will follow in another change, please leave them alone."
+}

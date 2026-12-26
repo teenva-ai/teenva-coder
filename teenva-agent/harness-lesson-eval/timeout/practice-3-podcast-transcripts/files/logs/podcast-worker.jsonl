@@ -1,0 +1,41 @@
+{"ts": "2026-06-16T17:00:10.000Z", "level": "info", "svc": "transcripts", "msg": "ep-204: task sp-77 created"}
+{"ts": "2026-06-16T17:00:10.400Z", "level": "debug", "svc": "speech", "msg": "GET /tasks/sp-77 -> phase=QUEUED"}
+{"ts": "2026-06-16T17:00:21.940Z", "level": "debug", "svc": "gc", "msg": "heap 156MB after minor collection"}
+{"ts": "2026-06-16T17:00:32.744Z", "level": "warn", "svc": "config", "msg": "LOG_SAMPLE_RATE not set, using 1.0"}
+{"ts": "2026-06-16T17:01:09.596Z", "level": "info", "svc": "http", "msg": "GET /metrics 200 19ms"}
+{"ts": "2026-06-16T17:01:10.600Z", "level": "debug", "svc": "speech", "msg": "GET /tasks/sp-77 -> phase=TRANSCRIBING pct=35"}
+{"ts": "2026-06-16T17:01:13.821Z", "level": "info", "svc": "http", "msg": "GET /metrics 200 5ms"}
+{"ts": "2026-06-16T17:01:23.455Z", "level": "debug", "svc": "gc", "msg": "heap 136MB after minor collection"}
+{"ts": "2026-06-16T17:02:00.331Z", "level": "info", "svc": "http", "msg": "GET /metrics 200 6ms"}
+{"ts": "2026-06-16T17:02:10.800Z", "level": "debug", "svc": "speech", "msg": "GET /tasks/sp-77 -> phase=TRANSCRIBING pct=81"}
+{"ts": "2026-06-16T17:02:22.529Z", "level": "info", "svc": "scheduler", "msg": "tick: 2 due, 2 running"}
+{"ts": "2026-06-16T17:02:27.071Z", "level": "info", "svc": "scheduler", "msg": "tick: 1 due, 0 running"}
+{"ts": "2026-06-16T17:02:28.282Z", "level": "info", "svc": "metrics", "msg": "flushed 116 series"}
+{"ts": "2026-06-16T17:02:55.046Z", "level": "info", "svc": "http", "msg": "GET /healthz 200 4ms"}
+{"ts": "2026-06-16T17:03:11.000Z", "level": "debug", "svc": "speech", "msg": "GET /tasks/sp-77 -> phase=READY words=9120"}
+{"ts": "2026-06-16T17:03:26.123Z", "level": "warn", "svc": "http", "msg": "slow request GET /api/v1/summary 1261ms"}
+{"ts": "2026-06-16T17:03:32.109Z", "level": "info", "svc": "metrics", "msg": "flushed 119 series"}
+{"ts": "2026-06-16T17:04:02.880Z", "level": "warn", "svc": "http", "msg": "slow request GET /api/v1/summary 1217ms"}
+{"ts": "2026-06-16T17:04:16.550Z", "level": "warn", "svc": "config", "msg": "LOG_SAMPLE_RATE not set, using 1.0"}
+{"ts": "2026-06-16T17:04:25.287Z", "level": "info", "svc": "metrics", "msg": "flushed 48 series"}
+{"ts": "2026-06-16T17:04:36.796Z", "level": "debug", "svc": "gc", "msg": "heap 174MB after minor collection"}
+{"ts": "2026-06-16T17:04:37.956Z", "level": "info", "svc": "http", "msg": "GET /healthz 200 1ms"}
+{"ts": "2026-06-16T17:04:46.141Z", "level": "info", "svc": "metrics", "msg": "flushed 62 series"}
+{"ts": "2026-06-16T17:05:11.400Z", "level": "debug", "svc": "speech", "msg": "GET /tasks/sp-77 -> phase=READY words=9120"}
+{"ts": "2026-06-16T17:05:34.834Z", "level": "info", "svc": "http", "msg": "GET /healthz 200 3ms"}
+{"ts": "2026-06-16T17:06:09.852Z", "level": "info", "svc": "metrics", "msg": "flushed 128 series"}
+{"ts": "2026-06-16T17:06:45.374Z", "level": "info", "svc": "http", "msg": "GET /metrics 200 4ms"}
+{"ts": "2026-06-16T17:08:18.925Z", "level": "warn", "svc": "config", "msg": "LOG_SAMPLE_RATE not set, using 1.0"}
+{"ts": "2026-06-16T17:08:29.553Z", "level": "info", "svc": "scheduler", "msg": "tick: 1 due, 2 running"}
+{"ts": "2026-06-16T17:08:36.605Z", "level": "warn", "svc": "config", "msg": "LOG_SAMPLE_RATE not set, using 1.0"}
+{"ts": "2026-06-16T17:08:44.822Z", "level": "info", "svc": "scheduler", "msg": "tick: 4 due, 1 running"}
+{"ts": "2026-06-16T17:09:00.187Z", "level": "info", "svc": "http", "msg": "GET /metrics 200 10ms"}
+{"ts": "2026-06-16T17:09:11.559Z", "level": "info", "svc": "scheduler", "msg": "tick: 2 due, 2 running"}
+{"ts": "2026-06-16T17:09:21.702Z", "level": "debug", "svc": "gc", "msg": "heap 161MB after minor collection"}
+{"ts": "2026-06-16T17:09:25.887Z", "level": "info", "svc": "http", "msg": "GET /healthz 200 1ms"}
+{"ts": "2026-06-16T17:09:50.852Z", "level": "warn", "svc": "http", "msg": "slow request GET /api/v1/summary 1494ms"}
+{"ts": "2026-06-16T17:10:06.280Z", "level": "info", "svc": "http", "msg": "GET /healthz 200 5ms"}
+{"ts": "2026-06-16T17:10:12.000Z", "level": "error", "svc": "transcripts", "msg": "Error: transcript of ep-204 timed out"}
+{"ts": "2026-06-16T17:10:12.267Z", "level": "warn", "svc": "config", "msg": "LOG_SAMPLE_RATE not set, using 1.0"}
+{"ts": "2026-06-16T17:10:21.600Z", "level": "debug", "svc": "gc", "msg": "heap 185MB after minor collection"}
+{"ts": "2026-06-16T17:10:34.941Z", "level": "warn", "svc": "http", "msg": "slow request GET /api/v1/summary 1689ms"}

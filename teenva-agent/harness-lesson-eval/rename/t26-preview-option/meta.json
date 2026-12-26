@@ -1,0 +1,4 @@
+{
+  "title": "Rename the --dry-run option",
+  "prompt": "In backup/cli.py please rename our option `--dry-run` to `--preview`, also where our own jobs use it. People were confused because rsync has a `--dry-run` too; rsync itself must of course still get its own flag. The old option should be an error."
+}

@@ -1,5 +1,5 @@
 import { createChatCompletionsModel } from '../chat-completions.ts';
-import type { AgentModel } from '../types.ts';
+import type { AgentModel, RunOptions } from '../types.ts';
 
 export interface LiveHarnessConfig {
 	url: string;
@@ -31,13 +31,23 @@ export function liveHarnessModel(config: LiveHarnessConfig, fetchImpl?: typeof f
 		modelId: config.modelId,
 		apiKey: config.apiKey,
 		vision: false,
-		maxInputTokens: 131_072,
+		maxInputTokens: 49_000,
 		maxOutputTokens: 16_000,
 		temperature: config.temperature,
 		promptAddendum: config.promptAddendum,
 		repoId: process.env.TEENVA_HARNESS_REPO_ID?.trim() || undefined,
+		experienceLessons: process.env.TEENVA_HARNESS_LESSONS?.trim() || undefined,
 		fetchImpl,
 	});
+}
+
+/** TEENVA_HARNESS_REPLAY=1 replays the model's reasoning. TEENVA_HARNESS_REASONING is `flow`, `on` or `off`. Unset keeps the default. */
+export function liveReasoningOptions(env: NodeJS.ProcessEnv = process.env): Pick<RunOptions, 'replayReasoning' | 'reasoning'> {
+	const reasoning = env.TEENVA_HARNESS_REASONING?.trim().toLowerCase();
+	return {
+		...(env.TEENVA_HARNESS_REPLAY === '1' ? { replayReasoning: true } : {}),
+		...(reasoning === 'flow' || reasoning === 'on' || reasoning === 'off' ? { reasoning } : {}),
+	};
 }
 
 /** Like the editor, send temperature 0 unless TEENVA_HARNESS_TEMPERATURE says otherwise. `none` omits it. */

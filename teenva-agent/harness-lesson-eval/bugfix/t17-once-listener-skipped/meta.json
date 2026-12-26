@@ -1,0 +1,4 @@
+{
+  "title": "Second one-time listener is not called",
+  "prompt": "Bug in src/emitter.js: when two listeners are added with once('ready', ...) and I call emit('ready'), only the first one runs. Both should run, exactly one time each. It does not happen with on()."
+}

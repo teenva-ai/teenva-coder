@@ -1,0 +1,1 @@
+{ "topic": "campaigns", "approvedType": "campaign.approved", "limitMs": 12000, "mailsPerBatch": 100 }

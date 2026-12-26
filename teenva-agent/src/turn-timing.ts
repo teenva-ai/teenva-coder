@@ -100,6 +100,10 @@ export interface MetricsLine extends Partial<RoundTimingFields> {
 	/** Did the last build, type check or `get_errors` pass at this point? `null` when unknown (none ran, or an edit came after). */
 	buildOk?: boolean | null;
 	buildKind?: string;
+	/** What the reasoning flow chose for this step. Absent when the server decided. */
+	reasoning?: 'on' | 'off';
+	/** Time the independent review of a large change took before this step. */
+	reviewMs?: number;
 }
 
 export interface MetricsSummary {

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+const users = await import('./src/commands/users.js');
+assert.equal(typeof users.importUsers, 'function');
+const make = () => ({ users: ['bo'], groups: [], directory: { ldap: ['bo', 'al'], csv: ['cy', 'di'] } });
+const { run } = await import('./src/cli/run.js');
+const { runBatch } = await import('./src/cli/batch.js');
+let context = make();
+assert.deepEqual(run(context, ['sync-users', 'csv']), { code: 0, output: '2 users added' });
+assert.deepEqual(run(context, ['sync-groups']), { code: 0, output: '3 groups' });
+assert.equal(run(context, ['list-users']).output, 'bo, cy, di');
+assert.equal(run(context, ['no-such']).code, 2);
+assert.deepEqual(runBatch(make(), 'sync-users\n\nlist-users').map(r => r.output), ['1 users added', 'al, bo']);
+const { adminAction } = await import('./src/server/admin.js');
+assert.equal(adminAction(make(), 'refresh'), 'al, bo');
+const { startup } = await import('./src/jobs/startup.js');
+assert.deepEqual(startup(make()), ['1 users added', '2 groups']);

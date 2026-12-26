@@ -1,0 +1,5 @@
+{
+	"post": "trim|truncate|toSlug",
+	"tag": "toSlug",
+	"teaser": "trim|truncate"
+}

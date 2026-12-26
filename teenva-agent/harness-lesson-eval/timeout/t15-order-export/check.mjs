@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 4500)", { eval: true }).unref();
+const { createPool } = await import('./src/db/pool.js');
+const { exportOrders } = await import('./src/orders/export.js');
+const { previewOrders } = await import('./src/orders/preview.js');
+let t = 0, opened = 0;
+const clock = { now: () => t, sleep: async ms => { t += ms; } };
+const open = () => {
+  assert.ok(++opened <= 5, 'more than 5 connections');
+  return { query: async () => { const left = Array.from({ length: 120 }, (_, id) => ({ id, customer: 'c', cents: 1 })); return { read: async n => left.splice(0, n) }; } };
+};
+const pool = createPool({ open, clock });
+for (let i = 0; i < 30; i++) assert.equal((await previewOrders(pool, 'd')).length, 20);
+assert.equal(await exportOrders(pool, 'd', async () => {}), 120);
+assert.ok(t <= 10000, 'waited for a connection');
+t = 0; opened = 0;
+const full = createPool({ open, clock });
+for (let i = 0; i < 5; i++) await full.acquire();
+await assert.rejects(exportOrders(full, 'd', async () => {}));
+assert.ok(t <= 11000, 'wait was raised');
+process.exit(0);

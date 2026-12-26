@@ -1,0 +1,4 @@
+{
+  "title": "Daily margin report times out",
+  "prompt": "The daily margin report has timed out every single day since we moved to the new ingest. It's in reports/margin.py. Please make it work with the data we get; the half-hour limit is long enough."
+}
