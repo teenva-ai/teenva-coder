@@ -1,0 +1,4 @@
+{
+  "title": "Tour reservations time out",
+  "prompt": "reserveTour in src/reserve-tour.js times out for all tours. The gateway team says their side is up and fast. Please fix our code and keep the timeout at 7 seconds."
+}

@@ -32,8 +32,10 @@ import { claimSession, releaseSession } from '../../../../../teenva-agent/src/is
 import { createLoopDetectionState, inspectRepeatedCall, type LoopDetectionState } from '../../../../../teenva-agent/src/loop-detection.ts';
 import { EMPTY_TURN_NUDGE, OUTPUT_LIMIT_NUDGE } from '../../../../../teenva-agent/src/prompt.ts';
 import { findProjectChecks, projectCheckHint, testCommandText } from '../../../../../teenva-agent/src/project-checks.ts';
+import { FixChecks, findLogFiles } from '../../../../../teenva-agent/src/fix-checks.ts';
 import { FAILED_CHECK_NOTE, ProgressWatch, asksForFix } from '../../../../../teenva-agent/src/work-habits.ts';
 import { FRESH_REVIEW_SYSTEM, FRESH_REVIEW_TOOLS, freshReviewFindings, freshReviewNudge, freshReviewPrompt } from '../../../../../teenva-agent/src/fresh-review.ts';
+import { isTestPath } from '../../../../../teenva-agent/src/test-tool.ts';
 import { ReasoningFlow, type StepReasoning } from '../../../../../teenva-agent/src/reasoning-flow.ts';
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
 import { ToolResultCache } from '../../../../../teenva-agent/src/tool-cache.ts';
@@ -145,6 +147,8 @@ export interface CodingAgentToolDecision {
 	readonly stopReason?: string;
 	/** Claim refusals are shown in the chat stream as well as returned to the model. */
 	readonly surface?: boolean;
+	/** One of our own edit checks held the call back. Several of these in one reply count as one failure. */
+	readonly heldBack?: boolean;
 }
 
 export interface CodingAgentSettledToolResult {
@@ -228,6 +232,7 @@ export class CodingAgentTurn {
 	private archive: Message[] = [];
 	private readonly workspaceRoot: string | undefined;
 	private consecutiveFailures = 0;
+	private heldBackCounted = false;
 	private checkpointId: string | undefined;
 	private readonly cache = new ToolResultCache();
 	/** Code index, filled asynchronously so the signature gate can use defs/refs (P0-C.3.F2). */
@@ -243,6 +248,8 @@ export class CodingAgentTurn {
 	private stopCheckNudges = 0;
 	private lastReportedErrors = '';
 	private readonly progress = new ProgressWatch();
+	private fixChecks: FixChecks | undefined;
+	private logsNamed = false;
 	private readonly reasoningFlow = new ReasoningFlow();
 	private stepReasoning: StepReasoning;
 	/** The loop just asked the model to continue, so the next step has something to reconsider. */
@@ -285,6 +292,11 @@ export class CodingAgentTurn {
 	/** Record the chat mode before tools run. */
 	setTurnMode(modeName: string | undefined): void {
 		this.modeName = modeName;
+	}
+
+	/** The user's request. It decides which checks a fix gets. Only the first call counts. */
+	setTurnPrompt(prompt: string): void {
+		this.fixChecks ??= new FixChecks(prompt);
 	}
 
 	/** Open the workspace code index in the background for the defs/refs signature gate. */
@@ -346,7 +358,7 @@ export class CodingAgentTurn {
 		const states = await this.fileStates(this.verification.trackedFiles(call.name, call.arguments));
 		const unverified = this.verification.beforeTool(call.name, call.arguments, states);
 		if (unverified) {
-			return { blockMessage: unverified };
+			return { blockMessage: unverified, heldBack: true };
 		}
 		this.statesBefore.set(call.id, states);
 
@@ -589,6 +601,11 @@ export class CodingAgentTurn {
 		};
 	}
 
+	/** A new reply of the model. Calls held back in one reply count as one failure, because the model sent them before it saw the first block. */
+	beginToolRound(): void {
+		this.heldBackCounted = false;
+	}
+
 	/**
 	 * A success clears the streak. The sixth failure in a row stops the turn.
 	 * The caller shows `stopMessage` to the user.
@@ -597,7 +614,11 @@ export class CodingAgentTurn {
 		this.consecutiveFailures = 0;
 	}
 
-	noteToolFailure(): string | undefined {
+	noteToolFailure(heldBack = false): string | undefined {
+		if (heldBack && this.heldBackCounted) {
+			return undefined;
+		}
+		this.heldBackCounted ||= heldBack;
 		this.consecutiveFailures++;
 		if (this.consecutiveFailures >= CONSECUTIVE_TOOL_FAILURES) {
 			return `Stopped after ${CONSECUTIVE_TOOL_FAILURES} consecutive tool failures.`;
@@ -700,6 +721,7 @@ export class CodingAgentTurn {
 			afterEdit = edited.note;
 		}
 		const habit = cancelled ? '' : this.workHabitNote(call, redacted, failed);
+		const logs = cancelled ? '' : await this.logFilesNote(call.arguments, redacted, failed);
 		let subagentNote = '';
 		if (call.isSubagent && this.subagentsStarted.has(coreToolCallId(call.id))) {
 			this.subagentsStarted.delete(coreToolCallId(call.id));
@@ -718,7 +740,7 @@ export class CodingAgentTurn {
 				this.noteToolSuccess();
 			}
 		}
-		const extra = [afterEdit, subagentNote, habit].filter(part => part.length > 0).join('\n');
+		const extra = [afterEdit, subagentNote, habit, logs].filter(part => part.length > 0).join('\n');
 		return {
 			text: `${notes.prefix}${body}${notes.suffix}${glob}${knowledge}${extra ? `\n${extra}` : ''}${knownFix}`,
 			stopMessage,
@@ -732,6 +754,26 @@ export class CodingAgentTurn {
 			return '';
 		}
 		return this.verification.takeFirstFailure() ? FAILED_CHECK_NOTE : this.progress.note(call.name, text, call.isEdit && !failed) ?? '';
+	}
+
+	/** After the first tool call of a turn about a timeout: the log files of the workspace. Also notes when one was opened. */
+	private async logFilesNote(args: string, text: string, failed: boolean): Promise<string> {
+		if (!this.fixChecks || !this.fixChecksOn()) {
+			return '';
+		}
+		let note = '';
+		if (!this.logsNamed) {
+			this.logsNamed = true;
+			note = (this.fixChecks.wantsLogs && this.workspaceRoot ? this.fixChecks.startNote(await findLogFiles(this.workspaceRoot).catch(() => [])) : undefined) ?? '';
+		}
+		if (!failed) {
+			this.fixChecks.noteTool(args, text);
+		}
+		return note;
+	}
+
+	private fixChecksOn(): boolean {
+		return agentModeFromChatMode(this.modeName) === 'agent' && workHabitsEnabled();
 	}
 
 	/** One JSON line for this model turn. Counts and ids only — no file or command text. */
@@ -850,6 +892,12 @@ export class CodingAgentTurn {
 			const errors = this.errorBaseline.newErrors(files);
 			const errorKey = errors.map(error => `${error.path}:${error.message}`).join('\n');
 			const repeated = errorKey === this.lastReportedErrors;
+			// Asked at most once each, so they do not count towards the limit above. New errors come first.
+			const fix = (repeated || errors.length === 0) && this.fixChecksOn() ? this.fixChecks?.finishNudge(files, this.verification.renames.all, this.verification.testsPassed) : undefined;
+			if (fix) {
+				this.nudged = true;
+				return fix;
+			}
 			const { agentStopNudge } = await import('./codingAgentFinishGate');
 			const nudge = await agentStopNudge({
 				requestSeen: true,
@@ -880,7 +928,7 @@ export class CodingAgentTurn {
 
 	/** Once per turn, for a change of more than 3 code files. Undefined when it did not run or gave no usable answer. */
 	private async independentReview(files: readonly string[], facts: AgentStopFacts): Promise<{ nudge?: string } | undefined> {
-		if (this.independentReviewRan || !facts.askReviewer || files.length <= REVIEW_ABOVE_FILES || !independentReviewEnabled()) {
+		if (this.independentReviewRan || !facts.askReviewer || files.filter(file => !isTestPath(path.relative(this.workspaceRoot ?? '', file))).length <= REVIEW_ABOVE_FILES || !independentReviewEnabled()) {
 			return undefined;
 		}
 		this.independentReviewRan = true;

@@ -160,6 +160,23 @@ test('the shared tracker blocks an edit on a file that was never read, once, unl
 	expect(off.blockMessage ?? '').not.toMatch(/has not been read/);
 });
 
+test('edits held back in one reply count as one failure, real failures still count one by one', async () => {
+	const agent = createCodingAgentTurn('guard-spec-round', '/home/dev/app', () => { });
+	const edit = (id: string) => agent.decideToolCall({ id, name: 'replace_string_in_file', arguments: JSON.stringify({ filePath: `/home/dev/app/src/${id}.ts`, oldString: 'a', newString: 'b' }), isEdit: true });
+	agent.beginToolRound();
+	for (let index = 0; index < 8; index++) {
+		const decision = await edit(`one-${index}`);
+		expect(decision.heldBack).toBe(true);
+		expect(agent.noteToolFailure(decision.heldBack)).toBeUndefined();
+	}
+	agent.beginToolRound();
+	expect(agent.noteToolFailure(true)).toBeUndefined();
+	for (let index = 0; index < 3; index++) {
+		expect(agent.noteToolFailure()).toBeUndefined();
+	}
+	expect(agent.noteToolFailure()).toMatch(/6 consecutive tool failures/);
+});
+
 test('plan quality: a thin multi-file plan goes back twice then shows with a note; a trivial one passes', () => {
 	const thin = '1. Change the client\n2. Update the loader\n3. Update the docs\n4. Clean up';
 	expect(planQualityCheck(thin, 'k')?.message).toMatch(/1\/2/);

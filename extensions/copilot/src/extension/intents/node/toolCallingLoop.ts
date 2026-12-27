@@ -2636,6 +2636,9 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			);
 		}
 		this.codingAgentTurnState.setTurnMode(this.options.request.modeInstructions2?.name);
+		if (!this.options.request.subAgentInvocationId) {
+			this.codingAgentTurnState.setTurnPrompt(this.turn.request.message);
+		}
 		return this.codingAgentTurnState;
 	}
 
@@ -2828,6 +2831,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (!last) {
 			return;
 		}
+		agent.beginToolRound();
 		let stopped = false;
 		for (const call of last.toolCalls) {
 			if (call.name === ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME || this.toolCallResults[call.id]) {
@@ -2870,7 +2874,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				stopped = true;
 				continue;
 			}
-			const failureStop = agent.noteToolFailure();
+			const failureStop = agent.noteToolFailure(decision.heldBack);
 			if (failureStop) {
 				this.noteCodingAgentHardStop(failureStop, 'mistake_limit', outputStream);
 				stopped = true;

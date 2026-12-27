@@ -1,0 +1,8 @@
+{"t": "07:00:00.100", "src": "forecastd", "msg": "version 2.0 listening", "framing": "one JSON document per line"}
+{"t": "07:00:01.300", "src": "metrics", "msg": "flushed 81 series"}
+{"t": "07:00:03.000", "src": "trading", "msg": "forecast requested", "site": "dam-2", "hours": 24}
+{"t": "07:00:03.004", "src": "forecastd", "msg": "received 29 bytes, no newline yet, waiting for rest of line", "conn": 14}
+{"t": "07:00:04.120", "src": "gc", "msg": "heap 91MB"}
+{"t": "07:00:06.001", "src": "trading", "msg": "Error: forecast for dam-2 timed out"}
+{"t": "07:00:06.003", "src": "forecastd", "msg": "connection closed by client with incomplete line", "conn": 14}
+{"t": "07:00:09.500", "src": "metrics", "msg": "flushed 84 series"}

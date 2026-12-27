@@ -1,0 +1,4 @@
+{
+  "title": "Photo album import times out",
+  "prompt": "Importing a big album (src/import-album.js) times out, small albums are ok. Can you find out why and fix it? Do not raise the 10 s request timeout, the gateway cuts us off there anyway."
+}

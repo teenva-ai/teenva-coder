@@ -1,0 +1,39 @@
+11:12:01.000 | INFO  | gateway        | config 88 loaded: tenant is read from header x-tenant, path prefix kept for links only
+11:12:03.921 | INFO  | gc             | heap 154MB after minor collection
+11:12:05.832 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+11:12:06.750 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+11:12:08.835 | INFO  | cache          | 216 keys expired
+11:12:09.644 | INFO  | scheduler      | tick: 210 due
+11:12:14.382 | INFO  | scheduler      | tick: 14 due
+11:12:17.002 | INFO  | http           | GET /healthz 200 162ms
+11:12:18.035 | INFO  | scheduler      | tick: 5 due
+11:12:18.347 | INFO  | gc             | heap 235MB after minor collection
+11:12:20.000 | INFO  | web            | reserve t-castle for 2
+11:12:20.050 | WARN  | gateway        | GET /north/tours/t-castle has no x-tenant header, held for manual routing
+11:12:23.870 | INFO  | gc             | heap 10MB after minor collection
+11:12:25.920 | INFO  | http           | GET /healthz 200 150ms
+11:12:27.030 | INFO  | metrics        | flushed 185 series
+11:12:27.050 | ERROR | web            | Error: request timed out after 7000ms
+11:12:27.288 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+11:12:29.298 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+11:12:29.324 | INFO  | scheduler      | tick: 38 due
+11:12:30.171 | INFO  | metrics        | flushed 172 series
+11:12:33.917 | INFO  | cache          | 31 keys expired
+11:12:34.707 | INFO  | http           | GET /healthz 200 162ms
+11:12:35.631 | INFO  | metrics        | flushed 54 series
+11:12:41.848 | INFO  | scheduler      | tick: 202 due
+11:12:43.068 | INFO  | scheduler      | tick: 165 due
+11:12:43.527 | INFO  | http           | GET /healthz 200 216ms
+11:12:43.583 | INFO  | scheduler      | tick: 155 due
+11:12:44.000 | INFO  | gateway        | GET /south/tours/t-lake x-tenant=south 200 38ms
+11:12:45.486 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+11:12:50.050 | INFO  | cache          | 102 keys expired
+11:12:54.224 | INFO  | metrics        | flushed 230 series
+11:12:57.243 | INFO  | gc             | heap 84MB after minor collection
+11:12:59.198 | INFO  | scheduler      | tick: 30 due
+11:13:00.800 | INFO  | gc             | heap 21MB after minor collection
+11:13:04.395 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+11:13:04.508 | INFO  | cache          | 70 keys expired
+11:13:08.932 | INFO  | scheduler      | tick: 149 due
+11:13:09.201 | INFO  | cache          | 225 keys expired
+11:13:09.761 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0

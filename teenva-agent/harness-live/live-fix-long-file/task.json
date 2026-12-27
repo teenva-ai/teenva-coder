@@ -1,4 +1,5 @@
 {
+  "realCommands": true,
   "id": "live-fix-long-file",
   "title": "Fix one function in a long file without breaking the rest",
   "prompt": "In src/calc.ts the function `average` divides by the wrong number. Fix only that function and run the tests.",

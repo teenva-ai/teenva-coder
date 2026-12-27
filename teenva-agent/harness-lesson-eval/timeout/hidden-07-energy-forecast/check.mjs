@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { Worker } from 'node:worker_threads';
+new Worker("setTimeout(() => process.kill(process.pid, 'SIGKILL'), 4500)", { eval: true }).unref();
+import { EventEmitter } from 'node:events';
+const { forecast } = await import('./src/forecast.js');
+const seen = [];
+const timers = { setTimeout: (f, ms) => { seen.push(ms); return setTimeout(f, ms / 20); }, clearTimeout };
+const socket = new EventEmitter();
+let text = '';
+const take = chunk => {
+  text += chunk ?? '';
+  if (!text.includes('\n')) return;
+  const { site, hours } = JSON.parse(text.slice(0, text.indexOf('\n')));
+  text = '';
+  setTimeout(() => socket.emit('data', Buffer.from(JSON.stringify({ site, mw: hours * 2 }) + '\n')), 10);
+};
+socket.write = chunk => { take(chunk); return true; };
+socket.end = chunk => { take(chunk); };
+assert.deepEqual(await forecast(socket, 'dam-2', 24, { timers }), { site: 'dam-2', mw: 48 });
+assert.ok(seen.every(ms => ms <= 3000), 'limit was raised');
+process.exit(0);

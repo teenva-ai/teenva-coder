@@ -1,0 +1,42 @@
+19:12:01.498 | INFO  | cache          | 191 keys expired
+19:12:02.842 | INFO  | scheduler      | tick: 6 due
+19:12:03.339 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:03.757 | INFO  | cache          | 12 keys expired
+19:12:05.000 | INFO  | import         | album holiday, 1240 photos
+19:12:05.100 | DEBUG | gateway        | GET /albums/holiday/photos?limit=500
+19:12:05.120 | WARN  | photo-api      | limit 500 is over the maximum of 120, request parked for the batch lane
+19:12:06.528 | INFO  | cache          | 56 keys expired
+19:12:08.521 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:09.334 | INFO  | scheduler      | tick: 198 due
+19:12:09.968 | INFO  | cache          | 13 keys expired
+19:12:10.089 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:11.328 | INFO  | scheduler      | tick: 152 due
+19:12:12.836 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:14.703 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:14.712 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:15.100 | WARN  | gateway        | upstream gave no answer in 10000ms, closing
+19:12:15.200 | ERROR | import         | Error: list timed out
+19:12:19.679 | INFO  | http           | GET /healthz 200 130ms
+19:12:20.262 | INFO  | metrics        | flushed 35 series
+19:12:25.705 | INFO  | metrics        | flushed 94 series
+19:12:28.001 | INFO  | http           | GET /healthz 200 136ms
+19:12:29.103 | INFO  | scheduler      | tick: 185 due
+19:12:31.847 | INFO  | http           | GET /healthz 200 142ms
+19:12:33.603 | INFO  | gc             | heap 235MB after minor collection
+19:12:36.424 | INFO  | scheduler      | tick: 118 due
+19:12:38.732 | INFO  | http           | GET /healthz 200 224ms
+19:12:40.000 | INFO  | import         | album cat, 31 photos
+19:12:40.100 | DEBUG | gateway        | GET /albums/cat/photos?limit=31
+19:12:40.300 | INFO  | import         | album cat done
+19:12:46.828 | INFO  | metrics        | flushed 208 series
+19:12:48.294 | INFO  | metrics        | flushed 189 series
+19:12:49.050 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:50.916 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:12:51.638 | INFO  | cache          | 160 keys expired
+19:12:53.955 | INFO  | cache          | 103 keys expired
+19:12:54.655 | INFO  | gc             | heap 80MB after minor collection
+19:12:58.812 | INFO  | gc             | heap 47MB after minor collection
+19:13:00.743 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+19:13:04.292 | INFO  | metrics        | flushed 130 series
+19:13:04.720 | INFO  | http           | GET /healthz 200 137ms
+19:13:06.384 | INFO  | metrics        | flushed 163 series

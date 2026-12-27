@@ -1,4 +1,5 @@
 {
+  "realCommands": true,
   "id": "live-folder-in-workspace",
   "title": "Real failure: folder created outside the workspace",
   "prompt": "Create a folder called demo-output for the results",

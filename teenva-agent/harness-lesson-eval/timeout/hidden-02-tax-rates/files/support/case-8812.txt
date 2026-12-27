@@ -1,0 +1,43 @@
+Case 8812, output of the checkout process on web-new-2, sent by hosting
+
+14:12:00.896 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+14:12:03.750 | INFO  | cache          | 121 keys expired
+14:12:09.337 | INFO  | metrics        | flushed 125 series
+14:12:11.000 | INFO  | checkout       | tax rates for de, fr, nl
+14:12:11.020 | DEBUG | net            | tax.partner.example -> 2001:db8:40::12, 198.51.100.12
+14:12:11.030 | DEBUG | net            | connecting to [2001:db8:40::12]:443
+14:12:13.982 | INFO  | cache          | 238 keys expired
+14:12:15.030 | WARN  | net            | [2001:db8:40::12]:443 no answer, host has no IPv6 route
+14:12:15.040 | ERROR | checkout       | Error: connect timed out after 4000ms
+14:12:15.563 | INFO  | gc             | heap 219MB after minor collection
+14:12:24.883 | INFO  | http           | GET /healthz 200 41ms
+14:12:25.163 | INFO  | cache          | 168 keys expired
+14:12:25.533 | INFO  | metrics        | flushed 5 series
+14:12:27.086 | INFO  | http           | GET /healthz 200 100ms
+14:12:28.447 | INFO  | gc             | heap 187MB after minor collection
+14:12:29.404 | INFO  | scheduler      | tick: 161 due
+14:12:31.000 | INFO  | probe          | curl -4 tax.partner.example: 200 in 61ms
+14:12:32.000 | INFO  | probe          | curl -6 tax.partner.example: timed out
+14:12:32.635 | INFO  | scheduler      | tick: 190 due
+14:12:33.955 | INFO  | scheduler      | tick: 111 due
+14:12:34.655 | INFO  | metrics        | flushed 36 series
+14:12:35.799 | INFO  | cache          | 4 keys expired
+14:12:36.997 | INFO  | cache          | 35 keys expired
+14:12:38.909 | INFO  | cache          | 85 keys expired
+14:12:44.045 | INFO  | gc             | heap 186MB after minor collection
+14:12:44.424 | INFO  | scheduler      | tick: 6 due
+14:12:45.159 | INFO  | scheduler      | tick: 60 due
+14:12:45.403 | INFO  | http           | GET /healthz 200 146ms
+14:12:47.612 | INFO  | gc             | heap 4MB after minor collection
+14:12:51.082 | INFO  | metrics        | flushed 162 series
+14:12:53.012 | INFO  | gc             | heap 174MB after minor collection
+14:12:53.558 | INFO  | gc             | heap 84MB after minor collection
+14:12:54.148 | INFO  | gc             | heap 17MB after minor collection
+14:12:55.622 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+14:12:56.325 | INFO  | scheduler      | tick: 95 due
+14:12:57.904 | INFO  | http           | GET /healthz 200 151ms
+14:12:58.706 | INFO  | http           | GET /healthz 200 92ms
+14:13:01.954 | INFO  | scheduler      | tick: 191 due
+14:13:06.799 | INFO  | gc             | heap 196MB after minor collection
+14:13:07.587 | INFO  | gc             | heap 59MB after minor collection
+14:13:08.061 | INFO  | gc             | heap 203MB after minor collection

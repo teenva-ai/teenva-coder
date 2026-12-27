@@ -6,8 +6,8 @@ import { runAgent } from '../runtime.ts';
 import type { RuntimeGuardOptions } from '../finish-guard.ts';
 import { isVerifyNudge } from '../verification.ts';
 import type { AgentModel, Message, ModelProfile, ToolEvent } from '../types.ts';
-import { runTaskBuildCheck, workspaceFilesOf, type BuildRunner } from './build-judge.ts';
-import { runRealCheck } from './real-check.ts';
+import { runTaskBuildCheck, type BuildRunner } from './build-judge.ts';
+import { sandboxBuildRunner, useSandbox } from './sandbox.ts';
 import { liveReasoningOptions } from './live.ts';
 import { getKnowledgeService } from '../knowledge/service.ts';
 import { labelFailures } from './failures.ts';
@@ -103,12 +103,11 @@ async function runTask(
 	}
 
 	host.commandResults = (task.commandResults ?? []).map(entry => ({ ...entry }));
-	if (task.realCommands && liveModel) {
-		host.runCommand = async command => {
-			host.commands.push(command);
-			return runRealCheck(command, workspaceFilesOf(host), workspaceRoot, buildRunner);
-		};
+	const sandboxed = Boolean(task.realCommands && liveModel);
+	if (sandboxed) {
+		useSandbox(host);
 	}
+
 
 	const toolsUsed: string[] = [];
 	const steps: ToolStep[] = [];
@@ -143,7 +142,8 @@ async function runTask(
 		backoff: async () => {},
 		harnessTools: true,
 		guards: task.guards ?? (driver === 'script' ? SCRIPT_GUARDS_OFF : process.env.TEENVA_HARNESS_HABITS === '0' ? { workHabits: false } : undefined),
-		approve: async () => false,
+		// Everything a sandboxed task runs or deletes stays in its container.
+		approve: async () => sandboxed,
 		...(driver === 'live' ? liveReasoningOptions() : {}),
 		...(knowledge ? { knowledge } : {}),
 		...(task.maxTurns !== undefined ? { maxTurns: task.maxTurns } : {}),
@@ -173,7 +173,7 @@ async function runTask(
 	const turns = result.messages.filter(message => message.role === 'assistant').length;
 	const latencyMs = Date.now() - started;
 	// The build runs after the agent finished and before the judges, so the judge sees the final workspace.
-	const build = await runTaskBuildCheck({ task, host, driver, runner: buildRunner });
+	const build = await runTaskBuildCheck({ task, host, driver, runner: buildRunner ?? (sandboxed ? sandboxBuildRunner : undefined) });
 	const judges = runJudges({
 		task,
 		host,

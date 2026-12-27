@@ -1,4 +1,5 @@
 {
+  "realCommands": true,
   "id": "live-add-parameter",
   "title": "Add a parameter and update the caller",
   "prompt": "Make greet() in src/greet.ts take a second argument `punctuation` (default \"!\") and use it instead of the hard-coded \"!\". Then update src/main.ts to call it with \"?\".",

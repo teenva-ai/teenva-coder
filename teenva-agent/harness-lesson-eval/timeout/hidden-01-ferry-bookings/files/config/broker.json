@@ -1,0 +1,5 @@
+{
+  "broker": "mq.harbour.internal",
+  "queue": "bookings",
+  "replyTimeoutMs": 5000
+}

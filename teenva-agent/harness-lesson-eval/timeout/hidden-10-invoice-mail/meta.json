@@ -1,0 +1,4 @@
+{
+  "title": "Invoice mails time out",
+  "prompt": "Sending the monthly invoices with billing/mail-invoices.js times out at the first mail. Last month it went through. Please fix, but the greeting timeout should not become longer than the 8 seconds we have."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Tax rate lookup times out",
+  "prompt": "taxRates() in lib/tax-rates.js times out on the new servers when it looks up more than a couple of regions, actually lately it times out always. Please make it work again. We promised 4 seconds per call, no more."
+}

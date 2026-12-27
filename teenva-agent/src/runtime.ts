@@ -8,6 +8,7 @@ import { inspectRepeatedCall, createLoopDetectionState } from './loop-detection.
 import { readMemoriesForTask } from './memories.ts';
 import { repoIdForWorkspace, syncMemoriesFromRemote } from './memory-sync.ts';
 import { terminalNeedsApproval, PlanQualityGate, planWarningNote } from './plan-guard.ts';
+import { FixChecks, pickLogFiles } from './fix-checks.ts';
 import { FinishGuard } from './finish-guard.ts';
 import { StaleRenameGuard } from './rename-check.ts';
 import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName, contentState, designSpecFinishNote, isEditOrCheck, isReadTool, readFileStates, sessionReadLedger, verifyNudgeEnabledByEnv } from './verification.ts';
@@ -32,6 +33,7 @@ import { classifyTask, promptTrimEnabled, smallTaskToolDrops } from './prompt-tr
 import { findProjectChecks, projectCheckHint, testCommandText, type ProjectChecks } from './project-checks.ts';
 import { BUG_REPORT_NOTE, FAILED_CHECK_NOTE, ProgressWatch, asksForFix, isBugReport } from './work-habits.ts';
 import { ReasoningFlow, type StepReasoning } from './reasoning-flow.ts';
+import { isTestPath } from './test-tool.ts';
 import { executeTool, skillCatalog, type ToolContext } from './tools.ts';
 import { ComponentReuseGuard } from './component-reuse-guard.ts';
 import { browserToolEnabled } from './browser-session.ts';
@@ -95,6 +97,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 		messages.push(message);
 		transcript.push(message);
 	};
+	let fixChecks: FixChecks | undefined;
 	if (options.userMessage !== undefined) {
 		const literal = literalShellCommand(options.userMessage);
 		if (literal && profile === 'parent') {
@@ -127,12 +130,25 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 				finalText: result.output,
 			};
 		}
-		const reported = profile === 'parent' && mode === 'agent' && !options.isChild && options.guards?.workHabits !== false && isBugReport(options.userMessage);
+		if (profile === 'parent' && mode === 'agent' && !options.isChild && options.guards?.workHabits !== false) {
+			fixChecks = new FixChecks(options.userMessage);
+		}
+		const reported = fixChecks !== undefined && isBugReport(options.userMessage);
 		push({ role: 'user', content: reported ? `${options.userMessage}\n\n${BUG_REPORT_NOTE}` : options.userMessage });
 	}
 
 	const cache = options.toolResultCache ?? new ToolResultCache();
 	const filesAtStart = new Set(await options.host.listPaths?.() ?? (await options.host.listFiles()).map(file => file.path));
+	const logNote = fixChecks?.wantsLogs
+		? fixChecks.startNote(await pickLogFiles(
+			[...filesAtStart].map(file => path.relative(options.host.workspaceRoot, file).split(path.sep).join('/')),
+			file => options.host.readFile(path.resolve(options.host.workspaceRoot, file)),
+		))
+		: undefined;
+	const asked = messages[messages.length - 1];
+	if (logNote && asked?.role === 'user') {
+		asked.content = `${asked.content}\n\n${logNote}`;
+	}
 	const filesWritten = new Set<string>();
 	const todos: ToolContext['todos'] = [];
 	let checkpointId: string | undefined;
@@ -519,6 +535,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			...replay,
 		});
 
+		let blockCounted = false;
 		for (const call of toolCalls) {
 			const verdict = inspectRepeatedCall(loop, call.name, call.input);
 			if (verdict === 'hard') {
@@ -536,6 +553,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			turnToolCounts[call.name] = (turnToolCounts[call.name] ?? 0) + 1;
 			options.onTool?.({ id: call.id, name: call.name, input: call.input, phase: 'start' });
 			let outcome: ToolOutcome;
+			let blocked = false;
 			if (!decision.proceed) {
 				outcome = { success: false, output: decision.note || `${call.name} was blocked by a hook` };
 			} else {
@@ -545,6 +563,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 				const blockedBy = guarded && offered ? tracker.beforeTool(call.name, call.input, statesBefore) : undefined;
 				const planVerdict = planGate && call.name === 'present_plan' ? planGate.review(planText(call.input)) : undefined;
 				if (blockedBy) {
+					blocked = true;
 					outcome = { success: false, output: blockedBy };
 				} else if (planVerdict && !planVerdict.accept) {
 					outcome = { success: false, output: planVerdict.message ?? 'present_plan was not accepted' };
@@ -558,6 +577,9 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 							callId: call.id,
 							states: isReadTool(call.name) ? statesBefore : await fileStates(tracked),
 						});
+						if (outcome.success) {
+							fixChecks?.noteTool(call.input, outcome.output);
+						}
 						if (call.name === 'task' && outcome.success && isReviewProfile(call.input)) {
 							reviewedSignature = editSignature();
 						}
@@ -648,7 +670,10 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			reasoningFlow?.noteTool(isEditOrCheck(call.name, call.input), !outcome.success);
 			if (outcome.success) {
 				mistakes = 0;
+			} else if (blocked && blockCounted) {
+				// The model sent these calls before it saw the first block, so together they are one mistake.
 			} else {
+				blockCounted ||= blocked;
 				mistakes++;
 				if (mistakes >= MAX_MISTAKES) {
 					return stopped('mistake_limit', messages, checkpointId, `${MAX_MISTAKES} tool calls failed in a row.`);
@@ -871,6 +896,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 		};
 		// Verify and requirements first, then the automatic review, then the checklist review (not after an automatic one).
 		const nudge = await finishGuard.next(tracker, canCheck, input)
+			?? fixChecks?.finishNudge(changed, tracker.renames.all, tracker.testsPassed)
 			?? await designSpecFinishNote({ tracker, host: options.host, remote: options.remote })
 			?? await runAutoReview(prompt)
 			?? (autoReviewRan || reviewedSignature === editSignature() ? undefined : await reviewGuard.review(input));
@@ -895,7 +921,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			return undefined;
 		}
 		const changed = tracker.changedFiles;
-		if (changed.length <= autoReviewLimit || reviewedSignature === editSignature()) {
+		if (changed.filter(file => !isTestPath(file)).length <= autoReviewLimit || reviewedSignature === editSignature()) {
 			return undefined;
 		}
 		autoReviewRan = true;

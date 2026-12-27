@@ -1,0 +1,4 @@
+{
+  "title": "Stock report times out",
+  "prompt": "src/stock-report.js times out ever since Porto and Turin were added to the warehouse list. Can you repair it? The session timeout of 5 s comes from the database team and must not go up."
+}

@@ -1,5 +1,6 @@
 import { requirementsNudge, type RequirementsInput } from './requirements-check.ts';
 import { needsReview, reviewNudge, type FinishReviewBackend } from './finish-review.ts';
+import { isTestPath } from './test-tool.ts';
 import { openTodosNudge, openTodosWarning } from './todo-check.ts';
 import type { VerificationOptions, VerificationTracker } from './verification.ts';
 
@@ -117,7 +118,9 @@ export class FinishGuard {
 		if (!this.options.review || this.reviewAsked) {
 			return undefined;
 		}
-		const stats = { files: input.changedFiles, changedLines: input.changedLines };
+		// Tests that come with a fix do not make it a large change.
+		const files = input.changedPaths ? input.changedPaths.filter(file => !isTestPath(file)).length : input.changedFiles;
+		const stats = { files, changedLines: input.changedLines };
 		if (!needsReview(stats)) {
 			return undefined;
 		}

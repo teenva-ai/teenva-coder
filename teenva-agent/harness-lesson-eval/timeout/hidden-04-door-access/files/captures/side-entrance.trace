@@ -1,0 +1,41 @@
+08:12:01.054 | INFO  | metrics        | flushed 56 series
+08:12:02.114 | INFO  | scheduler      | tick: 49 due
+08:12:05.048 | INFO  | gc             | heap 54MB after minor collection
+08:12:08.931 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+08:12:09.000 | INFO  | door-side      | firmware 7.2, protocol 3
+08:12:10.138 | INFO  | scheduler      | tick: 163 due
+08:12:11.200 | INFO  | scheduler      | tick: 31 due
+08:12:11.468 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+08:12:11.591 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+08:12:13.165 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+08:12:14.549 | INFO  | metrics        | flushed 84 series
+08:12:14.731 | INFO  | scheduler      | tick: 14 due
+08:12:17.000 | INFO  | access         | open side-1 for badge 4471
+08:12:17.050 | DEBUG | door-side      | rx {"doorId":"side-1","command":"open"}
+08:12:17.900 | DEBUG | door-side      | tx {"doorId":"side-1","state":"released"}
+08:12:18.000 | DEBUG | door-side      | bolt sensor: out
+08:12:19.852 | INFO  | scheduler      | tick: 37 due
+08:12:22.302 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+08:12:23.050 | ERROR | access         | Error: door side-1 timed out
+08:12:25.282 | INFO  | scheduler      | tick: 52 due
+08:12:27.130 | INFO  | gc             | heap 94MB after minor collection
+08:12:27.494 | INFO  | http           | GET /healthz 200 91ms
+08:12:29.000 | DEBUG | door-side      | tx {"doorId":"side-1","state":"secured"}
+08:12:29.970 | INFO  | cache          | 156 keys expired
+08:12:30.785 | INFO  | scheduler      | tick: 140 due
+08:12:31.525 | INFO  | gc             | heap 30MB after minor collection
+08:12:35.301 | INFO  | cache          | 240 keys expired
+08:12:37.237 | INFO  | metrics        | flushed 132 series
+08:12:41.936 | INFO  | gc             | heap 235MB after minor collection
+08:12:42.960 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+08:12:44.455 | INFO  | http           | GET /healthz 200 225ms
+08:12:44.980 | INFO  | gc             | heap 116MB after minor collection
+08:12:46.049 | INFO  | scheduler      | tick: 122 due
+08:12:47.204 | INFO  | scheduler      | tick: 43 due
+08:12:48.645 | INFO  | http           | GET /healthz 200 38ms
+08:12:51.908 | INFO  | scheduler      | tick: 7 due
+08:12:52.173 | INFO  | metrics        | flushed 150 series
+08:13:03.801 | INFO  | cache          | 86 keys expired
+08:13:08.545 | INFO  | gc             | heap 127MB after minor collection
+08:13:09.018 | INFO  | gc             | heap 20MB after minor collection
+08:13:09.131 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0

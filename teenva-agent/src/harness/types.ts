@@ -90,8 +90,8 @@ export interface HarnessTask {
 	/** Results for run_terminal commands, in order. The default is exit 0 with no output. */
 	commandResults?: Array<{ exitCode: number; output: string }>;
 	/**
-	 * Live runs only: test, build and type check commands really run, on a temporary copy of the workspace. Every other
-	 * command is refused. Without it the commands get `commandResults`, so a failing test could never be seen to pass.
+	 * Live runs only: commands, `run_tests` and deletes really happen, in a Docker container without network (`sandbox.ts`).
+	 * Without it every command is refused and `run_tests` always reports a pass, which sends a live model in circles.
 	 */
 	realCommands?: boolean;
 	/** For a scripted `buildPasses` task: the fake outcome of the build command. Without it a scripted run skips the judge. */

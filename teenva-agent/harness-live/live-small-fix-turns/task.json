@@ -1,4 +1,5 @@
 {
+  "realCommands": true,
   "id": "live-small-fix-turns",
   "title": "Real failure: a one-line fix took many turns",
   "prompt": "Fix the typo 'recieve' in src/msg.ts",

@@ -1,0 +1,1 @@
+export const FORECAST_TIMEOUT_MS = 3000;

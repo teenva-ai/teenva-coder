@@ -24,7 +24,12 @@ openMenu(state).close();
 assert.equal(state.closed, 'right');
 new Drawer({ onClose: side => log.push(side) }).close();
 assert.equal(log.at(-1), 'left');
-new Dialog({ onClose: () => log.push('old') }).close();
+// "Don't accept the old option" can mean ignoring it or throwing an error about it. Both are right; calling it is not.
+try {
+	new Dialog({ onClose: () => log.push('old') }).close();
+} catch (error) {
+	assert.match(String(error?.message), /onClose/);
+}
 assert.equal(log.at(-1), 'left');
 const { openHelp, openPopup } = await import('./src/app/content.js');
 const { createHandlers } = await import('./src/app/handlers.js');

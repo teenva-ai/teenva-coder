@@ -36,6 +36,42 @@ describe('phase 6 distribution', () => {
 		assert.doesNotMatch(captured.out, /secret-key-value/);
 	});
 
+	it('runs a command only after a yes, or always with --yes, and shows the steps', async () => {
+		const attempt = async (flags: string[], answer?: string) => {
+			const host = new MemoryHost('/repo-cli-yes');
+			const captured = { ...io(), asked: [] as string[] };
+			const ask = answer === undefined ? undefined : async (question: string) => { captured.asked.push(question); return answer; };
+			await runCli(['run', '--message', 'make the folder', ...flags], { ...captured, ask, stdout: () => { }, stderr: text => { captured.err += text; } }, {
+				host,
+				model: { complete: async request => request.messages.some(message => message.toolCallId) ? { text: '', toolCalls: [{ id: 'c2', name: 'finish', input: { summary: 'done' } }] } : { text: '', toolCalls: [{ id: 'c1', name: 'run_terminal', input: { command: 'mkdir out' } }] } },
+			});
+			return { ran: host.commands.includes('mkdir out'), asked: captured.asked.join(), err: captured.err };
+		};
+		assert.equal((await attempt([])).ran, false);
+		assert.equal((await attempt([], 'n')).ran, false);
+		const yes = await attempt([], 'y');
+		assert.equal(yes.ran, true);
+		assert.match(yes.asked, /Allow: run mkdir out/);
+		const always = await attempt(['--yes']);
+		assert.equal(always.ran, true);
+		assert.match(always.err, /\+ run_terminal \{"command":"mkdir out"\}/);
+		assert.match(always.err, /\[finish, 2 steps, \d+ s\]/);
+		assert.equal((await attempt(['--yes', '--quiet'])).err, '');
+	});
+
+	it('chat keeps the conversation between messages until /exit', async () => {
+		const lines = ['my name is Ana', '', 'what is my name?', '/exit', 'never sent'];
+		const seen: string[] = [];
+		const code = await runCli(['chat', '--quiet'], { ...io(), ask: async () => lines.shift() }, {
+			host: new MemoryHost('/repo-cli-chat'),
+			model: { complete: async request => { seen.push(request.messages.filter(message => message.role === 'user').map(message => message.content).join(' | ')); return { text: '', toolCalls: [{ id: `f${seen.length}`, name: 'finish', input: { summary: 'ok' } }] }; } },
+		});
+		assert.equal(code, 0);
+		assert.equal(seen.length, 2);
+		assert.match(seen[1]!, /my name is Ana[^]*what is my name\?/);
+		assert.deepEqual(lines, ['never sent']);
+	});
+
 	it('keeps plan mode from running a shell command', async () => {
 		const workspace = new MemoryHost('/repo-cli-plan');
 		const captured = io();
@@ -45,7 +81,7 @@ describe('phase 6 distribution', () => {
 				async complete(request) {
 					const tool = request.messages.find(message => message.toolCallId);
 					if (tool) {
-						assert.match(tool.content, /Unknown tool run_terminal/);
+						assert.match(tool.content, /blocked in plan mode/);
 						return { text: 'blocked' };
 					}
 					return { toolCalls: [{ id: 't', name: 'run_terminal', input: { command: 'rm -rf /' } }] };

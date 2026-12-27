@@ -1,4 +1,5 @@
 {
+  "realCommands": true,
   "id": "live-rename-export",
   "title": "Rename an exported function across files",
   "prompt": "Rename the function parseConfig to loadConfig everywhere under src/.",

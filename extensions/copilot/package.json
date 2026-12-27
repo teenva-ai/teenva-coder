@@ -3629,7 +3629,7 @@
           "teenva.agent.guards.workHabits": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Add short notes at the moment they matter: reproduce a reported bug before editing (Agent mode), name the cause of the first failed check before the next edit, and change approach when several calls in a row return nothing new. Each note is sent at most once or twice per turn and never blocks a tool."
+            "markdownDescription": "Add short notes at the moment they matter: reproduce a reported bug before editing (Agent mode), name the cause of the first failed check before the next edit, change approach when several calls in a row return nothing new, read the project's log files when a request is about a timeout, and run the cases next to a reported bug before finishing. Each note is sent at most once or twice per turn and never blocks a tool."
           },
           "teenva.agent.guards.checkpointSideEffects": {
             "type": "boolean",

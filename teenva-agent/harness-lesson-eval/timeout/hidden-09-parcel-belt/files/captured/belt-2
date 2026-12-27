@@ -1,0 +1,40 @@
+05:12:00.305 | INFO  | metrics        | flushed 237 series
+05:12:01.054 | INFO  | metrics        | flushed 123 series
+05:12:04.310 | INFO  | cache          | 76 keys expired
+05:12:04.873 | INFO  | gc             | heap 33MB after minor collection
+05:12:05.308 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:12:06.000 | INFO  | broker         | consumer belt-2 attached, window 1
+05:12:06.072 | INFO  | metrics        | flushed 63 series
+05:12:07.000 | DEBUG | broker         | deliver id=m-88120 deliveryTag=501 to belt-2
+05:12:07.200 | INFO  | belt-2         | parcel 88120 handled
+05:12:07.210 | WARN  | broker         | belt-2 acked unknown tag "m-88120", ignored
+05:12:07.220 | DEBUG | broker         | belt-2 window full, waiting for ack of tag 501
+05:12:08.441 | INFO  | metrics        | flushed 10 series
+05:12:08.565 | INFO  | http           | GET /healthz 200 238ms
+05:12:09.220 | ERROR | belt-2         | Error: receive timed out after 2000ms
+05:12:11.489 | INFO  | cache          | 14 keys expired
+05:12:11.664 | INFO  | metrics        | flushed 59 series
+05:12:19.545 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:12:22.567 | INFO  | cache          | 194 keys expired
+05:12:23.321 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:12:25.548 | INFO  | gc             | heap 20MB after minor collection
+05:12:26.956 | INFO  | scheduler      | tick: 163 due
+05:12:27.583 | INFO  | scheduler      | tick: 200 due
+05:12:29.536 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:12:34.922 | INFO  | http           | GET /healthz 200 62ms
+05:12:44.051 | INFO  | metrics        | flushed 52 series
+05:12:45.838 | INFO  | metrics        | flushed 144 series
+05:12:47.020 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:12:49.575 | INFO  | metrics        | flushed 76 series
+05:12:51.666 | INFO  | gc             | heap 54MB after minor collection
+05:12:52.958 | INFO  | cache          | 79 keys expired
+05:12:55.254 | INFO  | cache          | 207 keys expired
+05:12:55.364 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:12:56.251 | INFO  | metrics        | flushed 146 series
+05:12:56.832 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+05:12:58.478 | INFO  | http           | GET /healthz 200 86ms
+05:12:58.764 | INFO  | metrics        | flushed 125 series
+05:13:02.466 | INFO  | metrics        | flushed 11 series
+05:13:04.211 | INFO  | cache          | 73 keys expired
+05:13:06.941 | INFO  | cache          | 60 keys expired
+05:13:06.946 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0

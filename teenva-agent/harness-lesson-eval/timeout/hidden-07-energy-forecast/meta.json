@@ -1,0 +1,4 @@
+{
+  "title": "Energy forecast times out",
+  "prompt": "After the forecast server was replaced, forecast() in src/forecast.js times out for each site. Please fix it on our side. The 3 s timeout must stay because the trading screen refreshes every 3 s."
+}

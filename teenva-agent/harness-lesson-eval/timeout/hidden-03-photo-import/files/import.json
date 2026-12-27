@@ -1,0 +1,5 @@
+{
+  "pageSize": 500,
+  "requestTimeoutMs": 10000,
+  "parallelDownloads": 1
+}

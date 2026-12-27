@@ -1,0 +1,4 @@
+{
+  "title": "Parcel scanning times out",
+  "prompt": "The parcel belt reader (src/read-belt.js) handles the first parcel and then receive() times out, though the belt is full of parcels. Fix this please. RECEIVE_TIMEOUT_MS stays at 2 seconds."
+}

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { createInterface, type Interface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { createChatCompletionsModel, teenvaProfile } from './chat-completions.ts';
 import { repoIdForWorkspace } from './memory-sync.ts';
@@ -9,12 +10,14 @@ import { normalizeInjectionMode } from './knowledge/protocol.ts';
 import { setKnowledgeServiceFactory } from './knowledge/provider.ts';
 import { runAgent } from './runtime.ts';
 import { parseAllowlist, parseSchedule, scheduleBlockReason } from './schedule.ts';
-import type { AgentMode, AgentModel, TeenvaHost } from './types.ts';
+import type { AgentMode, AgentModel, Message, RunOptions, TeenvaHost, ToolEvent } from './types.ts';
 
 export interface CliIo {
 	stdout: (text: string) => void;
 	stderr: (text: string) => void;
 	env: Record<string, string | undefined>;
+	/** Asks the person at the terminal. Undefined at the end of the input. Absent when nobody can answer. */
+	ask?: (question: string) => Promise<string | undefined>;
 }
 
 export interface CliDeps {
@@ -25,7 +28,7 @@ export interface CliDeps {
 export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Promise<number> {
 	const command = argv[0];
 	if (!command || command === '--help' || command === 'help') {
-		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug] [--knowledge on|digest-only|off]\nteenva schedule --file .teenva/schedule.json [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
+		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug] [--yes] [--quiet] [--knowledge on|digest-only|off]\nteenva chat [--root dir] [--mode ...] [--yes] [--quiet]   one message per line, the conversation goes on, /exit ends it\n  --yes    run every command and delete without asking\n  --quiet  do not show the steps\nteenva schedule --file .teenva/schedule.json [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
 		return command ? 0 : 2;
 	}
 	const root = readFlag(argv, '--root') ?? io.env.TEENVA_ROOT ?? process.cwd();
@@ -41,12 +44,12 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Pro
 	if (command === 'cloud') {
 		return runCloud(argv, io, host, deps.model, mode ?? 'agent');
 	}
-	if (command !== 'run') {
+	if (command !== 'run' && command !== 'chat') {
 		io.stderr(`Unknown command ${command}\n`);
 		return 2;
 	}
 	const message = readFlag(argv, '--message');
-	if (!message) {
+	if (!message && command === 'run') {
 		io.stderr('teenva run requires --message\n');
 		return 2;
 	}
@@ -55,31 +58,88 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Pro
 		io.stderr('Set TEENVA_API_URL or pass a model. The CLI did not call the network.\n');
 		return 2;
 	}
-	let streamed = false;
-	const result = await runAgent({
+	const quiet = argv.includes('--quiet');
+	const base: Omit<RunOptions, 'userMessage'> = {
 		model,
 		host,
 		profile: teenvaProfile(),
 		mode: mode ?? 'agent',
-		userMessage: message,
 		// `--knowledge on|digest-only|off` or TEENVA_KNOWLEDGE_INJECTION; same values as the editor setting `teenva.agent.knowledgeInjection`.
 		knowledge: { mode: normalizeInjectionMode(readFlag(argv, '--knowledge') ?? io.env.TEENVA_KNOWLEDGE_INJECTION) },
+		// On like the editor setting `teenva.agent.replayReasoning`.
+		replayReasoning: true,
+		// Read, edit and terminal tools. The editor brings its own.
+		harnessTools: true,
+		approve: approver(io, argv.includes('--yes')),
+		onTool: quiet ? undefined : event => showStep(io, event),
 		backoff: async () => {},
+	};
+	if (message) {
+		return (await runTurn(io, base, message, undefined, quiet)).code;
+	}
+	let history: Message[] | undefined;
+	let code = 0;
+	for (;;) {
+		const line = (await io.ask?.('\nyou> '))?.trim();
+		if (line === undefined || line === '/exit') {
+			return code;
+		}
+		if (line) {
+			const turn = await runTurn(io, base, line, history, quiet);
+			history = turn.messages;
+			code = turn.code;
+		}
+	}
+}
+
+async function runTurn(io: CliIo, base: Omit<RunOptions, 'userMessage'>, message: string, history: Message[] | undefined, quiet: boolean): Promise<{ code: number; messages: Message[] }> {
+	let streamed = '';
+	const started = Date.now();
+	const result = await runAgent({
+		...base,
+		initialMessages: history,
+		userMessage: message,
 		onAssistantDelta: delta => {
-			streamed = true;
+			streamed += delta;
 			io.stdout(delta);
 		},
 	});
 	if (streamed) {
 		io.stdout('\n');
-	} else if (result.finalText) {
+	}
+	// The closing summary comes from the `finish` tool, so it is not in the stream.
+	if (result.finalText && !streamed.includes(result.finalText.trim())) {
 		io.stdout(`${result.finalText}\n`);
+	}
+	if (!quiet) {
+		const steps = result.messages.slice(history?.length ?? 0).filter(item => item.role === 'assistant').length;
+		io.stderr(`[${result.stopReason}, ${steps} steps, ${Math.round((Date.now() - started) / 1000)} s]\n`);
 	}
 	if (result.stopReason === 'error' || result.stopReason === 'auth') {
 		io.stderr(`${result.stopDetail ?? result.stopReason}\n`);
-		return 1;
+		return { code: 1, messages: result.messages };
 	}
-	return 0;
+	return { code: 0, messages: result.messages };
+}
+
+/** Undefined when nobody can answer: the runtime then refuses what needs approval. */
+function approver(io: CliIo, yes: boolean): RunOptions['approve'] {
+	if (yes) {
+		return async () => true;
+	}
+	const ask = io.ask;
+	return ask && (async action => /^y(?:es)?$/i.test((await ask(`Allow: ${action} ? [y/N] `))?.trim() ?? ''));
+}
+
+function showStep(io: CliIo, event: ToolEvent): void {
+	if (event.phase !== 'end') {
+		return;
+	}
+	const clip = (text: string, max: number) => {
+		const line = text.replace(/\s+/g, ' ').trim();
+		return line.length > max ? `${line.slice(0, max)}…` : line;
+	};
+	io.stderr(`  ${event.success ? '+' : 'x'} ${event.name} ${clip(JSON.stringify(event.input ?? {}), 160)}${event.success ? '' : `\n      ${clip(event.output ?? '', 200)}`}\n`);
 }
 
 async function runSchedule(argv: string[], io: CliIo, host: TeenvaHost, model: AgentModel | undefined): Promise<number> {
@@ -186,11 +246,42 @@ function readFlag(argv: string[], name: string): string | undefined {
 	return argv[index + 1];
 }
 
+const waiting: string[] = [];
+const askers: Array<(line: string | undefined) => void> = [];
+const listening = new WeakSet<Interface>();
+let inputEnded = false;
+
+/** One line from the terminal, or from a file piped in. Lines that arrive early wait for the next question. */
+function askLine(question: string, lines: Interface): Promise<string | undefined> {
+	if (!listening.has(lines)) {
+		listening.add(lines);
+		lines.on('line', line => {
+			const next = askers.shift();
+			if (next) {
+				next(line);
+			} else {
+				waiting.push(line);
+			}
+		});
+		lines.on('close', () => {
+			inputEnded = true;
+			askers.splice(0).forEach(next => next(undefined));
+		});
+	}
+	process.stderr.write(question);
+	if (waiting.length > 0) {
+		return Promise.resolve(waiting.shift());
+	}
+	return inputEnded ? Promise.resolve(undefined) : new Promise(resolve => askers.push(resolve));
+}
+
 const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invokedDirectly) {
 	// The real process uses the local knowledge service (offline pack, no account needed). Library callers and tests plug their own.
 	setKnowledgeServiceFactory(getKnowledgeService);
+	let lines: Interface | undefined;
 	runCli(process.argv.slice(2), {
+		ask: process.stdin.isTTY || process.argv[2] === 'chat' ? question => askLine(question, lines ??= createInterface({ input: process.stdin })) : undefined,
 		stdout: text => process.stdout.write(text),
 		stderr: text => process.stderr.write(text),
 		env: process.env,

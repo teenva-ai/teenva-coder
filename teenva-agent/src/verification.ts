@@ -504,6 +504,8 @@ export class VerificationTracker {
 	private replanArmed = false;
 	private nudges = 0;
 	private failureNoted = false;
+	/** Files made in this turn, with the lines written to each. */
+	private readonly scratch = new Map<string, number>();
 	/** Code edits so far, and the last build-class check (build, type check, diagnostics) and last test check. */
 	private editSeq = 0;
 	private lastBuild: BuildCheck | undefined;
@@ -709,12 +711,19 @@ export class VerificationTracker {
 	private seenOutputs: Array<{ text: string; callId?: string }> = [];
 
 	private sawEditedText(input: Record<string, unknown>): boolean {
-		const old = [input.old, input.old_string, input.oldString, input.oldText].find(value => typeof value === 'string') as string | undefined;
-		const needle = old?.trim();
-		if (!needle || needle.length < 6 || needle.includes('\n')) {
-			return false;
+		const oldText = (record: Record<string, unknown>) => [record.old, record.old_string, record.oldString, record.oldText].find(value => typeof value === 'string') as string | undefined;
+		const listed = ['replacements', 'edits'].flatMap(key => Array.isArray(input[key]) ? input[key] as unknown[] : []);
+		const olds = listed.map(item => item && typeof item === 'object' ? oldText(item as Record<string, unknown>) : undefined);
+		const single = oldText(input);
+		if (single !== undefined || olds.length === 0) {
+			olds.push(single);
 		}
-		return this.seenOutputs.some(output => this.isVisible(output.callId) && output.text.includes(needle));
+		// Every replaced text has to be in view. One that is not could be a guess.
+		return olds.every(old => {
+			const needle = old?.trim();
+			return !!needle && needle.length >= 6 && !needle.includes('\n')
+				&& this.seenOutputs.some(output => this.isVisible(output.callId) && output.text.includes(needle));
+		});
 	}
 
 	private resolve(file: string): string {
@@ -760,6 +769,19 @@ export class VerificationTracker {
 		}
 	}
 
+	/** A file this turn made and removed again, such as a script for one check, is not a change to review or to check. */
+	private forgetScratch(target: string): boolean {
+		const known = [...this.scratch.keys()].find(file => samePath(file, target));
+		if (known === undefined) {
+			return false;
+		}
+		this.changedLineCount -= this.scratch.get(known)!;
+		for (const files of [this.scratch, this.created, this.pending, this.changed, this.uiWritten]) {
+			files.delete(known);
+		}
+		return true;
+	}
+
 	private isCreated(target: string): boolean {
 		return [...this.created].some(known => samePath(known, target));
 	}
@@ -797,7 +819,16 @@ export class VerificationTracker {
 				return;
 			}
 			const targets = this.editTargets(name, rawInput, input);
-			this.changedLineCount += editedLines(name, input);
+			if (name === 'delete_file' && targets.all.length > 0 && targets.all.every(target => this.forgetScratch(target))) {
+				return;
+			}
+			const lines = editedLines(name, input);
+			this.changedLineCount += lines;
+			for (const target of targets.all) {
+				if (this.scratch.has(target) || isNewFileEdit(name, input) || (!targets.existing.includes(target) && name !== 'delete_file')) {
+					this.scratch.set(target, (this.scratch.get(target) ?? 0) + lines);
+				}
+			}
 			if (this.options.staleRenames) {
 				this.renames.record(name, input, targets.all);
 			}
@@ -826,12 +857,19 @@ export class VerificationTracker {
 			this.noteCoveredPaths(text);
 		}
 		const kind = checkKind(name, input);
+		if (TERMINAL_TOOLS.has(name) && !failed && typeof input.command === 'string') {
+			removedPaths(input.command).forEach(file => this.forgetScratch(file));
+		}
 		if (!kind) {
 			return;
 		}
 		// run_tests that found nothing to run is not a failing check. Nothing was checked either way, so the
 		// edit stays unchecked and the stop nudge asks for a real check, or an honest "none could run".
 		if (name === 'run_tests' && failed && /^No tests were run/.test(text)) {
+			return;
+		}
+		// The same for a command that the user or a rule refused. A long text is the output of a check that did run.
+		if (failed && text.length < 300 && NOT_RUN_TEXT.test(text) && !/\bexit\b/i.test(text)) {
 			return;
 		}
 		const passed = !failed && checkPassed(kind, text);
@@ -920,8 +958,7 @@ export class VerificationTracker {
 			this.nudges++;
 			return `${VERIFY_NUDGE_FAILED} Read the failure, fix the cause, and run the same check again. Do not say it is fixed until it passes.`;
 		}
-		const testsPassed = this.lastTest?.ok === true && this.lastTest.editSeq === this.editSeq;
-		if (this.requiredTests && this.changed.size > 0 && !testsPassed && !this.testsAsked) {
+		if (this.requiredTests && this.changed.size > 0 && !this.testsPassed && !this.testsAsked) {
 			this.testsAsked = true;
 			this.nudges++;
 			return `You fixed ${list([...this.changed])} ${VERIFY_NUDGE_TESTS} Run ${this.requiredTests} and read the result. If a test fails, fix the cause and run it again. A script or values of your own do not replace the project's tests. If they cannot run here, say so plainly.`;
@@ -929,9 +966,14 @@ export class VerificationTracker {
 		return undefined;
 	}
 
-	/** True once per turn, right after its first failed check. */
+	/** True when the project's tests passed and no code changed since. */
+	get testsPassed(): boolean {
+		return this.lastTest?.ok === true && this.lastTest.editSeq === this.editSeq;
+	}
+
+	/** True once per turn, right after the first check that failed on an edit. A failure before any edit is usually the reported problem itself. */
 	takeFirstFailure(): boolean {
-		if (this.failureNoted || this.consecutiveCheckFailures !== 1 || this.lookedSinceFailure) {
+		if (this.failureNoted || this.editSeq === 0 || this.editedAfterLastCheck || this.consecutiveCheckFailures === 0 || this.lookedSinceFailure) {
 			return false;
 		}
 		this.failureNoted = true;
@@ -998,6 +1040,12 @@ export class VerificationTracker {
 		}
 		return { all, existing: all };
 	}
+}
+
+/** The files that the `rm` parts of a command name. */
+function removedPaths(command: string): string[] {
+	return command.split(/&&|\|\||[;|\n]/).map(part => part.trim().split(/\s+/)).filter(words => words[0] === 'rm')
+		.flatMap(words => words.slice(1)).filter(word => !word.startsWith('-')).map(word => norm(word.replace(/^['"]|['"]$/g, '')));
 }
 
 /** A harness edit with an empty `old` creates the file, so there is nothing to read. */

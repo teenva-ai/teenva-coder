@@ -244,6 +244,17 @@ describe('verification: light touch on trivial edits', () => {
 		assert.equal(tracker.beforeTool('edit', { path: 'src/msg.ts', old: 'recieve', new: 'receive' }), undefined);
 	});
 
+	it('a list of replacements passes only when a search showed every replaced text', () => {
+		const tracker = new VerificationTracker({ readBeforeEdit: true });
+		tracker.afterTool('search', { query: 'pill' }, '/repo/src/a.cjs:2: \tconst { badge } = load();\n/repo/src/a.cjs:3: \treturn badge(text);', false);
+		const seen = [{ old: 'const { badge } = load();', new: 'const { pill } = load();' }, { old: 'return badge(text);', new: 'return pill(text);' }];
+		const edit = (replacements: unknown[]) => new RegExp('not been read').test(tracker.beforeTool('edit', { path: 'src/a.cjs', replacements }) ?? '');
+		assert.equal(edit(seen), false);
+		assert.equal(tracker.beforeTool('replace_string_in_file', { filePath: 'src/b.cjs', oldString: 'return badge(text);', newString: 'return pill(text);' }), undefined);
+		assert.equal(edit([...seen, { old: 'export const guess = 1;', new: 'export const guess = 2;' }]), true);
+		assert.match(new VerificationTracker({ readBeforeEdit: true }).beforeTool('edit', { path: 'src/a.cjs', replacements: [{ new: 'x' }] }) ?? '', /not been read/);
+	});
+
 	it('still blocks an edit when the text was never seen', () => {
 		const tracker = new VerificationTracker({ readBeforeEdit: true });
 		assert.match(tracker.beforeTool('edit', { path: 'src/msg.ts', old: 'recieve', new: 'receive' }) ?? '', /not been read/);

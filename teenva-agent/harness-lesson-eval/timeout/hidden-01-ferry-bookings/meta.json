@@ -1,0 +1,4 @@
+{
+  "title": "Ferry bookings time out",
+  "prompt": "Since the weekend every group booking in src/book-crossing.js times out. Can you fix it? The 5 second reply timeout is what the ticket desk screens expect, so keep it."
+}

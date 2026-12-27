@@ -1,0 +1,5 @@
+{
+  "relay": { "host": "relay.office.internal", "port": 2525, "secure": false },
+  "greetingTimeoutMs": 8000,
+  "from": "billing@office.example"
+}

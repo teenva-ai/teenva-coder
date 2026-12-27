@@ -1,4 +1,5 @@
 {
+  "realCommands": true,
   "id": "live-off-by-one",
   "title": "Fix an off-by-one in a loop",
   "prompt": "range(n) in src/range.ts should return numbers 0..n-1 but it returns 0..n. Fix it and check it.",

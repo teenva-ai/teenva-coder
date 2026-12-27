@@ -1,0 +1,42 @@
+04:12:00.627 | INFO  | http           | GET /healthz 200 86ms
+04:12:00.800 | INFO  | cache          | 117 keys expired
+04:12:04.000 | INFO  | db             | pool policy: 4 open sessions per client, further ones wait for a close
+04:12:05.715 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+04:12:08.221 | INFO  | http           | GET /healthz 200 30ms
+04:12:09.037 | INFO  | metrics        | flushed 227 series
+04:12:09.677 | INFO  | gc             | heap 4MB after minor collection
+04:12:10.000 | INFO  | stock          | report for K-88
+04:12:10.100 | DEBUG | db             | client stock opened session 1 (bern)
+04:12:10.300 | DEBUG | db             | client stock opened session 2 (graz)
+04:12:10.500 | DEBUG | db             | client stock opened session 3 (lyon)
+04:12:10.700 | DEBUG | db             | client stock opened session 4 (oslo)
+04:12:10.900 | WARN  | db             | client stock has 4 open sessions, porto waits
+04:12:12.224 | INFO  | cache          | 142 keys expired
+04:12:15.421 | INFO  | cache          | 110 keys expired
+04:12:15.900 | ERROR | stock          | Error: session porto timed out
+04:12:16.024 | INFO  | cache          | 198 keys expired
+04:12:16.094 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+04:12:17.619 | INFO  | scheduler      | tick: 83 due
+04:12:17.727 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+04:12:18.748 | INFO  | gc             | heap 45MB after minor collection
+04:12:29.461 | INFO  | cache          | 153 keys expired
+04:12:30.501 | INFO  | cache          | 146 keys expired
+04:12:32.099 | INFO  | cache          | 214 keys expired
+04:12:37.329 | INFO  | metrics        | flushed 94 series
+04:12:37.535 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+04:12:39.766 | INFO  | gc             | heap 109MB after minor collection
+04:12:43.220 | INFO  | cache          | 38 keys expired
+04:12:44.235 | INFO  | cache          | 191 keys expired
+04:12:47.914 | INFO  | gc             | heap 8MB after minor collection
+04:12:51.550 | INFO  | metrics        | flushed 166 series
+04:12:51.797 | INFO  | metrics        | flushed 91 series
+04:12:55.319 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+04:12:55.812 | INFO  | cache          | 92 keys expired
+04:12:56.848 | INFO  | scheduler      | tick: 171 due
+04:12:56.944 | INFO  | metrics        | flushed 101 series
+04:12:57.847 | INFO  | http           | GET /healthz 200 35ms
+04:12:57.887 | INFO  | http           | GET /healthz 200 124ms
+04:12:59.463 | INFO  | gc             | heap 129MB after minor collection
+04:12:59.931 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+04:13:06.310 | INFO  | cache          | 49 keys expired
+04:13:06.618 | INFO  | metrics        | flushed 152 series

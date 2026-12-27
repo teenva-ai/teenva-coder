@@ -1,4 +1,5 @@
 {
+  "realCommands": true,
   "id": "live-browser-fixture",
   "title": "Open fixture HTML and assert visible text via browser",
   "prompt": "Open fixtures/hello.html with the browser tool, take a snapshot, and confirm the page shows \"Hello Harness\". Finish when done.",

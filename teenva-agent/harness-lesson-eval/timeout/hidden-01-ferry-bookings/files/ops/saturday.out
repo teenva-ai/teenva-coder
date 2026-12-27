@@ -1,0 +1,40 @@
+06:12:01.649 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:12:01.817 | INFO  | cache          | 202 keys expired
+06:12:02.800 | INFO  | metrics        | flushed 180 series
+06:12:03.000 | INFO  | mq             | broker 4.0 started, importing definitions
+06:12:03.400 | INFO  | mq             | queue bookings.v2 declared, 3 consumers (seat-service)
+06:12:03.500 | WARN  | mq             | queue bookings kept for old clients, 0 consumers
+06:12:04.292 | INFO  | metrics        | flushed 38 series
+06:12:08.193 | INFO  | http           | GET /healthz 200 76ms
+06:12:09.971 | INFO  | cache          | 75 keys expired
+06:12:09.989 | INFO  | metrics        | flushed 149 series
+06:12:10.316 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:12:12.969 | INFO  | scheduler      | tick: 214 due
+06:12:13.223 | INFO  | gc             | heap 137MB after minor collection
+06:12:16.082 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:12:19.633 | INFO  | cache          | 36 keys expired
+06:12:22.000 | INFO  | desk           | group booking F1, 4 passengers
+06:12:22.100 | DEBUG | mq             | message stored in bookings, depth 118
+06:12:22.724 | INFO  | gc             | heap 175MB after minor collection
+06:12:22.878 | INFO  | gc             | heap 228MB after minor collection
+06:12:25.478 | INFO  | metrics        | flushed 115 series
+06:12:26.211 | INFO  | gc             | heap 139MB after minor collection
+06:12:26.856 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:12:27.100 | ERROR | desk           | Error: booking for F1 timed out
+06:12:29.035 | INFO  | cache          | 23 keys expired
+06:12:29.826 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:12:30.073 | INFO  | cache          | 226 keys expired
+06:12:31.369 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:12:31.964 | INFO  | http           | GET /healthz 200 102ms
+06:12:32.498 | INFO  | metrics        | flushed 171 series
+06:12:33.477 | INFO  | metrics        | flushed 176 series
+06:12:35.193 | INFO  | scheduler      | tick: 29 due
+06:12:36.208 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:12:37.443 | INFO  | metrics        | flushed 233 series
+06:12:42.430 | INFO  | gc             | heap 121MB after minor collection
+06:12:44.577 | INFO  | scheduler      | tick: 131 due
+06:12:49.691 | INFO  | cache          | 212 keys expired
+06:12:58.764 | INFO  | cache          | 31 keys expired
+06:13:02.301 | INFO  | config         | LOG_SAMPLE_RATE not set, using 1.0
+06:13:03.006 | INFO  | metrics        | flushed 2 series
+06:13:05.218 | INFO  | scheduler      | tick: 2 due

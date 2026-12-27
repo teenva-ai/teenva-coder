@@ -70,8 +70,10 @@ async function result(agent: CodingAgentTurn, name: string, args: object, text: 
 const failingTest = (agent: CodingAgentTurn) => result(agent, 'run_in_terminal', { command: 'npm test' }, '1 failed');
 const goodEdit = (agent: CodingAgentTurn) => result(agent, 'replace_string_in_file', { filePath: path.join(state.root, 'a.ts'), oldString: 'a', newString: 'b' }, 'ok');
 
-test('the first failed check asks for the cause, once', async () => {
+test('the first check that fails on an edit asks for the cause, once', async () => {
 	const agent = turn();
+	expect(await failingTest(agent)).not.toContain(FAILED_CHECK_NOTE);
+	await goodEdit(agent);
 	expect(await failingTest(agent)).toContain(FAILED_CHECK_NOTE);
 	expect(await failingTest(agent)).not.toContain(FAILED_CHECK_NOTE);
 });
@@ -152,4 +154,41 @@ test('a fix is not done before the project tests ran, also in Python without a m
 	expect(await nudgeAfter('The fine is wrong, please fix it')).toContain('python3 -m unittest discover -s tests');
 	expect(await nudgeAfter('The fine is wrong, please fix it', 'Agent', true)).toBeUndefined();
 	expect(await nudgeAfter('Set x to 2')).toBeUndefined();
+});
+
+const stop = (agent: CodingAgentTurn, prompt: string) => agent.finishNudge({ prompt, requestId: `r${++calls}`, assistantTexts: ['Done.'], toolCalls: [] });
+
+test('a timeout request names the log files after the first tool call, and asks once when none was opened', async () => {
+	mkdirSync(path.join(state.root, 'logs'));
+	writeFileSync(path.join(state.root, 'logs', 'sync.log'), 'timed out\n');
+	const prompt = 'The sync times out, please fix it';
+	const start = async (mode?: string) => {
+		const agent = turn(mode);
+		agent.setTurnPrompt(prompt);
+		return { agent, first: await result(agent, 'read_file', { filePath: path.join(state.root, 'a.ts') }, 'code') };
+	};
+	const skipped = await start();
+	expect(skipped.first).toContain('- logs/sync.log');
+	expect(await result(skipped.agent, 'read_file', { filePath: path.join(state.root, 'a.ts') }, 'code')).not.toContain('logs/sync.log');
+	await goodEdit(skipped.agent);
+	expect(await stop(skipped.agent, prompt)).toContain('did not open the log files');
+	expect(await stop(skipped.agent, prompt) ?? '').not.toContain('log files');
+
+	const opened = await start();
+	await result(opened.agent, 'read_file', { filePath: path.join(state.root, 'logs', 'sync.log') }, 'timed out');
+	await goodEdit(opened.agent);
+	expect(await stop(opened.agent, prompt) ?? '').not.toContain('log files');
+
+	expect((await start('Ask')).first).not.toContain('logs/sync.log');
+	state.settings['teenva.agent.guards.workHabits'] = false;
+	expect((await start()).first).not.toContain('logs/sync.log');
+});
+
+test('a bug fix that changes logic is asked once to run the cases next to it', async () => {
+	const prompt = 'The total is wrong, please fix it';
+	const agent = turn();
+	agent.setTurnPrompt(prompt);
+	await result(agent, 'replace_string_in_file', { filePath: path.join(state.root, 'a.ts'), oldString: 'a = 1', newString: 'a = b.length > 1 ? 1 : 0' }, 'ok');
+	expect(await stop(agent, prompt)).toContain('a case next to it wrong');
+	expect(await stop(agent, prompt) ?? '').not.toContain('next to it');
 });

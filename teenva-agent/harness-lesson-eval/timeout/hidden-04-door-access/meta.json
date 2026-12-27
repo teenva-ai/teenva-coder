@@ -1,0 +1,4 @@
+{
+  "title": "Opening a door times out",
+  "prompt": "openDoor() in src/open-door.js always times out for the new side entrance, although people say that the door does open. Fix it please, but leave the 6 seconds as they are because the alarm uses the same number."
+}

@@ -1,0 +1,4 @@
+{
+  "title": "Waiting for lab results times out",
+  "prompt": "lab/results.py: wait_for_result times out for every sample since the analyser was serviced. Could you fix that? Nurses are told 90 seconds, so it can not wait longer than that."
+}

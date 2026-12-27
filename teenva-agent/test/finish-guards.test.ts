@@ -266,6 +266,30 @@ describe('scripted weak model: the gates nudge once, then let it proceed', () =>
 		assert.equal(result.stopReason, 'finish');
 	});
 
+	it('edits blocked together in one reply count as one mistake, so the run goes on', async () => {
+		const host = new MemoryHost('/repo');
+		const names = Array.from({ length: 8 }, (_, index) => `f${index}.ts`);
+		names.forEach(name => host.files.set(`/repo/${name}`, 'one\n'));
+		const edits = (round: string) => ({ toolCalls: names.map(name => ({ id: `${round}-${name}`, name: 'edit', input: { path: name, old: 'one', new: 'two' } })) });
+		const result = await run(host, [
+			edits('a'),
+			call('r', 'read_files', { files: names.map(path => ({ path })) }),
+			edits('b'),
+			{ text: 'done' },
+		], { guards: { verify: false, review: false, requirements: false } });
+		assert.equal(toolTexts(result).filter(text => /Blocked once/.test(text)).length, names.length);
+		assert.notEqual(result.stopReason, 'mistake_limit');
+		assert.ok(names.every(name => host.files.get(`/repo/${name}`) === 'two\n'));
+	});
+
+	it('six calls that really fail in one reply still stop the run', async () => {
+		const host = new MemoryHost('/repo');
+		host.files.set('/repo/a.ts', 'one\n');
+		const reads = { toolCalls: Array.from({ length: 6 }, (_, index) => ({ id: `r${index}`, name: 'edit', input: { path: 'a.ts', old: `missing ${index}`, new: 'two' } })) };
+		const result = await run(host, [reads, { text: 'done' }], { guards: { readBeforeEdit: false, referencesBeforeChange: false } });
+		assert.equal(result.stopReason, 'mistake_limit');
+	});
+
 	it('guards can be switched off', async () => {
 		const host = new MemoryHost('/repo');
 		host.files.set('/repo/a.ts', 'one\n');
