@@ -26,6 +26,11 @@
 	opacity: 1;
 }
 
+/* Just below workbench dialogs (2575), so that the model form shows above the welcome dialog. */
+.onboarding-a-overlay.setup-open {
+	z-index: 2574;
+}
+
 .onboarding-a-overlay.exiting {
 	opacity: 0;
 	transition: opacity 0.2s ease-out;
@@ -814,35 +819,6 @@
 	border-bottom-color: var(--vscode-keybindingLabel-bottomBorder, rgba(68, 68, 68, 0.6));
 	border-radius: 3px;
 	vertical-align: middle;
-}
-
-/* Sign-in nudge */
-.onboarding-a-signin-nudge {
-	display: flex;
-	align-items: center;
-	margin-left: auto;
-}
-
-.onboarding-a-signin-nudge-btn {
-	padding: 4px 12px;
-	border-radius: 6px;
-	border: 1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.1));
-	background: var(--vscode-button-secondaryBackground);
-	color: var(--vscode-button-secondaryForeground);
-	font-size: 12px;
-	font-family: inherit;
-	cursor: pointer;
-	white-space: nowrap;
-	transition: background 0.12s ease;
-}
-
-.onboarding-a-signin-nudge-btn:hover {
-	background: var(--vscode-button-secondaryHoverBackground);
-}
-
-.onboarding-a-signin-nudge-btn:focus-visible {
-	outline: 2px solid var(--vscode-focusBorder);
-	outline-offset: -2px;
 }
 
 /* Sign-in icon row */

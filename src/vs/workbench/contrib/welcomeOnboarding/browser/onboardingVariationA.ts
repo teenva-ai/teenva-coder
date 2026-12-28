@@ -90,8 +90,7 @@ const defaultChat = product.defaultChatAgent;
  * and polished navigation.
  *
  * Steps:
- * 1. Sign In — sessions-style sign-in hero with GitHub Copilot, Google, and Apple options, plus
- *    Microsoft when {@link IChatMicrosoftSignInProbeService} offers it
+ * 1. Welcome — hero with a single button that opens the Teenva AI model form
  * 2. Personalize — Theme selection grid + keymap pills
  */
 export class OnboardingVariationA extends Disposable implements IOnboardingService {
@@ -115,8 +114,7 @@ export class OnboardingVariationA extends Disposable implements IOnboardingServi
 	private backButton: HTMLButtonElement | undefined;
 	private nextButton: HTMLButtonElement | undefined;
 	private closeButton: HTMLButtonElement | undefined;
-	private footerLeft: HTMLElement | undefined;
-	private _footerSignInBtn: HTMLButtonElement | undefined;
+	private footerEl: HTMLElement | undefined;
 
 	private currentStepIndex = 0;
 	private readonly steps = ONBOARDING_STEPS;
@@ -208,11 +206,11 @@ export class OnboardingVariationA extends Disposable implements IOnboardingServi
 		this._logStepView();
 
 		// Footer
-		const footer = append(this.card, $('.onboarding-a-footer'));
+		this.footerEl = append(this.card, $('.onboarding-a-footer'));
 
-		this.footerLeft = append(footer, $('.onboarding-a-footer-left'));
+		append(this.footerEl, $('.onboarding-a-footer-left'));
 
-		const footerRight = append(footer, $('.onboarding-a-footer-right'));
+		const footerRight = append(this.footerEl, $('.onboarding-a-footer-right'));
 
 		this.backButton = append(footerRight, $<HTMLButtonElement>('button.onboarding-a-btn.onboarding-a-btn-secondary'));
 		this.backButton.textContent = localize('onboarding.back', "Back");
@@ -249,9 +247,6 @@ export class OnboardingVariationA extends Disposable implements IOnboardingServi
 				this._applyStepSelections(this.steps[this.currentStepIndex]);
 				this._logAction('complete');
 				this._dismiss('complete');
-			} else if (this.currentStepIndex === 0) {
-				this._logAction('continueWithoutSignIn');
-				this._nextStep();
 			} else {
 				this._logAction('next');
 				this._nextStep();
@@ -438,50 +433,21 @@ export class OnboardingVariationA extends Disposable implements IOnboardingServi
 	}
 
 	private _updateButtonStates(): void {
+		const isFirstStep = this.currentStepIndex === 0;
+		const showBack = !isFirstStep || this.signInUiState.kind === 'instance' || this.signInUiState.kind === 'copilotService';
+		// The first step moves on with the button in its content.
+		const showNext = !isFirstStep || this._userSignedIn;
 		if (this.backButton) {
-			const showEnterpriseBack = this.currentStepIndex === 0 && this.signInUiState.kind === 'instance';
-			const showCopilotServiceBack = this.signInUiState.kind === 'copilotService';
-			this.backButton.style.display = (this.currentStepIndex === 0 && !showEnterpriseBack && !showCopilotServiceBack) ? 'none' : '';
+			this.backButton.style.display = showBack ? '' : 'none';
 		}
 		if (this.nextButton) {
-			if (this.currentStepIndex === 0) {
-				if (this._userSignedIn) {
-					this.nextButton.className = 'onboarding-a-btn onboarding-a-btn-primary';
-					this.nextButton.textContent = localize('onboarding.continue', "Continue");
-				} else {
-					// Sign-in step: secondary "Continue without Signing In"
-					this.nextButton.className = 'onboarding-a-btn onboarding-a-btn-secondary';
-					this.nextButton.textContent = localize('onboarding.continueWithoutSignIn', "Continue without Signing In");
-				}
-			} else if (this._isLastStep()) {
-				this.nextButton.className = 'onboarding-a-btn onboarding-a-btn-primary';
-				this.nextButton.textContent = localize('onboarding.getStarted', "Get Started");
-			} else {
-				this.nextButton.className = 'onboarding-a-btn onboarding-a-btn-primary';
-				this.nextButton.textContent = localize('onboarding.next', "Continue");
-			}
+			this.nextButton.style.display = showNext ? '' : 'none';
+			this.nextButton.textContent = this._isLastStep()
+				? localize('onboarding.getStarted', "Get Started")
+				: localize('onboarding.next', "Continue");
 		}
-		if (this.footerLeft) {
-			if (this._isLastStep()) {
-				// Show sign-in nudge in footer
-				if (!this._footerSignInBtn && !this._userSignedIn) {
-					this._footerSignInBtn = append(this.footerLeft, $<HTMLButtonElement>('button.onboarding-a-signin-nudge-btn'));
-					this._footerSignInBtn.type = 'button';
-					this._footerSignInBtn.textContent = localize('onboarding.sessions.signInNudge', "Sign in to use Teenva AI");
-					this.stepDisposables.add(addDisposableListener(this._footerSignInBtn, EventType.CLICK, async () => {
-						this._logAction('signInNudge');
-						await this._handleSignIn();
-						if (this._userSignedIn && this._footerSignInBtn) {
-							this._footerSignInBtn.style.display = 'none';
-						}
-					}));
-				}
-			} else {
-				if (this._footerSignInBtn) {
-					this._footerSignInBtn.remove();
-					this._footerSignInBtn = undefined;
-				}
-			}
+		if (this.footerEl) {
+			this.footerEl.style.display = showBack || showNext ? '' : 'none';
 		}
 	}
 
@@ -543,20 +509,29 @@ export class OnboardingVariationA extends Disposable implements IOnboardingServi
 		const setupLabel = append(setupBtn, $('span.onboarding-a-signin-btn-label'));
 		setupLabel.textContent = localize('onboarding.signIn.setupTeenvaAi', "Set up Teenva AI");
 		this.stepDisposables.add(addDisposableListener(setupBtn, EventType.CLICK, () => {
-			this._logAction('setupTeenvaAi');
-			void this.commandService.executeCommand('teenva.ai.setup');
-			this._nextStep();
+			void this._setupTeenvaAi();
 		}));
+	}
 
-		const startBtn = this._registerStepFocusable(append(actions, $<HTMLButtonElement>('button.onboarding-a-signin-btn')));
-		startBtn.type = 'button';
-		startBtn.setAttribute('aria-label', localize('onboarding.signIn.startCoding.aria', "Start coding"));
-		const startLabel = append(startBtn, $('span.onboarding-a-signin-btn-label'));
-		startLabel.textContent = localize('onboarding.signIn.startCoding', "Start coding");
-		this.stepDisposables.add(addDisposableListener(startBtn, EventType.CLICK, () => {
-			this._logAction('startCoding');
+	/** Shows the model form above the welcome dialog, then moves on whether it was saved or cancelled. */
+	private async _setupTeenvaAi(): Promise<void> {
+		const overlay = this.overlay;
+		if (!overlay || overlay.classList.contains('setup-open')) {
+			return;
+		}
+		this._logAction('setupTeenvaAi');
+		overlay.classList.add('setup-open');
+		try {
+			await this.commandService.executeCommand('teenva.ai.setup');
+		} catch (error) {
+			onUnexpectedError(error);
+		} finally {
+			overlay.classList.remove('setup-open');
+		}
+		// The welcome dialog may have been closed, or closed and shown again, in the meantime.
+		if (this.overlay === overlay) {
 			this._nextStep();
-		}));
+		}
 	}
 
 	private static readonly GHE_INPUT_ACTION_PADDING = 28;
@@ -719,38 +694,6 @@ export class OnboardingVariationA extends Disposable implements IOnboardingServi
 		}
 
 		return btn;
-	}
-
-	private async _handleSignIn(socialProvider?: string): Promise<void> {
-		const provider = socialProvider ?? 'github';
-		const watch = StopWatch.create();
-		try {
-			const strategies: Record<string, ChatSetupStrategy> = {
-				microsoft: ChatSetupStrategy.SetupWithMicrosoftProvider,
-				google: ChatSetupStrategy.SetupWithGoogleProvider,
-				apple: ChatSetupStrategy.SetupWithAppleProvider,
-			};
-			const success = await this.commandService.executeCommand<boolean>('workbench.action.chat.triggerSetup', undefined, {
-				disableChatViewReveal: true,
-				setupStrategy: strategies[provider] ?? ChatSetupStrategy.SetupWithoutEnterpriseProvider,
-			});
-			if (success && this._isShowing) {
-				this._userSignedIn = true;
-				this.telemetryService.publicLog2<InstallChatEvent, InstallChatClassification>('commandCenter.chatInstall', { installResult: 'installed', installDuration: watch.elapsed(), signUpErrorCode: undefined, provider });
-				this._nextStep();
-			}
-		} catch (error) {
-			if (isCancellationError(error)) {
-				this.telemetryService.publicLog2<InstallChatEvent, InstallChatClassification>('commandCenter.chatInstall', { installResult: 'cancelled', installDuration: watch.elapsed(), signUpErrorCode: undefined, provider });
-				return;
-			}
-
-			this.telemetryService.publicLog2<InstallChatEvent, InstallChatClassification>('commandCenter.chatInstall', { installResult: 'failedNotSignedIn', installDuration: watch.elapsed(), signUpErrorCode: undefined, provider });
-			this.notificationService.notify({
-				severity: Severity.Error,
-				message: localize('onboarding.signIn.error', "Sign-in failed. You can try again later from the Accounts menu."),
-			});
-		}
 	}
 
 	/**
@@ -1309,8 +1252,7 @@ export class OnboardingVariationA extends Disposable implements IOnboardingServi
 		this.backButton = undefined;
 		this.nextButton = undefined;
 		this.closeButton = undefined;
-		this.footerLeft = undefined;
-		this._footerSignInBtn = undefined;
+		this.footerEl = undefined;
 		this.footerFocusableElements.length = 0;
 		this.stepFocusableElements.length = 0;
 		this.signInUiState = { kind: 'options' };

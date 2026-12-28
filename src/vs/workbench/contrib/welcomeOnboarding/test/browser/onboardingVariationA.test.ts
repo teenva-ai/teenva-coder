@@ -80,7 +80,7 @@ suite('OnboardingVariationA', () => {
 		return { onboarding, container, executeCommand, commandInvoked: commandInvoked.p, logged, notifications };
 	}
 
-	const defaultSignInButtons = ['Set up Teenva AI, emphasized, focused', 'Start coding'];
+	const defaultSignInButtons = ['Set up Teenva AI, emphasized, focused'];
 	const defaultHero = { title: 'Welcome to Teenva Coder', subtitle: 'Bring your own model. No account required.' };
 	const twoCopilotServices: IChatSetupResult = { success: undefined, dialogSkipped: false, copilotServices: [{ service: 'github', label: 'GitHub Copilot' }, { service: 'm365', label: 'Microsoft 365 Copilot' }] };
 
@@ -122,7 +122,8 @@ suite('OnboardingVariationA', () => {
 			};
 		};
 		const triggerMicrosoft = () => triggerMicrosoftSignIn(f.onboarding);
-		return { ...f, click, signInStep, triggerMicrosoft };
+		const leaveSignInStep = () => (f.onboarding as unknown as { _nextStep(): void })._nextStep();
+		return { ...f, click, signInStep, triggerMicrosoft, leaveSignInStep };
 	}
 
 	async function clickEnterpriseSignIn(onboarding: OnboardingVariationA): Promise<void> {
@@ -138,9 +139,9 @@ suite('OnboardingVariationA', () => {
 			rowLabels: Array.from(f.container.querySelectorAll('.onboarding-a-signin-actions button')).map(button => button.getAttribute('aria-label')),
 		}, {
 			...defaultHero,
-			step: 'Step 1 of 2: Sign In',
+			step: 'Step 1 of 2: Welcome',
 			row: defaultSignInButtons,
-			rowLabels: ['Set up Teenva AI', 'Start coding'],
+			rowLabels: ['Set up Teenva AI'],
 		});
 		await triggerMicrosoftSignIn(f.onboarding);
 		assert.deepStrictEqual({
@@ -173,7 +174,7 @@ suite('OnboardingVariationA', () => {
 		await f.triggerMicrosoft();
 		assert.deepStrictEqual({ commands: f.executeCommand.getCalls().map(call => call.args), ...f.signInStep() }, {
 			commands: [['workbench.action.chat.triggerSetup', undefined, { disableChatViewReveal: true, setupStrategy: ChatSetupStrategy.SetupWithMicrosoftProvider, returnResult: true, returnCopilotServices: true }]],
-			step: 'Step 1 of 2: Sign In', ...defaultHero,
+			step: 'Step 1 of 2: Welcome', ...defaultHero,
 			row: ['[status] Waiting for Microsoft sign-in to complete..., focused'], rowName: undefined, back: false,
 		});
 		await pending.complete({ success: undefined, dialogSkipped: false });
@@ -190,7 +191,7 @@ suite('OnboardingVariationA', () => {
 		await timeout(0);
 		assert.deepStrictEqual({ choice, waiting, then: f.signInStep().step, secondStart: f.executeCommand.getCalls().map(call => call.args)[1], logged: f.logged }, {
 			choice: {
-				step: 'Step 1 of 2: Sign In', title: defaultHero.title, subtitle: 'Your Microsoft account can use more than one Teenva AI service.',
+				step: 'Step 1 of 2: Welcome', title: defaultHero.title, subtitle: 'Your Microsoft account can use more than one Teenva AI service.',
 				row: ['GitHub Copilot, emphasized, focused', 'Microsoft 365 Copilot'], rowName: '[group] Your Microsoft account can use more than one Teenva AI service.', back: true,
 				marks: ['github', 'microsoft'],
 			},
@@ -215,7 +216,7 @@ suite('OnboardingVariationA', () => {
 			pressEscape();
 			assert.deepStrictEqual({ after, closedByEscapeAtTheSignInButtons: !!f.container.querySelector('.onboarding-a-overlay.exiting') }, {
 				after: {
-					step: 'Step 1 of 2: Sign In', ...defaultHero, row: defaultSignInButtons, rowName: undefined, back: false,
+					step: 'Step 1 of 2: Welcome', ...defaultHero, row: defaultSignInButtons, rowName: undefined, back: false,
 					open: true, setupCalls: 1, logged: ['action cancelCopilotServiceChoice'],
 				},
 				closedByEscapeAtTheSignInButtons: true,
@@ -240,13 +241,13 @@ suite('OnboardingVariationA', () => {
 				await f.click('GitHub Copilot');
 			}
 			assert.deepStrictEqual({ ...f.signInStep(), setupCalls: f.executeCommand.callCount, notifications: f.notifications }, {
-				step: 'Step 1 of 2: Sign In', ...defaultHero, row: defaultSignInButtons, rowName: undefined, back: false,
+				step: 'Step 1 of 2: Welcome', ...defaultHero, row: defaultSignInButtons, rowName: undefined, back: false,
 				setupCalls: failingStart, notifications: [],
 			});
 		});
 	}
 
-	for (const left of ['closing the welcome dialog', 'continuing without signing in'] as const) {
+	for (const left of ['closing the welcome dialog', 'moving on to the next step'] as const) {
 		test(`Copilot services that arrive after ${left} are not asked about`, async () => {
 			const pending = new DeferredPromise<IChatSetupResult>();
 			const f = createMicrosoftOnboarding(pending.p);
@@ -255,7 +256,7 @@ suite('OnboardingVariationA', () => {
 				await f.click('Close');
 				f.container.querySelector('.onboarding-a-overlay.exiting')?.dispatchEvent(new mainWindow.Event('transitionend'));
 			} else {
-				await f.click('Continue without Signing In');
+				f.leaveSignInStep();
 			}
 			await pending.complete(twoCopilotServices);
 			await timeout(0);
@@ -278,9 +279,8 @@ suite('OnboardingVariationA', () => {
 			const pending = new DeferredPromise<IChatSetupResult>();
 			const f = createMicrosoftOnboarding(pending.p);
 			await f.triggerMicrosoft();
-			await f.click('Continue without Signing In');
+			f.leaveSignInStep();
 			await f.click('Back');
-			f.container.querySelector<HTMLElement>('[aria-label="Start coding"]')?.focus();
 			const shownAgain = f.signInStep().row;
 			triggerEnterpriseSignIn(f.onboarding);
 			await timeout(0);
@@ -292,22 +292,22 @@ suite('OnboardingVariationA', () => {
 			await timeout(0);
 			const form = f.container.querySelector<HTMLInputElement>('.onboarding-a-signin-ghe-input input');
 			assert.deepStrictEqual({ shownAgain, sameForm: form === input, typed: form?.value, focused: form === mainWindow.document.activeElement, subtitle: f.signInStep().subtitle, setupCalls: f.executeCommand.callCount }, {
-				shownAgain: ['Set up Teenva AI, emphasized', 'Start coding, focused'],
+				shownAgain: defaultSignInButtons,
 				sameForm: true, typed: 'octocat', focused: true, subtitle: defaultHero.subtitle, setupCalls: 1,
 			});
 		});
 	}
 
 	for (const [ending, result, expected] of [
-		['the Copilot services', twoCopilotServices, { step: 'Step 1 of 2: Sign In', row: ['GitHub Copilot, emphasized, focused', 'Microsoft 365 Copilot'], logged: ['action continueWithoutSignIn', 'action back'] }],
-		['success', { success: true, dialogSkipped: false }, { step: 'Step 2 of 2: Make It Yours', row: [], logged: ['action continueWithoutSignIn', 'action back', 'install installed microsoft'] }],
+		['the Copilot services', twoCopilotServices, { step: 'Step 1 of 2: Welcome', row: ['GitHub Copilot, emphasized, focused', 'Microsoft 365 Copilot'], logged: ['action back'] }],
+		['success', { success: true, dialogSkipped: false }, { step: 'Step 2 of 2: Make It Yours', row: [], logged: ['action back', 'install installed microsoft'] }],
 	] as const) {
 		test(`a setup started a second time while the first is still running is applied once when it ends with ${ending}`, async () => {
 			// Setup runs one at a time: a second start gets the result of the one that is running.
 			const pending = new DeferredPromise<IChatSetupResult>();
 			const f = createMicrosoftOnboarding(pending.p, pending.p);
 			await f.triggerMicrosoft();
-			await f.click('Continue without Signing In');
+			f.leaveSignInStep();
 			await f.click('Back');
 			await f.triggerMicrosoft();
 			await pending.complete(result);
@@ -328,6 +328,38 @@ suite('OnboardingVariationA', () => {
 		});
 		await pending.complete(false);
 	});
+
+	const visibleButtons = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('.onboarding-a-signin-actions button, .onboarding-a-footer button'))
+		.filter(button => button.style.display !== 'none' && button.parentElement?.parentElement?.style.display !== 'none')
+		.map(button => button.textContent);
+
+	for (const [ending, finish] of [
+		['saved', (form: DeferredPromise<boolean>) => form.complete(true)],
+		['cancelled', (form: DeferredPromise<boolean>) => form.complete(false)],
+	] as const) {
+		test(`the only button of the first step shows the model form above the welcome dialog and moves on once it is ${ending}`, async () => {
+			const form = new DeferredPromise<boolean>();
+			const { container, executeCommand } = createOnboarding();
+			executeCommand.returns(form.p);
+			const overlay = container.querySelector('.onboarding-a-overlay')!;
+			const state = () => ({ step: container.querySelector('.onboarding-a-body')?.getAttribute('aria-label'), buttons: visibleButtons(container), belowForm: overlay.classList.contains('setup-open') });
+
+			const before = state();
+			const setup = container.querySelector<HTMLButtonElement>('[aria-label="Set up Teenva AI"]')!;
+			setup.click();
+			setup.click();
+			const during = state();
+			await finish(form);
+			await timeout(0);
+
+			assert.deepStrictEqual({ before, during, after: state(), commands: executeCommand.getCalls().map(call => call.args) }, {
+				before: { step: 'Step 1 of 2: Welcome', buttons: ['Set up Teenva AI'], belowForm: false },
+				during: { step: 'Step 1 of 2: Welcome', buttons: ['Set up Teenva AI'], belowForm: true },
+				after: { step: 'Step 2 of 2: Make It Yours', buttons: ['Back', 'Get Started'], belowForm: false },
+				commands: [['teenva.ai.setup']],
+			});
+		});
+	}
 
 	test('default sign-in focus is stable when Microsoft availability changes', () => {
 		const observed = [];
