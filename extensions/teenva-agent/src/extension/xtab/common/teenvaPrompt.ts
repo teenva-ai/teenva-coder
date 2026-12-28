@@ -119,5 +119,7 @@ export async function* cleanEditWindowLines(answer: AsyncIterable<string>, editW
 		throw new FetchStreamError(noSuggestions);
 	}
 	yield* held;
-	yield* editWindowLines.slice(windowEnd);
+	if (windowEnd > 0) {
+		yield* editWindowLines.slice(windowEnd);
+	}
 }

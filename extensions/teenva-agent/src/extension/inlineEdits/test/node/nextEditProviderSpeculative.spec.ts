@@ -18,8 +18,7 @@ import { MutableObservableWorkspace } from '../../../../platform/inlineEdits/com
 import { EditStreamingWithTelemetry, type IStatelessNextEditModelTelemetry, IStatelessNextEditProvider, NoNextEditReason, RequestEditWindow, RequestEditWindowWithCursorJump, StatelessNextEditRequest, StatelessNextEditTelemetryBuilder, WithStatelessProviderTelemetry } from '../../../../platform/inlineEdits/common/statelessNextEditProvider';
 import { NesHistoryContextProvider } from '../../../../platform/inlineEdits/common/workspaceEditTracker/nesHistoryContextProvider';
 import { NesXtabHistoryTracker } from '../../../../platform/inlineEdits/common/workspaceEditTracker/nesXtabHistoryTracker';
-import { ILogger, ILogService, LogLevel, LogServiceImpl } from '../../../../platform/log/common/logService';
-import { TestLogTarget } from '../../../../platform/log/test/common/loggerHelpers';
+import { ILogger, ILogService, LogServiceImpl } from '../../../../platform/log/common/logService';
 import { IRequestLogger } from '../../../../platform/requestLogger/common/requestLogger';
 import { NullRequestLogger } from '../../../../platform/requestLogger/node/nullRequestLogger';
 import { IExperimentationService, NullExperimentationService } from '../../../../platform/telemetry/common/nullExperimentationService';

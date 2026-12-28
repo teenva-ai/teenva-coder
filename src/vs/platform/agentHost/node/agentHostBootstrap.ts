@@ -58,8 +58,9 @@ export interface ICreateAgentHostRuntimeOptions {
 	readonly hostLaunchKind: AgentHostLaunchKind;
 	readonly providerConfigurations?: readonly IAgentCustomizationSettingsRegistration[];
 	/**
-	 * The utility-process host has a renderer bridge; standalone hosts use the
-	 * unavailable variant but still register the same complete service graph.
+	 * Windows offer their models over IPC to the utility-process host and over
+	 * the protocol to standalone hosts. A host without either uses the
+	 * unavailable variant but still registers the same complete service graph.
 	 */
 	readonly byok: { readonly kind: 'renderer'; readonly bridgeRegistry: IByokLmBridgeRegistry } | { readonly kind: 'unavailable' };
 	/** Windows whose commands extension processes may run; only the utility-process host has one. Omitted means unavailable. */

@@ -16,7 +16,7 @@ import { createTextDocumentData } from '../../../../util/common/test/shims/textD
 import { ExtHostTextEditor } from '../../../../util/common/test/shims/textEditor';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
 import { IReader } from '../../../../util/vs/base/common/observableInternal';
-import { Selection, TextEditorSelectionChangeKind, Uri } from '../../../../vscodeTypes';
+import { Range, Selection, TextEditorSelectionChangeKind, Uri } from '../../../../vscodeTypes';
 import { createExtensionUnitTestingServices } from '../../../test/node/services';
 import { NesChangeHint, NesTriggerReason } from '../../common/nesTriggerHint';
 import { NesOutcome, NextEditProvider } from '../../node/nextEditProvider';
@@ -65,6 +65,7 @@ suite('InlineEditTriggerer', () => {
 		const accessor = disposables.add(services.createTestingAccessor());
 
 		configurationService = accessor.get(IConfigurationService) as InMemoryConfigurationService;
+		void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, 0);
 		triggerer = disposables.add(new InlineEditTriggerer(
 			vscWorkspace as any,
 			nextEditProvider as any as NextEditProvider,
@@ -535,53 +536,62 @@ suite('InlineEditTriggerer', () => {
 	// #region Debounce behavior
 
 	suite('Debounce behavior', () => {
-		test('First two selection changes fire immediately when debounce is configured', () => {
+		test('Selection changes are debounced and the last one wins', async () => {
 			const { document, textEditor } = createTextDocument(undefined, undefined, 'line1\nline2\nline3');
-			nextEditProvider.lastRejectionTime = Date.now() - TRIGGER_INLINE_EDIT_REJECTION_COOLDOWN - 1;
-
-			// Configure debounce
-			void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, 100);
-
-			triggerTextChange(document);
-
-			// First selection change - should fire immediately
-			triggerTextSelectionChange(textEditor, new Selection(0, 0, 0, 0));
-			assert.strictEqual(firedEvents.length, 1, 'First selection change should fire immediately');
-
-			// Second selection change - should also fire immediately
-			triggerTextSelectionChange(textEditor, new Selection(1, 0, 1, 0));
-			assert.strictEqual(firedEvents.length, 2, 'Second selection change should fire immediately');
-		});
-
-		test('Third and subsequent selection changes are debounced', async () => {
-			const { document, textEditor } = createTextDocument(undefined, undefined, 'line1\nline2\nline3\nline4\nline5');
 			nextEditProvider.lastRejectionTime = Date.now() - TRIGGER_INLINE_EDIT_REJECTION_COOLDOWN - 1;
 
 			const debounceMs = 50;
 			void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, debounceMs);
 
 			triggerTextChange(document);
-
-			// First two fire immediately
 			triggerTextSelectionChange(textEditor, new Selection(0, 0, 0, 0));
 			triggerTextSelectionChange(textEditor, new Selection(1, 0, 1, 0));
-			assert.strictEqual(firedEvents.length, 2, 'First two should fire immediately');
+			assert.strictEqual(firedEvents.length, 0, 'Nothing fires while the cursor moves');
 
-			// Third selection change - should be debounced
-			triggerTextSelectionChange(textEditor, new Selection(2, 0, 2, 0));
-			assert.strictEqual(firedEvents.length, 2, 'Third should not fire immediately');
-
-			// Wait for debounce
 			await new Promise(resolve => setTimeout(resolve, debounceMs + 20));
-			assert.strictEqual(firedEvents.length, 3, 'Third should fire after debounce');
+			assert.strictEqual(firedEvents.length, 1);
 		});
 
-		test('No debounce when config is undefined', () => {
+
+		test('A new edit drops the pending trigger', async () => {
+			const { document, textEditor } = createTextDocument(undefined, undefined, 'line1\nline2\nline3');
+			nextEditProvider.lastRejectionTime = Date.now() - TRIGGER_INLINE_EDIT_REJECTION_COOLDOWN - 1;
+
+			const debounceMs = 50;
+			void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, debounceMs);
+
+			triggerTextChange(document);
+			triggerTextSelectionChange(textEditor, new Selection(1, 0, 1, 0));
+			triggerTextChange(document);
+
+			await new Promise(resolve => setTimeout(resolve, debounceMs + 20));
+			assert.strictEqual(firedEvents.length, 0);
+		});
+
+		test('Only a move to another line triggers after an edit', () => {
+			const { document, textEditor } = createTextDocument(undefined, undefined, 'line1\nline2\nline3');
+			nextEditProvider.lastRejectionTime = Date.now() - TRIGGER_INLINE_EDIT_REJECTION_COOLDOWN - 1;
+			triggerTextSelectionChange(textEditor, new Selection(0, 5, 0, 5));
+
+			workspaceService.didChangeTextDocumentEmitter.fire({
+				document,
+				contentChanges: [{ range: new Range(0, 5, 0, 5), rangeOffset: 5, rangeLength: 0, text: 'x' }],
+				reason: undefined,
+				detailedReason: undefined,
+			});
+			triggerTextSelectionChange(textEditor, new Selection(0, 6, 0, 6));
+			assert.strictEqual(firedEvents.length, 0);
+
+			triggerTextSelectionChange(textEditor, new Selection(2, 0, 2, 0));
+			assert.strictEqual(firedEvents.length, 1);
+		});
+
+		test('No debounce when config is 0', () => {
 			const { document, textEditor } = createTextDocument(undefined, undefined, 'line1\nline2\nline3\nline4');
 			nextEditProvider.lastRejectionTime = Date.now() - TRIGGER_INLINE_EDIT_REJECTION_COOLDOWN - 1;
 
 			// No debounce config
-			void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, undefined);
+			void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, 0);
 
 			triggerTextChange(document);
 
@@ -788,70 +798,6 @@ suite('InlineEditTriggerer', () => {
 			// so none are actually removed, and the trigger still fires
 			triggerTextSelectionChange(textEditor, new Selection(101, 0, 101, 0));
 			assert.strictEqual(firedEvents.length, 102, 'Trigger should still work after cleanup runs');
-		});
-	});
-
-	// #endregion
-
-	// #region Debounce edge cases
-
-	suite('Debounce edge cases', () => {
-		test('New text change resets consecutive selection change counter', async () => {
-			const { document, textEditor } = createTextDocument(undefined, undefined, 'line1\nline2\nline3\nline4\nline5\nline6');
-			nextEditProvider.lastRejectionTime = Date.now() - TRIGGER_INLINE_EDIT_REJECTION_COOLDOWN - 1;
-
-			const debounceMs = 50;
-			void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, debounceMs);
-
-			// First change cycle
-			triggerTextChange(document);
-			triggerTextSelectionChange(textEditor, new Selection(0, 0, 0, 0)); // immediate (1st)
-			triggerTextSelectionChange(textEditor, new Selection(1, 0, 1, 0)); // immediate (2nd)
-			triggerTextSelectionChange(textEditor, new Selection(2, 0, 2, 0)); // debounced (3rd)
-			assert.strictEqual(firedEvents.length, 2, 'Third should be debounced');
-
-			// Wait for debounce to complete
-			await new Promise(resolve => setTimeout(resolve, debounceMs + 20));
-			assert.strictEqual(firedEvents.length, 3, 'Debounced event should fire');
-
-			// New text change resets the counter by creating a new LastChange
-			triggerTextChange(document);
-			triggerTextSelectionChange(textEditor, new Selection(3, 0, 3, 0)); // immediate again (1st of new cycle)
-			assert.strictEqual(firedEvents.length, 4, 'First selection after new change should fire immediately');
-
-			triggerTextSelectionChange(textEditor, new Selection(4, 0, 4, 0)); // immediate (2nd of new cycle)
-			assert.strictEqual(firedEvents.length, 5, 'Second selection after new change should fire immediately');
-
-			triggerTextSelectionChange(textEditor, new Selection(5, 0, 5, 0)); // debounced (3rd of new cycle)
-			assert.strictEqual(firedEvents.length, 5, 'Third selection after new change should be debounced again');
-		});
-
-		test('Later debounced event replaces earlier pending one', async () => {
-			const lines = Array.from({ length: 10 }, (_, i) => `line${i}`).join('\n');
-			const { document, textEditor } = createTextDocument(undefined, undefined, lines);
-			nextEditProvider.lastRejectionTime = Date.now() - TRIGGER_INLINE_EDIT_REJECTION_COOLDOWN - 1;
-
-			const debounceMs = 80;
-			void configurationService.setConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, debounceMs);
-
-			triggerTextChange(document);
-
-			// First two fire immediately
-			triggerTextSelectionChange(textEditor, new Selection(0, 0, 0, 0));
-			triggerTextSelectionChange(textEditor, new Selection(1, 0, 1, 0));
-			assert.strictEqual(firedEvents.length, 2);
-
-			// Third is debounced
-			triggerTextSelectionChange(textEditor, new Selection(2, 0, 2, 0));
-			assert.strictEqual(firedEvents.length, 2, 'Third should be debounced');
-
-			// Fourth replaces the third's pending timeout (MutableDisposable)
-			triggerTextSelectionChange(textEditor, new Selection(3, 0, 3, 0));
-			assert.strictEqual(firedEvents.length, 2, 'Fourth should also be debounced');
-
-			// Wait for debounce — only ONE additional event should fire (the latest one)
-			await new Promise(resolve => setTimeout(resolve, debounceMs + 30));
-			assert.strictEqual(firedEvents.length, 3, 'Only one debounced event should fire (the latest)');
 		});
 	});
 

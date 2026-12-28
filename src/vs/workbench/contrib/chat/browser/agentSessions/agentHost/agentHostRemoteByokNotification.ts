@@ -65,11 +65,11 @@ export class AgentHostRemoteByokNotificationContribution extends Disposable impl
 			this._register(remoteConnection.onDidStateChange(() => this._refresh()));
 		}
 
-		const description = localize('agentHost.remoteByok.description', "Use a Teenva AI model for this session, or switch to the local agent harness to use your own models.");
+		const description = localize('agentHost.remoteByok.description', "The agent host on this server is too old to use the models of this computer. Update it, or switch to the local agent.");
 		this._notificationService.setNotification({
 			id: REMOTE_BYOK_NOTIFICATION_ID,
 			severity: ChatInputNotificationSeverity.Warning,
-			message: localize('agentHost.remoteByok.message', "Your bring your own key (BYOK) models aren't available in this remote Teenva AI session."),
+			message: localize('agentHost.remoteByok.message', "Your own models aren't available in this remote Teenva AI session."),
 			description,
 			actions: [],
 			when: context => this._isEligible(context),
@@ -130,7 +130,7 @@ export class AgentHostRemoteByokNotificationContribution extends Disposable impl
 		if (!hasByokModels) {
 			return false;
 		}
-		// A host that calls this window's BYOK models directly has them.
+		// A host that calls this window's BYOK models directly, or asks the window to run them, has them.
 		if (this._modelSourceStatusService.isServing(authority)) {
 			return false;
 		}

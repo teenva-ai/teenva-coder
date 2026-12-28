@@ -43,14 +43,17 @@ export interface IByokLmBridgeRegistry {
 	/**
 	 * The serving window's BYOK models, read synchronously from the cache (no
 	 * enumeration). Use this for fast reads driven by {@link onDidChangeModels}.
+	 * With `clientId`, that window's models are preferred.
 	 */
-	getModels(): readonly IByokLmModelInfo[];
+	getModels(clientId?: string): readonly IByokLmModelInfo[];
 
 	/**
 	 * A connection that can serve BYOK inference, or `undefined` when none can.
-	 * All serving windows expose the same models, so any one is a valid target.
+	 * With `clientId`, that window is preferred as long as it has models, so a
+	 * message is answered through the window that sent it. On a shared remote
+	 * host another window can belong to another user.
 	 */
-	getServingConnection(): IByokLmBridgeConnection | undefined;
+	getServingConnection(clientId?: string): IByokLmBridgeConnection | undefined;
 
 	/**
 	 * Waits for the serving window to list the model with the agent model id
@@ -91,6 +94,12 @@ export class ByokLmBridgeRegistry implements IByokLmBridgeRegistry {
 
 	private readonly _entries = new Map<string, IConnectionEntry>();
 	private readonly _changeListeners = new Set<() => void>();
+
+	/**
+	 * @param _ownWindowOnly For hosts that several people can share: a request is
+	 * answered only through the window that sent it, never through another one.
+	 */
+	constructor(private readonly _ownWindowOnly = false) { }
 
 	onDidChangeModels(listener: () => void): IDisposable {
 		this._changeListeners.add(listener);
@@ -139,12 +148,17 @@ export class ByokLmBridgeRegistry implements IByokLmBridgeRegistry {
 		});
 	}
 
-	getModels(): readonly IByokLmModelInfo[] {
-		return this._servingEntry()?.models ?? [];
+	getModels(clientId?: string): readonly IByokLmModelInfo[] {
+		return this._servingEntry(clientId)?.models ?? [];
 	}
 
-	getServingConnection(): IByokLmBridgeConnection | undefined {
-		return this._servingEntry()?.connection;
+	getServingConnection(clientId?: string): IByokLmBridgeConnection | undefined {
+		if (this._ownWindowOnly && clientId === undefined) {
+			// Work without a sender. With several windows nobody knows whose model may be used.
+			const populated = [...this._entries.values()].filter(entry => entry.models?.length);
+			return populated.length === 1 ? populated[0].connection : undefined;
+		}
+		return this._servingEntry(clientId)?.connection;
 	}
 
 	whenModelAvailable(agentModelId: string, timeoutMs: number, token: CancellationToken): Promise<boolean> {
@@ -178,7 +192,14 @@ export class ByokLmBridgeRegistry implements IByokLmBridgeRegistry {
 	 * empty list first — it must not shadow a peer that already has them. Falls
 	 * back to a serving-but-empty window; non-serving windows are skipped.
 	 */
-	private _servingEntry(): IConnectionEntry | undefined {
+	private _servingEntry(clientId?: string): IConnectionEntry | undefined {
+		const preferred = clientId === undefined ? undefined : this._entries.get(clientId);
+		if (preferred?.models?.length) {
+			return preferred;
+		}
+		if (this._ownWindowOnly && clientId !== undefined) {
+			return undefined;
+		}
 		let emptyFallback: IConnectionEntry | undefined;
 		for (const entry of this._entries.values()) {
 			if (entry.models === undefined) {
@@ -219,8 +240,7 @@ function arraysEqual(a: readonly string[] | undefined, b: readonly string[] | un
 
 /**
  * No-op {@link IByokLmBridgeRegistry} for agent host entrypoints that do not
- * support BYOK — e.g. the remote agent host, where no extension host runs
- * alongside the agent host to serve the renderer LM API.
+ * support BYOK.
  */
 export class NullByokLmBridgeRegistry implements IByokLmBridgeRegistry {
 

@@ -33,6 +33,7 @@ import { IRemoteAgentHostLocationPreferenceService } from '../common/remoteAgent
 import { promptRemoteAgentHostLocationPreference } from '../common/remoteAgentHostLocationPreferenceDialog.js';
 import { ReconnectingRelayTransport, type IRelayConnectionHandle } from '../common/relayTransport.js';
 import { AgentHostProtocolClient } from '../browser/agentHostProtocolClient.js';
+import { createClientByokLmProvider } from '../common/clientByokLmProtocol.js';
 import { agentsWindowAgentHostClientInfo } from '../common/agentHostClientInfo.js';
 import { NonReconnectableTransportError } from '../common/state/sessionTransport.js';
 import {
@@ -164,6 +165,7 @@ export class SSHRelayClientFactory implements ISSHRelayClientFactory {
 			);
 		}, {
 			clientInfo: agentsWindowAgentHostClientInfo,
+			clientByokLm: createClientByokLmProvider(this._instantiationService, address),
 			onDispose: () => {
 				disposed = true;
 				void releaseRelay(activeConnectionId);

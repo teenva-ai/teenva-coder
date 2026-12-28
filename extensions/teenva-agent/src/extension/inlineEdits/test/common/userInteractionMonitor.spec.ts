@@ -11,8 +11,6 @@ import { AggressivenessLevel, AggressivenessSetting, DEFAULT_USER_HAPPINESS_SCOR
 import { NullInlineEditsModelService } from '../../../../platform/inlineEdits/common/inlineEditsModelService';
 import { ILogService } from '../../../../platform/log/common/logService';
 import { IExperimentationService, NullExperimentationService } from '../../../../platform/telemetry/common/nullExperimentationService';
-import { NullTelemetryService } from '../../../../platform/telemetry/common/nullTelemetryService';
-import { ITelemetryService, TelemetryEventMeasurements, TelemetryEventProperties } from '../../../../platform/telemetry/common/telemetry';
 import { TestLogService } from '../../../../platform/testing/common/testLogService';
 import { ActionKind, MAX_INTERACTIONS_CONSIDERED, MAX_INTERACTIONS_STORED, UserInteractionMonitor } from '../../common/userInteractionMonitor';
 
@@ -66,40 +64,17 @@ class MockConfigurationService extends InMemoryConfigurationService {
 	}
 }
 
-interface TelemetryCall {
-	eventName: string;
-	properties?: TelemetryEventProperties;
-	measurements?: TelemetryEventMeasurements;
-}
-
-/**
- * Mock telemetry service that records telemetry events for verification.
- */
-class MockTelemetryService extends NullTelemetryService {
-	readonly msftEvents: TelemetryCall[] = [];
-
-	override sendMSFTTelemetryEvent(eventName: string, properties?: TelemetryEventProperties, measurements?: TelemetryEventMeasurements): void {
-		this.msftEvents.push({ eventName, properties, measurements });
-	}
-
-	reset(): void {
-		this.msftEvents.length = 0;
-	}
-}
-
 describe('UserInteractionMonitor', () => {
 	let configurationService: MockConfigurationService;
 	let experimentationService: IExperimentationService;
 	let logService: ILogService;
-	let telemetryService: ITelemetryService;
 	let monitor: TestUserInteractionMonitor;
 
 	beforeEach(() => {
 		configurationService = new MockConfigurationService();
 		experimentationService = new NullExperimentationService();
 		logService = new TestLogService();
-		telemetryService = new NullTelemetryService();
-		monitor = new TestUserInteractionMonitor(configurationService, experimentationService, logService, telemetryService, new NullInlineEditsModelService());
+		monitor = new TestUserInteractionMonitor(configurationService, experimentationService, logService, new NullInlineEditsModelService());
 	});
 
 	describe('history logging', () => {
@@ -278,7 +253,7 @@ describe('UserInteractionMonitor', () => {
 			const levelRejectionsRecent = monitor.getAggressivenessLevel().aggressivenessLevel;
 
 			// Reset and do opposite order
-			monitor = new TestUserInteractionMonitor(configurationService, experimentationService, logService, telemetryService, new NullInlineEditsModelService());
+			monitor = new TestUserInteractionMonitor(configurationService, experimentationService, logService, new NullInlineEditsModelService());
 			for (let i = 0; i < 5; i++) {
 				monitor.handleRejection();
 			}
@@ -351,73 +326,11 @@ describe('UserInteractionMonitor', () => {
 		});
 	});
 
-	describe('config parse error telemetry', () => {
-		let mockTelemetryService: MockTelemetryService;
+	describe('config parse errors', () => {
 
 		beforeEach(() => {
 			configurationService.useAdaptiveAggressiveness();
-			mockTelemetryService = new MockTelemetryService();
-			monitor = new TestUserInteractionMonitor(configurationService, experimentationService, logService, mockTelemetryService, new NullInlineEditsModelService());
-		});
-
-		test('emits telemetry event when config is invalid JSON', () => {
-			configurationService.setConfig(
-				ConfigKey.TeamInternal.InlineEditsUserHappinessScoreConfigurationString,
-				'not valid json'
-			);
-
-			monitor.getAggressivenessLevel();
-
-			expect(mockTelemetryService.msftEvents).toHaveLength(1);
-			expect(mockTelemetryService.msftEvents[0].eventName).toBe('incorrectNesAdaptiveAggressivenessConfig');
-			expect(mockTelemetryService.msftEvents[0].properties).toMatchObject({
-				configName: ConfigKey.TeamInternal.InlineEditsUserHappinessScoreConfigurationString.id,
-				configValue: 'not valid json',
-			});
-			expect(mockTelemetryService.msftEvents[0].properties?.errorMessage).toBeDefined();
-		});
-
-		test('emits telemetry event when config has missing required fields', () => {
-			// Missing ignoredLimit and other required fields
-			const incompleteConfig = JSON.stringify({
-				acceptedScore: 1,
-				rejectedScore: 0,
-			});
-			configurationService.setConfig(
-				ConfigKey.TeamInternal.InlineEditsUserHappinessScoreConfigurationString,
-				incompleteConfig
-			);
-
-			monitor.getAggressivenessLevel();
-
-			expect(mockTelemetryService.msftEvents).toHaveLength(1);
-			expect(mockTelemetryService.msftEvents[0].eventName).toBe('incorrectNesAdaptiveAggressivenessConfig');
-			expect(mockTelemetryService.msftEvents[0].properties?.configValue).toBe(incompleteConfig);
-		});
-
-		test('emits telemetry event when config has invalid score relationships', () => {
-			// acceptedScore must be greater than rejectedScore
-			const invalidConfig = JSON.stringify({
-				acceptedScore: 0.3,
-				rejectedScore: 0.7,
-				ignoredScore: 0.5,
-				highThreshold: 0.7,
-				mediumThreshold: 0.4,
-				includeIgnored: false,
-				ignoredLimit: 0,
-				limitConsecutiveIgnored: false,
-				limitTotalIgnored: true,
-			});
-			configurationService.setConfig(
-				ConfigKey.TeamInternal.InlineEditsUserHappinessScoreConfigurationString,
-				invalidConfig
-			);
-
-			monitor.getAggressivenessLevel();
-
-			expect(mockTelemetryService.msftEvents).toHaveLength(1);
-			expect(mockTelemetryService.msftEvents[0].eventName).toBe('incorrectNesAdaptiveAggressivenessConfig');
-			expect(mockTelemetryService.msftEvents[0].properties?.errorMessage).toContain('acceptedScore must be greater than rejectedScore');
+			monitor = new TestUserInteractionMonitor(configurationService, experimentationService, logService, new NullInlineEditsModelService());
 		});
 
 		test('returns default config when parse fails', () => {
@@ -433,7 +346,7 @@ describe('UserInteractionMonitor', () => {
 			expect(parsedConfig).toEqual(DEFAULT_USER_HAPPINESS_SCORE_CONFIGURATION);
 		});
 
-		test('does not emit telemetry for valid config', () => {
+		test('uses a valid config', () => {
 			const validConfig: UserHappinessScoreConfiguration = {
 				...DEFAULT_USER_HAPPINESS_SCORE_CONFIGURATION,
 				acceptedScore: 0.9,
@@ -450,9 +363,6 @@ describe('UserInteractionMonitor', () => {
 			// Should be exactly equal to the custom config (not the default)
 			expect(parsedConfig).toEqual(validConfig);
 			expect(parsedConfig).not.toEqual(DEFAULT_USER_HAPPINESS_SCORE_CONFIGURATION);
-
-			// No telemetry should be emitted
-			expect(mockTelemetryService.msftEvents).toHaveLength(0);
 		});
 	});
 });

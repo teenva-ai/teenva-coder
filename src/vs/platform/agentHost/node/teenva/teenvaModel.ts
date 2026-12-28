@@ -2,6 +2,7 @@
  *  Copyright (c) Teenva AI. All rights reserved.
  *--------------------------------------------------------------------------------------------*/
 
+import { CancellationTokenSource } from '../../../../base/common/cancellation.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
 import type { ByokLmImageMimeType, IByokLmBridgeConnection, IByokLmChatRequest, IByokLmChatResult, IByokLmContentPart, IByokLmInputItem } from '../../common/agentHostByokLm.js';
 import type { ITeenvaImage, ITeenvaMessage, ITeenvaModel, ITeenvaModelRequest, ITeenvaModelResponse, ITeenvaRuntime, ITeenvaToolCall } from './teenvaRuntime.js';
@@ -31,7 +32,8 @@ export class TeenvaBridgeModel implements ITeenvaModel {
 		}
 		const connection = this._connection();
 		if (!connection) {
-			throw new this._runtime.ModelError('No editor window offers the model. Open Teenva Coder and check the model settings.', 'fatal');
+			// The window may be reloading or connecting again.
+			throw new this._runtime.ModelError('No editor window offers the model. Open Teenva Coder and check the model settings.', 'retryable');
 		}
 		const requestId = generateUuid();
 		const summary = request.purpose === 'summarize';
@@ -48,7 +50,7 @@ export class TeenvaBridgeModel implements ITeenvaModel {
 		});
 		let result: IByokLmChatResult;
 		try {
-			result = await this._untilAborted(connection.chat(toBridgeRequest(request, requestId, this._agentModelId, summary)), request.signal);
+			result = await this._chat(connection, toBridgeRequest(request, requestId, this._agentModelId, summary), request.signal);
 		} finally {
 			listener.dispose();
 		}
@@ -65,16 +67,32 @@ export class TeenvaBridgeModel implements ITeenvaModel {
 		return fromBridgeResult(result);
 	}
 
-	/** The bridge has no cancel call, so a stopped request is left alone and its answer ignored. */
-	private _untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-		if (!signal) {
-			return work;
+	/** Stop ends the request in the window and does not wait for its answer. */
+	private async _chat(connection: IByokLmBridgeConnection, request: IByokLmChatRequest, signal: AbortSignal | undefined): Promise<IByokLmChatResult> {
+		const cancellation = new CancellationTokenSource();
+		let stop: (() => void) | undefined;
+		try {
+			const stopped = new Promise<never>((_resolve, reject) => {
+				stop = () => {
+					cancellation.cancel();
+					reject(new this._runtime.ModelError(CANCELLED, 'fatal'));
+				};
+				signal?.addEventListener('abort', stop, { once: true });
+			});
+			return await Promise.race([connection.chat(request, cancellation.token), stopped]);
+		} catch (error) {
+			if (error instanceof this._runtime.ModelError) {
+				throw error;
+			}
+			// The window was lost. The loop tries again when the text says so.
+			const message = error instanceof Error ? error.message : String(error);
+			throw new this._runtime.ModelError(message, errorKind(message));
+		} finally {
+			if (stop) {
+				signal?.removeEventListener('abort', stop);
+			}
+			cancellation.dispose();
 		}
-		return new Promise<T>((resolve, reject) => {
-			const stop = () => reject(new this._runtime.ModelError(CANCELLED, 'fatal'));
-			signal.addEventListener('abort', stop, { once: true });
-			work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
-		});
 	}
 }
 

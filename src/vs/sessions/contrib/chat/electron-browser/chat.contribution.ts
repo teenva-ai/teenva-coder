@@ -13,11 +13,15 @@ import { isEqual, joinPath } from '../../../../base/common/resources.js';
 import { localize } from '../../../../nls.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
 import { IAgentHostByokLmHandler } from '../../../../platform/agentHost/common/agentHostByokLm.js';
+import { registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { IAgentHostClientByokLmService } from '../../../../platform/agentHost/common/clientByokLmProtocol.js';
 import { IAgentHostConnectionsService } from '../../../../platform/agentHost/common/agentHostConnectionsService.js';
 import { toRemoteAgentHostSessionType } from '../../../../platform/agentHost/common/agentHostSessionType.js';
 import { buildExternalOpenSessionLinkUri, parseOpenSessionLinkChatId, parseOpenSessionLinkConnectionAuthority, parseOpenSessionLinkTurnId, parseOpenSessionLinkUri } from '../../../../platform/agentHost/common/openSessionLink.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { AgentHostByokLmHandler } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostByokLmHandler.js';
+import { AgentHostClientByokLmService, AgentHostClientByokLmStatusContribution } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostClientByokLmService.js';
+import { AgentHostModelAccessService, IAgentHostModelAccessService, ManageAgentHostModelAccessAction } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostModelAccess.js';
 import { AgentHostModelRouterRegistrar } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostModelRouterRegistrar.js';
 import { AgentHostModelSourceRegistrar } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostModelSourceRegistrar.js';
 import { Extensions as WorkbenchExtensions, IWorkbenchContribution, IWorkbenchContributionsRegistry, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../workbench/common/contributions.js';
@@ -638,6 +642,11 @@ registerWorkbenchContribution2(ScreenshotWindowToolContribution.ID, ScreenshotWi
 // only window connected to the node host. Lazily instantiated when the node host
 // resolves it via `AgentHostClientByokLmChannel`.
 registerSingleton(IAgentHostByokLmHandler, AgentHostByokLmHandler, InstantiationType.Delayed);
+// Offers the same models to agent hosts on other machines, once the user allowed it, as the workbench does.
+registerSingleton(IAgentHostModelAccessService, AgentHostModelAccessService, InstantiationType.Delayed);
+registerSingleton(IAgentHostClientByokLmService, AgentHostClientByokLmService, InstantiationType.Delayed);
+registerAction2(ManageAgentHostModelAccessAction);
+registerWorkbenchContribution2(AgentHostClientByokLmStatusContribution.ID, AgentHostClientByokLmStatusContribution, WorkbenchPhase.AfterRestored);
 // Registers the window's BYOK provider groups with agent hosts as model sources, as the workbench does.
 registerWorkbenchContribution2(AgentHostModelSourceRegistrar.ID, AgentHostModelSourceRegistrar, WorkbenchPhase.AfterRestored);
 // Registers the model routers in the user's folders with remote agent hosts, as the workbench does.

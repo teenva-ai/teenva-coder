@@ -27,6 +27,8 @@ import { AgentHostClientState, AgentHostProtocolClient, RetryableAuthenticationE
 import { AgentHostClientProxyCapabilityMetaKey } from '../../common/meta/agentHostClientProxyMeta.js';
 import { ClientProxyChangedExtensionMethod, LookupClientProxyBasicAuthorizationExtensionMethod, LookupClientProxyKerberosAuthorizationExtensionMethod, ResolveClientProxyExtensionMethod, type IAgentHostClientProxyProvider } from '../../common/clientProxyProtocol.js';
 import { ClientForwardingDataNotification, ClientGitConfigExtensionMethod, ClientGitCredentialExtensionMethod, ClientGpgKeysExtensionMethod, DescribeClientForwardingExtensionMethod, OpenClientForwardingExtensionMethod, type IAgentHostClientForwardingProvider } from '../../common/clientForwardingProtocol.js';
+import { AgentHostClientByokLmCapabilityMetaKey, ClientByokLmCancelNotification, ClientByokLmChatExtensionMethod, ClientByokLmDeltaNotification, ClientByokLmModelsNotification, type IAgentHostClientByokLmProvider } from '../../common/clientByokLmProtocol.js';
+import type { IByokLmChatRequest, IByokLmChatResult, IByokLmModelInfo, IByokLmStreamDelta } from '../../common/agentHostByokLm.js';
 import { AgentHostClientForwardingCapabilityMetaKey } from '../../common/meta/agentHostClientForwardingMeta.js';
 import { AgentHostClientRecentFoldersCapabilityMetaKey } from '../../common/meta/agentHostClientRecentFoldersMeta.js';
 import { WebPubSubRelayTransport, type IWebSocketLike } from '../../browser/webPubSubRelayTransport.js';
@@ -5672,6 +5674,115 @@ suite('AgentHostProtocolClient', () => {
 			});
 		});
 	});
+	suite('client models', () => {
+		function createModelClient(enabled = true) {
+			const onDidChangeModels = disposables.add(new Emitter<void>());
+			const onDidDelta = disposables.add(new Emitter<IByokLmStreamDelta>());
+			const calls: { readonly request: IByokLmChatRequest; readonly token: CancellationToken; readonly result: DeferredPromise<IByokLmChatResult> }[] = [];
+			let models: IByokLmModelInfo[] = [{ vendor: 'custom', id: 'm', name: 'M' }];
+			const clientByokLm: IAgentHostClientByokLmProvider = {
+				onDidChangeModels: onDidChangeModels.event,
+				onDidDelta: onDidDelta.event,
+				isEnabled: () => enabled,
+				listModels: async () => models,
+				chat: (request, token) => {
+					const result = new DeferredPromise<IByokLmChatResult>();
+					calls.push({ request, token, result });
+					return result.p;
+				},
+			};
+			const transport = disposables.add(new TestProtocolTransport());
+			const trust = createWorkspaceTrustServices();
+			const client = disposables.add(new AgentHostProtocolClient('test.example:1234', transport, { clientByokLm }, new NullLogService(), createPermissionService(), new TestConfigurationService(), NullTelemetryService, workspaceTrustEnablementService, trust.management, trust.request, nullAssignmentService));
+			return {
+				client, transport, calls, onDidDelta,
+				setModels: (value: IByokLmModelInfo[]) => { models = value; onDidChangeModels.fire(); },
+			};
+		}
+
+		const sent = (transport: TestProtocolTransport, method: string) => transport.sentMessages.filter(message => (message as JsonRpcNotification).method === method).map(message => (message as JsonRpcNotification).params);
+		const advertised = (transport: TestProtocolTransport) => ((transport.sentMessages[0] as JsonRpcRequest).params as { _meta: Record<string, unknown> })._meta[AgentHostClientByokLmCapabilityMetaKey];
+		const names = (transport: TestProtocolTransport) => sent(transport, ClientByokLmModelsNotification).map(params => (params as { models: IByokLmModelInfo[] }).models.map(model => model.name));
+		const served = { [AgentHostClientByokLmCapabilityMetaKey]: true };
+		const chatParams = { requestId: 'r1', request: { vendor: 'custom', modelId: 'm', input: [] } };
+
+		test('sends the models after connecting and on each change, without fields the host must not see', async () => {
+			const { client, transport, setModels } = createModelClient();
+			await connectClient(client, transport, served);
+			await timeout(0);
+			setModels([{ vendor: 'custom', id: 'm', name: 'M' }]);
+			await timeout(0);
+			setModels([{ vendor: 'custom', id: 'm', name: 'M' }, { ...{ apiKey: 'secret' }, vendor: 'custom', id: 'n', name: 'N' }]);
+			await timeout(0);
+			assert.deepStrictEqual({ advertised: advertised(transport), names: names(transport), leaked: JSON.stringify(transport.sentMessages).includes('secret') }, {
+				advertised: true, names: [['M'], ['M', 'N']], leaked: false,
+			});
+		});
+
+		test('sends nothing to a host that did not confirm the capability', async () => {
+			const { client, transport, calls, setModels } = createModelClient();
+			await connectClient(client, transport);
+			setModels([]);
+			const error = await sendRequest(transport, 51, ClientByokLmChatExtensionMethod, chatParams);
+			assert.deepStrictEqual({ models: names(transport), error, calls: calls.length }, { models: [], error: 'This client does not offer its models to this agent host', calls: 0 });
+		});
+
+		test('does not advertise a disabled provider', async () => {
+			const { client, transport } = createModelClient(false);
+			await connectClient(client, transport, served);
+			await timeout(0);
+			assert.deepStrictEqual({ advertised: advertised(transport), models: names(transport) }, { advertised: undefined, models: [] });
+		});
+
+		test('sends the deltas of the host\'s own requests in order, before the answer', async () => {
+			const { client, transport, calls, onDidDelta } = createModelClient();
+			await connectClient(client, transport, served);
+			transport.fireExtensionRequest(51, ClientByokLmChatExtensionMethod, chatParams);
+			await timeout(0);
+			const requestId = calls[0].request.requestId!;
+			onDidDelta.fire({ requestId, kind: 'text', delta: 'a' });
+			onDidDelta.fire({ requestId: 'r1', kind: 'text', delta: 'request of another host' });
+			onDidDelta.fire({ requestId, kind: 'text', delta: 'b' });
+			calls[0].result.complete({ output: [] });
+			await timeout(0);
+			const last = transport.sentMessages.at(-1) as { id?: number; result?: unknown };
+			assert.deepStrictEqual({ ownId: requestId !== 'r1', deltas: sent(transport, ClientByokLmDeltaNotification), last: { id: last.id, result: last.result } }, {
+				ownId: true,
+				deltas: [{ requestId: 'r1', kind: 'text', delta: 'a' }, { requestId: 'r1', kind: 'text', delta: 'b' }],
+				last: { id: 51, result: { output: [] } },
+			});
+		});
+
+		test('cancel reaches the token of that request only', async () => {
+			const { client, transport, calls, onDidDelta } = createModelClient();
+			await connectClient(client, transport, served);
+			transport.fireExtensionRequest(51, ClientByokLmChatExtensionMethod, chatParams);
+			transport.fireExtensionRequest(52, ClientByokLmChatExtensionMethod, { ...chatParams, requestId: 'r2' });
+			await timeout(0);
+			transport.fireExtensionNotification({ jsonrpc: '2.0', method: ClientByokLmCancelNotification, params: { requestId: 'r1' } });
+			onDidDelta.fire({ requestId: calls[0].request.requestId!, kind: 'text', delta: 'after cancel' });
+			assert.deepStrictEqual({ cancelled: calls.map(call => call.token.isCancellationRequested), deltas: sent(transport, ClientByokLmDeltaNotification) }, { cancelled: [true, false], deltas: [] });
+			calls.forEach(call => call.result.complete({ output: [] }));
+		});
+
+		test('losing the connection cancels the running requests', async () => {
+			const { client, transport, calls } = createModelClient();
+			await connectClient(client, transport, served);
+			transport.fireExtensionRequest(51, ClientByokLmChatExtensionMethod, chatParams);
+			await timeout(0);
+			transport.fireClose();
+			assert.strictEqual(calls[0].token.isCancellationRequested, true);
+			calls[0].result.complete({ output: [] });
+		});
+
+		test('rejects a malformed request', async () => {
+			const { client, transport, calls } = createModelClient();
+			await connectClient(client, transport, served);
+			const error = await sendRequest(transport, 51, ClientByokLmChatExtensionMethod, { requestId: 'r1', request: { vendor: 'custom' } });
+			assert.deepStrictEqual({ isError: typeof error === 'string', calls: calls.length }, { isError: true, calls: 0 });
+		});
+	});
+
 	suite('reverse MCP authentication', () => {
 		const request = {
 			serverName: 'Docs',

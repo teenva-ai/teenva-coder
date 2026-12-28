@@ -22,8 +22,11 @@ import { AgentHostClientAssignmentContextMetaKey, ClientAssignmentContextChanged
 import { ClientForwardingCloseNotification, clientForwardingCloseParamsValidator, ClientForwardingDataNotification, clientForwardingDataParamsValidator, ClientGitConfigExtensionMethod, clientGitConfigResultValidator, ClientGitCredentialExtensionMethod, clientGitCredentialResultValidator, ClientGpgKeysExtensionMethod, clientGpgKeysResultValidator, DescribeClientForwardingExtensionMethod, describeClientForwardingResultValidator, OpenClientForwardingExtensionMethod } from '../common/clientForwardingProtocol.js';
 import { IAgentHostClientForwardingService } from './agentHostClientForwarding.js';
 import { IAgentHostProxyResolver } from './agentHostProxyResolver.js';
+import { AgentHostClientByokLmCapabilityMetaKey, ClientByokLmCancelNotification, ClientByokLmChatExtensionMethod, clientByokLmChatResultValidator, ClientByokLmDeltaNotification, clientByokLmDeltaParamsValidator, ClientByokLmModelsNotification, clientByokLmModelsParamsValidator, supportsAgentHostClientByokLm, type ClientByokLmChatParams } from '../common/clientByokLmProtocol.js';
+import type { IByokLmModelInfo, IByokLmStreamDelta } from '../common/agentHostByokLm.js';
+import type { IByokLmBridgeRegistry } from './byokLmBridgeRegistry.js';
 import { disposableTimeout, raceCancellationError, raceTimeout, SequencerByKey } from '../../../base/common/async.js';
-import { cancelOnDispose, CancellationTokenSource } from '../../../base/common/cancellation.js';
+import { cancelOnDispose, CancellationToken, CancellationTokenSource } from '../../../base/common/cancellation.js';
 import { agentDecisionErrorData, agentDecisionsRequestValidator, type IAgentDecisionsResult } from '../common/agentDecisions.js';
 import { lstat, realpath, stat } from 'fs/promises';
 import { parseSessionDbUri } from '../common/sessionDbUri.js';
@@ -155,7 +158,7 @@ import { isAgentHostTelemetryService } from './agentHostTelemetryService.js';
 import { IDevContainerAgentHostMainService } from '../common/devContainerAgentHost.js';
 import { DevContainerAgentHostProtocol } from './devContainerAgentHostProtocol.js';
 import { toErrorMessage } from '../../../base/common/errorMessage.js';
-import { getErrorCode, isCancellationError } from '../../../base/common/errors.js';
+import { CancellationError, getErrorCode, isCancellationError } from '../../../base/common/errors.js';
 import { toPolicyResolutionErrorData } from '../common/meta/errorMeta.js';
 import type { AuthRequiredErrorData } from '../common/state/protocol/common/errors.js';
 import { extUriBiasedIgnorePathCase } from '../../../base/common/resources.js';
@@ -525,6 +528,8 @@ interface IConnectedClient {
 	devContainers?: DevContainerAgentHostProtocol;
 	/** Delivers the client's forwarding notifications while the agent host forwards its agents. */
 	forwarding?: { readonly onData: Emitter<{ readonly connection: number; readonly data: VSBuffer }>; readonly onClose: Emitter<number> };
+	/** Delivers the client's models and the deltas of the model requests it runs for this host. */
+	byokLm?: { readonly onModels: Emitter<IByokLmModelInfo[]>; readonly onDelta: Emitter<IByokLmStreamDelta>; readonly requests: Set<string> };
 	readonly clientId: string;
 	readonly clientInfo: Implementation | undefined;
 	/** Replaced when the client reports a new assignment context. */
@@ -769,6 +774,11 @@ export interface IProtocolServerConfig {
 	readonly devTunnel?: IProtocolServerDevTunnel;
 	/** The build advertised with the upgrade method. Defaults to this process's build. */
 	readonly build?: IAgentHostBuild;
+	/**
+	 * Where clients that offer their own models are registered. Omitted for a window on the same machine, which offers
+	 * them over IPC.
+	 */
+	readonly byokBridgeRegistry?: IByokLmBridgeRegistry;
 }
 
 export interface IProtocolServerGitHubEnvironment {
@@ -1285,6 +1295,7 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 			this._registerClientCertificates(client, params);
 			const servesClientProxy = this._registerClientProxy(client, params);
 			const servesClientForwarding = this._registerClientForwarding(client, params);
+			const servesClientByokLm = this._registerClientByokLm(client, params);
 			// Processes a client starts once initialized, like the Copilot runtime, get the forwarding environment. The rest
 			// follows in the background. Bounded, though it needs no client, so a stuck startup cannot block connecting.
 			const clientForwardingReady = this._clientForwarding.enabled ? raceTimeout(this._clientForwarding.whenEnvironmentReady(), 10_000) : undefined;
@@ -1375,6 +1386,7 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 						...(this._servesDecisions(transport) ? { [AgentHostDecisionsCapabilityMetaKey]: true } : {}),
 						...(servesClientProxy ? { [AgentHostClientProxyCapabilityMetaKey]: true } : {}),
 						...(servesClientForwarding ? { [AgentHostClientForwardingCapabilityMetaKey]: true } : {}),
+						...(servesClientByokLm ? { [AgentHostClientByokLmCapabilityMetaKey]: true } : {}),
 						...(transport.relayClientId === undefined && !transport.relayPassive && this._agentService.sessionWorktreeCleanup ? { [AgentHostWorktreeCleanupCapabilityMetaKey]: true } : {}),
 						...(transport.relayClientId === undefined && !transport.relayPassive && this._agentService.sessionWorktreeCleanup ? { [ForceWorktreeCleanupCapabilityMetaKey]: true } : {}),
 						...(!this._config.relayRoots && !this._config.relayRootMeta && transport.relayClientId === undefined && !transport.relayPassive && this._agentService.prepareSessionWorktreeCleanup ? { [PrepareSessionWorktreeCleanupCapabilityMetaKey]: true } : {}),
@@ -1633,6 +1645,23 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 			}
 			return;
 		}
+		if (method === ClientByokLmModelsNotification) {
+			const { content, error } = clientByokLmModelsParamsValidator.validate(message.params);
+			if (content) {
+				client.byokLm?.onModels.fire(content.models);
+			} else {
+				this._logService.warn(`[ProtocolServer] Ignoring an invalid model list from client ${client.clientId}: ${error?.message}`);
+			}
+			return;
+		}
+		if (method === ClientByokLmDeltaNotification) {
+			const { content } = clientByokLmDeltaParamsValidator.validate(message.params);
+			// Only the client that runs the request may add to its answer.
+			if (content && client.byokLm?.requests.has(content.requestId)) {
+				client.byokLm.onDelta.fire(content);
+			}
+			return;
+		}
 		switch (message.method) {
 			case 'unsubscribe':
 				if (isParamsObject(message.params) && typeof message.params.channel === 'string') {
@@ -1738,6 +1767,7 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 			this._registerClientCertificates(client, params);
 			this._registerClientProxy(client, params);
 			this._registerClientForwarding(client, params);
+			this._registerClientByokLm(client, params);
 			// Re-establish the reverse-RPC filesystem authority for this client.
 			// The prior transport's `onClose` disposed the previous registration,
 			// so without this step any subsequent `resourceRead` / `resourceWrite`
@@ -1848,6 +1878,45 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 			gitCredential: async (operation, input) => clientGitCredentialResultValidator.validateOrThrow(await this._sendReverseRequestToConnection<unknown>(client, ClientGitCredentialExtensionMethod, { operation, input }, 5 * 60_000)).gitCredential,
 			gpgKeys: async () => clientGpgKeysResultValidator.validateOrThrow(await this._sendReverseRequestToConnection<unknown>(client, ClientGpgKeysExtensionMethod, {}, 60_000)),
 			gitConfig: async () => clientGitConfigResultValidator.validateOrThrow(await this._sendReverseRequestToConnection<unknown>(client, ClientGitConfigExtensionMethod, {}, 60_000)),
+		}));
+		return true;
+	}
+
+	/** Lets this host's agent use the models of a client that offers them. The API keys stay with the client. */
+	private _registerClientByokLm(client: IConnectedClient, params: InitializeParams | ReconnectParams): boolean {
+		const registry = this._config.byokBridgeRegistry;
+		if (!registry || !supportsAgentHostClientByokLm(params) || this._isRelayClient(client)) {
+			return false;
+		}
+		const onModels = client.initializationDisposables.add(new Emitter<IByokLmModelInfo[]>());
+		const onDelta = client.initializationDisposables.add(new Emitter<IByokLmStreamDelta>());
+		const requests = new Set<string>();
+		client.byokLm = { onModels, onDelta, requests };
+		client.initializationDisposables.add(registry.register(client.clientId, {
+			onDidChangeModels: onModels.event,
+			onDidDelta: onDelta.event,
+			chat: async ({ requestId = generateUuid(), ...request }, token) => {
+				requests.add(requestId);
+				try {
+					// No timeout: a model can think for minutes. The request ends with the client or the token.
+					const response = await this._sendReverseRequestToConnection<unknown>(client, ClientByokLmChatExtensionMethod, { requestId, request } satisfies ClientByokLmChatParams, undefined, token);
+					return clientByokLmChatResultValidator.validateOrThrow(response);
+				} catch (error) {
+					if (token.isCancellationRequested) {
+						if (this._isConnected(client)) {
+							client.channels.send({ jsonrpc: '2.0', method: ClientByokLmCancelNotification, params: { requestId } });
+						}
+						throw new CancellationError();
+					}
+					if (!this._isConnected(client)) {
+						// The agent reads "network" as a reason to try again.
+						throw new Error('The editor window that runs the model was closed or its network connection was lost.');
+					}
+					throw error;
+				} finally {
+					requests.delete(requestId);
+				}
+			},
 		}));
 		return true;
 	}
@@ -3197,11 +3266,13 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 	 * Rejects without sending once the connection has ended, and rejects a
 	 * pending request when the connection ends or the server is disposed.
 	 * With a `timeout`, it also stops waiting after that many milliseconds
-	 * and forgets the request.
+	 * and forgets the request. Cancelling `token` does the same at once.
 	 */
-	private _sendReverseRequestToConnection<T>(client: IConnectedClient, method: string, params: unknown, timeout?: number): Promise<T> {
-		const record = this._clients.get(client.clientId);
-		if (record?.state !== 'active' || !record.connections.includes(client)) {
+	private _sendReverseRequestToConnection<T>(client: IConnectedClient, method: string, params: unknown, timeout?: number, token: CancellationToken = CancellationToken.None): Promise<T> {
+		if (token.isCancellationRequested) {
+			return Promise.reject(new CancellationError());
+		}
+		if (!this._isConnected(client)) {
 			return Promise.reject(new Error(`Client ${client.clientId} disconnected`));
 		}
 		const checkAuthorization = this._captureRelayAuthorization(client);
@@ -3212,14 +3283,23 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 					reject(new Error(`Client ${client.clientId} did not respond to '${method}' within ${timeout}ms`));
 				}
 			}, timeout);
+			const cancellation = token.onCancellationRequested(() => {
+				if (this._pendingReverseRequests.delete(id)) {
+					deadline?.dispose();
+					cancellation.dispose();
+					reject(new CancellationError());
+				}
+			});
 			this._pendingReverseRequests.set(id, {
 				client,
 				resolve: value => {
 					deadline?.dispose();
+					cancellation.dispose();
 					resolve(value as T);
 				},
 				reject: reason => {
 					deadline?.dispose();
+					cancellation.dispose();
 					reject(reason);
 				},
 			});
@@ -3229,6 +3309,11 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 			checkAuthorization();
 			return result;
 		});
+	}
+
+	private _isConnected(client: IConnectedClient): boolean {
+		const record = this._clients.get(client.clientId);
+		return record?.state === 'active' && record.connections.includes(client);
 	}
 
 	/**

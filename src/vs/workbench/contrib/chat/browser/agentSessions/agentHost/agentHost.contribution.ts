@@ -15,10 +15,14 @@
  */
 
 import { IAgentHostByokLmHandler } from '../../../../../../platform/agentHost/common/agentHostByokLm.js';
+import { IAgentHostClientByokLmService } from '../../../../../../platform/agentHost/common/clientByokLmProtocol.js';
+import { registerAction2 } from '../../../../../../platform/actions/common/actions.js';
 import { InstantiationType, registerSingleton } from '../../../../../../platform/instantiation/common/extensions.js';
 import { registerWorkbenchContribution2, WorkbenchPhase } from '../../../../../common/contributions.js';
 import { AgentHostSignedOutCompatibilityContribution } from './agentHostSignedOutCompatibilityContribution.js';
 import { AgentHostByokLmHandler } from './agentHostByokLmHandler.js';
+import { AgentHostClientByokLmService, AgentHostClientByokLmStatusContribution } from './agentHostClientByokLmService.js';
+import { AgentHostModelAccessService, IAgentHostModelAccessService, ManageAgentHostModelAccessAction } from './agentHostModelAccess.js';
 import { AgentHostContribution } from './agentHostChatContribution.js';
 import { AgentHostCopilotCliSettingsContribution } from './agentHostCopilotCliSettingsContribution.js';
 import { AgentHostExistingSessionHarnessPickerEnablement } from './agentHostExistingSessionHarnessPickerEnablement.js';
@@ -52,3 +56,8 @@ registerWorkbenchContribution2(AgentHostSandboxNotifications.ID, AgentHostSandbo
 registerWorkbenchContribution2(AgentHostModelSourceRegistrar.ID, AgentHostModelSourceRegistrar, WorkbenchPhase.AfterRestored);
 
 registerSingleton(IAgentHostByokLmHandler, AgentHostByokLmHandler, InstantiationType.Delayed);
+// Offers the same models to agent hosts on other machines, once the user allowed it.
+registerSingleton(IAgentHostModelAccessService, AgentHostModelAccessService, InstantiationType.Delayed);
+registerSingleton(IAgentHostClientByokLmService, AgentHostClientByokLmService, InstantiationType.Delayed);
+registerAction2(ManageAgentHostModelAccessAction);
+registerWorkbenchContribution2(AgentHostClientByokLmStatusContribution.ID, AgentHostClientByokLmStatusContribution, WorkbenchPhase.AfterRestored);

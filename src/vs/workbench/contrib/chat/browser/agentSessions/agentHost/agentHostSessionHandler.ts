@@ -71,7 +71,7 @@ import {
 } from '../../../../../../platform/agentHost/common/meta/testingAttachments.js';
 import { readToolCallMeta, readAgentToolOutputDelta } from '../../../../../../platform/agentHost/common/meta/agentToolCallMeta.js';
 import { readMcpRoutingServers, readMcpServerConnectorName } from '../../../../../../platform/agentHost/common/meta/mcpCustomizationMeta.js';
-import { filterSessionConfigValues } from '../../../../../../platform/agentHost/common/sessionConfigProperties.js';
+import { filterSessionConfigValues, getEffectiveSessionApprovalValue, getSessionApprovalProperty, readSessionApprovalLevel } from '../../../../../../platform/agentHost/common/sessionConfigProperties.js';
 import { readAttachmentDetail, withAttachmentDetail } from '../../../../../../platform/agentHost/common/meta/attachmentMeta.js';
 import { withHumanChatInputResponse } from '../../../../../../platform/agentHost/common/meta/agentChatInputResponseMeta.js';
 import { AgentPermissionDecisionSource, readAgentPermissionResponseMeta, toAgentPermissionResponseMeta } from '../../../../../../platform/agentHost/common/meta/agentPermissionResponseMeta.js';
@@ -157,21 +157,21 @@ import { IWorkingCopyService } from '../../../../../services/workingCopy/common/
 import { ChatMode } from '../../../common/chatModes.js';
 import { CHAT_SUBAGENT_RESOURCE_QUERY_PARAM, ChatAgentLocation, ChatConfiguration, ChatModeKind, getAgentHostSessionResource } from '../../../common/constants.js';
 import { readAgentCustomizationMeta } from '../../../../../../platform/agentHost/common/meta/agentCustomizationMeta.js';
-import { normalizeAgentHostApprovalConfig } from '../../../common/agentHostConfigPolicy.js';
+import { isAutoApprovePolicyRestricted, normalizeAgentHostApprovalConfig } from '../../../common/agentHostConfigPolicy.js';
 import { AgentHostSandboxSource } from '../../../../../services/agentHost/common/agentHostSandboxSource.js';
 import { IChatEditingService } from '../../../common/editing/chatEditingService.js';
 import { IChatSessionReviewPreferencesService } from '../../../common/editing/chatSessionReviewPreferences.js';
 import { HIDE_AUTO_EXPLAINABILITY_TREATMENT } from '../../../common/chatAutoModeExplainability.js';
 import { isModelRouterModelId, modelRouterNameFromModelId } from '../../../../../../platform/agentHost/common/modelRouter.js';
 import { isByokLmAgentModelId, resolveByokLmReportedModelId } from '../../../../../../platform/agentHost/common/agentHostByokLm.js';
-import { AUTO_RAW_MODEL_ID, getLanguageModelDisplayNameWithProvider, ILanguageModelChatMetadata, ILanguageModelsService } from '../../../common/languageModels.js';
+import { AUTO_RAW_MODEL_ID, getLanguageModelDisplayNameWithProvider, ILanguageModelChatMetadata, ILanguageModelsService, LanguageModelPartAudience } from '../../../common/languageModels.js';
 import { getLanguageModelDisplayNameWithSubscriptionSource } from '../../../common/languageModelSourcePresentation.js';
 import { ChatInputStateOrigin, reviveSerializableInputState, type IChatModel, type IChatModelInputState, type IChatRequestModeInstructions, type IChatRequestVariableData, type IInputModel, type ISerializableChatModelInputState } from '../../../common/model/chatModel.js';
 import { ChatElicitationRequestPart } from '../../../common/model/chatProgressTypes/chatElicitationRequestPart.js';
 import { ChatToolInvocation } from '../../../common/model/chatProgressTypes/chatToolInvocation.js';
 import { getChatSessionType, isUntitledChatSession } from '../../../common/model/chatUri.js';
 import { IChatAgentData, IChatAgentImplementation, IChatAgentRequest, IChatAgentResult, IChatAgentService } from '../../../common/participants/chatAgents.js';
-import { ILanguageModelToolsService, IToolData, IToolResult, stringifyPromptTsxPart, ToolInvocationPresentation } from '../../../common/tools/languageModelToolsService.js';
+import { ILanguageModelToolsService, isToolResultInputOutputDetails, IToolData, IToolResult, stringifyPromptTsxPart, ToolInvocationPresentation } from '../../../common/tools/languageModelToolsService.js';
 import { IChatWidgetService } from '../../chat.js';
 import { ChatDynamicVariableModel } from '../../attachments/chatDynamicVariables.js';
 import { ChatRequestDynamicVariablePart } from '../../../common/requestParser/chatParserTypes.js';
@@ -179,7 +179,10 @@ import { AgentHostLocalModelSupport } from './agentHostLocalModelSupport.js';
 import { resolveAgentHostToolResultImage } from './agentHostToolResultImages.js';
 import { getComputerUseActivationCardText, getComputerUseSetupCardText, IComputerUseSetupService } from './computerUseSetup.js';
 import { getAgentSessionProviderIcon } from '../agentSessions.js';
-import { composeSessionActiveClient, IAgentCustomizationScope, IAgentHostActiveClientService } from './agentHostActiveClientService.js';
+import { composeSessionActiveClient, getAgentMcpToolName, IAgentCustomizationScope, IAgentHostActiveClientService } from './agentHostActiveClientService.js';
+import { getAgentHostChatConfig, hostPublishesCompleteChatConfig } from './applyAgentHostSessionConfig.js';
+import { isClientMcpToolName } from '../../../../../../platform/agentHost/common/clientMcpToolName.js';
+import { McpToolResourceLinkMimeType } from '../../../../mcp/common/mcpTypes.js';
 import { IAgentHostMcpAppToolsService } from './agentHostMcpAppToolsService.js';
 import { getMcpServerDisplayLabel, IAgentHostCustomizationService } from './agentHostCustomizationService.js';
 import { IAgentHostSessionCreation, IAgentHostSessionWorkingDirectoryResolver, RequestedWorkingDirectory } from './agentHostSessionWorkingDirectoryResolver.js';
@@ -3455,8 +3458,14 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				}
 				const targetsConfirmation = initial.toolCall.status === ToolCallStatus.PendingConfirmation;
 				requestLifecycle.value = toDisposable(() => {
-					const state = this._clientToolInvocations.get(key)?.state.get();
-					const targetsState = state?.type === IChatToolInvocation.StateKind.Streaming
+					const invocation = this._clientToolInvocations.get(key);
+					const state = invocation?.state.get();
+					// An MCP call can wait for the user while the host already counts it as running. Stop must end that wait too,
+					// or the user could still approve a call nobody waits for.
+					const abandonedMcpCall = invocation?.source.type === 'mcp' && !IChatToolInvocation.isComplete(invocation)
+						&& (!targetsConfirmation || state?.type !== IChatToolInvocation.StateKind.Executing);
+					const targetsState = abandonedMcpCall
+						|| state?.type === IChatToolInvocation.StateKind.Streaming
 						|| state?.type === (targetsConfirmation
 							? IChatToolInvocation.StateKind.WaitingForConfirmation
 							: IChatToolInvocation.StateKind.Executing)
@@ -3641,7 +3650,10 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		return { sessionResource: owner, toolSessionResource: this._mcpAppToolsService.getToolSessionResource(owner) };
 	}
 
-	/** Resolves a client tool without considering MCP tools, which the host executes separately. */
+	/**
+	 * Resolves a client tool. MCP tools are found only by the name our agent gets for them (see {@link getAgentMcpToolName}).
+	 * For other agents the host executes MCP tools separately, so they are not considered.
+	 */
 	private _resolveClientTool(toolName: string, backendSession: URI, sessionResource: URI): IToolData | undefined {
 		const owner = this._getClientToolOwner(backendSession, sessionResource);
 		const appTool = this._mcpAppToolsService.getTool(owner.toolSessionResource, toolName);
@@ -3655,6 +3667,14 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				return tool;
 			}
 		}
+		if (isCopilotSession && isClientMcpToolName(toolName)) {
+			for (const tool of this._toolsService.getAllToolsIncludingDisabled()) {
+				if (getAgentMcpToolName(tool) === toolName) {
+					return tool;
+				}
+			}
+			return appTool;
+		}
 		const clientToolName = toolName === RUNTIME_TOOL_SEARCH_TOOL_NAME ? CLIENT_TOOL_SEARCH_REFERENCE_NAME : toolName;
 		for (const tool of this._toolsService.getAllToolsIncludingDisabled()) {
 			if (tool.source.type !== 'mcp' && tool.toolReferenceName === clientToolName) {
@@ -3662,6 +3682,33 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			}
 		}
 		return appTool;
+	}
+
+	/** Whether the user lets this chat run everything without asking: "Allow all" or Autopilot, unless a policy forbids it. */
+	private _allowsEverything(backendSession: URI, chatURI: string): boolean {
+		const session = this._getRawSessionState(backendSession.toString());
+		const connection = this._config.connection;
+		const config = session && getAgentHostChatConfig(session, chatURI,
+			chat => connection.getSubscriptionUnmanaged(StateComponents.Chat, URI.parse(chat))?.value,
+			hostPublishesCompleteChatConfig(connection.rootState.value));
+		if (!config || isAutoApprovePolicyRestricted(this._configurationService, config.schema)) {
+			return false;
+		}
+		const approval = getSessionApprovalProperty(config.schema);
+		return config.values[SessionConfigKey.Mode] === 'autopilot'
+			|| (!!approval && readSessionApprovalLevel(approval, getEffectiveSessionApprovalValue(approval, config.schema, config.values)) === 'autoApprove');
+	}
+
+	/**
+	 * The approval an MCP call already has. The host starts client tools without asking and marks them as `NotNeeded`.
+	 * That is not a decision of the user, so it must not skip the question of the tools service.
+	 */
+	private _getMcpToolPreApproval(toolCall: ToolCallState, backendSession: URI, chatURI: string): ConfirmedReason | undefined {
+		const approval = getClientToolPreApproval(toolCall);
+		if (approval && approval.type !== ToolConfirmKind.ConfirmationNotNeeded) {
+			return approval;
+		}
+		return this._allowsEverything(backendSession, chatURI) ? { type: ToolConfirmKind.Setting, id: SessionConfigKey.AutoApprove } : undefined;
 	}
 
 	/** Unclaimed tools that need chat context or might show a confirmation must wait for an observer. */
@@ -3726,6 +3773,13 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			return;
 		}
 
+		const isMcpTool = toolData.source.type === 'mcp';
+		if (isMcpTool && this._activeClientEntries.get(this._getClientToolOwner(backendSession, sessionResource).sessionResource)?.hasBaseOrSessionTool(toolName) === false) {
+			// The user switched the tool off after the model saw it.
+			fail(localize('agentHost.clientTool.notOffered', "Tool \"{0}\" is switched off.", toolData.displayName), 'toolUnavailable');
+			return;
+		}
+
 		// eslint-disable-next-line local/code-no-in-operator
 		const toolInput = 'toolInput' in toolCall ? toolCall.toolInput : undefined;
 		let rawInput: string;
@@ -3764,6 +3818,20 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		this._logService.info(`[AgentHost] Running client tool: ${toolName} (callId=${toolCall.toolCallId}, withContext=${context !== undefined})`);
 		let result: IToolResult | undefined;
 		let error: unknown;
+		const preApproved = toolCall.status === ToolCallStatus.PendingConfirmation ? undefined
+			: isMcpTool ? this._getMcpToolPreApproval(toolCall, backendSession, chatURI)
+				: getClientToolPreApproval(toolCall);
+		// Some MCP tools also ask before their result is shared. That needs no answer when the user allowed everything.
+		let hasRun = false;
+		const resultApproval = isMcpTool ? autorun(reader => {
+			const state = invocation.state.read(reader);
+			if (state.type === IChatToolInvocation.StateKind.WaitingForPostApproval) {
+				hasRun = true;
+				if (this._allowsEverything(backendSession, chatURI)) {
+					state.confirm({ type: ToolConfirmKind.Setting, id: SessionConfigKey.AutoApprove });
+				}
+			}
+		}) : undefined;
 		try {
 			markInvocationStarted();
 			result = await this._toolsService.invokeTool({
@@ -3781,13 +3849,25 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 					sandboxNetworkRestrictions: readToolCallMeta(toolCall)['vscode.copilotSandboxNetworkRestrictions'],
 				} : undefined,
 				chatStreamToolCallId: toolCall.toolCallId,
-				preApproved: toolCall.status === ToolCallStatus.PendingConfirmation ? undefined : getClientToolPreApproval(toolCall),
+				preApproved,
 			}, async () => 0, token);
 		} catch (err) {
 			error = err;
+		} finally {
+			resultApproval?.dispose();
 		}
 
-		if (!isCurrent() || token.isCancellationRequested || invocation.state.get().type === IChatToolInvocation.StateKind.Cancelled) {
+		if (!isCurrent() || token.isCancellationRequested) {
+			return;
+		}
+		if (invocation.state.get().type === IChatToolInvocation.StateKind.Cancelled) {
+			if (isMcpTool) {
+				// The host counts the call as running and ignores a late refusal, so the agent would wait forever without an answer.
+				fail(hasRun
+					? localize('agentHost.clientTool.resultRefused', "{0} ran, but the user did not share its result. Do not run it again.", toolData.displayName)
+					: localize('agentHost.clientTool.refused', "The user did not allow {0}. It did not run. Do not try it again unless the user asks for it.", toolData.displayName),
+					'denied');
+			}
 			return;
 		}
 		if (error !== undefined) {
@@ -3795,6 +3875,8 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				this._logService.warn(`[AgentHost] Client tool failed: ${toolName}`, error);
 			}
 			result = { content: [], toolResultError: error instanceof Error ? error.message : String(error) };
+		} else if (isMcpTool && result) {
+			result = toReadableMcpResult(result);
 		}
 
 		this._resolveToolCall(chatURI, request.turnId, toolCall.toolCallId, {
@@ -9797,6 +9879,33 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 // =============================================================================
 // Client-provided tool helpers
 // =============================================================================
+
+/**
+ * Makes an MCP result readable for an agent in another process: it cannot open the window's resource links,
+ * and an error that the server reports in its result must arrive as an error.
+ */
+function toReadableMcpResult(result: IToolResult): IToolResult {
+	const details = isToolResultInputOutputDetails(result.toolResultDetails) ? result.toolResultDetails : undefined;
+	if (!details) {
+		return result;
+	}
+	const content = result.content.filter(part => part.kind !== 'data' || part.value.mimeType !== McpToolResourceLinkMimeType);
+	for (const item of details.output) {
+		if (item.audience && !item.audience.includes(LanguageModelPartAudience.Assistant)) {
+			continue;
+		}
+		if (item.type === 'ref') {
+			content.push({ kind: 'text', value: `Resource: ${item.uri.toString()}` });
+		} else if (item.asResource) {
+			content.push({ kind: 'text', value: item.isText ? item.value : `Binary resource: ${item.uri?.toString() ?? item.mimeType ?? ''}` });
+		}
+	}
+	if (!details.isError || result.toolResultError) {
+		return { ...result, content };
+	}
+	const message = content.map(part => part.kind === 'text' ? part.value : '').filter(text => text).join('\n');
+	return { ...result, content, toolResultError: message || true };
+}
 
 /**
  * Converts an internal {@link IToolResult} to a protocol

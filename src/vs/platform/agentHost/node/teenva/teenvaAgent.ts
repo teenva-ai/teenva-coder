@@ -5,6 +5,7 @@
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { Disposable, DisposableMap, toDisposable } from '../../../../base/common/lifecycle.js';
+import { equals } from '../../../../base/common/objects.js';
 import { observableValue } from '../../../../base/common/observable.js';
 import { join } from '../../../../base/common/path.js';
 import { URI } from '../../../../base/common/uri.js';
@@ -34,6 +35,8 @@ import { FileEditTracker } from '../shared/fileEditTracker.js';
 import { ensureWorkspacelessScratchDir } from '../workspacelessScratchDir.js';
 import { TeenvaChat, type ITeenvaChatServices, type ITeenvaEditTracker } from './teenvaChat.js';
 import { cutChat, TeenvaChatStore, type ITeenvaSavedChat } from './teenvaChatStore.js';
+import { TeenvaCustomizations } from './teenvaCustomizations.js';
+import { TeenvaTerminals } from './teenvaTerminals.js';
 import { TeenvaBridgeModel } from './teenvaModel.js';
 import type { ITeenvaRuntimeLoader } from './teenvaRuntime.js';
 
@@ -81,6 +84,10 @@ export class TeenvaAgent extends Disposable implements IAgent {
 	private readonly _saved: TeenvaChatStore;
 	private readonly _services: ITeenvaChatServices;
 
+	private readonly _customizations: TeenvaCustomizations;
+	private readonly _onDidChangeClients = this._register(new Emitter<void>());
+	readonly onDidCustomizationsChange: Event<void>;
+
 	constructor(
 		private readonly _runtime: ITeenvaRuntimeLoader,
 		@INativeEnvironmentService private readonly _environmentService: INativeEnvironmentService,
@@ -92,16 +99,30 @@ export class TeenvaAgent extends Disposable implements IAgent {
 		@ILogService private readonly _logService: ILogService,
 	) {
 		super();
+		this._customizations = this._register(this._instantiationService.createInstance(TeenvaCustomizations));
+		this.onDidCustomizationsChange = Event.any(this._customizations.onDidChange, this._onDidChangeClients.event);
 		this._saved = new TeenvaChatStore(join(this._environmentService.userDataPath, 'teenvaAgentChats'));
 		this._services = {
 			runtime: () => this._runtime.load(),
 			store: this._saved,
 			fire: signal => this._onDidChatProgress.fire(signal),
-			createModel: (runtime, modelId, events) => new TeenvaBridgeModel(runtime, () => this._bridges.getServingConnection(), modelId, events),
-			resolveModel: selection => this._resolveModel(selection),
+			createModel: (runtime, modelId, events, clientId) => new TeenvaBridgeModel(runtime, () => this._bridges.getServingConnection(clientId), modelId, events),
+			resolveModel: (selection, clientId) => this._resolveModel(selection, clientId),
 			readMode: chat => this._configurationService.getChatEffectiveValue(this._configTarget(chat), platformSessionSchema, SessionConfigKey.Mode) ?? 'interactive',
 			setMode: (chat, mode) => this._configurationService.updateChatConfig(this._configTarget(chat), { [SessionConfigKey.Mode]: mode }),
 			clientTools: (chat, preferred) => this._clientTools(chat.resource, preferred),
+			createTerminals: chat => this._instantiationService.createInstance(TeenvaTerminals, {
+				storage: chat.context.resource,
+				chat: chat.resource,
+				session: () => chat.context.owner.get(),
+			}),
+			customizations: (chat, prompt, clientId) => this._customizations.resolve({
+				chat: chat.resource,
+				// The first entry of a name wins, so the window that sent the message comes first.
+				clients: this._clientsOf(chat.resource).sort((a, b) => Number(b.clientId === clientId) - Number(a.clientId === clientId)),
+				agent: chat.agent,
+				prompt,
+			}),
 		};
 		this._refreshModels();
 		this._register(this._bridges.onDidChangeModels(() => this._refreshModels()));
@@ -135,7 +156,7 @@ export class TeenvaAgent extends Disposable implements IAgent {
 		this._models.set(models, undefined);
 	}
 
-	private async _resolveModel(selection: ModelSelection | undefined): Promise<{ id: string; vision: boolean; maxInputTokens?: number; maxOutputTokens?: number }> {
+	private async _resolveModel(selection: ModelSelection | undefined, clientId?: string): Promise<{ id: string; vision: boolean; maxInputTokens?: number; maxOutputTokens?: number }> {
 		const find = () => this._models.get().find(model => model.id === selection?.id) ?? (selection ? undefined : this._models.get()[0]);
 		let model = find();
 		if (!model) {
@@ -145,6 +166,14 @@ export class TeenvaAgent extends Disposable implements IAgent {
 		}
 		if (!model) {
 			throw new Error(localize('teenva.noModel', "No model is available. Check the Teenva AI model and its key in Manage Models."));
+		}
+		// Model ids can differ between windows. The window that sent the message answers it, so its own id counts.
+		const own = this._bridges.getModels(clientId);
+		if (!own.some(item => getByokLmAgentModelId(item) === model.id)) {
+			const other = own.find(item => isDefaultModel(getByokLmAgentModelId(item))) ?? own[0];
+			if (other) {
+				return { id: getByokLmAgentModelId(other), vision: other.supportsVision ?? false, maxInputTokens: other.maxPromptTokens, maxOutputTokens: other.maxOutputTokens };
+			}
 		}
 		return { id: model.id, vision: model.supportsVision, maxInputTokens: model.maxPromptTokens, maxOutputTokens: model.maxOutputTokens };
 	}
@@ -194,8 +223,13 @@ export class TeenvaAgent extends Disposable implements IAgent {
 				await target.save();
 			}
 		},
-		// Custom agents are not a feature of this agent yet.
-		changeAgent: async () => { },
+		changeAgent: async (chat, agent) => {
+			const target = this._requireChat(chat);
+			target.agent = agent;
+			if (target.started) {
+				await target.save();
+			}
+		},
 		getMessages: async (chat): Promise<readonly Turn[]> => this._chats.get(chat.toString())?.turns ?? [],
 	};
 
@@ -226,10 +260,13 @@ export class TeenvaAgent extends Disposable implements IAgent {
 	private async _createChat(chat: URI, context: ChatContext, options: IAgentCreateChatOptions | undefined): Promise<IAgentCreateChatResult> {
 		const added = this._addChat(generateUuid(), chat, context);
 		added.model = options?.model;
+		added.agent = options?.agent;
 		added.workingDirectories = options?.workingDirectories ?? [];
 		if (options?.activeClient) {
-			const { clientId, displayName, tools } = options.activeClient;
-			this.getOrCreateActiveClient(chat, context, { clientId, displayName }).tools = tools;
+			const { clientId, displayName, tools, customizations } = options.activeClient;
+			const client = this.getOrCreateActiveClient(chat, context, { clientId, displayName });
+			client.tools = tools;
+			client.customizations = customizations ?? [];
 		}
 		const project = options?.project ?? await this._projectOf(added.workingDirectories[0]);
 		const result: IAgentCreateChatResult = {
@@ -249,6 +286,7 @@ export class TeenvaAgent extends Disposable implements IAgent {
 			startTime: Date.now(),
 			workingDirectories: added.workingDirectories.length > 0 ? added.workingDirectories.map(folder => folder.toString()) : copy.workingDirectories,
 			model: options.model ?? copy.model,
+			agent: options.agent ?? copy.agent,
 			turns: copy.turns.map(turn => ({ ...turn, id: rename(turn.id) })),
 			messageCounts: Object.fromEntries(Object.entries(copy.messageCounts).map(([id, count]) => [rename(id), count])),
 		});
@@ -362,18 +400,38 @@ export class TeenvaAgent extends Disposable implements IAgent {
 		}
 		let handle = clients.get(client.clientId);
 		if (!handle) {
-			clients.set(client.clientId, handle = { clientId: client.clientId, displayName: client.displayName, tools: [], customizations: [] });
+			const changed = this._onDidChangeClients;
+			let customizations: IActiveClient['customizations'] = [];
+			handle = {
+				clientId: client.clientId,
+				displayName: client.displayName,
+				tools: [],
+				get customizations() { return customizations; },
+				set customizations(value) {
+					if (!equals(customizations, value)) {
+						customizations = value;
+						changed.fire();
+					}
+				},
+			};
+			clients.set(client.clientId, handle);
 		}
 		return handle;
 	}
 
 	removeActiveClient(chat: URI, _context: ChatContext, clientId: string): void {
-		this._clients.get(chat.toString())?.delete(clientId);
+		if (this._clients.get(chat.toString())?.delete(clientId)) {
+			this._onDidChangeClients.fire();
+		}
+	}
+
+	private _clientsOf(chat: URI): IActiveClient[] {
+		return [...this._clients.get(chat.toString())?.values() ?? []];
 	}
 
 	/** One window runs the tools: the one the message came from, or else the last one that offers any. */
 	private _clientTools(chat: URI, preferred: string | undefined): { clientId: string; tools: readonly ToolDefinition[] } | undefined {
-		const clients = [...this._clients.get(chat.toString())?.values() ?? []].filter(client => client.tools.length > 0);
+		const clients = this._clientsOf(chat).filter(client => client.tools.length > 0);
 		const client = clients.find(candidate => candidate.clientId === preferred) ?? clients.at(-1);
 		return client && { clientId: client.clientId, tools: client.tools };
 	}
@@ -429,8 +487,8 @@ export class TeenvaAgent extends Disposable implements IAgent {
 		return { items: [] };
 	}
 
-	async getChatCustomizations(): Promise<readonly Customization[]> {
-		return [];
+	async getChatCustomizations(chat: URI): Promise<readonly Customization[]> {
+		return this._customizations.list(chat, this._clientsOf(chat));
 	}
 
 	// ---- Account

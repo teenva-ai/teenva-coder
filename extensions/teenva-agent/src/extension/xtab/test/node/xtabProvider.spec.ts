@@ -18,6 +18,7 @@ import { ImportChanges } from '../../../../platform/inlineEdits/common/dataTypes
 import { LanguageId } from '../../../../platform/inlineEdits/common/dataTypes/languageId';
 import { AggressivenessLevel, AggressivenessSetting, applyStrategyConfig, DEFAULT_OPTIONS, EarlyDivergenceCancellationMode, LanguageContextLanguages, LintOptionShowCode, LintOptionWarning, ModelConfiguration, PatchModelPrediction, PromptingStrategy, RejectedEditsMemoryMode, ResponseFormat } from '../../../../platform/inlineEdits/common/dataTypes/xtabPromptOptions';
 import { InlineEditRequestLogContext } from '../../../../platform/inlineEdits/common/inlineEditLogContext';
+import { createProxyXtabEndpoint } from '../../../../platform/endpoint/node/proxyXtabEndpoint';
 import { IInlineEditsModelService } from '../../../../platform/inlineEdits/common/inlineEditsModelService';
 import { NoNextEditReason, StatelessNextEditDocument, StatelessNextEditRequest, StreamedEdit, WithStatelessProviderTelemetry } from '../../../../platform/inlineEdits/common/statelessNextEditProvider';
 import { IXtabHistoryEditEntry } from '../../../../platform/inlineEdits/common/workspaceEditTracker/nesXtabHistoryTracker';
@@ -62,6 +63,7 @@ import {
 	pickSystemPrompt,
 	XtabProvider,
 } from '../../node/xtabProvider';
+import { INesEndpoint } from '../../node/teenvaNesEndpoint';
 
 // ============================================================================
 // Test Helpers
@@ -764,14 +766,22 @@ describe('computeAreaAroundEditWindowLinesRange', () => {
 // XtabProvider — integration tests
 // ============================================================================
 
+/** Uses the mocked fetcher. `teenvaNesEndpoint.spec.ts` tests the real endpoint. */
+class TestXtabProvider extends XtabProvider {
+	endpoint: INesEndpoint | undefined;
+	protected override getEndpoint() { return this.endpoint; }
+}
+
 describe('XtabProvider integration', () => {
 	const disposables = new DisposableStore();
 	let instaService: IInstantiationService;
 	let mockModelService: MockInlineEditsModelService;
 	let streamingFetcher: StreamingMockChatMLFetcher;
 	let configService: InMemoryConfigurationService;
+	let mayRead: (file: URI) => boolean;
 
 	beforeEach(() => {
+		mayRead = () => true;
 		const testingServiceCollection = createExtensionUnitTestingServices(disposables);
 
 		mockModelService = new MockInlineEditsModelService();
@@ -790,7 +800,9 @@ describe('XtabProvider integration', () => {
 	});
 
 	function createProvider(): XtabProvider {
-		return instaService.createInstance(XtabProvider);
+		const provider = instaService.createInstance(TestXtabProvider);
+		provider.endpoint = Object.assign(createProxyXtabEndpoint(instaService, undefined), { mayRead: async (file: URI) => mayRead(file) });
+		return provider;
 	}
 
 	/**
@@ -1187,63 +1199,6 @@ describe('XtabProvider integration', () => {
 				aggressiveLowHasLevel: true,
 				aggressiveHighHasLevel: true,
 			});
-		});
-
-		it('retries with default model after NotFound response', async () => {
-			await configService.setConfig(ConfigKey.TeamInternal.InlineEditsXtabProviderUsePrediction, false);
-			const provider = createProvider();
-			mockModelService.setSelectedConfig({ reasoningEffort: 'low', maxCompletionTokens: 8192 });
-			mockModelService.setDefaultConfig({ reasoningEffort: 'none', maxCompletionTokens: 2048 });
-
-			const lines = ['const x = 1;'];
-			const request = createRequestWithEdit(lines, { insertionOffset: 3, insertedText: 'a' });
-
-			// First call → NotFound, second call → Success with streaming lines
-			streamingFetcher.enqueueResponse({
-				type: ChatFetchResponseType.NotFound,
-				reason: 'test',
-				requestId: 'req-1',
-				serverRequestId: undefined,
-			});
-			// After NotFound, the provider retries with the default model; configure streaming response for that
-			streamingFetcher.setStreamingLines(lines);
-
-			const gen = provider.provideNextEdit(request, createMockLogger(), createLogContext(), CancellationToken.None);
-			await AsyncIterUtils.drainUntilReturn(gen);
-
-			expect(streamingFetcher.capturedOptions.map(options => ({
-				reasoning_effort: options.requestOptions?.reasoning_effort,
-				max_completion_tokens: options.requestOptions?.max_completion_tokens,
-			}))).toEqual([
-				{ reasoning_effort: 'low', max_completion_tokens: 8192 },
-				{ reasoning_effort: 'none', max_completion_tokens: 2048 },
-			]);
-		});
-
-		it('does not loop infinitely on repeated NotFound', async () => {
-			const provider = createProvider();
-
-			const lines = ['const x = 1;'];
-			const request = createRequestWithEdit(lines, { insertionOffset: 3, insertedText: 'a' });
-
-			// Both calls → NotFound (queue two NotFound responses)
-			const notFoundResponse = {
-				type: ChatFetchResponseType.NotFound as const,
-				reason: 'test',
-				requestId: 'req-1',
-				serverRequestId: undefined,
-			};
-			streamingFetcher.enqueueResponse(notFoundResponse);
-			streamingFetcher.enqueueResponse(notFoundResponse);
-
-			const gen = provider.provideNextEdit(request, createMockLogger(), createLogContext(), CancellationToken.None);
-			const finalValue = await AsyncIterUtils.drainUntilReturn(gen);
-
-			// After retrying with default model (which also returns NotFound),
-			// it should give up with FetchFailure (not loop)
-			expect(finalValue.v).toBeInstanceOf(NoNextEditReason.FetchFailure);
-			// Exactly 2 calls: initial + one retry with default model
-			expect(streamingFetcher.callCount).toBe(2);
 		});
 
 		it('returns NoSuggestions when response contains no choices', async () => {
@@ -2141,65 +2096,6 @@ describe('XtabProvider integration', () => {
 				jumpTargetRequest: { otherFileEdit: true, secretEdit: false, rejectedSecretEdit: false },
 			});
 		});
-
-		it('model fallback retry on NotFound then yields edits on second attempt', async () => {
-			const provider = createProvider();
-
-			const lines = ['function foo() {', '  return 1;', '}'];
-			const request = createRequestWithEdit(lines, { insertionOffset: 5 });
-
-			// 1st call → NotFound, triggers fallback to default model
-			streamingFetcher.enqueueResponse({
-				type: ChatFetchResponseType.NotFound,
-				reason: 'test',
-				requestId: 'req-1',
-				serverRequestId: undefined,
-			});
-
-			// 2nd call (retry with default model) → success with modification
-			const modifiedLines = ['function foo() {', '  return 42;', '}'];
-			streamingFetcher.setStreamingLines(modifiedLines);
-
-			const gen = provider.provideNextEdit(request, createMockLogger(), createLogContext(), CancellationToken.None);
-			const { edits, finalReason } = await collectEdits(gen);
-
-			// Should have produced edits from the retry
-			expect(edits.length).toBeGreaterThan(0);
-			// Edits are NOT from cursor jump
-			for (const edit of edits) {
-				expect(edit.v.isFromCursorJump).toBe(false);
-			}
-			expect(finalReason.v).toBeInstanceOf(NoNextEditReason.NoSuggestions);
-			expect(streamingFetcher.callCount).toBe(2);
-		});
-
-		it('model fallback + identical content → NoSuggestions without looping', async () => {
-			const provider = createProvider();
-			await configService.setConfig(ConfigKey.InlineEditsNextCursorPredictionEnabled, false);
-
-			const lines = ['const a = 1;', 'const b = 2;', 'const c = 3;'];
-			const request = createRequestWithEdit(lines, { insertionOffset: 3 });
-
-			// 1st call → NotFound
-			streamingFetcher.enqueueResponse({
-				type: ChatFetchResponseType.NotFound,
-				reason: 'test',
-				requestId: 'req-1',
-				serverRequestId: undefined,
-			});
-
-			// 2nd call (default model) → identical edit-window content → no edits
-			// With cursor prediction disabled, should return NoSuggestions directly
-			streamingFetcher.setStreamingLines(lines);
-
-			const gen = provider.provideNextEdit(request, createMockLogger(), createLogContext(), CancellationToken.None);
-			const { edits, finalReason } = await collectEdits(gen);
-
-			expect(edits.length).toBe(0);
-			expect(finalReason.v).toBeInstanceOf(NoNextEditReason.NoSuggestions);
-			// Exactly 2 calls: initial NotFound + retry with default model
-			expect(streamingFetcher.callCount).toBe(2);
-		});
 	});
 
 	// ========================================================================
@@ -2538,7 +2434,8 @@ describe('XtabProvider integration', () => {
 			if (useMaxTokens !== undefined) {
 				await configuration.setConfig(ConfigKey.TeamInternal.InlineEditsXtabProviderUseMaxTokens, useMaxTokens);
 			}
-			const provider = accessor.get(IInstantiationService).createInstance(XtabProvider);
+			const provider = accessor.get(IInstantiationService).createInstance(TestXtabProvider);
+			provider.endpoint = Object.assign(createProxyXtabEndpoint(accessor.get(IInstantiationService), undefined), { mayRead: async () => true });
 			const lines = ['const x = 1;'];
 			streamingFetcher.setStreamingLines(lines);
 			const request = createRequestWithEdit(lines, { insertionOffset: 3, insertedText: 'a' });

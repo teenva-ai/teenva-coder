@@ -432,6 +432,10 @@ export class XtabProvider implements IStatelessNextEditProvider {
 			telemetry.setXtabUserHappinessScore(userHappinessScore);
 		}
 
+		if (activeDocument.recentEdits.edits.length === 0 && !request.xtabEditHistory.some(entry => entry.kind === 'edit')) {
+			return new NoNextEditReason.FilteredOut('noRecentEdit');
+		}
+
 		await this.debounce(delaySession, retryState, tracer, telemetry, cancellationToken);
 		if (cancellationToken.isCancellationRequested) {
 			return new NoNextEditReason.GotCancelled('afterDebounce');
@@ -1558,7 +1562,7 @@ export class XtabProvider implements IStatelessNextEditProvider {
 	}
 
 	private async debounce(delaySession: DelaySession, retryState: RetryState.t, logger: ILogger, telemetry: StatelessNextEditTelemetryBuilder, cancellationToken: CancellationToken) {
-		if (this.simulationCtx.isInSimulationTests) {
+		if (this.simulationCtx.isInSimulationTests || cancellationToken.isCancellationRequested) {
 			return;
 		}
 		if (retryState instanceof RetryState.Retrying) {

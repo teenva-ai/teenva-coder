@@ -112,7 +112,7 @@
 	"teenva.agent.config.codesearch.enabled": "Whether to enable agentic codesearch when using `#codebase`.",
 	"teenva.agent.nextEditSuggestions.enabled": "Suggest your next edit, based on the changes you just made. Press `Tab` to go to the suggestion and `Tab` again to accept it. Uses the Teenva AI model and API key that are set for chat.",
 	"teenva.agent.completions.chat.enabled": "Show inline suggestions while you type in the chat input.",
-	"teenva.agent.nextEditSuggestions.extendedRange": "Allow next edit suggestions in code that is farther away from the cursor.",
+	"teenva.agent.nextEditSuggestions.extendedRange": "Next edit suggestions farther away from the cursor. No longer used.",
 	"teenva.agent.nextEditSuggestions.fixes": "Suggest fixes for errors and warnings as next edit suggestions.",
 	"teenva.agent.nextEditSuggestions.allowWhitespaceOnlyChanges": "Allow next edit suggestions that only change spaces, tabs or line breaks.",
 	"teenva.agent.config.enable": "Turn suggestions while typing on or off for each language. `*` stands for all languages that are not listed. When suggestions are off for a language, you can still ask for one with `Alt + \\`.",

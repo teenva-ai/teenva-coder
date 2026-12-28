@@ -114,6 +114,8 @@ export interface ToolContext {
 	remote?: RemoteClient;
 	/** Names added from the editor's MCP servers for this turn. */
 	mcpToolNames: ReadonlySet<string>;
+	/** The tool call that is running now. */
+	toolCallId?: string;
 	/** Headless harness opt-in for read_files/edit/delete_file/run_terminal. */
 	harnessTools?: boolean;
 	/** Review, security and ui-consistency subagents may read files on every host. */
@@ -408,7 +410,7 @@ async function runTerminal(input: Record<string, unknown>, ctx: ToolContext): Pr
 	const cwd = typeof input.cwd === 'string' ? input.cwd : ctx.host.workspaceRoot;
 	const timeoutMs = typeof input.timeout_ms === 'number' ? input.timeout_ms : undefined;
 	const background = input.mode === 'async' || input.background === true;
-	const result = await ctx.host.runCommand(command, cwd, { timeoutMs, background });
+	const result = await ctx.host.runCommand(command, cwd, { timeoutMs, background, toolCallId: ctx.toolCallId });
 	return {
 		success: result.exitCode === 0,
 		output: `$ ${command}\nexit ${result.exitCode}\n${result.output}${result.sessionId ? `\nsession ${result.sessionId}` : ''}`,

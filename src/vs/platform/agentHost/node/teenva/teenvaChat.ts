@@ -17,14 +17,16 @@ import type { SessionMode } from '../../common/agentHostSchema.js';
 import { ChatInputRequestPurpose, withChatInputRequestPurpose } from '../../common/meta/agentChatInputRequestMeta.js';
 import { toToolCallMeta } from '../../common/meta/agentToolCallMeta.js';
 import { ActionType, type ChatAction } from '../../common/state/sessionActions.js';
-import type { ModelSelection, ToolDefinition } from '../../common/state/protocol/state.js';
+import type { AgentSelection, ModelSelection, ToolDefinition } from '../../common/state/protocol/state.js';
 import {
 	ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputQuestionKind, ChatInputResponseKind, MessageAttachmentKind, MessageKind, ResponsePartKind,
 	ToolCallCancellationReason, ToolCallConfirmationReason, ToolCallContributorKind, ToolCallStatus, ToolResultContentType, TurnState, createErrorResponsePart,
 	type ChatInputAnswer, type ChatInputQuestion, type ChatInputRequest, type Message, type MessageAttachment, type PendingMessage, type ResponsePart, type ToolCallResult, type ToolCallState, type ToolResultContent, type Turn, type UsageInfo,
 } from '../../common/state/sessionState.js';
 import { cutChat, type ITeenvaSavedChat, type TeenvaChatStore } from './teenvaChatStore.js';
-import type { ITeenvaDiskHost, ITeenvaImage, ITeenvaMessage, ITeenvaModel, ITeenvaQuestion, ITeenvaRunResult, ITeenvaRuntime, ITeenvaToolEvent, TeenvaMode } from './teenvaRuntime.js';
+import type { ITeenvaChatCustomizations, ITeenvaTerminals } from './teenvaFeatures.js';
+import type { ITeenvaCommandOutput, ITeenvaDiskHost, ITeenvaImage, ITeenvaMessage, ITeenvaModel, ITeenvaQuestion, ITeenvaRunResult, ITeenvaRuntime, ITeenvaToolEvent, TeenvaMode } from './teenvaRuntime.js';
+import { isClientMcpToolName } from '../../common/clientMcpToolName.js';
 import type { ITeenvaModelEvents } from './teenvaModel.js';
 import { describeTool, HIDDEN_TOOLS, isBrowserTool, pickClientTools, type ITeenvaToolLabel } from './teenvaTools.js';
 
@@ -43,13 +45,16 @@ export interface ITeenvaChatServices {
 	readonly runtime: () => Promise<ITeenvaRuntime>;
 	readonly store: TeenvaChatStore;
 	fire(signal: AgentSignal): void;
-	createModel(runtime: ITeenvaRuntime, modelId: string, events: ITeenvaModelEvents): ITeenvaModel;
+	/** `clientId` is the window that sent the message. It is asked first. */
+	createModel(runtime: ITeenvaRuntime, modelId: string, events: ITeenvaModelEvents, clientId: string | undefined): ITeenvaModel;
 	/** The model of this chat, once the window offers it. */
-	resolveModel(selection: ModelSelection | undefined): Promise<{ id: string; vision: boolean; maxInputTokens?: number; maxOutputTokens?: number }>;
+	resolveModel(selection: ModelSelection | undefined, clientId: string | undefined): Promise<{ id: string; vision: boolean; maxInputTokens?: number; maxOutputTokens?: number }>;
 	readMode(chat: TeenvaChat): SessionMode;
 	setMode(chat: TeenvaChat, mode: SessionMode): void;
 	/** The tools of the connected windows and the window that runs each. */
 	clientTools(chat: TeenvaChat, preferredClient: string | undefined): { clientId: string; tools: readonly ToolDefinition[] } | undefined;
+	createTerminals?(chat: TeenvaChat): ITeenvaTerminals;
+	customizations?(chat: TeenvaChat, prompt: string, clientId: string | undefined): Promise<ITeenvaChatCustomizations>;
 }
 
 interface IRunningTool {
@@ -58,6 +63,8 @@ interface IRunningTool {
 	readonly label: ITeenvaToolLabel;
 	readonly client: boolean;
 	readonly edits: ToolResultContent[];
+	/** The live output of each command of this call. */
+	readonly terminals: Map<string, ToolResultContent>;
 	denied?: boolean;
 }
 
@@ -101,9 +108,12 @@ export class TeenvaChat extends Disposable {
 	private _messages: ITeenvaMessage[] = [];
 	private _messageCounts: Record<string, number> = {};
 	private _startTime = Date.now();
+	private readonly _terminals: ITeenvaTerminals | undefined;
 
 	workingDirectories: readonly URI[] = [];
 	model: ModelSelection | undefined;
+	/** The custom agent the user chose. */
+	agent: AgentSelection | undefined;
 	/** False until the first message: such a chat is not saved. */
 	started = false;
 
@@ -116,6 +126,8 @@ export class TeenvaChat extends Disposable {
 	) {
 		super();
 		this._register(this._edits);
+		const terminals = this._services.createTerminals?.(this);
+		this._terminals = terminals && this._register(terminals);
 	}
 
 	get turns(): readonly Turn[] {
@@ -135,6 +147,8 @@ export class TeenvaChat extends Disposable {
 		this._startTime = saved.startTime;
 		this.workingDirectories = saved.workingDirectories.map(folder => URI.parse(folder));
 		this.model = saved.model;
+		this.agent = saved.agent;
+		this._terminals?.restore(this._turns);
 		this.started = true;
 	}
 
@@ -145,6 +159,7 @@ export class TeenvaChat extends Disposable {
 			modifiedTime: Date.now(),
 			workingDirectories: this.workingDirectories.map(folder => folder.toString()),
 			...(this.model ? { model: this.model } : {}),
+			...(this.agent ? { agent: this.agent } : {}),
 			turns: this._turns,
 			messages: this._messages,
 			messageCounts: this._messageCounts,
@@ -244,7 +259,7 @@ export class TeenvaChat extends Disposable {
 	/** Runs the agent until the turn is over. Returns the error to show, if any. */
 	private async _runAgent(turn: IActiveTurn, request: ITeenvaSendRequest): Promise<string | undefined> {
 		const runtime = await this._services.runtime();
-		const model = await this._services.resolveModel(this.model);
+		const model = await this._services.resolveModel(this.model, turn.senderClientId);
 		if (turn.aborted) {
 			return undefined;
 		}
@@ -259,10 +274,20 @@ export class TeenvaChat extends Disposable {
 				turn.usage = { ...usage, model: model.id };
 				this._fire({ type: ActionType.ChatUsage, turnId: turn.id, usage: turn.usage });
 			},
-		});
-		const rules = [...await readProjectRules(root), ...request.hostInstructions];
+		}, turn.senderClientId);
+		const custom = await this._services.customizations?.(this, request.prompt, turn.senderClientId);
+		if (turn.aborted) {
+			return undefined;
+		}
+		if (custom?.problems.length) {
+			this._stream(turn, ResponsePartKind.Markdown, `${custom.problems.map(problem => `> ${problem}`).join('\n')}\n\n`);
+		}
+		const rules = [...await readProjectRules(root), ...custom?.rules ?? [], ...request.hostInstructions];
 		const attached = await readAttachments(request.attachments, model.vision);
-		let message = [request.prompt, attached.text].filter(Boolean).join('\n\n');
+		const called = custom?.invokedSkills.length
+			? `The user called ${custom.invokedSkills.map(name => `/${name}`).join(', ')}. Before anything else, load it with load_skill: ${custom.invokedSkills.join(', ')}.`
+			: '';
+		let message = [request.prompt, called, attached.text].filter(Boolean).join('\n\n');
 		let images: readonly ITeenvaImage[] = attached.images;
 		let mode = this._services.readMode(this);
 		const steer = new runtime.SteerQueue();
@@ -281,6 +306,10 @@ export class TeenvaChat extends Disposable {
 					userImages: images,
 					initialMessages: this._messages,
 					rules,
+					globRules: custom?.globRules,
+					skills: custom?.skills,
+					invokedSkills: custom?.invokedSkills,
+					customAgent: custom?.customAgent,
 					sessionId: this.id,
 					harnessTools: true,
 					replayReasoning: true,
@@ -362,14 +391,22 @@ export class TeenvaChat extends Disposable {
 		const offered = () => {
 			const client = this._services.clientTools(this, turn.senderClientId);
 			const texts = [...this._turns.map(item => item.message.text), turn.message.text];
-			return client && { clientId: client.clientId, tools: pickClientTools(client.tools, texts, text => runtime.needsBrowserTools(text)) };
+			return client && { clientId: client.clientId, tools: pickClientTools(client.tools, texts, text => runtime.needsBrowserTools(text), toTeenvaMode(this._services.readMode(this))) };
 		};
 		host.listMcpTools = async () => (offered()?.tools ?? []).map(tool => ({
 			name: tool.name,
 			description: tool.description ?? tool.title ?? tool.name,
 			inputSchema: tool.inputSchema ?? { type: 'object', properties: {} },
+			...(isClientMcpToolName(tool.name) ? { readOnly: tool.annotations?.readOnlyHint === true } : {}),
 		}));
-		host.callMcpTool = (name, input) => this._callClientTool(turn, name, input);
+		host.onCommandOutput = event => this._onCommandOutput(turn, event);
+		host.callMcpTool = async (name, input) => {
+			// The list can change after the model saw it, for example when the mode changes.
+			if (!offered()?.tools.some(tool => tool.name === name)) {
+				throw new Error(`${name} is not available now.`);
+			}
+			return this._callClientTool(turn, name, input);
+		};
 		if (this._services.clientTools(this, turn.senderClientId)?.tools.some(tool => isBrowserTool(tool.name))) {
 			// The window has a browser the user can see. One browser is enough.
 			host.browser = undefined;
@@ -426,7 +463,7 @@ export class TeenvaChat extends Disposable {
 		const client = this._services.clientTools(this, turn.senderClientId);
 		const clientTool = client?.tools.find(candidate => candidate.name === name);
 		const label = describeTool(name, input, clientTool?.title);
-		const tool: IRunningTool = { id, name, label, client: clientTool !== undefined, edits: [] };
+		const tool: IRunningTool = { id, name, label, client: clientTool !== undefined, edits: [], terminals: new Map() };
 		turn.tools.set(id, tool);
 		const meta = toToolCallMeta({ toolKind: label.kind, ...(label.kind === 'terminal' ? { language: 'bash' } : {}) });
 		const contributor = client && clientTool ? { kind: ToolCallContributorKind.Client as const, clientId: client.clientId } : undefined;
@@ -445,7 +482,7 @@ export class TeenvaChat extends Disposable {
 		const done: ToolCallResult = result ?? {
 			success,
 			pastTenseMessage: tool.label.done,
-			content: [...tool.edits, ...(output ? [{ type: ToolResultContentType.Text as const, text: output }] : [])],
+			content: [...tool.edits, ...tool.terminals.values(), ...(output ? [{ type: ToolResultContentType.Text as const, text: output }] : [])],
 			...(success ? {} : { error: { message: output || tool.label.done } }),
 		};
 		const part = turn.parts.find(item => item.kind === ResponsePartKind.ToolCall && item.toolCall.toolCallId === tool.id);
@@ -458,6 +495,43 @@ export class TeenvaChat extends Disposable {
 		// The window reports the end of its own tools, and a refused call is already closed.
 		if (!tool.client && !tool.denied) {
 			this._fire({ type: ActionType.ChatToolCallComplete, turnId: turn.id, toolCallId: tool.id, result: done });
+		}
+	}
+
+	/** Shows what a command prints while it runs. The model still gets the result at the end. */
+	private _onCommandOutput(turn: IActiveTurn, event: ITeenvaCommandOutput): void {
+		const block = this._terminals?.handle(event);
+		const tool = turn.tools.get(event.toolCallId);
+		if (!block) {
+			return;
+		}
+		if (!tool) {
+			this._replaceTerminal(turn, event.toolCallId, block);
+			return;
+		}
+		tool.terminals.set(event.commandId, block);
+		const content = [...tool.edits, ...tool.terminals.values()];
+		const part = turn.parts.find(item => item.kind === ResponsePartKind.ToolCall && item.toolCall.toolCallId === tool.id);
+		if (part?.kind === ResponsePartKind.ToolCall && part.toolCall.status === ToolCallStatus.Running) {
+			this._setTool(turn, { ...part.toolCall, content });
+		}
+		this._fire({ type: ActionType.ChatToolCallContentChanged, turnId: turn.id, toolCallId: tool.id, content });
+	}
+
+	/** A background command ended after its tool call. The saved chat gets the end of its output. */
+	private _replaceTerminal(turn: IActiveTurn, toolCallId: string, block: ToolResultContent): void {
+		if (block.type !== ToolResultContentType.Terminal) {
+			return;
+		}
+		const replace = (parts: readonly ResponsePart[]) => parts.map((part): ResponsePart => part.kind === ResponsePartKind.ToolCall && part.toolCall.toolCallId === toolCallId && part.toolCall.status === ToolCallStatus.Completed
+			? { ...part, toolCall: { ...part.toolCall, content: part.toolCall.content?.map(item => item.type === ToolResultContentType.Terminal && item.resource === block.resource ? block : item) } }
+			: part);
+		if (this._turn === turn) {
+			turn.parts = replace(turn.parts);
+		}
+		this._turns = this._turns.map(item => ({ ...item, responseParts: replace(item.responseParts) }));
+		if (this.started) {
+			void this.save();
 		}
 	}
 
@@ -517,6 +591,9 @@ export class TeenvaChat extends Disposable {
 	}
 
 	respondToApproval(toolCallId: string, approved: boolean): boolean {
+		if (!approved && this._answer(this._clientCalls, toolCallId, { success: false, pastTenseMessage: '', error: { message: 'The user did not allow this. It did not run.' } })) {
+			return true;
+		}
 		return this._answer(this._approvals, toolCallId, approved);
 	}
 

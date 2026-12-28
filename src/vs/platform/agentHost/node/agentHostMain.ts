@@ -29,7 +29,7 @@ import { IAgentHostCompletions } from './agentHostCompletions.js';
 import { IAgentHostClientConnectionService } from './agentHostClientConnectionService.js';
 import { TeenvaAgent } from './teenva/teenvaAgent.js';
 import { TeenvaRuntimeLoader } from './teenva/teenvaRuntime.js';
-import { ByokLmBridgeRegistry } from './byokLmBridgeRegistry.js';
+import { ByokLmBridgeRegistry, type IByokLmBridgeRegistry } from './byokLmBridgeRegistry.js';
 import { AgentHostClientCommandsRegistry } from './agentHostClientCommandsRegistry.js';
 import { AGENT_HOST_CLIENT_COMMANDS_CHANNEL, createAgentHostClientCommandsConnection } from '../common/agentHostClientCommandsChannel.js';
 import { IAgentHostProxyResolver } from './agentHostProxyResolver.js';
@@ -318,6 +318,7 @@ async function startAgentHost(): Promise<void> {
 					completionTriggerCharacters,
 					terminalCommandPrefix: BANG_COMMAND_PREFIX,
 					otlpLogEmitter,
+					byokBridgeRegistry: byokLmBridgeRegistry,
 				},
 				clientFileSystemProvider,
 			));
@@ -515,7 +516,7 @@ async function startAgentHost(): Promise<void> {
 					localEndpoint.server,
 					// Dev Tunnel and SSH clients that use this window's agent host connect here and can run Dev Containers
 					// as on a standalone host. The window itself runs its own through the shared process.
-					{ ...localProtocolHandlerConfig, allowDevContainers: true },
+					{ ...localProtocolHandlerConfig, allowDevContainers: true, byokBridgeRegistry: byokLmBridgeRegistry },
 					clientFileSystemProvider,
 				));
 				protocolHandlers.push(localEndpointProtocolHandler);
@@ -559,6 +560,7 @@ async function startAgentHost(): Promise<void> {
 		instantiationService,
 		logService,
 		otlpLogEmitter,
+		byokLmBridgeRegistry,
 		protocolIngressDisposables,
 		hostLaunchKind,
 		count => connectionCountEmitter.fire(count),
@@ -666,6 +668,7 @@ async function startWebSocketServer(
 	instantiationService: IInstantiationService,
 	logService: ILogService,
 	otlpLogEmitter: OtlpLogEmitter,
+	byokBridgeRegistry: IByokLmBridgeRegistry,
 	disposables: DisposableStore,
 	hostLaunchKind: AgentHostLaunchKind,
 	onConnectionCountChanged: (count: number) => void,
@@ -719,6 +722,7 @@ async function startWebSocketServer(
 			completionTriggerCharacters,
 			terminalCommandPrefix: BANG_COMMAND_PREFIX,
 			otlpLogEmitter,
+			byokBridgeRegistry,
 			requestRestart,
 			...(githubEnvironment ? { githubEnvironment } : {}),
 		},

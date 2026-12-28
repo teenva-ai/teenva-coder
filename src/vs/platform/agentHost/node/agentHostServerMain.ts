@@ -32,6 +32,7 @@ import { parseShutdownTimeoutArg, shutdownAgentHostBeforeDispose } from './agent
 import { flushAgentHostTelemetry } from './agentHostTelemetryService.js';
 import { ITelemetryService } from '../../telemetry/common/telemetry.js';
 import { createAgentHostRuntime } from './agentHostBootstrap.js';
+import { ByokLmBridgeRegistry } from './byokLmBridgeRegistry.js';
 import { AgentHostKeepAwake } from './agentHostKeepAwake.js';
 import { AgentHostPowerSaveBlocker } from './agentHostPowerSaveBlocker.js';
 import { IAgentHostCompletions } from './agentHostCompletions.js';
@@ -170,6 +171,8 @@ async function main(): Promise<void> {
 	if (!options.quiet) {
 	}
 
+	// Windows that connect with their own models register here; the agent has no other model on this host.
+	const byokBridgeRegistry = new ByokLmBridgeRegistry(true);
 	const runtime = await createAgentHostRuntime({
 		environmentService,
 		productService,
@@ -178,7 +181,7 @@ async function main(): Promise<void> {
 		disableTelemetry: options.quiet,
 		transientProxyConfiguration: false,
 		hostLaunchKind: AgentHostLaunchKind.VSCodeCLI,
-		byok: { kind: 'unavailable' },
+		byok: { kind: 'renderer', bridgeRegistry: byokBridgeRegistry },
 	});
 	disposables.add(runtime);
 	const { agentService, instantiationService } = runtime;
@@ -251,6 +254,7 @@ async function main(): Promise<void> {
 			completionTriggerCharacters: completions.triggerCharacters,
 			terminalCommandPrefix: BANG_COMMAND_PREFIX,
 			otlpLogEmitter,
+			byokBridgeRegistry,
 			requestRestart: () => { void shutdown(AgentHostRestartRequestedExitCode); },
 		},
 		clientFileSystemProvider,

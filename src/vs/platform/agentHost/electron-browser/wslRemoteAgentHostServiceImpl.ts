@@ -23,6 +23,7 @@ import { AgentHostClientConnectionKind } from '../common/agentHostTelemetry.js';
 import { ReconnectingRelayTransport } from '../common/relayTransport.js';
 import { AgentHostTransportFailureReason, NonReconnectableTransportError } from '../common/state/sessionTransport.js';
 import { AgentHostProtocolClient } from '../browser/agentHostProtocolClient.js';
+import { createClientByokLmProvider } from '../common/clientByokLmProtocol.js';
 import { agentsWindowAgentHostClientInfo } from '../common/agentHostClientInfo.js';
 import { AgentHostClientProxy } from '../browser/agentHostClientProxy.js';
 import {
@@ -133,6 +134,7 @@ export class WSLRelayClientFactory implements IWSLRelayClientFactory {
 		};
 		return this._instantiationService.createInstance(AgentHostProtocolClient, address, transportFactory, {
 			clientInfo: agentsWindowAgentHostClientInfo,
+			clientByokLm: createClientByokLmProvider(this._instantiationService, address),
 			clientCertificates: {
 				isEnabled: () => this._configurationService.getValue<boolean>('http.systemCertificates') !== false,
 				loadCertificates: () => this._requestService.loadCertificates(),

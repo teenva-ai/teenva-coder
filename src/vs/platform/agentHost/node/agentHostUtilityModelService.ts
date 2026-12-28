@@ -97,11 +97,12 @@ export interface IAgentHostUtilityModelRequestOptions {
  * renderer BYOK bridge, which also serves a source's model while the source
  * can't.
  *
- * Only an agent host with a renderer BYOK bridge (the local utility-process
- * host) honors step 1, and step 2 for bridged models. Remote hosts ignore the
- * utility model root config, even when a client writes it, and use the Copilot
- * default unless the chat's main agent model comes from a registered model
- * source, where step 2 applies.
+ * Only an agent host with a renderer BYOK bridge honors step 1, and step 2 for
+ * bridged models. Windows offer their models over IPC to the local host and
+ * over the protocol to a remote one. Other hosts ignore the utility model root
+ * config, even when a client writes it, and use the Copilot default unless the
+ * chat's main agent model comes from a registered model source, where step 2
+ * applies.
  *
  * BYOK selections fail closed: while neither a model source nor a renderer
  * serves a BYOK override or BYOK main agent model, the request fails instead
@@ -450,7 +451,7 @@ export class AgentHostUtilityModelService implements IAgentHostUtilityModelServi
 			modelOptions,
 		};
 		return this._reportByokChatCompletion(context, request, `${vendor}/${modelId}`, cancellationToken, async () => {
-			const result = await connection.chat(bridgeRequest);
+			const result = await connection.chat(bridgeRequest, cancellationToken);
 			return {
 				text: result.output.flatMap(item => item.type === 'message' ? item.content.map(part => part.text) : []).join(''),
 				usage: result.usage,

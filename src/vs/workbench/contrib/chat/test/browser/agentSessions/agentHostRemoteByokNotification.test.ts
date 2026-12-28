@@ -181,6 +181,10 @@ suite('AgentHostRemoteByokNotification', () => {
 			setServing(...authorities: string[]) {
 				modelSourceStatus.setServedModels(new Set(), new Set(authorities), new Set(authorities));
 			},
+			/** The hosts ask this window to run its models. */
+			setBridged(...authorities: string[]) {
+				modelSourceStatus.setBridgedAuthorities(new Set(authorities));
+			},
 			/** The hosts call BYOK models directly, but none of this window's current ones. */
 			setServable(...authorities: string[]) {
 				modelSourceStatus.setServedModels(new Set(), new Set(), new Set(authorities));
@@ -332,13 +336,28 @@ suite('AgentHostRemoteByokNotification', () => {
 		});
 	});
 
+	test('only warns for a host that cannot ask this window to run its models', async () => {
+		const fixture = createFixture({ models: [createModel()], remoteAuthority: 'ssh-remote+host' });
+		await Promise.resolve();
+		const workspace = context({ sessionType: 'agent-host-teenva' });
+		const visibility = () => [fixture.isVisible(), fixture.isVisible(workspace)];
+		const states = [visibility()];
+		fixture.setBridged('host');
+		states.push(visibility());
+		fixture.setBridged('host', AMBIENT_AGENT_HOST_AUTHORITY);
+		states.push(visibility());
+		fixture.setBridged();
+		states.push(visibility());
+		assert.deepStrictEqual(states, [[true, true], [false, true], [false, false], [true, true]]);
+	});
+
 	test('says the models can\'t be called directly when the session\'s host calls BYOK models directly', async () => {
 		const fixture = createFixture({ models: [createModel()], remoteAuthority: 'ssh-remote+host' });
 		await Promise.resolve();
 		const workspace = context({ sessionType: 'agent-host-teenva' });
 		const descriptions = () => ({ remoteHost: fixture.description(), workspace: fixture.description(workspace) });
-		const unsupported = 'Use a GitHub Copilot model for this session, or switch to the local agent harness to use your own models.';
-		const unreachable = 'This agent host only uses models it can call directly, not models with settings it can\'t apply, such as model options or request headers that may carry credentials. Use a GitHub Copilot model for this session, or switch to the local agent harness to use your own models.';
+		const unsupported = 'The agent host on this server is too old to use the models of this computer. Update it, or switch to the local agent.';
+		const unreachable = 'This agent host only uses models it can call directly, not models with settings it can\'t apply, such as model options or request headers that may carry credentials. Use a Teenva AI model for this session, or switch to the local agent harness to use your own models.';
 		const states = [descriptions()];
 		fixture.setServable('host');
 		states.push(descriptions());

@@ -307,9 +307,11 @@ export interface IAgentHostByokLmHandler {
 	/**
 	 * Enumerate the renderer's BYOK models (vendor `isBYOK`, excluding
 	 * session-scoped agent-host copies) so the node agent host can synthesize
-	 * provider/model config for the SDK runtime.
+	 * provider/model config for the SDK runtime. Models that the local agent
+	 * host calls directly are left out unless `includeLocallyServed` is set,
+	 * as another host has no other way to use them.
 	 */
-	listModels(token: CancellationToken): Promise<IByokLmModelInfo[]>;
+	listModels(token: CancellationToken, includeLocallyServed?: boolean): Promise<IByokLmModelInfo[]>;
 }
 
 /**
@@ -320,7 +322,8 @@ export interface IAgentHostByokLmHandler {
  * same output incrementally for consumers that must not wait for it.
  */
 export interface IByokLmBridgeConnection {
-	chat(request: IByokLmChatRequest): Promise<IByokLmChatResult>;
+	/** Cancelling `token` ends the request at the model provider. */
+	chat(request: IByokLmChatRequest, token: CancellationToken): Promise<IByokLmChatResult>;
 	/** Emits the renderer's current BYOK model snapshot on subscribe and on every change. */
 	readonly onDidChangeModels: Event<IByokLmModelInfo[]>;
 	/** Emits each streamed delta, tagged with the `requestId` it belongs to. */

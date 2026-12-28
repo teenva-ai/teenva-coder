@@ -180,7 +180,7 @@ export class AgentHostByokLmHandler extends Disposable implements IAgentHostByok
 		}
 	}
 
-	async listModels(_token: CancellationToken): Promise<IByokLmModelInfo[]> {
+	async listModels(_token: CancellationToken, includeLocallyServed = false): Promise<IByokLmModelInfo[]> {
 		if (!this._chatEntitlementService.clientByokEnabled) {
 			return [];
 		}
@@ -192,7 +192,7 @@ export class AgentHostByokLmHandler extends Disposable implements IAgentHostByok
 			const metadata = this._languageModelsService.lookupLanguageModel(identifier);
 			// Only genuine renderer BYOK models — exclude agent-host copies, which
 			// carry a `targetChatSessionType` and would otherwise re-enter the bridge.
-			if (metadata?.isBYOK && !metadata.targetChatSessionType && !servedModels.has(identifier)) {
+			if (metadata?.isBYOK && !metadata.targetChatSessionType && (includeLocallyServed || !servedModels.has(identifier))) {
 				const reasoningEffortSchema = metadata.configurationSchema?.properties?.reasoningEffort;
 				const supportedReasoningEfforts = reasoningEffortSchema?.enum?.filter((value): value is string => typeof value === 'string');
 				const defaultReasoningEffort = typeof reasoningEffortSchema?.default === 'string' ? reasoningEffortSchema.default : undefined;

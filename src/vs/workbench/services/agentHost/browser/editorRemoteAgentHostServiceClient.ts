@@ -30,6 +30,7 @@ import { getSSHRemoteAuthorityConnectionKey } from '../../../../platform/agentHo
 import { AgentHostIpcChannelTransport } from '../../../../platform/agentHost/browser/agentHostIpcChannelTransport.js';
 import { AgentHostClientConnectionKind } from '../../../../platform/agentHost/common/agentHostTelemetry.js';
 import { AgentHostClientState, AgentHostProtocolClient } from '../../../../platform/agentHost/browser/agentHostProtocolClient.js';
+import { createClientByokLmProvider } from '../../../../platform/agentHost/common/clientByokLmProtocol.js';
 import { AgentHostClientProxy } from '../../../../platform/agentHost/browser/agentHostClientProxy.js';
 import type { IActiveSubscriptionInfo, IAgentSubscription } from '../../../../platform/agentHost/common/state/agentSubscription.js';
 import type { CompletionsParams, CompletionsResult, ContentEncoding, CreateTerminalParams, ResolveSessionConfigResult, SessionConfigCompletionsResult } from '../../../../platform/agentHost/common/state/protocol/commands.js';
@@ -168,6 +169,7 @@ export class EditorRemoteAgentHostServiceClient extends Disposable implements IA
 				loadCertificates: () => requestService.loadCertificates(),
 			},
 			clientProxy: instantiationService.createInstance(AgentHostClientProxy, sharesClientNetwork, env),
+			clientByokLm: createClientByokLmProvider(instantiationService, address),
 			workspaceTrustCandidates: {
 				getUris: () => workspaceContextService.getWorkspace().folders.map(folder => folder.uri),
 				onDidChange: workspaceContextService.onDidChangeWorkspaceFolders,

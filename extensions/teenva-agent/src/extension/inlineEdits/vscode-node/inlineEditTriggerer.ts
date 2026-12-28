@@ -266,7 +266,7 @@ export class InlineEditTriggerer extends Disposable {
 	/** Fires a trigger once the cursor rests. A further move or edit replaces it. */
 	private _triggerWithDebounce(mostRecentChange: LastChange): void {
 		const debounceMs = this._configurationService.getExperimentBasedConfig(ConfigKey.TeamInternal.InlineEditsDebounceOnSelectionChange, this._expService);
-		if (debounceMs === undefined) {
+		if (!debounceMs) {
 			this._triggerInlineEdit(NesTriggerReason.SelectionChange);
 			return;
 		}

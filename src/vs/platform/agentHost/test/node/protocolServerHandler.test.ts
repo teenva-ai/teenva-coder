@@ -18,7 +18,8 @@ import { generateKeyPairSync, sign, type JsonWebKey } from 'crypto';
 import { EventEmitter } from 'events';
 import sodium from 'libsodium-wrappers';
 import { lstat, mkdir, mkdtemp, opendir, readFile, readdir, rm, symlink, writeFile } from 'fs/promises';
-import { CancellationToken } from '../../../../base/common/cancellation.js';
+import { CancellationToken, CancellationTokenSource } from '../../../../base/common/cancellation.js';
+import { isCancellationError } from '../../../../base/common/errors.js';
 import { AgentHostWorktreeDiskUsageService } from '../../node/worktreeDiskUsage.js';
 import { IAgentHostDatabase } from '../../node/agentHostDatabase.js';
 import { dirname, join, parse } from '../../../../base/common/path.js';
@@ -88,6 +89,9 @@ import { agentHostStateReceiveLimits } from '../../common/agentHostChannel.js';
 import { ProtocolServerHandler, type IProtocolServerConfig, type IProtocolServerDevTunnel, type IProtocolServerExtension, type IProtocolServerGitHubEnvironment } from '../../node/protocolServerHandler.js';
 import { NullAgentHostClientForwardingService, type IAgentHostClientForwardingService, type IAgentHostForwardingClient } from '../../node/agentHostClientForwarding.js';
 import { ClientForwardingCloseNotification, ClientForwardingDataNotification, OpenClientForwardingExtensionMethod } from '../../common/clientForwardingProtocol.js';
+import { AgentHostClientByokLmCapabilityMetaKey, ClientByokLmCancelNotification, ClientByokLmChatExtensionMethod, ClientByokLmDeltaNotification, ClientByokLmModelsNotification } from '../../common/clientByokLmProtocol.js';
+import type { IByokLmChatRequest, IByokLmModelInfo, IByokLmStreamDelta } from '../../common/agentHostByokLm.js';
+import { ByokLmBridgeRegistry } from '../../node/byokLmBridgeRegistry.js';
 import { AgentHostClientForwardingCapabilityMetaKey } from '../../common/meta/agentHostClientForwardingMeta.js';
 import { AgentHostClientAssignmentContextMetaKey, ClientAssignmentContextChangedNotification } from '../../common/meta/agentHostClientAssignmentContextMeta.js';
 import { AgentHostClientRecentFoldersCapabilityMetaKey } from '../../common/meta/agentHostClientRecentFoldersMeta.js';
@@ -1195,6 +1199,152 @@ suite('ProtocolServerHandler', () => {
 			registeredAfterClose: 0,
 		});
 	});
+	suite('client models', () => {
+		const model: IByokLmModelInfo = { vendor: 'custom', id: 'm', name: 'M', modelIdentifier: 'custom/My/m', maxPromptTokens: 1000 };
+		const chatRequest: IByokLmChatRequest = { requestId: 'r1', vendor: 'custom', modelId: 'My/m', input: [{ type: 'message', role: 'user', content: [{ type: 'text', text: 'hi' }] }] };
+		let registry: ByokLmBridgeRegistry;
+		let modelServer: MockProtocolServer;
+
+		setup(() => {
+			registry = new ByokLmBridgeRegistry();
+			modelServer = createServer({ byokBridgeRegistry: registry });
+		});
+
+		function createServer(config: Partial<IProtocolServerConfig>): MockProtocolServer {
+			const result = disposables.add(new MockProtocolServer());
+			disposables.add(new ProtocolServerHandler(
+				agentService, stateManager, result, { hostLaunchKind: AgentHostLaunchKind.VSCodeCLI, environment: { pathStyle: PathStyle.Posix }, ...config },
+				disposables.add(new AgentHostFileSystemProvider()), logService, agentHostTelemetryService,
+				managedSettingsService, clientConnections, devContainerService, NullAgentHostOTelService,
+				new TestHandlerChatOwnership(stateManager, agentService.chatOwners), proxyResolver, NullAgentHostClientForwardingService,
+			));
+			return result;
+		}
+
+		async function connect(clientId: string, meta: Record<string, unknown> = { [AgentHostClientByokLmCapabilityMetaKey]: true }, target = modelServer, reconnect = false) {
+			const transport = new MockProtocolTransport();
+			target.simulateConnection(transport);
+			const responded = waitForResponse(transport, 1);
+			transport.simulateMessage(reconnect
+				? request(1, 'reconnect', { clientId, lastSeenServerSeq: stateManager.serverSeq, subscriptions: [], _meta: meta })
+				: request(1, 'initialize', { protocolVersions: [PROTOCOL_VERSION], clientId, _meta: meta }));
+			const response = await responded as { result?: { _meta?: Record<string, unknown> } };
+			return { transport, confirmed: response.result?._meta?.[AgentHostClientByokLmCapabilityMetaKey] };
+		}
+
+		const pushModels = (transport: MockProtocolTransport, models: readonly IByokLmModelInfo[]) => transport.simulateMessage(notification(ClientByokLmModelsNotification, { models }));
+		const pushDelta = (transport: MockProtocolTransport, requestId: string, delta: string) => transport.simulateMessage(notification(ClientByokLmDeltaNotification, { requestId, kind: 'text', delta }));
+		const chatRequestOf = (transport: MockProtocolTransport) => {
+			const result = findRequest(transport.sent, ClientByokLmChatExtensionMethod);
+			assert.ok(result);
+			return result;
+		};
+
+		test('registers only clients that offer their models, and only with a registry', async () => {
+			const withCapability = await connect('window');
+			const withoutCapability = await connect('old-window', {});
+			const withoutRegistry = await connect('window', undefined, createServer({}));
+			const relay = await connect('relay', undefined, createServer({ byokBridgeRegistry: registry, allowExtensionMethods: false, relayRoots: ['/workspace'] }));
+			pushModels(withoutCapability.transport, [model]);
+			pushModels(relay.transport, [model]);
+			const beforePush = registry.getModels();
+			pushModels(withCapability.transport, [model]);
+			assert.deepStrictEqual({
+				confirmed: [withCapability.confirmed, withoutCapability.confirmed, withoutRegistry.confirmed, relay.confirmed],
+				beforePush,
+				models: registry.getModels(),
+			}, { confirmed: [true, undefined, undefined, undefined], beforePush: [], models: [model] });
+		});
+
+		test('takes the pushed models without unknown fields, ignores an invalid list and forgets them on disconnect', async () => {
+			const { transport } = await connect('window');
+			transport.simulateMessage(notification(ClientByokLmModelsNotification, { models: [{ ...model, apiKey: 'secret', url: 'https://example.com' }] }));
+			const first = registry.getModels('window');
+			pushModels(transport, []);
+			const empty = registry.getModels('window');
+			pushModels(transport, [{ ...model, name: 'New' }]);
+			transport.simulateMessage(notification(ClientByokLmModelsNotification, { models: [{ id: 1 }] }));
+			const changed = registry.getModels('window');
+			transport.simulateClose();
+			assert.deepStrictEqual({ first, empty, changed, closed: registry.getServingConnection('window') }, {
+				first: [model], empty: [], changed: [{ ...model, name: 'New' }], closed: undefined,
+			});
+		});
+
+		test('runs a request in the client and accepts deltas only from that client while it runs', async () => {
+			const serving = await connect('window');
+			const other = await connect('other-window');
+			pushModels(serving.transport, [model]);
+			pushModels(other.transport, [model]);
+			const connection = registry.getServingConnection('window');
+			const otherConnection = registry.getServingConnection('other-window');
+			assert.ok(connection && otherConnection);
+			const deltas: IByokLmStreamDelta[] = [];
+			disposables.add(connection.onDidDelta(delta => deltas.push(delta)));
+			disposables.add(otherConnection.onDidDelta(delta => deltas.push(delta)));
+
+			pushDelta(serving.transport, 'r1', 'too early');
+			const answer = connection.chat(chatRequest, CancellationToken.None);
+			const sent = chatRequestOf(serving.transport);
+			pushDelta(serving.transport, 'r1', 'a');
+			pushDelta(other.transport, 'r1', 'foreign');
+			pushDelta(serving.transport, 'r2', 'unknown request');
+			pushDelta(serving.transport, 'r1', 'b');
+			serving.transport.simulateMessage({ jsonrpc: '2.0', id: sent.id, result: { output: [{ type: 'message', content: [{ type: 'text', text: 'ab' }] }], usage: { inputTokens: 1 } } });
+			const result = await answer;
+			pushDelta(serving.transport, 'r1', 'too late');
+
+			const { requestId, ...body } = chatRequest;
+			assert.deepStrictEqual({ params: sent.params, deltas, result, otherAsked: !!findRequest(other.transport.sent, ClientByokLmChatExtensionMethod) }, {
+				params: { requestId, request: body },
+				deltas: [{ requestId: 'r1', kind: 'text', delta: 'a' }, { requestId: 'r1', kind: 'text', delta: 'b' }],
+				result: { output: [{ type: 'message', content: [{ type: 'text', text: 'ab' }] }], usage: { inputTokens: 1 } },
+				otherAsked: false,
+			});
+		});
+
+		test('gives a request without an id its own', async () => {
+			const { transport } = await connect('window');
+			pushModels(transport, [model]);
+			const answer = registry.getServingConnection('window')!.chat({ vendor: 'custom', modelId: 'My/m', input: [] }, CancellationToken.None);
+			const sent = chatRequestOf(transport);
+			transport.simulateMessage({ jsonrpc: '2.0', id: sent.id, result: { output: [] } });
+			await answer;
+			assert.ok((sent.params as { requestId: string }).requestId.length > 0);
+		});
+
+		test('cancelling stops waiting and tells the client', async () => {
+			const { transport } = await connect('window');
+			pushModels(transport, [model]);
+			const source = disposables.add(new CancellationTokenSource());
+			const answer = registry.getServingConnection('window')!.chat(chatRequest, source.token);
+			const beforeCancel = findNotifications(transport.sent, ClientByokLmCancelNotification).length;
+			source.cancel();
+			await assert.rejects(answer, isCancellationError);
+			assert.deepStrictEqual({ beforeCancel, cancelled: findNotifications(transport.sent, ClientByokLmCancelNotification).map(message => message.params) }, { beforeCancel: 0, cancelled: [{ requestId: 'r1' }] });
+		});
+
+		test('a lost client ends its request with an error the agent retries', async () => {
+			const { transport } = await connect('window');
+			pushModels(transport, [model]);
+			const answer = registry.getServingConnection('window')!.chat(chatRequest, CancellationToken.None);
+			transport.simulateClose();
+			await assert.rejects(answer, /editor window .* network connection was lost/);
+		});
+
+		test('a reconnect of the same client replaces the old connection', async () => {
+			const first = await connect('window');
+			pushModels(first.transport, [model]);
+			const old = registry.getServingConnection('window');
+			const second = await connect('window', undefined, modelServer, true);
+			const beforePush = registry.getServingConnection('window');
+			pushModels(second.transport, [model]);
+			first.transport.simulateClose();
+			const current = registry.getServingConnection('window');
+			assert.deepStrictEqual({ beforePush, replaced: !!current && current !== old, models: registry.getModels('window') }, { beforePush: undefined, replaced: true, models: [model] });
+		});
+	});
+
 	test('returns false for MCP authentication without connected clients', async () => {
 		const params: IAgentHostMcpAuthenticationRequest = {
 			serverName: 'example',

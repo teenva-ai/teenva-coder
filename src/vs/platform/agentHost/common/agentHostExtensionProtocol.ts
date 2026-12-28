@@ -21,6 +21,8 @@ import { AgentHostDevContainerEnginesCapabilityMetaKey, AgentHostDevContainerEnv
 import { AgentHostClientProxyCapabilityMetaKey } from './meta/agentHostClientProxyMeta.js';
 import { AgentHostClientForwardingCapabilityMetaKey } from './meta/agentHostClientForwardingMeta.js';
 import { ClientForwardingCloseNotification, clientForwardingCloseParamsValidator, ClientForwardingDataNotification, clientForwardingDataParamsValidator, ClientGitConfigExtensionMethod, clientGitConfigResultValidator, ClientGitCredentialExtensionMethod, clientGitCredentialParamsValidator, clientGitCredentialResultValidator, ClientGpgKeysExtensionMethod, clientGpgKeysResultValidator, DescribeClientForwardingExtensionMethod, describeClientForwardingResultValidator, OpenClientForwardingExtensionMethod, openClientForwardingParamsValidator } from './clientForwardingProtocol.js';
+import { AgentHostClientByokLmCapabilityMetaKey, ClientByokLmCancelNotification, clientByokLmCancelParamsValidator, ClientByokLmChatExtensionMethod, type ClientByokLmChatParams } from './clientByokLmProtocol.js';
+import type { IByokLmChatResult } from './agentHostByokLm.js';
 import { AgentHostTimingCapabilityMetaKey, ChatUserInteractionCapability } from './meta/agentHostTimingMeta.js';
 import type { IAgentHostFirstResponseDiagnostic } from './otel/agentHostTiming.js';
 import type { IChatUserInteractionTiming } from '../../otel/common/chatUserInteraction.js';
@@ -268,6 +270,8 @@ export interface IAgentHostExtensionInitializeResultMeta extends Record<string, 
 	readonly [AgentHostClientProxyCapabilityMetaKey]?: true;
 	/** Present when the host forwards the client's agents and Git credentials to the processes it runs. */
 	readonly [AgentHostClientForwardingCapabilityMetaKey]?: true;
+	/** Present when the host's agent can use the client's own models. */
+	readonly [AgentHostClientByokLmCapabilityMetaKey]?: true;
 	readonly [AgentHostCopilotExtensionsCapabilityMetaKey]?: true;
 	readonly [AgentHostPluginManagementCapability]?: true;
 	readonly [AgentHostSessionMcpEnablementCapability]?: true;
@@ -605,6 +609,7 @@ export interface IAgentHostExtensionNotificationMap {
 	[DevContainerConnectFailureNotification]: ValidatorType<typeof devContainerConnectFailureValidator>;
 	[ClientForwardingDataNotification]: ValidatorType<typeof clientForwardingDataParamsValidator>;
 	[ClientForwardingCloseNotification]: ValidatorType<typeof clientForwardingCloseParamsValidator>;
+	[ClientByokLmCancelNotification]: ValidatorType<typeof clientByokLmCancelParamsValidator>;
 }
 
 export interface IAgentHostWorkspaceTrustRequest {
@@ -654,4 +659,5 @@ export interface IAgentHostExtensionServerCommandMap {
 	[ClientGitCredentialExtensionMethod]: { params: ValidatorType<typeof clientGitCredentialParamsValidator>; result: ValidatorType<typeof clientGitCredentialResultValidator> };
 	[ClientGpgKeysExtensionMethod]: { params: Record<string, never>; result: ValidatorType<typeof clientGpgKeysResultValidator> };
 	[ClientGitConfigExtensionMethod]: { params: Record<string, never>; result: ValidatorType<typeof clientGitConfigResultValidator> };
+	[ClientByokLmChatExtensionMethod]: { params: ClientByokLmChatParams; result: IByokLmChatResult };
 }

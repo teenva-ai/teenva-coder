@@ -25,7 +25,7 @@ import { findCell, findNotebook, isNotebookCell } from '../../../util/common/not
 import { assert } from '../../../util/vs/base/common/assert';
 import { raceCancellation, timeout } from '../../../util/vs/base/common/async';
 import { CancellationTokenSource } from '../../../util/vs/base/common/cancellation';
-import { BugIndicatingError, onUnexpectedError } from '../../../util/vs/base/common/errors';
+import { BugIndicatingError } from '../../../util/vs/base/common/errors';
 import { Emitter } from '../../../util/vs/base/common/event';
 import { Disposable } from '../../../util/vs/base/common/lifecycle';
 import { clamp } from '../../../util/vs/base/common/numbers';
@@ -261,11 +261,19 @@ export class InlineCompletionProviderImpl extends Disposable implements InlineCo
 		try {
 			logger.trace('invoking next edit provider');
 
+			const cancelDiagnosticsSoon = () => {
+				const remainingTime = this.model.diagnosticsBasedProvider ? clamp(1250 - (Date.now() - context.requestIssuedDateTime), 0, 1250) : 0;
+				timeout(remainingTime).then(() => requestCancellationTokenSource.cancel());
+			};
+
 			const { first, all } = raceAndAll([
-				this.model.nextEditProvider.getNextEdit(doc.id, context, logContext, token, telemetryBuilder.nesBuilder).then(r => ({ kind: 'llm' as const, val: r })),
+				this.model.nextEditProvider.getNextEdit(doc.id, context, logContext, token, telemetryBuilder.nesBuilder).then(r => ({ kind: 'llm' as const, val: r }), err => {
+					cancelDiagnosticsSoon(); // else a failed request waits for diagnostics until the next edit
+					throw err;
+				}),
 				(this.model.diagnosticsBasedProvider?.runUntilNextEdit(doc.id, context, logContext, 50, requestCancellationTokenSource.token, telemetryBuilder.diagnosticsBuilder)
 					?? raceCancellation(new Promise<undefined>(() => { }), requestCancellationTokenSource.token)).then(r => ({ kind: 'diagnostics' as const, val: r }))
-			], onUnexpectedError);
+			], err => logger.trace(`provider failed: ${err}`));
 
 			const [llmSuggestion, diagnosticsSuggestion] = await first;
 
@@ -282,8 +290,7 @@ export class InlineCompletionProviderImpl extends Disposable implements InlineCo
 					suggestion = llmSuggestion;
 				} else {
 					logger.trace('giving some more time to diagnostics provider');
-					const remainingTime = clamp(1250 - (Date.now() - context.requestIssuedDateTime), 0, 1250);
-					timeout(remainingTime).then(() => requestCancellationTokenSource.cancel());
+					cancelDiagnosticsSoon();
 					[, suggestion] = await all;
 				}
 			} else if (diagnosticsSuggestion !== undefined) {

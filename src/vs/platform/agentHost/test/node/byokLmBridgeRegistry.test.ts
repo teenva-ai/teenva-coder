@@ -252,4 +252,19 @@ suite('ByokLmBridgeRegistry', () => {
 			alreadyReported: await registry.whenModelAvailable('globex/llama', 60_000, CancellationToken.None),
 		}, { reportedLater: true, cancelled: false, timedOut: false, alreadyReported: true });
 	});
+
+	test('a shared host answers only through the window that sent the message', () => {
+		const registry = new ByokLmBridgeRegistry(true);
+		const mine = pushable();
+		const other = pushable();
+		store.add(registry.register('mine', mine.connection));
+		store.add(registry.register('other', other.connection));
+		other.push([{ vendor: 'acme', id: 'model' }]);
+		assert.strictEqual(registry.getServingConnection('mine'), undefined);
+		assert.strictEqual(registry.getServingConnection(), other.connection);
+		mine.push([{ vendor: 'acme', id: 'model' }]);
+		assert.strictEqual(registry.getServingConnection('mine'), mine.connection);
+		assert.strictEqual(registry.getServingConnection('gone'), undefined);
+		assert.strictEqual(registry.getServingConnection(), undefined, 'two windows: nobody knows whose model may be used');
+	});
 });

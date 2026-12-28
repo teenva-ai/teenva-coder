@@ -38,6 +38,8 @@ export interface ITeenvaToolDefinition {
 	readonly name: string;
 	readonly description: string;
 	readonly inputSchema: Record<string, unknown>;
+	/** False for a tool that can change something. Helpers that only read do not get it. */
+	readonly readOnly?: boolean;
 }
 
 export interface ITeenvaModelRequest {
@@ -78,12 +80,51 @@ export interface ITeenvaQuestion {
 	readonly options: readonly string[];
 }
 
+/** A piece of the life of a command. Pieces of one command come in order; commands can overlap. */
+export interface ITeenvaCommandOutput {
+	/** One id per command, also when a tool call runs several. */
+	readonly commandId: string;
+	readonly toolCallId: string;
+	readonly command: string;
+	readonly phase: 'start' | 'data' | 'end';
+	/** New text of a `data` piece. */
+	readonly text?: string;
+	/** Known at the `end`, unless the command was stopped. */
+	readonly exitCode?: number;
+	readonly background?: boolean;
+}
+
+export interface ITeenvaSkill {
+	readonly name: string;
+	readonly description: string;
+	readonly body: string;
+	readonly source?: string;
+	/** `load_skill` works only after the user typed `/name`. */
+	readonly userInvokedOnly?: boolean;
+}
+
+/** A rule for files that match one of the patterns. */
+export interface ITeenvaGlobRule {
+	readonly source: string;
+	readonly globs: readonly string[];
+	readonly body: string;
+}
+
+export interface ITeenvaCustomAgent {
+	readonly name: string;
+	readonly instructions: string;
+	/** Absent means all tools. */
+	readonly tools?: readonly string[];
+}
+
 export interface ITeenvaDiskHost {
 	readonly workspaceRoot: string;
 	readFile(path: string): Promise<string>;
 	writeFile(path: string, content: string): Promise<void>;
 	deleteFile(path: string): Promise<void>;
 	stopCommands(): void;
+	/** Called for commands that belong to a tool call. */
+	onCommandOutput?: (event: ITeenvaCommandOutput) => void;
 	browser?: unknown;
 	listMcpTools?(): Promise<ITeenvaToolDefinition[]>;
 	callMcpTool?(name: string, input: unknown): Promise<{ output: string; images?: ITeenvaImage[] }>;
@@ -103,6 +144,10 @@ export interface ITeenvaRunOptions {
 	readonly userImages?: readonly ITeenvaImage[];
 	readonly initialMessages: readonly ITeenvaMessage[];
 	readonly rules?: readonly string[];
+	readonly globRules?: readonly ITeenvaGlobRule[];
+	readonly skills?: readonly ITeenvaSkill[];
+	readonly invokedSkills?: readonly string[];
+	readonly customAgent?: ITeenvaCustomAgent;
 	readonly sessionId: string;
 	readonly harnessTools: true;
 	readonly replayReasoning: true;

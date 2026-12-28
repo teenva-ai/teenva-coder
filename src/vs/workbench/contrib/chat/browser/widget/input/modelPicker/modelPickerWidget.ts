@@ -768,7 +768,7 @@ export class ModelPickerWidget extends Disposable {
 		});
 		trigger?.setAttribute('aria-expanded', 'true');
 		this._domNode?.classList.add('model-picker-active');
-		// The action's state is resolved on open: it changes as an agent host starts or stops calling BYOK models directly.
+		// The action's state is resolved on open: it changes as an agent host starts or stops serving BYOK models.
 		this._addModelsAvailabilityListener.value = context.showManageModels ? this._modelSourceStatusService.onDidChange(() => {
 			if (picker.isVisible && this._getAddModelsUnavailableReason() !== context.manageModelsDisabledReason) {
 				picker.hide();

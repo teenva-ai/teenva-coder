@@ -14,6 +14,8 @@ import { equals } from '../../../../../../base/common/objects.js';
 import { derived, IObservable, ISettableObservable, observableFromEvent, observableValue, transaction } from '../../../../../../base/common/observable.js';
 import { type IExtUri } from '../../../../../../base/common/resources.js';
 import { URI } from '../../../../../../base/common/uri.js';
+import { localize } from '../../../../../../nls.js';
+import { getClientMcpToolName } from '../../../../../../platform/agentHost/common/clientMcpToolName.js';
 import { isCopilotAgentHostSessionType, isRemoteAgentHostSessionType } from '../../../../../../platform/agentHost/common/agentHostSessionType.js';
 import type { AgentCustomization, SessionActiveClient, ToolDefinition } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
 import type { ClientPluginCustomization } from '../../../../../../platform/agentHost/common/state/sessionState.js';
@@ -57,6 +59,24 @@ export function composeSessionActiveClient(activeClient: SessionActiveClient, ..
 		}
 	}
 	return { ...activeClient, tools };
+}
+
+/** The name our agent sees for an MCP tool, or `undefined` for other tools. Offering and running a tool must both use it. */
+export function getAgentMcpToolName(tool: IToolData): string | undefined {
+	const source = tool.source;
+	return source.type === 'mcp'
+		? getClientMcpToolName({ collectionId: source.collectionId, definitionId: source.definitionId, serverLabel: source.label, toolName: tool.toolReferenceName ?? tool.displayName })
+		: undefined;
+}
+
+function mcpToolToDefinition(tool: IToolData, name: string, referenceName: string): ToolDefinition {
+	return {
+		...toolDataToDefinition(tool, referenceName),
+		name,
+		title: localize('agentHost.mcpToolTitle', "{0} ({1})", tool.displayName, tool.source.label),
+		// The tools service keeps the server's read-only hint as "may ask before it runs".
+		annotations: { readOnlyHint: tool.canRequestPreApproval === false },
+	};
 }
 
 /** Identity a published customization set is resolved against. Refcounted; disposed by each holder. */
@@ -494,12 +514,16 @@ export class AgentHostActiveClientService extends Disposable implements IAgentHo
 					? tools.find(tool => tool.id === CLIENT_SEMANTIC_SEARCH_TOOL_ID)
 					: undefined;
 				const enabledToolIds = new Set<string>();
+				// The tool set of an MCP server is a deprecated one, so MCP tools are on until a set switches them off.
+				const switchedOffToolIds = new Set<string>();
 				for (const ts of toolSets) {
-					if (ts.deprecated) {
+					if (ts.deprecated && !isCopilotSession) {
 						continue;
 					}
 					for (const tool of ts.getTools(reader)) {
-						if (isToolEnabledInSet(enablement, ts.id, tool.id)) {
+						if (!isToolEnabledInSet(enablement, ts.id, tool.id)) {
+							switchedOffToolIds.add(tool.id);
+						} else if (!ts.deprecated) {
 							enabledToolIds.add(tool.id);
 						}
 					}
@@ -507,7 +531,7 @@ export class AgentHostActiveClientService extends Disposable implements IAgentHo
 				// This recomputes whenever tools, tool sets or their members change, so the full reference names are
 				// computed once per recompute rather than once per tool.
 				const getAgentFileToolReferenceName = createAgentFileToolReferenceNameResolver(this._toolsService);
-				return coalesce(tools.filter(tool => tool.source.type !== 'mcp' && tool.id !== RenameToolId && (isCopilotSession || !tool.tags?.includes(COPILOT_AGENT_HOST_ONLY_TOOL_TAG)) && (enabledToolIds.has(tool.id) || tool === semanticSearchTool)).map(tool => {
+				const clientTools = coalesce(tools.filter(tool => tool.source.type !== 'mcp' && tool.id !== RenameToolId && (isCopilotSession || !tool.tags?.includes(COPILOT_AGENT_HOST_ONLY_TOOL_TAG)) && (enabledToolIds.has(tool.id) || tool === semanticSearchTool)).map(tool => {
 					if (!isCopilotSession) {
 						return toolDataToDefinition(tool, getAgentFileToolReferenceName(tool));
 					}
@@ -522,6 +546,15 @@ export class AgentHostActiveClientService extends Disposable implements IAgentHo
 					}
 					return toolDataToDefinition(tool, getAgentFileToolReferenceName(tool));
 				}));
+				if (!isCopilotSession) {
+					return clientTools;
+				}
+				// Our agent has no MCP servers of its own: it uses those that run in this window.
+				const mcpTools = coalesce(tools.map(tool => {
+					const name = switchedOffToolIds.has(tool.id) ? undefined : getAgentMcpToolName(tool);
+					return name === undefined ? undefined : mcpToolToDefinition(tool, name, getAgentFileToolReferenceName(tool));
+				}));
+				return [...clientTools, ...mcpTools];
 			});
 			this._clientToolsByType.set(sessionType, obs);
 		}

@@ -376,6 +376,8 @@ suite('ModelPickerTelemetry', () => {
 			get addModelsDisabledReason() { return addModelsDisabledReason; },
 			/** The agent hosts, by connection authority, that would call BYOK models directly. */
 			setServable: (...authorities: string[]) => modelSourceStatus.setServedModels(new Set(), new Set(), new Set(authorities)),
+			/** The agent hosts, by connection authority, that ask this window to run its models. */
+			setBridged: (...authorities: string[]) => modelSourceStatus.setBridgedAuthorities(new Set(authorities)),
 			reopen: () => picker.show(container),
 			get listLabels() { return listLabels; },
 			setTrusted: (trusted: boolean) => workspaceTrustManagementService.setWorkspaceTrust(trusted),
@@ -957,8 +959,19 @@ suite('ModelPickerTelemetry', () => {
 			const afterHost = result.visible;
 			result.reopen();
 			assert.deepStrictEqual({ whenOpened, afterOtherHost, afterHost, reopened: { visible: result.visible, disabledReason: result.addModelsDisabledReason } }, {
-				whenOpened: { visible: true, disabledReason: 'BYOK models aren\'t supported in remote Copilot sessions' },
+				whenOpened: { visible: true, disabledReason: 'BYOK models aren\'t supported in remote Teenva AI sessions' },
 				afterOtherHost: true,
+				afterHost: false,
+				reopened: { visible: true, disabledReason: undefined },
+			});
+		});
+
+		test('offers Add Models for a remote host that asks this window to run its models', () => {
+			const result = createPicker(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'remote-host-teenva');
+			result.setBridged('host');
+			const afterHost = result.visible;
+			result.reopen();
+			assert.deepStrictEqual({ afterHost, reopened: { visible: result.visible, disabledReason: result.addModelsDisabledReason } }, {
 				afterHost: false,
 				reopened: { visible: true, disabledReason: undefined },
 			});

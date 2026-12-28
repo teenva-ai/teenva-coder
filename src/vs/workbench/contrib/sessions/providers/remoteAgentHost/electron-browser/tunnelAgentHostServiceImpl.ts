@@ -55,6 +55,7 @@ import {
 	TunnelFailoverTracker,
 } from '../../../../../../platform/agentHost/common/tunnelGatewaySelection.js';
 import { AgentHostProtocolClient } from '../../../../../../platform/agentHost/browser/agentHostProtocolClient.js';
+import { createClientByokLmProvider } from '../../../../../../platform/agentHost/common/clientByokLmProtocol.js';
 import { agentsWindowAgentHostClientInfo } from '../../../../../../platform/agentHost/common/agentHostClientInfo.js';
 import { ReconnectingRelayTransport, type IRelayConnectionHandle } from '../../../../../../platform/agentHost/common/relayTransport.js';
 import { NonReconnectableTransportError } from '../../../../../../platform/agentHost/common/state/sessionTransport.js';
@@ -369,7 +370,7 @@ export class TunnelAgentHostService extends Disposable implements ITunnelAgentHo
 					LOG_PREFIX,
 					AgentHostClientConnectionKind.DevTunnel,
 				),
-				{ clientInfo: agentsWindowAgentHostClientInfo },
+				{ clientInfo: agentsWindowAgentHostClientInfo, clientByokLm: createClientByokLmProvider(this._instantiationService, result.address) },
 			);
 			return {
 				connection,

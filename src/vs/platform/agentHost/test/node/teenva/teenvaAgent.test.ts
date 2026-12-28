@@ -6,6 +6,8 @@ import assert from 'assert';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import { tmpdir } from 'os';
+import { DeferredPromise } from '../../../../../base/common/async.js';
+import type { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { Emitter, Event } from '../../../../../base/common/event.js';
 import { DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { join } from '../../../../../base/common/path.js';
@@ -14,17 +16,21 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { INativeEnvironmentService } from '../../../../environment/common/environment.js';
 import { IInstantiationService } from '../../../../instantiation/common/instantiation.js';
 import { NullLogService } from '../../../../log/common/log.js';
-import { AgentSession, type AgentSignal } from '../../../common/agent.js';
+import { AgentSession, type AgentSignal, type IActiveClient } from '../../../common/agent.js';
 import type { IByokLmBridgeConnection, IByokLmChatRequest, IByokLmChatResult, IByokLmStreamDelta } from '../../../common/agentHostByokLm.js';
 import { IAgentHostCheckpointService } from '../../../common/agentHostCheckpointService.js';
 import { IAgentHostGitService } from '../../../common/agentHostGitService.js';
+import { getClientMcpToolName } from '../../../common/clientMcpToolName.js';
 import { ActionType } from '../../../common/state/sessionActions.js';
-import { buildDefaultChatUri, ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputResponseKind, MessageKind, PendingMessageKind, ResponsePartKind, ToolCallStatus, ToolResultContentType, TurnState } from '../../../common/state/sessionState.js';
+import { buildDefaultChatUri, ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputResponseKind, CustomizationType, MessageKind, PendingMessageKind, ResponsePartKind, ToolCallStatus, ToolResultContentType, TurnState, type ClientPluginCustomization } from '../../../common/state/sessionState.js';
 import type { IAgentConfigurationService } from '../../../node/agentConfigurationService.js';
 import type { IByokLmBridgeRegistry } from '../../../node/byokLmBridgeRegistry.js';
 import { TeenvaAgent } from '../../../node/teenva/teenvaAgent.js';
+import { TeenvaCustomizations } from '../../../node/teenva/teenvaCustomizations.js';
+import type { ITeenvaChatCustomizations, ITeenvaCustomizationRequest } from '../../../node/teenva/teenvaFeatures.js';
 import { fromBridgeResult, toInputItems } from '../../../node/teenva/teenvaModel.js';
-import type { ITeenvaRunOptions, ITeenvaRunResult, ITeenvaRuntime } from '../../../node/teenva/teenvaRuntime.js';
+import type { ITeenvaCommandOutput, ITeenvaDiskHost, ITeenvaModelRequest, ITeenvaRunOptions, ITeenvaRunResult, ITeenvaRuntime } from '../../../node/teenva/teenvaRuntime.js';
+import { TeenvaTerminals } from '../../../node/teenva/teenvaTerminals.js';
 import { pickClientTools } from '../../../node/teenva/teenvaTools.js';
 
 type Script = (options: ITeenvaRunOptions) => Promise<Partial<ITeenvaRunResult>>;
@@ -68,12 +74,14 @@ suite('TeenvaAgent', () => {
 
 	let folder: string;
 	let mode: string;
-	let answer: (request: IByokLmChatRequest) => IByokLmChatResult;
+	let answer: (request: IByokLmChatRequest) => IByokLmChatResult | Promise<IByokLmChatResult>;
+	let customizations: ITeenvaChatCustomizations;
 
 	setup(() => {
 		folder = mkdtempSync(join(tmpdir(), 'teenva-agent-'));
 		mode = 'interactive';
 		answer = () => ({ output: [] });
+		customizations = { skills: [], invokedSkills: [], rules: [], globRules: [], customAgent: undefined, problems: [] };
 	});
 
 	teardown(() => rmSync(folder, { recursive: true, force: true }));
@@ -81,10 +89,13 @@ suite('TeenvaAgent', () => {
 	function create(runtime: ITeenvaRuntime, disposables: Pick<DisposableStore, 'add'> = store) {
 		const deltas = disposables.add(new Emitter<IByokLmStreamDelta>());
 		const requests: IByokLmChatRequest[] = [];
+		const tokens: CancellationToken[] = [];
+		const asking: (string | undefined)[] = [];
 		const connection: IByokLmBridgeConnection = {
-			chat: async request => {
+			chat: async (request, token) => {
 				requests.push(request);
-				const result = answer(request);
+				tokens.push(token);
+				const result = await answer(request);
 				for (const item of result.output) {
 					if (item.type === 'message') {
 						deltas.fire({ kind: 'text', delta: item.content[0].text, requestId: request.requestId! });
@@ -100,7 +111,7 @@ suite('TeenvaAgent', () => {
 				{ vendor: 'other', id: 'small' },
 				{ vendor: 'customendpoint', id: 'teenva-ai', name: 'Teenva AI', modelIdentifier: 'customendpoint/Teenva AI/teenva-ai', supportsVision: true, maxPromptTokens: 1000 },
 			],
-			getServingConnection: () => connection,
+			getServingConnection: (clientId?: string) => { asking.push(clientId); return connection; },
 			whenModelAvailable: async () => true,
 			onDidChangeModels: () => ({ dispose() { } }),
 		} as Partial<IByokLmBridgeRegistry> as IByokLmBridgeRegistry;
@@ -109,13 +120,23 @@ suite('TeenvaAgent', () => {
 			updateChatConfig: (_target: unknown, patch: Record<string, unknown>) => { mode = String(patch['mode']); },
 		} as unknown as IAgentConfigurationService;
 		const edits: string[] = [];
+		const asked: ITeenvaCustomizationRequest[] = [];
 		const instantiation = {
-			createInstance: () => ({
+			createInstance: (type: unknown) => type === TeenvaCustomizations ? {
+				onDidChange: Event.None,
+				resolve: async (request: ITeenvaCustomizationRequest) => { asked.push(request); return customizations; },
+				list: async (_chat: URI, clients: readonly IActiveClient[]) => clients.flatMap(client => client.customizations),
+				dispose() { },
+			} : type === TeenvaTerminals ? {
+				handle: (event: ITeenvaCommandOutput) => event.phase === 'data' ? undefined : { type: ToolResultContentType.Terminal, resource: `term:/${event.commandId}`, title: event.command, ...(event.phase === 'end' ? { result: { exitCode: event.exitCode } } : {}) },
+				restore() { },
+				dispose() { },
+			} : {
 				trackEditStart: async (path: string) => { edits.push(`before ${path}`); },
 				completeEdit: async (path: string) => { edits.push(`after ${path}`); },
 				takeCompletedEdit: async (_turn: string, _call: string, path: string) => ({ type: ToolResultContentType.FileEdit, after: { uri: path } }),
 				dispose() { },
-			}),
+			},
 		} as unknown as IInstantiationService;
 		const agent = disposables.add(new TeenvaAgent(
 			{ load: async () => runtime },
@@ -129,7 +150,7 @@ suite('TeenvaAgent', () => {
 		));
 		const signals: AgentSignal[] = [];
 		disposables.add(agent.onDidChatProgress(signal => signals.push(signal)));
-		return { agent, signals, edits, requests };
+		return { agent, signals, edits, requests, asked, tokens, asking };
 	}
 
 	function actions(signals: readonly AgentSignal[]) {
@@ -231,6 +252,117 @@ suite('TeenvaAgent', () => {
 		assert.deepStrictEqual(offered, ['openBrowserPage']);
 		assert.deepStrictEqual(result, { output: 'opened' });
 		assert.ok(!actions(signals).includes(ActionType.ChatToolCallComplete), 'the window reports the end of its own tool');
+	});
+
+	test('stop ends the model request and asks the window that sent the message', async () => {
+		const started = new DeferredPromise<void>();
+		answer = () => { void started.complete(); return new Promise(() => { }); };
+		const { agent, tokens, asking } = create(fakeRuntime(async options => {
+			const stop = new AbortController();
+			const reply = options.model.complete({ system: '', messages: [], tools: [], modelId: 'teenva-ai', profile: 'parent', signal: stop.signal } as unknown as ITeenvaModelRequest);
+			await started.p;
+			assert.strictEqual(tokens[0].isCancellationRequested, false);
+			stop.abort();
+			await assert.rejects(reply, /cancelled/);
+			return { stopReason: 'aborted' };
+		}));
+		await start(agent);
+		await agent.chats.sendMessage(chat, 'go', [URI.file(folder)], undefined, 'turn-1', 'window', session);
+		assert.strictEqual(tokens[0].isCancellationRequested, true);
+		assert.deepStrictEqual(asking, ['window']);
+	});
+
+	test('a lost window is reported as a model error', async () => {
+		answer = () => Promise.reject(new Error('its network connection was lost'));
+		const { agent } = create(fakeRuntime(async options => {
+			await assert.rejects(options.model.complete({ system: '', messages: [], tools: [], modelId: 'teenva-ai', profile: 'parent' } as unknown as ITeenvaModelRequest), FakeModelError);
+			return {};
+		}));
+		await start(agent);
+		await agent.chats.sendMessage(chat, 'go', [URI.file(folder)], undefined, 'turn-1', undefined, session);
+	});
+
+	test('shows the output of a command while it runs, also when it ends after its call', async () => {
+		let host: ITeenvaDiskHost | undefined;
+		const { agent, signals } = create(fakeRuntime(async options => {
+			host = options.host;
+			options.onTool({ id: 't1', name: 'run_terminal', input: { command: 'npm start' }, phase: 'start' });
+			options.host.onCommandOutput!({ commandId: 'c1', toolCallId: 't1', command: 'npm start', phase: 'start', background: true });
+			options.host.onCommandOutput!({ commandId: 'c1', toolCallId: 't1', command: 'npm start', phase: 'data', text: 'up' });
+			options.onTool({ id: 't1', name: 'run_terminal', input: { command: 'npm start' }, phase: 'end', success: true, output: 'started' });
+			return {};
+		}));
+		await start(agent);
+		await agent.chats.sendMessage(chat, 'start it', [URI.file(folder)], undefined, 'turn-1', undefined, session);
+		assert.strictEqual(actions(signals).filter(type => type === ActionType.ChatToolCallContentChanged).length, 1);
+		host!.onCommandOutput!({ commandId: 'c1', toolCallId: 't1', command: 'npm start', phase: 'end', exitCode: 3 });
+		const [turn] = await agent.chats.getMessages(chat, session);
+		const part = turn.responseParts[0];
+		assert.ok(part.kind === ResponsePartKind.ToolCall && part.toolCall.status === ToolCallStatus.Completed);
+		assert.deepStrictEqual(part.toolCall.content?.map(item => item.type), [ToolResultContentType.Terminal, ToolResultContentType.Text]);
+		assert.deepStrictEqual((part.toolCall.content![0] as { result?: unknown }).result, { exitCode: 3 });
+	});
+
+	test('MCP tools follow the mode, and a tool that is not offered is refused', async () => {
+		const readName = getClientMcpToolName({ collectionId: 'c', definitionId: 'd', serverLabel: 'Notes', toolName: 'read' });
+		const writeName = getClientMcpToolName({ collectionId: 'c', definitionId: 'd', serverLabel: 'Notes', toolName: 'write' });
+		const offered: unknown[] = [];
+		const { agent } = create(fakeRuntime(async options => {
+			offered.push((await options.host.listMcpTools!()).map(tool => [tool.name, tool.readOnly]));
+			if (options.mode === 'plan') {
+				await assert.rejects(options.host.callMcpTool!(writeName, {}), /not available/);
+			}
+			return {};
+		}));
+		await start(agent);
+		agent.getOrCreateActiveClient(chat, session, { clientId: 'window' }).tools = [{ name: readName, annotations: { readOnlyHint: true } }, { name: writeName }];
+		await agent.chats.sendMessage(chat, 'one', [URI.file(folder)], undefined, 'turn-1', 'window', session);
+		mode = 'plan';
+		await agent.chats.sendMessage(chat, 'two', [URI.file(folder)], undefined, 'turn-2', 'window', session);
+		assert.deepStrictEqual(offered, [[[readName, true], [writeName, false]], [[readName, true]]]);
+	});
+
+	test('a denied tool of the window does not leave the agent waiting', async () => {
+		let error = '';
+		const { agent } = create(fakeRuntime(async options => {
+			options.onTool({ id: 'b1', name: 'openBrowserPage', input: {}, phase: 'start' });
+			await options.host.callMcpTool!('openBrowserPage', {}).catch(e => { error = e.message; });
+			options.onTool({ id: 'b1', name: 'openBrowserPage', input: {}, phase: 'end', success: false, output: error });
+			return {};
+		}));
+		store.add(agent.onDidChatProgress(signal => {
+			if (signal.kind === 'pending_confirmation') {
+				agent.respondToPermissionRequest(signal.state.toolCallId, false);
+			}
+		}));
+		await start(agent);
+		agent.getOrCreateActiveClient(chat, session, { clientId: 'window' }).tools = [{ name: 'openBrowserPage' }];
+		await agent.chats.sendMessage(chat, 'fix the page', [URI.file(folder)], undefined, 'turn-1', 'window', session);
+		assert.match(error, /did not allow/);
+	});
+
+	test('passes skills, rules and the chosen agent on, and the window sees changes', async () => {
+		customizations = { skills: [{ name: 'ship', description: '', body: 'x' }], invokedSkills: ['ship'], rules: ['be kind'], globRules: [], customAgent: { name: 'Tester', instructions: 'test' }, problems: ['One file is too large.'] };
+		let seen: ITeenvaRunOptions | undefined;
+		const { agent, asked } = create(fakeRuntime(async options => { seen = options; return {}; }));
+		await start(agent);
+		let changes = 0;
+		store.add(agent.onDidCustomizationsChange(() => changes++));
+		agent.getOrCreateActiveClient(chat, session, { clientId: 'other' });
+		const client = agent.getOrCreateActiveClient(chat, session, { clientId: 'window' });
+		const plugin = { type: CustomizationType.Plugin, id: 'p', uri: 'file:///p', name: 'p' } as unknown as ClientPluginCustomization;
+		client.customizations = [plugin];
+		client.customizations = [{ ...plugin }];
+		assert.strictEqual(changes, 1);
+		assert.strictEqual((await agent.getChatCustomizations(chat)).length, 1);
+		await agent.chats.changeAgent(chat, { uri: 'file:///p/tester.md' }, session);
+		await agent.chats.sendMessage(chat, '/ship it', [URI.file(folder)], undefined, 'turn-1', 'window', session);
+		assert.deepStrictEqual([asked[0].agent?.uri, asked[0].clients.map(item => item.clientId)], ['file:///p/tester.md', ['window', 'other']]);
+		assert.strictEqual(seen?.customAgent?.name, 'Tester');
+		assert.ok(seen?.rules?.includes('be kind'));
+		assert.match(seen!.userMessage!, /load_skill: ship/);
+		const [turn] = await agent.chats.getMessages(chat, session);
+		assert.ok(turn.responseParts[0].kind === ResponsePartKind.Markdown && turn.responseParts[0].content.includes('too large'));
 	});
 
 	test('reviews the plan and then builds it', async () => {

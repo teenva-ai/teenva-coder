@@ -4,7 +4,7 @@
 
 import * as fs from 'fs/promises';
 import { dirname, join } from '../../../../base/common/path.js';
-import type { ModelSelection } from '../../common/state/protocol/state.js';
+import type { AgentSelection, ModelSelection } from '../../common/state/protocol/state.js';
 import type { Turn } from '../../common/state/sessionState.js';
 import type { ITeenvaMessage } from './teenvaRuntime.js';
 
@@ -15,6 +15,7 @@ export interface ITeenvaSavedChat {
 	readonly modifiedTime: number;
 	readonly workingDirectories: readonly string[];
 	readonly model?: ModelSelection;
+	readonly agent?: AgentSelection;
 	readonly turns: readonly Turn[];
 	readonly messages: readonly ITeenvaMessage[];
 	/** Number of `messages` after each turn, by turn id. Going back to a turn cuts the messages there. */

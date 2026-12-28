@@ -13,6 +13,7 @@ import { AgentHostAhpJsonlLoggingSettingId } from '../common/agentService.js';
 import { RemoteAgentHostEntryType, type IRemoteAgentHostConnectionFactory, type IRemoteAgentHostConnectOptions, type IRemoteAgentHostCreatedConnection, type IRemoteAgentHostEntry, type IRemoteAgentHostExtensionConnection, type IRemoteAgentHostWebSocketConnection, type RemoteAgentHostConnection } from '../common/remoteAgentHostService.js';
 import type { Implementation } from '../common/state/protocol/common/commands.js';
 import { AgentHostProtocolClient } from './agentHostProtocolClient.js';
+import { createClientByokLmProvider } from '../common/clientByokLmProtocol.js';
 import { WebSocketClientTransport } from './webSocketClientTransport.js';
 
 function isWebSocketConnection(connection: RemoteAgentHostConnection): connection is IRemoteAgentHostWebSocketConnection | IRemoteAgentHostExtensionConnection {
@@ -61,6 +62,7 @@ export class WebSocketConnectionFactory extends Disposable implements IRemoteAge
 			const connection = this._instantiationService.createInstance(AgentHostProtocolClient, address, transportFactory, {
 				clientInfo: this._clientInfo(),
 				resolveAdvertisedAuthentication: agents => authentication.resolve(agents),
+				clientByokLm: createClientByokLmProvider(this._instantiationService, address),
 				onDispose: () => authentication.dispose(),
 			});
 			return Promise.resolve({ connection });

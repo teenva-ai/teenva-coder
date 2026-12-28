@@ -46,6 +46,9 @@ import { AgentHostClientCertificatesCapabilityMetaKey } from '../common/meta/age
 import { ClientProxyChangedExtensionMethod, LookupClientProxyBasicAuthorizationExtensionMethod, lookupClientProxyBasicAuthorizationParamsValidator, LookupClientProxyKerberosAuthorizationExtensionMethod, lookupClientProxyKerberosAuthorizationParamsValidator, ResolveClientProxyExtensionMethod, resolveClientProxyParamsValidator, type IAgentHostClientProxyProvider } from '../common/clientProxyProtocol.js';
 import { AgentHostClientProxyCapabilityMetaKey, servesAgentHostClientProxy } from '../common/meta/agentHostClientProxyMeta.js';
 import { AgentHostClientForwardingCapabilityMetaKey } from '../common/meta/agentHostClientForwardingMeta.js';
+import { AgentHostClientByokLmCapabilityMetaKey, ClientByokLmCancelNotification, ClientByokLmChatExtensionMethod, ClientByokLmDeltaNotification, ClientByokLmModelsNotification, servesAgentHostClientByokLm, type ClientByokLmDeltaParams, type IAgentHostClientByokLmProvider } from '../common/clientByokLmProtocol.js';
+import type { IByokLmModelInfo } from '../common/agentHostByokLm.js';
+import { AgentHostClientByokLmServer } from './agentHostClientByokLm.js';
 import { AgentHostClientRecentFoldersCapabilityMetaKey } from '../common/meta/agentHostClientRecentFoldersMeta.js';
 import { ClientAssignmentContextChangedNotification, servesAgentHostClientAssignmentContext, type IClientAssignmentContextChangedParams } from '../common/meta/agentHostClientAssignmentContextMeta.js';
 import { ClientForwardingCloseNotification, clientForwardingCloseParamsValidator, ClientForwardingDataNotification, clientForwardingDataParamsValidator, ClientGitConfigExtensionMethod, ClientGitCredentialExtensionMethod, clientGitCredentialParamsValidator, ClientGpgKeysExtensionMethod, DescribeClientForwardingExtensionMethod, OpenClientForwardingExtensionMethod, openClientForwardingParamsValidator, type IAgentHostClientForwardingProvider, type IClientForwardingConnection } from '../common/clientForwardingProtocol.js';
@@ -208,6 +211,8 @@ interface IRemoteAgentHostExtensionNotificationMap {
 	'setClientManagedSettingsPermissions': { params: { permissions: IAgentHostManagedSettingsPermissions } };
 	[ClientForwardingDataNotification]: { params: { connection: number; data: string } };
 	[ClientForwardingCloseNotification]: { params: { connection: number } };
+	[ClientByokLmModelsNotification]: { params: { models: IByokLmModelInfo[] } };
+	[ClientByokLmDeltaNotification]: { params: ClientByokLmDeltaParams };
 	[ClientAssignmentContextChangedNotification]: { params: IClientAssignmentContextChangedParams };
 }
 
@@ -311,6 +316,8 @@ export interface IAgentHostProtocolClientOptions {
 	readonly clientProxy?: IAgentHostClientProxyProvider;
 	/** Forwards the client's Git configuration and identity, Git credentials and agents, e.g., to a Dev Container's agent host. */
 	readonly clientForwarding?: IAgentHostClientForwardingProvider;
+	/** Lets the host's agent use the window's own models. The local host uses them over IPC instead. */
+	readonly clientByokLm?: IAgentHostClientByokLmProvider;
 	/**
 	 * Supplies client-space workspace folder URIs belonging to this connection whose
 	 * trust may be backed by a canonical URI on another authority (such as a Dev Container's
@@ -599,6 +606,9 @@ export class AgentHostProtocolClient extends Disposable implements IAgentConnect
 	private readonly _clientCertificates: IAgentHostProtocolClientOptions['clientCertificates'];
 	private readonly _clientProxy: IAgentHostProtocolClientOptions['clientProxy'];
 	private readonly _clientForwarding: IAgentHostProtocolClientOptions['clientForwarding'];
+	private readonly _clientByokLm: IAgentHostProtocolClientOptions['clientByokLm'];
+	/** Set while connected to a host that uses the window's models. */
+	private readonly _clientByokLmServer = this._register(new MutableDisposable<AgentHostClientByokLmServer>());
 	/** Connections the host opened to the client's agents, which end with the transport they were opened on. */
 	private readonly _forwardedConnections = new Map<number, { readonly connection: IClientForwardingConnection; readonly store: DisposableStore }>();
 	/** Changes when the forwarded connections close with their transport, so ones still opening are dropped. */
@@ -714,6 +724,7 @@ export class AgentHostProtocolClient extends Disposable implements IAgentConnect
 			this._register(this._clientProxy.onDidChange(() => this._notifyClientProxyChanged()));
 		}
 		this._clientForwarding = options?.clientForwarding;
+		this._clientByokLm = options?.clientByokLm;
 		this._register(toDisposable(() => this._closeForwardedConnections()));
 		this._onDispose = options?.onDispose;
 
@@ -882,6 +893,7 @@ export class AgentHostProtocolClient extends Disposable implements IAgentConnect
 		if (next.kind === AgentHostClientState.Reconnecting || next.kind === AgentHostClientState.Closed) {
 			this._devContainerService.connectionClosed();
 		}
+		this._updateClientByokLmServer();
 		this._connectionAvailable.set(next.kind === AgentHostClientState.Connected, undefined);
 		this._onDidChangeConnectionState.fire(next.kind);
 	}
@@ -1798,6 +1810,7 @@ export class AgentHostProtocolClient extends Disposable implements IAgentConnect
 			...(this._clientCertificates?.isEnabled() ? { [AgentHostClientCertificatesCapabilityMetaKey]: true } : {}),
 			...(this._clientProxy?.isEnabled() ? { [AgentHostClientProxyCapabilityMetaKey]: true } : {}),
 			...(this._clientForwarding?.isEnabled() ? { [AgentHostClientForwardingCapabilityMetaKey]: true } : {}),
+			...(this._clientByokLm?.isEnabled() ? { [AgentHostClientByokLmCapabilityMetaKey]: true } : {}),
 			...(this._configurationService.getValue<boolean>(ChatProvidersSettingId.Enabled) === true ? { [AgentHostMultipleChatProvidersMetaKey]: true } : {}),
 			...toAgentHostClientMeta(
 				this._transport.clientConnectionKind,
@@ -2612,6 +2625,38 @@ export class AgentHostProtocolClient extends Disposable implements IAgentConnect
 			store.dispose();
 		}
 		this._forwardedConnections.clear();
+	}
+
+	/** Offers the window's models on each new connection, and ends the requests of a lost one. */
+	private _updateClientByokLmServer(): void {
+		const provider = this._clientByokLm;
+		if (this._state.kind !== AgentHostClientState.Connected || !provider?.isEnabled() || !servesAgentHostClientByokLm(this._initializeResult.get())) {
+			this._clientByokLmServer.clear();
+			return;
+		}
+		this._clientByokLmServer.value = new AgentHostClientByokLmServer(provider, (method: keyof IRemoteAgentHostExtensionNotificationMap, params: IRemoteAgentHostExtensionNotificationMap[keyof IRemoteAgentHostExtensionNotificationMap]['params']) => this._sendExtensionNotification(method, params), this._logService);
+	}
+
+	/**
+	 * Not counted as a pending reverse request: those hold back the check for a dead connection, and a model can take
+	 * minutes to answer.
+	 */
+	private async _handleClientByokLmChat(id: number, params: unknown, transport: IProtocolTransport): Promise<void> {
+		let response: JsonRpcResponse;
+		try {
+			const server = this._clientByokLmServer.value;
+			if (!server) {
+				throw new Error('This client does not offer its models to this agent host');
+			}
+			const result = await server.chat(params);
+			response = { jsonrpc: '2.0', id, result: result satisfies IAgentHostExtensionServerCommandMap[typeof ClientByokLmChatExtensionMethod]['result'] };
+		} catch (error) {
+			response = { jsonrpc: '2.0', id, error: { code: -32000, message: getErrorMessage(error) } };
+		}
+		// After a reconnect the host has given up on the request.
+		if (transport === this._transport) {
+			transport.send(response);
+		}
 	}
 
 	private _notifyClientProxyChanged(): void {
@@ -3935,6 +3980,10 @@ export class AgentHostProtocolClient extends Disposable implements IAgentConnect
 			}
 			return;
 		}
+		if (notification.method === ClientByokLmCancelNotification) {
+			this._clientByokLmServer.value?.cancel(notification.params);
+			return;
+		}
 		if (notification.method === ArtifactIntegrationUpdateNotification) {
 			if (isArtifactIntegrationUpdate(notification.params)) {
 				this._artifactIntegrationUpdates.fire(notification.params);
@@ -4101,6 +4150,10 @@ export class AgentHostProtocolClient extends Disposable implements IAgentConnect
 		const transport = this._transport;
 		if (method === 'ping') {
 			transport.send({ jsonrpc: '2.0', id, result: null });
+			return;
+		}
+		if (method === ClientByokLmChatExtensionMethod) {
+			void this._handleClientByokLmChat(id, params, transport);
 			return;
 		}
 		this._pendingReverseRequests.set(transport, (this._pendingReverseRequests.get(transport) ?? 0) + 1);

@@ -32,7 +32,7 @@ suite('getAddModelsUnavailableReason', () => {
 		});
 	});
 
-	test('a remote Copilot harness can add models when its agent host calls BYOK endpoints directly', () => {
+	test('a remote Copilot harness can add models when its agent host uses the window or calls BYOK endpoints directly', () => {
 		const servable = new Set(['local', 'my-host']);
 		const reason = (sessionType: string, remoteAuthority?: string) => getAddModelsUnavailableReason(sessionType, remoteAuthority, authority => servable.has(authority)) !== undefined;
 		assert.deepStrictEqual({

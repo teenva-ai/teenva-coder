@@ -482,7 +482,8 @@ export function getRemoteCopilotAgentHostAuthority(sessionType: string | undefin
 /**
  * Returns why models cannot be added for the given chat session type (harness), or `undefined` when they can.
  * Added models are extension-provided BYOK models, which a remotely running Copilot agent host reaches only when it
- * calls their endpoints directly. `canServe` says whether the agent host with a connection authority would do so.
+ * asks this window to run them or calls their endpoints directly. `canServe` says whether the agent host with a
+ * connection authority would do so.
  */
 export function getAddModelsUnavailableReason(sessionType: string | undefined, remoteAuthority: string | undefined, canServe: (authority: string) => boolean): string | undefined {
 	// A cloud sandbox task connects through a relay, which is never given keys.

@@ -8,6 +8,7 @@ import { Emitter, Event } from '../../../../../../base/common/event.js';
 import { Disposable } from '../../../../../../base/common/lifecycle.js';
 import { derived, IObservable, observableSignalFromEvent } from '../../../../../../base/common/observable.js';
 import { AgentHostProtocolClient } from '../../../../../../platform/agentHost/browser/agentHostProtocolClient.js';
+import { createClientByokLmProvider } from '../../../../../../platform/agentHost/common/clientByokLmProtocol.js';
 import { agentsWindowAgentHostClientInfo } from '../../../../../../platform/agentHost/common/agentHostClientInfo.js';
 import { AgentHostClientConnectionKind } from '../../../../../../platform/agentHost/common/agentHostTelemetry.js';
 import { ReconnectingTransport, type IEstablishedTransport } from '../../../../../../platform/agentHost/common/reconnectingTransport.js';
@@ -319,7 +320,7 @@ export class WebTunnelAgentHostService extends Disposable implements ITunnelAgen
 		);
 		return {
 			connection: this._instantiationService.createInstance(
-				AgentHostProtocolClient, address, transportFactory, { clientInfo: agentsWindowAgentHostClientInfo },
+				AgentHostProtocolClient, address, transportFactory, { clientInfo: agentsWindowAgentHostClientInfo, clientByokLm: createClientByokLmProvider(this._instantiationService, address) },
 			),
 		};
 	}

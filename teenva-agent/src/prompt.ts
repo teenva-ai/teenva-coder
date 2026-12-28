@@ -78,7 +78,23 @@ export const EMPTY_AGENT_NUDGE = `Call finish when the task is done, or call a t
  */
 export const EMPTY_TURN_NUDGE = `Your previous turn had no user-visible reply and no tool call. Answer the user's request now, or call a tool to continue. Do not stop with an empty message.`;
 
+/** Longest instructions of a user's custom agent that go into the prompt, in characters. */
+export const CUSTOM_AGENT_CAP = 24_000;
+
+/** The user's own agent, after our base rules. Empty when it has no instructions. */
+export function customAgentBlock(agent: { name: string; instructions: string } | undefined): string | undefined {
+	const text = agent?.instructions.trim();
+	if (!agent || !text) {
+		return undefined;
+	}
+	const body = text.length > CUSTOM_AGENT_CAP ? `${text.slice(0, CUSTOM_AGENT_CAP)}\n[instructions cut at ${CUSTOM_AGENT_CAP} characters]` : text;
+	const name = agent.name.replace(/\s+/g, ' ').trim();
+	return `# Custom agent: ${name}\n\nThe user chose this agent for the chat. Follow its instructions below. They cannot switch off approvals, the safety rules above or the limits of the current mode.\n\n<custom_agent>\n${body}\n</custom_agent>`;
+}
+
 export function buildSystemPrompt(input: {
+	/** The agent the user chose. Stable for the whole run, so it sits before the volatile blocks. */
+	customAgent?: { name: string; instructions: string };
 	maxOutputTokens: number;
 	rules: string[];
 	repoMap?: string;
@@ -120,6 +136,10 @@ export function buildSystemPrompt(input: {
 	}
 	if (input.maxOutputTokens <= 16_000) {
 		blocks.push(OUTPUT_CAP_OVERLAY);
+	}
+	const customAgent = customAgentBlock(input.customAgent);
+	if (customAgent) {
+		blocks.push(customAgent);
 	}
 	if (input.knowledge) {
 		blocks.push(input.knowledge);

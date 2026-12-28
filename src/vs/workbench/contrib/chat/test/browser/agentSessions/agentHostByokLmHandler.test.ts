@@ -193,9 +193,12 @@ suite('AgentHostByokLmHandler', () => {
 
 		const before = await listed();
 		status.setServedModels(new Set(['customendpoint/Example/gpt-x']), new Set(), new Set());
-		assert.deepStrictEqual({ before, served: await listed(), modelChangeCount }, {
+		// A remote host still needs the models that only this computer's own host calls directly.
+		const forRemoteHost = (await handler.listModels(CancellationToken.None, true)).map(model => model.modelIdentifier);
+		assert.deepStrictEqual({ before, served: await listed(), forRemoteHost, modelChangeCount }, {
 			before: ['customendpoint/Example/gpt-x', 'acme/claude'],
 			served: ['acme/claude'],
+			forRemoteHost: ['customendpoint/Example/gpt-x', 'acme/claude'],
 			modelChangeCount: 1,
 		});
 	});

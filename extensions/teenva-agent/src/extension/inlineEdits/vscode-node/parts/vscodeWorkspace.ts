@@ -37,7 +37,6 @@ import { IInstantiationService } from '../../../../util/vs/platform/instantiatio
 import { toInternalTextEdit } from '../utils/translations';
 import { editFromTextDocumentContentChangeEvents, stringValueFromDoc } from './common';
 import { DocumentFilter } from './documentFilter';
-import { VerifyTextDocumentChanges } from './verifyTextDocumentChanges';
 
 export class VSCodeWorkspace extends ObservableWorkspace implements IDisposable {
 	private readonly _openDocuments = observableValue<readonly IVSCodeObservableDocument[], { added: readonly IVSCodeObservableDocument[]; removed: readonly IVSCodeObservableDocument[] }>(this, []);
@@ -62,13 +61,6 @@ export class VSCodeWorkspace extends ObservableWorkspace implements IDisposable 
 		@IExperimentationService private readonly _experimentationService: IExperimentationService,
 	) {
 		super();
-
-		const config = this._configurationService.getExperimentBasedConfigObservable(ConfigKey.TeamInternal.VerifyTextDocumentChanges, this._experimentationService);
-		this._store.add(autorun(reader => {
-			if (config.read(reader)) {
-				reader.store.add(this._instaService.createInstance(VerifyTextDocumentChanges));
-			}
-		}));
 
 		let lastDocs: Map<DocumentId, IVSCodeObservableDocument> = new Map();
 		this._store.add(autorun(reader => {

@@ -3768,7 +3768,8 @@
               "nextEditSuggestions",
               "onExp"
             ],
-            "markdownDescription": "%teenva.agent.nextEditSuggestions.extendedRange%"
+            "markdownDescription": "%teenva.agent.nextEditSuggestions.extendedRange%",
+            "deprecationMessage": "%teenva.agent.config.suggestionModel.deprecated%"
           },
           "teenva.agent.nextEditSuggestions.fixes": {
             "type": "boolean",

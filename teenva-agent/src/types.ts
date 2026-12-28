@@ -59,6 +59,8 @@ export interface ToolDefinition {
 	name: string;
 	description: string;
 	inputSchema: Record<string, unknown>;
+	/** Tools of the host: false means it can change something, so helpers that only read do not get it. */
+	readOnly?: boolean;
 }
 
 export interface ToolCall {
@@ -147,7 +149,8 @@ export interface TeenvaHost {
 	/** Paths of all files, also binary ones, without reading them. Absent hosts use `listFiles`. */
 	listPaths?(): Promise<string[]>;
 	search(input: { query: string; glob?: string; path?: string }): Promise<string>;
-	runCommand(command: string, cwd: string, options?: { timeoutMs?: number; background?: boolean }): Promise<CommandResult>;
+	/** `toolCallId` names the tool call the command belongs to. The host uses it to report output while the command runs. */
+	runCommand(command: string, cwd: string, options?: { timeoutMs?: number; background?: boolean; toolCallId?: string }): Promise<CommandResult>;
 	readTerminal?(sessionId: string): Promise<{ running: boolean; output: string } | undefined>;
 	killTerminal?(sessionId: string): Promise<string | undefined>;
 	/** Runs one program with an argument list. Forge tools use this so titles and paths are not shell text. */
@@ -208,6 +211,14 @@ export interface ModelProfile {
 	maxOutputTokens: number;
 }
 
+/** An agent the user wrote. It adds instructions and may limit the tools. */
+export interface CustomAgent {
+	name: string;
+	instructions: string;
+	/** Names of built-in and MCP tools. Absent means all tools. The mode limits stay on top, and the tools the loop itself needs are always kept. */
+	tools?: string[];
+}
+
 export interface RunOptions {
 	/** Overrides the host and the local detection. */
 	platform?: PlatformInfo;
@@ -222,6 +233,7 @@ export interface RunOptions {
 	skills?: Skill[];
 	invokedSkills?: string[];
 	rules?: string[];
+	customAgent?: CustomAgent;
 	repoMap?: string;
 	/** Path-scoped rules. The runtime appends a match to the tool result. */
 	globRules?: GlobRule[];

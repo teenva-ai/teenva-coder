@@ -9,7 +9,7 @@ import { detectPlatform, type PlatformInfo } from './platform-info.ts';
 import { searchGlobMatches } from './search-glob.ts';
 import { isInsideRoots } from './workspace-boundary.ts';
 import { chooseTerminalShell } from './terminal-shell.ts';
-import { TerminalBook, type TerminalRunOptions } from './terminal-sessions.ts';
+import { TerminalBook, type CommandOutputEvent, type TerminalRunOptions } from './terminal-sessions.ts';
 import type { BrowserRequest, BrowserResult, Diagnostic, TeenvaHost } from './types.ts';
 import { addGitWorktree, removeGitWorktree } from './worktree.ts';
 
@@ -42,6 +42,8 @@ export class DiskHost implements TeenvaHost {
 	private browserExitHook = false;
 	/** The platform with the shell that really runs the commands, so the model writes for it. */
 	readonly platform: PlatformInfo = { ...detectPlatform(), shell: chooseTerminalShell().kind };
+	/** Hears about commands of a tool call while they run. A background command goes on after its tool call. */
+	onCommandOutput?: (event: CommandOutputEvent) => void;
 
 	constructor(workspaceRoot: string, extraRoots: readonly string[] = []) {
 		this.workspaceRoot = path.resolve(workspaceRoot);
@@ -192,7 +194,7 @@ export class DiskHost implements TeenvaHost {
 
 	async runCommand(command: string, cwd: string, options?: TerminalRunOptions): Promise<{ exitCode: number; output: string; sessionId?: string }> {
 		const directory = this.inside(cwd || this.workspaceRoot, true);
-		return this.terminals.run(command, directory, options);
+		return this.terminals.run(command, directory, options, this.onCommandOutput);
 	}
 
 	async readTerminal(sessionId: string): Promise<{ running: boolean; output: string } | undefined> {

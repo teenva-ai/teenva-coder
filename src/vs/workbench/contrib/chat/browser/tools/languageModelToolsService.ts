@@ -45,7 +45,7 @@ import { ChatRequestToolReferenceEntry, toToolSetVariableEntry, toToolVariableEn
 import { IVariableReference } from '../../common/chatModes.js';
 import { ConfirmedReason, IChatService, IChatToolInvocation, ToolConfirmKind, ToolDeniedReason } from '../../common/chatService/chatService.js';
 import { ChatConfiguration, isAutoApproveLevel, isAutopilotLevel } from '../../common/constants.js';
-import { localChatSessionType } from '../../common/chatSessionsService.js';
+import { isAgentHostSessionResource, localChatSessionType } from '../../common/chatSessionsService.js';
 import { ILanguageModelChatMetadata } from '../../common/languageModels.js';
 import { IChatModel, IChatRequestModel } from '../../common/model/chatModel.js';
 import { ChatToolInvocation } from '../../common/model/chatProgressTypes/chatToolInvocation.js';
@@ -1382,14 +1382,19 @@ export class LanguageModelToolsService extends Disposable implements ILanguageMo
 		return inspected.policyValue === false;
 	}
 
+	/** A chat of an agent host never takes the level of another chat that happens to have the focus. */
+	private _getWidgetForApprovalLevel(chatSessionResource: URI) {
+		return this._chatWidgetService.getWidgetBySessionResource(chatSessionResource)
+			?? (isAgentHostSessionResource(chatSessionResource) ? undefined : this._chatWidgetService.lastFocusedWidget);
+	}
+
 	/**
 	 * Returns true if the session's current (live) permission picker level is auto-approve.
 	 * This checks the widget's current state, not what was stamped on the request,
 	 * so switching to Autopilot mid-session takes effect immediately.
 	 */
 	private _isSessionLiveAutoApproveLevel(chatSessionResource: URI): boolean {
-		const widget = this._chatWidgetService.getWidgetBySessionResource(chatSessionResource)
-			?? this._chatWidgetService.lastFocusedWidget;
+		const widget = this._getWidgetForApprovalLevel(chatSessionResource);
 		return !!widget && isAutoApproveLevel(widget.input.currentModeInfo.permissionLevel);
 	}
 
@@ -1411,8 +1416,7 @@ export class LanguageModelToolsService extends Disposable implements ILanguageMo
 	 * {@link _isSessionLiveAutoApproveLevel}, but excludes plain Auto-Approve.
 	 */
 	private _isSessionLiveAutopilotLevel(chatSessionResource: URI): boolean {
-		const widget = this._chatWidgetService.getWidgetBySessionResource(chatSessionResource)
-			?? this._chatWidgetService.lastFocusedWidget;
+		const widget = this._getWidgetForApprovalLevel(chatSessionResource);
 		return !!widget && isAutopilotLevel(widget.input.currentModeInfo.permissionLevel);
 	}
 

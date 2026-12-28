@@ -61,6 +61,27 @@ const PARENT_TOOLS: Record<AgentMode, string[]> = {
 	debug: [...READ_SIDE, 'run_tests', 'git_commit', 'create_pull_request', 'todo_write', 'finish', 'task', 'resume_task', 'interrupt_task', 'apply_task_patch', 'best_of_n', 'speak', 'remember'],
 };
 
+/** The loop needs these to work and to end, so a custom agent cannot leave them out. */
+const ALWAYS_KEPT_TOOLS = ['finish', 'present_plan', 'submit_review', 'ask_user', 'todo_write', 'load_skill', 'read_cached_output'];
+
+/** The tools a custom agent may use, or undefined when it sets no limit. */
+function customToolLimit(agent: RunOptions['customAgent']): ReadonlySet<string> | undefined {
+	if (!agent?.tools) {
+		return undefined;
+	}
+	const limit = new Set([...agent.tools, ...ALWAYS_KEPT_TOOLS]);
+	if (limit.has('edit')) {
+		// An edit is refused until the file was read.
+		limit.add('read_files');
+	}
+	return limit;
+}
+
+/** Sub-agents keep the tool limit of the custom agent. Its instructions are for the main run only. */
+function forSubagent(agent: RunOptions['customAgent']): RunOptions['customAgent'] {
+	return agent?.tools ? { name: agent.name, instructions: '', tools: agent.tools } : undefined;
+}
+
 export async function runAgent(options: RunOptions): Promise<RunResult> {
 	const sessionId = options.sessionId ?? allocateSessionId();
 	const denied = claimSession(options.host.workspaceRoot, sessionId);
@@ -252,6 +273,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 		}
 		const child = await runAgent({
 			...options,
+			customAgent: forSubagent(options.customAgent),
 			sessionId,
 			sessionLogId: `${sessionId}-child-${++childLogs}`,
 			steer: undefined,
@@ -304,6 +326,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 	const runAttempt = async (host: TeenvaHost, prompt: string) => {
 		const child = await runAgent({
 			...options,
+			customAgent: forSubagent(options.customAgent),
 			host,
 			sessionId: allocateSessionId(),
 			steer: undefined,
@@ -322,6 +345,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 	const extraRoots = options.host.extraRoots ?? [];
 	const platformNoteText = platformNote(platformInfo) + (extraRoots.length > 0 ? `\nThe user also lets you read and change files in: ${extraRoots.join(', ')}. Use the absolute path there.` : '');
 
+	const toolLimit = customToolLimit(options.customAgent);
 	const mcpToolNames = new Set<string>();
 	const ctx: ToolContext = {
 		host: options.host,
@@ -396,7 +420,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 		}
 		const memories = await readMemoriesForTask(options.host, options.isChild ? undefined : options.userMessage);
 		const tools = withoutSmallTaskTools(
-			await toolsForTurn(options.host, mode, profile, mcpToolNames, options.harnessTools === true),
+			await toolsForTurn(options.host, mode, profile, mcpToolNames, options.harnessTools === true, toolLimit),
 			options,
 			mode,
 			profile,
@@ -586,6 +610,8 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 			let blocked = false;
 			if (!decision.proceed) {
 				outcome = { success: false, output: decision.note || `${call.name} was blocked by a hook` };
+			} else if (toolLimit && !toolLimit.has(call.name)) {
+				outcome = { success: false, output: `${call.name} is not available: the custom agent ${options.customAgent?.name} does not list this tool. Use one of the offered tools.` };
 			} else {
 				const offered = toolNames.includes(call.name);
 				const tracked = guarded && offered ? tracker.trackedFiles(call.name, call.input) : [];
@@ -601,7 +627,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 					if (!isReadTool(call.name)) {
 						await runChanges.remember(tracked);
 					}
-					outcome = await executeTool(call.name, call.input, ctx);
+					outcome = await executeTool(call.name, call.input, { ...ctx, toolCallId: call.id });
 					if (guarded && offered) {
 						tracker.afterTool(call.name, call.input, outcome.output, !outcome.success, {
 							callId: call.id,
@@ -751,6 +777,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 	function promptFields(memories: string | undefined) {
 		return {
 			platformNote: platformNoteText,
+			customAgent: options.customAgent,
 			maxOutputTokens: options.profile.maxOutputTokens,
 			rules: options.rules ?? [],
 			repoMap: options.repoMap,
@@ -876,7 +903,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 				}
 			}
 			// The protocol variant depends on whether `best_practices` is offered; the built-in lists answer that before any turn.
-			session.setHasTool(toolsFor(mode, profile).some(tool => tool.name === BEST_PRACTICES_TOOL));
+			session.setHasTool(toolsFor(mode, profile).some(tool => tool.name === BEST_PRACTICES_TOOL) && toolLimit?.has(BEST_PRACTICES_TOOL) !== false);
 			await session.refresh();
 			if (profile !== 'parent' || options.isChild || !options.userMessage) {
 				return undefined;
@@ -1013,15 +1040,23 @@ async function toolsForTurn(
 	profile: RunOptions['agentProfile'],
 	mcpToolNames: Set<string>,
 	harness = false,
+	limit?: ReadonlySet<string>,
 ): Promise<ToolDefinition[]> {
-	const builtin = isReviewProfileName(profile)
+	const all = isReviewProfileName(profile)
 		? [...toolsFor(mode, profile), ...harnessToolsForMode('ask')]
 		: harness && profile !== 'explore' ? [...toolsFor(mode, profile), ...harnessToolsForMode(mode)] : toolsFor(mode, profile);
+	const builtin = limit ? all.filter(tool => limit.has(tool.name)) : all;
 	let extra: ToolDefinition[] = [];
 	try {
 		extra = (await host.listMcpTools?.()) ?? [];
 	} catch {
 		extra = [];
+	}
+	if (limit) {
+		extra = extra.filter(tool => limit.has(tool.name));
+	}
+	if (profile === 'explore' || isReviewProfileName(profile)) {
+		extra = extra.filter(tool => tool.readOnly !== false);
 	}
 	const merged = mergeMcpTools(builtin, extra);
 	mcpToolNames.clear();
@@ -1046,7 +1081,8 @@ function withoutSmallTaskTools(
 	profile: RunOptions['agentProfile'],
 	messages: ReadonlyArray<{ role: string }>,
 ): ToolDefinition[] {
-	if (options.isChild || options.userMessage === undefined || profile !== 'parent' || !promptTrimEnabled()) {
+	// The user picked the tools of a custom agent by name, so they stay.
+	if (options.isChild || options.userMessage === undefined || profile !== 'parent' || options.customAgent?.tools || !promptTrimEnabled()) {
 		return tools;
 	}
 	const size = classifyTask({

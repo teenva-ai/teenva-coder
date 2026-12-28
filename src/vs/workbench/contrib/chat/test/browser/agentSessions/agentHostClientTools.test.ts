@@ -16,7 +16,7 @@ import { ResourceMap, ResourceSet } from '../../../../../../base/common/map.js';
 import { extUriBiasedIgnorePathCase } from '../../../../../../base/common/resources.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { hasKey } from '../../../../../../base/common/types.js';
-import { constObservable, observableValue, autorun, type IObservable } from '../../../../../../base/common/observable.js';
+import { constObservable, observableValue, autorun, type IObservable, type IReader } from '../../../../../../base/common/observable.js';
 import { mock, upcastPartial } from '../../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 import { runWithFakedTimers } from '../../../../../../base/test/common/timeTravelScheduler.js';
@@ -64,7 +64,7 @@ import { IExtensionService } from '../../../../../services/extensions/common/ext
 import { CHAT_SUBAGENT_RESOURCE_QUERY_PARAM } from '../../../../../../platform/agentHost/common/agentHostSessionIdentity.js';
 import { AgentHostSessionHandler, toolDataToDefinition, toolResultToProtocol, UNOBSERVED_CLIENT_TOOL_GRACE_MS } from '../../../browser/agentSessions/agentHost/agentHostSessionHandler.js';
 import { COPILOT_AGENT_HOST_ONLY_TOOL_TAG } from '../../../browser/agentSessions/agentHost/agentHostToolUtils.js';
-import { AgentHostActiveClientService, IAgentHostActiveClientService } from '../../../browser/agentSessions/agentHost/agentHostActiveClientService.js';
+import { AgentHostActiveClientService, getAgentMcpToolName, IAgentHostActiveClientService } from '../../../browser/agentSessions/agentHost/agentHostActiveClientService.js';
 import { AgentHostMcpAppToolsService, IAgentHostMcpAppToolsService } from '../../../browser/agentSessions/agentHost/agentHostMcpAppToolsService.js';
 import { IAgentHostCustomizationService, NullAgentHostCustomizationService } from '../../../browser/agentSessions/agentHost/agentHostCustomizationService.js';
 import { AGENT_HOST_COPILOT_CLI_SESSION_TYPE, IAgentHostToolSetEnablementService, IToolEnablementState } from '../../../browser/agentSessions/agentHost/agentHostToolSetEnablementService.js';
@@ -143,6 +143,7 @@ suite('AgentHostClientTools', () => {
 			results?: () => readonly ITestResult[];
 			onResultsChanged?: Event<ResultChangeEvent>;
 		},
+		enablement: IObservable<IToolEnablementState> = constObservable<IToolEnablementState>({ toolSets: new Map(), tools: new Map() }),
 	) {
 		const instantiationService = disposables.add(new TestInstantiationService());
 		instantiationService.stub(IWorkspaceContextService, {
@@ -232,7 +233,7 @@ suite('AgentHostClientTools', () => {
 			},
 		} as Partial<ILanguageModelToolsService> as ILanguageModelToolsService);
 		instantiationService.stub(IAgentHostToolSetEnablementService, {
-			observe: () => constObservable<IToolEnablementState>({ toolSets: new Map(), tools: new Map() }),
+			observe: () => enablement,
 			getState: () => ({ toolSets: new Map(), tools: new Map() }),
 			setToolSetEnabled: () => { },
 			setToolEnabled: () => { },
@@ -586,14 +587,55 @@ suite('AgentHostClientTools', () => {
 		});
 	});
 
-	test('does not publish MCP tools as client tools even when an enabled tool set contains them', async () => {
+	test('publishes MCP tools under their own names for Copilot sessions only', async () => {
 		const tools = [mcpCreatePullRequestTool, createPullRequestTool];
-		const expected = [['create_pull_request', 'Create a GitHub pull request']];
+		const extensionTool = ['create_pull_request', 'Create a GitHub pull request'];
+		const mcpTool = [getAgentMcpToolName(mcpCreatePullRequestTool), 'Open new pull request (GitHub)'];
 		assert.deepStrictEqual({
 			local: await publishedTools(tools, AGENT_HOST_COPILOT_CLI_SESSION_TYPE),
 			remote: await publishedTools(tools, REMOTE_COPILOT_CLI_SESSION_TYPE),
 			other: await publishedTools(tools, 'agent-host-claude'),
-		}, { local: expected, remote: expected, other: expected });
+		}, { local: [extensionTool, mcpTool], remote: [extensionTool, mcpTool], other: [extensionTool] });
+	});
+
+	test('publishes the MCP tools that are on and follows changes', async () => {
+		const readOnlyTool: IToolData = { ...mcpCreatePullRequestTool, id: 'mcp_github_list', toolReferenceName: 'list', displayName: 'List', canRequestPreApproval: false };
+		const otherServerTool: IToolData = {
+			...mcpCreatePullRequestTool,
+			id: 'mcp_other_create',
+			source: { type: 'mcp', label: 'Other', serverLabel: 'Other', instructions: undefined, collectionId: 'user', definitionId: 'other' },
+		};
+		const tools = observableValue<readonly IToolData[]>('tools', [mcpCreatePullRequestTool, readOnlyTool]);
+		const enablement = observableValue<IToolEnablementState>('enablement', { toolSets: new Map(), tools: new Map() });
+		// The tool set of an MCP server is a deprecated one.
+		const serverSet = (id: string, label: string) => new class extends mock<IToolSet>() {
+			override readonly id = id;
+			override readonly deprecated = true;
+			override getTools(reader?: IReader): Iterable<IToolData> { return tools.read(reader).filter(tool => tool.source.label === label); }
+		};
+		const client = createActiveClientService(tools, constObservable([serverSet('github', 'GitHub'), serverSet('other', 'Other')]), undefined, undefined, undefined, undefined, enablement);
+		const scope = disposables.add(client.service.acquireScope(AGENT_HOST_COPILOT_CLI_SESSION_TYPE, []));
+		await scope.whenResolved();
+		const published = () => scope.tools.get().map(tool => [tool.name, tool.annotations?.readOnlyHint]);
+		const github = [getAgentMcpToolName(mcpCreatePullRequestTool), false];
+		const list = [getAgentMcpToolName(readOnlyTool), true];
+		const other = [getAgentMcpToolName(otherServerTool), false];
+
+		const initial = published();
+		tools.set([mcpCreatePullRequestTool, readOnlyTool, otherServerTool], undefined);
+		const serverStarted = published();
+		enablement.set({ toolSets: new Map(), tools: new Map([[readOnlyTool.id, false]]) }, undefined);
+		const toolOff = published();
+		enablement.set({ toolSets: new Map([['github', false]]), tools: new Map() }, undefined);
+		const serverOff = published();
+
+		assert.deepStrictEqual({ initial, serverStarted, toolOff, serverOff }, {
+			initial: [github, list],
+			serverStarted: [github, list, other],
+			toolOff: [github, other],
+			serverOff: [other],
+		});
+		assert.notStrictEqual(github[0], other[0]);
 	});
 
 	test('gates runTests and testFailure by workspace match, remote session type, controllers, and existing results', async () => {
@@ -1195,6 +1237,12 @@ suite('AgentHostClientTools', () => {
 				}
 				const entry = this._ensureLiveSubscription(StateComponents.Session, channelStr);
 				entry.state = sessionReducer(entry.state as SessionState, action as Parameters<typeof sessionReducer>[1], () => { });
+				entry.emitter.fire(entry.state);
+			}
+
+			setSessionConfig(session: string, config: SessionState['config']): void {
+				const entry = this._ensureLiveSubscription(StateComponents.Session, session);
+				entry.state = { ...entry.state as SessionState, config };
 				entry.emitter.fire(entry.state);
 			}
 
@@ -1978,6 +2026,142 @@ suite('AgentHostClientTools', () => {
 				completed: [{ channel: chat, success: false, code: 'toolUnavailable' }],
 			});
 		}));
+
+		/** Starts a call of an MCP tool the way the host reports it: running, and confirmed only because no question was needed. */
+		async function startMcpCall(
+			options: Parameters<typeof createHandlerWithMocks>[2],
+			config?: SessionState['config'],
+			tool = mcpCreatePullRequestTool,
+		) {
+			const mocks = createHandlerWithMocks(disposables, [createPullRequestTool, tool], options);
+			const { handler, connection, toolsService } = mocks;
+			const backendSession = AgentSession.uri('copilot', 'session-1').toString();
+			const chatURI = URI.parse(buildDefaultChatUri(backendSession));
+			const call = {
+				toolCallId: 'tool-call-1',
+				toolName: getAgentMcpToolName(tool)!,
+				displayName: 'Open new pull request (GitHub)',
+				invocationMessage: 'Open new pull request',
+				toolInput: '{"repo":"vscode"}',
+			};
+			if (config) {
+				connection.setSessionConfig(backendSession, config);
+			}
+			connection.applySessionAction(chatURI, chatTurnStarted('turn-1', 'open a pull request', '2025-01-01T00:00:00.000Z'));
+			connection.applySessionAction(chatURI, {
+				type: ActionType.ChatToolCallStart,
+				turnId: 'turn-1',
+				toolCallId: call.toolCallId,
+				toolName: call.toolName,
+				displayName: call.displayName,
+				contributor: { kind: ToolCallContributorKind.Client, clientId: connection.clientId },
+			});
+			connection.applySessionAction(chatURI, {
+				type: ActionType.ChatToolCallReady,
+				turnId: 'turn-1',
+				toolCallId: call.toolCallId,
+				invocationMessage: call.invocationMessage,
+				toolInput: call.toolInput,
+				confirmed: ToolCallConfirmationReason.NotNeeded,
+			});
+			await handler.provideChatSessionContent(URI.parse('agent-host-copilot:/session-1'), CancellationToken.None);
+			applyRunningClientExecution(connection, chatURI.toString(), 'turn-1', call);
+			await timeout(0);
+			await timeout(0);
+			const invocation = toolsService.begunToolCalls[0];
+			return { ...mocks, invocation, state: () => invocation?.state.get().type };
+		}
+
+		const autoApproveConfig = (values: Record<string, unknown>): SessionState['config'] => ({
+			schema: {
+				type: 'object',
+				properties: {
+					autoApprove: { type: 'string', title: 'Approvals', enum: ['default', 'assisted', 'autoApprove'], default: 'default' },
+					mode: { type: 'string', title: 'Mode', enum: ['interactive', 'plan', 'ask', 'autopilot'], default: 'interactive' },
+				},
+			},
+			values,
+		});
+
+		test('asks before an MCP tool runs although the host marks the call as confirmed', async () => {
+			const { connection, toolsService, invocation, state } = await startMcpCall({ requireConfirmation: true }, autoApproveConfig({ autoApprove: 'default', mode: 'interactive' }));
+			const waiting = { state: state(), preApproved: toolsService.invokedToolCalls[0]?.preApproved, executed: toolsService.executedToolCalls.length };
+
+			IChatToolInvocation.confirmWith(invocation, { type: ToolConfirmKind.UserAction });
+			await timeout(0);
+			await timeout(0);
+
+			assert.deepStrictEqual({ waiting, executed: toolsService.executedToolCalls.map(call => call.toolId), actions: getToolCallConfirmationAndCompletionActions(connection) }, {
+				waiting: { state: IChatToolInvocation.StateKind.WaitingForConfirmation, preApproved: undefined, executed: 0 },
+				executed: [mcpCreatePullRequestTool.id],
+				actions: [
+					{ type: ActionType.ChatToolCallConfirmed, approved: true, success: undefined, error: undefined },
+					{ type: ActionType.ChatToolCallComplete, approved: undefined, success: true, error: undefined },
+				],
+			});
+		});
+
+		for (const [name, reason] of [['denied', ToolConfirmKind.Denied], ['skipped', ToolConfirmKind.Skipped]] as const) {
+			test(`answers the host when the user refuses an MCP tool (${name})`, async () => {
+				const { connection, toolsService, invocation } = await startMcpCall({ requireConfirmation: true });
+
+				IChatToolInvocation.confirmWith(invocation, { type: reason });
+				await timeout(0);
+				await timeout(0);
+
+				assert.deepStrictEqual({ executed: toolsService.executedToolCalls.length, actions: getToolCallConfirmationAndCompletionActions(connection) }, {
+					executed: 0,
+					actions: [
+						{ type: ActionType.ChatToolCallConfirmed, approved: false, success: undefined, error: undefined },
+						{ type: ActionType.ChatToolCallComplete, approved: undefined, success: false, error: 'The user did not allow Open new pull request. It did not run. Do not try it again unless the user asks for it.' },
+					],
+				});
+			});
+		}
+
+		for (const values of [{ autoApprove: 'autoApprove', mode: 'interactive' }, { autoApprove: 'default', mode: 'autopilot' }]) {
+			test(`runs an MCP tool without a question when the chat allows everything (${values.autoApprove}, ${values.mode})`, async () => {
+				const { toolsService } = await startMcpCall({ requireConfirmation: true }, autoApproveConfig(values));
+
+				assert.deepStrictEqual({
+					executed: toolsService.executedToolCalls.length,
+					preApproved: toolsService.invokedToolCalls[0]?.preApproved?.type,
+					asked: toolsService.recordedStateKinds.get('tool-call-1')?.includes(IChatToolInvocation.StateKind.WaitingForConfirmation),
+				}, { executed: 1, preApproved: ToolConfirmKind.Setting, asked: false });
+			});
+		}
+
+		for (const requireConfirmation of [true, false]) {
+			test(`stops an MCP call when its request goes away (waiting for the user: ${requireConfirmation})`, async () => {
+				const invokeResult = new DeferredPromise<IToolResult>();
+				const { connection, toolsService } = await startMcpCall({ requireConfirmation, invokeResult });
+				const before = toolsService.invocationTokens[0]?.isCancellationRequested;
+
+				connection.applySessionAction(AgentSession.uri('copilot', 'session-1'), { type: ActionType.SessionInputNeededRemoved, id: 'exec-tool-call-1' });
+				await timeout(0);
+				await timeout(0);
+
+				assert.deepStrictEqual({
+					before,
+					after: toolsService.invocationTokens[0]?.isCancellationRequested,
+					executed: toolsService.executedToolCalls.length,
+					completions: getToolCallConfirmationAndCompletionActions(connection).filter(action => action.type === ActionType.ChatToolCallComplete).length,
+				}, { before: false, after: true, executed: requireConfirmation ? 0 : 1, completions: 0 });
+				invokeResult.complete({ content: [] });
+				await timeout(0);
+			});
+		}
+
+		test('reports an error inside an MCP result as a failure', async () => {
+			const invokeResult = new DeferredPromise<IToolResult>();
+			invokeResult.complete({
+				content: [{ kind: 'text', value: 'No access' }],
+				toolResultDetails: { input: '{}', output: [{ type: 'embed', isText: true, value: 'No access' }], isError: true },
+			});
+			const { connection } = await startMcpCall({ invokeResult });
+			await timeout(0);
+			assert.deepStrictEqual(getToolCallConfirmationAndCompletionActions(connection).at(-1), { type: ActionType.ChatToolCallComplete, approved: undefined, success: false, error: 'No access' });
+		});
 
 		test('resolves base64 referenced input before invoking an owned client tool', async () => {
 			const { handler, connection, toolsService } = createHandlerWithMocks(disposables, [testRunTaskTool]);

@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
 import type { IChannel } from '../../../../base/parts/ipc/common/ipc.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
@@ -71,7 +72,7 @@ suite('agentHostClientByokLmChannel', () => {
 				{ type: 'message', role: 'user', content: [{ type: 'text', text: 'ping' }] },
 			],
 		};
-		const result = await connection.chat(request);
+		const result = await connection.chat(request, CancellationToken.None);
 
 		assert.deepStrictEqual(seen, request);
 		assert.deepStrictEqual(result, {
@@ -86,7 +87,7 @@ suite('agentHostClientByokLmChannel', () => {
 
 	test('forwards a bridge error result unchanged', async () => {
 		const connection = bridge(handlerOf(async () => ({ output: [], error: 'no model' })));
-		const result = await connection.chat({ vendor: 'v', modelId: 'm', input: [] });
+		const result = await connection.chat({ vendor: 'v', modelId: 'm', input: [] }, CancellationToken.None);
 		assert.strictEqual(result.error, 'no model');
 	});
 

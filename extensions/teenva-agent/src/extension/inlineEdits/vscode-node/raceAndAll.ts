@@ -50,6 +50,7 @@ export function raceAndAll<T extends readonly unknown[]>(
 	});
 
 	const all = Promise.all(promises) as Promise<T>;
+	all.catch(() => { }); // `errorHandler` already got the error, and the caller may only use `first`
 
 	return { first, all };
 }
