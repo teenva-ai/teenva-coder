@@ -15,8 +15,11 @@ import {
 	compactionBudget,
 	estimateTokens,
 	fallbackSummary,
+	holdsRequest,
+	INPUT_WINDOW,
 	isSessionSummary,
 	parseCompactCommand,
+	partitionForRebuild,
 	partitionTranscript,
 	serializeSessionLog,
 	sessionLogPath,
@@ -37,13 +40,20 @@ import { DiskHost } from '../../../../../teenva-agent/src/disk-host.ts';
 import { missingNamesNote } from '../../../../../teenva-agent/src/missing-names.ts';
 import { FixChecks, findLogFiles } from '../../../../../teenva-agent/src/fix-checks.ts';
 import { DocCheck } from '../../../../../teenva-agent/src/doc-check.ts';
-import { REPEAT_LIMIT, REPEAT_WARNINGS } from '../../../../../teenva-agent/src/repeat-guard.ts';
+import { REPEAT_LIMIT, REPEAT_WARNINGS, type TurnStep } from '../../../../../teenva-agent/src/repeat-guard.ts';
+import { CLEAR_AT } from '../../../../../teenva-agent/src/agent-memory/clearing.ts';
+import { REMEMBER_TASK_TOOL, REMEMBER_TASK_TOOL_NAME, type MemoryMetrics, type MemorySession } from '../../../../../teenva-agent/src/agent-memory/session.ts';
+import { relativePath } from '../../../../../teenva-agent/src/agent-memory/text.ts';
+import { TurnOutputs } from '../../../../../teenva-agent/src/agent-memory/store.ts';
+import { agentMemoryFor, enforceAgentMemory, idleAgentMemory, refreshAgentMemoryFile, restoreAgentMemory, saveAgentMemory, setAgentMemoryExclusion } from './agentMemoryHost';
+import { takeLargeToolResult } from './largeToolResults';
+import { rememberTurnSteps } from './repeatGuard';
 import { FAILED_CHECK_NOTE, ProgressWatch, asksForFix } from '../../../../../teenva-agent/src/work-habits.ts';
 import { FRESH_REVIEW_SYSTEM, FRESH_REVIEW_TOOLS, freshReviewFindings, freshReviewNudge, freshReviewPrompt } from '../../../../../teenva-agent/src/fresh-review.ts';
 import { isTestPath } from '../../../../../teenva-agent/src/test-tool.ts';
 import { ReasoningFlow, type StepReasoning } from '../../../../../teenva-agent/src/reasoning-flow.ts';
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
-import { ToolResultCache } from '../../../../../teenva-agent/src/tool-cache.ts';
+import { ToolResultCache, type OutputStore } from '../../../../../teenva-agent/src/tool-cache.ts';
 import type { GlobRule, Message } from '../../../../../teenva-agent/src/types.ts';
 import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName, contentState, isEditOrCheck, isReadTool, readFileStates, sessionReadLedger, type FileStates } from '../../../../../teenva-agent/src/verification.ts';
 import { ContextUsageTracker, appendContextUsageSample, contextUsageEnabled } from '../../../../../teenva-agent/src/code-index/context-usage.ts';
@@ -62,10 +72,10 @@ import {
 	todosFromCalls,
 	workspaceSnapshotFromMessages,
 } from './codingAgentCompaction';
-import { rebuildWorkspaceNow, teenvaCodingAgentContextText } from './codingAgentContextPrompt';
+import { rebuildWorkspaceNow } from './codingAgentContextPrompt';
 import { beginCheckpoint, persistCheckpoint, recordTerminalRun } from './checkpointLedger';
 import { allowOutsideWorkspace } from './copilotLoopSetting';
-import { codingAgentReadOnlyBlock } from './codingAgentToolTrim';
+import { codingAgentReadOnlyBlock, CoreToolSet, LOAD_TOOLS_NAME, type LoadToolsDefinition } from './codingAgentToolTrim';
 import { ErrorBaseline } from './codingAgentErrorBaseline';
 import { TurnDiff } from './codingAgentTurnDiff';
 import { knowledgeAfterTool, knowledgeCounters } from './knowledgeSession';
@@ -270,7 +280,8 @@ export class CodingAgentTurn {
 	/** Content states from just before a read or edit ran, keyed by call id. */
 	private readonly statesBefore = new Map<string, FileStates>();
 	/** Full redacted tool text, keyed by the call id the session archive stores. The model transcript keeps the preview. */
-	private readonly fullToolText = new Map<string, string>();
+	private fullToolText: OutputStore = new Map<string, string>();
+	private turnOutputs: TurnOutputs | undefined;
 	private globRules: GlobRule[] | undefined;
 	private globRulesLoaded = false;
 	private agentStarted = false;
@@ -284,6 +295,18 @@ export class CodingAgentTurn {
 	private contextUsageFlushed = false;
 	/** Chat mode for this turn. Ask and Plan refuse write tools even if the model calls one. */
 	private modeName: string | undefined;
+	/** The chat's working memory. Only the main agent of a chat uses it. */
+	private memory: MemorySession | undefined;
+	private memoryReady: Promise<void> | undefined;
+	private memoryStart: MemoryMetrics | undefined;
+	private memoryObserved = false;
+	private memoryBytes = 0;
+	/** Old tool results replaced by a short reference, by call id. */
+	private readonly cleared = new Map<string, string>();
+	private readonly clearedReasoning = new Set<string>();
+	private clearedAtStep = -100;
+	private coreTools: CoreToolSet | undefined;
+	private readonly usedTools = new Set<string>();
 
 	constructor(
 		private readonly sessionId: string,
@@ -308,9 +331,86 @@ export class CodingAgentTurn {
 	}
 
 	/** The user's request. It decides which checks a fix gets. Only the first call counts. */
-	setTurnPrompt(prompt: string): void {
+	setTurnPrompt(prompt: string, withMemory = true): void {
 		this.turnPrompt ||= prompt;
 		this.fixChecks ??= new FixChecks(prompt);
+		if (!withMemory) {
+			this.memoryReady ??= Promise.resolve();
+		}
+		if (!this.memoryReady) {
+			this.memory = agentMemoryFor(this.workspaceRoot, this.sessionId);
+			const memory = this.memory;
+			const store = memory?.workspace.store;
+			if (store) {
+				const turn = `${this.sessionId}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+				this.cache.use(new TurnOutputs(store, turn, 'cache'));
+				this.turnOutputs = new TurnOutputs(store, turn, 'full');
+				this.fullToolText = this.turnOutputs;
+			}
+			this.memoryReady = memory ? (async () => {
+				await restoreAgentMemory(memory, this.sessionId);
+				memory.previewChars = 8 * 1024;
+				memory.forgetWorkingCode();
+				memory.task.begin(parseCompactCommand(prompt) ? '' : prompt);
+				this.memoryStart = { ...memory.metrics };
+			})() : Promise.resolve();
+		}
+	}
+
+	/** Files excluded from chat stay out of the working memory. */
+	setMemoryExclusion(hidden: (file: string) => Promise<boolean>): void {
+		if (this.memory && this.workspaceRoot) {
+			setAgentMemoryExclusion(this.workspaceRoot, hidden);
+		}
+	}
+
+	get promptSet(): boolean {
+		return this.memoryReady !== undefined;
+	}
+
+	keepTool(name: string): void {
+		this.usedTools.add(name);
+	}
+
+	get hasMemory(): boolean {
+		return this.memory !== undefined;
+	}
+
+	/** The tools to send: the core set, the loaded ones and the memory tool. */
+	toolsForRequest<T extends { name: string; description: string; inputSchema?: unknown }>(tools: readonly T[]): Array<T | LoadToolsDefinition> {
+		const all: Array<T | LoadToolsDefinition> = this.memory ? [...tools, REMEMBER_TASK_TOOL] : [...tools];
+		if (!this.turnPrompt) {
+			return all;
+		}
+		this.coreTools ??= new CoreToolSet();
+		return this.coreTools.select(all, { prompt: this.turnPrompt, used: this.usedTools });
+	}
+
+	/** Answers a tool that the coding agent handles itself. Undefined for every other tool. */
+	async ownToolResult(name: string, args: string): Promise<string | undefined> {
+		if (name === REMEMBER_TASK_TOOL_NAME) {
+			await this.memoryReady;
+			return this.memory ? this.memory.remember(args) : 'The working memory is off.';
+		}
+		if (name === LOAD_TOOLS_NAME) {
+			return this.coreTools ? this.coreTools.load(args) : 'All tools are already loaded.';
+		}
+		this.usedTools.add(name);
+		return undefined;
+	}
+
+	/** Runs a step of the working memory. A failure there never stops the turn. */
+	private async withMemory<T>(work: (memory: MemorySession) => Promise<T> | T): Promise<T | undefined> {
+		if (!this.memory) {
+			return undefined;
+		}
+		try {
+			await this.memoryReady;
+			return await work(this.memory);
+		} catch (err) {
+			this.log(`[CodingAgent] memory failed: ${errorText(err)}`);
+			return undefined;
+		}
 	}
 
 	/** Open the workspace code index in the background for the defs/refs signature gate. */
@@ -373,7 +473,23 @@ export class CodingAgentTurn {
 		this.recordScriptWrite(call);
 
 		// Edits on a file not read since it last changed, and another edit after two failed checks without looking.
-		const states = await this.fileStates(this.verification.trackedFiles(call.name, call.arguments));
+		const tracked = this.verification.trackedFiles(call.name, call.arguments);
+		const states = await this.fileStates(tracked);
+		if (call.isEdit && tracked.length > 0) {
+			const covered = await this.withMemory(async memory => {
+				const answers = new Map<string, boolean>();
+				for (const file of tracked) {
+					const answer = await memory.editCovered(file, parsed.input);
+					if (answer !== undefined) {
+						answers.set(file, answer);
+					}
+				}
+				return answers;
+			});
+			if (covered?.size) {
+				this.verification.noteRanges(covered);
+			}
+		}
 		const unverified = this.verification.beforeTool(call.name, call.arguments, states);
 		if (unverified) {
 			return { blockMessage: unverified, heldBack: true };
@@ -428,6 +544,7 @@ export class CodingAgentTurn {
 			const editedFiles = this.verification.trackedFiles(call.name, call.arguments).map(file => path.resolve(this.workspaceRoot ?? '', file));
 			this.errorBaseline.remember(editedFiles);
 			await this.turnDiff.remember(editedFiles);
+			await this.withMemory(memory => memory.beforeTool(call.name, editedFiles));
 			await this.checkpointBeforeFirstEdit(parsed);
 			const refusal = this.claimForEdit();
 			if (refusal) {
@@ -618,8 +735,11 @@ export class CodingAgentTurn {
 	}
 
 	/** A new reply of the model. Calls held back in one reply count as one failure, because the model sent them before it saw the first block. */
-	beginToolRound(): void {
+	beginToolRound(calls: ReadonlyArray<{ readonly name: string }> = []): void {
 		this.heldBackCounted = false;
+		if (calls.length > 0) {
+			this.memory?.beginStep(calls);
+		}
 	}
 
 	/**
@@ -709,8 +829,9 @@ export class CodingAgentTurn {
 		explicitFailure: boolean,
 		cancelled: boolean,
 	): Promise<CodingAgentSettledToolResult> {
-		const redacted = redactCodingAgentToolText(text);
-		const body = this.previewForTranscript(call.id, redacted);
+		const whole = takeLargeToolResult(call.id);
+		const redacted = redactCodingAgentToolText(whole !== undefined && text.includes('[Tool response was too long and was truncated.]') ? whole : text);
+		let body = this.memory ? redacted : this.previewForTranscript(call.id, redacted);
 		const glob = await this.globRuleSuffix(call.arguments);
 		const failedEarly = !cancelled && codingAgentToolResultFailed(redacted, explicitFailure);
 		const knowledge = cancelled ? '' : await this.knowledgeSuffix(call, redacted, failedEarly);
@@ -721,9 +842,30 @@ export class CodingAgentTurn {
 		if (!cancelled) {
 			const states = failed ? undefined : await this.statesAfter(call);
 			this.verification.afterTool(call.name, call.arguments, redacted, failed, { callId: coreToolCallId(call.id), states });
+			if (this.memory) {
+				const input = parseInput(call.arguments);
+				const paths = this.verification.trackedFiles(call.name, call.arguments);
+				const touched = paths.length > 0 ? paths : toolTouchedPaths(input);
+				if (call.isEdit && !failed && this.workspaceRoot) {
+					for (const file of touched) {
+						const relative = relativePath(this.workspaceRoot, file);
+						if (relative) {
+							await refreshAgentMemoryFile(this.workspaceRoot, relative);
+						}
+					}
+				}
+				const shown = await this.withMemory(memory => memory.afterTool({ id: coreToolCallId(call.id), name: call.name, input, output: redacted, failed }, touched)) ?? redacted;
+				body = this.previewForTranscript(call.id, shown);
+				if (shown !== redacted) {
+					this.fullToolText.set(coreToolCallId(call.id), redacted);
+				}
+			}
 			// Backend boosts (plan save, "Known fix" hint on a repeated failure). Best effort, bounded, silent on failure.
 			const hint = await observeBackendToolResult(this.sessionId, this.workspaceRoot, { name: call.name, arguments: call.arguments, text: redacted, failed });
 			knownFix = hint ? `\n${hint}` : '';
+		}
+		if (cancelled && this.memory) {
+			body = this.previewForTranscript(call.id, redacted);
 		}
 		this.statesBefore.delete(call.id);
 		this.reasoningFlow.noteTool(isEditOrCheck(call.name, call.arguments), failed);
@@ -829,6 +971,19 @@ export class CodingAgentTurn {
 			tokenEstimate: this.lastTokenEstimate,
 			retryClass: record.retryClass,
 		};
+		if (this.memory && this.memoryStart) {
+			const now = this.memory.metrics;
+			const start = this.memoryStart;
+			line.memory = {
+				savedTokens: now.savedTokens - start.savedTokens,
+				focusedReads: now.focusedReads - start.focusedReads,
+				repeatedReads: now.repeatedReads - start.repeatedReads,
+				clearedResults: now.clearedResults - start.clearedResults,
+				compactions: now.memoryCompactions - start.memoryCompactions,
+				ms: Math.round(now.memoryMs - start.memoryMs),
+				bytes: this.memoryBytes,
+			};
+		}
 		if (this.reviewMs !== undefined) {
 			line.reviewMs = this.reviewMs;
 			this.reviewMs = undefined;
@@ -1011,23 +1166,176 @@ export class CodingAgentTurn {
 	async compactIfNeeded(messages: Raw.ChatMessage[], endpoint: IChatEndpoint, location: ChatLocation, token: vscode.CancellationToken): Promise<Raw.ChatMessage[] | undefined> {
 		try {
 			this.rendered = messages;
-			const kept = this.withCompactedHistory(messages);
-			const converted = convertPrompt(kept ?? messages);
+			let kept = this.withCompactedHistory(messages);
+			if (this.cleared.size > 0 || this.clearedReasoning.size > 0) {
+				kept = this.withCleared(kept ?? messages);
+			}
+			let converted = convertPrompt(kept ?? messages);
 			// Also covers history that was shortened elsewhere, for example by the chat's own summary: those results are missing here.
 			this.verification.noteHistory(toolResultIds(converted.agents));
+			await this.observeMemory(converted);
 			const manual = compactCommandFrom(converted.agents);
-			const estimated = this.promptTokens(kept ?? messages, converted, teenvaReplaysReasoning(endpoint.model));
+			const replays = teenvaReplaysReasoning(endpoint.model);
+			let estimated = this.promptTokens(kept ?? messages, converted, replays);
+			if (!manual && this.memory && estimated > compactionBudget(INPUT_WINDOW) * CLEAR_AT) {
+				const cleared = await this.clearOld(kept ?? messages, converted, estimated, replays);
+				if (cleared) {
+					kept = cleared.messages;
+					converted = convertPrompt(kept);
+					estimated = cleared.tokens;
+				}
+			}
 			this.lastTokenEstimate = estimated;
 			const should = codingAgentShouldCompact(estimated) || manual !== undefined;
 			this.log(`[CodingAgent] tokens=${estimated} budget=${compactionBudget(0)} shouldCompact=${should} manual=${manual !== undefined}`);
-			if (!should) {
-				return kept;
-			}
-			return await this.compact(converted, endpoint, location, token, manual) ?? kept;
+			const result = should ? await this.compact(converted, endpoint, location, token, manual) ?? kept : kept;
+			this.noteTurnSteps(result ?? messages);
+			return await this.withTaskState(result, messages);
 		} catch (err) {
 			this.log(`[CodingAgent] compaction failed: ${errorText(err)}`);
 			return undefined;
 		}
+	}
+
+	private async observeMemory(converted: ConvertedPrompt): Promise<void> {
+		await this.withMemory(async memory => {
+			const full = this.compacted ? convertPrompt(this.rendered) : converted;
+			if (!this.memoryObserved) {
+				this.memoryObserved = true;
+				const start = this.requestIndex(full.agents);
+				memory.skip(start >= 0 ? full.agents.slice(0, start) : full.agents);
+				if (memory.task.corrections.length === 0) {
+					memory.task.adoptRequirements(`${full.systemText}\n${start >= 0 ? full.agents[start].content : ''}`);
+				}
+			}
+			memory.observe(full.agents, message => {
+				const raw = full.rawByAgent.get(message);
+				return raw ? replayedReasoning([raw]) : '';
+			});
+			memory.task.reads.setVisible(toolResultIds(converted.agents).filter(id => !this.cleared.has(id)));
+			if (this.workspaceRoot) {
+				this.memoryBytes = enforceAgentMemory(this.workspaceRoot);
+			}
+		});
+	}
+
+	/** Where this turn's request stands in the messages. */
+	private requestIndex(messages: readonly Message[]): number {
+		if (!this.turnPrompt.trim()) {
+			return -1;
+		}
+		let loose = -1;
+		const probe = this.turnPrompt.trim().slice(0, 200);
+		for (let index = messages.length - 1; index >= 0; index--) {
+			const message = messages[index];
+			if (message.role !== 'user' || isSessionSummary(message)) {
+				continue;
+			}
+			if (message.content.includes(probe)) {
+				return index;
+			}
+			if (loose < 0 && holdsRequest([message], this.turnPrompt)) {
+				loose = index;
+			}
+		}
+		return loose;
+	}
+
+	/** Stage 1: old tool results become short references. Done in batches, so the prompt cache mostly holds. */
+	private async clearOld(messages: Raw.ChatMessage[], converted: ConvertedPrompt, estimated: number, replays: boolean): Promise<{ messages: Raw.ChatMessage[]; tokens: number } | undefined> {
+		const memory = this.memory;
+		if (!memory || memory.task.step - this.clearedAtStep < 4) {
+			return undefined;
+		}
+		const plan = await this.withMemory(session => session.clearing(converted.agents, new Set(this.cleared.keys())));
+		if (!plan || plan.results.size === 0) {
+			return undefined;
+		}
+		this.clearedAtStep = memory.task.step;
+		for (const [id, text] of plan.results) {
+			this.cleared.set(id, text);
+		}
+		if (replays) {
+			for (const id of plan.reasoning) {
+				this.clearedReasoning.add(id);
+			}
+		}
+		const next = this.withCleared(messages);
+		const tokens = Math.max(0, estimated - plan.savedTokens);
+		const calls = callIds(next);
+		this.promptUsage = calls.size > 0 ? { tokens, calls } : undefined;
+		this.verification.noteHistory(toolResultIds(converted.agents).filter(id => !this.cleared.has(id)), toolResultIds(converted.agents));
+		this.log(`[CodingAgent] cleared ${plan.results.size} old tool results, about ${plan.savedTokens} tokens`);
+		return { messages: next, tokens };
+	}
+
+	private withCleared(messages: readonly Raw.ChatMessage[]): Raw.ChatMessage[] {
+		return messages.map(message => {
+			if (message.role === Raw.ChatRole.Tool && message.toolCallId) {
+				const text = this.cleared.get(coreToolCallId(message.toolCallId));
+				return text === undefined ? message : { ...message, content: [toTextPart(text)] };
+			}
+			if (message.role === Raw.ChatRole.Assistant && message.toolCalls?.length && this.clearedReasoning.has(coreToolCallId(message.toolCalls[0].id))) {
+				const content = message.content.filter(part => part.type !== Raw.ChatCompletionContentPartKind.Opaque || !rawPartAsThinkingData(part));
+				return content.length === message.content.length ? message : { ...message, content };
+			}
+			return message;
+		});
+	}
+
+	/** The task state goes after the latest tool result. */
+	private async withTaskState(result: Raw.ChatMessage[] | undefined, original: Raw.ChatMessage[]): Promise<Raw.ChatMessage[] | undefined> {
+		const memory = this.memory;
+		if (!memory) {
+			return result;
+		}
+		const messages = result ?? original;
+		let index = messages.length - 1;
+		while (index >= 0 && messages[index].role === Raw.ChatRole.User) {
+			index--;
+		}
+		const last = messages[index];
+		if (!last || last.role !== Raw.ChatRole.Tool || !Array.isArray(last.content)) {
+			return result;
+		}
+		const tail = await this.withMemory(async session => {
+			await session.followStep(compactionBudget(INPUT_WINDOW));
+			return session.tail();
+		});
+		if (!tail) {
+			return result;
+		}
+		const copy = messages.slice();
+		copy[index] = { ...last, content: [...last.content, toTextPart(`\n\n${tail}`)] };
+		return copy;
+	}
+
+	/** Lets the repeat guard see the whole turn, also after a compaction. */
+	private noteTurnSteps(sent: readonly Raw.ChatMessage[]): void {
+		if (!repeatGuardEnabled() || (!this.compacted && this.cleared.size === 0)) {
+			return;
+		}
+		const lastCall = [...sent].reverse().find(message => message.role === Raw.ChatRole.Assistant && message.toolCalls?.length);
+		const id = lastCall?.role === Raw.ChatRole.Assistant ? lastCall.toolCalls?.[0]?.id : undefined;
+		if (!id) {
+			return;
+		}
+		const full = convertPrompt(this.rendered);
+		const start = this.requestIndex(full.agents);
+		if (start < 0) {
+			return;
+		}
+		const turn = full.agents.slice(start + 1);
+		const results = new Map(turn.flatMap(message => message.role === 'tool' && message.toolCallId ? [[message.toolCallId, this.fullToolText.get(message.toolCallId) ?? message.content] as const] : []));
+		const steps: TurnStep[] = turn.filter(message => message.role === 'assistant').slice(-16).map(message => {
+			const raw = full.rawByAgent.get(message);
+			return {
+				text: message.content,
+				thinking: raw ? replayedReasoning([raw]) : '',
+				calls: (message.toolCalls ?? []).map(call => ({ name: call.name, input: call.input, result: results.get(call.id) ?? '' })),
+			};
+		});
+		rememberTurnSteps(id, steps);
 	}
 
 	/** The provider's token count for a prompt that was just sent. */
@@ -1073,7 +1381,8 @@ export class CodingAgentTurn {
 	/** One overflow compaction. The caller retries the request once with the result. */
 	async compactAfterOverflow(messages: Raw.ChatMessage[], endpoint: IChatEndpoint, location: ChatLocation, token: vscode.CancellationToken): Promise<Raw.ChatMessage[] | undefined> {
 		try {
-			return await this.compact(convertPrompt(messages), endpoint, location, token, undefined, true);
+			const compacted = await this.compact(convertPrompt(withoutTaskState(messages)), endpoint, location, token, undefined, true);
+			return compacted ? this.withTaskState(compacted, compacted) : undefined;
 		} catch (err) {
 			this.log(`[CodingAgent] overflow compaction failed: ${errorText(err)}`);
 			return undefined;
@@ -1087,6 +1396,14 @@ export class CodingAgentTurn {
 		if (finalText && archived.at(-1)?.content !== finalText) {
 			archived.push({ role: 'assistant', content: finalText });
 		}
+		await this.withMemory(async memory => {
+			memory.observe(archived, message => {
+				const raw = converted.rawByAgent.get(message);
+				return raw ? replayedReasoning([raw]) : '';
+			});
+			memory.forgetWorkingCode();
+			await saveAgentMemory(memory, this.sessionId);
+		});
 		if (archived.length === 0) {
 			return;
 		}
@@ -1094,6 +1411,12 @@ export class CodingAgentTurn {
 	}
 
 	release(): void {
+		this.turnOutputs?.drop();
+		this.turnOutputs = undefined;
+		this.archive = [];
+		if (this.memory) {
+			idleAgentMemory(this.memory);
+		}
 		if (!this.claimedRoot) {
 			return;
 		}
@@ -1288,14 +1611,32 @@ export class CodingAgentTurn {
 				tailTokens = 0;
 			}
 		}
+		const rebuild = !manual && this.memory && this.memory.task.usable ? partitionForRebuild(agents, overflow ? codingAgentTailTokens(attempt + 1) : undefined) : undefined;
+		const usual = { head, tail };
+		if (rebuild && rebuild.head.length > 0) {
+			head = rebuild.head;
+			tail = rebuild.tail;
+		}
 		if (head.length === 0) {
 			this.log(`[CodingAgent] compaction attempt ${attempt} kept the whole transcript (tail ${tailTokens})`);
 			return undefined;
 		}
 		await this.fireHook('pre_compact', {}, false);
 		await this.remember(full.agents);
+		const request = this.requestMessage(full);
+		const fromMemory = rebuild && rebuild.head === head ? await this.withMemory(memory => {
+			memory.task.reads.setVisible(toolResultIds(tail).filter(id => !this.cleared.has(id)));
+			return memory.summary(compactionBudget(INPUT_WINDOW), false);
+		}) : undefined;
+		if (!fromMemory) {
+			this.memory?.forgetWorkingCode();
+			if (usual.head.length > 0) {
+				head = usual.head;
+				tail = usual.tail;
+			}
+		}
 		const summarySource = attempt === 0 ? codingAgentMessagesToSummarize(agents) : summaryHead(head, tail);
-		const summaryText = await this.summarize(summarySource, endpoint, location, token, manual?.focus);
+		const summaryText = fromMemory ?? await this.summarize(summarySource, endpoint, location, token, manual?.focus);
 		if (token.isCancellationRequested) {
 			return undefined;
 		}
@@ -1313,10 +1654,16 @@ export class CodingAgentTurn {
 		this.compactionCount++;
 		this.verification.noteHistory(toolResultIds(tail), toolResultIds(converted.agents));
 		this.log(`[CodingAgent] compacted attempt ${attempt} head=${head.length} tail=${tailRaw.length} tailTokens=${tailTokens}`);
-		const now = await this.workspaceNow(full.agents);
+		const now = fromMemory ? undefined : await this.workspaceNow(full.agents);
 		const earlier = this.compacted?.now;
 		const system = earlier ? converted.system.filter(message => messageText(message) !== earlier) : converted.system;
-		const history = [userMessage(summary.content), ...tailRaw];
+		// The request always stays in the prompt, word for word.
+		const missing = request !== undefined && !holdsRequest(tail, this.turnPrompt);
+		const earlierTask = fromMemory && this.memory && this.memory.task.request !== this.turnPrompt.trim() ? `Task: ${this.memory.task.request}\n\n` : '';
+		const summaryRaw = userMessage(earlierTask ? summary.content.replace('\n\n', `\n\n${earlierTask}`) : summary.content);
+		const history = fromMemory && missing
+			? [request, summaryRaw, ...tailRaw]
+			: [summaryRaw, ...(missing ? [request] : []), ...tailRaw];
 		const calls = callIds(this.rendered);
 		const trailing = this.rendered.slice(lastCallIndex(this.rendered, calls) + 1);
 		this.compacted = calls.size > 0 ? { calls, trailing: new Set(trailing.map(messageText)), now, messages: history } : undefined;
@@ -1355,27 +1702,30 @@ export class CodingAgentTurn {
 		return fallbackSummary(messages);
 	}
 
-	/** Todos, git status, and files written, reloaded the way `buildSystemPrompt` does after compaction. */
+	/** This turn's request as the loop rendered it, or its text when the render lost it. */
+	private requestMessage(full: ConvertedPrompt): Raw.ChatMessage | undefined {
+		const prompt = this.turnPrompt.trim();
+		if (!prompt || parseCompactCommand(prompt)) {
+			return undefined;
+		}
+		const index = this.requestIndex(full.agents);
+		return (index >= 0 ? full.rawByAgent.get(full.agents[index]) : undefined) ?? userMessage(prompt);
+	}
+
+	/** Todos, git status, and files written. The workspace context is already in the system prompt. */
 	private async workspaceNow(messages: Message[]): Promise<string | undefined> {
 		if (!this.workspaceRoot) {
 			return undefined;
 		}
 		try {
 			const snapshot = workspaceSnapshotFromMessages(messages);
-			const [text, reloaded] = await Promise.all([
-				rebuildWorkspaceNow({
-					workspaceRoot: this.workspaceRoot,
-					todos: snapshot.todos,
-					filesWritten: snapshot.filesWritten,
-					filesTouched: snapshot.filesTouched,
-				}),
-				teenvaCodingAgentContextText(this.workspaceRoot),
-			]);
-			const disk = reloaded.trim()
-				? `# Reloaded from disk\n\nPrefer this over the summary, and over an older rules block, if they disagree.\n\n${reloaded.trim()}`
-				: '';
-			const combined = [disk, text.trim()].filter(part => part.length > 0).join('\n\n');
-			return combined.length > 0 ? combined : undefined;
+			const text = (await rebuildWorkspaceNow({
+				workspaceRoot: this.workspaceRoot,
+				todos: snapshot.todos,
+				filesWritten: snapshot.filesWritten,
+				filesTouched: snapshot.filesTouched,
+			})).trim();
+			return text.length > 0 ? text : undefined;
 		} catch (err) {
 			this.log(`[CodingAgent] workspace-now reload failed: ${errorText(err)}`);
 			return undefined;
@@ -1383,7 +1733,7 @@ export class CodingAgentTurn {
 	}
 
 	private async remember(messages: Message[]): Promise<void> {
-		const fresh = messages.filter(message => !isSessionSummary(message)).map(message => this.archiveMessage(message));
+		const fresh = messages.filter(message => !isSessionSummary(message)).map(message => cloneMessage(message));
 		if (this.archive.length === 0) {
 			this.archive = fresh;
 		} else {
@@ -1407,7 +1757,7 @@ export class CodingAgentTurn {
 		const file = sessionLogPath(this.workspaceRoot, this.sessionId);
 		try {
 			await mkdir(path.dirname(file), { recursive: true });
-			await writeFile(file, serializeSessionLog(this.archive), 'utf8');
+			await writeFile(file, serializeSessionLog(this.archive.map(message => this.archiveMessage(message))), 'utf8');
 		} catch (err) {
 			this.log(`[CodingAgent] session archive write failed: ${errorText(err)}`);
 		}
@@ -1429,6 +1779,16 @@ interface CompactedHistory {
 	readonly now: string | undefined;
 	/** The summary and the messages kept word for word. */
 	readonly messages: readonly Raw.ChatMessage[];
+}
+
+function withoutTaskState(messages: Raw.ChatMessage[]): Raw.ChatMessage[] {
+	return messages.map(message => {
+		const part = message.role === Raw.ChatRole.Tool && Array.isArray(message.content) ? message.content.at(-1) : undefined;
+		if (message.role !== Raw.ChatRole.Tool || part?.type !== Raw.ChatCompletionContentPartKind.Text || !part.text.startsWith('\n\n[Task state]')) {
+			return message;
+		}
+		return { ...message, content: message.content.slice(0, -1) };
+	});
 }
 
 function messageCallIds(message: Raw.ChatMessage): string[] {

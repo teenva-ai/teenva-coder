@@ -613,8 +613,17 @@ export class VerificationTracker {
 		this.visibleCalls = now;
 	}
 
+	/** Per-range answers for the next edit, keyed by the paths `trackedFiles` returns. */
+	noteRanges(covered: ReadonlyMap<string, boolean>): void {
+		this.ranges = new Map([...covered].map(([file, value]) => [this.resolve(file), value]));
+	}
+
+	private ranges = new Map<string, boolean>();
+
 	/** A message when this call should not run yet, otherwise undefined. `states` is the content on disk right now. */
 	beforeTool(rawName: string, rawInput: unknown, states?: FileStates): string | undefined {
+		const ranges = this.ranges;
+		this.ranges = new Map();
 		const name = canonicalToolName(rawName);
 		if (!EDIT_TOOLS.has(name)) {
 			return undefined;
@@ -630,6 +639,14 @@ export class VerificationTracker {
 		for (const target of targets.existing) {
 			const key = this.resolve(target);
 			const state = states?.get(target);
+			const range = ranges.get(key);
+			if (range === true) {
+				continue;
+			}
+			if (range === false && this.options.readBeforeEdit && !(this.readGateShown.has(key) && this.readGateShown.get(key) === state)) {
+				this.readGateShown.set(key, state);
+				return `Blocked once: the lines this edit changes in ${target} were not shown to you. Call ${this.options.readTool} on that part of the file, then repeat the edit.`;
+			}
 			if (this.knows(key, state) || (this.readGateShown.has(key) && this.readGateShown.get(key) === state)) {
 				continue;
 			}

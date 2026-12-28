@@ -387,8 +387,7 @@
             }
           },
           "required": [
-            "query",
-            "isRegexp"
+            "query"
           ]
         }
       },
@@ -442,12 +441,22 @@
             "endLine": {
               "type": "number",
               "description": "The inclusive line number to end reading at, 1-based."
+            },
+            "symbol": {
+              "type": "string",
+              "description": "Optional: read only this function, class or type."
+            },
+            "focus": {
+              "type": "string",
+              "description": "Optional: a few words on what you are looking for in the file."
+            },
+            "full": {
+              "type": "boolean",
+              "description": "Optional: return the whole range as asked."
             }
           },
           "required": [
-            "filePath",
-            "startLine",
-            "endLine"
+            "filePath"
           ]
         }
       },
@@ -3446,6 +3455,12 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "Send the model only the tool schemas a request can use. Ask mode loses the tools that write files or run commands, and browser, notebook, GitHub and VS Code API tools are left out unless the request mentions them. Fewer tools means a shorter prompt and fewer wrong-tool choices."
+          },
+          "teenva.agent.memory.maxMB": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0,
+            "markdownDescription": "The most RAM in MB the agent's working memory may use for its cache. The rest is kept in a local database. `0` uses 0.25% of this computer's RAM, between 16 MB and 64 MB."
           },
           "teenva.agent.trimPrompt": {
             "type": "boolean",

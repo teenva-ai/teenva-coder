@@ -38,6 +38,7 @@ import { formatUriForFileWidget } from '../common/toolUtils';
 import { getImageMimeType } from './imageToolUtils';
 import { assertFileNotContentExcluded, isFileExternalAndNeedsConfirmation, resolveToolInputPath } from './toolUtils';
 import { IGrepResultService } from './grepResultService';
+import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { IRegionContextProviderService, type PathInfo, type RegionResult } from '../../../platform/languageContextProvider/common/regionContextProvider';
 import { Disposable } from '../../../util/vs/base/common/lifecycle';
 
@@ -66,6 +67,33 @@ export const getReadFileV2Description = (orig: vscode.LanguageModelToolInformati
 	} satisfies ObjectJsonSchema,
 	fullReferenceName: orig.fullReferenceName
 });
+
+const FOCUS_INPUTS = {
+	symbol: { type: 'string', description: 'Optional: read only this function, class or type.' },
+	focus: { type: 'string', description: 'Optional: a few words on what you are looking for in the file.' },
+	full: { type: 'boolean', description: 'Optional: return the whole range as asked.' },
+};
+
+/** Shows the focused-read inputs only while focused reads are on. */
+export function readFileDefinition(tool: vscode.LanguageModelToolInformation, focused: boolean): vscode.LanguageModelToolInformation {
+	const schema = tool.inputSchema as { properties?: Record<string, unknown> } | undefined;
+	if (!schema?.properties) {
+		return tool;
+	}
+	const properties = { ...schema.properties };
+	for (const [key, value] of Object.entries(FOCUS_INPUTS)) {
+		if (focused) {
+			properties[key] = value;
+		} else {
+			delete properties[key];
+		}
+	}
+	const description = focused
+		? 'Read a file. Line numbers are 1-indexed. A wide range returns the part that matters for the task and an outline of the rest. Use symbol, focus or a narrow range for an exact part, or full for the whole range.'
+		: tool.description;
+	const required = 'startLine' in properties ? (focused ? ['filePath'] : ['filePath', 'startLine', 'endLine']) : (schema as { required?: string[] }).required;
+	return { ...tool, description, inputSchema: { ...schema, properties, required } };
+}
 
 export interface IReadFileParamsV1 {
 	filePath: string;
@@ -109,7 +137,8 @@ const getParamRanges = (params: ReadFileParams, snapshot: NotebookDocumentSnapsh
 		truncated = limit !== params.limit && end < snapshot.lineCount;
 	} else {
 		start = clamp(params.startLine, 1, snapshot.lineCount);
-		end = clamp(params.endLine, 1, snapshot.lineCount);
+		end = clamp(params.endLine ?? start + MAX_LINES_PER_READ - 1, 1, snapshot.lineCount);
+		truncated = params.endLine === undefined && end < snapshot.lineCount;
 	}
 
 	if (start > end) {
@@ -505,11 +534,10 @@ export class ReadFileTool extends Disposable implements ICopilotTool<ReadFilePar
 	}
 
 	public alternativeDefinition(originTool: vscode.LanguageModelToolInformation): vscode.LanguageModelToolInformation {
-		if (this.configurationService.getExperimentBasedConfig<boolean>(ConfigKey.TeamInternal.EnableReadFileV2, this.experimentationService)) {
-			return getReadFileV2Description(originTool);
-		}
-
-		return originTool;
+		const tool = this.configurationService.getExperimentBasedConfig<boolean>(ConfigKey.TeamInternal.EnableReadFileV2, this.experimentationService)
+			? getReadFileV2Description(originTool)
+			: originTool;
+		return readFileDefinition(tool, useCopilotAgentLoop());
 	}
 
 	private async getSnapshot(uri: URI) {

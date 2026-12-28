@@ -42,7 +42,7 @@ import { NotebookSummaryChange } from '../panel/notebookSummaryChangePrompt';
 import { UserPreferences } from '../panel/preferences';
 import { ChatToolCalls } from '../panel/toolCalling';
 import { AgentMultirootWorkspaceStructure } from '../panel/workspace/workspaceStructure';
-import { TeenvaCodingAgentContext, teenvaCodingAgentContextText, workspaceRootFromToken } from '../../../teenvaAgent/codingAgentContextPrompt';
+import { TeenvaCodingAgentContext, teenvaCodingAgentContextText, withoutMemoryNotes, workspaceRootFromToken } from '../../../teenvaAgent/codingAgentContextPrompt';
 import { assembleTeenvaContext, renderKnowledgeTurn, startKnowledgeTurn } from '../../../teenvaAgent/knowledgeSession';
 import { teenvaPreRetrievalText } from '../../../teenvaAgent/preRetrievalContext';
 import { activeEditorPaths } from '../../../teenvaAgent/retrievalSources';
@@ -162,7 +162,8 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 			// The rules for this task share the pre-retrieval budget: the retrieved code is counted first.
 			const knowledgeRules = await renderKnowledgeTurn(knowledgeTurn, retrieved);
 			// Order: stable instructions and context, then the protocol and digest (stable for the session), then what changes per turn.
-			teenvaContext = assembleTeenvaContext({ contextText, knowledgeSystem: knowledgeTurn?.system, retrieved, knowledgeRules, backendText });
+			const mainAgent = !this.props.promptContext.request?.subAgentInvocationId && !this.props.promptContext.tools?.subAgentInvocationId;
+			teenvaContext = assembleTeenvaContext({ contextText: mainAgent ? contextText : withoutMemoryNotes(contextText), knowledgeSystem: knowledgeTurn?.system, retrieved, knowledgeRules, backendText });
 			customAgentPrompt = customAgentPromptForContext(agents, {
 				request: this.props.promptContext.request,
 				tools: this.props.promptContext.tools,

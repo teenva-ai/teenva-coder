@@ -173,3 +173,77 @@ export function toolTaskSize(context: TrimContext & { sessionKey?: string }, env
 export function resetToolTaskSizeMemo(): void {
 	sizeMemo.clear();
 }
+
+export const LOAD_TOOLS_NAME = 'load_tools';
+
+/** Tools sent with every request. The others wait until the model loads them. */
+const CORE_TOOLS = new Set([
+	'read_file', 'grep_search', 'file_search', 'list_dir', 'semantic_search', 'explore_code', 'find_references', 'runTests', 'run_tests',
+	'replace_string_in_file', 'multi_replace_string_in_file', 'apply_patch', 'insert_edit_into_file', 'edit_files',
+	'create_file', 'create_directory', 'run_in_terminal', 'get_terminal_output', 'manage_todo_list', 'get_errors',
+	'read_cached_output', 'remember_task', 'best_practices',
+	// The system prompt and the chat modes point at these.
+	'skill', 'task_complete', 'report_voice_progress', 'vscode_askQuestions', 'vscode_reviewPlan', 'switch_agent', 'tool_search',
+]);
+
+/** Tools that are loaded for one turn. */
+export class CoreToolSet {
+	private readonly loaded = new Set<string>();
+	private hidden: string[] = [];
+
+	/** The core tools, the loaded ones and `load_tools` for the rest. */
+	select<T extends { name: string; description: string; inputSchema?: unknown }>(tools: readonly T[], context: { prompt?: string; used?: Iterable<string> } = {}): Array<T | LoadToolsDefinition> {
+		const prompt = context.prompt ?? '';
+		for (const name of context.used ?? []) {
+			this.loaded.add(name);
+		}
+		const wanted = (name: string) => CORE_TOOLS.has(name) || this.loaded.has(name)
+			|| (BROWSER_TOOLS.has(name) && needsBrowserTools(prompt))
+			|| (NOTEBOOK_TOOLS.has(name) && MENTIONS.notebook.test(prompt))
+			|| (GITHUB_TOOLS.has(name) && MENTIONS.github.test(prompt))
+			|| (WEB_TOOLS.has(name) && /https?:|www\./i.test(prompt))
+			|| (name === 'runSubagent' && /\bsub-?agents?\b/i.test(prompt))
+			|| (name === 'memory' && /\b(?:remember|memory|forget)\b/i.test(prompt))
+			|| ((name === 'find_components' || name === 'ui_lint') && /\b(?:ui|page|component|button|form|layout|screen|css|frontend)\b/i.test(prompt))
+			|| (name === 'web_search' && /https?:|www\.|\b(?:internet|online|web search)\b/i.test(prompt))
+			|| (name.length > 6 && name.includes('_') && prompt.includes(name));
+		const shown = tools.filter(tool => wanted(tool.name));
+		this.hidden = tools.filter(tool => !wanted(tool.name)).map(tool => tool.name);
+		if (this.hidden.length < 4) {
+			this.hidden = [];
+			return [...tools];
+		}
+		return [...shown, {
+			name: LOAD_TOOLS_NAME,
+			description: `Load more tools for this turn. They can be called from the next step on. Available: ${this.hidden.join(', ')}.`,
+			inputSchema: {
+				type: 'object',
+				properties: { names: { type: 'array', items: { type: 'string' }, description: 'Names of the tools to load.' } },
+				required: ['names'],
+			},
+		}];
+	}
+
+	load(args: string): string {
+		let names: unknown;
+		try {
+			names = (JSON.parse(args) as { names?: unknown }).names;
+		} catch {
+			names = undefined;
+		}
+		const list = (typeof names === 'string' ? names.split(/[\s,]+/) : Array.isArray(names) ? names : []).filter((name): name is string => typeof name === 'string' && name.length > 0);
+		const found = list.filter(name => this.hidden.includes(name) || this.loaded.has(name));
+		found.forEach(name => this.loaded.add(name));
+		const missing = list.filter(name => !found.includes(name));
+		return [
+			found.length ? `Loaded: ${found.join(', ')}. Call them now.` : 'No tool was loaded.',
+			missing.length ? `Unknown: ${missing.join(', ')}.` : '',
+		].filter(Boolean).join(' ');
+	}
+}
+
+export interface LoadToolsDefinition {
+	readonly name: string;
+	readonly description: string;
+	readonly inputSchema: Record<string, unknown>;
+}

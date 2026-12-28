@@ -703,6 +703,11 @@ class DefaultToolCallingLoop extends ToolCallingLoop<IDefaultToolLoopOptions> {
 		return buildPromptResult;
 	}
 
+	protected override usesAgentMemory(): boolean {
+		const id = this.options.intent?.id;
+		return (id === Intent.Agent || id === Intent.AskAgent) && !this.options.request.subAgentInvocationId && !this.options.invocation.endpoint.supportsToolSearch;
+	}
+
 	protected override async fetch(opts: ToolCallingLoopFetchOptions, token: CancellationToken): Promise<ChatResponse> {
 		const messageSourcePrefix = this.options.location === ChatLocation.Editor ? 'inline' : 'chat';
 		const debugName = this.options.request.subAgentInvocationId ?

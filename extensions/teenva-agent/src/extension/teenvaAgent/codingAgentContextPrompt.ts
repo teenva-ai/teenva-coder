@@ -15,6 +15,7 @@ import { workspaceBoundaryNote } from '../../../../../teenva-agent/src/workspace
 import { uiGuidanceBlock } from '../../../../../teenva-agent/src/ui-guidance.ts';
 import { DELEGATION_NOTE, WORKING_STYLE_NOTE } from '../../../../../teenva-agent/src/working-style.ts';
 import type { Skill, TeenvaHost } from '../../../../../teenva-agent/src/types.ts';
+import { MEMORY_STYLE_NOTE } from '../../../../../teenva-agent/src/agent-memory/session.ts';
 import { appendCodingAgentModeOverlay } from './codingAgentModePrompt';
 import { allowOutsideWorkspace, useCopilotAgentLoop } from './copilotLoopSetting';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
@@ -205,6 +206,13 @@ export async function rebuildWorkspaceNow(input: {
  * Section headings match `buildSystemPrompt` aside from the stable Teenva system prefix,
  * which stays out of Copilot's prompt.
  */
+const CORE_TOOLS_NOTE = 'Tools: when these instructions name a tool that is missing from your tool list, load it with load_tools.';
+
+/** Subagents get every tool and read files whole, so the notes about the working memory do not apply to them. */
+export function withoutMemoryNotes(text: string): string {
+	return text.replace(`\n\n${MEMORY_STYLE_NOTE}`, '').replace(`\n\n${CORE_TOOLS_NOTE}`, '');
+}
+
 export function formatCodingContext(input: {
 	boundary?: string;
 	rules: readonly string[];
@@ -218,6 +226,7 @@ export function formatCodingContext(input: {
 	}
 	// Static text, so it never changes the prompt prefix between turns.
 	blocks.push(workingStyleBlock());
+	blocks.push(MEMORY_STYLE_NOTE, CORE_TOOLS_NOTE);
 	// Only for workspaces that have UI files (5.3.F1, 5.5.F2); same text every turn.
 	const uiGuidance = uiGuidanceBlock(input.repoMap);
 	if (uiGuidance) {
@@ -254,7 +263,7 @@ async function workspaceFacts(input: {
 	const touched = [...(input.filesTouched ?? [])];
 	const touchedLines = touched.length === 0 ? '(none)' : touched.map(file => `- ${file}`).join('\n');
 	const git = await gitStatus(input.workspaceRoot);
-	return `Todos:\n${todoLines}\n\nGit status:\n${git}\n\nFiles written this run:\n${fileLines}\n\nRecent files (paths only; read them again instead of trusting a snippet in the summary):\n${touchedLines}\n\nOpen terminals (do not start a second copy of one that is already running):\n${openTerminalNames()}`;
+	return `Todos:\n${todoLines}\n\nGit status:\n${git}\n\nFiles written this run:\n${fileLines}\n\nRecent files (paths only; read one only when the next step needs its lines):\n${touchedLines}\n\nOpen terminals (do not start a second copy of one that is already running):\n${openTerminalNames()}`;
 }
 
 function openTerminalNames(): string {

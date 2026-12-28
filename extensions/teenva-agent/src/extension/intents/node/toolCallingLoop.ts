@@ -964,13 +964,31 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (!useCopilotAgentLoop() || availableTools.length === 0 || availableTools.some(tool => tool.name === CACHED_OUTPUT_TOOL_NAME)) {
 			return availableTools;
 		}
-		return [...availableTools, {
+		const tools: LanguageModelToolInformation[] = [...availableTools, {
 			name: CACHED_OUTPUT_TOOL.name,
 			description: CACHED_OUTPUT_TOOL.description,
 			inputSchema: CACHED_OUTPUT_TOOL.inputSchema,
 			tags: [],
 			source: undefined,
 		}];
+		return this.codingAgentTools(tools);
+	}
+
+	private codingAgentTools(tools: LanguageModelToolInformation[]): LanguageModelToolInformation[] {
+		const agent = tools.length > 0 && this.usesAgentMemory() ? this.codingAgentPolicies() : undefined;
+		if (!agent) {
+			return tools;
+		}
+		const mode = this.options.request.modeInstructions2;
+		for (const ref of [...(this.options.request.toolReferences ?? []), ...(mode && !mode.isBuiltin ? mode.toolReferences ?? [] : [])]) {
+			agent.keepTool(getToolName(ref.name));
+		}
+		return agent.toolsForRequest(tools).map(tool => 'tags' in tool ? tool : { ...tool, tags: [], source: undefined });
+	}
+
+	/** True for the main agent loop, which uses the working memory and the core tool set. */
+	protected usesAgentMemory(): boolean {
+		return false;
 	}
 
 	protected processVoiceProgressToolCalls(outputStream: ChatResponseStream | undefined, toolCalls: readonly IToolCall[]): void {
@@ -1329,11 +1347,13 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			}
 		}
 
-		// Log the user message for the transcript (no-ops if session was not started)
-		this._sessionTranscriptService.logUserMessage(
-			sessionId,
-			this.turn.request.message,
-		);
+		// Log the user message for the transcript. Without a session it is kept until the session starts.
+		if (!this.options.request.subAgentInvocationId || this._sessionTranscriptService.getTranscriptPath(sessionId)) {
+			this._sessionTranscriptService.logUserMessage(
+				sessionId,
+				this.turn.request.message,
+			);
+		}
 	}
 
 	public async run(outputStream: ChatResponseStream | undefined, token: CancellationToken): Promise<IToolCallLoopResult> {
@@ -2644,7 +2664,12 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		}
 		this.codingAgentTurnState.setTurnMode(this.options.request.modeInstructions2?.name);
 		if (!this.options.request.subAgentInvocationId) {
-			this.codingAgentTurnState.setTurnPrompt(this.turn.request.message);
+			const first = !this.codingAgentTurnState.promptSet;
+			this.codingAgentTurnState.setTurnPrompt(this.turn.request.message, this.usesAgentMemory());
+			if (first && this.codingAgentTurnState.hasMemory) {
+				const ignore = this._instantiationService.invokeFunction(accessor => accessor.get(IIgnoreService));
+				this.codingAgentTurnState.setMemoryExclusion(file => ignore.isCopilotIgnored(URI.file(file)));
+			}
 		}
 		return this.codingAgentTurnState;
 	}
@@ -2839,7 +2864,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (!last) {
 			return;
 		}
-		agent.beginToolRound();
+		agent.beginToolRound(last.toolCalls);
 		let stopped = false;
 		for (const call of last.toolCalls) {
 			if (call.name === ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME || this.toolCallResults[call.id]) {
@@ -2859,6 +2884,11 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					this.noteCodingAgentHardStop(stop, 'mistake_limit', outputStream);
 					stopped = true;
 				}
+				continue;
+			}
+			const own = await agent.ownToolResult(getToolName(call.name), call.arguments);
+			if (own !== undefined) {
+				this.seedCodingAgentToolResult(call.id, own);
 				continue;
 			}
 			const decision = await agent.decideToolCall({
@@ -2950,6 +2980,11 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (useCopilotAgentLoop()) {
 			await this.gateCodingAgentToolCalls(stream);
 			this.codingAgentResultIdsBeforeBuild = new Set(Object.keys(this.toolCallResults));
+			const tools = buildPromptContext.tools;
+			if (tools && this.usesAgentMemory()) {
+				// The system prompt only describes the tools that are sent.
+				buildPromptContext = { ...buildPromptContext, tools: { ...tools, availableTools: this.codingAgentTools([...tools.availableTools]) } };
+			}
 		}
 
 		const buildPromptResult = await this.buildPrompt(buildPromptContext, progress, token);

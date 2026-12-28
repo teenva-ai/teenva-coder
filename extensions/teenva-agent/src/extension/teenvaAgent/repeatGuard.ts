@@ -48,6 +48,34 @@ export function turnSteps(messages: readonly ChatMessage[]): TurnStep[] {
 	});
 }
 
+/** The steps of a whole turn, by the id of a tool call in the prompt that is sent. A compacted prompt holds only the last few. */
+const wholeTurns = new Map<string, readonly TurnStep[]>();
+
+const coreId = (id: string) => id.split('__vscode-')[0];
+
+export function rememberTurnSteps(callId: string, steps: readonly TurnStep[]): void {
+	const id = coreId(callId);
+	wholeTurns.delete(id);
+	wholeTurns.set(id, steps);
+	while (wholeTurns.size > 8) {
+		wholeTurns.delete(wholeTurns.keys().next().value as string);
+	}
+}
+
+function wholeTurn(messages: readonly ChatMessage[]): readonly TurnStep[] | undefined {
+	if (wholeTurns.size === 0) {
+		return undefined;
+	}
+	for (let index = messages.length - 1; index >= 0; index--) {
+		for (const part of messages[index].content) {
+			if (part instanceof vscode.LanguageModelToolCallPart) {
+				return wholeTurns.get(coreId(part.callId));
+			}
+		}
+	}
+	return undefined;
+}
+
 function hasResults(message: ChatMessage | undefined): boolean {
 	return message?.content.some(part => part instanceof vscode.LanguageModelToolResultPart || part instanceof vscode.LanguageModelToolResultPart2) ?? false;
 }
@@ -76,7 +104,7 @@ export class RepeatGuard {
 	private cuts = 0;
 
 	private constructor(messages: readonly ChatMessage[]) {
-		const repeat = repeatedStep(turnSteps(messages));
+		const repeat = repeatedStep(wholeTurn(messages) ?? turnSteps(messages));
 		if (!repeat) {
 			return;
 		}

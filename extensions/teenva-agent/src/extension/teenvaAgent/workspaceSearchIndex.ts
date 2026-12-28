@@ -53,6 +53,38 @@ let lastRevision = '';
 /** Bumped whenever indexed content changes. Lets per-turn caches know their retrieved code may be stale. */
 let indexGeneration = 0;
 
+type ChangeListener = (root: string, paths: readonly string[] | undefined) => void;
+const changeListeners = new Set<ChangeListener>();
+
+/** Called after changed files were indexed again. `paths` is undefined when many files changed. */
+export function onWorkspaceIndexChange(listener: ChangeListener): () => void {
+	changeListeners.add(listener);
+	return () => { changeListeners.delete(listener); };
+}
+
+function announceChange(root: string, paths: readonly string[] | undefined): void {
+	for (const listener of changeListeners) {
+		try {
+			listener(root, paths);
+		} catch {
+			// A listener must not stop indexing.
+		}
+	}
+}
+
+export function workspaceIgnoreSet(root: string): IgnoreSet | undefined {
+	return builtFor === root ? ignoreSet : undefined;
+}
+
+/** Indexes one file at once, so the next lookup sees an edit. */
+export async function reindexWorkspaceFile(root: string, relative: string, text: string): Promise<void> {
+	const index = store;
+	if (!index || builtFor !== root || shouldExcludePath(relative, ignoreSet) || !isIndexablePath(relative)) {
+		return;
+	}
+	await indexText(root, index, relative, text);
+}
+
 /** A string that changes when the open workspace's index content changes. Empty when no index is built for `root`. */
 export function workspaceIndexRevision(root: string): string {
 	return store && builtFor === root ? `${store.fileCount()}:${indexGeneration}:${lastRevision}` : '';
@@ -464,6 +496,7 @@ function ensureSaveListener(): void {
 		void indexText(root, index, normalized, document.getText()).then(result => {
 			if (result && builtFor === root && store === index) {
 				refreshGraph(root, index, [normalized]);
+				announceChange(root, [normalized]);
 			}
 		}).catch(() => undefined);
 		scheduleGitDiffRefresh(root);
@@ -539,6 +572,7 @@ async function flushWatch(): Promise<void> {
 		if (builtFor === root && store === index) {
 			scheduleGitDiffRefresh(root, 250);
 			void saveArchitectureCache(root, index);
+			announceChange(root, undefined);
 		}
 		return;
 	}
@@ -565,6 +599,7 @@ async function flushWatch(): Promise<void> {
 	}
 	queueCodeIndexDelete(root, removed);
 	refreshGraph(root, index, paths);
+	announceChange(root, paths);
 }
 
 async function buildIndex(root: string, index: CodeIndexStore): Promise<void> {

@@ -41,6 +41,8 @@ import { getSubAgentInvocationId, IBuildPromptContext, IToolCall, IToolCallRound
 import { getStandardTelemetryToolName } from '../../../prompt/node/telemetry';
 import { toJsonSchema } from '../../../tools/common/toJsonSchema';
 import { ToolName } from '../../../tools/common/toolNames';
+import { useCopilotAgentLoop } from '../../../teenvaAgent/copilotLoopSetting';
+import { holdLargeToolResult } from '../../../teenvaAgent/largeToolResults';
 import { CopilotToolMode } from '../../../tools/common/toolsRegistry';
 import { IToolsService } from '../../../tools/common/toolsService';
 import { IChatDiskSessionResources } from '../../common/chatDiskSessionResources';
@@ -961,7 +963,9 @@ export class ToolResult extends PrimitiveToolResult<IToolResultProps> {
 	}
 
 	protected override async onText(content: string): Promise<string> {
-		const isDiskCachingEnabled = this._configurationService.getExperimentBasedConfig(
+		// The coding agent keeps large results in its own cache, which read_cached_output reads.
+		const codingAgent = useCopilotAgentLoop() && !!this.props.toolCallId;
+		const isDiskCachingEnabled = !codingAgent && this._configurationService.getExperimentBasedConfig(
 			ConfigKey.Advanced.LargeToolResultsToDiskEnabled,
 			this._experimentationService
 		);
@@ -1019,6 +1023,9 @@ export class ToolResult extends PrimitiveToolResult<IToolResultProps> {
 			return content;
 		}
 
+		if (codingAgent) {
+			holdLargeToolResult(this.props.toolCallId!, content);
+		}
 		const approxCharsPerToken = content.length / tokens;
 		const removedMessage = '\n[Tool response was too long and was truncated.]\n';
 		const targetChars = Math.round(approxCharsPerToken * (truncateAtTokens - removedMessage.length));

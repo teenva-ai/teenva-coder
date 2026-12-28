@@ -61,12 +61,13 @@ export class PromptRenderer<P extends BasePromptElementProps> extends BasePrompt
 		endpoint: IChatEndpoint,
 		ctor: PromptElementCtor<P, any>,
 		props: P,
+		layoutBudget?: number,
 	) {
 		// TODO@Alex, TODO@Joh: instantiationService.createInstance doesn't work here
 		const hydratedInstaService = instantiationService.createChild(new ServiceCollection([IPromptEndpoint, endpoint]));
 		return hydratedInstaService.invokeFunction((accessor) => {
 			const tokenizerProvider = accessor.get(ITokenizerProvider);
-			let renderer = new PromptRenderer(hydratedInstaService, endpoint, ctor, props, tokenizerProvider, accessor.get(IRequestLogger), accessor.get(ILogService), accessor.get(IConfigurationService));
+			let renderer = new PromptRenderer(hydratedInstaService, endpoint, ctor, props, tokenizerProvider, accessor.get(IRequestLogger), accessor.get(ILogService), accessor.get(IConfigurationService), layoutBudget);
 
 			const visualizations = RendererVisualizations.getIfVisualizationTestIsRunning();
 			if (visualizations) {
@@ -86,9 +87,11 @@ export class PromptRenderer<P extends BasePromptElementProps> extends BasePrompt
 		@IRequestLogger private readonly _requestLogger: IRequestLogger,
 		@ILogService private readonly _logService: ILogService,
 		@IConfigurationService configurationService: IConfigurationService,
+		layoutBudget?: number,
 	) {
 		const tokenizer = tokenizerProvider.acquireTokenizer(endpoint);
-		super(endpoint, ctor, props, tokenizer);
+		// A larger layout budget keeps the whole history in the render; the elements still size themselves by `endpoint`.
+		super(layoutBudget ? { modelMaxPromptTokens: layoutBudget } : endpoint, ctor, props, tokenizer);
 
 		if (configurationService.getConfig(ConfigKey.TeamInternal.EnablePromptRendererTracing)) {
 			this.ctorName = ctor.name || '<anonymous>';

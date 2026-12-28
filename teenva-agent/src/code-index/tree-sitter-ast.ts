@@ -412,6 +412,72 @@ function parseWithCache(parser: Parser, key: string, grammar: string, content: s
 	return { tree, incremental: false };
 }
 
+const BLOCK_TYPES = new Set([
+	'if_statement', 'for_statement', 'for_in_statement', 'for_of_statement', 'while_statement', 'do_statement', 'try_statement',
+	'switch_statement', 'switch_case', 'switch_default', 'case_statement', 'match_statement', 'match_expression', 'match_arm',
+	'if_expression', 'for_expression', 'while_expression', 'loop_expression', 'with_statement', 'enhanced_for_statement',
+	'foreach_statement', 'for_range_loop', 'switch_block_statement_group', 'case_clause', 'expression_case', 'type_case',
+	'communication_case', 'default_case', 'when', 'if', 'unless', 'while', 'for', 'case', 'begin', 'do_block',
+]);
+
+export interface AstBlock {
+	kind: string;
+	startLine: number;
+	endLine: number;
+}
+
+/** Control-flow blocks of a file, for choosing lines inside a long function. Empty without a grammar. */
+export async function extractBlocks(filePath: string, content: string, languageHint = ''): Promise<AstBlock[]> {
+	const grammar = grammarForFile(filePath, languageHint);
+	if (!grammar || !(await ensureTreeSitter()) || !ParserClass) {
+		return [];
+	}
+	const language = await loadLanguage(grammar);
+	if (!language) {
+		return [];
+	}
+	const parser = new ParserClass();
+	try {
+		parser.setLanguage(language);
+		const { tree } = parseWithCache(parser, `${grammar}:${filePath}`, grammar, content);
+		if (!tree) {
+			return [];
+		}
+		const blocks: AstBlock[] = [];
+		const cursor = tree.walk();
+		try {
+			let depth = 0;
+			while (blocks.length < 2000) {
+				const node = cursor.currentNode;
+				if (BLOCK_TYPES.has(node.type)) {
+					const startLine = node.startPosition.row + 1;
+					const endLine = node.endPosition.row + 1;
+					if (endLine - startLine >= 2) {
+						blocks.push({ kind: node.type.replace(/_(?:statement|expression)$/, ''), startLine, endLine });
+					}
+				}
+				if (cursor.gotoFirstChild()) {
+					depth++;
+					continue;
+				}
+				while (!cursor.gotoNextSibling()) {
+					if (depth === 0 || !cursor.gotoParent()) {
+						return blocks;
+					}
+					depth--;
+				}
+			}
+		} finally {
+			cursor.delete();
+		}
+		return blocks;
+	} catch {
+		return [];
+	} finally {
+		parser.delete?.();
+	}
+}
+
 export async function extractWithTreeSitter(
 	filePath: string,
 	content: string,

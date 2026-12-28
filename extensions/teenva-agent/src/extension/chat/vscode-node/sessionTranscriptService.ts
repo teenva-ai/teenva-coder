@@ -46,6 +46,8 @@ export class SessionTranscriptService implements ISessionTranscriptService {
 	declare readonly _serviceBrand: undefined;
 
 	private readonly _activeSessions = new Map<string, IActiveSession>();
+	/** The user message of a session whose transcript starts later. */
+	private readonly _pendingUserMessages = new Map<string, { content: string; attachments?: readonly unknown[] }>();
 	private _transcriptsDirUri: URI | undefined;
 
 	constructor(
@@ -111,6 +113,7 @@ export class SessionTranscriptService implements ISessionTranscriptService {
 				session.lineCount = content.split('\n').filter(l => l.length > 0).length;
 			} catch {
 			}
+			this._flushPendingUserMessage(sessionId);
 			return;
 		}
 
@@ -135,12 +138,32 @@ export class SessionTranscriptService implements ISessionTranscriptService {
 		if (history) {
 			this._replayHistory(sessionId, history);
 		}
+		this._flushPendingUserMessage(sessionId, history?.at(-1)?.userMessage);
 
 		// Fire-and-forget cleanup of old transcripts
 		this.cleanupOldTranscripts().catch(() => { });
 	}
 
+	private _flushPendingUserMessage(sessionId: string, replayed?: string): void {
+		const pending = this._pendingUserMessages.get(sessionId);
+		if (!pending) {
+			return;
+		}
+		this._pendingUserMessages.delete(sessionId);
+		if (pending.content !== replayed) {
+			this.logUserMessage(sessionId, pending.content, pending.attachments);
+		}
+	}
+
 	logUserMessage(sessionId: string, content: string, attachments?: readonly unknown[]): void {
+		if (!this._activeSessions.has(sessionId)) {
+			this._pendingUserMessages.delete(sessionId);
+			this._pendingUserMessages.set(sessionId, { content, attachments });
+			if (this._pendingUserMessages.size > 50) {
+				this._pendingUserMessages.delete(this._pendingUserMessages.keys().next().value as string);
+			}
+			return;
+		}
 		this._bufferEntry(sessionId, {
 			type: 'user.message',
 			data: {
@@ -218,6 +241,7 @@ export class SessionTranscriptService implements ISessionTranscriptService {
 	async endSession(sessionId: string): Promise<void> {
 		await this.flush(sessionId);
 		this._activeSessions.delete(sessionId);
+		this._pendingUserMessages.delete(sessionId);
 	}
 
 	getTranscriptPath(sessionId: string): URI | undefined {

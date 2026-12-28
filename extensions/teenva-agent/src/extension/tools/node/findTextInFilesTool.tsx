@@ -35,6 +35,9 @@ import { checkCancellation, InputGlobResult, inputGlobToPattern, patternContains
 import { IExperimentationService } from '../../../lib/node/chatLibMain';
 import { IGrepResultService } from './grepResultService';
 
+/** Below this many exact matches the code index adds suggestions. */
+const FEW_EXACT_MATCHES = 5;
+
 interface IFindTextInFilesToolParams {
 	query: string;
 	isRegexp?: boolean;
@@ -107,8 +110,8 @@ export class FindTextInFilesTool implements ICopilotTool<IFindTextInFilesToolPar
 		checkCancellation(token);
 		const askedForTooManyResults = options.input.maxResults && options.input.maxResults > maxResultsCap;
 		const maxResults = Math.min(options.input.maxResults ?? options.input.defaultMaxResults ?? defaultMaxResults, maxResultsCap);
-		const isRegExp = options.input.isRegexp ?? true;
 		const queryIsValidRegex = this.isValidRegex(options.input.query);
+		const isRegExp = options.input.isRegexp ?? queryIsValidRegex;
 		const includeIgnoredFiles = options.input.includeIgnoredFiles ?? false;
 
 		// try find text with a timeout of 20s
@@ -159,13 +162,16 @@ Then if you want to include those files you can call the tool again by setting "
 
 		const root = this.workspaceService.getWorkspaceFolders()[0]?.fsPath;
 		let indexed: string | undefined;
-		try {
-			indexed = await hashedQuestionHits(options.input.query, root);
-		} catch {
-			indexed = undefined;
+		// Index hits only help when the exact search found little.
+		if (results.length < FEW_EXACT_MATCHES) {
+			try {
+				indexed = await hashedQuestionHits(options.input.query, root);
+			} catch {
+				indexed = undefined;
+			}
 		}
 		if (indexed && results.length === 0) {
-			const result = new ExtendedLanguageModelToolResult([new LanguageModelTextPart(indexed)]);
+			const result = new ExtendedLanguageModelToolResult([new LanguageModelTextPart(`No exact matches. Suggestions from the code index:\n${indexed}`)]);
 			result.toolResultMessage = new MarkdownString(l10n.t`Searched the local code index`);
 			return result;
 		}
@@ -174,7 +180,7 @@ Then if you want to include those files you can call the tool again by setting "
 			await this.renderGrepStyle(results, options, maxResults, globResult, isRegExp, noMatchInstructions, token) :
 			await this.renderTagStyle(results, options, maxResults, maxResultsCap, globResult, askedForTooManyResults, isRegExp, noMatchInstructions, token);
 		if (indexed) {
-			rendered.content.unshift(new LanguageModelTextPart(`${indexed}\n`));
+			rendered.content.push(new LanguageModelTextPart(`\nSuggestions from the code index (not exact matches):\n${indexed}`));
 		}
 		return rendered;
 	}
@@ -391,8 +397,10 @@ Then if you want to include those files you can call the tool again by setting "
 	}
 
 	private async searchAndCollectResults(query: string, isRegExp: boolean, patterns: vscode.GlobPattern[] | undefined, maxResults: number, includeIgnoredFiles: boolean | undefined, token: CancellationToken): Promise<vscode.TextSearchResult2[]> {
+		const wantsTeenva = patterns?.some(pattern => (typeof pattern === 'string' ? pattern : pattern.pattern).includes('.teenva')) ?? false;
 		const findOptions: vscode.FindTextInFilesOptions2 = {
 			include: patterns ? patterns : undefined,
+			exclude: wantsTeenva ? undefined : ['**/.teenva/**'],
 			maxResults: maxResults + 1,
 			useExcludeSettings: includeIgnoredFiles ? ExcludeSettingOptions.None : ExcludeSettingOptions.SearchAndFilesExclude,
 			useIgnoreFiles: includeIgnoredFiles ? { local: false, parent: false, global: false } : undefined,
@@ -409,6 +417,9 @@ Then if you want to include those files you can call the tool again by setting "
 		const results: vscode.TextSearchResult2[] = [];
 		for await (const item of searchResult.results) {
 			checkCancellation(token);
+			if (!wantsTeenva && /(?:^|[\\/])\.teenva[\\/]/.test(item.uri.fsPath)) {
+				continue;
+			}
 			results.push(item);
 		}
 
@@ -419,7 +430,7 @@ Then if you want to include those files you can call the tool again by setting "
 	}
 
 	prepareInvocation(options: vscode.LanguageModelToolInvocationPrepareOptions<IFindTextInFilesToolParams>, token: vscode.CancellationToken): vscode.ProviderResult<vscode.PreparedToolInvocation> {
-		const isRegExp = options.input.isRegexp ?? true;
+		const isRegExp = options.input.isRegexp ?? this.isValidRegex(options.input.query);
 		const globResult = options.input.includePattern ? inputGlobToPattern(options.input.includePattern, new WorkingDirectory(undefined, this.workspaceService), undefined) : undefined;
 		const query = this.formatQueryString(options.input, globResult);
 		return {

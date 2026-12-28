@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { releaseAgentMemory } from '../../teenvaAgent/agentMemoryHost';
 import { toolTaskSize, trimCodingAgentTools } from '../../teenvaAgent/codingAgentToolTrim';
 import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { teenvaTrimTools } from '../../teenvaAgent/teenvaSettings';
@@ -387,6 +388,7 @@ export class AgentIntent extends EditCodeIntent {
 			// deleteAndDispose() runs the processor's dispose(), which cancels the
 			// in-flight generation and tears down its queue, CTS and history store.
 			this._backgroundTodoProcessors.deleteAndDispose(sessionId);
+			releaseAgentMemory(sessionId);
 		}));
 	}
 
@@ -738,7 +740,9 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 		);
 		const useTruncation = this.endpoint.apiType === 'responses' && this.configurationService.getConfig(ConfigKey.Advanced.UseResponsesApiTruncation);
 		const responsesCompactionContextManagementEnabled = isResponsesCompactionContextManagementEnabled(this.endpoint, this.configurationService, this.expService);
-		const summarizationEnabled = this.configurationService.getConfig(ConfigKey.SummarizeAgentConversationHistory) && this.prompt === AgentPrompt && !responsesCompactionContextManagementEnabled;
+		// The coding agent compacts on its own. Two summarizers at once lose the request.
+		const ownCompaction = useCopilotAgentLoop() && this.prompt === AgentPrompt;
+		const summarizationEnabled = !ownCompaction && this.configurationService.getConfig(ConfigKey.SummarizeAgentConversationHistory) && this.prompt === AgentPrompt && !responsesCompactionContextManagementEnabled;
 
 		// When tools are present, apply a 10% safety margin on the message portion
 		// to account for tokenizer discrepancies between our tool-token counter and
@@ -983,6 +987,14 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 					result = await renderWithSummarization(`budget exceeded(${e.message})`);
 					didSummarizeThisIteration = true;
 				}
+			} else if (e instanceof BudgetExceededError && ownCompaction) {
+				const toolCallResults = { ...promptContext.toolCallResults };
+				e.metadata.getAll(ToolResultMetadata).forEach((metadata) => {
+					toolCallResults[metadata.toolCallId] = metadata.result;
+				});
+				// Render everything. The coding agent shortens it before it is sent.
+				const renderer = PromptRenderer.create(this.instantiationService, endpoint, this.prompt, { ...props, promptContext: { ...promptContext, toolCallResults } }, Math.max(safeBudget * 20, 2_000_000));
+				result = await renderer.render(progress, token);
 			} else {
 				throw e;
 			}

@@ -185,6 +185,48 @@ export function partitionTranscript(messages: Message[], tailTokens: number): { 
 	return { head, tail };
 }
 
+/**
+ * The split for a rebuild from the task state: only the latest step stays as it was.
+ * The request is put back by the caller.
+ */
+export function partitionForRebuild(messages: Message[], maxTokens = FRESH_RESULT_TOKENS): { head: Message[]; tail: Message[] } {
+	const groups = groupMessages(messages);
+	let last = groups.length - 1;
+	while (last >= 0 && groups[last].messages[0].role === 'user') {
+		last--;
+	}
+	const step = last >= 0 ? groups[last] : undefined;
+	const tail = step && step.messages[0].role === 'assistant' && step.messages.length > 1 && step.tokens <= maxTokens ? [...step.messages] : [];
+	if (tail.length > 0) {
+		tail.push(...groups.slice(last + 1).flatMap(group => group.messages).filter(message => !isSessionSummary(message)));
+	}
+	const kept = new Set(tail);
+	return { head: messages.filter(message => !kept.has(message)), tail };
+}
+
+/** True when one of these messages holds the request. */
+export function holdsRequest(messages: readonly Message[], request: string): boolean {
+	const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+	const wanted = flat(request);
+	if (!wanted) {
+		return true;
+	}
+	const probe = wanted.length > 400 ? wanted.slice(0, 400) : wanted;
+	const users = messages.filter(message => message.role === 'user').map(message => flat(message.content));
+	if (users.some(text => text.includes(probe))) {
+		return true;
+	}
+	// The editor may render parts of the request differently, for example a tool reference.
+	const words = [...new Set(wanted.toLowerCase().match(/[\p{L}\p{N}_]{4,}/gu) ?? [])].slice(0, 40);
+	if (words.length < 4) {
+		return false;
+	}
+	return users.some(text => {
+		const lower = text.toLowerCase();
+		return words.filter(word => lower.includes(word)).length >= words.length * 0.9;
+	});
+}
+
 export function renderTranscript(messages: Message[]): string {
 	return messages.map(message => {
 		const calls = (message.toolCalls ?? []).map(call => `${call.name} ${JSON.stringify(call.input ?? {})}`).join('\n');
@@ -196,13 +238,54 @@ export function renderTranscript(messages: Message[]): string {
 	}).join('\n\n');
 }
 
+const DECLARATION = /^\s*(?:\d+\|?\s*)?(?:export\s+|pub\s+|public\s+|async\s+|default\s+|abstract\s+)*(?:function|class|interface|type|enum|const|def|func|fn|struct|impl|trait|create\s+table|#{1,3}\s)/i;
+const NOTABLE = /\b(?:error|failed|FAIL|exception|Traceback|throw|raise|TODO|FIXME)\b/i;
+
+/** The lines of a long tool result that say what it holds: declarations, errors and lines that match the request. */
+function relevantLines(content: string, words: ReadonlySet<string>, limit = 900): string {
+	const lines = content.split('\n');
+	const scored = lines.map((line, index) => {
+		const text = line.trim();
+		if (!text) {
+			return { index, score: 0 };
+		}
+		let score = index === 0 ? 10 : 0;
+		if (DECLARATION.test(line)) {
+			score += 4;
+		}
+		if (NOTABLE.test(line)) {
+			score += 3;
+		}
+		const lower = text.toLowerCase();
+		for (const word of words) {
+			if (lower.includes(word)) {
+				score += 1;
+			}
+		}
+		return { index, score };
+	}).filter(item => item.score > 0).sort((a, b) => b.score - a.score || a.index - b.index);
+	const picked: number[] = [];
+	let used = 0;
+	for (const { index } of scored) {
+		const size = Math.min(lines[index].length, 200) + 1;
+		if (used + size > limit) {
+			continue;
+		}
+		picked.push(index);
+		used += size;
+	}
+	return picked.sort((a, b) => a - b).map(index => lines[index].slice(0, 200)).join('\n');
+}
+
 function shrinkForSummarizer(messages: Message[]): Message[] {
+	const request = messages.filter(message => message.role === 'user' && !isSessionSummary(message)).at(-1)?.content ?? '';
+	const words = new Set((request.toLowerCase().match(/[a-z_][a-z0-9_]{3,}/g) ?? []).slice(0, 30));
 	return messages.map(message => {
 		if (message.role !== 'tool' || message.content.length < 500) {
 			return message;
 		}
-		const first = message.content.split('\n')[0]?.slice(0, 200) ?? '';
-		return { ...message, content: `${first}\n[tool output omitted from the summary prompt; it remains in the history file]` };
+		const kept = relevantLines(message.content, words) || (message.content.split('\n')[0]?.slice(0, 200) ?? '');
+		return { ...message, content: `${kept}\n[rest of the tool output omitted from the summary prompt; it remains in the history file]` };
 	});
 }
 
@@ -260,11 +343,12 @@ export function fallbackSummary(messages: Message[]): string {
 
 function collectCall(call: ToolCall, files: string[], commands: string[]): void {
 	const input = call.input && typeof call.input === 'object' ? call.input as Record<string, unknown> : {};
-	if (call.name === 'run_terminal' && typeof input.command === 'string') {
+	if ((call.name === 'run_terminal' || call.name === 'run_in_terminal') && typeof input.command === 'string') {
 		commands.push(input.command);
 	}
-	if (typeof input.path === 'string') {
-		files.push(`${input.path} — ${call.name}`);
+	const file = typeof input.path === 'string' ? input.path : typeof input.filePath === 'string' ? input.filePath : undefined;
+	if (file !== undefined && !files.includes(`${file} — ${call.name}`)) {
+		files.push(`${file} — ${call.name}`);
 	}
 	if (Array.isArray(input.files)) {
 		for (const file of input.files) {
