@@ -148,7 +148,7 @@ suite('Agent Host session link actions', () => {
 		const connectionsService = new class extends mock<IAgentHostConnectionsService>() {
 			override resolveSessionResourceIdentity(resource: URI): IAgentHostSessionIdentity {
 				return upcastPartial<IAgentHostSessionIdentity>({
-					backendSession: URI.parse(`copilotcli:${resource.path}`),
+					backendSession: URI.parse(`teenva:${resource.path}`),
 				});
 			}
 		};
@@ -158,11 +158,11 @@ suite('Agent Host session link actions', () => {
 			[IProductService, upcastPartial<IProductService>({ urlProtocol: 'vscode-insiders' })],
 		)));
 		const session = upcastPartial<ISession>({
-			resource: URI.parse('agent-host-copilotcli:/session-1'),
+			resource: URI.parse('agent-host-teenva:/session-1'),
 			providerId: 'local-agent-host',
 		});
 		const secondSession = upcastPartial<ISession>({
-			resource: URI.parse('agent-host-copilotcli:/session-2'),
+			resource: URI.parse('agent-host-teenva:/session-2'),
 			providerId: 'local-agent-host',
 		});
 		const chat = upcastPartial<IChat>({
@@ -174,8 +174,8 @@ suite('Agent Host session link actions', () => {
 		await instantiationService.invokeFunction(CommandsRegistry.getCommand(COPY_AGENT_HOST_CHAT_LINK_COMMAND_ID)!.handler, { session, chat });
 
 		assert.deepStrictEqual(copied, [
-			'vscode-insiders://agents/agent-host-session/copilotcli/session-1\nvscode-insiders://agents/agent-host-session/copilotcli/session-2',
-			'vscode-insiders://agents/agent-host-session/copilotcli/session-1/chat/chat-2',
+			'vscode-insiders://agents/agent-host-session/teenva/session-1\nvscode-insiders://agents/agent-host-session/teenva/session-2',
+			'vscode-insiders://agents/agent-host-session/teenva/session-1/chat/chat-2',
 		]);
 	});
 });

@@ -54,7 +54,7 @@ suite('MissionControlSdkEventSource', () => {
 		instantiation.stub(ILogService, log);
 		instantiation.stub(IAgentHostAuthenticationService, store.add(new AgentHostAuthenticationService(log)));
 		const state = store.add(new AgentHostStateManager(log));
-		const summary = { resource: session, defaultChat: buildDefaultChatUri(session), provider: 'copilotcli', title: 'Native title', status: SessionStatus.Idle, createdAt: at, modifiedAt: at, _meta: external ? withSessionExternal(undefined, true) : undefined };
+		const summary = { resource: session, defaultChat: buildDefaultChatUri(session), provider: 'teenva', title: 'Native title', status: SessionStatus.Idle, createdAt: at, modifiedAt: at, _meta: external ? withSessionExternal(undefined, true) : undefined };
 		if (provisional) {
 			state.createSession(summary, { emitNotification: false });
 		} else {
@@ -65,7 +65,7 @@ suite('MissionControlSdkEventSource', () => {
 		const emitter = store.add(new Emitter<IAgentChatSessionEvent>());
 		let historyRead = 0;
 		const provider = new class extends mock<IAgent>() {
-			override readonly id = 'copilotcli';
+			override readonly id = 'teenva';
 			override readonly onDidChatSessionEvent = emitter.event;
 			override async *readChatSessionEvents() {
 				historyRead++;
@@ -132,7 +132,7 @@ suite('MissionControlSdkEventSource', () => {
 		const f = fixture([event('idle')], { registration: registration.p });
 		const other = 'ahp-session:/moved-during-registration';
 		f.state.createSession({
-			resource: other, defaultChat: buildDefaultChatUri(other), provider: 'copilotcli', title: 'Other',
+			resource: other, defaultChat: buildDefaultChatUri(other), provider: 'teenva', title: 'Other',
 			status: SessionStatus.Idle, createdAt: at, modifiedAt: at,
 		}, { emitNotification: false });
 		f.state.reassignChatOwner(chat.toString(), other);
@@ -311,7 +311,7 @@ suite('MissionControlSdkEventSource', () => {
 		});
 		f.events.length = 0;
 
-		f.state.promoteChats(session, { resource: promoted, defaultChat: peer.toString(), provider: 'copilotcli', title: 'Promoted', status: SessionStatus.Idle, createdAt: at, modifiedAt: at }, undefined, [peer.toString()]);
+		f.state.promoteChats(session, { resource: promoted, defaultChat: peer.toString(), provider: 'teenva', title: 'Promoted', status: SessionStatus.Idle, createdAt: at, modifiedAt: at }, undefined, [peer.toString()]);
 		await f.source.whenIdle();
 		clock.runAll();
 		// The new stream starts with the promotion, before the chat's next native event.
@@ -334,7 +334,7 @@ suite('MissionControlSdkEventSource', () => {
 		// Its stream had not drained its history yet when it moved.
 		const f = fixture([event('before-move')]);
 		const other = 'ahp-session:/move-target';
-		f.state.restoreSession({ resource: other, defaultChat: buildDefaultChatUri(other), provider: 'copilotcli', title: 'Other', status: SessionStatus.Idle, createdAt: at, modifiedAt: at }, [], creationTimeChatStorageResource);
+		f.state.restoreSession({ resource: other, defaultChat: buildDefaultChatUri(other), provider: 'teenva', title: 'Other', status: SessionStatus.Idle, createdAt: at, modifiedAt: at }, [], creationTimeChatStorageResource);
 
 		const movedChatReads: string[] = [];
 		sinon.stub(f.provider, 'readChatSessionEvents').callsFake(async function* (...args: unknown[]) {

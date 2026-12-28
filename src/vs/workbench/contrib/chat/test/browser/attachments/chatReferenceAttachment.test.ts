@@ -78,7 +78,7 @@ suite('ChatReferenceAttachment', () => {
 	});
 
 	suite('resolveAgentHostChatOwner', () => {
-		const encoded = 'copilotcli:/encoded';
+		const encoded = 'teenva:/encoded';
 		const peer = buildChatUri(encoded, 'peer');
 		const defaultChat = buildDefaultChatUri(encoded);
 		const subscribedChat = buildChatUri(encoded, 'subscribed');
@@ -108,8 +108,8 @@ suite('ChatReferenceAttachment', () => {
 
 		test('resolves owners on the given connection from held state, then its session records, never from the chat URI', async () => {
 			const connection = new FakeConnection([
-				{ session: URI.parse('copilotcli:/record-owner'), startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(defaultChat), kind: 'default' }, { chat: URI.parse(peer), kind: 'peer' }] },
-			], { session: 'copilotcli:/subscribed-owner', state: upcastPartial<SessionState>({ defaultChat: buildDefaultChatUri('copilotcli:/subscribed-owner'), chats: [{ resource: subscribedChat, title: '', status: SessionStatus.Idle, modifiedAt: '' }] }) });
+				{ session: URI.parse('teenva:/record-owner'), startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(defaultChat), kind: 'default' }, { chat: URI.parse(peer), kind: 'peer' }] },
+			], { session: 'teenva:/subscribed-owner', state: upcastPartial<SessionState>({ defaultChat: buildDefaultChatUri('teenva:/subscribed-owner'), chats: [{ resource: subscribedChat, title: '', status: SessionStatus.Idle, modifiedAt: '' }] }) });
 			const owner = async (chat: string) => {
 				const resolved = await resolveAgentHostChatOwner(URI.parse(chat), connection, authority, new NullLogService(), AGENT_HOST_CHAT_OWNER_TIMEOUT_MS);
 				return resolved && { session: resolved.session.toString(), defaultChat: resolved.defaultChat, connectionAuthority: resolved.connectionAuthority };
@@ -121,13 +121,13 @@ suite('ChatReferenceAttachment', () => {
 				subscribed: await owner(subscribedChat),
 				unknown: await owner(buildChatUri(encoded, 'unknown')),
 				// A legacy reference holding a bare session URI opens that session.
-				bareSession: await owner('copilotcli:/bare-session'),
+				bareSession: await owner('teenva:/bare-session'),
 			}, {
-				peer: { session: 'copilotcli:/record-owner', defaultChat, connectionAuthority: authority },
-				default: { session: 'copilotcli:/record-owner', defaultChat, connectionAuthority: authority },
-				subscribed: { session: 'copilotcli:/subscribed-owner', defaultChat: buildDefaultChatUri('copilotcli:/subscribed-owner'), connectionAuthority: authority },
+				peer: { session: 'teenva:/record-owner', defaultChat, connectionAuthority: authority },
+				default: { session: 'teenva:/record-owner', defaultChat, connectionAuthority: authority },
+				subscribed: { session: 'teenva:/subscribed-owner', defaultChat: buildDefaultChatUri('teenva:/subscribed-owner'), connectionAuthority: authority },
 				unknown: undefined,
-				bareSession: { session: 'copilotcli:/bare-session', defaultChat: undefined, connectionAuthority: authority },
+				bareSession: { session: 'teenva:/bare-session', defaultChat: undefined, connectionAuthority: authority },
 			});
 		});
 
@@ -151,13 +151,13 @@ suite('ChatReferenceAttachment', () => {
 	});
 
 	suite('chip', () => {
-		const shared = 'copilotcli:/shared';
+		const shared = 'teenva:/shared';
 		const sharedDefault = buildDefaultChatUri(shared);
 		const sharedPeer = buildChatUri(shared, 'peer');
 		const remoteAddress = 'remote.example:1';
 		const remoteAuthority = agentHostAuthority(remoteAddress);
-		const localSessionResource = URI.parse('agent-host-copilotcli:/containing');
-		const remoteSessionResource = URI.parse(`remote-${remoteAuthority}-copilotcli:/containing`);
+		const localSessionResource = URI.parse('agent-host-teenva:/containing');
+		const remoteSessionResource = URI.parse(`remote-${remoteAuthority}-teenva:/containing`);
 
 		/** A host that lists the shared session, with the same default and peer chat URIs on every host. */
 		class Host extends mock<IAgentConnection>() {
@@ -167,7 +167,7 @@ suite('ChatReferenceAttachment', () => {
 			override getActiveSubscriptions(): readonly IActiveSubscriptionInfo[] { return []; }
 			override getSubscriptionUnmanaged<T extends StateComponents>(): IAgentSubscription<ComponentToState[T]> | undefined { return undefined; }
 			override async listSessions(): Promise<IAgentSessionMetadata[]> {
-				return [{ session: URI.parse(shared), provider: 'copilotcli', startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(sharedDefault), kind: 'default' }, { chat: URI.parse(sharedPeer), kind: 'peer' }] }];
+				return [{ session: URI.parse(shared), provider: 'teenva', startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(sharedDefault), kind: 'default' }, { chat: URI.parse(sharedPeer), kind: 'peer' }] }];
 			}
 		}
 
@@ -230,16 +230,16 @@ suite('ChatReferenceAttachment', () => {
 				remotePeer: await click(sharedPeer, remoteSessionResource),
 			}, {
 				remoteDefault: {
-					links: [`agent-host-session://copilotcli/shared?connectionAuthority=${remoteAuthority}`],
-					opened: [`remote-${remoteAuthority}-copilotcli:/shared`],
+					links: [`agent-host-session://teenva/shared?connectionAuthority=${remoteAuthority}`],
+					opened: [`remote-${remoteAuthority}-teenva:/shared`],
 				},
 				localDefault: {
-					links: ['agent-host-session://copilotcli/shared?connectionAuthority=local'],
-					opened: ['agent-host-copilotcli:/shared'],
+					links: ['agent-host-session://teenva/shared?connectionAuthority=local'],
+					opened: ['agent-host-teenva:/shared'],
 				},
 				remotePeer: {
-					links: [`agent-host-session://copilotcli/shared?connectionAuthority=${remoteAuthority}&chat=peer`],
-					opened: [`remote-${remoteAuthority}-copilotcli:/shared#peer`],
+					links: [`agent-host-session://teenva/shared?connectionAuthority=${remoteAuthority}&chat=peer`],
+					opened: [`remote-${remoteAuthority}-teenva:/shared#peer`],
 				},
 			});
 		});
@@ -247,7 +247,7 @@ suite('ChatReferenceAttachment', () => {
 		test('builds no link when the chat that shows the chip has no agent host connection', async () => {
 			assert.deepStrictEqual({
 				notAgentHost: await click(sharedDefault, URI.parse('vscode-chat-session://local/containing')),
-				disconnectedRemote: await click(sharedDefault, URI.parse('remote-gone.example__1-copilotcli:/containing')),
+				disconnectedRemote: await click(sharedDefault, URI.parse('remote-gone.example__1-teenva:/containing')),
 				noSession: await click(sharedDefault, undefined),
 			}, {
 				notAgentHost: { links: [], opened: [] },
@@ -257,7 +257,7 @@ suite('ChatReferenceAttachment', () => {
 		});
 
 		test('opens the session for the advertised default chat and addresses a default-id peer by its full chat URI', async () => {
-			const owner = 'copilotcli:/chip-owner';
+			const owner = 'teenva:/chip-owner';
 			const recordedDefault = buildChatUri(owner, 'main');
 			const defaultIdPeer = buildDefaultChatUri(owner);
 			const peer = buildChatUri(owner, 'peer');
@@ -271,7 +271,7 @@ suite('ChatReferenceAttachment', () => {
 					listSessions: async () => [],
 				});
 				instantiationService.stub(IAgentHostConnectionsService, upcastPartial<IAgentHostConnectionsService>({
-					resolveSessionResourceIdentity: resource => resource === localSessionResource ? { connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/containing') } : undefined,
+					resolveSessionResourceIdentity: resource => resource === localSessionResource ? { connectionAuthority: 'local', backendSession: URI.parse('teenva:/containing') } : undefined,
 					getConnectionByAuthority: authority => authority === 'local' ? local : undefined,
 				}));
 				instantiationService.stub(IOpenerService, upcastPartial<IOpenerService>({ open: async target => { opened.push(target.toString()); return true; } }));
@@ -287,9 +287,9 @@ suite('ChatReferenceAttachment', () => {
 				defaultIdPeer: await linkFor(defaultIdPeer),
 				peer: await linkFor(peer),
 			}, {
-				recordedDefault: ['agent-host-session://copilotcli/chip-owner?connectionAuthority=local'],
-				defaultIdPeer: ['agent-host-session://copilotcli/chip-owner?connectionAuthority=local&chat=ahp-chat%3A%2F%2Fdefault%2FY29waWxvdGNsaTovY2hpcC1vd25lcg'],
-				peer: ['agent-host-session://copilotcli/chip-owner?connectionAuthority=local&chat=peer'],
+				recordedDefault: ['agent-host-session://teenva/chip-owner?connectionAuthority=local'],
+				defaultIdPeer: ['agent-host-session://teenva/chip-owner?connectionAuthority=local&chat=ahp-chat%3A%2F%2Fdefault%2FdGVlbnZhOi9jaGlwLW93bmVy'],
+				peer: ['agent-host-session://teenva/chip-owner?connectionAuthority=local&chat=peer'],
 			});
 		});
 	});

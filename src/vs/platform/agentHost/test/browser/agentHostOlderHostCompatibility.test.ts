@@ -42,7 +42,7 @@ suite('getOlderHostDefaultChat', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	const session = 'copilotcli:/session';
+	const session = 'teenva:/session';
 
 	function host(meta: InitializeResult['_meta'], hostBuild?: { version: string }): InitializeResult {
 		return {
@@ -62,9 +62,9 @@ suite('getOlderHostDefaultChat', () => {
 			unmarkedHost: getOlderHostDefaultChat(session, host({}), { agents: [] }),
 			unknownHost: getOlderHostDefaultChat(session, undefined, undefined),
 		}, {
-			markedVSCodeHost: 'ahp-chat://default/Y29waWxvdGNsaTovc2Vzc2lvbg',
-			olderVSCodeHostWithHostBuild: 'ahp-chat://default/Y29waWxvdGNsaTovc2Vzc2lvbg',
-			olderVSCodeHostWithRootHostBuild: 'ahp-chat://default/Y29waWxvdGNsaTovc2Vzc2lvbg',
+			markedVSCodeHost: 'ahp-chat://default/dGVlbnZhOi9zZXNzaW9u',
+			olderVSCodeHostWithHostBuild: 'ahp-chat://default/dGVlbnZhOi9zZXNzaW9u',
+			olderVSCodeHostWithRootHostBuild: 'ahp-chat://default/dGVlbnZhOi9zZXNzaW9u',
 			unmarkedHost: undefined,
 			unknownHost: undefined,
 		});
@@ -79,7 +79,7 @@ suite('getOlderHostSubagentChatUri', () => {
 	}
 
 	test('derives a shaped URI only for a positively identified older VS Code host', () => {
-		const session = 'copilotcli:/session';
+		const session = 'teenva:/session';
 		const derive = (initialize: InitializeResult | undefined) => getOlderHostSubagentChatUri(session, 'tc-1', initialize, undefined) !== undefined;
 		assert.deepStrictEqual({
 			olderVSCodeHost: derive(host({ 'vscode.agentHost': true })),

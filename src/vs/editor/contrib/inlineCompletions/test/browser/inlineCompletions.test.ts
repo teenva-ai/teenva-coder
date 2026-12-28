@@ -28,7 +28,7 @@ suite('Inline Completions', () => {
 		const providerStarted = new DeferredPromise<void>();
 		const providerResponse = new DeferredPromise<InlineCompletions>();
 		const provider: InlineCompletionsProvider = {
-			providerId: ProviderId.fromExtensionId('GitHub.copilot'),
+			providerId: ProviderId.fromExtensionId('Teenva.agent'),
 			provideInlineCompletions: () => {
 				providerStarted.complete();
 				return providerResponse.p;
@@ -46,7 +46,7 @@ suite('Inline Completions', () => {
 		const serviceCollection = new ServiceCollection(
 			[IDataChannelService, dataChannelService],
 			[IConfigurationService, new TestConfigurationService({
-				'github.copilot.enable': { '*': true },
+				'teenva.agent.enable': { '*': true },
 			})],
 		);
 
@@ -58,7 +58,7 @@ suite('Inline Completions', () => {
 					model._textModelVersionId,
 					{ get: () => 0, update: () => 0, default: () => 0 },
 					observableValue('testCursorPosition', editor.getPosition()!),
-					'github.copilot.enable',
+					'teenva.agent.enable',
 				));
 				const request = source.fetch([provider], undefined, {
 					triggerKind: InlineCompletionTriggerKind.Explicit,

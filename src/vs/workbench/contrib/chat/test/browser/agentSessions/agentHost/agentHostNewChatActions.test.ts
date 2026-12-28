@@ -203,7 +203,7 @@ suite('Agent host New Chat entries', () => {
 			return routes;
 		};
 
-		const host = { host: { target: { folder, providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: 'copilotcli', placement: 'worktree' }, options: undefined } };
+		const host = { host: { target: { folder, providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: 'teenva', placement: 'worktree' }, options: undefined } };
 		assert.deepStrictEqual({
 			none: await run('none'), takes: await run('takes'), declines: await run('declines'),
 			// In Agents mode, of the folder the window was opened with, not the folder of the session it shows

@@ -26,8 +26,8 @@ suite('ChatDebugServiceImpl', () => {
 	const sessionB = LocalChatSessionUri.forSession('b');
 	const sessionGeneric = URI.parse('vscode-chat-session://local/session');
 	const nonLocalSession = URI.parse('some-other-scheme://authority/session-1');
-	const copilotCliSession = URI.parse('copilotcli:/test-session-id');
-	const agentHostSession = URI.parse('agent-host-copilotcli:/test-session-id');
+	const copilotCliSession = URI.parse('teenva:/test-session-id');
+	const agentHostSession = URI.parse('agent-host-teenva:/test-session-id');
 
 	setup(() => {
 		contextKeyService = disposables.add(new MockContextKeyService());
@@ -206,7 +206,7 @@ suite('ChatDebugServiceImpl', () => {
 			assert.strictEqual(service.getEvents(nonLocalSession).length, 0);
 		});
 
-		test('should log events for copilotcli sessions', () => {
+		test('should log events for teenva sessions', () => {
 			const firedEvents: IChatDebugEvent[] = [];
 			disposables.add(service.onDidAddEvent(e => firedEvents.push(e)));
 
@@ -511,7 +511,7 @@ suite('ChatDebugServiceImpl', () => {
 			assert.strictEqual(service.getEvents(nonLocalSession).length, 0);
 		});
 
-		test('should invoke providers for copilotcli sessions', async () => {
+		test('should invoke providers for teenva sessions', async () => {
 			let providerCalled = false;
 
 			const provider: IChatDebugLogProvider = {

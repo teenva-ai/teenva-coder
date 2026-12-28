@@ -1385,11 +1385,11 @@ suite('AgentsChatPartService', () => {
 		});
 		await service.restore();
 
-		await service.openComposer({ folderUri: URI.file('/repo'), providerId: 'copilot', sessionTypeId: 'copilotcli', placement: 'worktree' }, { newComposer: true });
+		await service.openComposer({ folderUri: URI.file('/repo'), providerId: 'copilot', sessionTypeId: 'teenva', placement: 'worktree' }, { newComposer: true });
 
 		assert.deepStrictEqual({ tabs: layout().groups[0].tabs, composers: composerStates() }, {
 			tabs: ['composer'],
-			composers: [{ folderUri: '/repo', providerId: 'copilot', sessionTypeId: 'copilotcli', placement: 'worktree', input: 'typed' }],
+			composers: [{ folderUri: '/repo', providerId: 'copilot', sessionTypeId: 'teenva', placement: 'worktree', input: 'typed' }],
 		});
 	});
 

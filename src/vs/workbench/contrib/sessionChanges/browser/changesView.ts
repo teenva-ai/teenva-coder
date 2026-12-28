@@ -129,7 +129,7 @@ const CHAT_PET_CREATE_PULL_REQUEST_ACTION_IDS = new Set([
 	'create-pr-auto-squash',
 	'create-pr-auto-rebase',
 	'create-pr-agent-merge',
-	'github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR',
+	'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR',
 	'workbench.action.agentSessions.runSkill.createPR',
 ]);
 
@@ -309,8 +309,8 @@ class ChangesMenuWorkbenchButtonBarWidget extends Disposable implements IChanges
 
 	private _getButtonConfiguration(action: IAction, outgoingChanges: number, hasGitOperationInProgress: boolean, runningLabelObs: IObservable<string | IMarkdownString | undefined>): IButtonConfig | undefined {
 		if (
-			action.id === 'github.copilot.sessions.commit' ||
-			action.id === 'github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR'
+			action.id === 'teenva.agent.sessions.commit' ||
+			action.id === 'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR'
 		) {
 			if (!hasGitOperationInProgress) {
 				return { showIcon: true, showLabel: true, isSecondary: false };
@@ -321,8 +321,8 @@ class ChangesMenuWorkbenchButtonBarWidget extends Disposable implements IChanges
 			return { showIcon: true, showLabel: true, isSecondary: false, showSpinner: true, customLabelObs };
 		}
 		if (
-			action.id === 'github.copilot.sessions.sync' ||
-			action.id === 'github.copilot.sessions.commitAndSync'
+			action.id === 'teenva.agent.sessions.sync' ||
+			action.id === 'teenva.agent.sessions.commitAndSync'
 		) {
 			const labelWithCount = outgoingChanges > 0
 				? `${action.label} ${outgoingChanges}↑`
@@ -338,7 +338,7 @@ class ChangesMenuWorkbenchButtonBarWidget extends Disposable implements IChanges
 		if (
 			action.id === RUN_SESSION_CODE_REVIEW_ACTION_ID ||
 			action.id === 'chatEditing.viewAllSessionChanges' ||
-			action.id === 'github.copilot.chat.openPullRequestCopilotCLIAgentSession.openPR'
+			action.id === 'teenva.agent.chat.openPullRequestCopilotCLIAgentSession.openPR'
 		) {
 			return { showIcon: true, showLabel: false, isSecondary: true };
 		}
@@ -346,11 +346,11 @@ class ChangesMenuWorkbenchButtonBarWidget extends Disposable implements IChanges
 			return { showIcon: false, showLabel: true, isSecondary: false };
 		}
 		if (
-			action.id === 'github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR' ||
-			action.id === 'github.copilot.chat.mergeCopilotCLIAgentSessionChanges.merge' ||
-			action.id === 'github.copilot.chat.checkoutPullRequestReroute' ||
+			action.id === 'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR' ||
+			action.id === 'teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.merge' ||
+			action.id === 'teenva.agent.chat.checkoutPullRequestReroute' ||
 			action.id === 'pr.checkoutFromChat' ||
-			action.id === 'github.copilot.sessions.initializeRepository' ||
+			action.id === 'teenva.agent.sessions.initializeRepository' ||
 			action.id === 'agentSession.restore' ||
 			action.id === 'sessions.action.fixCIChecks' ||
 			isAgentHostSkillButtonId(action.id)

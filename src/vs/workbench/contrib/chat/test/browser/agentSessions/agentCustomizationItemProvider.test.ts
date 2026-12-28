@@ -82,7 +82,7 @@ suite('AgentCustomizationItemProvider', () => {
 					load: { kind: ready ? CustomizationLoadStatus.Loaded : CustomizationLoadStatus.Loading },
 					enablement: [{ kind: CustomizationEnablementKind.Global, enabled: false }],
 					_meta: withRuntimePluginEnablement(undefined, {
-						provider: 'copilotcli', plugin: 'direct', globalEnabled: false,
+						provider: 'teenva', plugin: 'direct', globalEnabled: false,
 						effectiveEnabled: ready ? false : undefined, repositorySupported: false,
 					}),
 				}];
@@ -571,7 +571,7 @@ suite('AgentCustomizationItemProvider', () => {
 					...([['runtime-required', true], ['runtime-blocked', false], ['runtime-unmanaged', undefined]] as const).map(([name, managedDesiredEnabled]): PluginCustomization => ({
 						type: CustomizationType.Plugin, id: name, uri: `file:///plugins/${name}`, name,
 						_meta: withRuntimePluginEnablement(undefined, {
-							provider: 'copilotcli', plugin: `${name}@enterprise`, globalEnabled: false, effectiveEnabled: managedDesiredEnabled ?? false,
+							provider: 'teenva', plugin: `${name}@enterprise`, globalEnabled: false, effectiveEnabled: managedDesiredEnabled ?? false,
 							repositorySupported: true, managedDesiredEnabled,
 						}),
 					})),
@@ -696,7 +696,7 @@ suite('AgentCustomizationItemProvider', () => {
 			scope: AICustomizationScopes.workspace,
 			origin: { kind: 'account', label: 'contoso' },
 			delivery: 'syncedFromClient',
-			extensionId: 'github.copilot-chat',
+			extensionId: 'teenva.agent-chat',
 			extensionLabel: 'GitHub Copilot Chat',
 			pluginUri: undefined,
 		}], upcastPartial<IAICustomizationWorkspaceService>({ getActiveProjectRoot: () => URI.file('/workspace') }), fileService,
@@ -876,7 +876,7 @@ suite('AgentCustomizationItemProvider', () => {
 		provider.setDraftCustomAgents(observableValue<readonly AgentCustomization[]>('draftAgents', [
 			{ type: CustomizationType.Agent, id: file.uri.toString(), uri: file.uri.toString(), name: 'Reviewer' },
 		]));
-		const result = await provider.provideCustomAgents(URI.parse('agent-host-copilotcli:/draft'), CancellationToken.None);
+		const result = await provider.provideCustomAgents(URI.parse('agent-host-teenva:/draft'), CancellationToken.None);
 		assert.deepStrictEqual(result.map(agent => ({ label: agent.source.label, storage: agent.source.storage })), [
 			{ label: 'Extension: Draft Extension', storage: PromptsStorage.extension },
 		]);
@@ -918,7 +918,7 @@ suite('AgentCustomizationItemProvider', () => {
 			{ type: CustomizationType.Plugin, id: 'plugin', uri: 'file:///plugins/review-tools', name: 'review-tools' },
 			{ type: CustomizationType.Plugin, id: 'bundle', uri: `${SYNCED_CUSTOMIZATION_SCHEME}:/bundle`, name: 'VS Code Synced Data' },
 		]));
-		const agents = await provider.provideCustomAgents(URI.parse('agent-host-copilotcli:/draft'), CancellationToken.None);
+		const agents = await provider.provideCustomAgents(URI.parse('agent-host-teenva:/draft'), CancellationToken.None);
 		assert.deepStrictEqual(agents.map(agent => agent.source.label), ['Plugin: review-tools', 'VS Code']);
 	});
 
@@ -1016,7 +1016,7 @@ suite('AgentCustomizationItemProvider', () => {
 			upcastPartial<IFileService>({}), new NullLogService(), new TestCustomizationService(), ...makeSources(),
 			upcastPartial<ILabelService>({ getUriLabel: resource => resource.path }),
 		));
-		const result = await provider.provideCustomAgents(URI.parse('agent-host-copilotcli:/session'), CancellationToken.None);
+		const result = await provider.provideCustomAgents(URI.parse('agent-host-teenva:/session'), CancellationToken.None);
 		assert.deepStrictEqual(result.map(agent => agent.source.label), [
 			'VS Code (/extensions/first/\u2026)', 'VS Code (/extensions/second/\u2026)',
 		]);
@@ -1355,7 +1355,7 @@ suite('AgentCustomizationItemProvider', () => {
 		const workspaceSkillUri = URI.file('/workspace/.github/skills/review/SKILL.md');
 		const workspaceInstructionsUri = URI.file('/workspace/.github/instructions/review.instructions.md');
 		const workspacePromptUri = URI.file('/workspace/.github/prompts/review.prompt.md');
-		const extensionId = 'github.copilot-chat';
+		const extensionId = 'teenva.agent-chat';
 		const fileService = createInMemoryFileService(disposables, SYNCED_CUSTOMIZATION_SCHEME);
 		await fileService.writeFile(URI.joinPath(bundleUri, 'agents', 'reviewer.agent.md'), VSBuffer.fromString('---\nname: Reviewer\ndescription: Reviews changes\n---\nReview carefully.'));
 		await fileService.writeFile(URI.joinPath(bundleUri, 'skills', 'review', 'SKILL.md'), VSBuffer.fromString('---\nname: Review Skill\ndescription: Reviews code\n---\nReview code.'));
@@ -1463,7 +1463,7 @@ suite('AgentCustomizationItemProvider', () => {
 			nonce: '1',
 		}]));
 
-		const items = await provider.provideChatSessionCustomizations(URI.parse('agent-host-copilotcli:///draft'), CancellationToken.None);
+		const items = await provider.provideChatSessionCustomizations(URI.parse('agent-host-teenva:///draft'), CancellationToken.None);
 		const normalized = new AICustomizationItemNormalizer(labelService, upcastPartial<IProductService>({})).normalizeItems(items, PromptsType.skill);
 
 		assert.deepStrictEqual(normalized.map(item => ({ uri: item.uri.toString(), origin: item.origin })), [{
@@ -1568,7 +1568,7 @@ suite('AgentCustomizationItemProvider', () => {
 			name: 'Draft Agent',
 			description: 'Available before materialization',
 		}]));
-		const sessionResource = URI.parse('agent-host-copilotcli:///session');
+		const sessionResource = URI.parse('agent-host-teenva:///session');
 
 		const agents = await provider.provideCustomAgents(sessionResource, CancellationToken.None);
 
@@ -1582,7 +1582,7 @@ suite('AgentCustomizationItemProvider', () => {
 			calls: ['wait', 'get:ready'],
 			agents: [{
 				name: 'Learn Writer',
-				sessionTypes: ['agent-host-copilotcli'],
+				sessionTypes: ['agent-host-teenva'],
 			}],
 		});
 	});
@@ -1620,7 +1620,7 @@ suite('AgentCustomizationItemProvider', () => {
 			...makeSources(), labelService,
 		));
 
-		const folders = await provider.provideSourceFolders(URI.parse('agent-host-copilotcli:///session'), PromptsType.instructions, CancellationToken.None);
+		const folders = await provider.provideSourceFolders(URI.parse('agent-host-teenva:///session'), PromptsType.instructions, CancellationToken.None);
 
 		assert.deepStrictEqual(folders.map(folder => ({
 			uri: folder.uri.toString(),
@@ -1654,7 +1654,7 @@ suite('AgentCustomizationItemProvider', () => {
 			customizationService,
 			...makeSources(), labelService,
 		));
-		const sessionResource = URI.parse('agent-host-copilotcli:///session');
+		const sessionResource = URI.parse('agent-host-teenva:///session');
 
 		const first = await provider.provideSourceFolders(sessionResource, PromptsType.agent, CancellationToken.None);
 		const second = await provider.provideSourceFolders(sessionResource, PromptsType.instructions, CancellationToken.None);
@@ -1688,7 +1688,7 @@ suite('AgentCustomizationItemProvider', () => {
 			...makeSources(),
 			labelService,
 		));
-		const sessionResource = URI.parse('agent-host-copilotcli:///session');
+		const sessionResource = URI.parse('agent-host-teenva:///session');
 
 		await provider.provideSourceFolders(sessionResource, PromptsType.agent, CancellationToken.None);
 		const whileLoading = provider.getSourceFolderReadiness(sessionResource);
@@ -1725,7 +1725,7 @@ suite('AgentCustomizationItemProvider', () => {
 			...makeSources(),
 			labelService,
 		));
-		const sessionResource = URI.parse('agent-host-copilotcli:///session');
+		const sessionResource = URI.parse('agent-host-teenva:///session');
 
 		await provider.provideSourceFolders(sessionResource, PromptsType.agent, CancellationToken.None);
 		const first = provider.getSourceFolderReadiness(sessionResource);

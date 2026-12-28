@@ -82,7 +82,7 @@ suite('Agent Feedback - Clear All Feedback', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('asks for confirmation with the number of feedback comments, and clears only when confirmed', async () => {
-		const sessionResource = URI.parse('agent-host-copilotcli:/session-1');
+		const sessionResource = URI.parse('agent-host-teenva:/session-1');
 		const fileResource = URI.file('/workspace/math.ts');
 		const feedback = (id: string, line: number, state: AgentFeedbackState): IAgentFeedback => ({
 			id, text: `Comment ${id}`, resourceUri: fileResource, range: new Range(line, 1, line, 1), sessionResource, kind: AgentFeedbackKind.UserReview, state,

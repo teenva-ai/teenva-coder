@@ -64,7 +64,7 @@ export function isLanguageModelVendorAbsenceConclusive(vendor: string, hasLiveMo
 /**
  * Vendor ids of the BYOK language-model providers that ship in-built with the GitHub Copilot Chat
  * extension. Each provider's vendor id is `providerName.toLowerCase()` (see
- * `extensions/copilot/src/extension/byok/vscode-node/*Provider.ts`). This list is intentionally
+ * `extensions/teenva-agent/src/extension/byok/vscode-node/*Provider.ts`). This list is intentionally
  * hardcoded: the in-built provider set is stable and known ahead of time, which lets us report these
  * providers by name while bucketing every other (third-party) provider as `3p-extension`.
  */
@@ -88,8 +88,8 @@ const BUILT_IN_BYOK_VENDOR_IDS = new Set<string>([
 export const THIRD_PARTY_PROVIDER_TELEMETRY_NAME = '3p-extension';
 
 const BUILT_IN_BYOK_EXTENSION_IDS = [
-	'github.copilot-chat',
-	'github.copilot',
+	'teenva.agent-chat',
+	'teenva.agent',
 ];
 
 /**
@@ -475,7 +475,7 @@ export namespace ILanguageModelChatMetadata {
 
 	/**
 	 * Documentation link explaining how Auto model selection works.
-	 * NOTE: Also defined in extensions/copilot/src/extension/conversation/common/languageModelAccess.ts — keep in sync.
+	 * NOTE: Also defined in extensions/teenva-agent/src/extension/conversation/common/languageModelAccess.ts — keep in sync.
 	 */
 	export const autoModelSelectionDocsUrl = 'https://docs.github.com/en/copilot/concepts/models/auto-model-selection';
 
@@ -837,7 +837,7 @@ export interface ILanguageModelsService {
 }
 
 export function getLanguageModelProviderDisplayName(languageModelsService: ILanguageModelsService, vendor: string): string {
-	if (vendor === 'copilotcli') {
+	if (vendor === 'teenva') {
 		// @vritant24: This is temporary until we have distinct vendors for Copilot CLI and Copilot Chat.
 		return localize('chat.languageModelProvider.copilot', "Teenva AI");
 	}
@@ -1100,7 +1100,7 @@ export const AUTO_RAW_MODEL_ID = 'auto';
  * picker from the extension, from the CLI harness, and as agent-host copies, and each
  * of those names a different vendor.
  */
-const BUILT_IN_GROUP_IDS: ReadonlySet<string> = new Set([COPILOT_VENDOR_ID, 'copilotcli']);
+const BUILT_IN_GROUP_IDS: ReadonlySet<string> = new Set([COPILOT_VENDOR_ID, 'teenva']);
 
 /**
  * Whether the user brought this model themselves rather than getting it from the

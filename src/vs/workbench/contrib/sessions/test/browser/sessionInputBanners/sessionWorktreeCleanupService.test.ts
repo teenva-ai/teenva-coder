@@ -125,7 +125,7 @@ suite('SessionWorktreeCleanupService', () => {
 		const restoredAgentsModel = disposables.add(new SessionsListModelService(agentsStorage, management, new TestConfigurationService(), attention));
 		restoredAgentsModel.unpinSession(session);
 		const unpinned = await service.getWorktrees(0);
-		await assert.rejects(service.cleanupWorktrees(unpinned), /pinned in a VS Code profile/);
+		await assert.rejects(service.cleanupWorktrees(unpinned), /pinned in a Teenva Coder profile/);
 		assert.deepStrictEqual({
 			editorPinned: editorModel.isSessionPinned(session),
 			pinned: pinned.map(worktree => worktree.cleanupState),

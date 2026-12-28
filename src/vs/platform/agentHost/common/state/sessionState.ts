@@ -630,7 +630,7 @@ export function parseSubagentSessionUri(uri: ProtocolURI | ResourceURI): { paren
 		};
 	}
 	const legacyPrefix = `${SUBAGENT_URI_SEGMENT}/`;
-	if (resource.scheme === 'copilotcli' && !resource.authority && !resource.query
+	if (resource.scheme === 'teenva' && !resource.authority && !resource.query
 		&& resource.fragment.startsWith(legacyPrefix) && resource.fragment.length > legacyPrefix.length) {
 		return {
 			parentSession: resource.with({ fragment: '' }),

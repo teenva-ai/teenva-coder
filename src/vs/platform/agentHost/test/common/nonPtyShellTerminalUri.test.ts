@@ -12,9 +12,9 @@ suite('Non-PTY shell terminal URI', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('round-trips storage, session, chat, and tool-call identities', () => {
-		const storage = URI.parse('copilotcli:/peer-storage');
-		const session = URI.parse('copilotcli:/owner');
-		const chat = URI.parse('ahp-chat://peer/Y29waWxvdGNsaTovb3duZXI');
+		const storage = URI.parse('teenva:/peer-storage');
+		const session = URI.parse('teenva:/owner');
+		const chat = URI.parse('ahp-chat://peer/dGVlbnZhOi9vd25lcg');
 		const toolCallId = 'call/with & reserved?#characters';
 		const resource = URI.parse(buildNonPtyShellTerminalUri(storage, session, chat, toolCallId));
 

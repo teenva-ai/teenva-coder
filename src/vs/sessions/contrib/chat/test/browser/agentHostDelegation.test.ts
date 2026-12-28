@@ -55,7 +55,7 @@ suite('Sessions - Agent Host delegation', () => {
 			override createNewSession(folderUri: URI) { result.folder = folderUri.path; return created; }
 			override async sendNewChatRequest() { }
 		});
-		const request = upcastPartial<IAgentHostDelegationRequest>({ type: 'agent-host-copilotcli', prompt: 'Continue' });
+		const request = upcastPartial<IAgentHostDelegationRequest>({ type: 'agent-host-teenva', prompt: 'Continue' });
 		await CommandsRegistry.getCommand(CHAT_DELEGATE_TO_AGENT_HOST_SESSION_COMMAND_ID)!.handler(instantiationService, request);
 		instantiationService.dispose();
 		return result;

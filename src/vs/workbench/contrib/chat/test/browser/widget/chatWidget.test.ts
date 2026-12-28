@@ -257,7 +257,7 @@ suite('ChatWidget', () => {
 		}, { whileHidden: 0, whenVisible: 1, privateData: false });
 	});
 
-	function createRespondentWidget(lockedAgent: boolean, selectedChat = constObservable(URI.parse('agent-host-copilotcli:/session#peer')), sandboxedChat?: URI) {
+	function createRespondentWidget(lockedAgent: boolean, selectedChat = constObservable(URI.parse('agent-host-teenva:/session#peer')), sandboxedChat?: URI) {
 		const resource = selectedChat.get();
 		let placeholder: string | undefined;
 		const viewModel = upcastPartial<ChatViewModel>({
@@ -289,7 +289,7 @@ suite('ChatWidget', () => {
 		});
 		const widget: ChatWidget = Object.assign(Object.create(ChatWidget.prototype), {
 			_viewModel: viewModel,
-			...(lockedAgent ? { _lockedAgent: { id: 'agent-host-copilotcli', name: 'copilot', displayName: 'Copilot', prefix: '@copilot ' } } : {}),
+			...(lockedAgent ? { _lockedAgent: { id: 'agent-host-teenva', name: 'copilot', displayName: 'Copilot', prefix: '@copilot ' } } : {}),
 			_appliedInputPlaceholder: false,
 			inputPartDisposable: { value: inputPart },
 			configurationService: new TestConfigurationService(),
@@ -317,8 +317,8 @@ suite('ChatWidget', () => {
 	}
 
 	test('restores the sandbox label when switching between chats with the same placeholder', () => {
-		const plain = URI.parse('agent-host-copilotcli:/plain');
-		const sandboxed = URI.parse('agent-host-copilotcli:/sandboxed');
+		const plain = URI.parse('agent-host-teenva:/plain');
+		const sandboxed = URI.parse('agent-host-teenva:/sandboxed');
 		const selected = observableValue('selectedChat', plain);
 		const { widget, editorPlaceholders } = createRespondentWidget(true, selected, sandboxed);
 		for (const resource of [plain, sandboxed, plain, sandboxed]) {
@@ -978,7 +978,7 @@ suite('ChatWidget', () => {
 	test('does not send a picker fallback over an existing agent host conversation model', () => {
 		const savedModelId = 'agent-host-codex:@provider=openai:future-model';
 		const fallbackModelId = 'agent-host-codex:@provider=vscode-proxy:default-model';
-		const routerModelId = 'agent-host-copilotcli:model-router:daily';
+		const routerModelId = 'agent-host-teenva:model-router:daily';
 		const configuration = { thinkingLevel: 'medium' };
 		const scenarios = [
 			{ provider: 'codex', hasRequests: true, intendedModelId: savedModelId },
@@ -987,8 +987,8 @@ suite('ChatWidget', () => {
 			{ provider: undefined, hasRequests: true, intendedModelId: savedModelId },
 			{ provider: 'codex', hasRequests: true, intendedModelId: undefined },
 			// A model router is picked for each turn, so the turn names it rather than keeping the session's model.
-			{ provider: 'copilotcli', hasRequests: true, intendedModelId: routerModelId, intendedModelMetadata: { modelRouterRoutes: [] } },
-			{ provider: 'copilotcli', hasRequests: true, intendedModelId: routerModelId, intendedModelMetadata: {} },
+			{ provider: 'teenva', hasRequests: true, intendedModelId: routerModelId, intendedModelMetadata: { modelRouterRoutes: [] } },
+			{ provider: 'teenva', hasRequests: true, intendedModelId: routerModelId, intendedModelMetadata: {} },
 		];
 		const selections = scenarios.map(scenario => {
 			const widget = Object.create(ChatWidget.prototype) as ChatWidget;
@@ -1509,8 +1509,8 @@ suite('ChatWidget', () => {
 			input.currentModeKind = mode;
 			widget._lockedAgent = undefined;
 			const local = widget.getWelcomeViewContent('Additional welcome message');
-			for (const id of [SessionType.AgentHostCopilot, 'remote-test-copilotcli', 'agent-host-claude']) {
-				widget._lockedAgent = { id, prefix: `@${id} `, agentHostProviderId: id.endsWith('claude') ? 'claude' : 'copilotcli' };
+			for (const id of [SessionType.AgentHostCopilot, 'remote-test-teenva', 'agent-host-claude']) {
+				widget._lockedAgent = { id, prefix: `@${id} `, agentHostProviderId: id.endsWith('claude') ? 'claude' : 'teenva' };
 				results.push(widget.getWelcomeViewContent('Additional welcome message'));
 				expected.push(local);
 			}
@@ -1564,7 +1564,7 @@ suite('ChatWidget', () => {
 		};
 
 		widget.renderWelcomeViewContentIfNeeded();
-		widget._lockedAgent = { id: SessionType.AgentHostCopilot, prefix: `@${SessionType.AgentHostCopilot} `, agentHostProviderId: 'copilotcli' };
+		widget._lockedAgent = { id: SessionType.AgentHostCopilot, prefix: `@${SessionType.AgentHostCopilot} `, agentHostProviderId: 'teenva' };
 		widget.renderWelcomeViewContentIfNeeded();
 		widget._lockedAgent = { id: 'cloud', prefix: '@copilot ' };
 		widget.renderWelcomeViewContentIfNeeded();
@@ -4352,7 +4352,7 @@ suite('ChatWidget - first visible progress lifecycle', () => {
 		const fixture = createWidget();
 		fixture.response.progress();
 		await fixture.accept();
-		fixture.bind(fixture.createResponse(URI.parse('agent-host-copilotcli:/other')).response);
+		fixture.bind(fixture.createResponse(URI.parse('agent-host-teenva:/other')).response);
 		fixture.frame(2);
 		fixture.assertFinished('navigated');
 	});
@@ -4390,14 +4390,14 @@ suite('ChatWidget - first visible progress lifecycle', () => {
 
 	test('uses the committed response session for attribution after preparation', async () => {
 		const fixture = createWidget();
-		const committed = fixture.createResponse(URI.parse('agent-host-copilotcli:/committed'));
+		const committed = fixture.createResponse(URI.parse('agent-host-teenva:/committed'));
 		fixture.submitWith(async () => {
 			fixture.bind(committed.response);
 			return committed.response;
 		});
 		await fixture.accept();
 		committed.complete();
-		assert.strictEqual(fixture.events[0].data.chatSessionId, 'agent-host-copilotcli:/committed');
+		assert.strictEqual(fixture.events[0].data.chatSessionId, 'agent-host-teenva:/committed');
 		assert.strictEqual(committed.hasListeners(), false);
 		fixture.assertFinished('completedWithoutProgress');
 	});

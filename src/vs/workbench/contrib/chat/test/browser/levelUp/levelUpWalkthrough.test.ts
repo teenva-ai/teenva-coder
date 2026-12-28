@@ -38,7 +38,7 @@ suite('Level Up walkthrough', () => {
 	}
 
 	test('opens Level Up instead of the Copilot walkthrough when enabled, after the experiment trigger in every arm', () => {
-		const copilotWalkthrough = 'GitHub.copilot-chat#copilotWelcome';
+		const copilotWalkthrough = 'Teenva.agent-chat#copilotWelcome';
 
 		assert.deepStrictEqual({
 			treatment: open(copilotWalkthrough, { enabled: true }),

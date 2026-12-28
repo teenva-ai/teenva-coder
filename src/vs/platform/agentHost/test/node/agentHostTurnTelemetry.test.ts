@@ -27,8 +27,6 @@ import { AgentModelSourceUnavailableError, AgentPolicyError, AgentSession, COPIL
 import { AgentHostClientType } from '../../common/agentHostClientInfo.js';
 import { AgentHostClientConnectionKind, AgentHostLaunchKind, AgentHostTransportKind, type IAgentHostClientTelemetryContext } from '../../common/agentHostTelemetry.js';
 import { COPILOT_HYDRA_FUSION_MAX_MODEL_ID, COPILOT_HYDRA_FUSION_MODEL_ID } from '../../common/copilotCliConfig.js';
-import { getCodexAccountTelemetryContext } from '../../node/codex/codexAccountTelemetry.js';
-import type { ICodexAccountState } from '../../node/codex/codexAccountState.js';
 import { AgentHostOverlapProviderPreparationConfigKey, platformSessionSchema, type SessionMode } from '../../common/agentHostSchema.js';
 import { SessionConfigKey } from '../../common/sessionConfigKeys.js';
 import { ActionType, type ChatAction, type ChatUsageAction } from '../../common/state/sessionActions.js';
@@ -376,7 +374,7 @@ suite('AgentSideEffects — turn tracker telemetry', () => {
 	});
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	for (const provider of ['copilotcli', 'copilot', 'claude', 'codex', 'custom-provider']) {
+	for (const provider of ['teenva', 'copilot', 'claude', 'codex', 'custom-provider']) {
 		for (const scheme of [provider, 'ahp-session']) {
 			test(`turn and tool telemetry preserves ${provider} for ${scheme} sessions`, () => {
 				sinon.stub(agent, 'id').value(provider);
@@ -420,117 +418,6 @@ suite('AgentSideEffects — turn tracker telemetry', () => {
 				});
 			});
 		}
-	}
-
-	test('keeps admission context independent across concurrent chats and sessions', async () => {
-		sinon.stub(agent, 'id').value('codex');
-		setupSession();
-		const peerChat = buildChatUri(sessionUri, 'peer');
-		stateManager.addChat(sessionKey, peerChat, creationTimeChatStorageResource(sessionKey, peerChat, buildDefaultChatUri(sessionKey)));
-		const secondSession = AgentSession.uri('codex', 'session-2');
-		const secondChat = buildDefaultChatUri(secondSession);
-		stateManager.createSession({ resource: secondSession.toString(), provider: 'codex', title: 'Test', status: SessionStatus.Idle, createdAt: '2025-01-01T00:00:00.000Z', modifiedAt: '2025-01-01T00:00:00.000Z', defaultChat: buildDefaultChatUri(secondSession.toString()) });
-		stateManager.dispatchServerAction(secondSession.toString(), { type: ActionType.SessionReady });
-		const account: ICodexAccountState = { usageSource: 'openai', status: 'signedIn', authType: 'chatgpt', planType: 'plus' };
-		const rateLimit = { usedPercent: 42.4, windowDurationMins: 10080 };
-		let currentAccount = account;
-		let captures = 0;
-		agent.captureTurnTelemetryContext = () => {
-			captures++;
-			return { codex: getCodexAccountTelemetryContext(currentAccount, rateLimit, Date.now()) };
-		};
-		const sends = sinon.spy(agent.chats, 'sendMessage');
-		const allSent = new DeferredPromise<void>();
-		const chats = agent.chats;
-		const spiedSend = chats.sendMessage;
-		chats.sendMessage = (...args: Parameters<typeof spiedSend>) => {
-			const result = spiedSend(...args);
-			if (sends.callCount === 3) {
-				allSent.complete();
-			}
-			return result;
-		};
-		startTurn('shared-turn');
-		currentAccount = { ...account, planType: 'free' };
-		rateLimit.usedPercent = 68;
-		startTurn('shared-turn', 'hello', undefined, peerChat);
-		currentAccount = { usageSource: 'openai', status: 'signedOut' };
-		startTurn('shared-turn', 'hello', undefined, secondChat);
-		currentAccount = { ...account, planType: 'pro' };
-		rateLimit.usedPercent = 100;
-		// Each send follows its chat's own asynchronous preparation.
-		await allSent.p;
-		turnTracker.updateModel(defaultChatUri, 'shared-turn', 'changed-model', 'trusted');
-		for (const chat of [secondChat, defaultChatUri, peerChat]) {
-			fire(chatTurnComplete('shared-turn', 1), chat);
-		}
-		const expected = [
-			{ chatgptAccountState: 'signedIn', chatgptPlanTier: 'plus', chatgptWeeklyQuotaState: 'available', chatgptWeeklyUsedPercentBucket: 40, chatgptFiveHourQuotaState: 'missing' },
-			{ chatgptAccountState: 'signedIn', chatgptPlanTier: 'free', chatgptWeeklyQuotaState: 'available', chatgptWeeklyUsedPercentBucket: 60, chatgptFiveHourQuotaState: 'missing' },
-			{ chatgptAccountState: 'signedOut', chatgptWeeklyQuotaState: 'unavailable', chatgptFiveHourQuotaState: 'unavailable' },
-		];
-		const sent = [defaultChatUri, peerChat, secondChat].map(chat => {
-			const context = sends.getCalls().find(call => call.args[0].toString() === chat)?.args[7];
-			return context && !URI.isUri(context) ? context.turnTelemetryContext?.codex : undefined;
-		});
-		assert.deepStrictEqual({
-			captures, sent,
-			frozen: sent.map(context => Object.isFrozen(context)),
-			completed: completedEvents().map(event => Object.fromEntries(Object.entries(event.data as object).filter(([key]) => key.startsWith('chatgpt')))),
-			model: capturedModel(completedEvents()[1].data as Record<string, unknown>),
-			remaining: turnTracker.getProviderTelemetryContext(defaultChatUri, 'shared-turn'),
-		}, { captures: 3, sent: expected, frozen: [true, true, true], completed: [expected[2], expected[0], expected[1]], model: { trusted: true, value: 'changed-model' }, remaining: undefined });
-	});
-
-	test('snapshots provider values instead of retaining a mutable provider object', () => {
-		sinon.stub(agent, 'id').value('codex');
-		setupSession();
-		const codex = { ...getCodexAccountTelemetryContext({ usageSource: 'openai', status: 'signedIn', authType: 'chatgpt', planType: 'plus' }, undefined, undefined) };
-		agent.captureTurnTelemetryContext = () => ({ codex });
-		startTurn('turn');
-		codex.chatgptPlanTier = 'pro';
-		codex.chatgptWeeklyQuotaState = 'available';
-		codex.chatgptWeeklyUsedPercentBucket = 100;
-		codex.chatgptFiveHourQuotaState = 'available';
-		codex.chatgptFiveHourUsedPercentBucket = 100;
-		fire(chatTurnComplete('turn', 1));
-		assert.deepStrictEqual(completedEvents().map(event => Object.fromEntries(Object.entries(event.data as object).filter(([key]) => key.startsWith('chatgpt')))), [
-			{ chatgptAccountState: 'signedIn', chatgptPlanTier: 'plus', chatgptWeeklyQuotaState: 'missing', chatgptFiveHourQuotaState: 'missing' },
-		]);
-	});
-
-	test('keeps completion context off companion events', () => {
-		sinon.stub(agent, 'id').value('codex');
-		setupSession();
-		const snapshot = getCodexAccountTelemetryContext({ usageSource: 'openai', status: 'signedOut' }, undefined, undefined);
-		agent.captureTurnTelemetryContext = () => ({ codex: snapshot });
-		Object.assign(agent, { getTurnTokenUsage: (): IAgentTurnTokenUsage => ({ summaries: [] }) });
-		startTurn('turn');
-		fire({ type: ActionType.ChatError, turnId: 'turn', duration: 1, part: createErrorResponsePart({ errorType: 'test', message: 'Test failure' }) });
-		assert.deepStrictEqual(telemetry.events.map(event => ({
-			name: event.eventName,
-			context: Object.fromEntries(Object.entries(event.data as object).filter(([key]) => key.startsWith('chatgpt'))),
-		})), [
-			{ name: 'agentHost.userMessageSent', context: {} },
-			{ name: 'agentHost.turnCompleted', context: snapshot },
-			{ name: 'agentHost.turnFailed', context: {} },
-			{ name: 'agentHost.requestTokenUsage', context: {} },
-		]);
-	});
-
-	for (const provider of ['copilot', 'claude']) {
-		test(`does not capture or emit Codex context for ${provider}`, () => {
-			sinon.stub(agent, 'id').value(provider);
-			setupSession();
-			const capture = sinon.spy(() => ({ codex: getCodexAccountTelemetryContext(undefined, undefined, undefined) }));
-			agent.captureTurnTelemetryContext = capture;
-			startTurn('turn');
-			fire(chatTurnComplete('turn', 1));
-			assert.deepStrictEqual({
-				captureCalls: capture.callCount,
-				fields: telemetry.events.flatMap(event => Object.keys(event.data as object).filter(key => key.startsWith('chatgpt'))),
-			}, { captureCalls: 0, fields: [] });
-		});
 	}
 
 	test('records an admitted send before its outcome and does not recount terminal actions', () => {
@@ -2652,30 +2539,6 @@ suite('AgentSideEffects — turn tracker telemetry', () => {
 		fire(chatTurnComplete(turnId, 1000));
 
 		assert.strictEqual((completedEvents()[0].data as Record<string, unknown>).interactionMode, 'autopilot');
-	});
-
-	test('captures queued context when the queued turn is admitted', () => {
-		sinon.stub(agent, 'id').value('codex');
-		setupSession();
-		let account: ICodexAccountState = { usageSource: 'openai', status: 'signedOut' };
-		agent.captureTurnTelemetryContext = () => ({ codex: getCodexAccountTelemetryContext(account, undefined, undefined) });
-		startTurn('first');
-		const setAction: ChatAction = {
-			type: ActionType.ChatPendingMessageSet, kind: PendingMessageKind.Queued, id: 'queued',
-			message: { text: 'queued message', origin: { kind: MessageKind.User } },
-		};
-		stateManager.dispatchClientAction(defaultChatUri, setAction, { clientId: 'test', clientSeq: 2 });
-		sideEffects.handleAction(defaultChatUri, setAction);
-		account = { usageSource: 'openai', status: 'signedIn', authType: 'chatgpt', planType: 'plus' };
-		fire(chatTurnComplete('first', 1));
-		const queuedTurnId = stateManager.getActiveTurnId(defaultChatUri);
-		assert.ok(queuedTurnId);
-		account = { usageSource: 'openai', status: 'error' };
-		fire(chatTurnComplete(queuedTurnId, 1));
-		assert.deepStrictEqual(completedEvents().map(event => Object.fromEntries(Object.entries(event.data as object).filter(([key]) => key.startsWith('chatgpt')))), [
-			{ chatgptAccountState: 'signedOut', chatgptWeeklyQuotaState: 'unavailable', chatgptFiveHourQuotaState: 'unavailable' },
-			{ chatgptAccountState: 'signedIn', chatgptPlanTier: 'plus', chatgptWeeklyQuotaState: 'missing', chatgptFiveHourQuotaState: 'missing' },
-		]);
 	});
 
 	test('emits a single turnCompleted when both the client cancel and a follow-up agent signal arrive', () => {

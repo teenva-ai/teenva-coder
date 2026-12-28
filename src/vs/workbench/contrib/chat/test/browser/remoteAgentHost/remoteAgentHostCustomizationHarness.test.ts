@@ -145,8 +145,8 @@ function createNotificationService(): INotificationService {
 		}
 	};
 }
-const testSessionResource = URI.parse('agent-host-copilotcli:/session-1');
-const agentHostProviderId = 'copilotcli';
+const testSessionResource = URI.parse('agent-host-teenva:/session-1');
+const agentHostProviderId = 'teenva';
 const agentHostSessionId = `${agentHostProviderId}:/session-1`;
 
 function createAgentInfo(customizations: readonly Customization[]): AgentInfo {
@@ -240,7 +240,7 @@ suite('RemoteAgentHostCustomizationHarness', () => {
 			const configured: Customization = { type: CustomizationType.Plugin, id: 'opaque-plugin', uri: 'file:///plugins/shared', name: 'Shared Plugin' };
 			const runtime: Customization = {
 				...configured,
-				_meta: withRuntimePluginEnablement(undefined, { provider: 'copilotcli', plugin: 'opaque-id', globalEnabled: true, repositorySupported: true }),
+				_meta: withRuntimePluginEnablement(undefined, { provider: 'teenva', plugin: 'opaque-id', globalEnabled: true, repositorySupported: true }),
 			};
 			const record: IRecordedCustomizationMarketplaceResource = {
 				installationId: 'native-installation',
@@ -274,7 +274,7 @@ suite('RemoteAgentHostCustomizationHarness', () => {
 			await action.run();
 			inventory = [];
 			await assert.rejects(async () => action.run(), /installation identity is unavailable/);
-			const managed = { ...runtime, _meta: withRuntimePluginEnablement(undefined, { provider: 'copilotcli', plugin: 'opaque-id', globalEnabled: true, repositorySupported: true, managedDesiredEnabled: true }) };
+			const managed = { ...runtime, _meta: withRuntimePluginEnablement(undefined, { provider: 'teenva', plugin: 'opaque-id', globalEnabled: true, repositorySupported: true, managedDesiredEnabled: true }) };
 			assert.deepStrictEqual({
 				calls,
 				dispatched: connection.dispatchedActions,

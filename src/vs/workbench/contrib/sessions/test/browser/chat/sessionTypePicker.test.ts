@@ -261,14 +261,14 @@ suite('SessionTypePicker', () => {
 		for (const initialSelection of [false, true]) {
 			test(`retains an unavailable Automation host for ${quickChat ? 'quick chat' : 'workspace'} ${initialSelection ? 'initial' : 'explicit'} selections`, () => {
 				const types = [
-					sessionType('local', 'copilotcli', 'Copilot'),
-					sessionType('remote', 'copilotcli', 'Copilot'),
+					sessionType('local', 'teenva', 'Copilot'),
+					sessionType('remote', 'teenva', 'Copilot'),
 				];
 				management.setSessionTypes(types);
 				management.setQuickChatSessionTypes(types);
 				const allowedProviders = observableValue<readonly string[]>('availableHosts', ['local', 'remote']);
-				const remote = { providerId: 'remote', sessionTypeId: 'copilotcli' };
-				const local = { providerId: 'local', sessionTypeId: 'copilotcli' };
+				const remote = { providerId: 'remote', sessionTypeId: 'teenva' };
+				const local = { providerId: 'local', sessionTypeId: 'teenva' };
 				const picker = createPicker(disposables, session, management, storage, {
 					allowedProviders, persistSelection: false, preserveUnavailableSelection: true,
 				});
@@ -291,7 +291,7 @@ suite('SessionTypePicker', () => {
 				allowedProviders.set(['local', 'remote'], undefined);
 				assert.deepStrictEqual({ unavailable, recovered, selectedReplacement: picker.selectedPick, changes }, {
 					unavailable: { pick: remote, modelTarget: undefined },
-					recovered: { pick: remote, modelTarget: 'copilotcli' },
+					recovered: { pick: remote, modelTarget: 'teenva' },
 					selectedReplacement: local,
 					changes: [local],
 				});
@@ -639,7 +639,7 @@ suite('SessionTypePicker', () => {
 	});
 
 	suite('peer-chat mode', () => {
-		const copilot = sessionType('agent-host', 'copilotcli', 'Copilot');
+		const copilot = sessionType('agent-host', 'teenva', 'Copilot');
 		const claude = sessionType('agent-host', 'claude', 'Claude', SessionType.AgentHostClaude);
 		const harnessTypes = new Map([['copilot', copilot.sessionType], ['claude', claude.sessionType]]);
 		const provider = upcastPartial<ISessionsProvider>({ id: 'agent-host', label: 'Agent Host', sessionTypes: [copilot.sessionType, claude.sessionType], getHarnessSessionType: harness => harnessTypes.get(harness) });
@@ -647,7 +647,7 @@ suite('SessionTypePicker', () => {
 		function peerSession(harnesses: readonly string[] | undefined): ISession {
 			return {
 				providerId: 'agent-host',
-				sessionType: 'copilotcli',
+				sessionType: 'teenva',
 				harness: 'copilot',
 				status: constObservable(SessionStatus.Completed),
 				workspace: constObservable(undefined),
@@ -671,7 +671,7 @@ suite('SessionTypePicker', () => {
 			picker.render(container);
 			const offered = { types: picker.offeredSessionTypeIds, pick: picker.selectedPick, modelTarget: picker.modelTargetChatSessionType.get(), visible: picker.isVisible.get() };
 
-			picker.pick({ providerId: 'agent-host', sessionTypeId: 'copilotcli' });
+			picker.pick({ providerId: 'agent-host', sessionTypeId: 'teenva' });
 			const stored = storage.get('sessions.userSelectedSessionType', StorageScope.PROFILE);
 			draft.set({} as IChat, undefined);
 			const afterSwitch = picker.selectedPick;
@@ -679,10 +679,10 @@ suite('SessionTypePicker', () => {
 			const sent = { visible: picker.isVisible.get(), hidden: container.querySelector('.action-label')?.classList.contains('hidden') };
 
 			assert.deepStrictEqual({ offered, selected, stored, afterSwitch, sent }, {
-				offered: { types: ['copilotcli', 'claude'], pick: { providerId: 'agent-host', sessionTypeId: 'claude' }, modelTarget: SessionType.AgentHostClaude, visible: true },
+				offered: { types: ['teenva', 'claude'], pick: { providerId: 'agent-host', sessionTypeId: 'claude' }, modelTarget: SessionType.AgentHostClaude, visible: true },
 				selected: ['copilot'],
 				stored: undefined,
-				afterSwitch: { providerId: 'agent-host', sessionTypeId: 'copilotcli' },
+				afterSwitch: { providerId: 'agent-host', sessionTypeId: 'teenva' },
 				sent: { visible: false, hidden: true },
 			});
 		});
@@ -748,7 +748,7 @@ suite('SessionTypePicker', () => {
 			for (const harnesses of [undefined, ['copilot'], ['copilot', 'claude'], ['copilot'], ['copilot', 'claude']]) {
 				session.set({
 					...peerSession(harnesses),
-					workspace: createFakeSession('agent-host', 'copilotcli', folder).workspace,
+					workspace: createFakeSession('agent-host', 'teenva', folder).workspace,
 				}, undefined);
 				states.push(readState());
 			}
@@ -855,25 +855,25 @@ suite('SessionTypePicker', () => {
 
 	test('a draft never displays a harness the picker no longer offers', () => {
 		// The extension-host Copilot CLI stops being advertised, leaving only the
-		// agent host's entry, which shares the 'copilotcli' session type id.
-		management.setSessionTypes([sessionType('local-agent-host', 'copilotcli', 'Copilot')]);
+		// agent host's entry, which shares the 'teenva' session type id.
+		management.setSessionTypes([sessionType('local-agent-host', 'teenva', 'Copilot')]);
 		const picker = createPicker(disposables, session, management, storage);
 
 		// A draft left over from before the harness was hidden.
-		session.set(createFakeSession('copilot', 'copilotcli', folder), undefined);
+		session.set(createFakeSession('copilot', 'teenva', folder), undefined);
 
-		assert.deepStrictEqual(picker.selectedPick, { providerId: 'local-agent-host', sessionTypeId: 'copilotcli' });
+		assert.deepStrictEqual(picker.selectedPick, { providerId: 'local-agent-host', sessionTypeId: 'teenva' });
 	});
 
 	test('a committed session keeps displaying the harness it runs on', () => {
-		management.setSessionTypes([sessionType('local-agent-host', 'copilotcli', 'Copilot')]);
+		management.setSessionTypes([sessionType('local-agent-host', 'teenva', 'Copilot')]);
 		const picker = createPicker(disposables, session, management, storage);
 
 		// An already-created extension-host session reports the truth about
 		// itself, even though its harness is no longer offered for new sessions.
-		session.set(createFakeSession('copilot', 'copilotcli', folder, SessionStatus.Completed), undefined);
+		session.set(createFakeSession('copilot', 'teenva', folder, SessionStatus.Completed), undefined);
 
-		assert.deepStrictEqual(picker.selectedPick, { providerId: 'copilot', sessionTypeId: 'copilotcli' });
+		assert.deepStrictEqual(picker.selectedPick, { providerId: 'copilot', sessionTypeId: 'teenva' });
 	});
 
 	test('retains a committed backend label and model target without offering it for new sessions', () => {
@@ -908,7 +908,7 @@ suite('SessionTypePicker', () => {
 
 	test('a stored pick for a hidden harness does not survive into an offering picker', () => {
 		management.setSessionTypes([
-			sessionType('local-agent-host', 'copilotcli', 'Copilot'),
+			sessionType('local-agent-host', 'teenva', 'Copilot'),
 			sessionType('copilot', 'copilot-cli', 'Copilot CLI'),
 		]);
 		const picker = createPicker(disposables, session, management, storage);
@@ -916,7 +916,7 @@ suite('SessionTypePicker', () => {
 
 		// The extension-host entry disappears; a fresh picker must not restore it
 		// as the selection just because storage still names it.
-		management.setSessionTypes([sessionType('local-agent-host', 'copilotcli', 'Copilot')]);
+		management.setSessionTypes([sessionType('local-agent-host', 'teenva', 'Copilot')]);
 		const reloaded = createPicker(disposables, observableValue<ISession | undefined>('session2', undefined), management, storage);
 		reloaded.setFolderSource(observableValue<URI | undefined>('folder', folder));
 
@@ -925,7 +925,7 @@ suite('SessionTypePicker', () => {
 			selected: reloaded.selectedPick,
 		}, {
 			stored: { providerId: 'copilot', sessionTypeId: 'copilot-cli' },
-			selected: { providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			selected: { providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 		});
 	});
 
@@ -1132,16 +1132,16 @@ suite('SessionTypePicker', () => {
 	test('exposes the selected concrete model target reactively', () => {
 		management.setSessionTypes([
 			sessionType('local-1', 'local', 'Local'),
-			sessionType('agent-host', 'copilotcli', 'Copilot CLI', 'agent-host-copilotcli'),
+			sessionType('agent-host', 'teenva', 'Copilot CLI', 'agent-host-teenva'),
 		]);
 		const picker = createPicker(disposables, session, management, storage);
 		const targets: (string | undefined)[] = [];
 		disposables.add(autorun(reader => targets.push(picker.modelTargetChatSessionType.read(reader))));
 
 		picker.setFolderSource(observableValue<URI | undefined>('folder', folder));
-		picker.pick({ providerId: 'agent-host', sessionTypeId: 'copilotcli' });
+		picker.pick({ providerId: 'agent-host', sessionTypeId: 'teenva' });
 
-		assert.deepStrictEqual(targets, [undefined, 'local', 'agent-host-copilotcli']);
+		assert.deepStrictEqual(targets, [undefined, 'local', 'agent-host-teenva']);
 	});
 
 	test('a quick chat sources its types from the quick-chat list, not the folder list', () => {
@@ -1168,13 +1168,13 @@ suite('SessionTypePicker', () => {
 
 	test('offers Cloud alongside local quick-chat harnesses and updates when it is withdrawn', () => {
 		const localTypes = [
-			sessionType('agent-host', 'copilotcli', 'Copilot'),
+			sessionType('agent-host', 'teenva', 'Copilot'),
 			sessionType('agent-host', 'claude', 'Claude'),
 			sessionType('agent-host', 'codex', 'Codex'),
 		];
 		management.setQuickChatSessionTypes([...localTypes, sessionType('default-copilot', 'copilot-cloud-agent', 'Cloud')]);
 		const picker = createPicker(disposables, session, management, storage);
-		session.set(createFakeQuickChatSession('agent-host', 'copilotcli'), undefined);
+		session.set(createFakeQuickChatSession('agent-host', 'teenva'), undefined);
 		const offered = picker.offeredSessionTypeIds;
 
 		picker.pick({ providerId: 'default-copilot', sessionTypeId: 'copilot-cloud-agent' });
@@ -1182,15 +1182,15 @@ suite('SessionTypePicker', () => {
 		management.setQuickChatSessionTypes(localTypes);
 
 		assert.deepStrictEqual({ offered, chosen, remaining: picker.offeredSessionTypeIds, fallback: picker.selectedPick }, {
-			offered: ['copilotcli', 'claude', 'codex', 'copilot-cloud-agent'],
+			offered: ['teenva', 'claude', 'codex', 'copilot-cloud-agent'],
 			chosen: { providerId: 'default-copilot', sessionTypeId: 'copilot-cloud-agent' },
-			remaining: ['copilotcli', 'claude', 'codex'],
-			fallback: { providerId: 'agent-host', sessionTypeId: 'copilotcli' },
+			remaining: ['teenva', 'claude', 'codex'],
+			fallback: { providerId: 'agent-host', sessionTypeId: 'teenva' },
 		});
 	});
 
 	test('folder-driven quick-chat mode preserves an unavailable saved target through late discovery', () => {
-		const saved = { providerId: 'agent-host', sessionTypeId: 'copilotcli' };
+		const saved = { providerId: 'agent-host', sessionTypeId: 'teenva' };
 		management.setQuickChatSessionTypes([
 			sessionType('fallback', 'fallback', 'Fallback'),
 		]);
@@ -1204,7 +1204,7 @@ suite('SessionTypePicker', () => {
 		const beforeDiscovery = picker.selectedPick;
 		management.setQuickChatSessionTypes([
 			sessionType('fallback', 'fallback', 'Fallback'),
-			sessionType('agent-host', 'copilotcli', 'Copilot CLI'),
+			sessionType('agent-host', 'teenva', 'Copilot CLI'),
 		]);
 
 		assert.deepStrictEqual({
@@ -1217,10 +1217,10 @@ suite('SessionTypePicker', () => {
 	});
 
 	test('folder-driven quick-chat mode keeps an available non-default initial pick', () => {
-		const proposed = { providerId: 'agent-host', sessionTypeId: 'copilotcli' };
+		const proposed = { providerId: 'agent-host', sessionTypeId: 'teenva' };
 		management.setQuickChatSessionTypes([
 			sessionType('fallback', 'fallback', 'Fallback'),
-			sessionType('agent-host', 'copilotcli', 'Copilot CLI'),
+			sessionType('agent-host', 'teenva', 'Copilot CLI'),
 		]);
 		const picker = createPicker(disposables, session, management, storage, { persistSelection: false });
 
@@ -1233,12 +1233,12 @@ suite('SessionTypePicker', () => {
 	});
 
 	test('quick-chat mode concretizes a provider-less legacy workspace pick', () => {
-		const type = sessionType('agent-host', 'copilotcli', 'Copilot CLI');
+		const type = sessionType('agent-host', 'teenva', 'Copilot CLI');
 		management.setSessionTypesForFolder(folder, [type]);
 		management.setQuickChatSessionTypes([type]);
 		const picker = createPicker(disposables, session, management, storage, { persistSelection: false });
 		picker.setFolderSource(observableValue<URI | undefined>('folder', folder), {
-			initialPick: { sessionTypeId: 'copilotcli' },
+			initialPick: { sessionTypeId: 'teenva' },
 			preserveUnavailableInitialPick: true,
 		});
 		const quickChat = observableValue('quickChat', false);
@@ -1251,8 +1251,8 @@ suite('SessionTypePicker', () => {
 			workspacePick,
 			quickChatPick: picker.selectedPick,
 		}, {
-			workspacePick: { sessionTypeId: 'copilotcli' },
-			quickChatPick: { providerId: 'agent-host', sessionTypeId: 'copilotcli' },
+			workspacePick: { sessionTypeId: 'teenva' },
+			quickChatPick: { providerId: 'agent-host', sessionTypeId: 'teenva' },
 		});
 	});
 

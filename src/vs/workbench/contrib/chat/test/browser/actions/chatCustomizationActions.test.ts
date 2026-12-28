@@ -76,7 +76,7 @@ suite('Chat customization actions', () => {
 		assert.deepStrictEqual(attachments, []);
 	});
 
-	for (const sessionResource of [URI.parse('agent-host-copilotcli:///session'), URI.parse('claude-code:///session'), undefined]) {
+	for (const sessionResource of [URI.parse('agent-host-teenva:///session'), URI.parse('claude-code:///session'), undefined]) {
 		test(`uses documented plain-text requests for ${sessionResource?.scheme ?? 'an uninitialized chat'}`, async () => {
 			const { instantiation, calls, attachments } = setup(sessionResource);
 			for (const type of types) {
@@ -114,7 +114,7 @@ suite('Chat customization actions', () => {
 
 	test('welcome preferences use init only in the destination Local chat', async () => {
 		const preferences = 'Prefer concise commits.';
-		const sessionResources = [LocalChatSessionUri.forSession('local'), URI.parse('agent-host-copilotcli:/session'), URI.parse('claude-code:/session'), undefined];
+		const sessionResources = [LocalChatSessionUri.forSession('local'), URI.parse('agent-host-teenva:/session'), URI.parse('claude-code:/session'), undefined];
 		const queries: (string | undefined)[] = [];
 		for (const resource of sessionResources) {
 			const { instantiation, calls } = setup(resource);

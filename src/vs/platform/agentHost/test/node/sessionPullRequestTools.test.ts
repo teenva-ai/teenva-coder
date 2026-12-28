@@ -50,10 +50,10 @@ suite('Pull request checkout tool', () => {
 
 	function createHarness({ clones = [first, second], chatClone, inPlace = [second], shared = false, canAskUser = true, canChangeWorkspace = true, worktreeAllowed = true, trusted = true, move = 'scheduled', linkFails = false, endTurnWhileSearching = false, answers = [] }: IHarnessOptions = {}) {
 		const stateManager = disposables.add(new AgentHostStateManager(new NullLogService()));
-		const session = 'copilotcli:/session';
+		const session = 'teenva:/session';
 		const chat = buildDefaultChatUri(session);
 		stateManager.createSession({
-			resource: session, provider: 'copilotcli', title: 'Review', status: SessionStatus.Idle,
+			resource: session, provider: 'teenva', title: 'Review', status: SessionStatus.Idle,
 			createdAt: new Date(0).toISOString(), modifiedAt: new Date(0).toISOString(), defaultChat: chat,
 		});
 		stateManager.dispatchServerAction(chat, chatTurnStarted('turn-1', 'Help me review the pull request'));
@@ -137,9 +137,9 @@ suite('Pull request checkout tool', () => {
 
 	test('is deferred, confirmed and offered only where the chat can change its workspace', () => {
 		const stateManager = disposables.add(new AgentHostStateManager(new NullLogService()));
-		const session = 'copilotcli:/session';
+		const session = 'teenva:/session';
 		stateManager.createSession({
-			resource: session, provider: 'copilotcli', title: 'Review', status: SessionStatus.Idle,
+			resource: session, provider: 'teenva', title: 'Review', status: SessionStatus.Idle,
 			createdAt: new Date(0).toISOString(), modifiedAt: new Date(0).toISOString(), defaultChat: buildDefaultChatUri(session),
 		});
 		let supported = true;

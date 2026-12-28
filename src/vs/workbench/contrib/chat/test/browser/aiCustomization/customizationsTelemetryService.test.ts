@@ -96,7 +96,7 @@ suite('CustomizationsTelemetryService', () => {
 				}
 			}(),
 		);
-		const sessionResource = URI.from({ scheme: 'agent-host-copilotcli', path: '/session' });
+		const sessionResource = URI.from({ scheme: 'agent-host-teenva', path: '/session' });
 
 		service.reportNewSession(sessionResource);
 		service.reportNewSession(sessionResource);
@@ -135,7 +135,7 @@ suite('CustomizationsTelemetryService', () => {
 			override reportNewSession(resource: URI): void { reported.push(resource.toString()); }
 		}()));
 
-		requests.fire({ chatSessionResource: URI.parse('agent-host-copilotcli:/disposed'), isNewSession: true });
+		requests.fire({ chatSessionResource: URI.parse('agent-host-teenva:/disposed'), isNewSession: true });
 		disposed.fire();
 		// eslint-disable-next-line local/code-no-bracket-notation-for-identifiers -- Verify the pending entry is released without exposing a test-only API.
 		const listening = { changes: changes.hasListeners(), disposed: disposed.hasListeners(), pending: contribution['_pendingReports'].size };
@@ -154,7 +154,7 @@ suite('CustomizationsTelemetryService', () => {
 		const firstModelDisposed = disposables.add(new Emitter<void>());
 		const secondModelDisposed = disposables.add(new Emitter<void>());
 		const models = new Map<string, IChatModel>([
-			['agent-host-copilotcli:/one', new class extends mock<IChatModel>() {
+			['agent-host-teenva:/one', new class extends mock<IChatModel>() {
 				override readonly onDidChange = firstModelChanges.event;
 				override readonly onDidDispose = firstModelDisposed.event;
 				override readonly lastRequest = firstRequest;
@@ -176,8 +176,8 @@ suite('CustomizationsTelemetryService', () => {
 			}
 		}());
 
-		requests.fire({ chatSessionResource: URI.parse('agent-host-copilotcli:/one'), isNewSession: true });
-		requests.fire({ chatSessionResource: URI.parse('agent-host-copilotcli:/one'), isNewSession: false });
+		requests.fire({ chatSessionResource: URI.parse('agent-host-teenva:/one'), isNewSession: true });
+		requests.fire({ chatSessionResource: URI.parse('agent-host-teenva:/one'), isNewSession: false });
 		requests.fire({ chatSessionResource: URI.parse('agent-host-claude:/two'), isNewSession: true });
 		const reportedBeforeCompletion = [...reported];
 		// eslint-disable-next-line local/code-no-bracket-notation-for-identifiers -- Verify pending entries without exposing a test-only API.
@@ -185,7 +185,7 @@ suite('CustomizationsTelemetryService', () => {
 
 		firstModelChanges.fire({ kind: 'completedRequest', request: firstRequest });
 		secondModelChanges.fire({ kind: 'completedRequest', request: secondRequest });
-		requests.fire({ chatSessionResource: URI.parse('agent-host-copilotcli:/one'), isNewSession: false });
+		requests.fire({ chatSessionResource: URI.parse('agent-host-teenva:/one'), isNewSession: false });
 		firstModelChanges.fire({ kind: 'completedRequest', request: firstRequest });
 		const listening = [firstModelChanges, secondModelChanges, firstModelDisposed, secondModelDisposed].map(emitter => emitter.hasListeners());
 		// eslint-disable-next-line local/code-no-bracket-notation-for-identifiers -- Verify pending entries without exposing a test-only API.
@@ -198,7 +198,7 @@ suite('CustomizationsTelemetryService', () => {
 		assert.deepStrictEqual({ reportedBeforeCompletion, pendingBeforeCompletion, reported, listening, pendingAfterCompletion }, {
 			reportedBeforeCompletion: [],
 			pendingBeforeCompletion: 2,
-			reported: ['agent-host-copilotcli:/one', 'agent-host-claude:/two'],
+			reported: ['agent-host-teenva:/one', 'agent-host-claude:/two'],
 			listening: [false, false, false, false],
 			pendingAfterCompletion: 0,
 		});

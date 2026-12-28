@@ -67,7 +67,7 @@ suite('AgentHostSessionStateStore', () => {
 	function sandboxPaths(session: URI, sessionStore: AgentHostSessionStateStore) {
 		const manager = store.add(new AgentHostStateManager(new NullLogService()));
 		manager.createSession({
-			resource: session.toString(), provider: 'copilotcli', title: 'Sandbox paths', status: SessionStatus.Idle,
+			resource: session.toString(), provider: 'teenva', title: 'Sandbox paths', status: SessionStatus.Idle,
 			createdAt: '2026-01-01T00:00:00Z', modifiedAt: '2026-01-01T00:00:00Z', defaultChat: buildDefaultChatUri(session.toString()),
 		});
 		const configuration = store.add(new AgentConfigurationService(manager, new NullLogService()));
@@ -275,12 +275,12 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('a shared worktree\'s branch is withheld from older builds until it is no longer shared; an older build writing it back keeps the value and has it withheld again (Block 5)', async () => {
-		const session = URI.parse('copilotcli:/shared-owner');
-		const coOwner = 'copilotcli:/co-owner';
+		const session = URI.parse('teenva:/shared-owner');
+		const coOwner = 'teenva:/co-owner';
 		const worktree = 'file:///repo.worktrees/shared';
 		const branchKey = 'copilot.worktree.branchName';
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
-		await database.registerSessionV2(coOwner, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(coOwner, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await database.importSessionState(coOwner, { importVersion: 1, importedAt: 1, values: { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([worktree]) }, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true });
 		const first = createStore();
 		await first.writeMetadata(session, session, {
@@ -322,13 +322,13 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('withholding and a transfer\'s target publication need older builds\' copy written: a failed mirror write refuses them, keeps the record\'s owner, and is retried (PR review)', async () => {
-		const session = URI.parse('copilotcli:/unmirrored');
-		const target = URI.parse('copilotcli:/unmirrored-target');
+		const session = URI.parse('teenva:/unmirrored');
+		const target = URI.parse('teenva:/unmirrored-target');
 		const worktree = 'file:///repo.worktrees/unmirrored';
 		const branchKey = 'copilot.worktree.branchName';
 		const transfer = { handle: '33333333-3333-4333-8333-333333333333', workingDirectory: 'file:///repo.worktrees/own', repositoryRoot: 'file:///repo' };
 		for (const registered of [session, target]) {
-			await database.registerSessionV2(registered.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(registered.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		}
 		const sessionStore = createStore();
 		await sessionStore.writeMetadata(session, session, { [WORKTREE_META_PATH]: worktree, [branchKey]: 'agents/unmirrored', [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([worktree]) }, SessionStateMirrorFlush.Immediate);
@@ -362,11 +362,11 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('withholding is never released while a share of the session is in flight: a publish in the window and a concurrent refused move keep it, the committed share keeps it after (H1, Block 5)', async () => {
-		const session = URI.parse('copilotcli:/in-flight');
+		const session = URI.parse('teenva:/in-flight');
 		const worktree = 'file:///repo.worktrees/in-flight';
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
-		await database.registerSessionV2('copilotcli:/target', { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
-		await database.importSessionState('copilotcli:/target', { importVersion: 1, importedAt: 1, values: { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([worktree]) }, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2('teenva:/target', { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.importSessionState('teenva:/target', { importVersion: 1, importedAt: 1, values: { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([worktree]) }, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true });
 		const sessionStore = createStore();
 		await sessionStore.writeMetadata(session, session, { [WORKTREE_META_PATH]: worktree, 'copilot.worktree.branchName': 'agents/in-flight', [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([worktree]) }, SessionStateMirrorFlush.Immediate);
 		const coOwnership = new AgentHostWorktreeCoOwnership(database, sessionStore, new NullAgentHostWorktreeIsolation(), new NullLogService());
@@ -381,7 +381,7 @@ suite('AgentHostSessionStateStore', () => {
 		await (await coOwnership.withhold(session)).undo();
 		states.refusedConcurrentMove = await withheld();
 		const raw = await (database as unknown as { _ensureDatabase(): Promise<Database> })._ensureDatabase();
-		for (const owner of [session.toString(), 'copilotcli:/target']) {
+		for (const owner of [session.toString(), 'teenva:/target']) {
 			await new Promise<void>((resolve, reject) => raw.run('INSERT INTO worktree_co_owners (worktree_path, session_uri, repository_root, branch) VALUES (?, ?, \'file:///repo\', \'agents/in-flight\')', [worktree, owner], error => error ? reject(error) : resolve()));
 		}
 		committing.done();
@@ -396,8 +396,8 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('a session\'s worktree folders are central only: never written to older builds\' copy, read back as written, and a rebuilt catalog payload (Block 5)', async () => {
-		const session = URI.parse('copilotcli:/worktree-folders');
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		const session = URI.parse('teenva:/worktree-folders');
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const folders = JSON.stringify([{ workingDirectory: 'file:///repo.worktrees/shared', repositoryRoot: 'file:///repo', branch: 'agents/shared' }]);
 		const first = createStore();
 		await first.write(session, sessionStatePatch({ values: { [WORKTREE_FOLDERS_KEY]: folders, configValues: '{}' } }), SessionStateMirrorFlush.Immediate);
@@ -451,12 +451,12 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('a session without any stored state imports empty and creates no storage', async () => {
-		const session = URI.parse('copilotcli:/new');
+		const session = URI.parse('teenva:/new');
 		const snapshot = await createStore().load(session);
 		assert.deepStrictEqual({ values: snapshot.values.size, chats: [...snapshot.chats.keys()], databases: sessionData.resources }, {
 			values: 0,
 			// The creation rule names the default chat of a session that records none.
-			chats: ['ahp-chat://default/Y29waWxvdGNsaTovbmV3'],
+			chats: ['ahp-chat://default/dGVlbnZhOi9uZXc'],
 			databases: [],
 		});
 	});
@@ -540,7 +540,7 @@ suite('AgentHostSessionStateStore', () => {
 	test('a catalog synchronization whose request factory uses the store for the same session completes', async () => {
 		const { fixture, session } = await oldBuildSession();
 		const sessionStore = createStore();
-		await database.registerSessionV2(fixture.session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(fixture.session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const sync = new AgentHostCatalogSyncService(sessionData.createService(), database, sessionStore, new NullLogService());
 		await sync.synchronizeWithFactory(session, async () => {
 			// The factory runs outside the store's sections: loading and writing the same session must not wait for itself.
@@ -557,7 +557,7 @@ suite('AgentHostSessionStateStore', () => {
 	test('a section may use the store for another session', async () => {
 		const { session } = await oldBuildSession();
 		const sessionStore = createStore();
-		const other = URI.parse('copilotcli:/other');
+		const other = URI.parse('teenva:/other');
 		const result = await sessionStore.runExclusive(session, async exclusive => {
 			await sessionStore.load(other);
 			return exclusive.snapshot.session;
@@ -755,7 +755,7 @@ suite('AgentHostSessionStateStore', () => {
 	test('a sweep over many unimported sessions reads central state once and imports none', async () => {
 		const { fixture, session } = await oldBuildSession();
 		await createStore().write(session, sessionStatePatch({ values: { 'agentHost.autoArchivedAt': '7' } }), SessionStateMirrorFlush.Immediate);
-		const sessions = [session, ...Array.from({ length: 999 }, (_, index) => URI.parse(`copilotcli:/unimported-${index}`))];
+		const sessions = [session, ...Array.from({ length: 999 }, (_, index) => URI.parse(`teenva:/unimported-${index}`))];
 		const imports = sinon.spy(database, 'importSessionState');
 		const centralReads = sinon.spy(database, 'readSessionStateValues');
 		const values = await createStore().readValuesWithoutImport(sessions, ['agentHost.autoArchivedAt', 'configValues']);
@@ -763,7 +763,7 @@ suite('AgentHostSessionStateStore', () => {
 			imports: imports.callCount,
 			centralReads: centralReads.callCount,
 			imported: Object.fromEntries(values.get(fixture.session)!),
-			unimported: values.get('copilotcli:/unimported-0')?.size,
+			unimported: values.get('teenva:/unimported-0')?.size,
 			databases: sessionData.resources.length,
 		}, {
 			imports: 0,
@@ -811,7 +811,7 @@ suite('AgentHostSessionStateStore', () => {
 		});
 	});
 	for (const [historical, sessionWorkingDirectories] of [[false, true], [false, false], [true, false]] as const) {
-		test(`import records the launch folder each chat resumes in today (${historical ? 'copilotcli:' : 'ahp-session:'}, ${sessionWorkingDirectories ? 'with' : 'without'} agentHost.sessionWorkingDirectories)`, async () => {
+		test(`import records the launch folder each chat resumes in today (${historical ? 'teenva:' : 'ahp-session:'}, ${sessionWorkingDirectories ? 'with' : 'without'} agentHost.sessionWorkingDirectories)`, async () => {
 			// Without the session-wide key, the session db's Copilot pin is the folder of the default chat and of every peer without its own.
 			const fixture = createLegacySessionFixture('2b', { historical, sessionWorkingDirectories });
 			const compatible = store.add(new CompatibleAgentHostDatabase(':memory:'));
@@ -889,9 +889,9 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('a session loaded before its catalog is normalized stops mirroring its chats the legacy way once normalized', async () => {
-		const session = URI.parse('copilotcli:/late-normalized');
+		const session = URI.parse('teenva:/late-normalized');
 		const defaultChat = 'ahp-chat://late-normalized/default';
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const sessionStore = createStore();
 		sessionStore.noteCreatedSession(session, URI.parse(defaultChat));
 		const before = await sessionStore.load(session);
@@ -925,9 +925,9 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('a failed catalog authority refresh never fails its caller and is retried by the next load', async () => {
-		const session = URI.parse('copilotcli:/late-normalized-retry');
+		const session = URI.parse('teenva:/late-normalized-retry');
 		const defaultChat = 'ahp-chat://late-normalized-retry/default';
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const sessionStore = createStore();
 		sessionStore.noteCreatedSession(session, URI.parse(defaultChat));
 		await sessionStore.load(session);
@@ -949,11 +949,11 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('import records the storage a normalized catalog records for its chats, not the creation-time one', async () => {
-		const session = URI.parse('copilotcli:/recorded-storage');
+		const session = URI.parse('teenva:/recorded-storage');
 		const defaultChat = 'ahp-chat://recorded-storage/default';
 		const peer = 'ahp-chat://recorded-storage/peer';
 		const moved = 'ahp-chat://recorded-storage/moved-storage';
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const registered = await database.registerChatCatalogV2(session.toString(), {
 			defaultChat: { chat: defaultChat, order: 0, storageResource: session.toString(), metadata: { summary: 'Default', titleSource: 'user' } },
 			peers: [{ chat: peer, order: 1, storageResource: moved, metadata: { summary: 'Peer', titleSource: 'user' } }],
@@ -977,7 +977,7 @@ suite('AgentHostSessionStateStore', () => {
 			draftInMovedStorage: await draftIn(moved),
 			draftUnderChatUri: await draftIn(peer),
 			// The delete guard keeps the moved storage: the catalog and the imported central entry both record it.
-			references: await database.countStorageReferences(moved, 'copilotcli:/another-session'),
+			references: await database.countStorageReferences(moved, 'teenva:/another-session'),
 		}, {
 			snapshot: [session.toString(), moved],
 			central: [moved],
@@ -989,12 +989,12 @@ suite('AgentHostSessionStateStore', () => {
 	});
 
 	test('import records launch folders for the chats of a normalized-catalog session in session_chat_state only', async () => {
-		const session = URI.parse('copilotcli:/normalized-launch');
+		const session = URI.parse('teenva:/normalized-launch');
 		const defaultChat = 'ahp-chat://normalized-launch/default';
 		const sameFolder = 'ahp-chat://normalized-launch/same';
 		const otherFolder = 'ahp-chat://normalized-launch/other';
 		const tool = 'ahp-chat://normalized-launch/tool';
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const registered = await database.registerChatCatalogV2(session.toString(), {
 			defaultChat: { chat: defaultChat, order: 0, metadata: { summary: 'Default', titleSource: 'user' } },
 			peers: [
@@ -1459,7 +1459,7 @@ suite('AgentHostSessionStateStore', () => {
 		});
 
 		const second = createStore();
-		await database.registerSessionV2(fixture.session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(fixture.session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const sync = new AgentHostCatalogSyncService(sessionData.createService(), database, second, new NullLogService());
 		// A central-only value that session.db does not hold yet tells the two sources apart.
 		await second.write(session, sessionStatePatch({ values: { customizationEnablement: '{"central":"only"}' } }), SessionStateMirrorFlush.Coalesced);
@@ -1700,12 +1700,12 @@ suite('AgentHostSessionStateStore', () => {
 		});
 
 		test('older-build edits of a normalized session\'s peers are reconciled into the storage its catalog records', async () => {
-			const session = URI.parse('copilotcli:/normalized-rows');
+			const session = URI.parse('teenva:/normalized-rows');
 			const defaultChat = 'ahp-chat://normalized-rows/default';
 			const created = 'ahp-chat://normalized-rows/created';
 			const privateChat = 'ahp-chat://normalized-rows/private';
 			const privateStorage = 'ahp-chat://normalized-rows/moved-storage';
-			await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			const registered = await database.registerChatCatalogV2(session.toString(), {
 				defaultChat: { chat: defaultChat, order: 0, metadata: { summary: 'Default', titleSource: 'user' } },
 				peers: [],
@@ -1897,9 +1897,9 @@ suite('AgentHostSessionStateStore', () => {
 		const lib = 'file:///workspace/lib';
 
 		async function registerSession(id: string, folders: readonly string[], peers: readonly { readonly name: string; readonly workingDirectories?: readonly string[] }[]): Promise<{ readonly session: URI; readonly chat: (name: string) => string }> {
-			const session = URI.parse(`copilotcli:/${id}`);
+			const session = URI.parse(`teenva:/${id}`);
 			const chat = (name: string) => `ahp-chat://${id}/${name}`;
-			await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			const registered = await database.registerChatCatalogV2(session.toString(), {
 				defaultChat: { chat: chat('default'), order: 0, storageResource: session.toString(), metadata: { summary: 'Default', titleSource: 'user' } },
 				peers: peers.map((peer, index) => ({ chat: chat(peer.name), order: index + 1, storageResource: chat(peer.name), workingDirectories: peer.workingDirectories, metadata: { summary: peer.name, titleSource: 'user' as const } })),
@@ -1976,7 +1976,7 @@ suite('AgentHostSessionStateStore', () => {
 			const n = URI.parse('ahp-session:/promoted-n');
 
 			const result = await store.promoteChat({
-				source: a.session, target: n, chat: URI.parse(a.chat('promoted')), provider: 'copilotcli', startTime: 5,
+				source: a.session, target: n, chat: URI.parse(a.chat('promoted')), provider: 'teenva', startTime: 5,
 				expectedSourceCatalogRevision: await revisionOf(a.session),
 				values: { 'agentHost.sessionWorkingDirectories': JSON.stringify([lib]) },
 				folders: { source: [app, lib], chat: [lib], chatHadOwnFolders: true, remaining: [[app, lib]] },

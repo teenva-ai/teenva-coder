@@ -15,8 +15,8 @@ suite('WorktreeSendChoiceTargetService', () => {
 
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	const draft = URI.parse('agent-host-copilotcli:/untitled-draft');
-	const other = URI.parse('agent-host-copilotcli:/untitled-other');
+	const draft = URI.parse('agent-host-teenva:/untitled-draft');
+	const other = URI.parse('agent-host-teenva:/untitled-other');
 
 	/** An asker of `draft`, with controls named in the order they register, and what it cancelled. */
 	function setup() {
@@ -87,7 +87,7 @@ suite('WorktreeSendChoiceTargetService', () => {
 	});
 
 	test('tells chats apart by their exact resource: a control of a chat whose path differs only in case is not the target, and the anchor that shows it ends the question', () => {
-		const upperCase = URI.parse('agent-host-copilotcli:/untitled-DRAFT');
+		const upperCase = URI.parse('agent-host-teenva:/untitled-DRAFT');
 		const fixture = setup();
 		fixture.add('upper', upperCase);
 		fixture.add('a');

@@ -100,8 +100,8 @@ suite('AgentSessionsOpener', () => {
 		// Adoption registers the twin with the host, but the list only learns about
 		// it on the next provider refresh — without that refresh the open reverts to
 		// the legacy session it just migrated away from.
-		const legacy = URI.parse('copilotcli:/sess-1');
-		const twin = URI.parse('agent-host-copilotcli:/sess-1');
+		const legacy = URI.parse('teenva:/sess-1');
+		const twin = URI.parse('agent-host-teenva:/sess-1');
 		const twinSession = upcastPartial<IAgentSession>({ resource: twin });
 
 		const instantiationService = disposables.add(new TestInstantiationService());
@@ -150,15 +150,15 @@ suite('AgentSessionsOpener', () => {
 
 		assert.deepStrictEqual(
 			{ handled: handledSession?.resource.toString(), resolvedProviders },
-			{ handled: twin.toString(), resolvedProviders: ['agent-host-copilotcli'] },
+			{ handled: twin.toString(), resolvedProviders: ['agent-host-teenva'] },
 		);
 	});
 
 	test('a list click opens the migrated session, not the legacy one it came from', async () => {
 		// The path Rob hit: adoption succeeded, but the twin was not in the list yet,
 		// so the open silently reverted to the legacy session.
-		const legacy = URI.parse('copilotcli:/sess-2');
-		const twin = URI.parse('agent-host-copilotcli:/sess-2');
+		const legacy = URI.parse('teenva:/sess-2');
+		const twin = URI.parse('agent-host-teenva:/sess-2');
 		const legacySession = upcastPartial<IAgentSession>({ resource: legacy });
 		const twinSession = upcastPartial<IAgentSession>({ resource: twin });
 
@@ -313,7 +313,7 @@ suite('AgentSessionsOpener', () => {
 			getSession: () => undefined,
 			model: upcastPartial<IAgentSessionsService['model']>({ resolve: async () => { throw error; } }),
 		}));
-		await assert.rejects(instantiationService.invokeFunction(openSessionByResource, URI.parse('copilotcli:/sess-abc')), error);
+		await assert.rejects(instantiationService.invokeFunction(openSessionByResource, URI.parse('teenva:/sess-abc')), error);
 		assert.deepStrictEqual(events, [{
 			name: 'agentHost.legacyCopilotCliMigrationOpen',
 			data: {
@@ -328,7 +328,7 @@ suite('AgentSessionsOpener', () => {
 		test(`reports an isolated controller ${failure} failure and still opens the legacy session`, () => runWithFakedTimers({}, async () => {
 			const instantiationService = disposables.add(workbenchInstantiationService(undefined, disposables));
 			const events: { name: string; data: unknown }[] = [];
-			const error = Object.assign(new Error(`${failure} failed for agent-host-copilotcli:/sess-abc`), { code: 'EIO' });
+			const error = Object.assign(new Error(`${failure} failed for agent-host-teenva:/sess-abc`), { code: 'EIO' });
 			instantiationService.stub(ILogService, new NullLogService());
 			instantiationService.stub(ITelemetryService, new class extends mock<ITelemetryService>() {
 				override publicLog2(): void { }
@@ -347,11 +347,11 @@ suite('AgentSessionsOpener', () => {
 			}));
 			const chatSessionsService = disposables.add(instantiationService.createInstance(ChatSessionsService));
 			instantiationService.stub(IChatSessionsService, chatSessionsService);
-			disposables.add(chatSessionsService.registerChatSessionContribution({ type: 'copilotcli', name: 'copilotcli', displayName: 'copilotcli', description: '' }));
-			disposables.add(chatSessionsService.registerChatSessionContentProvider('copilotcli', {
+			disposables.add(chatSessionsService.registerChatSessionContribution({ type: 'teenva', name: 'teenva', displayName: 'teenva', description: '' }));
+			disposables.add(chatSessionsService.registerChatSessionContentProvider('teenva', {
 				provideChatSessionContent: async () => { throw new Error('Content is not requested by the opener'); },
 			}));
-			const provider = 'agent-host-copilotcli';
+			const provider = 'agent-host-teenva';
 			disposables.add(chatSessionsService.registerChatSessionContribution({ type: provider, name: provider, displayName: provider, description: '' }));
 			let refreshCount = 0;
 			disposables.add(chatSessionsService.registerChatSessionItemController(provider, {
@@ -369,7 +369,7 @@ suite('AgentSessionsOpener', () => {
 				},
 			}));
 			const model = disposables.add(instantiationService.createInstance(AgentSessionsModel));
-			const legacy = URI.parse('copilotcli:/sess-abc');
+			const legacy = URI.parse('teenva:/sess-abc');
 			const legacySession = upcastPartial<IAgentSession>({ resource: legacy });
 			instantiationService.stub(IAgentSessionsService, upcastPartial<IAgentSessionsService>({
 				model,
@@ -406,9 +406,9 @@ suite('AgentSessionsOpener', () => {
 
 	for (const legacyContribution of [false, true]) {
 		test(`opens the fallback agent-host twin when the legacy provider ${legacyContribution ? 'cannot resolve' : 'is absent'} and the twin is not in the model after refresh`, async () => {
-			const legacy = URI.parse('copilotcli:/sess-unlisted');
-			const twin = URI.parse('agent-host-copilotcli:/sess-unlisted');
-			const staleCachedLegacy = upcastPartial<IAgentSession>({ resource: legacy, providerType: 'copilotcli' });
+			const legacy = URI.parse('teenva:/sess-unlisted');
+			const twin = URI.parse('agent-host-teenva:/sess-unlisted');
+			const staleCachedLegacy = upcastPartial<IAgentSession>({ resource: legacy, providerType: 'teenva' });
 			const instantiationService = disposables.add(new TestInstantiationService());
 			instantiationService.stub(ILogService, new NullLogService());
 			instantiationService.stub(ITelemetryService, NullTelemetryService);
@@ -417,7 +417,7 @@ suite('AgentSessionsOpener', () => {
 			instantiationService.stub(IAgentHostConnectionsService, upcastPartial<IAgentHostConnectionsService>({ ambientConnection: undefined }));
 			// Before the extension activates, its contribution can still be available although it will not register the provider.
 			instantiationService.stub(IChatSessionsService, upcastPartial<IChatSessionsService>({
-				getChatSessionContribution: () => legacyContribution ? upcastPartial<ResolvedChatSessionsExtensionPoint>({ type: 'copilotcli' }) : undefined,
+				getChatSessionContribution: () => legacyContribution ? upcastPartial<ResolvedChatSessionsExtensionPoint>({ type: 'teenva' }) : undefined,
 				canResolveChatSession: async () => false,
 			}));
 			instantiationService.stub(IAgentSessionsService, upcastPartial<IAgentSessionsService>({
@@ -440,7 +440,7 @@ suite('AgentSessionsOpener', () => {
 
 			assert.deepStrictEqual(
 				{ resource: openedSession?.resource.toString(), providerType: openedSession?.providerType },
-				{ resource: twin.toString(), providerType: 'agent-host-copilotcli' },
+				{ resource: twin.toString(), providerType: 'agent-host-teenva' },
 			);
 		});
 	}

@@ -790,7 +790,7 @@ export function convertAgentHostEventsToDebugEvents(
 				modelTurnRefs.push({ index: events.length, id: record.id, turnId, outputTokens, apiCallId: asString(record.data.apiCallId) });
 				events.push({
 					kind: 'modelTurn', id: record.id, sessionResource, created, parentEventId,
-					model, requestName: 'copilotcli', outputTokens, durationInMillis,
+					model, requestName: 'teenva', outputTokens, durationInMillis,
 				});
 
 				const sections: IChatDebugMessageSection[] = [];
@@ -800,7 +800,7 @@ export function convertAgentHostEventsToDebugEvents(
 				if (reasoning) {
 					sections.push({ name: localize('agentHost.debug.reasoning', "Reasoning"), content: reasoning });
 				}
-				resolved.set(record.id, { kind: 'modelTurn', requestName: 'copilotcli', model, outputTokens, durationInMillis, sections });
+				resolved.set(record.id, { kind: 'modelTurn', requestName: 'teenva', model, outputTokens, durationInMillis, sections });
 				break;
 			}
 			case 'tool.execution_start': {

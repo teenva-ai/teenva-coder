@@ -421,18 +421,18 @@ jobs:
       # build/filters.ts). Like the build of the built-in Copilot (see copilot/builtin-steps.yml), the checks run after
       # Copilot's vscode-capi mixin, so that they cover the code that ships. microsoft/vscode-capi is a separate
       # repository that installs with npm.
-      - script: BUILD_SOURCESDIRECTORY=$(Build.SourcesDirectory)/extensions/copilot npm run mixin
+      - script: BUILD_SOURCESDIRECTORY=$(Build.SourcesDirectory)/extensions/teenva-agent npm run mixin
         workingDirectory: $(Build.SourcesDirectory)/.build/vscode-capi
         displayName: Mixin vscode-capi (Copilot)
 
       - script: pnpm run lint
-        workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+        workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
         displayName: oxlint (Copilot)
 
       # The compile only checks that Copilot builds, so it skips the release version that .esbuild.mts
       # stamps into package.json in CI.
       - script: BUILD_SOURCEVERSION= pnpm run compile && pnpm run typecheck
-        workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+        workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
         displayName: Compile (Copilot)
 
       - ${{ if eq(parameters.VSCODE_PRIVILEGED_CONNECTIONS, true) }}:

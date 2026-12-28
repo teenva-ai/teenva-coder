@@ -176,11 +176,11 @@ const stdioLaunch: McpServerLaunch = {
 
 function makeCopilotChatGitHubMcpServer(): IMcpServer {
 	return makeMcpServer({
-		id: 'github.copilot-chat/GitHub',
-		collectionId: 'github.copilot-chat/github',
+		id: 'teenva.agent-chat/GitHub',
+		collectionId: 'teenva.agent-chat/github',
 		label: 'GitHub',
 		launch: stdioLaunch,
-		collectionSource: new ExtensionIdentifier('GitHub.copilot-chat'),
+		collectionSource: new ExtensionIdentifier('Teenva.agent-chat'),
 	});
 }
 
@@ -329,7 +329,7 @@ suite('resolveCustomizationRefs - built-in skills', () => {
 			{ sessionType: 'agent-host-copilot', remoteAuthority: null },
 			{ sessionType: SessionType.CopilotCLI, remoteAuthority: null },
 			{ sessionType: 'remote-example-copilot', remoteAuthority: null },
-			{ sessionType: 'remote-example-copilotcli', remoteAuthority: null },
+			{ sessionType: 'remote-example-teenva', remoteAuthority: null },
 			{ sessionType: SessionType.AgentHostCopilot, remoteAuthority: 'ssh-remote+example' },
 		];
 		for (const { sessionType, remoteAuthority } of targets) {
@@ -855,7 +855,7 @@ suite('resolveCustomizationRefs - built-in skills', () => {
 			mcpService,
 			makeConfigurationResolverService(),
 			toMcpBundlers(bundler),
-			'agent-host-copilotcli',
+			'agent-host-teenva',
 			undefined,
 		);
 
@@ -876,7 +876,7 @@ suite('resolveCustomizationRefs - built-in skills', () => {
 			makeMcpService([makeCopilotChatGitHubMcpServer()]),
 			makeConfigurationResolverService(),
 			toMcpBundlers(bundler),
-			'remote-test-copilotcli',
+			'remote-test-teenva',
 			undefined,
 		);
 
@@ -887,7 +887,7 @@ suite('resolveCustomizationRefs - built-in skills', () => {
 
 	test('excludes the Copilot Chat GitHub MCP provider for all built-in agent-host providers', async () => {
 		const receivedMcpByProvider: Record<string, readonly ISyncableMcpServer[][]> = {};
-		for (const provider of ['copilotcli', 'claude', 'codex']) {
+		for (const provider of ['teenva', 'claude', 'codex']) {
 			const bundler = new FakeBundler();
 			await resolveCustomizationRefs(
 				makeFileService(),
@@ -904,7 +904,7 @@ suite('resolveCustomizationRefs - built-in skills', () => {
 		}
 
 		assert.deepStrictEqual(receivedMcpByProvider, {
-			copilotcli: [],
+			teenva: [],
 			claude: [],
 			codex: [],
 		});
@@ -1000,7 +1000,7 @@ suite('resolveCustomizationRefs - built-in skills', () => {
 	});
 
 	for (const windowRemoteAuthority of [null, 'ssh-remote+devbox']) {
-		for (const sessionType of [SessionType.AgentHostCopilot, 'remote-ssh-remote+devbox-copilotcli', 'agent-host-claude']) {
+		for (const sessionType of [SessionType.AgentHostCopilot, 'remote-ssh-remote+devbox-teenva', 'agent-host-claude']) {
 			test(`does not bundle Copilot-home servers for ${sessionType} in window ${windowRemoteAuthority}`, async () => {
 				const bundler = new FakeBundler();
 				const servers = [null, 'ssh-remote+devbox', 'ssh-remote+other'].map(remoteAuthority => makeMcpServer({

@@ -39,9 +39,9 @@ suite('Agent Host fork actions', () => {
 
 	function createHarness(multipleChats: boolean, peer = false, requestIds = ['request-1', 'request-2']) {
 		const instantiationService = store.add(new TestInstantiationService());
-		const sourceResource = URI.parse('agent-host-copilotcli:/source');
+		const sourceResource = URI.parse('agent-host-teenva:/source');
 		const sourceChat = upcastPartial<IChat>({ resource: peer ? sourceResource.with({ fragment: 'peer' }) : sourceResource });
-		const forkChat = upcastPartial<IChat>({ resource: multipleChats ? sourceResource.with({ fragment: 'fork' }) : URI.parse('agent-host-copilotcli:/fork') });
+		const forkChat = upcastPartial<IChat>({ resource: multipleChats ? sourceResource.with({ fragment: 'fork' }) : URI.parse('agent-host-teenva:/fork') });
 		const source = upcastPartial<ISession>({
 			sessionId: 'source',
 			resource: sourceResource,

@@ -481,7 +481,7 @@ export async function deleteChatSession(
 	if (localId) {
 		await services.chatWidgetService.getWidgetBySessionResource(sessionResource)?.clear();
 		await services.chatService.removeHistoryEntry(sessionResource);
-		services.commandService.executeCommand('github.copilot.sessionSync.deleteSessionFromCloud', [localId]).catch(() => { /* best effort */ });
+		services.commandService.executeCommand('teenva.agent.sessionSync.deleteSessionFromCloud', [localId]).catch(() => { /* best effort */ });
 		return;
 	}
 

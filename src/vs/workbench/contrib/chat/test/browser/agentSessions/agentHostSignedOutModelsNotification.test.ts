@@ -154,7 +154,7 @@ suite('AgentHostSignedOutModelsNotification', () => {
 		instantiationService.stub(ILanguageModelsConfigurationService, languageModelsConfiguration);
 		instantiationService.stub(IAgentHostService, {
 			onAgentHostStart: Event.None,
-			rootState: new TestRootStateSubscription({ agents: [{ provider: 'copilotcli' }] } as RootState),
+			rootState: new TestRootStateSubscription({ agents: [{ provider: 'teenva' }] } as RootState),
 		});
 		instantiationService.stub(IChatEntitlementService, chatEntitlement);
 		instantiationService.stub(IContextKeyService, store.add(new MockContextKeyService()));

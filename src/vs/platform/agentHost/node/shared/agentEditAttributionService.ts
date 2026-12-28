@@ -319,7 +319,7 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 		}
 
 		const provider = edit.provider ?? getSessionProvider(edit.ownerSessionUri);
-		const copilotTrackingId = provider === 'copilotcli' ? edit.copilotTrackingId || undefined : undefined;
+		const copilotTrackingId = provider === 'teenva' ? edit.copilotTrackingId || undefined : undefined;
 		const telemetryModelId = normalizeModelRouterTelemetryId(edit.modelId);
 		const modelSegment = telemetryModelId ? `-$modelId:${telemetryModelId}` : '';
 		// Matches the workbench edit-source key order ($modelId, $autoTier, $fusionModel, ..., $harness, $origin).
@@ -807,7 +807,7 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 				trackingScope,
 				coverageGap: resource.coverageGap,
 				coverageGapCutoffCeiling: undefined,
-				githubTelemetryEnabled: getSessionProvider(resource.ownerSessionUri) === 'copilotcli' || [...resource.sources.values()].some(source => source.harness === 'copilotcli'),
+				githubTelemetryEnabled: getSessionProvider(resource.ownerSessionUri) === 'teenva' || [...resource.sources.values()].some(source => source.harness === 'teenva'),
 				lastSequence: resource.lastSequence,
 				resources: [resource],
 				standaloneAcknowledgements: [],
@@ -855,7 +855,7 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 			} as const;
 			sendEditSourcesDetailsTelemetry(this._telemetryService, data);
 			const agentHostTelemetryService = this._telemetryService as Partial<IAgentHostTelemetryService>;
-			if (source.harness === 'copilotcli') {
+			if (source.harness === 'teenva') {
 				agentHostTelemetryService.sendGHTelemetryEvent?.('vscode.editTelemetry.editSources.details', {
 					mode: data.mode,
 					sourceKey: data.sourceKey,

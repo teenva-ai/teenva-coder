@@ -9,7 +9,6 @@ import { ModelPickerToolbarsContribution, registerModelPickerAction } from '../.
 import { registerSharedChatInputComposerToolbar, SharedChatInputComposerContribution } from '../../../browser/chat/sharedChatInputComposerToolbar.js';
 import { AgentHostAgentPickerContribution, registerAgentHostAgentPickerActions } from '../../agentHost/browser/agentHostAgentPicker.js';
 import { AgentHostSessionConfigPickerContribution, registerAgentHostSessionConfigPickerActions } from '../../agentHost/browser/agentHostSessionConfigPicker.js';
-import { CopilotPickerActionViewItemContribution, registerCopilotSandboxPickerActions } from '../../copilotChatSessions/browser/copilotSandboxPickers.js';
 
 /**
  * Registers the controls of the new-session composers and of the session chats of an editor window's chat part, as the
@@ -23,11 +22,9 @@ export function registerAgentsViewComposerControls(accessor: ServicesAccessor): 
 	store.add(registerModelPickerAction());
 	store.add(registerAgentHostAgentPickerActions());
 	store.add(registerAgentHostSessionConfigPickerActions());
-	store.add(registerCopilotSandboxPickerActions());
 	store.add(instantiationService.createInstance(SharedChatInputComposerContribution));
 	store.add(instantiationService.createInstance(ModelPickerToolbarsContribution));
 	store.add(instantiationService.createInstance(AgentHostAgentPickerContribution));
 	store.add(instantiationService.createInstance(AgentHostSessionConfigPickerContribution));
-	store.add(instantiationService.createInstance(CopilotPickerActionViewItemContribution));
 	return store;
 }

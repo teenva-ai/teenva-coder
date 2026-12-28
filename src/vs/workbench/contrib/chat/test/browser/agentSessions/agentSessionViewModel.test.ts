@@ -191,20 +191,20 @@ suite('AgentSessions', () => {
 		test('deduplicates legacy Automation twins before exposing sessions for filtering', async () => {
 			return runWithFakedTimers({}, async () => {
 				const legacy = makeSimpleSessionItem('shared', {
-					resource: URI.parse('copilotcli:/shared'),
+					resource: URI.parse('teenva:/shared'),
 					label: 'Legacy Automation Twin',
 				});
 				const automation = makeSimpleSessionItem('shared', {
-					resource: URI.parse('agent-host-copilotcli:/shared'),
+					resource: URI.parse('agent-host-teenva:/shared'),
 					label: 'Automation Run',
 					metadata: { isAutomation: true },
 				});
 				const ordinary = makeSimpleSessionItem('ordinary', {
-					resource: URI.parse('agent-host-copilotcli:/ordinary'),
+					resource: URI.parse('agent-host-teenva:/ordinary'),
 					label: 'Ordinary Session',
 				});
-				mockChatSessionsService.registerChatSessionItemController('copilotcli', new StaticChatSessionItemController([legacy]));
-				mockChatSessionsService.registerChatSessionItemController('agent-host-copilotcli', new StaticChatSessionItemController([automation, ordinary]));
+				mockChatSessionsService.registerChatSessionItemController('teenva', new StaticChatSessionItemController([legacy]));
+				mockChatSessionsService.registerChatSessionItemController('agent-host-teenva', new StaticChatSessionItemController([automation, ordinary]));
 				viewModel = createViewModel();
 				await viewModel.resolve(undefined);
 
@@ -225,7 +225,7 @@ suite('AgentSessions', () => {
 		test('preserves a registered provider\'s sessions when a sibling provider refreshes with a partial list', async () => {
 			return runWithFakedTimers({}, async () => {
 				// Two providers registered only as item controllers (no static
-				// contribution) — mirrors the agent host (`agent-host-copilotcli`),
+				// contribution) — mirrors the agent host (`agent-host-teenva`),
 				// which is neither built-in nor a static contribution.
 				const siblingController = new StaticChatSessionItemController([makeSimpleSessionItem('eh-1', { resource: URI.parse('type-eh://eh-1') })]);
 				const agentHostController = new StaticChatSessionItemController([makeSimpleSessionItem('ah-1', { resource: URI.parse('type-agenthost://ah-1') })]);
@@ -272,7 +272,7 @@ suite('AgentSessions', () => {
 			});
 		});
 
-		test('drops stale cached legacy copilotcli sessions when the retired provider is neither contributed nor registered', async () => {
+		test('drops stale cached legacy teenva sessions when the retired provider is neither contributed nor registered', async () => {
 			return runWithFakedTimers({}, async () => {
 				instantiationService.get(IStorageService).store(
 					'agentSessions.model.cache',

@@ -153,12 +153,12 @@ export class ChatStatusDashboard extends DomWidget {
 
 		const { chat, premiumChat, completions } = this.chatEntitlementService.quotas;
 		const hasQuotas = !!(chat || premiumChat);
-		const isAnonymousWithSentiment = this.chatEntitlementService.anonymous && this.chatEntitlementService.sentiment.completed;
+		const isAnonymousWithSentiment = this.chatEntitlementService.anonymous && this.chatEntitlementService.sentiment.completed && !this.chatEntitlementService.hasByokModels;
 		const isPooledQuotaDepleted = premiumChat?.unlimited && premiumChat.hasQuota === false;
 		const hasUsageSection = hasQuotas || isAnonymousWithSentiment;
 		const hasVisibleUsageContent = chat?.unlimited === false ||
 			premiumChat?.unlimited === false ||
-			(!this.options?.compactQuotaLayout && completions?.unlimited === false) ||
+			(!this.options?.compactQuotaLayout && !this.chatEntitlementService.hasByokModels && completions?.unlimited === false) ||
 			isAnonymousWithSentiment ||
 			isPooledQuotaDepleted;
 		const contributedEntries = [...this.chatStatusItemService.getEntries()];
@@ -367,7 +367,7 @@ export class ChatStatusDashboard extends DomWidget {
 			}
 
 			let completionsQuotaIndicator: ((quota: IQuotaSnapshot | string) => void) | undefined;
-			const showCompletions = !compact && completionsQuota && !completionsQuota.unlimited && completionsQuota.percentRemaining >= 0
+			const showCompletions = !compact && !this.chatEntitlementService.hasByokModels && completionsQuota && !completionsQuota.unlimited && completionsQuota.percentRemaining >= 0
 				&& (!this.chatEntitlementService.quotas.usageBasedBilling || this.chatEntitlementService.entitlement === ChatEntitlement.Free);
 			if (showCompletions) {
 				completionsQuotaIndicator = this.createQuotaIndicator(container, completionsQuota, localize('completionsLabel', "Inline Suggestions"), this.formatQuotaResetLabel(completionsQuota), compact ? planName : undefined);
@@ -437,7 +437,7 @@ export class ChatStatusDashboard extends DomWidget {
 		// Compute status based on effective enablement for the active editor's language
 		const activeLanguageId = this.editorService.activeTextEditorLanguageId;
 		const getStatusText = () => {
-			if (!this.canUseChat()) {
+			if (!this.canUseSuggestions()) {
 				return localize('inlineSuggestionsDisabled', "Disabled");
 			}
 			const enabled = activeLanguageId
@@ -721,10 +721,16 @@ export class ChatStatusDashboard extends DomWidget {
 		}
 
 		// Completions Snooze (editor-specific)
-		if (!this.options?.disableCompletionsSnooze && this.canUseChat()) {
+		if (!this.options?.disableCompletionsSnooze && this.canUseSuggestions()) {
 			const snooze = append(container, $('div.snooze-completions'));
 			this.createCompletionsSnooze(snooze, localize('settings.snooze', "Snooze"));
 		}
+	}
+
+	/** Suggestions use the user's own model and API key, so they need no sign-in, plan or quota. */
+	private canUseSuggestions(): boolean {
+		const { hasByokModels, sentiment } = this.chatEntitlementService;
+		return hasByokModels ? !sentiment.disabled && !sentiment.untrusted : this.canUseChat();
 	}
 
 	private canUseChat(): boolean {
@@ -1003,7 +1009,7 @@ export class ChatStatusDashboard extends DomWidget {
 		// --- Inline Suggestions
 		{
 			const globalSetting = append(settings, $('div.setting'));
-			this.createInlineSuggestionsSetting(globalSetting, localize('settings.codeCompletions.allFiles', "Ghost text suggestions"), '*');
+			this.createInlineSuggestionsSetting(globalSetting, localize('settings.codeCompletions.allFiles', "Inline suggestions (grey text)"), '*');
 
 			const overriddenHint = globalSetting.appendChild($('span.setting-overridden'));
 			const updateOverriddenHint = () => {
@@ -1017,7 +1023,7 @@ export class ChatStatusDashboard extends DomWidget {
 			if (modeId) {
 				const languageSetting = append(settings, $('div.setting'));
 				const languageName = this.languageService.getLanguageName(modeId) ?? modeId;
-				this.createTriStateLanguageSetting(languageSetting, localize('settings.codeCompletions.language', "Ghost text suggestions for {0}", languageName), modeId, updateOverriddenHint);
+				this.createTriStateLanguageSetting(languageSetting, localize('settings.codeCompletions.language', "Inline suggestions for {0}", languageName), modeId, updateOverriddenHint);
 			}
 		}
 
@@ -1056,7 +1062,7 @@ export class ChatStatusDashboard extends DomWidget {
 			}
 		}));
 
-		if (!this.canUseChat()) {
+		if (!this.canUseSuggestions()) {
 			container.classList.add('disabled');
 			checkbox.disable();
 			checkbox.checked = false;
@@ -1160,7 +1166,7 @@ export class ChatStatusDashboard extends DomWidget {
 			}
 		}));
 
-		if (!this.canUseChat()) {
+		if (!this.canUseSuggestions()) {
 			container.classList.add('disabled');
 			checkbox.disable();
 			checkbox.checked = false;
@@ -1231,7 +1237,7 @@ export class ChatStatusDashboard extends DomWidget {
 
 		this._store.add(this.configurationService.onDidChangeConfiguration(e => {
 			if (e.affectsConfiguration(completionsSettingId)) {
-				if (completionsSettingAccessor.readSetting() && this.canUseChat()) {
+				if (completionsSettingAccessor.readSetting() && this.canUseSuggestions()) {
 					checkbox.enable();
 					container.classList.remove('disabled');
 				} else {

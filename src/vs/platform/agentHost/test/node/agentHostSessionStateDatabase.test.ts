@@ -177,10 +177,10 @@ suite('AgentHostDatabase session state', () => {
 
 	test('imports once, writes with compare-and-set revisions and acknowledges mirrors', async () => {
 		const database = await open();
-		const session = 'copilotcli:/state';
+		const session = 'teenva:/state';
 		const chat = 'ahp-chat://default/c2Vzc2lvbg';
 		const peer = 'ahp-chat://peer/c2Vzc2lvbg';
-		await database.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const beforeImport = await database.writeSessionState(session, 0, { values: {}, folders: [], chats: [], markPayloadDirty: false });
 		const imported = await database.importSessionState(session, importData(session, chat, peer));
 		const again = await database.importSessionState(session, importData(session, chat, peer));
@@ -205,7 +205,7 @@ suite('AgentHostDatabase session state', () => {
 			peer: state?.chats.find(entry => entry.chat === peer),
 			base: state?.legacyMirrorBase,
 			markers: [state?.launchDirsBackfilled, state?.rowsMoved],
-			values2: [...(await database.readSessionStateValues([session, 'copilotcli:/other'], ['configValues', 'agentHost.workspaceless'])).entries()].map(([key, entry]) => [key, entry.imported, [...entry.values]]),
+			values2: [...(await database.readSessionStateValues([session, 'teenva:/other'], ['configValues', 'agentHost.workspaceless'])).entries()].map(([key, entry]) => [key, entry.imported, [...entry.values]]),
 		}, {
 			beforeImport: { status: 'notImported' },
 			imported: 'imported',
@@ -230,14 +230,14 @@ suite('AgentHostDatabase session state', () => {
 			peer: { chat: peer, isDefault: false, storageResource: peer, title: 'Renamed', titleSource: 'agent', isRead: false, workingDirectories: undefined, launchWorkingDirectories: ['file:///lib'], changes: undefined, revision: 2 },
 			base: '{"base":2}',
 			markers: [true, undefined],
-			values2: [[session, true, [['configValues', '{"isolation":"worktree"}']]], ['copilotcli:/other', false, []]],
+			values2: [[session, true, [['configValues', '{"isolation":"worktree"}']]], ['teenva:/other', false, []]],
 		});
 	});
 
 	test('a projected write marks the catalog payload dirty in the same transaction', async () => {
 		const database = await open();
-		const session = 'copilotcli:/projected';
-		await database.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		const session = 'teenva:/projected';
+		await database.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await database.importSessionState(session, importData(session, 'ahp-chat://default/cA', 'ahp-chat://peer/cA'));
 		const before = await database.getSessionV2PayloadDirty(session);
 		await database.writeSessionState(session, 1, { values: { isArchived: 'true' }, folders: [], chats: [], markPayloadDirty: true });
@@ -246,20 +246,20 @@ suite('AgentHostDatabase session state', () => {
 
 	for (const [cleanup, remove] of [
 		['tombstone', (database: AgentHostDatabase, session: string) => database.tombstoneAndUnregisterSession(session)],
-		['hide', (database: AgentHostDatabase, session: string) => database.hideSession(session, 'copilotcli')],
-		['exclusion', async (database: AgentHostDatabase, session: string) => { await database.excludeSessionV2({ provider: 'copilotcli', session, reason: 'backing', fingerprint: 'f' }, { identity: await database.getSessionV2Registration(session), catalog: undefined }); }],
+		['hide', (database: AgentHostDatabase, session: string) => database.hideSession(session, 'teenva')],
+		['exclusion', async (database: AgentHostDatabase, session: string) => { await database.excludeSessionV2({ provider: 'teenva', session, reason: 'backing', fingerprint: 'f' }, { identity: await database.getSessionV2Registration(session), catalog: undefined }); }],
 		['runtime unregistration', (database: AgentHostDatabase, session: string) => database.unregisterRuntimeSession(session)],
 		['sessions_v2 unregistration', (database: AgentHostDatabase, session: string) => database.unregisterSessionV2(session)],
-		['provider-absent exclusion', async (database: AgentHostDatabase, session: string) => { await database.excludeSessionV2({ provider: 'copilotcli', session, reason: 'providerAbsent', fingerprint: 'f' }, { identity: await database.getSessionV2Registration(session), catalog: undefined }); }],
+		['provider-absent exclusion', async (database: AgentHostDatabase, session: string) => { await database.excludeSessionV2({ provider: 'teenva', session, reason: 'providerAbsent', fingerprint: 'f' }, { identity: await database.getSessionV2Registration(session), catalog: undefined }); }],
 	] as const) {
 		// A hidden session is live, and a provider-absent one may return: both keep their state.
 		const keeps = cleanup === 'hide' || cleanup === 'provider-absent exclusion';
 		test(`${cleanup} ${keeps ? 'keeps' : 'removes'} every session state row and marker`, async () => {
 			const database = await open();
-			const session = 'copilotcli:/removed';
-			const other = 'copilotcli:/kept';
+			const session = 'teenva:/removed';
+			const other = 'teenva:/kept';
 			for (const entry of [session, other]) {
-				await database.registerRuntimeSession(entry, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+				await database.registerRuntimeSession(entry, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 				await importFullState(database, entry, `ahp-chat://default/${entry}`, `ahp-chat://peer/${entry}`);
 			}
 			await remove(database, session);
@@ -273,25 +273,25 @@ suite('AgentHostDatabase session state', () => {
 	test('storage references count live chats and registered sessions of other sessions only', async () => {
 		const database = await open();
 		const shared = 'ahp-chat://peer/shared';
-		for (const session of ['copilotcli:/a', 'copilotcli:/b', 'copilotcli:/tombstoned']) {
-			await database.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		for (const session of ['teenva:/a', 'teenva:/b', 'teenva:/tombstoned']) {
+			await database.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await database.importSessionState(session, importData(session, `ahp-chat://default/${session}`, shared));
 		}
-		await database.tombstoneAndUnregisterSession('copilotcli:/tombstoned');
+		await database.tombstoneAndUnregisterSession('teenva:/tombstoned');
 		// An older build deleted this session without knowing the session state tables.
-		await database.registerRuntimeSession('copilotcli:/orphan', { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
-		await database.importSessionState('copilotcli:/orphan', importData('copilotcli:/orphan', 'ahp-chat://default/orphan', shared));
+		await database.registerRuntimeSession('teenva:/orphan', { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.importSessionState('teenva:/orphan', importData('teenva:/orphan', 'ahp-chat://default/orphan', shared));
 		await database.close();
-		await withRaw(path, raw => rawExec(raw, `DELETE FROM sessions WHERE session_uri = 'copilotcli:/orphan'; DELETE FROM sessions_v2 WHERE session_uri = 'copilotcli:/orphan';`));
+		await withRaw(path, raw => rawExec(raw, `DELETE FROM sessions WHERE session_uri = 'teenva:/orphan'; DELETE FROM sessions_v2 WHERE session_uri = 'teenva:/orphan';`));
 		const reopened = await open();
 
 		assert.deepStrictEqual({
-			sharedFromA: await reopened.countStorageReferences(shared, 'copilotcli:/a'),
-			sessionStorage: await reopened.countStorageReferences('copilotcli:/b', 'copilotcli:/a'),
-			ownSession: await reopened.countStorageReferences('copilotcli:/a', 'copilotcli:/a'),
+			sharedFromA: await reopened.countStorageReferences(shared, 'teenva:/a'),
+			sessionStorage: await reopened.countStorageReferences('teenva:/b', 'teenva:/a'),
+			ownSession: await reopened.countStorageReferences('teenva:/a', 'teenva:/a'),
 			garbage: await reopened.listSessionStateGarbage(10),
-			deleteLive: await reopened.deleteSessionStateGarbage('copilotcli:/a'),
-			deleteOrphan: await reopened.deleteSessionStateGarbage('copilotcli:/orphan'),
+			deleteLive: await reopened.deleteSessionStateGarbage('teenva:/a'),
+			deleteOrphan: await reopened.deleteSessionStateGarbage('teenva:/orphan'),
 			garbageAfter: await reopened.listSessionStateGarbage(10),
 		}, {
 			// Session b's peer only: the tombstoned and the orphaned sessions are not live.
@@ -299,7 +299,7 @@ suite('AgentHostDatabase session state', () => {
 			// b is registered, and b's default chat is stored at b.
 			sessionStorage: 2,
 			ownSession: 0,
-			garbage: ['copilotcli:/orphan'],
+			garbage: ['teenva:/orphan'],
 			deleteLive: false,
 			deleteOrphan: true,
 			garbageAfter: [],
@@ -308,8 +308,8 @@ suite('AgentHostDatabase session state', () => {
 
 	test('a tombstoned session neither imports nor accepts writes', async () => {
 		const database = await open();
-		const session = 'copilotcli:/deleted';
-		await database.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		const session = 'teenva:/deleted';
+		await database.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await database.importSessionState(session, importData(session, 'ahp-chat://default/d', 'ahp-chat://peer/d'));
 		await database.tombstoneAndUnregisterSession(session);
 		assert.deepStrictEqual({
@@ -321,10 +321,10 @@ suite('AgentHostDatabase session state', () => {
 
 	test('hidden sessions import and accept writes without becoming session state garbage', async () => {
 		const database = await open();
-		const hidden = 'copilotcli:/hidden';
-		const deleted = 'copilotcli:/deleted';
+		const hidden = 'teenva:/hidden';
+		const deleted = 'teenva:/deleted';
 		await database.tombstoneAndUnregisterSession(hidden);
-		await database.hideSession(hidden, 'copilotcli');
+		await database.hideSession(hidden, 'teenva');
 		await database.tombstoneAndUnregisterSession(deleted);
 		const write = async (session: string) => ({
 			import: await database.importSessionState(session, importData(session, 'ahp-chat://default/h', 'ahp-chat://peer/h')),
@@ -359,8 +359,8 @@ suite('AgentHostDatabase session state', () => {
 		const compatible = store.add(directory.track(new CompatibleAgentHostDatabase(path)));
 		await compatible.initialize();
 		const session = 'ahp-session:/compat';
-		await compatible.prepareSessionStorage(session, 'copilotcli');
-		await compatible.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await compatible.prepareSessionStorage(session, 'teenva');
+		await compatible.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const runtimeChat = buildDefaultChatUri(session);
 		const runtimePeer = buildChatUri(session, 'peer');
 		await compatible.importSessionState(session, importData(session, runtimeChat, runtimePeer));
@@ -368,11 +368,11 @@ suite('AgentHostDatabase session state', () => {
 			values: { 'agentHost.createdBySession': JSON.stringify({ session }) },
 			folders: [], chats: [{ chat: runtimePeer, isDefault: false, fields: { storageResource: runtimePeer } }], markPayloadDirty: false,
 		});
-		const raw = await compatible.raw.readSessionState('copilotcli:/compat');
+		const raw = await compatible.raw.readSessionState('teenva:/compat');
 		const runtime = await compatible.readSessionState(session);
 
-		const storageChat = buildDefaultChatUri('copilotcli:/compat');
-		const storagePeer = buildChatUri('copilotcli:/compat', 'peer');
+		const storageChat = buildDefaultChatUri('teenva:/compat');
+		const storagePeer = buildChatUri('teenva:/compat', 'peer');
 		assert.deepStrictEqual({
 			rawChats: raw?.chats.map(entry => [entry.chat, entry.storageResource]),
 			rawFolders: raw?.folders.map(entry => entry.storageResource),
@@ -382,9 +382,9 @@ suite('AgentHostDatabase session state', () => {
 			references: await compatible.countStorageReferences(runtimePeer, 'ahp-session:/other'),
 			values: [...(await compatible.readSessionStateValues([session], ['agentHost.createdBySession'])).entries()].map(([key, entry]) => [key, [...entry.values]]),
 		}, {
-			rawChats: [[storageChat, 'copilotcli:/compat'], [storagePeer, storagePeer]],
+			rawChats: [[storageChat, 'teenva:/compat'], [storagePeer, storagePeer]],
 			rawFolders: [undefined, storagePeer],
-			rawCreatedBy: JSON.stringify({ session: 'copilotcli:/compat' }),
+			rawCreatedBy: JSON.stringify({ session: 'teenva:/compat' }),
 			runtimeChats: [[runtimeChat, session], [runtimePeer, runtimePeer]],
 			runtimeCreatedBy: JSON.stringify({ session }),
 			references: 1,

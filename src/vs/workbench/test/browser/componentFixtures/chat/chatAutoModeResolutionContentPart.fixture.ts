@@ -136,7 +136,7 @@ function renderModelRouterDecision(context: ComponentFixtureContext): void {
 		},
 	});
 
-	const renderContext = { ...createRenderContext(true), element: upcastPartial<IChatResponseViewModel>({ isComplete: true, sessionResource: URI.parse('agent-host-copilotcli:/session') }) };
+	const renderContext = { ...createRenderContext(true), element: upcastPartial<IChatResponseViewModel>({ isComplete: true, sessionResource: URI.parse('agent-host-teenva:/session') }) };
 	const part = disposableStore.add(instantiationService.createInstance(
 		ChatModelRouterDecisionContentPart,
 		{
@@ -145,7 +145,7 @@ function renderModelRouterDecision(context: ComponentFixtureContext): void {
 			routeName: 'quick',
 			resolved: { id: 'claude-haiku-5.5', name: 'Claude Haiku 5.5' },
 			effort: 'low',
-			decisionChat: 'agent-host-copilotcli:/session/chat/router',
+			decisionChat: 'agent-host-teenva:/session/chat/router',
 		},
 		renderContext,
 	));

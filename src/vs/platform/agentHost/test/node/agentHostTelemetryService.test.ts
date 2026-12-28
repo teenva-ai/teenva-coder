@@ -244,8 +244,8 @@ suite('AgentHostTelemetryService', () => {
 		const fileService = localDisposables.add(new FileService(logService));
 		const fileSystemProvider = localDisposables.add(new InMemoryFileSystemProvider());
 		localDisposables.add(fileService.registerProvider(Schemas.file, fileSystemProvider));
-		await fileService.createFolder(URI.file('/extensions/copilot'));
-		await fileService.writeFile(URI.file('/extensions/copilot/package.json'), VSBuffer.fromString(JSON.stringify({ version: '0.58.0' })));
+		await fileService.createFolder(URI.file('/extensions/teenva-agent'));
+		await fileService.writeFile(URI.file('/extensions/teenva-agent/package.json'), VSBuffer.fromString(JSON.stringify({ version: '0.58.0' })));
 
 		const service = await createAgentHostTelemetryService({
 			environmentService: {

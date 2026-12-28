@@ -118,18 +118,18 @@ async function resolveBuild(buildArg) {
 		// (recent Insiders/Stable builds ship it in the app's extensions/ dir).
 		const builtinExtDir = getBuiltinExtensionsDir(exePath);
 		const hasCopilotBuiltin = builtinExtDir && fs.existsSync(builtinExtDir)
-			&& fs.readdirSync(builtinExtDir).some(e => e === 'copilot');
+			&& fs.readdirSync(builtinExtDir).some(e => e === 'teenva-agent');
 
 		if (hasCopilotBuiltin) {
 			console.log(`[chat-simulation] Copilot is bundled as a built-in extension`);
 		} else {
-			// Install copilot-chat from the marketplace into our shared
+			// Install agent-chat from the marketplace into our shared
 			// extensions dir so it's available when we launch with
 			// --extensions-dir=DATA_DIR/extensions.
 			const extDir = path.join(DATA_DIR, 'extensions');
 			fs.mkdirSync(extDir, { recursive: true });
 			const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(exePath);
-			const extId = 'GitHub.copilot-chat';
+			const extId = 'Teenva.agent-chat';
 			console.log(`[chat-simulation] Installing ${extId} into ${extDir}...`);
 			const { spawnSync } = require('child_process');
 			const result = spawnSync(cli, [...cliArgs, '--extensions-dir', extDir, '--install-extension', extId], {
@@ -278,15 +278,15 @@ function writeSettings(userDataDir, mockServer, overrides) {
 	const settingsDir = path.join(userDataDir, 'User');
 	fs.mkdirSync(settingsDir, { recursive: true });
 	fs.writeFileSync(path.join(settingsDir, 'settings.json'), JSON.stringify({
-		'github.copilot.advanced.debug.overrideProxyUrl': mockServer.url,
-		'github.copilot.advanced.debug.overrideCapiUrl': mockServer.url,
+		'teenva.agent.advanced.debug.overrideProxyUrl': mockServer.url,
+		'teenva.agent.advanced.debug.overrideCapiUrl': mockServer.url,
 		'chat.allowAnonymousAccess': true,
 		// Disable MCP servers — they start async and add unpredictable
 		// delay that pollutes perf measurements.
 		'chat.mcp.discovery.enabled': false,
 		'chat.mcp.enabled': false,
-		'github.copilot.chat.githubMcpServer.enabled': false,
-		'github.copilot.chat.cli.mcp.enabled': false,
+		'teenva.agent.chat.githubMcpServer.enabled': false,
+		'teenva.agent.chat.cli.mcp.enabled': false,
 		// Auto-approve all tool invocations (YOLO mode) so tool call
 		// scenarios don't block on confirmation dialogs.
 		'chat.tools.global.autoApprove': true,

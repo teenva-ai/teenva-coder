@@ -241,7 +241,7 @@ suite('ChatModelsViewModel', () => {
 		});
 
 		languageModelsService.addModel('copilot', 'copilot-gpt-4', {
-			extension: new ExtensionIdentifier('github.copilot'),
+			extension: new ExtensionIdentifier('teenva.agent'),
 			id: 'gpt-4',
 			name: 'GPT-4',
 			family: 'gpt-4',
@@ -261,7 +261,7 @@ suite('ChatModelsViewModel', () => {
 		});
 
 		languageModelsService.addModel('copilot', 'copilot-gpt-4o', {
-			extension: new ExtensionIdentifier('github.copilot'),
+			extension: new ExtensionIdentifier('teenva.agent'),
 			id: 'gpt-4o',
 			name: 'GPT-4o',
 			family: 'gpt-4',
@@ -529,9 +529,9 @@ suite('ChatModelsViewModel', () => {
 		// A non-default provider's Auto does get a row and stays hideable.
 		const service = new MockLanguageModelsService();
 		service.addVendor({ vendor: 'copilot', displayName: 'GitHub Copilot', managementCommand: undefined, when: undefined, configuration: undefined });
-		service.addVendor({ vendor: 'copilotcli', displayName: 'Copilot CLI', managementCommand: undefined, when: undefined, configuration: undefined });
+		service.addVendor({ vendor: 'teenva', displayName: 'Copilot CLI', managementCommand: undefined, when: undefined, configuration: undefined });
 		const metadata = {
-			extension: new ExtensionIdentifier('github.copilot'),
+			extension: new ExtensionIdentifier('teenva.agent'),
 			name: 'Auto',
 			family: 'auto',
 			version: '1.0',
@@ -541,7 +541,7 @@ suite('ChatModelsViewModel', () => {
 		};
 		service.addModel('copilot', 'copilot/auto', { ...metadata, id: 'auto', vendor: 'copilot' });
 		service.addModel('copilot', 'copilot/gpt-5', { ...metadata, id: 'gpt-5', name: 'GPT-5', family: 'gpt-5', vendor: 'copilot' });
-		service.addModel('copilotcli', 'copilotcli/auto', { ...metadata, id: 'auto', vendor: 'copilotcli' });
+		service.addModel('teenva', 'teenva/auto', { ...metadata, id: 'auto', vendor: 'teenva' });
 
 		const model = store.add(new ChatModelsViewModel(service));
 		await model.refresh();
@@ -554,7 +554,7 @@ suite('ChatModelsViewModel', () => {
 			renderedModelIds: model.filter('').filter(entry => entry.type === 'model').map(entry => entry.model.identifier),
 			setModelsHiddenCalls: service.setModelsHiddenCalls,
 		}, {
-			renderedModelIds: ['copilot/gpt-5', 'copilotcli/auto'],
+			renderedModelIds: ['copilot/gpt-5', 'teenva/auto'],
 			setModelsHiddenCalls: [{ modelIdentifiers: ['copilot/gpt-5'], hidden: true }],
 		});
 	});
@@ -814,7 +814,7 @@ suite('ChatModelsViewModel', () => {
 		});
 
 		service.addModel('copilot', 'copilot-gpt-4', {
-			extension: new ExtensionIdentifier('github.copilot'),
+			extension: new ExtensionIdentifier('teenva.agent'),
 			id: 'gpt-4',
 			name: 'GPT-4',
 			family: 'gpt-4',
@@ -835,7 +835,7 @@ suite('ChatModelsViewModel', () => {
 
 		if (includeSecondModel) {
 			service.addModel('copilot', 'copilot-gpt-4o', {
-				extension: new ExtensionIdentifier('github.copilot'),
+				extension: new ExtensionIdentifier('teenva.agent'),
 				id: 'gpt-4o',
 				name: 'GPT-4o',
 				family: 'gpt-4',
@@ -1095,37 +1095,37 @@ suite('ChatModelsViewModel', () => {
 		// under their real provider group, and listing them again duplicates the whole BYOK
 		// catalogue under the agent host.
 		const service = new MockLanguageModelsService();
-		service.addVendor({ vendor: 'agent-host-copilotcli', displayName: 'Copilot', managementCommand: undefined, when: undefined, configuration: undefined });
+		service.addVendor({ vendor: 'agent-host-teenva', displayName: 'Copilot', managementCommand: undefined, when: undefined, configuration: undefined });
 
 		// Native agent-host model — no `byokModelIdentifier`; kept.
-		service.addModel('agent-host-copilotcli', 'agent-host-copilotcli:claude-haiku-4.5', {
+		service.addModel('agent-host-teenva', 'agent-host-teenva:claude-haiku-4.5', {
 			extension: new ExtensionIdentifier('vscode.chat'),
 			id: 'claude-haiku-4.5',
 			name: 'Claude Haiku 4.5',
 			family: 'claude-haiku-4.5',
 			version: '1.0',
-			vendor: 'agent-host-copilotcli',
+			vendor: 'agent-host-teenva',
 			maxInputTokens: 128000,
 			maxOutputTokens: 4096,
 			isUserSelectable: true,
-			targetChatSessionType: 'agent-host-copilotcli',
-			modelGroup: { id: 'copilotcli' },
+			targetChatSessionType: 'agent-host-teenva',
+			modelGroup: { id: 'teenva' },
 			capabilities: { toolCalling: true, vision: false, agentMode: true },
 			isDefaultForLocation: {},
 		});
 
 		// Agent-host BYOK copy — carries the original model identifier; filtered out.
-		service.addModel('agent-host-copilotcli', 'agent-host-copilotcli:openrouter/aion-labs/aion-3.0', {
+		service.addModel('agent-host-teenva', 'agent-host-teenva:openrouter/aion-labs/aion-3.0', {
 			extension: new ExtensionIdentifier('vscode.chat'),
 			id: 'openrouter/aion-labs/aion-3.0',
 			name: 'AionLabs: Aion-3.0',
 			family: 'openrouter/aion-labs/aion-3.0',
 			version: '1.0',
-			vendor: 'agent-host-copilotcli',
+			vendor: 'agent-host-teenva',
 			maxInputTokens: 128000,
 			maxOutputTokens: 4096,
 			isUserSelectable: true,
-			targetChatSessionType: 'agent-host-copilotcli',
+			targetChatSessionType: 'agent-host-teenva',
 			modelGroup: { id: 'openrouter' },
 			byokModelIdentifier: 'openrouter/OpenRouter 2/aion-labs/aion-3.0',
 			capabilities: { toolCalling: true, vision: false, agentMode: true },
@@ -1158,17 +1158,17 @@ suite('ChatModelsViewModel', () => {
 	}
 
 	test('shows only the selected harness\'s Copilot list', async () => {
-		for (const vendor of ['copilotcli', 'agent-host-copilotcli', 'agent-host-codex', 'agent-host-claude']) {
+		for (const vendor of ['teenva', 'agent-host-teenva', 'agent-host-codex', 'agent-host-claude']) {
 			languageModelsService.addVendor({ vendor, displayName: vendor, managementCommand: undefined, when: undefined, configuration: undefined });
 		}
-		addHarnessModel('copilotcli', 'cli', 'copilotcli');
-		addHarnessModel('agent-host-copilotcli', 'ah-cli', 'agent-host-copilotcli', 'copilotcli');
+		addHarnessModel('teenva', 'cli', 'teenva');
+		addHarnessModel('agent-host-teenva', 'ah-cli', 'agent-host-teenva', 'teenva');
 		addHarnessModel('agent-host-codex', 'codex-copilot', 'agent-host-codex', 'copilot');
 		addHarnessModel('agent-host-claude', 'claude-anthropic', 'agent-host-claude', 'anthropic');
 		await viewModel.refresh();
 
 		const listed: Record<string, string[]> = {};
-		for (const sessionType of [undefined, 'local', 'copilotcli', 'agent-host-copilotcli', 'agent-host-codex', 'agent-host-claude']) {
+		for (const sessionType of [undefined, 'local', 'teenva', 'agent-host-teenva', 'agent-host-codex', 'agent-host-claude']) {
 			viewModel.setSessionType(sessionType);
 			listed[sessionType ?? 'all'] = viewModel.filter('').filter((r): r is ILanguageModelEntry => r.type === 'model').map(m => m.model.metadata.id).sort();
 		}
@@ -1178,24 +1178,24 @@ suite('ChatModelsViewModel', () => {
 		assert.deepStrictEqual(listed, {
 			all: ['ah-cli', 'claude-anthropic', 'cli', 'codex-copilot', 'gpt-3.5-turbo', 'gpt-4', 'gpt-4-vision', 'gpt-4o'],
 			local: [...others, ...regularCopilot].sort(),
-			copilotcli: [...others, 'cli'].sort(),
-			'agent-host-copilotcli': [...others, 'ah-cli'].sort(),
+			teenva: [...others, 'cli'].sort(),
+			'agent-host-teenva': [...others, 'ah-cli'].sort(),
 			'agent-host-codex': [...others, 'codex-copilot'].sort(),
 			'agent-host-claude': [...others, ...regularCopilot].sort(),
 		});
 	});
 
 	test('shows a Copilot provider status only for its own harness', async () => {
-		for (const vendor of ['agent-host-copilotcli', 'agent-host-copilot', 'ollama']) {
+		for (const vendor of ['agent-host-teenva', 'agent-host-copilot', 'ollama']) {
 			languageModelsService.addVendor({ vendor, displayName: vendor === 'ollama' ? 'Ollama' : 'Copilot', managementCommand: undefined, when: undefined, configuration: undefined });
 		}
-		addHarnessModel('agent-host-copilotcli', 'ah-cli', 'agent-host-copilotcli', 'copilotcli');
+		addHarnessModel('agent-host-teenva', 'ah-cli', 'agent-host-teenva', 'teenva');
 		languageModelsService.addGroupStatus('agent-host-copilot', 'models failed to load');
 		languageModelsService.addGroupStatus('ollama', 'fetch failed');
 		await viewModel.refresh();
 
 		const listed: Record<string, string[]> = {};
-		for (const sessionType of ['local', 'agent-host-copilotcli', 'agent-host-copilot']) {
+		for (const sessionType of ['local', 'agent-host-teenva', 'agent-host-copilot']) {
 			viewModel.setSessionType(sessionType);
 			listed[sessionType] = viewModel.filter('').flatMap(entry => entry.type === 'status' ? [`status: ${entry.message}`] : entry.type === 'model' ? [entry.model.metadata.id] : []);
 		}
@@ -1203,7 +1203,7 @@ suite('ChatModelsViewModel', () => {
 		const others = ['status: fetch failed', 'gpt-3.5-turbo', 'gpt-4-vision'];
 		assert.deepStrictEqual(listed, {
 			local: ['gpt-4', 'gpt-4o', ...others],
-			'agent-host-copilotcli': ['ah-cli', ...others],
+			'agent-host-teenva': ['ah-cli', ...others],
 			'agent-host-copilot': ['status: models failed to load', ...others],
 		});
 	});

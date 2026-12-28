@@ -50,7 +50,7 @@ import { ISpeechService, IVoiceLiveSessionResult } from '../../../speech/common/
 import { IVoiceLiveInputTarget, VoiceLiveInputRouter } from '../../common/voiceClient/voiceLiveInputRouter.js';
 import { AgentsVoiceSettingId } from '../../../agentsVoice/common/agentsVoice.js';
 
-const GPT_LIVE_SESSION_PROVIDER_ID = 'github.copilot.gptLive';
+const GPT_LIVE_SESSION_PROVIDER_ID = 'teenva.agent.gptLive';
 const GPT_LIVE_DISCONNECT_GRACE_MS = 10_000;
 
 function serializeGptLiveSessionBriefing(context: IVoiceSessionContext): string {

@@ -263,7 +263,7 @@ suite('OpenBrowserTool', () => {
 			const result = await tool.invoke(
 				upcastPartial<IToolInvocation>({
 					parameters: { url, forceNew: true },
-					context: { sessionResource: URI.parse('agent-host-copilotcli:/test') },
+					context: { sessionResource: URI.parse('agent-host-teenva:/test') },
 				}),
 				async () => 0,
 				upcastPartial<ToolProgress>({ report: () => { } }),

@@ -4,7 +4,7 @@
 
 Updated 12 December 2026.
 
-Teenva Coder is a fork of VS Code (Code OSS) with its own product identity, themes, welcome and onboarding, a bring-your-own-model chat, and a Teenva agent runtime. The editor is the host. The loop lives in `teenva-agent` and is wired in through `extensions/copilot/src/extension/teenvaAgent/`.
+Teenva Coder is a fork of VS Code (Code OSS) with its own product identity, themes, welcome and onboarding, a bring-your-own-model chat, and a Teenva agent runtime. The editor is the host. The loop lives in `teenva-agent` and is wired in through `extensions/teenva-agent/src/extension/teenvaAgent/`.
 
 The early plan described new folders (`lsp-teenva`, `mcp-teenva`, `ai-teenva`, `chat-teenva`). Those folders were not created. The same jobs are done by the existing workbench language client, the workbench MCP and chat contributions, and `teenva-agent`.
 
@@ -189,7 +189,7 @@ These items from this plan are still open.
 | Onboarding | `src/vs/workbench/contrib/welcomeOnboarding/` |
 | Agents window | `src/vs/sessions/` |
 | Agent loop | `teenva-agent/src/` |
-| Editor adapter | `extensions/copilot/src/extension/teenvaAgent/` |
+| Editor adapter | `extensions/teenva-agent/src/extension/teenvaAgent/` |
 | Agent notes | `docs/teenva-agent/` |
 
 ## Build commands

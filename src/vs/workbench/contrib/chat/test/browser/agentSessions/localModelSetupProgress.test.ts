@@ -100,7 +100,7 @@ suite('LocalModelSetupProgress', () => {
 			announcementKeys: [...new Set(notices.published.map(notice => notice.announcementKey))],
 			visible: visible(),
 		}, {
-			scope: { id: 'localModel.status', sessionTypes: ['agent-host-copilotcli'], group: { id: 'localModel', priority: 2 }, dismissible: true, autoDismissOnMessage: false, keepOpen: [true] },
+			scope: { id: 'localModel.status', sessionTypes: ['agent-host-teenva'], group: { id: 'localModel', priority: 2 }, dismissible: true, autoDismissOnMessage: false, keepOpen: [true] },
 			published: [
 				'Info: Setting up Example Flash 1.0… (indeterminate) [Pause]',
 				'Info: Setting up Example Flash 1.0: Checking this device… (indeterminate) [Pause]',

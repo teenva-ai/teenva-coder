@@ -114,10 +114,10 @@ suite('NewChatInSessionsWindowAction', () => {
 
 	test('the registered command returns the explicitly requested local Copilot session', async () => {
 		const fixture = createCommand({ active: true });
-		const result = await fixture.run({ noWorkspace: true, agentHostProvider: 'copilotcli' });
+		const result = await fixture.run({ noWorkspace: true, agentHostProvider: 'teenva' });
 		assert.deepStrictEqual({ result, opened: fixture.opened, navigations: fixture.navigations }, {
 			result: resource,
-			opened: [{ target: { providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'copilotcli' }, preserveNavigation: true }],
+			opened: [{ target: { providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'teenva' }, preserveNavigation: true }],
 			navigations: 1,
 		});
 	});
@@ -184,7 +184,7 @@ suite('NewChatInSessionsWindowAction', () => {
 
 	test('does not fall back to another provider when the explicit target is unavailable', async () => {
 		const fixture = createCommand({ available: false, active: true });
-		await assert.rejects(async () => fixture.run({ noWorkspace: true, agentHostProvider: 'copilotcli' }), /unavailable/);
+		await assert.rejects(async () => fixture.run({ noWorkspace: true, agentHostProvider: 'teenva' }), /unavailable/);
 		assert.deepStrictEqual(fixture.opened, []);
 	});
 
@@ -210,6 +210,6 @@ suite('NewChatInSessionsWindowAction', () => {
 
 	test('surfaces failure to create an explicitly targeted session', async () => {
 		const fixture = createCommand({ creationFailed: true });
-		await assert.rejects(async () => fixture.run({ noWorkspace: true, agentHostProvider: 'copilotcli' }), /Could not create a session/);
+		await assert.rejects(async () => fixture.run({ noWorkspace: true, agentHostProvider: 'teenva' }), /Could not create a session/);
 	});
 });

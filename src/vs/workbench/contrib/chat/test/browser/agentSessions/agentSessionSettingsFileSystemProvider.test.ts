@@ -48,8 +48,8 @@ import {
 } from '../../../browser/agentSessions/agentHost/agentSessionSettingsFileSystemProvider.js';
 import '../../../browser/agentSessions/agentHost/agentSessionSettings.contribution.js';
 
-const CHAT_SESSION_RESOURCE = URI.from({ scheme: 'agent-host-copilotcli', path: '/abc-123' });
-const BACKEND_SESSION = URI.from({ scheme: 'copilotcli', path: '/abc-123' });
+const CHAT_SESSION_RESOURCE = URI.from({ scheme: 'agent-host-teenva', path: '/abc-123' });
+const BACKEND_SESSION = URI.from({ scheme: 'teenva', path: '/abc-123' });
 
 class FakeSessionSubscription implements IAgentSubscription<SessionState> {
 
@@ -155,7 +155,7 @@ class MockAgentHostService extends mock<IAgentHostService>() {
 
 function makeSessionState(properties: Record<string, SessionConfigPropertySchema>, values: Record<string, unknown> = {}): SessionState {
 	return {
-		provider: 'copilotcli',
+		provider: 'teenva',
 		title: 'Test session',
 		status: SessionStatus.Idle,
 		lifecycle: SessionLifecycle.Ready,
@@ -226,7 +226,7 @@ suite('AgentSessionSettingsFileSystemProvider (editor-window per-session adapter
 	test('URI routing: encodes and round-trips the backend session URI', () => {
 		const uri = agentSessionSettingsUri(BACKEND_SESSION);
 		assert.strictEqual(uri.scheme, AGENT_SESSION_SETTINGS_SCHEME);
-		assert.strictEqual(uri.authority, 'copilotcli');
+		assert.strictEqual(uri.authority, 'teenva');
 		assert.strictEqual(uri.path, '/abc-123.jsonc');
 	});
 
@@ -467,8 +467,8 @@ suite('AgentSessionSettingsFileSystemProvider (editor-window per-session adapter
 		for (const { provider, watched } of [
 			{ provider: 'claude', watched: true },
 			{ provider: 'codex', watched: true },
-			{ provider: 'copilotcli', watched: true },
-			{ provider: 'copilotcli', watched: false },
+			{ provider: 'teenva', watched: true },
+			{ provider: 'teenva', watched: false },
 		]) {
 			test(`policy-disabled providers keep unknown native settings passive until ${provider} metadata arrives (watched=${watched})`, async () => {
 				const configuration = new class extends TestConfigurationService {
@@ -493,7 +493,7 @@ suite('AgentSessionSettingsFileSystemProvider (editor-window per-session adapter
 				assert.deepStrictEqual({ unknown, metadataChangedFile: changes.includes(uri.toString()), known: { acquired: agentHostService.acquireCount(backendSession), released: agentHostService.disposeCount(backendSession), read: knownRead } }, {
 					unknown: { acquired: 0, released: 0, stat: FileSystemProviderErrorCode.Unavailable, read: FileSystemProviderErrorCode.Unavailable },
 					metadataChangedFile: true,
-					known: provider === 'copilotcli'
+					known: provider === 'teenva'
 						? { acquired: watched ? 2 : 1, released: watched ? 2 : 1, read: { mode: 'interactive' } }
 						: { acquired: 0, released: 0, read: FileSystemProviderErrorCode.NoPermissions },
 				});
@@ -567,7 +567,7 @@ suite('AgentSessionSettingsFileSystemProvider (editor-window per-session adapter
 
 	suite('schema registration', () => {
 		const schemaRegistry = Registry.as<IJSONContributionRegistry>(JSONExtensions.JSONContribution);
-		const schemaId = `vscode://schemas/agent-session-settings/copilotcli/abc-123.jsonc`;
+		const schemaId = `vscode://schemas/agent-session-settings/teenva/abc-123.jsonc`;
 
 		test('readFile lazily registers a schema + association', async () => {
 			const { fs, uri } = createHarness(makeSessionState({
@@ -661,10 +661,10 @@ suite('workbench.action.chat.openAgentSessionSettings', () => {
 		assert.ok(item, 'agent sessions context menu item is registered');
 
 		const base = { [ChatContextKeys.enabled.key]: true, [AGENT_HOST_ENABLED_CONTEXT_KEY.key]: true };
-		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.agentSessionType.key]: 'agent-host-copilotcli' }), true);
-		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.agentSessionType.key]: 'remote-copilotcli' }), false);
-		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.agentSessionType.key]: 'copilotcli' }), false);
-		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.enabled.key]: false, [ChatContextKeys.agentSessionType.key]: 'agent-host-copilotcli' }), false);
+		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.agentSessionType.key]: 'agent-host-teenva' }), true);
+		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.agentSessionType.key]: 'remote-teenva' }), false);
+		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.agentSessionType.key]: 'teenva' }), false);
+		assert.strictEqual(evalWhen(item.when, { ...base, [ChatContextKeys.enabled.key]: false, [ChatContextKeys.agentSessionType.key]: 'agent-host-teenva' }), false);
 	});
 
 	function makeAgentSession(resource: URI): IAgentSession {
@@ -709,7 +709,7 @@ suite('workbench.action.chat.openAgentSessionSettings', () => {
 		assert.deepStrictEqual(opened, [{ resource: agentSessionSettingsUri(BACKEND_SESSION), pinned: true }]);
 	});
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		test(`run() retains the advertised standard backend for ${provider} settings`, async () => {
 			const resource = URI.parse(`agent-host-${provider}:/shared`);
 			const backend = URI.parse('ahp-session:/shared');
@@ -720,7 +720,7 @@ suite('workbench.action.chat.openAgentSessionSettings', () => {
 
 	test('run() with a marshalled agent-session context routes via context.session, ignoring context.sessions', async () => {
 		const session = makeAgentSession(CHAT_SESSION_RESOURCE);
-		const otherSession = makeAgentSession(URI.from({ scheme: 'agent-host-copilotcli', path: '/other' }));
+		const otherSession = makeAgentSession(URI.from({ scheme: 'agent-host-teenva', path: '/other' }));
 		const marshalled: IMarshalledAgentSessionContext = {
 			$mid: MarshalledId.AgentSessionContext,
 			session,

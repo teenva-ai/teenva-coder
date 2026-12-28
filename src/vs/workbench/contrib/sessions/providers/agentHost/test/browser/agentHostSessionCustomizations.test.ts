@@ -86,7 +86,7 @@ suite('Agent Host Session Customizations', () => {
 	});
 
 	test('maps an opaque customization URI from a remote host', () => {
-		const id = 'mcp-top-level:copilotcli:session-1:github';
+		const id = 'mcp-top-level:teenva:session-1:github';
 		const index = new CustomizationIndex([{
 			id,
 			type: CustomizationType.McpServer,

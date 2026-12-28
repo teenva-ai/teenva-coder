@@ -151,7 +151,7 @@ suite('SessionsAICustomizationWorkspaceService', () => {
 			}),
 		});
 		const before = service.ensureCustomizationTarget();
-		const draft = createActiveSession(undefined, { resource: URI.parse('remote-host-copilotcli:/workspaceless-chat') });
+		const draft = createActiveSession(undefined, { resource: URI.parse('remote-host-teenva:/workspaceless-chat') });
 		activeSession.set(draft, undefined);
 		const workspaceless = service.ensureCustomizationTarget();
 		const explicitDraft = service.ensureCustomizationTarget(draft.resource);
@@ -164,7 +164,7 @@ suite('SessionsAICustomizationWorkspaceService', () => {
 	});
 
 	test('accepts explicit existing sessions and chats without falling back from an invalid explicit target', () => {
-		const session = createActiveSession(undefined, { resource: URI.parse('remote-host-copilotcli:/existing') });
+		const session = createActiveSession(undefined, { resource: URI.parse('remote-host-teenva:/existing') });
 		const chat = upcastPartial<IChat>({ resource: URI.parse('other-chat://host/opaque'), workspace: constObservable(undefined) });
 		const activeSession = observableValue<ITestSessionWithChat | undefined>('activeSession', undefined);
 		const messages: Parameters<INotificationService['info']>[0][] = [];

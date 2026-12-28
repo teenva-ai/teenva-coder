@@ -191,11 +191,11 @@ export function setup(logger: Logger): void {
 		before(async function () {
 			const app = this.app as Application;
 			await app.workbench.settingsEditor.addUserSettings([
-				['github.copilot.advanced.debug.overrideProxyUrl', JSON.stringify(mockServer.url)],
-				['github.copilot.advanced.debug.overrideCapiUrl', JSON.stringify(mockServer.url)],
-				['github.copilot.advanced.debug.overrideAuthType', '"token"'],
+				['teenva.agent.advanced.debug.overrideProxyUrl', JSON.stringify(mockServer.url)],
+				['teenva.agent.advanced.debug.overrideCapiUrl', JSON.stringify(mockServer.url)],
+				['teenva.agent.advanced.debug.overrideAuthType', '"token"'],
 				['chat.allowAnonymousAccess', 'true'],
-				['github.copilot.chat.githubMcpServer.enabled', 'false'],
+				['teenva.agent.chat.githubMcpServer.enabled', 'false'],
 				['chat.mcp.discovery.enabled', 'false'],
 				['chat.mcp.enabled', 'false'],
 				['chat.disableAIFeatures', 'false'],

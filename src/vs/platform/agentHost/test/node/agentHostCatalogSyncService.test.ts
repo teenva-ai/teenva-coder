@@ -133,7 +133,7 @@ suite('AgentHostCatalogSyncService', () => {
 		const local = new RecordingSessionDatabase(order);
 		const central = store.add(new RecordingCatalogDatabase(order));
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'explicit',
 		}, { checkTombstone: false });
@@ -421,7 +421,7 @@ suite('AgentHostCatalogSyncService', () => {
 	test('migration writes only the central catalog when the local database is absent', async () => {
 		const central = store.add(new RecordingCatalogDatabase());
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'restore',
 		}, { checkTombstone: false });
@@ -481,7 +481,7 @@ suite('AgentHostCatalogSyncService', () => {
 		}
 		const central = store.add(new ConflictingCatalogDatabase());
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'restore',
 		}, { checkTombstone: false });
@@ -507,7 +507,7 @@ suite('AgentHostCatalogSyncService', () => {
 	test('central-only migration reports transient central failures as pending', async () => {
 		const central = store.add(new RecordingCatalogDatabase());
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'restore',
 		}, { checkTombstone: false });
@@ -549,7 +549,7 @@ suite('AgentHostCatalogSyncService', () => {
 	test('migration propagates local database probe failures', async () => {
 		const central = store.add(new RecordingCatalogDatabase());
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'restore',
 		}, { checkTombstone: false });
@@ -568,7 +568,7 @@ suite('AgentHostCatalogSyncService', () => {
 	test('migration does not bypass a concurrent tombstone', async () => {
 		const central = store.add(new RecordingCatalogDatabase());
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'restore',
 		}, { checkTombstone: false });
@@ -613,7 +613,7 @@ suite('AgentHostCatalogSyncService', () => {
 		}
 		const central = store.add(new RacingCatalogDatabase());
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'restore',
 		}, { checkTombstone: false });
@@ -662,7 +662,7 @@ suite('AgentHostCatalogSyncService', () => {
 			await local.setMetadataValuesAndCatalogSyncSnapshot({ customTitle: 'Original' }, { ...receipt, payload: encoded.value.payload, state: 'pending' });
 			await local.acknowledgeCatalogSyncSnapshot(receipt);
 			const central = store.add(new RecordingCatalogDatabase());
-			await central.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await central.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			const sessionDataService = createSessionDataService(local);
 			const sessionStateStore = store.add(createTestSessionStateStore(central, sessionDataService));
 			const service = new AgentHostCatalogSyncService(sessionDataService, central, sessionStateStore, new NullLogService());
@@ -810,7 +810,7 @@ suite('AgentHostCatalogSyncService', () => {
 		const local = new TestSessionDatabase();
 		const central = store.add(new ClosingCatalogDatabase(':memory:'));
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 1,
 			source: 'explicit',
 		}, { checkTombstone: false });
@@ -1023,7 +1023,7 @@ suite('AgentHostCatalogSyncService', () => {
 		await central.tombstoneAndUnregisterSession(session.toString());
 		await central.clearSessionTombstone(session.toString());
 		await central.registerSessionV2(session.toString(), {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			startTime: 2,
 			source: 'explicit',
 		}, { checkTombstone: false });

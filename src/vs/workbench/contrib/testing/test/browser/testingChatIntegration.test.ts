@@ -415,14 +415,14 @@ suite('Workbench - Testing Chat Integration', () => {
 		});
 	});
 
-	test('TestFailureCodeActionProvider honors github.copilot.editor.enableCodeActions opt-out', () => {
+	test('TestFailureCodeActionProvider honors teenva.agent.editor.enableCodeActions opt-out', () => {
 		const result = createLiveResult('QuickFix Run');
 		const fileUri = URI.file('/workspace/qf.test.ts');
 		const extId = new TestId(['ctrl', 'qf']).toString();
 		addTestToResult(result, extId, 'qf', TestResultState.Failed, fileUri, createErrorMessage({ message: 'failed' }));
 		result.markComplete();
 
-		const configService = new TestConfigurationService({ 'github.copilot.editor.enableCodeActions': false });
+		const configService = new TestConfigurationService({ 'teenva.agent.editor.enableCodeActions': false });
 		const provider = new TestFailureCodeActionProvider(
 			createResultService([result]),
 			upcastPartial<IUriIdentityService>({ extUri }),
@@ -440,7 +440,7 @@ suite('Workbench - Testing Chat Integration', () => {
 		const ctx = { trigger: CodeActionTriggerType.Invoke };
 
 		const whenDisabled = provider.provideCodeActions(model, range, ctx, CancellationToken.None);
-		void configService.setUserConfiguration('github.copilot.editor.enableCodeActions', true);
+		void configService.setUserConfiguration('teenva.agent.editor.enableCodeActions', true);
 		const whenEnabled = provider.provideCodeActions(model, range, ctx, CancellationToken.None);
 
 		assert.deepStrictEqual({

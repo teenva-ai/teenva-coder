@@ -12,7 +12,7 @@ suite('Agent host chat minting', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	const session = 'copilotcli:/s1';
+	const session = 'teenva:/s1';
 
 	test('the format follows the recorded default chat', () => {
 		assert.deepStrictEqual({

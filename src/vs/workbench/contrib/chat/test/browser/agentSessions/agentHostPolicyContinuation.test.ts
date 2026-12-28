@@ -37,7 +37,7 @@ import { ChatViewModel } from '../../../common/model/chatViewModel.js';
 
 suite('Agent Host policy continuation', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const target = URI.parse('agent-host-copilotcli:/copy');
+	const target = URI.parse('agent-host-teenva:/copy');
 	const targetBackend = URI.parse('ahp-session:/copy');
 	const folder = URI.file('/workspace');
 	const managed = URI.file('/workspace/.worktrees/original');
@@ -146,7 +146,7 @@ suite('Agent Host policy continuation', () => {
 			getSubscription: () => assert.fail('Continuation must not subscribe to the source'),
 			disposeSession: async () => assert.fail('Continuation must not delete a conversation'),
 		});
-		services.stub(IAgentHostConnectionsService, { registerSessionResource: (_backend, _authority, provider) => provider === 'copilotcli' ? target : source });
+		services.stub(IAgentHostConnectionsService, { registerSessionResource: (_backend, _authority, provider) => provider === 'teenva' ? target : source });
 		services.stub(IChatSessionsService, { canResolveChatSession: async () => state.available });
 		services.stub(IChatWidgetService, { getWidgetBySessionResource: resource => resource.toString() === source.toString() ? state.sourceRegistered ? sourceWidget : undefined : state.opened ? targetWidget : undefined });
 		services.stub(IChatService, {
@@ -237,7 +237,7 @@ suite('Agent Host policy continuation', () => {
 				draft: state.draft,
 				source: { requests: sourceModel.getRequests().length, draft: sourceWidget.getInput() },
 			}, {
-				provider: 'copilotcli', folders: [folder.toString()], config: { isolation: 'folder' }, title: 'Saved conversation',
+				provider: 'teenva', folders: [folder.toString()], config: { isolation: 'folder' }, title: 'Saved conversation',
 				turns: [{ question: 'Original question', answers: ['Original answer'] }],
 				draft: { inputText: 'Unsent follow-up', attachments: [attachment], selections: [{ selectionStartLineNumber: 1, selectionStartColumn: 4, positionLineNumber: 1, positionColumn: 4 }] },
 				source: { requests: 1, draft: 'Unsent follow-up' },

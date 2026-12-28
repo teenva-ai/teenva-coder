@@ -274,7 +274,7 @@ describe('standalone prompt path', () => {
 		assert.equal(result.knowledge?.detectorFindings, 1);
 	});
 
-	it('appends the finish checklist once, marks what was shown, and never blocks the finish', async () => {
+	it('a finished answer shows the user the problems of the edits, and not the general rules', async () => {
 		const service = fake({ rules: WITH_UNATTACHED, detectors: [SQL_DETECTOR] });
 		const { result } = await run(workspace({ 'app.py': 'x = 1\n' }), [
 			call('1', 'read_files', { files: [{ path: 'app.py' }] }),
@@ -283,13 +283,15 @@ describe('standalone prompt path', () => {
 		], { knowledge: { service } });
 		assert.equal(result.stopReason, 'finish');
 		const final = result.finalText ?? '';
-		assert.match(final, /Knowledge check \(advice only, finishing is not blocked\)/);
-		assert.match(final, /\[SEC-INJ-001\] block app\.py:\d+ SQL is built with an f-string/);
-		assert.match(final, /\[CC-ERR-003\] warn: Do not swallow errors \(shown\)/, 'the glob attach showed it when the file was read');
-		assert.match(final, /\[CC-FUNC-007\] warn: No mutable default arguments \(not shown, see best_practices\)/, 'a must rule that applies to *.py and never made it into a tool result');
-		assert.ok(final.split('\n').filter(line => line.trim()).length - 1 <= FINISH_CHECK_MAX_LINES + 1);
-		assert.equal(result.knowledge?.checklistShown, 1);
-		assert.equal(final.match(/Knowledge check \(advice only/g)?.length, 1);
+		assert.match(final, /Worth a look in the changed files:\n- app\.py:\d+ SQL is built with an f-string/);
+		assert.doesNotMatch(final, /Knowledge check|CC-ERR-003|CC-FUNC-007|best_practices|\(shown\)/);
+		assert.equal(result.knowledge?.checklistShown, 0);
+		const clean = await run(workspace({ 'app.py': 'x = 1\n' }), [
+			call('1', 'read_files', { files: [{ path: 'app.py' }] }),
+			call('2', 'edit', { path: 'app.py', old: 'x = 1', new: 'x = 2' }),
+			call('3', 'finish', { summary: 'Fixed it' }),
+		], { knowledge: { service: fake({ rules: WITH_UNATTACHED, detectors: [SQL_DETECTOR] }) } });
+		assert.doesNotMatch(clean.result.finalText ?? '', /Knowledge check|Worth a look|\[[A-Z]+-/);
 	});
 
 	it('rides on a refusal another guard sends anyway, once, and the retry finishes without a second checklist', async () => {

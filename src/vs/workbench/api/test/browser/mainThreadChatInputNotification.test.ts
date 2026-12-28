@@ -40,12 +40,12 @@ suite('MainThreadChatInputNotification', () => {
 
 		notification.message = 'Set BYOK utility models';
 		notification.show();
-		notification.sessionTypes = ['local', 'agent-host-copilotcli'];
+		notification.sessionTypes = ['local', 'agent-host-teenva'];
 		notification.sessionTypes = undefined;
 
 		assert.deepStrictEqual(pushed.map(entry => entry.sessionTypes), [
 			undefined,
-			['local', 'agent-host-copilotcli'],
+			['local', 'agent-host-teenva'],
 			undefined,
 		]);
 	});

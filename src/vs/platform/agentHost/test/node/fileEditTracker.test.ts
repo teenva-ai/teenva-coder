@@ -79,7 +79,7 @@ suite('FileEditTracker', () => {
 		assert.deepStrictEqual(owners.sort(), ['arc copilot:/first-owner', 'arc copilot:/second-owner', 'survival copilot:/first-owner', 'survival copilot:/second-owner']);
 	});
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		test(`standard sessions forward explicit ${provider} edit attribution and telemetry`, async () => {
 			const providers: (string | undefined)[] = [];
 			const services = new ServiceCollection(
@@ -149,8 +149,8 @@ suite('FileEditTracker', () => {
 
 	test('disposing a tracker releases an edit acquired after waiting for an exclusive change', async () => {
 		const resource = URI.file('/workspace/waiting.txt');
-		disposables.add(fileEditCoordinator.registerCoordinatedProvider('copilotcli'));
-		const coordinated = disposables.add(instantiationService.createInstance(FileEditTracker, location, () => 'copilot:/test-session', 'copilotcli', undefined));
+		disposables.add(fileEditCoordinator.registerCoordinatedProvider('teenva'));
+		const coordinated = disposables.add(instantiationService.createInstance(FileEditTracker, location, () => 'copilot:/test-session', 'teenva', undefined));
 		const release = new DeferredPromise<void>();
 		const exclusive = fileEditCoordinator.runExclusive(resource, () => release.p);
 		const started = coordinated.trackEditStart(resource.fsPath);
@@ -573,7 +573,7 @@ suite('FileEditTracker', () => {
 				[IDiffComputeService, localDiffComputeService],
 				[IEditArcReporterService, { _serviceBrand: undefined, reportEdit: async (params: IEditArcReporterLaunchParams) => { reports.push(params); } }],
 			)));
-			const localTracker = disposables.add(child.createInstance(FileEditTracker, location, () => 'copilot:/test-session', 'copilotcli', undefined));
+			const localTracker = disposables.add(child.createInstance(FileEditTracker, location, () => 'copilot:/test-session', 'teenva', undefined));
 			const resource = URI.file('/workspace/precise.txt');
 			await fileService.writeFile(resource, VSBuffer.fromString(before));
 			await localTracker.trackEditStart(resource.fsPath, undefined, toolInput);
@@ -625,7 +625,7 @@ suite('FileEditTracker', () => {
 					override async recordEdit() { attributionReports++; return undefined; }
 				}()],
 			)));
-			const localTracker = disposables.add(child.createInstance(FileEditTracker, location, () => 'copilot:/test-session', 'copilotcli', undefined));
+			const localTracker = disposables.add(child.createInstance(FileEditTracker, location, () => 'copilot:/test-session', 'teenva', undefined));
 			const resource = URI.file('/workspace/imprecise.txt');
 			await fileService.writeFile(resource, VSBuffer.fromString(before));
 			await localTracker.trackEditStart(resource.fsPath);

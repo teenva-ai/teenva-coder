@@ -2,7 +2,7 @@
 
 The **agent host** is a separate utility process (under `src/vs/platform/agentHost/`) that hosts native Copilot, Claude, and Codex runtimes instead of using the extension's in-process harnesses. The agent host has its own OTel pipeline so provider-native traces can be exported to a collector or persisted locally for inspection.
 
-This is the architecture and integration reference for OTel in Agent Host sessions. It lives next to `IAgentHostOTelService` in [node/otel/agentHostOTelService.ts](node/otel/agentHostOTelService.ts) because Agent Host runs outside the extension host. Local Copilot Chat remains an independent extension-host pipeline configured with `github.copilot.chat.otel.*` and documented in [`extensions/copilot/docs/monitoring/agent_monitoring.md`](../../../../extensions/copilot/docs/monitoring/agent_monitoring.md).
+This is the architecture and integration reference for OTel in Agent Host sessions. It lives next to `IAgentHostOTelService` in [node/otel/agentHostOTelService.ts](node/otel/agentHostOTelService.ts) because Agent Host runs outside the extension host. Local Copilot Chat remains an independent extension-host pipeline configured with `teenva.agent.chat.otel.*` and documented in [`extensions/teenva-agent/docs/monitoring/agent_monitoring.md`](../../../../extensions/teenva-agent/docs/monitoring/agent_monitoring.md).
 
 Product startup telemetry and its host-lifetime correlation ID are documented in [`PERFORMANCE.md`](PERFORMANCE.md). They use the existing usage-telemetry consent, not the OTel exporter or its configuration.
 
@@ -17,8 +17,8 @@ Copilot MCP server output is a separate, optional per-server diagnostic channel 
 | Property | Agent Host OTel | Extension OTel |
 |---|---|---|
 | Process | Separate utility process (`src/vs/platform/agentHost/node/`) | Extension host |
-| Settings prefix | `chat.agentHost.otel.*` | `github.copilot.chat.otel.*` |
-| Service | `IAgentHostOTelService` (`node/otel/agentHostOTelService.ts`) | `IOTelService` (`extensions/copilot/src/platform/otel/`) |
+| Settings prefix | `chat.agentHost.otel.*` | `teenva.agent.chat.otel.*` |
+| Service | `IAgentHostOTelService` (`node/otel/agentHostOTelService.ts`) | `IOTelService` (`extensions/teenva-agent/src/platform/otel/`) |
 | SDK | Copilot `TelemetryConfig`, Claude environment, and Codex `otel.*` launch overrides | `@opentelemetry/sdk-node` directly |
 | Persistence | `<userData>/agent-host/otel/agent-host-traces.db` | `<extensionGlobalStorage>/otel/spans.db` |
 
@@ -226,7 +226,7 @@ Agent Host owns transport routing, optional interception and persistence, resour
 - **Claude:** the Claude runtime's native OTel implementation and launch environment.
 - **Codex:** the Codex app-server's native OTel implementation and launch overrides.
 
-Do not copy provider-native span, event, metric, or environment-variable catalogs into this document. Keep this reference focused on the VS Code-owned integration boundary. The extension-host Copilot CLI bridge under `extensions/copilot/src/extension/chatSessions/copilotcli/` is a deprecated compatibility path and is not the Agent Host architecture.
+Do not copy provider-native span, event, metric, or environment-variable catalogs into this document. Keep this reference focused on the VS Code-owned integration boundary. The extension-host Copilot CLI bridge under `extensions/teenva-agent/src/extension/chatSessions/teenva/` is a deprecated compatibility path and is not the Agent Host architecture.
 
 ## Two Modes
 
@@ -532,7 +532,7 @@ When identity capture is off, `user.name`, `process.user.name`, and `host.name` 
 
 Settled identity-policy changes, including denial, re-enablement, and withdrawal, use the shared local host's automatic replacement described below. The new process re-resolves the effective value; withdrawal restores the environment or personal preference. The old process retains its startup configuration until replacement, including in-flight exports. Previously exported or persisted data cannot be recalled. Personal changes and standalone/remote host deployments without the desktop policy-restart path require an explicit restart.
 
-This is **not** enforcement of every native runtime's direct exports. Native Copilot resolves its own managed identity policy; the SDK `TelemetryConfig` has no identity override. Provider-native traces that bypass the loopback, and directly exported logs/metrics, remain governed by their runtime. No authenticated account or detected OS/host identity is injected into the SDK resource configuration. The shared policy also remains the legacy Local extension's policy reference; these are separate pipelines, not interchangeable setting aliases. See the [Local harness documentation](../../../../extensions/copilot/docs/monitoring/agent_monitoring.md#governed-identity-capture) for the extension-host implementation.
+This is **not** enforcement of every native runtime's direct exports. Native Copilot resolves its own managed identity policy; the SDK `TelemetryConfig` has no identity override. Provider-native traces that bypass the loopback, and directly exported logs/metrics, remain governed by their runtime. No authenticated account or detected OS/host identity is injected into the SDK resource configuration. The shared policy also remains the legacy Local extension's policy reference; these are separate pipelines, not interchangeable setting aliases. See the [Local harness documentation](../../../../extensions/teenva-agent/docs/monitoring/agent_monitoring.md#governed-identity-capture) for the extension-host implementation.
 
 `readAgentHostOTelEnv()` ([node/otel/agentHostOTelService.ts](node/otel/agentHostOTelService.ts)) is the inverse: it reads `process.env` inside the agent host and produces the `ResolvedConfig` that drives mode selection and outbound forwarding.
 

@@ -915,7 +915,7 @@ function createBuiltInContributions(disposables: ReturnType<typeof ensureNoDispo
 	disposables.add(fileService.registerProvider(Schemas.file, fileSystemProvider));
 	stateManager.createSession({
 		resource: 'agent-host-session://test',
-		provider: copilotWorkspace ? 'copilotcli' : 'test',
+		provider: copilotWorkspace ? 'teenva' : 'test',
 		title: 'Test',
 		status: sessionStatus,
 		...(copilotWorkspace ? { workingDirectories: [copilotWorkspace.toString()] } : {}),

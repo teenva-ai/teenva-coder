@@ -57,7 +57,7 @@ import { ILanguageModelsConfigurationService, type ILanguageModelsProviderGroup 
 
 const PUBLIC_URL = 'https://models.example.test/v1/chat/completions';
 const PRIVATE_URL = 'http://10.0.0.5:8000/v1/chat/completions';
-const SOURCE_ID = getByokModelSourceId('copilotcli', { vendor: 'customendpoint', group: 'Example' });
+const SOURCE_ID = getByokModelSourceId('teenva', { vendor: 'customendpoint', group: 'Example' });
 
 /** Records the `agentHost.byokModelRoute` events, besides the experiment triggers. */
 class TestTelemetryService extends TestExperimentTriggerTelemetryService {
@@ -224,17 +224,17 @@ function createAuthenticationServices(microsoft: IFakeMicrosoftAccounts, onDidCh
 		authenticationExtensionsService: new class extends mock<IAuthenticationExtensionsService>() {
 			override readonly onDidChangeAccountPreference = Event.None;
 			override getAccountPreference(extensionId: string, providerId: string): string | undefined {
-				return extensionId === 'github.copilot-chat' && providerId === 'microsoft' ? microsoft.preference : undefined;
+				return extensionId === 'teenva.agent-chat' && providerId === 'microsoft' ? microsoft.preference : undefined;
 			}
 		},
 		authenticationAccessService: new class extends mock<IAuthenticationAccessService>() {
 			override isAccessAllowed(providerId: string, accountName: string, extensionId: string): boolean | undefined {
-				return providerId === 'microsoft' && extensionId === 'github.copilot-chat' && (microsoft.allowed ?? microsoft.accounts).includes(accountName);
+				return providerId === 'microsoft' && extensionId === 'teenva.agent-chat' && (microsoft.allowed ?? microsoft.accounts).includes(accountName);
 			}
 		},
 		productService: new class extends mock<IProductService>() {
 			override readonly defaultChatAgent = new class extends mock<IDefaultChatAgent>() {
-				override readonly chatExtensionId = 'github.copilot-chat';
+				override readonly chatExtensionId = 'teenva.agent-chat';
 			};
 		},
 		signOut(label: string) {
@@ -305,7 +305,7 @@ suite('AgentHostModelSourceRegistrar', () => {
 	function createRegistrar(options: { readonly kind?: AgentHostClientConnectionKind; readonly formats?: readonly string[]; readonly models?: readonly { readonly id: string; readonly url: string }[]; readonly languageModels?: IFakeLanguageModels; readonly microsoft?: IFakeMicrosoftAccounts; readonly existing?: readonly ModelSource[]; readonly publishAfterConfirming?: boolean; readonly enabled?: boolean; readonly sealsModelSourceKeys?: boolean; readonly signedOut?: boolean } = {}) {
 		const disposables = store.add(new DisposableStore());
 		const root = disposables.add(new FakeRootSubscription({
-			agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: (options.formats ?? [BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT]).map(format => ({ format })) } } }],
+			agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: (options.formats ?? [BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT]).map(format => ({ format })) } } }],
 			activeSessions: 0,
 			modelSources: [...options.existing ?? []],
 		}));
@@ -428,7 +428,7 @@ suite('AgentHostModelSourceRegistrar', () => {
 			servedAfterRemoval: [...statusService.locallyServedModels],
 		}, {
 			registered: {
-				id: SOURCE_ID, provider: 'copilotcli', displayName: 'Example', state: { kind: ModelSourceStatus.Starting },
+				id: SOURCE_ID, provider: 'teenva', displayName: 'Example', state: { kind: ModelSourceStatus.Starting },
 				registration: {
 					format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT,
 					definition: {
@@ -483,7 +483,7 @@ suite('AgentHostModelSourceRegistrar', () => {
 	});
 
 	test('withdraws a group read from the configuration as it does one its provider listed, once client BYOK isn\'t allowed', async () => {
-		const grokId = getByokModelSourceId('copilotcli', { vendor: 'xai', group: 'Grok' });
+		const grokId = getByokModelSourceId('teenva', { vendor: 'xai', group: 'Grok' });
 		const { connection, modelSources, statusService, setClientByokEnabled } = createRegistrar({
 			signedOut: true,
 			languageModels: {
@@ -599,7 +599,7 @@ suite('AgentHostModelSourceRegistrar', () => {
 
 	test('leaves the sources other clients register on the local host while turned off, and withdraws them only when turned off again', async () => {
 		// Other devices, such as ones connected over Mission Control, register their groups on this machine's host.
-		const other = (group: string): ModelSource => ({ id: getByokModelSourceId('copilotcli', { vendor: 'openrouter', group }), provider: 'copilotcli', displayName: group, state: { kind: ModelSourceStatus.Ready } });
+		const other = (group: string): ModelSource => ({ id: getByokModelSourceId('teenva', { vendor: 'openrouter', group }), provider: 'teenva', displayName: group, state: { kind: ModelSourceStatus.Ready } });
 		const { connection, root, modelSources, setEnabled } = createRegistrar({ enabled: false, existing: [other('Laptop')] });
 		const ids = () => modelSources().map(modelSource => modelSource.displayName);
 		await timeout(0);
@@ -685,7 +685,7 @@ suite('AgentHostModelSourceRegistrar', () => {
 	});
 
 	test('signs an Azure group without a key in with the Copilot extension\'s Microsoft account, renewing the token before its lease ends', () => runWithFakedTimers({ startTime: 0 }, async () => {
-		const azureId = getByokModelSourceId('copilotcli', { vendor: 'azure', group: 'Foundry' });
+		const azureId = getByokModelSourceId('teenva', { vendor: 'azure', group: 'Foundry' });
 		const azureModels = (): IFakeLanguageModels => ({
 			groups: [{ name: 'Foundry', vendor: 'azure', models: [{ id: 'gpt-4o', url: 'https://r.openai.azure.com' }] }],
 			metadata: new Map([['azure/Foundry/gpt-4o', metadataOf('azure', 'gpt-4o')]]),
@@ -871,7 +871,7 @@ suite('AgentHostModelSourceRegistrar', () => {
 		await timeout(0);
 		const olderHostBeforeUpdate = olderHost.statusService.canServe('host');
 		// The host's agents change, as when it is updated, or its agent list arrives after this window connected.
-		olderHost.root.apply({ type: ActionType.RootAgentsChanged, agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: [{ format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT }] } } }] });
+		olderHost.root.apply({ type: ActionType.RootAgentsChanged, agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: [{ format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT }] } } }] });
 		const remoteBeforeTurningOff = remote.statusService.canServe('host');
 		await remote.setEnabled(false);
 
@@ -911,7 +911,7 @@ suite('AgentHostModelSourceRegistrar', () => {
 			// Without asking: the key reaches only the host, which the user owns.
 			withHostKey: { retentions: [ModelSourceRetentionPolicy.ContributingClient], keys: ['key-1'], canServe: true, serving: true },
 			// Each key is bound to the registration this window sent, not to the copy the host, or a relay, reports.
-			keyRegistrations: [{ provider: 'copilotcli', registration: { format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT, definition: connection.definitions[0] } }],
+			keyRegistrations: [{ provider: 'teenva', registration: { format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT, definition: connection.definitions[0] } }],
 			afterHostKey: { canServe: false, serving: false },
 		});
 	});
@@ -934,10 +934,10 @@ suite('ConnectionModelSourceRegistrar', () => {
 			getDefinitionKey: note => note.text,
 			getHostDefinitionKey: definition => typeof definition.text === 'string' ? definition.text : undefined,
 		};
-		const other: ModelSource = { id: SOURCE_ID, provider: 'copilotcli', displayName: 'Example', registration: { format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT, definition: { models: [] } }, state: { kind: ModelSourceStatus.Ready } };
+		const other: ModelSource = { id: SOURCE_ID, provider: 'teenva', displayName: 'Example', registration: { format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT, definition: { models: [] } }, state: { kind: ModelSourceStatus.Ready } };
 		const root = store.add(new FakeRootSubscription({
 			agents: [
-				{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: [{ format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT }, { format: NOTES_FORMAT }] } } },
+				{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: [{ format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT }, { format: NOTES_FORMAT }] } } },
 				// An agent that doesn't take the format gets no source.
 				{ provider: 'other', displayName: 'Other', description: '', models: [], capabilities: { modelSourceRegistration: { formats: [{ format: BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT }] } } },
 			],
@@ -952,24 +952,24 @@ suite('ConnectionModelSourceRegistrar', () => {
 		await timeout(0);
 		const registered = ids();
 		// The user changes `a` and removes `b`.
-		registrar.update({ sources: [{ name: 'a', text: 'two' }], removeAll: false, isRemoved: id => id === 'notes/copilotcli/b' });
+		registrar.update({ sources: [{ name: 'a', text: 'two' }], removeAll: false, isRemoved: id => id === 'notes/teenva/b' });
 		await timeout(0);
 		const changed = (root.value.modelSources ?? []).map(modelSource => [modelSource.id, modelSource.registration?.definition]);
 		registrar.update({ sources: [], removeAll: true });
 		await timeout(0);
 
 		assert.deepStrictEqual({ registered, changed, remaining: ids(), retentions: connection.retentions, actions: connection.actions.map(action => [action.type, action.modelSourceId]) }, {
-			registered: [SOURCE_ID, 'notes/copilotcli/a', 'notes/copilotcli/b'],
-			changed: [[SOURCE_ID, { models: [] }], ['notes/copilotcli/a', { text: 'two' }]],
+			registered: [SOURCE_ID, 'notes/teenva/a', 'notes/teenva/b'],
+			changed: [[SOURCE_ID, { models: [] }], ['notes/teenva/a', { text: 'two' }]],
 			remaining: [SOURCE_ID],
 			// A remote host keeps a source only while a window that registered it is connected.
 			retentions: [ModelSourceRetentionPolicy.ContributingClient, ModelSourceRetentionPolicy.ContributingClient, ModelSourceRetentionPolicy.ContributingClient],
 			actions: [
-				[ActionType.RootModelSourceRegisterRequested, 'notes/copilotcli/a'],
-				[ActionType.RootModelSourceRegisterRequested, 'notes/copilotcli/b'],
-				[ActionType.RootModelSourceRemoved, 'notes/copilotcli/b'],
-				[ActionType.RootModelSourceRegisterRequested, 'notes/copilotcli/a'],
-				[ActionType.RootModelSourceRemoved, 'notes/copilotcli/a'],
+				[ActionType.RootModelSourceRegisterRequested, 'notes/teenva/a'],
+				[ActionType.RootModelSourceRegisterRequested, 'notes/teenva/b'],
+				[ActionType.RootModelSourceRemoved, 'notes/teenva/b'],
+				[ActionType.RootModelSourceRegisterRequested, 'notes/teenva/a'],
+				[ActionType.RootModelSourceRemoved, 'notes/teenva/a'],
 			],
 		});
 	});
@@ -1014,7 +1014,7 @@ suite('AgentHostModelRouterRegistrar', () => {
 
 	const home = URI.file('/home/me');
 	const folder = joinPath(home, '.agents', 'model-routers');
-	const DAILY_ID = 'vscode.model-router/copilotcli/daily';
+	const DAILY_ID = 'vscode.model-router/teenva/daily';
 	const routerText = (guidance: string, name?: string) => [...(name ? [`name: ${name}`] : []), 'version: 1', 'description: Test.', 'routes:', '  - name: feature', '    model: claude-sonnet', '    when: Building.', `    guidance: ${guidance}`, ''].join('\n');
 
 	/** A host, a connection to it, and the user's folders, with `daily` in them. The registrar starts when asked to. */
@@ -1025,7 +1025,7 @@ suite('AgentHostModelRouterRegistrar', () => {
 		provider.ignoresCase = options.ignoresCase === true;
 		disposables.add(fileService.registerProvider(Schemas.file, provider));
 		const root = disposables.add(new FakeRootSubscription({
-			agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: (options.formats ?? [BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT, MODEL_ROUTER_MODEL_SOURCE_FORMAT]).map(format => ({ format })) } } }],
+			agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { modelSourceRegistration: { formats: (options.formats ?? [BYOK_ENDPOINTS_MODEL_SOURCE_FORMAT, MODEL_ROUTER_MODEL_SOURCE_FORMAT]).map(format => ({ format })) } } }],
 			activeSessions: 0,
 		}));
 		const connection = new FakeConnection(root, options.kind ?? AgentHostClientConnectionKind.SSH, options.publishAfterConfirming);
@@ -1125,8 +1125,8 @@ suite('AgentHostModelRouterRegistrar', () => {
 			},
 		}, {
 			sources: [
-				{ id: DAILY_ID, provider: 'copilotcli', displayName: 'daily', registration: { format: MODEL_ROUTER_MODEL_SOURCE_FORMAT, definition: { fileName: 'daily.model-router.yaml', content: routerText('Plan first.') } }, state: { kind: ModelSourceStatus.Starting } },
-				{ id: 'vscode.model-router/copilotcli/review', provider: 'copilotcli', displayName: 'review', registration: { format: MODEL_ROUTER_MODEL_SOURCE_FORMAT, definition: { fileName: 'review.model-router.yaml', content: routerText('Review first.') } }, state: { kind: ModelSourceStatus.Starting } },
+				{ id: DAILY_ID, provider: 'teenva', displayName: 'daily', registration: { format: MODEL_ROUTER_MODEL_SOURCE_FORMAT, definition: { fileName: 'daily.model-router.yaml', content: routerText('Plan first.') } }, state: { kind: ModelSourceStatus.Starting } },
+				{ id: 'vscode.model-router/teenva/review', provider: 'teenva', displayName: 'review', registration: { format: MODEL_ROUTER_MODEL_SOURCE_FORMAT, definition: { fileName: 'review.model-router.yaml', content: routerText('Review first.') } }, state: { kind: ModelSourceStatus.Starting } },
 			],
 			// A remote host keeps a router only while a window that registered it is connected.
 			retentions: [ModelSourceRetentionPolicy.ContributingClient, ModelSourceRetentionPolicy.ContributingClient],
@@ -1243,7 +1243,7 @@ suite('AgentHostModelRouterRegistrar', () => {
 
 		assert.deepStrictEqual({ next: next.requests(), back: back.requests() }, {
 			next: [`register ${DAILY_ID}: Plan again.`],
-			back: ['register vscode.model-router/copilotcli/review: Review first.', `register ${DAILY_ID}: Plan first.`],
+			back: ['register vscode.model-router/teenva/review: Review first.', `register ${DAILY_ID}: Plan first.`],
 		});
 	}));
 
@@ -1288,10 +1288,10 @@ suite('AgentHostModelRouterRegistrar', () => {
 
 		assert.deepStrictEqual(requests(), [
 			`register ${DAILY_ID}: Plan first.`,
-			'register vscode.model-router/copilotcli/review: Review first.',
+			'register vscode.model-router/teenva/review: Review first.',
 			`remove ${DAILY_ID}`,
-			'register vscode.model-router/copilotcli/nightly: Plan first.',
-			'remove vscode.model-router/copilotcli/review',
+			'register vscode.model-router/teenva/nightly: Plan first.',
+			'remove vscode.model-router/teenva/review',
 		]);
 	}));
 
@@ -1309,7 +1309,7 @@ suite('AgentHostModelRouterRegistrar', () => {
 
 		assert.deepStrictEqual({ whileInvalid, requests: requests() }, {
 			whileInvalid: 1,
-			requests: [`register ${DAILY_ID}: Plan first.`, 'register vscode.model-router/copilotcli/nightly: Plan first.', `register ${DAILY_ID}: Plan in the other folder.`],
+			requests: [`register ${DAILY_ID}: Plan first.`, 'register vscode.model-router/teenva/nightly: Plan first.', `register ${DAILY_ID}: Plan in the other folder.`],
 		});
 	}));
 
@@ -1371,7 +1371,7 @@ suite('AgentHostModelRouterRegistrar', () => {
 
 		const expected = {
 			whileReconnecting: 2,
-			requests: ['remove vscode.model-router/copilotcli/review', `register ${DAILY_ID}: Plan again.`],
+			requests: ['remove vscode.model-router/teenva/review', `register ${DAILY_ID}: Plan again.`],
 			sources: [DAILY_ID],
 		};
 		assert.deepStrictEqual(results, [expected, expected]);
@@ -1387,7 +1387,7 @@ suite('AgentHostModelRouterRegistrar', () => {
 		const anew = connectAnew();
 		await settle();
 
-		assert.deepStrictEqual(anew.actions.map(action => `${action.type === ActionType.RootModelSourceRemoved ? 'remove' : 'register'} ${action.modelSourceId}`), ['remove vscode.model-router/copilotcli/review', `register ${DAILY_ID}`]);
+		assert.deepStrictEqual(anew.actions.map(action => `${action.type === ActionType.RootModelSourceRemoved ? 'remove' : 'register'} ${action.modelSourceId}`), ['remove vscode.model-router/teenva/review', `register ${DAILY_ID}`]);
 	}));
 
 	test('a host that is back as another connection still has a router removed that it publishes late', () => runWithFakedTimers({ startTime: 0 }, async () => {

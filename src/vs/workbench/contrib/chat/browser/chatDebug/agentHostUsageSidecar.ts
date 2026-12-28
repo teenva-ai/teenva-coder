@@ -353,7 +353,7 @@ export class AgentHostUsageRecorder extends AgentHostActionRecorder {
 				return;
 			}
 			const session = this._defaultChatOwners.get(chat) ?? await this._resolveDefaultChatOwner(catalog, chat);
-			// The default chat's owner is a `copilotcli:/<rawId>` session;
+			// The default chat's owner is a `teenva:/<rawId>` session;
 			// `getCopilotCliSessionRawId` yields the same raw id the reader derives
 			// from the client session resource.
 			if (session === undefined) {

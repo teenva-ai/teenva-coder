@@ -9,7 +9,7 @@ import {
 	codingAgentShouldCompact,
 	codingAgentTailTokens,
 	workspaceSnapshotFromMessages,
-} from '../../extensions/copilot/src/extension/teenvaAgent/codingAgentCompaction.ts';
+} from '../../extensions/teenva-agent/src/extension/teenvaAgent/codingAgentCompaction.ts';
 
 describe('coding agent compaction budget', () => {
 	const budget = compactionBudget(INPUT_WINDOW);

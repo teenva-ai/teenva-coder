@@ -71,7 +71,7 @@ suite('CopilotCliSessionLinkOpener', () => {
 			return resource;
 		};
 		if (options.listed && advertised) {
-			registerSessionResource(URI.parse(advertised), undefined, 'copilotcli');
+			registerSessionResource(URI.parse(advertised), undefined, 'teenva');
 		}
 
 		const instantiationService = store.add(new TestInstantiationService());
@@ -129,8 +129,8 @@ suite('CopilotCliSessionLinkOpener', () => {
 
 	test('imports the session into the agent host and opens it in the Chat view', async () => {
 		assert.deepStrictEqual(await open(sessionId), {
-			imported: [`copilotcli:/${sessionId}`],
-			opened: [{ resource: `frontend-copilotcli:/${sessionId}`, backend: `ahp-session:/${sessionId}`, inChatView: true }],
+			imported: [`teenva:/${sessionId}`],
+			opened: [{ resource: `frontend-teenva:/${sessionId}`, backend: `ahp-session:/${sessionId}`, inChatView: true }],
 			errors: 0,
 		});
 	});
@@ -141,9 +141,9 @@ suite('CopilotCliSessionLinkOpener', () => {
 			hostReportsOwnAddress: (await open(sessionId, { advertised: `other-host:/session/${sessionId}` })).opened,
 			hostReportsNoAddress: (await open(sessionId, { advertised: null })).opened,
 		}, {
-			listedBeforeImportCompleted: [{ resource: `frontend-copilotcli:/${sessionId}`, backend: `ahp-session:/${sessionId}`, inChatView: true }],
-			hostReportsOwnAddress: [{ resource: `frontend-copilotcli:/session/${sessionId}`, backend: `other-host:/session/${sessionId}`, inChatView: true }],
-			hostReportsNoAddress: [{ resource: `frontend-copilotcli:/${sessionId}`, backend: `copilotcli:/${sessionId}`, inChatView: true }],
+			listedBeforeImportCompleted: [{ resource: `frontend-teenva:/${sessionId}`, backend: `ahp-session:/${sessionId}`, inChatView: true }],
+			hostReportsOwnAddress: [{ resource: `frontend-teenva:/session/${sessionId}`, backend: `other-host:/session/${sessionId}`, inChatView: true }],
+			hostReportsNoAddress: [{ resource: `frontend-teenva:/${sessionId}`, backend: `teenva:/${sessionId}`, inChatView: true }],
 		});
 	});
 
@@ -153,12 +153,12 @@ suite('CopilotCliSessionLinkOpener', () => {
 			declined: await open(sessionId, { inUse: true, takeOver: false }),
 		}, {
 			takenOver: {
-				imported: [`copilotcli:/${sessionId}`, `copilotcli:/${sessionId} takeOver`],
-				opened: [{ resource: `frontend-copilotcli:/${sessionId}`, backend: `ahp-session:/${sessionId}`, inChatView: true }],
+				imported: [`teenva:/${sessionId}`, `teenva:/${sessionId} takeOver`],
+				opened: [{ resource: `frontend-teenva:/${sessionId}`, backend: `ahp-session:/${sessionId}`, inChatView: true }],
 				errors: 0,
 				takeOverPrompts: 1,
 			},
-			declined: { imported: [`copilotcli:/${sessionId}`], opened: [], errors: 0, takeOverPrompts: 1 },
+			declined: { imported: [`teenva:/${sessionId}`], opened: [], errors: 0, takeOverPrompts: 1 },
 		});
 	});
 
@@ -175,13 +175,13 @@ suite('CopilotCliSessionLinkOpener', () => {
 			agentHostDisabled: { imported: [], ...notOpened },
 			copilotSessionsUnavailable: { imported: [], ...notOpened },
 			importUnsupported: { imported: [], ...notOpened },
-			importFailed: { imported: [`copilotcli:/${sessionId}`], ...notOpened },
+			importFailed: { imported: [`teenva:/${sessionId}`], ...notOpened },
 		});
 	});
 
 	test('explains a session the agent host cannot find without its internal reason', async () => {
 		assert.deepStrictEqual({
-			notFound: (await openCollectingErrors(sessionId, { importError: new ProtocolError(AhpErrorCodes.SessionNotFound, `Session is not an adoptable legacy chat (reason=settingDisabled): copilotcli:/${sessionId}`) })).errors,
+			notFound: (await openCollectingErrors(sessionId, { importError: new ProtocolError(AhpErrorCodes.SessionNotFound, `Session is not an adoptable legacy chat (reason=settingDisabled): teenva:/${sessionId}`) })).errors,
 			otherFailure: (await openCollectingErrors(sessionId, { importError: new Error('Disk full') })).errors,
 		}, {
 			notFound: ['Couldn\'t open the Copilot CLI session because it couldn\'t be found. It may have been deleted, or it was created by another app.'],

@@ -116,7 +116,7 @@ suite('Sessions - Chat View', () => {
 	teardown(() => sinon.restore());
 
 	test('a chat answered by another harness than its session\'s presents that harness and selects from its models once resolved', () => {
-		const sessionResource = URI.parse('agent-host-copilotcli:/session');
+		const sessionResource = URI.parse('agent-host-teenva:/session');
 		const chat = (fragment: string, harness?: string) => ({ resource: sessionResource.with({ fragment }), ...(harness ? { harness } : {}) } as IChat);
 		const main = chat('', 'copilot');
 		const sameHarness = chat('same');
@@ -129,7 +129,7 @@ suite('Sessions - Chat View', () => {
 			override readonly onDidChangeModels = onDidChangeModels.event;
 			override readonly onDidChangeSessionTypes = VSCodeEvent.None;
 			override getModelsSnapshot(_sessionId: string, _desired?: string, chatResource?: URI) {
-				return { models: [], desiredModelResolution: { kind: 'notRequested' as const }, modelTarget: chatResource?.fragment === 'other' ? otherTarget : 'agent-host-copilotcli' };
+				return { models: [], desiredModelResolution: { kind: 'notRequested' as const }, modelTarget: chatResource?.fragment === 'other' ? otherTarget : 'agent-host-teenva' };
 			}
 			override getHarnessPresentation(harness: string, reader?: IReader) {
 				return known.read(reader) && harness === 'claude' ? { label: 'Claude', icon: Codicon.claude } : undefined;
@@ -143,7 +143,7 @@ suite('Sessions - Chat View', () => {
 		const respondents: unknown[] = [];
 		disposables.add(autorun(reader => respondents.push(getChatRespondent(session, otherHarness.resource, providers, reader))));
 		// Not resolved apart from the session's own target yet, then resolved, then the harness presentation loads.
-		otherTarget = 'agent-host-copilotcli';
+		otherTarget = 'agent-host-teenva';
 		onDidChangeModels.fire();
 		otherTarget = 'agent-host-claude';
 		onDidChangeModels.fire();

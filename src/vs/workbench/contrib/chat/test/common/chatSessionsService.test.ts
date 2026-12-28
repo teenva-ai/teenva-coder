@@ -16,9 +16,9 @@ suite('getAddModelsUnavailableReason', () => {
 		assert.deepStrictEqual({
 			noHarness: reason(undefined, 'ssh-remote+host'),
 			localHarnessInRemoteWindow: reason('local', 'ssh-remote+host'),
-			copilotHarnessLocally: reason('agent-host-copilotcli'),
-			copilotHarnessInRemoteWindow: reason('agent-host-copilotcli', 'ssh-remote+host'),
-			remoteAgentHostCopilotHarness: reason('remote-my-host-copilotcli'),
+			copilotHarnessLocally: reason('agent-host-teenva'),
+			copilotHarnessInRemoteWindow: reason('agent-host-teenva', 'ssh-remote+host'),
+			remoteAgentHostCopilotHarness: reason('remote-my-host-teenva'),
 			remoteAgentHostClaudeHarness: reason('remote-my-host-claude'),
 			claudeHarnessInRemoteWindow: reason('agent-host-claude', 'ssh-remote+host'),
 		}, {
@@ -36,9 +36,9 @@ suite('getAddModelsUnavailableReason', () => {
 		const servable = new Set(['local', 'my-host']);
 		const reason = (sessionType: string, remoteAuthority?: string) => getAddModelsUnavailableReason(sessionType, remoteAuthority, authority => servable.has(authority)) !== undefined;
 		assert.deepStrictEqual({
-			copilotHarnessInRemoteWindow: reason('agent-host-copilotcli', 'ssh-remote+host'),
-			remoteAgentHostCopilotHarness: reason('remote-my-host-copilotcli'),
-			otherRemoteAgentHostCopilotHarness: reason('remote-other-host-copilotcli'),
+			copilotHarnessInRemoteWindow: reason('agent-host-teenva', 'ssh-remote+host'),
+			remoteAgentHostCopilotHarness: reason('remote-my-host-teenva'),
+			otherRemoteAgentHostCopilotHarness: reason('remote-other-host-teenva'),
 			cloudSandboxTask: reason('cloud-sandbox-task', 'ssh-remote+host'),
 		}, {
 			copilotHarnessInRemoteWindow: false,

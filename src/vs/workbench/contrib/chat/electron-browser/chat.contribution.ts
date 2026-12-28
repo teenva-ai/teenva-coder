@@ -286,13 +286,13 @@ function getCopilotAgentInfo(rootState: RootState | Error | undefined): AgentInf
 	if (!rootState || rootState instanceof Error) {
 		return undefined;
 	}
-	return rootState.agents.find(a => a.provider === 'copilotcli');
+	return rootState.agents.find(a => a.provider === 'teenva');
 }
 
 /**
  * Resolve the actual session-content-provider scheme registered by the local
  * agent host. The agent host registers chat sessions under
- * `agent-host-${agent.provider}` (e.g. `agent-host-copilotcli`) only after it
+ * `agent-host-${agent.provider}` (e.g. `agent-host-teenva`) only after it
  * surfaces an `AgentInfo` via `rootState`. This is asynchronous, so the static
  * `agent-host-copilot` umbrella commands need to wait for that registration
  * before opening a session — otherwise we'd build a URI with a scheme that has
@@ -329,7 +329,7 @@ async function resolveAgentHostSessionType(agentHostService: IAgentHostService):
 		}),
 	]);
 	if (!resolved) {
-		throw new Error('Agent host did not register a copilotcli agent within the timeout period. Ensure the agent host is enabled and running.');
+		throw new Error('Agent host did not register a teenva agent within the timeout period. Ensure the agent host is enabled and running.');
 	}
 	return `agent-host-${resolved.provider}`;
 }

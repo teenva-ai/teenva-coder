@@ -11,7 +11,7 @@ import { IConfigurationService } from '../../../../../../../platform/configurati
  * The Copilot setting that opts into inline completions in chat inputs. No other
  * inline suggestion provider serves chat input documents.
  */
-export const chatInputInlineCompletionsSetting = 'github.copilot.completions.chat.enabled';
+export const chatInputInlineCompletionsSetting = 'teenva.agent.completions.chat.enabled';
 
 /**
  * Turns automatic inline suggestions in a chat input editor on only while

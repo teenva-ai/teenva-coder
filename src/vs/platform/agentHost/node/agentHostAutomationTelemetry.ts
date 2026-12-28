@@ -16,7 +16,7 @@ export type AutomationScheduleKind = 'manual' | 'scheduled' | 'scheduledChat';
 
 /** The content-free, saved session configuration; omitted selections retain the provider default. */
 export interface IAutomationConfigurationTelemetry extends IAgentHostCopilotSkuTelemetry {
-	readonly provider: 'default' | 'other' | 'copilot' | 'copilotcli' | 'claude' | 'codex' | 'copilot-cloud';
+	readonly provider: 'default' | 'other' | 'copilot' | 'teenva' | 'claude' | 'codex' | 'copilot-cloud';
 	readonly model: ReturnType<typeof toTelemetryModel>;
 	readonly modelSelectionKind: 'default' | 'auto' | 'explicit';
 	readonly mode: 'providerDefault' | 'other' | 'agent' | 'ask' | 'edit' | 'interactive' | 'plan' | 'autopilot';
@@ -178,8 +178,8 @@ export function getAutomationTelemetryProvider(provider: string | undefined): IA
 		case undefined:
 			return 'default';
 		case 'copilot-cli':
-		case 'copilotcli':
-			return 'copilotcli';
+		case 'teenva':
+			return 'teenva';
 		case 'copilot':
 		case 'claude':
 		case 'codex':

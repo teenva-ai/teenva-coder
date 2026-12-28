@@ -1343,7 +1343,7 @@ suite('AgentHostSessionInputPills', () => {
 		const preview = canvas('preview', 'Preview', 'https://example.test/preview');
 		const pending = canvas('pending', 'Pending');
 		const dashboard = canvas('dashboard', 'Dashboard', 'https://example.test/dashboard');
-		const owner = { providerId: 'local/copilotcli', session: URI.parse('ahp-session:/42'), chat: URI.parse('ahp-session:/42/chats/main') };
+		const owner = { providerId: 'local/teenva', session: URI.parse('ahp-session:/42'), chat: URI.parse('ahp-session:/42/chats/main') };
 		const canvases = observableValue<readonly ICanvas[] | undefined>('canvases', [preview, pending]);
 		const closed: string[] = [];
 		const closeCanvas = async (closing: ICanvas) => { closed.push(closing.resource.toString()); };
@@ -1863,7 +1863,7 @@ suite('AgentHostSessionInputPills', () => {
 			resolveSessionResource: resource => ({
 				connection,
 				connectionAuthority: 'local',
-				backendSession: resource.with({ scheme: 'copilotcli' }),
+				backendSession: resource.with({ scheme: 'teenva' }),
 			}),
 		});
 		const browserViewService = upcastPartial<IBrowserViewWorkbenchService>({
@@ -1881,7 +1881,7 @@ suite('AgentHostSessionInputPills', () => {
 		const persistentContent = document.createElement('div');
 		document.body.appendChild(persistentContent);
 		store.add(toDisposable(() => persistentContent.remove()));
-		const sessionResource = URI.parse('agent-host-copilotcli:/migrated');
+		const sessionResource = URI.parse('agent-host-teenva:/migrated');
 		let viewModel = upcastPartial<ChatViewModel>({ sessionResource });
 		const viewModelChanged = store.add(new Emitter<IChatWidgetViewModelChangeEvent>());
 		const widget = upcastPartial<ChatWidget>({
@@ -1919,22 +1919,22 @@ suite('AgentHostSessionInputPills', () => {
 			instantiationService.get(ITelemetryService),
 			instantiationService.get(ISessionChangesService),
 		));
-		const draft = URI.parse('agent-host-copilotcli:/untitled-draft');
+		const draft = URI.parse('agent-host-teenva:/untitled-draft');
 		viewModel = upcastPartial<ChatViewModel>({ sessionResource: draft });
 		viewModelChanged.fire({ previousSessionResource: sessionResource, currentSessionResource: draft });
 
 		const requested = () => [...new Set(connection.requested.map(request => request.resource.toString()))];
 		const beforeProvisioning = requested();
-		const releasedOnBack = connection.released.some(resource => resource.toString() === 'copilotcli:/migrated');
-		provisionalBackend = URI.parse('copilotcli:/provisional');
+		const releasedOnBack = connection.released.some(resource => resource.toString() === 'teenva:/migrated');
+		provisionalBackend = URI.parse('teenva:/provisional');
 		provisionalChanged.fire(draft);
 		const afterProvisioning = requested();
-		provisionalBackend = URI.parse('copilotcli:/replacement');
+		provisionalBackend = URI.parse('teenva:/replacement');
 		provisionalChanged.fire(draft);
 		const afterReplacement = requested();
 		provisionalBackend = undefined;
 		provisionalChanged.fire(draft);
-		const releasedOnRetirement = connection.released.some(resource => resource.toString() === 'copilotcli:/replacement');
+		const releasedOnRetirement = connection.released.some(resource => resource.toString() === 'teenva:/replacement');
 		viewModel = upcastPartial<ChatViewModel>({ sessionResource });
 		viewModelChanged.fire({ previousSessionResource: draft, currentSessionResource: sessionResource });
 
@@ -1947,12 +1947,12 @@ suite('AgentHostSessionInputPills', () => {
 			lastSubscription: connection.requested.at(-1)?.resource.toString(),
 			invalidDraftSubscriptions: requested().filter(resource => resource.includes('untitled-')),
 		}, {
-			beforeProvisioning: ['copilotcli:/migrated'],
+			beforeProvisioning: ['teenva:/migrated'],
 			releasedOnBack: true,
-			afterProvisioning: ['copilotcli:/migrated', 'copilotcli:/provisional'],
-			afterReplacement: ['copilotcli:/migrated', 'copilotcli:/provisional', 'copilotcli:/replacement'],
+			afterProvisioning: ['teenva:/migrated', 'teenva:/provisional'],
+			afterReplacement: ['teenva:/migrated', 'teenva:/provisional', 'teenva:/replacement'],
 			releasedOnRetirement: true,
-			lastSubscription: 'copilotcli:/migrated',
+			lastSubscription: 'teenva:/migrated',
 			invalidDraftSubscriptions: [],
 		});
 	});
@@ -2827,7 +2827,7 @@ suite('AgentHostSessionInputPills', () => {
 	test('View All Edits of the working set opens the session\'s own Changes editor of its chat with the changeset it shows, and the exact files of a Working Set, which it doesn\'t offer', async () => {
 		const openedChatChanges: { readonly chat: string; readonly changesetId: string | undefined }[] = [];
 		const session = upcastPartial<SessionState>({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			defaultChat: 'vendor-chat:/opaque/main',
 			chats: [],
 			changesets: [{ label: 'Session Changes', uriTemplate: 'vendor-diff:/opaque/session-changes', changeKind: ChangesetKind.Session }],
@@ -2856,7 +2856,7 @@ suite('AgentHostSessionInputPills', () => {
 	test('replaces the Changes pill with live session changes and restores it when disabled', async () => {
 		const sessionChangesUri = 'vendor-diff:/opaque/session-changes';
 		const harness = createActivityPills(upcastPartial<SessionState>({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			defaultChat: 'vendor-chat:/opaque/main',
 			chats: [],
 			changesets: [{ label: 'Session Changes', uriTemplate: sessionChangesUri, changeKind: ChangesetKind.Session }],
@@ -2933,7 +2933,7 @@ suite('AgentHostSessionInputPills', () => {
 	test('keeps the Changes pill and its changeset where the input cannot show the working set, like in the Agents window', async () => {
 		const sessionChangesUri = 'vendor-diff:/opaque/session-changes';
 		const harness = createActivityPills(upcastPartial<SessionState>({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			defaultChat: 'vendor-chat:/opaque/main',
 			chats: [],
 			changesets: [{ label: 'Session Changes', uriTemplate: sessionChangesUri, changeKind: ChangesetKind.Session }],
@@ -2970,7 +2970,7 @@ suite('AgentHostSessionInputPills', () => {
 			const uncommittedChanges: Changeset = { label: 'Uncommitted Changes', uriTemplate: 'vendor-diff:/uncommitted', changeKind: ChangesetKind.Uncommitted };
 			const expectedChangeset = parameterizedSessionChanges ? uncommittedChanges : branchChanges;
 			const harness = createActivityPills(upcastPartial<SessionState>({
-				provider: 'copilotcli',
+				provider: 'teenva',
 				defaultChat: 'vendor-chat:/main',
 				chats: [],
 				changesets: parameterizedSessionChanges ? [{ label: 'Session Changes', uriTemplate: 'vendor-diff:/session/{turnId}', changeKind: ChangesetKind.Session }] : undefined,
@@ -3035,7 +3035,7 @@ suite('AgentHostSessionInputPills', () => {
 	});
 
 	function createNewSessionPills() {
-		const creating = upcastPartial<SessionState>({ provider: 'copilotcli', lifecycle: SessionLifecycle.Creating, defaultChat: 'vendor-chat:/main', chats: [], changesets: [] });
+		const creating = upcastPartial<SessionState>({ provider: 'teenva', lifecycle: SessionLifecycle.Creating, defaultChat: 'vendor-chat:/main', chats: [], changesets: [] });
 		const harness = createActivityPills(creating, upcastPartial<ChatState>({
 			changesets: [{ label: 'Uncommitted Changes', uriTemplate: 'vendor-diff:/uncommitted', changeKind: ChangesetKind.Uncommitted }],
 			turns: [],
@@ -3106,7 +3106,7 @@ suite('AgentHostSessionInputPills', () => {
 
 	function createWorkingSetUndoPills(options?: { dialogService?: IDialogService; notificationService?: INotificationService; workingSetUndo?: boolean }) {
 		const harness = createActivityPills(upcastPartial<SessionState>({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			defaultChat: 'vendor-chat:/opaque/main',
 			chats: [],
 			changesets: [{ label: 'Session Changes', uriTemplate: 'vendor-diff:/opaque/session-changes', changeKind: ChangesetKind.Session }],
@@ -3357,7 +3357,7 @@ suite('AgentHostSessionInputPills', () => {
 		const states = [harness.workingSetUndo()?.enabled.get()];
 		// Another session's changes come from another channel.
 		harness.connection.setState(StateComponents.Session, upcastPartial<SessionState>({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			defaultChat: 'vendor-chat:/opaque/main',
 			chats: [],
 			changesets: [{ label: 'Session Changes', uriTemplate: 'vendor-diff:/opaque/other-session-changes', changeKind: ChangesetKind.Session }],
@@ -3407,7 +3407,7 @@ suite('AgentHostSessionInputPills', () => {
 		const confirmations: Pick<IConfirmation, 'title' | 'message' | 'primaryButton' | 'type'>[] = [];
 		let confirmed = false;
 		const session = upcastPartial<SessionState>({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			defaultChat: 'vendor-chat:/opaque/main',
 			chats: [],
 			changesets: [
@@ -3746,7 +3746,7 @@ suite('AgentHostSessionInputPills', () => {
 		});
 	});
 
-	for (const provider of ['copilot', 'copilotcli', 'claude', 'codex', 'other', undefined]) {
+	for (const provider of ['copilot', 'teenva', 'claude', 'codex', 'other', undefined]) {
 		for (const connectionAuthority of ['local', 'remote-test']) {
 			test(`only replaces the Changes pill for Copilot (${provider}, ${connectionAuthority})`, async () => {
 				const branchChanges = 'vendor-diff:/branch';
@@ -3772,7 +3772,7 @@ suite('AgentHostSessionInputPills', () => {
 					}],
 				}));
 				await harness.setWorkingSetEnabled(true);
-				const copilot = provider === 'copilot' || provider === 'copilotcli';
+				const copilot = provider === 'copilot' || provider === 'teenva';
 				assert.deepStrictEqual({
 					pill: !!harness.persistentContent.querySelector('.chat-changes-pill-button'),
 					workingSet: harness.workingSetChanges()?.length,

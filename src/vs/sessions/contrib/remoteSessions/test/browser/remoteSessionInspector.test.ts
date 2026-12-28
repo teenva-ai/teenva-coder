@@ -41,7 +41,7 @@ import { DevContainerHandoffEnabledSettingId } from '../../../../../workbench/co
 import { RemoteSessionInspector } from '../../browser/remoteSessionInspector.js';
 import { readRemoteSessionState } from '../../browser/remoteSessionSource.js';
 
-const backendSession = URI.parse('copilotcli:/same-id');
+const backendSession = URI.parse('teenva:/same-id');
 const defaultChat = buildDefaultChatUri(backendSession);
 const peerChat = buildChatUri(backendSession, 'peer');
 
@@ -62,7 +62,7 @@ class InspectionConnection extends mock<IAgentHostService>() {
 	constructor(store: Pick<DisposableStore, 'add'>, label: string) {
 		super();
 		const summary = {
-			resource: backendSession.toString(), provider: 'copilotcli', title: label, status: SessionStatus.Idle,
+			resource: backendSession.toString(), provider: 'teenva', title: label, status: SessionStatus.Idle,
 			createdAt: '2026-01-01T00:00:00.000Z', modifiedAt: '2026-01-01T00:00:00.000Z',
 		};
 		const chats = [defaultChat, peerChat].map(resource => ({
@@ -119,7 +119,7 @@ class InspectionConnection extends mock<IAgentHostService>() {
 
 suite('RemoteSessionInspector', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const resource = URI.parse('remote-first-copilotcli:/same-id');
+	const resource = URI.parse('remote-first-teenva:/same-id');
 
 	function setup(catalogOnly = false) {
 		const local = new InspectionConnection(store, 'Local');
@@ -175,7 +175,7 @@ suite('RemoteSessionInspector', () => {
 	test('inspects an acquired Cloud runtime through its public catalog without connecting or registering that runtime', async () => {
 		const { inspect, connections, first, second, local } = setup(true);
 		const resource = URI.parse('cloud-sandbox-task:/task');
-		store.add(connections.registerSessionResourceAlias(resource, backendSession, 'first', 'copilotcli'));
+		store.add(connections.registerSessionResourceAlias(resource, backendSession, 'first', 'teenva'));
 		const result = await inspect(resource.toString());
 		assert.deepStrictEqual({
 			title: result.status === 'unavailable' ? result.reason : result.title,
@@ -219,7 +219,7 @@ suite('RemoteSessionInspector', () => {
 	test('identical backend IDs on different hosts stay distinct', async () => {
 		const { inspect, first, second } = setup();
 		const results = await Promise.all([
-			inspect(resource.toString()), inspect(resource.with({ scheme: 'remote-second-copilotcli' }).toString()),
+			inspect(resource.toString()), inspect(resource.with({ scheme: 'remote-second-teenva' }).toString()),
 		]);
 		assert.deepStrictEqual({
 			responses: results.map(result => result.status !== 'unavailable' && result.latestTurn?.response),
@@ -241,7 +241,7 @@ suite('RemoteSessionInspector', () => {
 		const hiddenChat = buildChatUri(backendSession, 'hidden');
 		const sessionState: SessionState = {
 			...createSessionState({
-				resource: backendSession.toString(), provider: 'copilotcli', title: 'First', status: SessionStatus.Idle,
+				resource: backendSession.toString(), provider: 'teenva', title: 'First', status: SessionStatus.Idle,
 				createdAt: '', modifiedAt: '',
 			}),
 			lifecycle: SessionLifecycle.Ready,
@@ -272,13 +272,13 @@ suite('RemoteSessionInspector', () => {
 
 	test('discovered links inspect the intended chats when advertised resources share a short id', async () => {
 		const { inspect, first, connections } = setup();
-		connections.registerSessionResource(backendSession, 'first', 'copilotcli');
+		connections.registerSessionResource(backendSession, 'first', 'teenva');
 		const peers = ['first', 'second'].map(name => ({
 			resource: buildChatUri(`copilot:/${name}`, 'peer'), title: `${name} peer`,
 			status: SessionStatus.Idle, modifiedAt: '',
 		}));
 		first.setState(backendSession.toString(), {
-			...createSessionState({ resource: backendSession.toString(), provider: 'copilotcli', title: 'First', status: SessionStatus.Idle, createdAt: '', modifiedAt: '' }),
+			...createSessionState({ resource: backendSession.toString(), provider: 'teenva', title: 'First', status: SessionStatus.Idle, createdAt: '', modifiedAt: '' }),
 			lifecycle: SessionLifecycle.Ready,
 			defaultChat,
 			chats: [{ resource: defaultChat, title: 'First default', status: SessionStatus.Idle, modifiedAt: '' }, ...peers],
@@ -301,13 +301,13 @@ suite('RemoteSessionInspector', () => {
 
 	test('links to an opaque peer chat advertised with a non-AHP URI', async () => {
 		const { inspect, first, connections } = setup();
-		connections.registerSessionResource(backendSession, 'first', 'copilotcli');
+		connections.registerSessionResource(backendSession, 'first', 'teenva');
 		const opaqueDefault = URI.parse('other-chat://example/default').toString();
 		const opaqueChat = URI.parse('other-chat://example/peer?scope=one&view=two#thread').toString();
 		const defaultSummary = { resource: opaqueDefault, title: 'Opaque default', status: SessionStatus.Idle, modifiedAt: '' };
 		const opaqueSummary = { resource: opaqueChat, title: 'Opaque peer', status: SessionStatus.Idle, modifiedAt: '' };
 		first.setState(backendSession.toString(), {
-			...createSessionState({ resource: backendSession.toString(), provider: 'copilotcli', title: 'First', status: SessionStatus.Idle, createdAt: '', modifiedAt: '' }),
+			...createSessionState({ resource: backendSession.toString(), provider: 'teenva', title: 'First', status: SessionStatus.Idle, createdAt: '', modifiedAt: '' }),
 			lifecycle: SessionLifecycle.Ready,
 			defaultChat: opaqueDefault,
 			chats: [defaultSummary, opaqueSummary],
@@ -333,8 +333,8 @@ suite('RemoteSessionInspector', () => {
 	test('rejects unqualified, local and ambiguous references instead of guessing a target', async () => {
 		const { inspect, first, second, local } = setup();
 		for (const reference of [
-			'origin', 'same-id', backendSession.toString(), 'agent-host-copilotcli:/same-id',
-			'file:///same-id', 'remote-first-copilotcli:/', 'remote-first-copilotcli://wrong/same-id',
+			'origin', 'same-id', backendSession.toString(), 'agent-host-teenva:/same-id',
+			'file:///same-id', 'remote-first-teenva:/', 'remote-first-teenva://wrong/same-id',
 			`${resource.toString()}?chat=peer`,
 			`${buildOpenSessionLinkUri(resource)}?chat=`,
 			`${buildOpenSessionLinkUri(resource)}?chat=%E0`,
@@ -358,13 +358,13 @@ suite('RemoteSessionInspector', () => {
 	test('reads the peer its backend session advertises whatever session its URI encodes', async () => {
 		const { inspect, first } = setup();
 		first.setState(backendSession.toString(), {
-			...createSessionState({ resource: backendSession.toString(), provider: 'copilotcli', title: 'Test', status: SessionStatus.Idle, createdAt: '', modifiedAt: '' }),
-			chats: [{ resource: buildChatUri('copilotcli:/other', 'peer'), title: 'Other', status: SessionStatus.Idle, modifiedAt: '' }],
+			...createSessionState({ resource: backendSession.toString(), provider: 'teenva', title: 'Test', status: SessionStatus.Idle, createdAt: '', modifiedAt: '' }),
+			chats: [{ resource: buildChatUri('teenva:/other', 'peer'), title: 'Other', status: SessionStatus.Idle, modifiedAt: '' }],
 		});
 		const result = await inspect(resource.with({ fragment: 'peer' }).toString());
 		// The fixture has no state for the advertised chat, so inspection stops after subscribing to it.
 		assert.deepStrictEqual({ status: result.status, subscriptions: first.subscribed }, {
-			status: 'unavailable', subscriptions: [backendSession.toString(), buildChatUri('copilotcli:/other', 'peer')],
+			status: 'unavailable', subscriptions: [backendSession.toString(), buildChatUri('teenva:/other', 'peer')],
 		});
 	});
 

@@ -122,7 +122,7 @@ function getWelcomeSignInCardText(style: WelcomeSignInCardStyle): WelcomeSignInC
 					[Codicon.sparkleCompact, localize('welcomeSignIn.github.models', "Point Teenva AI at OpenAI, Anthropic, Ollama, or any compatible endpoint")],
 					[Codicon.repoCompact, localize('welcomeSignIn.github.workspace', "Open a folder or clone a repo to start coding")],
 					style === WelcomeSignInStyle.GitHubCard
-						? [Codicon.robot, localize('welcomeSignIn.github.copilot', "Chat, edit, and run agents with your own models")]
+						? [Codicon.robot, localize('welcomeSignIn.teenva.agent', "Chat, edit, and run agents with your own models")]
 						: [Codicon.copilotCompact, getChatWithModelsText()],
 				],
 			};

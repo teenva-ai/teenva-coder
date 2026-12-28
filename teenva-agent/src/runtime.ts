@@ -8,8 +8,10 @@ import { inspectRepeatedCall, createLoopDetectionState } from './loop-detection.
 import { readMemoriesForTask } from './memories.ts';
 import { repoIdForWorkspace, syncMemoriesFromRemote } from './memory-sync.ts';
 import { terminalNeedsApproval, PlanQualityGate, planWarningNote } from './plan-guard.ts';
+import { npxTscBlockReason, onDisk } from './npx-tsc.ts';
 import { FixChecks, pickLogFiles } from './fix-checks.ts';
-import { FinishGuard } from './finish-guard.ts';
+import { DocCheck, type DocFiles } from './doc-check.ts';
+import { FinishGuard, withFinalAnswer } from './finish-guard.ts';
 import { StaleRenameGuard } from './rename-check.ts';
 import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName, contentState, designSpecFinishNote, isEditOrCheck, isReadTool, readFileStates, sessionReadLedger, verifyNudgeEnabledByEnv } from './verification.ts';
 import { appendMetricsLine, buildMetricsFields, roundTimingFields } from './turn-timing.ts';
@@ -24,13 +26,17 @@ import { existsSync } from 'node:fs';
 import { ContextUsageTracker, appendContextUsageViaHost, contextUsageEnabled, parseSearchOutputHits } from './code-index/context-usage.ts';
 import { codeIndexDbPath, CodeIndexStore } from './code-index/store.ts';
 import { detectPlatform, platformNote } from './platform-info.ts';
-import { buildSystemPrompt, EMPTY_AGENT_NUDGE, OUTPUT_LIMIT_NUDGE } from './prompt.ts';
+import { isBrokenReply } from './chat-completions.ts';
+import { BROKEN_REPLY_NUDGE, buildSystemPrompt, EMPTY_AGENT_NUDGE, OUTPUT_LIMIT_NUDGE } from './prompt.ts';
 import { mergeMcpTools } from './mcp-tools.ts';
 import { harnessToolsForMode } from './harness/tool-definitions.ts';
 import { RunChanges } from './run-changes.ts';
 import { definitionsNamed, toolSwitchOn } from './tool-definitions.ts';
 import { classifyTask, promptTrimEnabled, smallTaskToolDrops } from './prompt-trim.ts';
 import { findProjectChecks, projectCheckHint, testCommandText, type ProjectChecks } from './project-checks.ts';
+import { debugMarkers } from './debug-markers.ts';
+import { missingNamesNote } from './missing-names.ts';
+import { rememberRefusals } from './refusals.ts';
 import { BUG_REPORT_NOTE, FAILED_CHECK_NOTE, ProgressWatch, asksForFix, isBugReport } from './work-habits.ts';
 import { ReasoningFlow, type StepReasoning } from './reasoning-flow.ts';
 import { isTestPath } from './test-tool.ts';
@@ -76,7 +82,8 @@ export async function runAgent(options: RunOptions): Promise<RunResult> {
 	}
 }
 
-async function runAgentHeld(options: RunOptions, sessionId: string, held: { tracker?: VerificationTracker; knowledge?: KnowledgeSession } = {}): Promise<RunResult> {
+async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracker?: VerificationTracker; knowledge?: KnowledgeSession } = {}): Promise<RunResult> {
+	const options: RunOptions = given.approve ? { ...given, approve: rememberRefusals(given.approve) } : given;
 	// Declared first: `writeTranscript` (a hoisted function) reads `knowledge` on the early-return paths too.
 	let knowledge: KnowledgeSession | undefined;
 	let knowledgeReady: Promise<TurnKnowledge | undefined> | undefined;
@@ -98,11 +105,16 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 		transcript.push(message);
 	};
 	let fixChecks: FixChecks | undefined;
+	const docCheck = new DocCheck();
+	const docFiles: DocFiles = {
+		topFiles: async () => (await (options.host.listPaths?.() ?? options.host.listFiles().then(files => files.map(file => file.path)))).filter(file => !file.includes('/')),
+		read: file => options.host.readFile(file),
+	};
 	if (options.userMessage !== undefined) {
 		const literal = literalShellCommand(options.userMessage);
 		if (literal && profile === 'parent') {
 			push({ role: 'user', content: options.userMessage });
-			if (terminalNeedsApproval(literal)) {
+			if (terminalNeedsApproval(literal) || await npxTscBlockReason(literal, options.host.workspaceRoot, file => onDisk(options.host, file))) {
 				const allowed = options.approve ? await options.approve(`run ${literal}`) : false;
 				if (!allowed) {
 					push({ role: 'tool', name: 'run_terminal', content: 'run_terminal was not approved' });
@@ -134,7 +146,11 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			fixChecks = new FixChecks(options.userMessage);
 		}
 		const reported = fixChecks !== undefined && isBugReport(options.userMessage);
-		push({ role: 'user', content: reported ? `${options.userMessage}\n\n${BUG_REPORT_NOTE}` : options.userMessage });
+		push({
+			role: 'user',
+			content: reported ? `${options.userMessage}\n\n${BUG_REPORT_NOTE}` : options.userMessage,
+			...(options.userImages?.length ? { images: options.userImages } : {}),
+		});
 	}
 
 	const cache = options.toolResultCache ?? new ToolResultCache();
@@ -149,6 +165,13 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 	if (logNote && asked?.role === 'user') {
 		asked.content = `${asked.content}\n\n${logNote}`;
 	}
+	if (options.userMessage && asked?.role === 'user' && profile === 'parent' && mode !== 'ask' && !options.isChild && options.guards?.workHabits !== false) {
+		const missing = await missingNamesNote(options.userMessage, query => options.host.search({ query }));
+		if (missing) {
+			asked.content = `${asked.content}\n\n${missing}`;
+		}
+	}
+	const debugAtStart = mode === 'debug' ? debugMarkers(await options.host.listFiles()) : undefined;
 	const filesWritten = new Set<string>();
 	const todos: ToolContext['todos'] = [];
 	let checkpointId: string | undefined;
@@ -296,7 +319,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 
 	// Every mode may suggest a command, and agent and debug run them, so all of them get the note.
 	const platformInfo = options.platform ?? options.host.platform ?? detectPlatform();
-	const platformNoteText = platformNote(platformInfo);
+	const extraRoots = options.host.extraRoots ?? [];
+	const platformNoteText = platformNote(platformInfo) + (extraRoots.length > 0 ? `\nThe user also lets you read and change files in: ${extraRoots.join(', ')}. Use the absolute path there.` : '');
 
 	const mcpToolNames = new Set<string>();
 	const ctx: ToolContext = {
@@ -306,6 +330,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 		skills: options.skills ?? [],
 		invokedSkills: new Set(options.invokedSkills ?? []),
 		filesWritten,
+		debugAtStart,
+		earlierMessages: options.initialMessages,
 		filesAtStart,
 		ignoreLints: options.ignoreLints ?? false,
 		todos,
@@ -316,6 +342,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 		runAttempt,
 		ensureCheckpoint,
 		approve: options.approve,
+		askUser: options.askUser,
 		cache,
 		hook: options.hook,
 		goal: options.goal,
@@ -387,6 +414,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 
 		let response;
 		let retries = 0;
+		let brokenReply = false;
 		let overflowAttempts = 0;
 		let turnTiming: ReturnType<typeof roundTimingFields> | undefined;
 		const turnToolCounts: Record<string, number> = {};
@@ -405,7 +433,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 			let firstTokenAt: number | undefined;
 			const request: ModelRequest = {
 				system,
-				messages: [...messages],
+				// Only for the retry. It does not stay in the conversation.
+				messages: brokenReply ? [...messages, { role: 'user', content: BROKEN_REPLY_NUDGE }] : [...messages],
 				tools,
 				modelId: options.profile.id,
 				profile,
@@ -433,7 +462,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 					},
 				});
 				previousFetchEnd = fetchEnd;
-				providerUsage = response.inputTokens && response.inputTokens > 0 ? { tokens: response.inputTokens, messageCount: request.messages.length } : undefined;
+				providerUsage = response.inputTokens && response.inputTokens > 0 ? { tokens: response.inputTokens, messageCount: messages.length } : undefined;
 				break;
 			} catch (error) {
 				if (options.aborted?.() || (error instanceof ModelError && error.message === 'The request was cancelled')) {
@@ -470,6 +499,7 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 				}
 				if (error.kind === 'retryable' && retries < MAX_PROVIDER_RETRIES) {
 					retries++;
+					brokenReply = isBrokenReply(error);
 					await (options.backoff ?? defaultBackoff)(retries, error.retryAfter);
 					continue;
 				}
@@ -594,8 +624,8 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 					}
 					if (guarded && call.name === 'finish' && outcome.success && outcome.endRun) {
 						const refusal = await nextFinishNudge(String((call.input as Record<string, unknown> | undefined)?.summary ?? ''));
-						// Advice only: the knowledge checklist rides on a refusal that happens anyway, or on the finish itself. It never refuses.
-						const advice = knowledge?.finishChecklist({ changedFiles: tracker.changedFiles });
+						// Advice only: the checklist is for the model, so it rides on a refusal that happens anyway. The user only gets the open findings.
+						const advice = refusal ? knowledge?.finishChecklist({ changedFiles: tracker.changedFiles }) : knowledge?.openFindings();
 						if (refusal) {
 							const designImages = tracker.takeDesignSpecImages();
 							outcome = {
@@ -897,13 +927,11 @@ async function runAgentHeld(options: RunOptions, sessionId: string, held: { trac
 		// Verify and requirements first, then the automatic review, then the checklist review (not after an automatic one).
 		const nudge = await finishGuard.next(tracker, canCheck, input)
 			?? fixChecks?.finishNudge(changed, tracker.renames.all, tracker.testsPassed)
+			?? (profile === 'parent' && (mode === 'agent' || mode === 'debug') ? await docCheck.finishNudge(tracker.renames.all, changed, docFiles).catch(() => undefined) : undefined)
 			?? await designSpecFinishNote({ tracker, host: options.host, remote: options.remote })
 			?? await runAutoReview(prompt)
 			?? (autoReviewRan || reviewedSignature === editSignature() ? undefined : await reviewGuard.review(input));
-		if (nudge || !tracker.staleRenamesEnabled) {
-			return nudge;
-		}
-		return staleRenameNudge(finalText);
+		return withFinalAnswer(nudge ?? (tracker.staleRenamesEnabled ? await staleRenameNudge(finalText) : undefined));
 	}
 
 	/** Changes to the code files and the number of changed lines, so a review of an older state does not count. */

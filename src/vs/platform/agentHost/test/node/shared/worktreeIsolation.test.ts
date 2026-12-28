@@ -1550,7 +1550,7 @@ suite('WorktreeIsolation', () => {
 			prompt: 'do a thing',
 		};
 
-		await isolation.createDetachedWorktree({ ...request, ownerSession: URI.parse('copilotcli:/owner-session') });
+		await isolation.createDetachedWorktree({ ...request, ownerSession: URI.parse('teenva:/owner-session') });
 		// A dev container worktree is prepared before the session that uses it exists.
 		await isolation.createDetachedWorktree(request);
 
@@ -1851,11 +1851,11 @@ suite('WorktreeIsolation', () => {
 		const central = disposables.add(new AgentHostDatabase(':memory:'));
 		const { databases, isolation, create, setOwner } = createOwnedRecordsHarness(new Set(), central);
 		const moved = await create('moved');
-		const target = URI.parse('copilotcli:/target');
+		const target = URI.parse('teenva:/target');
 		// A crash after the move committed: the target lists it centrally, its record still names the source; both long ago.
-		await setOwner(moved.handle, URI.parse('copilotcli:/source'));
+		await setOwner(moved.handle, URI.parse('teenva:/source'));
 		await databases.get(detachedWorktreeRecordUri(moved.handle).toString())!.setMetadata('vscode.devContainerWorktree.createdAt', '0');
-		await central.registerSessionV2(target.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await central.registerSessionV2(target.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await central.importSessionState(target.toString(), {
 			importVersion: 1, importedAt: 1, folders: [], chats: [], legacyMirrorBase: '{"v":2,"entries":{}}', launchDirsBackfilled: true,
 			values: { [ADDITIONAL_WORKTREES_METADATA_KEY]: JSON.stringify([{ handle: moved.handle, workingDirectory: moved.worktree.toString(), repositoryRoot: repoRoot.toString() }]) },
@@ -1875,15 +1875,15 @@ suite('WorktreeIsolation', () => {
 		const central = disposables.add(new AgentHostDatabase(':memory:'));
 		const { databases, service, isolation, create, setOwner } = createOwnedRecordsHarness(new Set(), central);
 		const moved = await create('session-moved');
-		const source = URI.parse('copilotcli:/ended-source');
-		const target = URI.parse('copilotcli:/session-move-target');
+		const source = URI.parse('teenva:/ended-source');
+		const target = URI.parse('teenva:/session-move-target');
 		const list = JSON.stringify([{ handle: moved.handle, workingDirectory: moved.worktree.toString(), repositoryRoot: repoRoot.toString() }]);
 		await setOwner(moved.handle, source);
 		await databases.get(detachedWorktreeRecordUri(moved.handle).toString())!.setMetadata('vscode.devContainerWorktree.createdAt', '0');
 		// The source listed it, then ended by the move: its central state is tombstoned, its own database is never rewritten.
 		await service.openDatabase(source).object.setMetadata(ADDITIONAL_WORKTREES_METADATA_KEY, list);
 		for (const session of [source, target]) {
-			await central.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await central.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await central.importSessionState(session.toString(), { importVersion: 1, importedAt: 1, folders: [], chats: [], legacyMirrorBase: '{"v":2,"entries":{}}', launchDirsBackfilled: true, values: { [ADDITIONAL_WORKTREES_METADATA_KEY]: list } });
 		}
 		await central.tombstoneAndUnregisterSession(source.toString());
@@ -1897,8 +1897,8 @@ suite('WorktreeIsolation', () => {
 		const central = disposables.add(new AgentHostDatabase(':memory:'));
 		const { databases, service, isolation, create, setOwner } = createOwnedRecordsHarness(new Set(), central);
 		const moved = await create('repaired');
-		const source = URI.parse('copilotcli:/live-source');
-		const target = URI.parse('copilotcli:/repair-target');
+		const source = URI.parse('teenva:/live-source');
+		const target = URI.parse('teenva:/repair-target');
 		const list = JSON.stringify([{ handle: moved.handle, workingDirectory: moved.worktree.toString(), repositoryRoot: repoRoot.toString() }]);
 		await setOwner(moved.handle, source);
 		const record = databases.get(detachedWorktreeRecordUri(moved.handle).toString())!;
@@ -1908,7 +1908,7 @@ suite('WorktreeIsolation', () => {
 		// The source's copy was written before the move (its merge base records it), so it is no older build's edit.
 		const mirrored = JSON.stringify({ v: 2, entries: { [JSON.stringify(['value', ADDITIONAL_WORKTREES_METADATA_KEY])]: list } });
 		for (const [session, value, base] of [[source, '[]', mirrored], [target, list, '{"v":2,"entries":{}}']] as const) {
-			await central.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await central.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await central.importSessionState(session.toString(), { importVersion: 1, importedAt: 1, folders: [], chats: [], legacyMirrorBase: base, launchDirsBackfilled: true, values: { [ADDITIONAL_WORKTREES_METADATA_KEY]: value } });
 		}
 		const olderBuildList = async (session: URI) => (JSON.parse(await service.openDatabase(session).object.getMetadata(ADDITIONAL_WORKTREES_METADATA_KEY) ?? '[]') as { handle: string }[]).map(entry => entry.handle === moved.handle ? 'handle' : entry.handle);
@@ -1935,9 +1935,9 @@ suite('WorktreeIsolation', () => {
 		const isolation = createIsolation(disposables, { centralDatabase: central });
 		const missing = URI.joinPath(worktreesRoot, 'shared-missing');
 		const raw = await (central as unknown as { _ensureDatabase(): Promise<Database> })._ensureDatabase();
-		await new Promise<void>((resolve, reject) => raw.run('INSERT INTO worktree_co_owners (worktree_path, session_uri, repository_root, branch) VALUES (?, ?, ?, ?)', [missing.toString(), 'copilotcli:/origin', repoRoot.toString(), 'agents/shared'], error => error ? reject(error) : resolve()));
+		await new Promise<void>((resolve, reject) => raw.run('INSERT INTO worktree_co_owners (worktree_path, session_uri, repository_root, branch) VALUES (?, ?, ?, ?)', [missing.toString(), 'teenva:/origin', repoRoot.toString(), 'agents/shared'], error => error ? reject(error) : resolve()));
 
-		const resolved = await isolation.resolveWorkingDirectoryForResume(URI.parse('copilotcli:/co-owner'), 'co-owner', missing);
+		const resolved = await isolation.resolveWorkingDirectoryForResume(URI.parse('teenva:/co-owner'), 'co-owner', missing);
 
 		assert.deepStrictEqual({ resolved: resolved.toString(), recreated: addExistingCalls.map(call => ({ worktree: call.worktree.toString(), branchName: call.branchName })) }, {
 			resolved: missing.toString(),
@@ -1950,10 +1950,10 @@ suite('WorktreeIsolation', () => {
 		const isolation = createIsolation(disposables, { centralDatabase: central });
 		const missing = URI.joinPath(worktreesRoot, 'shared-missing');
 		const raw = await (central as unknown as { _ensureDatabase(): Promise<Database> })._ensureDatabase();
-		await new Promise<void>((resolve, reject) => raw.run('INSERT INTO worktree_co_owners (worktree_path, session_uri, repository_root, branch) VALUES (?, ?, ?, ?)', [missing.toString(), 'copilotcli:/origin', repoRoot.toString(), 'agents/shared'], error => error ? reject(error) : resolve()));
+		await new Promise<void>((resolve, reject) => raw.run('INSERT INTO worktree_co_owners (worktree_path, session_uri, repository_root, branch) VALUES (?, ?, ?, ?)', [missing.toString(), 'teenva:/origin', repoRoot.toString(), 'agents/shared'], error => error ? reject(error) : resolve()));
 		const subfolder = URI.joinPath(missing, 'src');
 
-		const resolved = await isolation.resolveWorkingDirectoryForResume(URI.parse('copilotcli:/co-owner'), 'co-owner', subfolder);
+		const resolved = await isolation.resolveWorkingDirectoryForResume(URI.parse('teenva:/co-owner'), 'co-owner', subfolder);
 
 		assert.deepStrictEqual({ resolved: resolved.toString(), recreated: addExistingCalls.map(call => ({ worktree: call.worktree.toString(), branchName: call.branchName })) }, {
 			resolved: subfolder.toString(),
@@ -1966,7 +1966,7 @@ suite('WorktreeIsolation', () => {
 		const isolation = createIsolation(disposables, { centralDatabase: central });
 		const missing = URI.joinPath(worktreesRoot, 'shared-archived');
 		const raw = await (central as unknown as { _ensureDatabase(): Promise<Database> })._ensureDatabase();
-		await new Promise<void>((resolve, reject) => raw.run('INSERT INTO worktree_co_owners (worktree_path, session_uri, repository_root, branch) VALUES (?, ?, ?, ?)', [missing.toString(), 'copilotcli:/origin', repoRoot.toString(), 'agents/shared'], error => error ? reject(error) : resolve()));
+		await new Promise<void>((resolve, reject) => raw.run('INSERT INTO worktree_co_owners (worktree_path, session_uri, repository_root, branch) VALUES (?, ?, ?, ?)', [missing.toString(), 'teenva:/origin', repoRoot.toString(), 'agents/shared'], error => error ? reject(error) : resolve()));
 		// The promoted session records no worktree of its own; it is archived, like every co-owner, and the checkout removed.
 		await db.setMetadata(AH_META_IS_ARCHIVED_DB_KEY, 'true');
 

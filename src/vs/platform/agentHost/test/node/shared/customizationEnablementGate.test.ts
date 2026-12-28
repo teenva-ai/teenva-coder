@@ -152,13 +152,13 @@ suite('CustomizationEnablementGate', () => {
 		const native: PluginCustomization = {
 			...plugin(),
 			enablement: [{ kind: CustomizationEnablementKind.Global, enabled: true }],
-			_meta: withRuntimePluginEnablement(undefined, { provider: 'copilotcli', plugin: 'example@marketplace', globalEnabled: false, effectiveEnabled: true, repositorySupported: true }),
+			_meta: withRuntimePluginEnablement(undefined, { provider: 'teenva', plugin: 'example@marketplace', globalEnabled: false, effectiveEnabled: true, repositorySupported: true }),
 		};
-		const session = URI.parse('agent-host-copilotcli:/session');
+		const session = URI.parse('agent-host-teenva:/session');
 		const resolved = resolveCustomizationEnablement(service, session, [native]);
 		const pending = resolveCustomizationEnablement(service, session, [{
 			...native,
-			_meta: withRuntimePluginEnablement(undefined, { provider: 'copilotcli', plugin: 'example@marketplace', globalEnabled: false, repositorySupported: true }),
+			_meta: withRuntimePluginEnablement(undefined, { provider: 'teenva', plugin: 'example@marketplace', globalEnabled: false, repositorySupported: true }),
 		}]);
 		assert.deepStrictEqual({
 			enabled: resolved.customizations[0].type === CustomizationType.Plugin && isCustomizationEnabled(resolved.customizations[0]),
@@ -170,7 +170,7 @@ suite('CustomizationEnablementGate', () => {
 
 	test('MCP mutation intent bypasses only runtime-owned parents, never pending children', () => {
 		const service = new TestEnablementService();
-		const session = URI.parse('agent-host-copilotcli:/session');
+		const session = URI.parse('agent-host-teenva:/session');
 		const child = server();
 		service.setEnablementFor(child.id, [{ kind: CustomizationEnablementKind.Session, enabled: true }]);
 		const results = [];
@@ -179,7 +179,7 @@ suite('CustomizationEnablementGate', () => {
 				...plugin([child]),
 				enablement: [{ kind: CustomizationEnablementKind.Global, enabled: false }],
 				_meta: withRuntimePluginEnablement(undefined, {
-					provider: 'copilotcli', plugin: 'example@marketplace',
+					provider: 'teenva', plugin: 'example@marketplace',
 					globalEnabled: false, effectiveEnabled, repositorySupported: true,
 				}),
 			};

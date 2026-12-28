@@ -15,7 +15,7 @@ Baseline measured 17 December 2026 (UTC, started 02:58) on the code as it was be
 
 | Repo key | Repo | Indexed corpus | Questions |
 | --- | --- | --- | --- |
-| `editor` | `teenva-coder`: `teenva-agent/src`, `teenva-agent/test` (not `test/fixtures`), `extensions/copilot/src/extension/teenvaAgent` (TypeScript) | 171 files, 1,787 chunks | 51 |
+| `editor` | `teenva-coder`: `teenva-agent/src`, `teenva-agent/test` (not `test/fixtures`), `extensions/teenva-agent/src/extension/teenvaAgent` (TypeScript) | 171 files, 1,787 chunks | 51 |
 | `backend` | `teenvaai-ai-web/backend`: `tnv/**`, `tests/**` (Python) | 382 files, 8,526 chunks | 40 |
 
 | Class | Questions | Examples |

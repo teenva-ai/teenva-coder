@@ -162,7 +162,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		};
 		f.authentication.sessions = [selected, { ...selected, id: 'm365-scoped', scopes: target.scopes_supported!, accessToken: 'cached-m365' }];
 		const forwarded: string[] = [];
-		const agents = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, target] }];
+		const agents = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, target] }];
 		const options = { logPrefix: '[test]', authenticate: async (request: IAgentHostAuthenticateRequest) => { forwarded.push(request.resource); } };
 		await f.instantiation.invokeFunction(authenticateProtectedResources, agents, options);
 		const microsoft = [...forwarded];
@@ -189,7 +189,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		const offered: Record<string, string[]> = {};
 		const offer = async (name: string, protectedResources: ProtectedResourceMetadata[]) => {
 			forwarded.length = 0;
-			await f.instantiation.invokeFunction(authenticateProtectedResources, [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, ...protectedResources] }], options);
+			await f.instantiation.invokeFunction(authenticateProtectedResources, [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, ...protectedResources] }], options);
 			offered[name] = [...forwarded];
 		};
 		await offer('twoNamed', services);
@@ -212,7 +212,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 	}
 
 	function offerAgents(...services: ProtectedResourceMetadata[]) {
-		return [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, ...services] }];
+		return [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, ...services] }];
 	}
 
 	test('forwards only the service remembered for the default account while the agent offers several', async () => {
@@ -428,7 +428,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		f.authentication.sessions = [selected, ...services.map((service, index) => ({ ...selected, scopes: service.scopes_supported!, accessToken: `cached-${index}` }))];
 		const forwarded: string[] = [];
 		const options = { logPrefix: '[test]', authenticate: async (request: IAgentHostAuthenticateRequest) => { forwarded.push(request.resource); } };
-		await f.instantiation.invokeFunction(authenticateProtectedResources, [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, ...services] }], options);
+		await f.instantiation.invokeFunction(authenticateProtectedResources, [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [{ ...resource, required: false }, ...services] }], options);
 		assert.deepStrictEqual(forwarded, [copilotEntraDiscoveryResource, ...services.map(service => service.resource)]);
 	});
 
@@ -525,7 +525,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 				logPrefix: '[test]', authTokenCache: new AgentHostAuthTokenCache(),
 				authenticate: async (request: IAgentHostAuthenticateRequest) => { forwarded.push(request.token); },
 			};
-			const agents = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
+			const agents = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
 			const original = f.instantiation.invokeFunction(authenticateProtectedResources, agents, options);
 			const cancelled = assert.rejects(original, isCancellationError);
 			await started.p;
@@ -585,7 +585,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		await cache.authenticate(resource.resource, resource.scopes_supported, selected.accessToken, async () => { }, selected.account.id, undefined, undefined, { sessionId: selected.id, accountId: selected.account.id });
 		for (const session of [other, selected]) {
 			await f.instantiation.invokeFunction(revokeAuthenticationForRemovedSessions,
-				[{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }],
+				[{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }],
 				'microsoft', [{ id: session.id, scopes: [] }],
 				{ logPrefix: '[test]', authTokenCache: cache, authenticate: async request => { forwarded.push(request); } });
 		}
@@ -635,7 +635,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		const recovery = f.instantiation.createInstance(AgentHostAuthenticationRecovery);
 		await f.instantiation.invokeFunction(accessor => recovery.recover(accessor, resource, options));
 		await f.instantiation.invokeFunction(authenticateProtectedResources,
-			[{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }], options);
+			[{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }], options);
 		assert.deepStrictEqual({ forwarded, interactive: f.authentication.created }, { forwarded: [], interactive: [] });
 	});
 
@@ -660,7 +660,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		const cache = new AgentHostAuthTokenCache();
 		const forwarded: IAgentHostAuthenticateRequest[] = [];
 		const options = { logPrefix: '[test]', authTokenCache: cache, authenticate: async (request: IAgentHostAuthenticateRequest) => { forwarded.push(request); } };
-		const agents = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
+		const agents = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
 		const recovery = f.instantiation.createInstance(AgentHostAuthenticationRecovery);
 		await f.instantiation.invokeFunction(accessor => recovery.recover(accessor, resource, options));
 		const interactive = new DeferredPromise<AuthenticationSession>();
@@ -691,7 +691,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 					}
 				},
 			};
-			const agents = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
+			const agents = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
 			await f.instantiation.invokeFunction(authenticateProtectedResources, agents, options);
 			f.authentication.calls.length = 0;
 			f.defaults.currentDefaultAccount = {
@@ -721,7 +721,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		const f = fixture();
 		const forwarded: IAgentHostAuthenticateRequest[] = [];
 		const options = { logPrefix: '[test]', authTokenCache: new AgentHostAuthTokenCache(), authenticate: async (request: IAgentHostAuthenticateRequest) => { forwarded.push(request); } };
-		const agents = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
+		const agents = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
 		await f.instantiation.invokeFunction(authenticateProtectedResources, agents, options);
 		const originalDefault = f.defaults.currentDefaultAccount;
 		f.defaults.currentDefaultAccount = {
@@ -749,7 +749,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		const forwarded: IAgentHostAuthenticateRequest[] = [];
 		const options = { logPrefix: '[test]', authTokenCache: new AgentHostAuthTokenCache(), authenticate: async (request: IAgentHostAuthenticateRequest) => { forwarded.push(request); } };
 		const forward = () => f.instantiation.invokeFunction(authenticateProtectedResources,
-			[{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }], options);
+			[{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }], options);
 		await forward();
 		f.authentication.sessions = [{ ...selected, idToken: 'synthetic-id-token' }];
 		await forward();
@@ -798,7 +798,7 @@ suite('Agent Host Microsoft credential acquisition', () => {
 		f.defaults.currentDefaultAccount = null;
 		f.authentication.sessions = [];
 		await f.instantiation.invokeFunction(revokeAuthenticationForRemovedSessions,
-			[{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }],
+			[{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }],
 			'microsoft', [{ id: selected.id, scopes: [] }], options);
 		accepted.complete();
 		await finished;

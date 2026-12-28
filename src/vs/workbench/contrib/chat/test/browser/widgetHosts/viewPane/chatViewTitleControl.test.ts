@@ -112,7 +112,7 @@ suite('ChatViewTitleControl', () => {
 			focusChat: () => { },
 			getInputUri: () => inputUri,
 		}, TestResizeObserver));
-		const sessionResource = URI.parse('agent-host-copilotcli:/untitled-session');
+		const sessionResource = URI.parse('agent-host-teenva:/untitled-session');
 		const model = upcastPartial<IChatModel>({ sessionResource, title: 'Draft', onDidChange: Event.None });
 		control.update(model);
 		const firstContext = toolbar.context;
@@ -134,7 +134,7 @@ suite('ChatViewTitleControl', () => {
 			TestResizeObserver
 		));
 		const model = upcastPartial<IChatModel>({
-			sessionResource: URI.parse('agent-host-copilotcli:/untitled-session'),
+			sessionResource: URI.parse('agent-host-teenva:/untitled-session'),
 			title: 'Session title',
 			onDidChange: Event.None,
 		});

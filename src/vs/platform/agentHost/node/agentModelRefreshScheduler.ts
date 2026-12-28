@@ -36,7 +36,7 @@ export const MODEL_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
  * ### Why this is gated on turn activity
  *
  * Each refresh is a real network request (`models.list` through the Copilot CLI
- * for `copilotcli`, `GET /models` via `CopilotApiService` for the others). An
+ * for `teenva`, `GET /models` via `CopilotApiService` for the others). An
  * unconditional timer issues those for the lifetime of the host process — which
  * outlives any individual window — even when nobody is using the agent, and
  * multiplies by the number of registered providers. Connection count is too

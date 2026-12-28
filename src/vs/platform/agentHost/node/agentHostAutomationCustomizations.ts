@@ -17,7 +17,7 @@ import { SYNCED_CUSTOMIZATION_SCHEME } from '../common/agentHostCustomizationUri
 import { AUTOMATION_ACTIVE_CLIENT_ID, toAgentHostFileUri } from '../common/agentPluginManager.js';
 import type { AutomationEntry, AutomationSessionTemplate } from '../common/state/protocol/channels-automation/state.js';
 import { CustomizationLoadStatus, CustomizationType, type AgentSelection, type ClientPluginCustomization, type PluginCustomization, type SessionActiveClient } from '../common/state/sessionState.js';
-import { toChildCustomizations } from './copilot/copilotPluginConverters.js';
+import { toChildCustomizations } from './shared/pluginConverters.js';
 import { restoreSyncedCustomizationExecutables } from './agentPluginManager.js';
 
 

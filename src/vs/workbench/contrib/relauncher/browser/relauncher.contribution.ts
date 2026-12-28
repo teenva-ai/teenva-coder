@@ -69,7 +69,6 @@ export class SettingsChangeRelauncher extends Disposable implements IWorkbenchCo
 		'accessibility.verbosity.debug',
 		'telemetry.feedback.enabled',
 		'chat.extensionUnification.enabled',
-		'chat.agentHost.claudeAgent.enabled',
 		'chat.agentHost.computerUse.enabled',
 		'chat.editor.codex.preferAgentHost',
 		'chat.agentHost.otel.enabled',

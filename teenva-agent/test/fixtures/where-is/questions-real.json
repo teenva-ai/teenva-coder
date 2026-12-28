@@ -6,7 +6,7 @@
    "include": [
     "teenva-agent/src",
     "teenva-agent/test",
-    "extensions/copilot/src/extension/teenvaAgent"
+    "extensions/teenva-agent/src/extension/teenvaAgent"
    ],
    "exclude": [
     "teenva-agent/test/fixtures",
@@ -96,7 +96,7 @@
    "class": "identifier",
    "split": "train",
    "query": "codingAgentOverflowStop",
-   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
    "symbol": "codingAgentOverflowStop",
    "evidence": "export function codingAgentOverflowStop"
   },
@@ -136,7 +136,7 @@
    "class": "identifier",
    "split": "train",
    "query": "trimCodingAgentTools",
-   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentToolTrim.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentToolTrim.ts",
    "symbol": "trimCodingAgentTools",
    "evidence": "export function trimCodingAgentTools"
   },
@@ -156,7 +156,7 @@
    "class": "identifier",
    "split": "train",
    "query": "restoreCheckpoint",
-   "path": "extensions/copilot/src/extension/teenvaAgent/checkpointLedger.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/checkpointLedger.ts",
    "symbol": "restoreCheckpoint",
    "evidence": "export async function restoreCheckpoint"
   },
@@ -176,7 +176,7 @@
    "class": "identifier",
    "split": "train",
    "query": "parseCustomAgentMarkdown",
-   "path": "extensions/copilot/src/extension/teenvaAgent/customAgents.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/customAgents.ts",
    "symbol": "parseCustomAgentMarkdown",
    "evidence": "export function parseCustomAgentMarkdown"
   },
@@ -195,7 +195,7 @@
    "class": "path",
    "split": "train",
    "query": "codingAgentRetryPolicy",
-   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentRetryPolicy.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentRetryPolicy.ts",
    "evidence": "shouldRetryTransient"
   },
   {
@@ -231,7 +231,7 @@
    "class": "path",
    "split": "train",
    "query": "extraTools/codeIntelTools.ts",
-   "path": "extensions/copilot/src/extension/teenvaAgent/extraTools/codeIntelTools.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/extraTools/codeIntelTools.ts",
    "evidence": "Read-only repository-intelligence tools"
   },
   {
@@ -252,7 +252,7 @@
    "path": "teenva-agent/src/runtime.ts",
    "symbol": "inspectRepeatedCall",
    "alsoPaths": [
-    "extensions/copilot/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
+    "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
     "teenva-agent/src/index.ts"
    ],
    "evidence": "inspectRepeatedCall"
@@ -266,7 +266,7 @@
    "path": "teenva-agent/src/tools.ts",
    "symbol": "planModeBlockReason",
    "alsoPaths": [
-    "extensions/copilot/src/extension/teenvaAgent/codingAgentPlanGuard.ts",
+    "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentPlanGuard.ts",
     "teenva-agent/test/runtime.test.ts",
     "teenva-agent/src/index.ts"
    ],
@@ -278,7 +278,7 @@
    "class": "usage",
    "split": "train",
    "query": "usages of fetchModelLimits",
-   "path": "extensions/copilot/src/extension/teenvaAgent/teenvaSessionStatus.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/teenvaSessionStatus.ts",
    "symbol": "fetchModelLimits",
    "alsoPaths": [
     "teenva-agent/test/model-limits.test.ts"
@@ -291,7 +291,7 @@
    "class": "usage",
    "split": "train",
    "query": "who calls queueCodeIndexSync",
-   "path": "extensions/copilot/src/extension/teenvaAgent/workspaceSearchIndex.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/workspaceSearchIndex.ts",
    "symbol": "queueCodeIndexSync",
    "evidence": "queueCodeIndexSync"
   },
@@ -301,7 +301,7 @@
    "class": "usage",
    "split": "train",
    "query": "references to toWireFile",
-   "path": "extensions/copilot/src/extension/teenvaAgent/codeIndexSync.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/codeIndexSync.ts",
    "symbol": "toWireFile",
    "alsoPaths": [
     "teenva-agent/src/index.ts",
@@ -315,7 +315,7 @@
    "class": "usage",
    "split": "train",
    "query": "where is goalFromPrompt used",
-   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentFinishGate.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentFinishGate.ts",
    "symbol": "goalFromPrompt",
    "alsoPaths": [
     "teenva-agent/test/trust.test.ts",
@@ -332,8 +332,8 @@
    "path": "teenva-agent/src/tools.ts",
    "symbol": "toolBoundaryReason",
    "alsoPaths": [
-    "extensions/copilot/src/extension/teenvaAgent/codingAgentPlanGuard.ts",
-    "extensions/copilot/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
+    "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentPlanGuard.ts",
+    "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentLoopPolicy.ts",
     "teenva-agent/test/workspace-boundary.test.ts"
    ],
    "evidence": "toolBoundaryReason"
@@ -385,7 +385,7 @@
    "class": "error",
    "split": "train",
    "query": "Error: Code index failed to open",
-   "path": "extensions/copilot/src/extension/teenvaAgent/workspaceSearchIndex.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/workspaceSearchIndex.ts",
    "evidence": "Code index failed to open"
   },
   {
@@ -398,7 +398,7 @@
    "alsoPaths": [
     "teenva-agent/src/forge.ts",
     "teenva-agent/src/disk-host.ts",
-    "extensions/copilot/src/extension/teenvaAgent/codingAgentFinishGate.ts"
+    "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentFinishGate.ts"
    ],
    "evidence": "path is outside the workspace"
   },
@@ -474,7 +474,7 @@
    "query": "shrink the conversation when it nears the model token limit",
    "path": "teenva-agent/src/compaction.ts",
    "alsoPaths": [
-    "extensions/copilot/src/extension/teenvaAgent/codingAgentCompaction.ts"
+    "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentCompaction.ts"
    ],
    "evidence": "compactionBudget"
   },
@@ -486,7 +486,7 @@
    "query": "how does the agent know tests were run before it says it is done",
    "path": "teenva-agent/src/verification.ts",
    "alsoPaths": [
-    "extensions/copilot/src/extension/teenvaAgent/codingAgentFinishGate.ts"
+    "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentFinishGate.ts"
    ],
    "evidence": "VerificationTracker"
   },
@@ -496,7 +496,7 @@
    "class": "concept",
    "split": "train",
    "query": "undo everything the agent changed during a turn",
-   "path": "extensions/copilot/src/extension/teenvaAgent/checkpointLedger.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/checkpointLedger.ts",
    "evidence": "restoreCheckpoint"
   },
   {
@@ -505,7 +505,7 @@
    "class": "concept",
    "split": "train",
    "query": "how are failed model requests retried with a different model",
-   "path": "extensions/copilot/src/extension/teenvaAgent/codingAgentRetryPolicy.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/codingAgentRetryPolicy.ts",
    "evidence": "fallbackModelFor"
   },
   {
@@ -523,7 +523,7 @@
    "class": "concept",
    "split": "train",
    "query": "load agent personas defined as markdown files in the repo",
-   "path": "extensions/copilot/src/extension/teenvaAgent/customAgents.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/customAgents.ts",
    "evidence": "parseCustomAgentMarkdown"
   },
   {
@@ -551,7 +551,7 @@
    "class": "concept",
    "split": "train",
    "query": "how long is the workspace context reused before it is rebuilt",
-   "path": "extensions/copilot/src/extension/teenvaAgent/workspaceContext.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/workspaceContext.ts",
    "evidence": "WORKSPACE_CONTEXT_TTL_MS"
   },
   {
@@ -562,7 +562,7 @@
    "query": "read the table structure of a user database over a network connection",
    "path": "teenva-agent/src/code-index/db-introspect.ts",
    "alsoPaths": [
-    "extensions/copilot/src/extension/teenvaAgent/databaseConnections.ts"
+    "extensions/teenva-agent/src/extension/teenvaAgent/databaseConnections.ts"
    ],
    "evidence": "introspectPostgres"
   },
@@ -574,7 +574,7 @@
    "query": "let the user send guidance to the agent while it is still working",
    "path": "teenva-agent/src/steer.ts",
    "alsoPaths": [
-    "extensions/copilot/src/extension/teenvaAgent/steerSession.ts"
+    "extensions/teenva-agent/src/extension/teenvaAgent/steerSession.ts"
    ],
    "evidence": "SteerQueue"
   },
@@ -584,7 +584,7 @@
    "class": "concept",
    "split": "train",
    "query": "how are tools from external mcp servers made available to the model",
-   "path": "extensions/copilot/src/extension/teenvaAgent/mcpBridge.ts",
+   "path": "extensions/teenva-agent/src/extension/teenvaAgent/mcpBridge.ts",
    "alsoPaths": [
     "teenva-agent/src/mcp-tools.ts"
    ],

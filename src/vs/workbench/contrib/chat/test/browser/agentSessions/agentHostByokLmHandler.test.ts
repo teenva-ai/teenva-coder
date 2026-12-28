@@ -162,7 +162,7 @@ suite('AgentHostByokLmHandler', () => {
 		const service = new TestLanguageModelsService(
 			new Map<string, ILanguageModelChatMetadata>([
 				['id-acme', { ...byokModel('acme', 'claude', { vision: true }), maxInputTokens: 100_000, maxOutputTokens: 20_000, maxContextWindowTokens: 100_000 }],
-				['id-copy', { ...byokModel('acme', 'claude'), targetChatSessionType: 'copilotcli' }],
+				['id-copy', { ...byokModel('acme', 'claude'), targetChatSessionType: 'teenva' }],
 				['id-capi', { ...byokModel('copilot', 'gpt-4'), isBYOK: false }],
 			]),
 			() => responseOf([]),

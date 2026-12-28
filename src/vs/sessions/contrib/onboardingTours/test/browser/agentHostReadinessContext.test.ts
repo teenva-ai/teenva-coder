@@ -29,7 +29,7 @@ suite('AgentHostReadinessContextContribution', () => {
 		disposables.add(new AgentHostReadinessContextContribution(sessionsManagementService, contextKeyService));
 		const states = [contextKeyService.getContextKeyValue(AgentHostSessionTypesAvailableContext.key)];
 
-		sessionTypes = [providerSessionType('copilot-chat')];
+		sessionTypes = [providerSessionType('agent-chat')];
 		onDidChangeSessionTypes.fire();
 		states.push(contextKeyService.getContextKeyValue(AgentHostSessionTypesAvailableContext.key));
 
@@ -49,7 +49,7 @@ function providerSessionType(providerId: string): IProviderSessionType {
 	return {
 		providerId,
 		sessionType: {
-			id: 'copilotcli',
+			id: 'teenva',
 			label: 'Copilot',
 			icon: Codicon.vm,
 			authRequirement: SessionTypeAuthRequirement.GitHub,

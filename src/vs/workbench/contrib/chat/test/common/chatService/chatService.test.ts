@@ -551,17 +551,17 @@ suite('ChatService', () => {
 
 	for (const adopt of [false, true]) {
 		test(`correlates remote pending requests through ${adopt ? 'adoption between owners' : 'send and completion'}`, async () => {
-			const sessionType = 'remote-private-host-copilotcli';
+			const sessionType = 'remote-private-host-teenva';
 			const source = URI.from({ scheme: sessionType, path: '/source', fragment: 'peer-one' });
 			const target = URI.from({ scheme: sessionType, path: '/target', fragment: 'peer-two' });
 			const sessions = new MockChatSessionsService();
-			sessions.setContributions([{ type: sessionType, name: 'Remote', displayName: 'Remote', description: '', agentHostProviderId: 'copilotcli' }]);
+			sessions.setContributions([{ type: sessionType, name: 'Remote', displayName: 'Remote', description: '', agentHostProviderId: 'teenva' }]);
 			testDisposables.add(sessions.registerChatSessionContentProvider(sessionType, {
 				provideChatSessionContent: async resource => ({ sessionResource: resource, history: [], onWillDispose: Event.None, dispose() { } }),
 			}));
 			instantiationService.stub(IChatSessionsService, sessions);
 			instantiationService.stub(IAgentHostConnectionsService, {
-				resolveSessionResourceIdentity: resource => ({ connectionAuthority: 'private-host', backendSession: resource.with({ scheme: 'copilotcli', fragment: '' }) }),
+				resolveSessionResourceIdentity: resource => ({ connectionAuthority: 'private-host', backendSession: resource.with({ scheme: 'teenva', fragment: '' }) }),
 			});
 			const events: Record<string, unknown>[] = [];
 			instantiationService.stub(ITelemetryService, {
@@ -721,7 +721,7 @@ suite('ChatService', () => {
 	}
 
 	for (const { sessionType, provider, signals } of [
-		{ sessionType: SessionType.AgentHostCopilot, provider: 'copilotcli', signals: true },
+		{ sessionType: SessionType.AgentHostCopilot, provider: 'teenva', signals: true },
 		{ sessionType: 'remote-ssh-machine-copilot', provider: 'copilot', signals: true },
 		{ sessionType: 'opaque-host-session', provider: 'copilot', signals: true },
 		{ sessionType: SessionType.CloudSandbox, provider: 'copilot', signals: true },
@@ -729,19 +729,19 @@ suite('ChatService', () => {
 		{ sessionType: SessionType.Local, provider: undefined, signals: false },
 		{ sessionType: SessionType.AgentHostClaude, provider: 'claude', signals: false },
 		{ sessionType: SessionType.AgentHostCodex, provider: 'codex', signals: false },
-		{ sessionType: 'remote-unknown-copilotcli', provider: undefined, signals: false },
+		{ sessionType: 'remote-unknown-teenva', provider: undefined, signals: false },
 	]) {
 		test(`survey usage filters by registered provider: ${sessionType}`, async () => {
 			const { service, model, commands } = await createSurveySession(sessionType, provider);
 			const sent = await service.sendRequest(model.sessionResource, 'hello');
 			ChatSendResult.assertSent(sent);
 			await sent.data.responseCompletePromise;
-			assert.deepStrictEqual(commands.args, signals ? [['github.copilot.survey.signalUsage', 'agent.copilot']] : []);
+			assert.deepStrictEqual(commands.args, signals ? [['teenva.agent.survey.signalUsage', 'agent.copilot']] : []);
 		});
 	}
 
 	test('survey usage counts accepted Agent Host submissions, not retries, system messages or queue drains', async () => {
-		const { service, model, commands } = await createSurveySession(SessionType.AgentHostCopilot, 'copilotcli');
+		const { service, model, commands } = await createSurveySession(SessionType.AgentHostCopilot, 'teenva');
 		await service.sendRequest(model.sessionResource, '');
 		const first = await service.sendRequest(model.sessionResource, 'first');
 		ChatSendResult.assertSent(first);
@@ -756,11 +756,11 @@ suite('ChatService', () => {
 		await service.sendRequest(model.sessionResource, 'steering', { queue: ChatRequestQueueKind.Steering, pauseQueue: true });
 		service.processPendingRequests(model.sessionResource);
 		await timeout(10);
-		assert.deepStrictEqual(commands.args, Array.from({ length: 3 }, () => ['github.copilot.survey.signalUsage', 'agent.copilot']));
+		assert.deepStrictEqual(commands.args, Array.from({ length: 3 }, () => ['teenva.agent.survey.signalUsage', 'agent.copilot']));
 	});
 
 	test('survey usage bridge failure is logged without failing or retrying the submission', async () => {
-		const { service, model, commands } = await createSurveySession(SessionType.AgentHostCopilot, 'copilotcli');
+		const { service, model, commands } = await createSurveySession(SessionType.AgentHostCopilot, 'teenva');
 		const error = new Error('Extension unavailable');
 		commands.rejects(error);
 		const warning = spy(instantiationService.get(ILogService), 'warn');
@@ -2769,7 +2769,7 @@ suite('ChatService', () => {
 	});
 
 	test('does not locally dequeue pending requests for remote agent host sessions', async () => {
-		const sessionType = 'remote-neat-cat-copilotcli';
+		const sessionType = 'remote-neat-cat-teenva';
 		const sessionResource = URI.from({ scheme: sessionType, path: '/session-server-managed-queue' });
 
 		const mockSessionsService = new MockChatSessionsService();
@@ -2778,7 +2778,7 @@ suite('ChatService', () => {
 			name: 'Remote Agent Host',
 			displayName: 'Remote Agent Host',
 			description: 'Remote Agent Host',
-			agentHostProviderId: 'copilotcli',
+			agentHostProviderId: 'teenva',
 		}]);
 		testDisposables.add(mockSessionsService.registerChatSessionContentProvider(sessionType, {
 			provideChatSessionContent: resource => Promise.resolve({
@@ -2826,12 +2826,12 @@ suite('ChatService', () => {
 
 	for (const outcome of ['delayed', 'existing', 'failed', 'canceled', 'removed', 'disposed', 'disposedBeforeStart', 'removedFromQueue'] as const) {
 		test(`correlates a consumed server queue entry with its exact response: ${outcome}`, async () => {
-			const sessionType = 'remote-neat-cat-copilotcli';
+			const sessionType = 'remote-neat-cat-teenva';
 			const sessionResource = URI.from({ scheme: sessionType, path: '/consumed-queue' });
 			const mockSessionsService = new MockChatSessionsService();
 			mockSessionsService.setContributions([{
 				type: sessionType, name: 'Remote Agent Host', displayName: 'Remote Agent Host',
-				description: 'Remote Agent Host', agentHostProviderId: 'copilotcli',
+				description: 'Remote Agent Host', agentHostProviderId: 'teenva',
 			}]);
 			testDisposables.add(mockSessionsService.registerChatSessionContentProvider(sessionType, {
 				provideChatSessionContent: async resource => ({
@@ -2915,7 +2915,7 @@ suite('ChatService', () => {
 		// When a remote connection is replaced, its session contribution is
 		// unregistered before its sessions complete their in-flight turn. The
 		// queue still belongs to the host, so completing must not send it.
-		const sessionType = 'remote-neat-cat-copilotcli';
+		const sessionType = 'remote-neat-cat-teenva';
 		const sessionResource = URI.from({ scheme: sessionType, path: '/session-unregistered-queue' });
 		const isCompleteObs = observableValue('isComplete', false);
 
@@ -2925,7 +2925,7 @@ suite('ChatService', () => {
 			name: 'Remote Agent Host',
 			displayName: 'Remote Agent Host',
 			description: 'Remote Agent Host',
-			agentHostProviderId: 'copilotcli',
+			agentHostProviderId: 'teenva',
 		}]);
 		testDisposables.add(mockSessionsService.registerChatSessionContentProvider(sessionType, {
 			provideChatSessionContent: resource => Promise.resolve({
@@ -6986,10 +6986,10 @@ suite('ChatService', () => {
 		});
 
 		test('a cold restore waits for the transferred draft\'s model and configuration, not the history\'s last model', async () => {
-			const draftModelId = 'agent-host-copilotcli:gpt-5.3-codex';
+			const draftModelId = 'agent-host-teenva:gpt-5.3-codex';
 			const configuration = { thinkingLevel: 'high', contextSize: 200_000 };
 			const { resource } = setupRemoteProvider({
-				history: [{ type: 'request', prompt: 'hello', participant: remoteScheme, modelId: 'agent-host-copilotcli:claude-opus-5.5' }],
+				history: [{ type: 'request', prompt: 'hello', participant: remoteScheme, modelId: 'agent-host-teenva:claude-opus-5.5' }],
 				// The live catalog is not loaded, so the draft arrives without its model's metadata.
 				transferredState: { editingSession: undefined, inputState: { attachments: [], contrib: {}, inputText: '', mode: { id: 'agent', kind: ChatModeKind.Agent }, selectedModel: undefined, selections: [] }, selectedModelId: draftModelId, selectedModelConfiguration: configuration },
 			});
@@ -7451,7 +7451,7 @@ suite('ChatService', () => {
 				publicLog2: (name, data) => events.push({ name, data }),
 			});
 			instantiationService.stub(IAgentHostConnectionsService, {
-				resolveSessionResourceIdentity: () => ({ connectionAuthority: 'private-host', backendSession: URI.parse('copilotcli:/owner-session') }),
+				resolveSessionResourceIdentity: () => ({ connectionAuthority: 'private-host', backendSession: URI.parse('teenva:/owner-session') }),
 			});
 			const { resource } = setupRemoteProvider({
 				history: [{ type: 'request', id: 'turn-1', prompt: 'hello', participant: remoteScheme }],
@@ -7647,9 +7647,9 @@ suite('ChatService', () => {
 		});
 
 		test('restored draft keeps the history model while the live catalog is cold', async () => {
-			const historyModelId = 'agent-host-copilotcli:gpt-5.6-sol';
+			const historyModelId = 'agent-host-teenva:gpt-5.6-sol';
 			const historyMetadata: ILanguageModelChatMetadata = {
-				id: historyModelId, name: 'GPT-5.6 Sol', vendor: 'agent-host-copilotcli', version: '1.0', family: 'gpt-5.6-sol',
+				id: historyModelId, name: 'GPT-5.6 Sol', vendor: 'agent-host-teenva', version: '1.0', family: 'gpt-5.6-sol',
 				extension: new ExtensionIdentifier('a.b'), isUserSelectable: true, maxInputTokens: 8192, maxOutputTokens: 1024,
 				isDefaultForLocation: {}, targetChatSessionType: remoteScheme,
 			};
@@ -8039,14 +8039,14 @@ suite('backfillTransferredModel', () => {
 	});
 
 	test('backfills the history model when the transferred state dropped its model', () => {
-		const history = model('agent-host-copilotcli:gpt-5.6-sol');
+		const history = model('agent-host-teenva:gpt-5.6-sol');
 		const result = backfillTransferredModel(state(undefined), history);
-		assert.strictEqual(result?.selectedModel?.identifier, 'agent-host-copilotcli:gpt-5.6-sol');
+		assert.strictEqual(result?.selectedModel?.identifier, 'agent-host-teenva:gpt-5.6-sol');
 	});
 
 	test('never overrides a model already present on the transferred state', () => {
-		const result = backfillTransferredModel(state(model('agent-host-copilotcli:gpt-5.6-terra')), model('agent-host-copilotcli:gpt-5.6-sol'));
-		assert.strictEqual(result?.selectedModel?.identifier, 'agent-host-copilotcli:gpt-5.6-terra');
+		const result = backfillTransferredModel(state(model('agent-host-teenva:gpt-5.6-terra')), model('agent-host-teenva:gpt-5.6-sol'));
+		assert.strictEqual(result?.selectedModel?.identifier, 'agent-host-teenva:gpt-5.6-terra');
 	});
 
 	test('leaves the state unchanged when there is no history model', () => {
@@ -8056,7 +8056,7 @@ suite('backfillTransferredModel', () => {
 	});
 
 	test('returns undefined state as-is', () => {
-		assert.strictEqual(backfillTransferredModel(undefined, model('agent-host-copilotcli:gpt-5.6-sol')), undefined);
+		assert.strictEqual(backfillTransferredModel(undefined, model('agent-host-teenva:gpt-5.6-sol')), undefined);
 	});
 });
 
@@ -8074,7 +8074,7 @@ suite('rekeyIntendedModel', () => {
 	});
 
 	for (const [name, selection, draftType, realType] of [
-		['the session keeps its type', intended('agent-host-copilotcli:gpt-5.6-sol'), 'agent-host-copilotcli', 'agent-host-copilotcli'],
+		['the session keeps its type', intended('agent-host-teenva:gpt-5.6-sol'), 'agent-host-teenva', 'agent-host-teenva'],
 		['the selection is not keyed by the draft type', intended('copilot/gpt-5.6-sol'), 'cloud-sandbox', 'remote-env-copilot'],
 		['there is no selection', undefined, 'cloud-sandbox', 'remote-env-copilot'],
 	] as const) {

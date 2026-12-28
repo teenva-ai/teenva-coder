@@ -145,7 +145,7 @@ suite('toAgentHostUri / fromAgentHostUri', () => {
 	});
 
 	test('round-trips an opaque URI', () => {
-		const original = URI.parse('mcp-top-level:copilotcli:session-1:github');
+		const original = URI.parse('mcp-top-level:teenva:session-1:github');
 		const wrapped = toAgentHostUri(original, 'remote-host');
 		assert.deepStrictEqual({
 			scheme: wrapped.scheme,
@@ -153,7 +153,7 @@ suite('toAgentHostUri / fromAgentHostUri', () => {
 			roundTrip: fromAgentHostUri(wrapped).toString(),
 		}, {
 			scheme: AGENT_HOST_SCHEME,
-			path: '/copilotcli:session-1:github',
+			path: '/teenva:session-1:github',
 			roundTrip: original.toString(),
 		});
 	});

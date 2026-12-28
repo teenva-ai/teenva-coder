@@ -39,7 +39,7 @@ suite('ScopedModePickerModelCache', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	function createSession(name: string) {
-		const resource = URI.parse(`copilotcli:/${name}`);
+		const resource = URI.parse(`teenva:/${name}`);
 		const customAgent = new CustomChatMode({
 			id: name,
 			uri: URI.file(`/workspace/${name}.agent.md`),
@@ -139,7 +139,7 @@ suite('ScopedModePickerModelCache', () => {
 	});
 
 	test('discovers the agents of the chat each source shows: two sources of one session object, and a source switching between chats of the session', () => {
-		const sessionResource = URI.parse('copilotcli:/shared');
+		const sessionResource = URI.parse('teenva:/shared');
 		const agentOf = (name: string) => new CustomChatMode({
 			id: name,
 			uri: URI.file(`/workspace/${name}.agent.md`),
@@ -236,7 +236,7 @@ suite('ModePicker', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('does not show the default agent while restoring a remembered selection', () => {
-		const session = upcastPartial<ITestSessionWithChat>({ resource: URI.parse('agent-host-copilotcli:/draft') });
+		const session = upcastPartial<ITestSessionWithChat>({ resource: URI.parse('agent-host-teenva:/draft') });
 		const sessionSource = constObservable(session);
 		const mode = observableValue<{ readonly id: string; readonly kind: string } | undefined>('mode', undefined);
 		const pending = observableValue('pendingAgent', true);
@@ -363,7 +363,7 @@ suite('ModePicker', () => {
 			upcastPartial<IChatSessionsService>({ getCustomAgentTargetForSessionType: () => Target.Undefined }),
 			upcastPartial<IChatModeService>({ createModes: () => modes }),
 		));
-		model.setSession(upcastPartial<ISession>({ resource: URI.parse('agent-host-copilotcli:/session') }), custom[0].id);
+		model.setSession(upcastPartial<ISession>({ resource: URI.parse('agent-host-teenva:/session') }), custom[0].id);
 		let rows: { label: string | undefined; source: string | undefined; aria: string | null | undefined }[] = [];
 		const picker = store.add(new ModePicker(
 			model, testChatSourceOf(observableValue<ITestSessionWithChat | undefined>('session', undefined)),
@@ -406,7 +406,7 @@ suite('ModePicker', () => {
 
 	test('reports chat.modeChange for the scoped active chat', () => {
 		const telemetryService = new TestTelemetryService();
-		const sessionResource = URI.parse('agent-host-copilotcli:/session-1');
+		const sessionResource = URI.parse('agent-host-teenva:/session-1');
 		const chatResource = sessionResource.with({ fragment: 'peer-chat' });
 		const customAgent = new CustomChatMode({
 			id: 'reviewer',

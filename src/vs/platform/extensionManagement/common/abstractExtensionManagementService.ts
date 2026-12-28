@@ -177,7 +177,7 @@ export abstract class AbstractExtensionManagementService extends CommontExtensio
 			if (result?.error) {
 				throw result.error;
 			}
-			// Extension might have been redirected due to deprecation (e.g., github.copilot -> github.copilot-chat)
+			// Extension might have been redirected due to deprecation (e.g., teenva.agent -> teenva.agent-chat)
 			// In this case, the result will have the redirected extension's identifier
 			const redirectedResult = results[0];
 			if (redirectedResult?.local) {

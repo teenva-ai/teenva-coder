@@ -373,7 +373,7 @@ export class ChatAgentService extends Disposable implements IChatAgentService {
 				if (!agent.isCore) {
 					extensionAgentRegistered = true;
 				}
-				if (agent.id === 'chat.setup' || agent.id === 'github.copilot.editsAgent') {
+				if (agent.id === 'chat.setup' || agent.id === 'teenva.agent.editsAgent') {
 					// TODO@roblourens firing the event below probably isn't necessary but leave it alone for now
 					toolsAgentRegistered = true;
 				} else {
@@ -782,5 +782,7 @@ export function reviveSerializedAgent(raw: ISerializableChatAgentData | IOldSeri
 		normalized.extensionId = new ExtensionIdentifier('');
 	}
 
-	return revive(normalized);
+	const agent: IChatAgentData = revive(normalized);
+	// Chats from before the agent was renamed continue with the same agent.
+	return agent.id.startsWith('github.copilot.') ? { ...agent, id: `teenva.agent.${agent.id.substring('github.copilot.'.length)}` } : agent;
 }

@@ -69,7 +69,7 @@ export interface IChatModelFeedbackSurveyMatch {
 	readonly selectedModels: readonly string[];
 	readonly resolvedModels: readonly string[];
 	readonly modes: readonly string[];
-	/** Agent host provider ids (e.g. `copilotcli`), or {@link CHAT_MODEL_FEEDBACK_SURVEY_NO_HARNESS}. */
+	/** Agent host provider ids (e.g. `teenva`), or {@link CHAT_MODEL_FEEDBACK_SURVEY_NO_HARNESS}. */
 	readonly harnesses: readonly string[];
 	readonly sessionTypes: readonly string[];
 }

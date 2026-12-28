@@ -93,7 +93,7 @@ suite('AgentHostStartupPerformance', () => {
 		const telemetry = new TestAgentHostStartupTelemetryService();
 		let now = 10;
 		const performance = disposables.add(new AgentHostStartupPerformance(AgentHostLaunchKind.Unknown, undefined, telemetry, new NullLogService(), () => now));
-		const copilot = performance.start('sessionMigrationScan', 'copilotcli');
+		const copilot = performance.start('sessionMigrationScan', 'teenva');
 		now = 20;
 		const codex = performance.start('sessionDiscoveryScan', 'codex');
 		now = 35;
@@ -104,10 +104,10 @@ suite('AgentHostStartupPerformance', () => {
 			data?.name, data?.provider, data?.attempt, data?.timestampMs, data?.since, data?.durationMs, data?.outcome, data?.scannedSessionCount,
 		]), [
 			['processStart', 'host', 1, 0, undefined, undefined, undefined, undefined],
-			['sessionMigrationScanStart', 'copilotcli', 1, 10, undefined, undefined, undefined, undefined],
+			['sessionMigrationScanStart', 'teenva', 1, 10, undefined, undefined, undefined, undefined],
 			['sessionDiscoveryScanStart', 'codex', 1, 20, undefined, undefined, undefined, undefined],
 			['sessionDiscoveryScan', 'codex', 1, 35, 'sessionDiscoveryScanStart', 15, 'success', 101],
-			['sessionMigrationScan', 'copilotcli', 1, 50, 'sessionMigrationScanStart', 40, 'success', 99],
+			['sessionMigrationScan', 'teenva', 1, 50, 'sessionMigrationScanStart', 40, 'success', 99],
 		]);
 	});
 
@@ -147,8 +147,8 @@ suite('AgentHostStartupPerformance', () => {
 	test('retains measured zeroes and omits unavailable counts', () => {
 		const telemetry = new TestAgentHostStartupTelemetryService();
 		const performance = disposables.add(new AgentHostStartupPerformance(AgentHostLaunchKind.Unknown, undefined, telemetry, new NullLogService(), () => 0));
-		performance.start('sessionMigrationScan', 'copilotcli')?.complete('unavailable');
-		performance.start('sessionMigrationScan', 'copilotcli')?.complete('success', { scannedSessionCount: 0 });
+		performance.start('sessionMigrationScan', 'teenva')?.complete('unavailable');
+		performance.start('sessionMigrationScan', 'teenva')?.complete('success', { scannedSessionCount: 0 });
 
 		assert.deepStrictEqual(telemetry.events.filter(event => event.data?.outcome).map(({ data }) => ({
 			duration: data?.durationMs,
@@ -220,7 +220,7 @@ suite('AgentHostStartupPerformance', () => {
 		const performance = disposables.add(new AgentHostStartupPerformance(AgentHostLaunchKind.Unknown, undefined, telemetry, new NullLogService(), () => ++clockReads));
 		performance.mark('providerContext', { provider: 'codex', activationState: 'inactive', sdkAvailability: 'unknown' });
 		performance.mark('providerContext', { provider: 'claude', activationState: 'notRequired', sdkAvailability: 'unavailable' });
-		performance.mark('providerContext', { provider: 'copilotcli', activationState: 'notRequired', sdkAvailability: 'available' });
+		performance.mark('providerContext', { provider: 'teenva', activationState: 'notRequired', sdkAvailability: 'available' });
 		for (let i = 0; i < 10000; i++) {
 			performance.mark('providerContext', { provider: 'codex', activationState: 'active', sdkAvailability: 'available' });
 			performance.mark('providerContext', { provider: `custom-${i}`, activationState: 'unknown', sdkAvailability: 'unknown' });
@@ -236,7 +236,7 @@ suite('AgentHostStartupPerformance', () => {
 			contexts: [
 				['codex', 'inactive', 'unknown', 1],
 				['claude', 'notRequired', 'unavailable', 2],
-				['copilotcli', 'notRequired', 'available', 3],
+				['teenva', 'notRequired', 'available', 3],
 				['other', 'unknown', 'unknown', 4],
 			],
 		});
@@ -260,7 +260,7 @@ suite('AgentHostStartupPerformance', () => {
 		let clockReads = 0;
 		const performance = disposables.add(new AgentHostStartupPerformance(AgentHostLaunchKind.Unknown, undefined, telemetry, new NullLogService(), () => ++clockReads));
 		for (let i = 0; i < 10000; i++) {
-			performance.start('sessionMigrationScan', 'copilotcli')?.complete('error');
+			performance.start('sessionMigrationScan', 'teenva')?.complete('error');
 			performance.start('sessionDiscoveryScan', 'codex')?.complete('success');
 		}
 		assert.deepStrictEqual({
@@ -270,7 +270,7 @@ suite('AgentHostStartupPerformance', () => {
 		}, {
 			clockReads: 8,
 			markerCount: 9,
-			attempts: [['copilotcli', 1, 'error'], ['codex', 1, 'success'], ['copilotcli', 2, 'error'], ['copilotcli', 3, 'error']],
+			attempts: [['teenva', 1, 'error'], ['codex', 1, 'success'], ['teenva', 2, 'error'], ['teenva', 3, 'error']],
 		});
 	});
 

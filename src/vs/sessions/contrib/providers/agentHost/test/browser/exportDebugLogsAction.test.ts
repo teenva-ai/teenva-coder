@@ -52,7 +52,7 @@ suite('Sessions - Export Agent Host Debug Logs', () => {
 
 	test('a session that is gone does not export, while no arguments export the generic logs', async () => {
 		assert.deepStrictEqual({
-			stale: await startsExport(URI.parse('agent-host-copilotcli:/gone')),
+			stale: await startsExport(URI.parse('agent-host-teenva:/gone')),
 			noArguments: await startsExport(),
 		}, { stale: false, noArguments: true });
 	});

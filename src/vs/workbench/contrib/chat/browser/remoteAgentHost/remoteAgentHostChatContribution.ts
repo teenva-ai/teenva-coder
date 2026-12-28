@@ -510,8 +510,8 @@ export class RemoteAgentHostContribution extends Disposable implements IWorkbenc
 
 		agentStore.add(autorun(reader => {
 			const initialized = connection.initializeResult.read(reader);
-			const hasPlugins = agent.provider === 'copilotcli' && supportsAgentHostPluginManagement(initialized);
-			const hasCatalog = agent.provider === 'copilotcli' && supportsAgentHostCatalogManagement(initialized);
+			const hasPlugins = agent.provider === 'teenva' && supportsAgentHostPluginManagement(initialized);
+			const hasCatalog = agent.provider === 'teenva' && supportsAgentHostCatalogManagement(initialized);
 			const management = hasPlugins || hasCatalog
 				? reader.store.add(this._instantiationService.createInstance(AgentHostCustomizationMarketplaceInstallProvider,
 					agent.provider,
@@ -537,7 +537,7 @@ export class RemoteAgentHostContribution extends Disposable implements IWorkbenc
 			));
 			itemProvider.setDraftCustomAgents(ambientScope.customAgents);
 			// Only the Copilot runtime runs the hooks declared in custom agent files.
-			itemProvider.setListsCustomAgentHooks(agent.provider === 'copilotcli');
+			itemProvider.setListsCustomAgentHooks(agent.provider === 'teenva');
 			itemProvider.setDraftCustomizations(ambientScope.customizations);
 			itemProvider.setClientPluginEnablement(pluginUri => this._clientCustomizations.getPluginEnablement(pluginUri));
 
@@ -547,7 +547,7 @@ export class RemoteAgentHostContribution extends Disposable implements IWorkbenc
 				pluginController,
 				itemProvider,
 				syncProvider,
-				agent.provider === 'copilotcli' ? Target.GitHubCopilot : undefined,
+				agent.provider === 'teenva' ? Target.GitHubCopilot : undefined,
 				modelCatalogueStatus,
 				agentLabel,
 				pluginManagement,
@@ -573,7 +573,7 @@ export class RemoteAgentHostContribution extends Disposable implements IWorkbenc
 			extensionId: 'vscode.remote-agent-host',
 			extensionDisplayName: 'Remote Agent Host',
 			// The Agents window gates availability per session through its sessions provider.
-			supportsCanvasPresentation: this._isSessionsWindow && !isWeb && agent.provider === 'copilotcli' ? constObservable(true) : undefined,
+			supportsCanvasPresentation: this._isSessionsWindow && !isWeb && agent.provider === 'teenva' ? constObservable(true) : undefined,
 			resolveWorkingDirectory,
 			prepareSession: prepareSession ? async (sessionResource, token) => {
 				const directory = await prepareSession(resolveWorkingDirectory(sessionResource) ?? undefined, token);

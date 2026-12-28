@@ -49,8 +49,8 @@ suite('RemoteSessionTools', () => {
 		['opaque', 'ahp-chat:/11111111-1111-4111-8111-111111111111', 'ahp-chat:/22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111'],
 	]) {
 		test(`a reference to the ${name} default chat of an unsubscribed listed session resolves to the session`, async () => {
-			const backend = URI.parse('copilotcli:/s1');
-			const frontend = URI.parse('remote-h-copilotcli:/s1');
+			const backend = URI.parse('teenva:/s1');
+			const frontend = URI.parse('remote-h-teenva:/s1');
 			const connections = new class extends mock<IAgentHostConnectionsService>() {
 				override findSessionResource() { return frontend; }
 				override resolveSessionResourceIdentity() { return { backendSession: backend, backendSessionIsAdvertised: true as const, connectionAuthority: 'h' }; }

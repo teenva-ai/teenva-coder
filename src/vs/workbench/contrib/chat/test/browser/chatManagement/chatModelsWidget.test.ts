@@ -22,7 +22,7 @@ import { NullHoverService } from '../../../../../../platform/hover/test/browser/
 function createModel(overrides: Partial<ILanguageModelChatMetadata> = {}): ILanguageModel {
 	return {
 		metadata: {
-			extension: new ExtensionIdentifier('github.copilot'),
+			extension: new ExtensionIdentifier('teenva.agent'),
 			id: 'gpt-4',
 			name: 'GPT-4',
 			family: 'gpt-4',

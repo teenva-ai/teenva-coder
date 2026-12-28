@@ -189,7 +189,7 @@ suite('AgentHostRemoteByokNotification', () => {
 	}
 
 	test('never warns with no BYOK models, even with saved provider groups', () => {
-		const fixture = createFixture({ vendors: ['copilot', 'copilotcli', 'agent-host-copilotcli', remoteType, 'anthropic'] });
+		const fixture = createFixture({ vendors: ['copilot', 'teenva', 'agent-host-teenva', remoteType, 'anthropic'] });
 		const empty = fixture.isVisible();
 		fixture.setModels([createModel({ vendor: 'copilot', isBYOK: false })]);
 		const copilotOnly = fixture.isVisible();
@@ -209,9 +209,9 @@ suite('AgentHostRemoteByokNotification', () => {
 	test('never warns unless the selected harness is remote Copilot', () => {
 		const fixture = createFixture({ models: [createModel()] });
 		assert.deepStrictEqual([
-			undefined, 'local', 'copilotcli', 'agent-host-copilot', 'agent-host-copilotcli',
+			undefined, 'local', 'teenva', 'agent-host-copilot', 'agent-host-teenva',
 			'remote-host-claude', 'remote-host-codex', 'remote-copilot',
-			'remote-host-copilot', 'remote-host-copilotcli',
+			'remote-host-copilot', 'remote-host-teenva',
 		].map(sessionType => fixture.isVisible(context({ sessionType }))), [
 			false, false, false, false, false, false, false, false, true, true,
 		]);
@@ -246,7 +246,7 @@ suite('AgentHostRemoteByokNotification', () => {
 	for (const remoteAuthority of ['ssh-remote+host', 'wsl+Ubuntu', 'dev-container+container', 'codespaces+space']) {
 		test(`waits for a connected ${remoteAuthority} workspace and hides on connection loss`, () => {
 			const fixture = createFixture({ models: [createModel()], remoteAuthority, workspaceConnectionState: PersistentConnectionEventType.ReconnectionRunning, connections: [] });
-			const input = context({ sessionType: 'agent-host-copilotcli' });
+			const input = context({ sessionType: 'agent-host-teenva' });
 			const visibility = [fixture.isVisible(input)];
 			fixture.setWorkspaceConnection(new ConnectionGainEvent('test', 0, 0));
 			visibility.push(fixture.isVisible(input));
@@ -277,7 +277,7 @@ suite('AgentHostRemoteByokNotification', () => {
 			});
 			await Promise.resolve();
 			assert.deepStrictEqual({
-				visible: fixture.isVisible(context({ sessionType: 'agent-host-copilotcli' })),
+				visible: fixture.isVisible(context({ sessionType: 'agent-host-teenva' })),
 				environmentReads: fixture.environmentReads,
 			}, { visible: state === PersistentConnectionEventType.ConnectionGain, environmentReads: 0 });
 		});
@@ -286,7 +286,7 @@ suite('AgentHostRemoteByokNotification', () => {
 	test('a remote authority without a connection never qualifies', async () => {
 		const fixture = createFixture({ models: [createModel()], remoteAuthority: 'ssh-remote+host', hasWorkspaceConnection: false });
 		await Promise.resolve();
-		assert.strictEqual(fixture.isVisible(context({ sessionType: 'agent-host-copilotcli' })), false);
+		assert.strictEqual(fixture.isVisible(context({ sessionType: 'agent-host-teenva' })), false);
 	});
 
 	test('a late environment response cannot override connection loss', async () => {
@@ -294,14 +294,14 @@ suite('AgentHostRemoteByokNotification', () => {
 		const fixture = createFixture({ models: [createModel()], remoteAuthority: 'ssh-remote+host', remoteEnvironment: environment.p });
 		fixture.setWorkspaceConnection(new ConnectionLostEvent('test', 0));
 		await environment.complete(upcastPartial({}));
-		assert.strictEqual(fixture.isVisible(context({ sessionType: 'agent-host-copilotcli' })), false);
+		assert.strictEqual(fixture.isVisible(context({ sessionType: 'agent-host-teenva' })), false);
 	});
 
 	test('does not fall back to a connected workspace for a disconnected external host', async () => {
 		const fixture = createFixture({ models: [createModel()], remoteAuthority: 'ssh-remote+host', connections: [] });
 		await Promise.resolve();
 		assert.deepStrictEqual([
-			fixture.isVisible(context({ sessionType: 'agent-host-copilotcli' })),
+			fixture.isVisible(context({ sessionType: 'agent-host-teenva' })),
 			fixture.isVisible(),
 			fixture.isVisible(context({ sessionType: 'agent-host-claude' })),
 		], [true, false, false]);
@@ -312,7 +312,7 @@ suite('AgentHostRemoteByokNotification', () => {
 		await Promise.resolve();
 		let refreshes = 0;
 		store.add(fixture.notificationService.onDidChange(() => refreshes++));
-		const workspace = context({ sessionType: 'agent-host-copilotcli' });
+		const workspace = context({ sessionType: 'agent-host-teenva' });
 		const visibility = () => ({ remoteHost: fixture.isVisible(), workspace: fixture.isVisible(workspace) });
 		const states = [visibility()];
 		fixture.setServing('other-host');
@@ -335,7 +335,7 @@ suite('AgentHostRemoteByokNotification', () => {
 	test('says the models can\'t be called directly when the session\'s host calls BYOK models directly', async () => {
 		const fixture = createFixture({ models: [createModel()], remoteAuthority: 'ssh-remote+host' });
 		await Promise.resolve();
-		const workspace = context({ sessionType: 'agent-host-copilotcli' });
+		const workspace = context({ sessionType: 'agent-host-teenva' });
 		const descriptions = () => ({ remoteHost: fixture.description(), workspace: fixture.description(workspace) });
 		const unsupported = 'Use a GitHub Copilot model for this session, or switch to the local agent harness to use your own models.';
 		const unreachable = 'This agent host only uses models it can call directly, not models with settings it can\'t apply, such as model options or request headers that may carry credentials. Use a GitHub Copilot model for this session, or switch to the local agent harness to use your own models.';
@@ -370,7 +370,7 @@ suite('AgentHostRemoteByokNotification', () => {
 			fixture.isVisible(),
 			fixture.isVisible(anotherSession),
 			fixture.isVisible(anotherInput),
-			fixture.isVisible(context({ sessionType: 'remote-host-copilotcli' })),
+			fixture.isVisible(context({ sessionType: 'remote-host-teenva' })),
 		], [true, false, false, false]);
 	});
 
@@ -379,7 +379,7 @@ suite('AgentHostRemoteByokNotification', () => {
 		const instantiationService = store.add(workbenchInstantiationService(undefined, store));
 		instantiationService.stub(IChatInputNotificationService, fixture.notificationService);
 		const hostVisible = observableValue('hostVisible', false);
-		const sessionType = observableValue('sessionType', 'agent-host-copilotcli');
+		const sessionType = observableValue('sessionType', 'agent-host-teenva');
 		const sessionResource = observableValue('sessionResource', URI.parse(`${remoteType}:/first`));
 		const first = store.add(instantiationService.createInstance(ChatInputNotificationWidget, {
 			inputUri: URI.parse('test-input:/first'),
@@ -427,7 +427,7 @@ suite('AgentHostRemoteByokNotification', () => {
 		const fixture = createFixture();
 		const noModels = fixture.isVisible();
 		fixture.setModels([createModel()]);
-		const local = fixture.isVisible(context({ sessionType: 'agent-host-copilotcli' }));
+		const local = fixture.isVisible(context({ sessionType: 'agent-host-teenva' }));
 		assert.deepStrictEqual([noModels, local, fixture.isVisible()], [false, false, true]);
 	});
 

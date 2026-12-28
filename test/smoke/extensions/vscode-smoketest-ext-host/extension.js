@@ -95,7 +95,7 @@ function activate(context) {
 	// (chat.disableAIFeatures = false, the corresponding *Agent.enabled flag)
 	// must be written to settings.json by the test before invoking this
 	// command. Writing them here via `workspace.getConfiguration().update()`
-	// races with copilot-chat registering its configuration schema and was
+	// races with agent-chat registering its configuration schema and was
 	// the source of the original Chat Sessions smoke test flake.
 
 	context.subscriptions.push(
@@ -143,10 +143,10 @@ async function openAgentHostChat() {
 	const deadline = Date.now() + 5 * 60_000;
 	for (; ;) {
 		try {
-			await vscode.commands.executeCommand('workbench.action.chat.openNewSessionEditor.agent-host-copilotcli');
+			await vscode.commands.executeCommand('workbench.action.chat.openNewSessionEditor.agent-host-teenva');
 			return;
 		} catch (error) {
-			if (Date.now() >= deadline || !/did not register a copilotcli agent/.test(error instanceof Error ? error.message : String(error))) {
+			if (Date.now() >= deadline || !/did not register a teenva agent/.test(error instanceof Error ? error.message : String(error))) {
 				throw error;
 			}
 		}

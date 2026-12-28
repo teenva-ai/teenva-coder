@@ -228,10 +228,10 @@ const COPILOT_ONLY_MODELS = [AUTO_MODEL, ...COPILOT_MODELS];
 
 /** How the Copilot agent host relays models: its own vendor, BYOK stamped on everything. */
 const RELAYED_MODELS = [
-	createModel('auto', 'Auto', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilot', detail: '10% off', effortValues: [...autoModeTiers], effortLabels: autoModeTiers.map(getAutoModeTierLabel), effortDescriptions: autoModeTiers.map(tier => getAutoModeTierDescription(tier) ?? ''), effortDefault: defaultAutoModeTier }),
-	createModel('gpt-5-5', 'GPT-5.5', { vendor: 'agent-host-copilotcli', isBYOK: true, byokModelIdentifier: 'copilot/gpt-5-5', modelGroupId: 'copilot', category: 'powerful', priceCategory: 'high' }),
-	createModel('claude-sonnet-5', 'Claude Sonnet 5', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilot', category: 'powerful' }),
-	createModel('llama-3-70b', 'Llama 3 70B', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'ollama' }),
+	createModel('auto', 'Auto', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'copilot', detail: '10% off', effortValues: [...autoModeTiers], effortLabels: autoModeTiers.map(getAutoModeTierLabel), effortDescriptions: autoModeTiers.map(tier => getAutoModeTierDescription(tier) ?? ''), effortDefault: defaultAutoModeTier }),
+	createModel('gpt-5-5', 'GPT-5.5', { vendor: 'agent-host-teenva', isBYOK: true, byokModelIdentifier: 'copilot/gpt-5-5', modelGroupId: 'copilot', category: 'powerful', priceCategory: 'high' }),
+	createModel('claude-sonnet-5', 'Claude Sonnet 5', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'copilot', category: 'powerful' }),
+	createModel('llama-3-70b', 'Llama 3 70B', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'ollama' }),
 ];
 /**
  * A relayed Copilot list as long as a typical one. Copilot's tab sets the popup's
@@ -239,18 +239,18 @@ const RELAYED_MODELS = [
  */
 const ON_DEVICE_RELAYED_MODELS = [
 	...RELAYED_MODELS,
-	createModel('gemini-3-1-pro', 'Gemini 3.1 Pro', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilot', category: 'powerful' }),
-	createModel('gpt-5-3-codex', 'GPT-5.3-Codex', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilot', category: 'versatile' }),
-	createModel('gemini-3-5-flash', 'Gemini 3.5 Flash', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilot', category: 'lightweight' }),
+	createModel('gemini-3-1-pro', 'Gemini 3.1 Pro', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'copilot', category: 'powerful' }),
+	createModel('gpt-5-3-codex', 'GPT-5.3-Codex', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'copilot', category: 'versatile' }),
+	createModel('gemini-3-5-flash', 'Gemini 3.5 Flash', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'copilot', category: 'lightweight' }),
 ];
 /** The research preview the Copilot agent host adds when enabled, offered as a model of its own beside Auto. */
 const HYDRA_FUSION_MODEL: ILanguageModelChatMetadataAndIdentifier = (() => {
-	const model = createModel('hydrafusion', 'HydraFusion', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilotcli', detail: 'Research preview' });
+	const model = createModel('hydrafusion', 'HydraFusion', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'teenva', detail: 'Research preview' });
 	return { ...model, metadata: { ...model.metadata, tooltip: 'HydraFusion routes the first eligible turn and may use multiple models.' } };
 })();
 /** HydraFusion v2's Max, which makes Default and Max HydraFusion's tiers. */
 const HYDRA_FUSION_MAX_MODEL: ILanguageModelChatMetadataAndIdentifier = (() => {
-	const model = createModel('hydrafusion-max', 'HydraFusion Max', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilotcli', detail: 'Research preview' });
+	const model = createModel('hydrafusion-max', 'HydraFusion Max', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'teenva', detail: 'Research preview' });
 	return { ...model, metadata: { ...model.metadata, tooltip: 'HydraFusion Max routes the first eligible turn and may use multiple models.' } };
 })();
 /**
@@ -259,7 +259,7 @@ const HYDRA_FUSION_MAX_MODEL: ILanguageModelChatMetadataAndIdentifier = (() => {
  */
 const COPILOT_FUSION_MODEL: ILanguageModelChatMetadataAndIdentifier = (() => {
 	const model = createModel('auto', 'Copilot Fusion', {
-		vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilot',
+		vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'copilot',
 		effortTitle: 'Effort Level',
 		effortValues: ['balance', 'hydrafusion', 'hydrafusion-max'],
 		effortLabels: ['Standard', 'High', 'Max'],
@@ -949,7 +949,7 @@ export default defineThemedFixtureGroup({ path: 'chat/input/tabbedModelPicker' }
 		render: context => renderPicker(context, { models: [RELAYED_MODELS[0], HYDRA_FUSION_MODEL], selectedModelId: RELAYED_MODELS[0].identifier, controlModels: FREE_PLAN_CONTROL_MODELS, entitlement: ChatEntitlement.EDU }),
 	}),
 	PickerRelayedByHost: defineComponentFixture({
-		render: context => renderPicker(context, { models: RELAYED_MODELS, selectedModelId: 'agent-host-copilotcli/gpt-5-5' }),
+		render: context => renderPicker(context, { models: RELAYED_MODELS, selectedModelId: 'agent-host-teenva/gpt-5-5' }),
 	}),
 	/** Opened on its own tab because an on-device model is selected: one row per family, in every state. */
 	PickerOnDeviceTab: defineComponentFixture({
@@ -964,23 +964,23 @@ export default defineThemedFixtureGroup({ path: 'chat/input/tabbedModelPicker' }
 	/** The Copilot tab is unchanged by on-device models, which only add a tab. */
 	PickerOnDeviceCopilotTab: defineComponentFixture({
 		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		render: context => renderPicker(context, { anchored: true, ...ON_DEVICE_PICKER, selectedModelId: 'agent-host-copilotcli/gpt-5-5' }),
+		render: context => renderPicker(context, { anchored: true, ...ON_DEVICE_PICKER, selectedModelId: 'agent-host-teenva/gpt-5-5' }),
 	}),
 	/** With Auto selected, the Copilot tab leads with its Auto row, and on-device models stay in their own tab. */
 	PickerOnDeviceCopilotAutoSelected: defineComponentFixture({
-		render: context => renderPicker(context, { anchored: true, ...ON_DEVICE_PICKER, selectedModelId: 'agent-host-copilotcli/auto' }),
+		render: context => renderPicker(context, { anchored: true, ...ON_DEVICE_PICKER, selectedModelId: 'agent-host-teenva/auto' }),
 	}),
 	/** Search names each on-device model after its tab, beside a Copilot model of a similar name. */
 	PickerOnDeviceSearch: defineComponentFixture({
 		render: context => renderPicker(context, { ...ON_DEVICE_PICKER, searchQuery: 'Flash' }),
 	}),
 	PickerWithHydraFusion: defineComponentFixture({
-		render: context => renderPicker(context, { models: [...RELAYED_MODELS, HYDRA_FUSION_MODEL], selectedModelId: 'agent-host-copilotcli/gpt-5-5', entitlement: ChatEntitlement.Pro }),
+		render: context => renderPicker(context, { models: [...RELAYED_MODELS, HYDRA_FUSION_MODEL], selectedModelId: 'agent-host-teenva/gpt-5-5', entitlement: ChatEntitlement.Pro }),
 	}),
 	/** Copilot Fusion leads the list on a row twice as tall, a line beneath its name saying what it does and its discount in a pill bordered by the Copilot brand gradient. */
 	PickerWithCopilotFusionDiscount: defineComponentFixture({
 		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		render: context => renderPicker(context, { models: COPILOT_FUSION_MODELS, selectedModelId: 'agent-host-copilotcli/gpt-5-5', entitlement: ChatEntitlement.Pro }),
+		render: context => renderPicker(context, { models: COPILOT_FUSION_MODELS, selectedModelId: 'agent-host-teenva/gpt-5-5', entitlement: ChatEntitlement.Pro }),
 	}),
 	PickerCopilotFusionSelected: defineComponentFixture({
 		render: context => renderPicker(context, { models: COPILOT_FUSION_MODELS, selectedModelId: COPILOT_FUSION_MODEL.identifier, entitlement: ChatEntitlement.Pro }),
@@ -988,7 +988,7 @@ export default defineThemedFixtureGroup({ path: 'chat/input/tabbedModelPicker' }
 	/** Copilot Fusion with no discount is badged Recommended, in the same pill bordered by the Copilot brand gradient. */
 	PickerWithCopilotFusionRecommended: defineComponentFixture({
 		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		render: context => renderPicker(context, { models: COPILOT_FUSION_FULL_PRICE_MODELS, selectedModelId: 'agent-host-copilotcli/gpt-5-5', entitlement: ChatEntitlement.Pro }),
+		render: context => renderPicker(context, { models: COPILOT_FUSION_FULL_PRICE_MODELS, selectedModelId: 'agent-host-teenva/gpt-5-5', entitlement: ChatEntitlement.Pro }),
 	}),
 	/** Copilot Fusion as the organization default, with a saved effort level: its discount and Org default badges leave room for the whole effort level button. */
 	PickerCopilotFusionOrgDefault: defineComponentFixture({
@@ -1003,7 +1003,7 @@ export default defineThemedFixtureGroup({ path: 'chat/input/tabbedModelPicker' }
 	/** HydraFusion's details, with Default and Max as its tiers, before either is chosen. */
 	PickerHydraFusionDetails: defineComponentFixture({
 		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		render: context => renderPicker(context, { models: [...RELAYED_MODELS, HYDRA_FUSION_MODEL, HYDRA_FUSION_MAX_MODEL], selectedModelId: 'agent-host-copilotcli/auto', entitlement: ChatEntitlement.Pro, openDetailsFor: 'HydraFusion' }),
+		render: context => renderPicker(context, { models: [...RELAYED_MODELS, HYDRA_FUSION_MODEL, HYDRA_FUSION_MAX_MODEL], selectedModelId: 'agent-host-teenva/auto', entitlement: ChatEntitlement.Pro, openDetailsFor: 'HydraFusion' }),
 	}),
 	/** HydraFusion's row stands for its Max tier once chosen. */
 	PickerHydraFusionMaxSelected: defineComponentFixture({
@@ -1016,7 +1016,7 @@ export default defineThemedFixtureGroup({ path: 'chat/input/tabbedModelPicker' }
 	PickerHydraFusionNeedsUpdate: defineComponentFixture({
 		render: context => renderPicker(context, {
 			models: [...RELAYED_MODELS, HYDRA_FUSION_MODEL],
-			selectedModelId: 'agent-host-copilotcli/gpt-5-5',
+			selectedModelId: 'agent-host-teenva/gpt-5-5',
 			controlModels: { 'hydrafusion': { label: 'HydraFusion', featured: true, exists: true, minVSCodeVersion: '99.0.0' } },
 			entitlement: ChatEntitlement.Pro,
 		}),

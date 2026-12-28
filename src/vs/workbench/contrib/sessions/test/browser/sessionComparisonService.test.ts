@@ -52,7 +52,7 @@ suite('SessionComparisonService', () => {
 		const effort = { type: 'string' as const, group: 'navigation', enum: ['standard', 'high'], enumItemLabels: ['Standard', 'High'], default: 'standard' };
 		const create = (configuration: Record<string, string>) => createSessionComparisonHarness(
 			'local-agent-host',
-			upcastPartial<ISessionType>({ id: 'copilotcli', label: 'Copilot' }),
+			upcastPartial<ISessionType>({ id: 'teenva', label: 'Copilot' }),
 			{ identifier: 'fusion', metadata: upcastPartial<ILanguageModelChatMetadata>({ name: 'Copilot Fusion', autoModelFusion: true, configurationSchema: { properties: { tier: effort } } }) },
 			configuration,
 			{ id: 'default', label: 'Manual', description: 'Ask before running tools' },
@@ -1794,7 +1794,7 @@ suite('SessionComparisonService', () => {
 		sessionsManagementService.enqueue(stubSession('attempt-one', firstStatus));
 		sessionsManagementService.enqueue(stubSession('attempt-two', secondStatus));
 		sessionsManagementService.enqueue(stubSession('judge'));
-		const remoteType = 'remote-lab.example__4321-copilotcli';
+		const remoteType = 'remote-lab.example__4321-teenva';
 		const base = startOptions();
 		const comparison = await service.startComparison({
 			...base,
@@ -1818,8 +1818,8 @@ suite('SessionComparisonService', () => {
 				judgeAgentId: event.data.judgeAgentId,
 				judgeModelId: event.data.judgeModelId,
 			})), [
-			{ agentId: 'copilotcli', modelId: 'model-one', judgeAgentId: 'copilotcli', judgeModelId: 'judge-model' },
-			{ agentId: 'copilotcli', modelId: undefined, judgeAgentId: 'copilotcli', judgeModelId: 'judge-model' },
+			{ agentId: 'teenva', modelId: 'model-one', judgeAgentId: 'teenva', judgeModelId: 'judge-model' },
+			{ agentId: 'teenva', modelId: undefined, judgeAgentId: 'teenva', judgeModelId: 'judge-model' },
 		]);
 	});
 

@@ -118,15 +118,15 @@ suite('AgentHostFileEditCoordinator', () => {
 
 	test('knows which providers coordinate their edit tool calls while they are registered', () => {
 		const coordinator = disposables.add(new AgentHostFileEditCoordinator());
-		const first = coordinator.registerCoordinatedProvider('copilotcli');
-		const second = coordinator.registerCoordinatedProvider('copilotcli');
-		const registered = coordinator.isCoordinatedProvider('copilotcli');
+		const first = coordinator.registerCoordinatedProvider('teenva');
+		const second = coordinator.registerCoordinatedProvider('teenva');
+		const registered = coordinator.isCoordinatedProvider('teenva');
 		first.dispose();
 		first.dispose();
-		const afterOne = coordinator.isCoordinatedProvider('copilotcli');
+		const afterOne = coordinator.isCoordinatedProvider('teenva');
 		second.dispose();
 
-		assert.deepStrictEqual({ registered, afterOne, afterBoth: coordinator.isCoordinatedProvider('copilotcli'), other: coordinator.isCoordinatedProvider('claude'), none: coordinator.isCoordinatedProvider(undefined) }, {
+		assert.deepStrictEqual({ registered, afterOne, afterBoth: coordinator.isCoordinatedProvider('teenva'), other: coordinator.isCoordinatedProvider('claude'), none: coordinator.isCoordinatedProvider(undefined) }, {
 			registered: true,
 			afterOne: true,
 			afterBoth: false,

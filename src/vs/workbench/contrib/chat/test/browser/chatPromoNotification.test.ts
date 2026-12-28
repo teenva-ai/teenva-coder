@@ -276,7 +276,7 @@ suite('ChatPromoNotificationContribution', () => {
 		const notifService = createMockNotificationService(disposables);
 		const { service: lmService } = createMockLanguageModelsService([
 			{ identifier: 'local:no-end-date', metadata: { name: 'Open Ended', id: 'no-end-date', promo: { id: 'promo-open', discountPercent: 20, message: 'Get 20% off' } } },
-			{ identifier: 'copilot:bad-end-date', metadata: { name: 'Bad Date', id: 'bad-end-date', targetChatSessionType: 'copilotcli', promo: { id: 'promo-bad-date', discountPercent: 20, endsAt: 'not a date', message: 'Get 20% off' } } },
+			{ identifier: 'copilot:bad-end-date', metadata: { name: 'Bad Date', id: 'bad-end-date', targetChatSessionType: 'teenva', promo: { id: 'promo-bad-date', discountPercent: 20, endsAt: 'not a date', message: 'Get 20% off' } } },
 		], disposables);
 		const storageService = disposables.add(new InMemoryStorageService());
 
@@ -431,7 +431,7 @@ suite('ChatPromoNotificationContribution', () => {
 		const notifService = createMockNotificationService(disposables);
 		const { service: lmService } = createMockLanguageModelsService([
 			{ identifier: 'local:gpt-5.5', metadata: { name: 'GPT-5.5', id: 'gpt-5.5', promo: { id: 'promo-local', discountPercent: 20, endsAt: '2026-07-20T23:59:59Z', message: 'Local promo' } } },
-			{ identifier: 'copilot:claude', metadata: { name: 'Claude', id: 'claude', targetChatSessionType: 'copilotcli', promo: { id: 'promo-copilot', discountPercent: 20, endsAt: '2026-07-20T23:59:59Z', message: 'Copilot promo' } } },
+			{ identifier: 'copilot:claude', metadata: { name: 'Claude', id: 'claude', targetChatSessionType: 'teenva', promo: { id: 'promo-copilot', discountPercent: 20, endsAt: '2026-07-20T23:59:59Z', message: 'Copilot promo' } } },
 			{ identifier: 'codex:o4', metadata: { name: 'o4', id: 'o4', targetChatSessionType: 'openai-codex', promo: { id: 'promo-codex', discountPercent: 20, endsAt: '2026-07-20T23:59:59Z', message: 'Codex promo' } } },
 		], disposables);
 		const storageService = disposables.add(new InMemoryStorageService());
@@ -452,7 +452,7 @@ suite('ChatPromoNotificationContribution', () => {
 		assert.ok(local.message.toString().includes('Local promo'));
 		assertPromoAction(local, 'local:gpt-5.5', 'Try GPT-5.5');
 
-		const copilot = notifService.getNotificationForSession('copilotcli');
+		const copilot = notifService.getNotificationForSession('teenva');
 		assert.ok(copilot, 'Expected a Copilot promo');
 		assert.ok(copilot.message.toString().includes('Copilot promo'));
 		assertPromoAction(copilot, 'copilot:claude', 'Try Claude');
@@ -466,7 +466,7 @@ suite('ChatPromoNotificationContribution', () => {
 	test('does not leak a harness promo into a different session type', () => {
 		const notifService = createMockNotificationService(disposables);
 		const { service: lmService } = createMockLanguageModelsService([
-			{ identifier: 'copilot:claude', metadata: { name: 'Claude', id: 'claude', targetChatSessionType: 'copilotcli', promo: { id: 'promo-copilot', discountPercent: 20, endsAt: '2026-07-20T23:59:59Z', message: 'Copilot promo' } } },
+			{ identifier: 'copilot:claude', metadata: { name: 'Claude', id: 'claude', targetChatSessionType: 'teenva', promo: { id: 'promo-copilot', discountPercent: 20, endsAt: '2026-07-20T23:59:59Z', message: 'Copilot promo' } } },
 		], disposables);
 		const storageService = disposables.add(new InMemoryStorageService());
 
@@ -477,7 +477,7 @@ suite('ChatPromoNotificationContribution', () => {
 		));
 		assert.ok(contribution);
 
-		assert.ok(notifService.getNotificationForSession('copilotcli'), 'Promo should show in its own harness');
+		assert.ok(notifService.getNotificationForSession('teenva'), 'Promo should show in its own harness');
 		assert.strictEqual(notifService.getNotificationForSession('local'), undefined, 'Promo should not leak into the local harness');
 		assert.strictEqual(notifService.getNotificationForSession('openai-codex'), undefined, 'Promo should not leak into another harness');
 	});
@@ -486,7 +486,7 @@ suite('ChatPromoNotificationContribution', () => {
 		const notifService = createMockNotificationService(disposables);
 		const sharedPromo = { id: 'promo-shared', discountPercent: 20, endsAt: '2026-07-20T23:59:59Z', message: 'Shared promo' };
 		const { service: lmService } = createMockLanguageModelsService([
-			{ identifier: 'copilot:claude', metadata: { name: 'Claude', id: 'claude', targetChatSessionType: 'copilotcli', promo: sharedPromo } },
+			{ identifier: 'copilot:claude', metadata: { name: 'Claude', id: 'claude', targetChatSessionType: 'teenva', promo: sharedPromo } },
 			{ identifier: 'codex:o4', metadata: { name: 'o4', id: 'o4', targetChatSessionType: 'openai-codex', promo: sharedPromo } },
 		], disposables);
 		const storageService = disposables.add(new InMemoryStorageService());
@@ -500,7 +500,7 @@ suite('ChatPromoNotificationContribution', () => {
 		assert.strictEqual(notifService.getAllNotifications().length, 2);
 
 		// Dismiss the Copilot notification.
-		const copilot = notifService.getNotificationForSession('copilotcli');
+		const copilot = notifService.getNotificationForSession('teenva');
 		assert.ok(copilot);
 		notifService.dismiss(copilot.id);
 

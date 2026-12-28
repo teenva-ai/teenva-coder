@@ -31,7 +31,7 @@ import { SessionLinkAttachmentWidget } from '../../browser/sessionLinkAttachment
 suite('SessionLinkAttachmentWidget', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
-	const backendSession = URI.parse('copilotcli:/session-1');
+	const backendSession = URI.parse('teenva:/session-1');
 
 	function createWidget(sessions: readonly ISession[], link = URI.parse(buildOpenSessionLinkUri(backendSession))) {
 		const instantiationService = workbenchInstantiationService(undefined, store);
@@ -40,7 +40,7 @@ suite('SessionLinkAttachmentWidget', () => {
 			onDidChangeSessions: Event.None,
 		}));
 		instantiationService.stub(IAgentHostConnectionsService, upcastPartial<IAgentHostConnectionsService>({
-			resolveSessionResourceIdentity: (resource: URI): IAgentHostSessionIdentity => ({ backendSession: resource.with({ scheme: 'copilotcli' }), backendSessionIsAdvertised: true, connectionAuthority: 'local' }),
+			resolveSessionResourceIdentity: (resource: URI): IAgentHostSessionIdentity => ({ backendSession: resource.with({ scheme: 'teenva' }), backendSessionIsAdvertised: true, connectionAuthority: 'local' }),
 		}));
 		instantiationService.stub(ISessionsProvidersService, new class extends mock<ISessionsProvidersService>() { });
 		// Names each icon after what the sessions list chooses it from.
@@ -87,7 +87,7 @@ suite('SessionLinkAttachmentWidget', () => {
 		const completedStateIcon = observableValue<ThemeIcon | undefined>('completedStateIcon', undefined);
 		const title = observableValue('title', 'Fix the login bug');
 		const session = upcastPartial<ISession>({
-			resource: URI.parse('agent-host-copilotcli:/session-1'),
+			resource: URI.parse('agent-host-teenva:/session-1'),
 			title,
 			status,
 			// The sessions list reads a session's row as read when its main chat is, whatever its peer chats are.
@@ -119,7 +119,7 @@ suite('SessionLinkAttachmentWidget', () => {
 
 	test('shows the chat that a chat link opens, and a session that the window does not know by the name of the link', () => {
 		const chat = upcastPartial<IChat>({
-			resource: URI.parse('agent-host-copilotcli:/session-1#chat-2'),
+			resource: URI.parse('agent-host-teenva:/session-1#chat-2'),
 			title: constObservable('Review the tests'),
 			status: constObservable(SessionStatus.Error),
 			isRead: constObservable(true),
@@ -127,7 +127,7 @@ suite('SessionLinkAttachmentWidget', () => {
 			completedStateIcon: constObservable(undefined),
 		});
 		const session = upcastPartial<ISession>({
-			resource: URI.parse('agent-host-copilotcli:/session-1'),
+			resource: URI.parse('agent-host-teenva:/session-1'),
 			chats: constObservable([chat]),
 			workspace: constObservable(undefined),
 		});
@@ -155,9 +155,9 @@ suite('SessionLinkAttachmentWidget', () => {
 
 		assert.deepStrictEqual({ opened, menu: actions.map(action => action.label), copied, removed }, {
 			removed: 1,
-			opened: ['agent-host-session://copilotcli/session-1'],
+			opened: ['agent-host-session://teenva/session-1'],
 			menu: ['Open Session', '', 'Copy Link'],
-			copied: ['code-oss://agents/agent-host-session/copilotcli/session-1'],
+			copied: ['code-oss://agents/agent-host-session/teenva/session-1'],
 		});
 	});
 });

@@ -111,13 +111,13 @@ suite('ChatStatusBarEntry', () => {
 		assert.ok(product.defaultChatAgent);
 		stub(product, 'defaultChatAgent').value({
 			...product.defaultChatAgent,
-			completionsEnablementSetting: 'github.copilot.enable',
+			completionsEnablementSetting: 'teenva.agent.enable',
 		});
 	});
 
 	teardown(() => restore());
 
-	function createEntitlement(opts: { quotas?: Quotas; entitlement?: ChatEntitlement; sentiment?: IChatSentiment }) {
+	function createEntitlement(opts: { quotas?: Quotas; entitlement?: ChatEntitlement; sentiment?: IChatSentiment; hasByokModels?: boolean }) {
 		const quotaExceeded = store.add(new Emitter<void>());
 		const quotaRemaining = store.add(new Emitter<void>());
 		const sentimentChanged = store.add(new Emitter<void>());
@@ -128,6 +128,7 @@ suite('ChatStatusBarEntry', () => {
 			quotas: (opts.quotas ?? {}) as Quotas,
 			entitlement: opts.entitlement ?? ChatEntitlement.Free,
 			sentiment: (opts.sentiment ?? { completed: true }) as IChatSentiment,
+			hasByokModels: opts.hasByokModels ?? false,
 			onDidChangeQuotaExceeded: quotaExceeded.event,
 			onDidChangeQuotaRemaining: quotaRemaining.event,
 			onDidChangeSentiment: sentimentChanged.event,
@@ -140,7 +141,7 @@ suite('ChatStatusBarEntry', () => {
 		};
 	}
 
-	function createEntry(opts: { quotas?: Quotas; entitlement?: ChatEntitlement; persisted?: ChatQuotaResumeState; updateTitleBar?: boolean; updateTitleBarChatInProgress?: boolean; inDebugMode?: boolean; inZenMode?: boolean; sentiment?: IChatSentiment; snoozed?: boolean; promo?: boolean; completionsEnablement?: Record<string, boolean>; languageId?: string }) {
+	function createEntry(opts: { quotas?: Quotas; entitlement?: ChatEntitlement; persisted?: ChatQuotaResumeState; updateTitleBar?: boolean; updateTitleBarChatInProgress?: boolean; inDebugMode?: boolean; inZenMode?: boolean; sentiment?: IChatSentiment; snoozed?: boolean; promo?: boolean; completionsEnablement?: Record<string, boolean>; languageId?: string; hasByokModels?: boolean }) {
 		const instantiationService = workbenchInstantiationService({
 			contextKeyService: () => new TestContextKeyService(),
 		}, store);
@@ -248,6 +249,23 @@ suite('ChatStatusBarEntry', () => {
 		})));
 	});
 
+	test('shows the suggestions status instead of Sign In with an own model', () => {
+		const own = { entitlement: ChatEntitlement.Unknown, sentiment: { completed: false, later: true }, hasByokModels: true };
+		const entries = [
+			createEntry(own),
+			createEntry({ ...own, snoozed: true }),
+			createEntry({ ...own, completionsEnablement: { '*': false }, languageId: 'typescript' }),
+			createEntry({ ...own, hasByokModels: false }),
+		].map(({ statusbar }) => ({ ariaLabel: statusbar.current?.ariaLabel, command: statusbar.current?.command }));
+
+		assert.deepStrictEqual(entries.slice(0, 3), [
+			{ ariaLabel: 'Teenva AI status', command: ToggleTooltipCommand },
+			{ ariaLabel: 'Inline suggestions snoozed', command: ToggleTooltipCommand },
+			{ ariaLabel: 'Inline suggestions disabled', command: ToggleTooltipCommand },
+		]);
+		assert.strictEqual(entries[3].command, CHAT_SETUP_ACTION_ID);
+	});
+
 	test('keeps the unavailable icon when Copilot is disabled or untrusted', () => {
 		const sentiments: IChatSentiment[] = [
 			{ completed: true, disabled: true },
@@ -260,7 +278,7 @@ suite('ChatStatusBarEntry', () => {
 
 		assert.deepStrictEqual(actual, sentiments.map(() => ({
 			text: '$(copilot-unavailable)',
-			ariaLabel: 'Copilot disabled',
+			ariaLabel: 'Teenva AI disabled',
 		})));
 	});
 
@@ -395,7 +413,7 @@ suite('ChatStatusBarEntry', () => {
 		svc.quotas = { premiumChat: available };
 		svc.fireQuotaExceeded();
 
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Copilot Resumed');
+		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
 		assert.strictEqual(persistedState(storageService), 'resumed');
 	});
 
@@ -404,7 +422,7 @@ suite('ChatStatusBarEntry', () => {
 
 		await flushTimers();
 
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Copilot Resumed');
+		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
 		assert.strictEqual(persistedState(storageService), 'resumed');
 	});
 
@@ -413,14 +431,14 @@ suite('ChatStatusBarEntry', () => {
 
 		await flushTimers();
 
-		assert.notStrictEqual(statusbar.current?.text, '$(copilot) Copilot Resumed');
+		assert.notStrictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
 		assert.strictEqual(persistedState(storageService), undefined);
 	});
 
 	test('clears resumed when the dashboard is opened', async () => {
 		const { statusbar, storageService } = createEntry({ entitlement: ChatEntitlement.Free, quotas: { premiumChat: available }, persisted: 'blocked' });
 		await flushTimers();
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Copilot Resumed');
+		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
 
 		// Opening the dashboard happens through the status entry tooltip element factory.
 		const tooltip = statusbar.current?.tooltip as { element: (token: CancellationToken) => HTMLElement };
@@ -435,7 +453,7 @@ suite('ChatStatusBarEntry', () => {
 
 	test('resumed is overridden when the user becomes blocked again', () => {
 		const { svc, statusbar, storageService } = createEntry({ entitlement: ChatEntitlement.Free, quotas: { premiumChat: available }, persisted: 'resumed' });
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Copilot Resumed');
+		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
 
 		svc.quotas = { premiumChat: exhausted };
 		svc.fireQuotaExceeded();

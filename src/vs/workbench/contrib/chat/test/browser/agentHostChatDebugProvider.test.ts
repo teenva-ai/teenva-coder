@@ -398,7 +398,7 @@ suite('AgentHostChatDebugContribution - live refresh', () => {
 		return {
 			...createSessionState({
 				resource: backendSession.toString(),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Session',
 				status: SessionStatus.Idle,
 				createdAt: new Date(0).toISOString(),

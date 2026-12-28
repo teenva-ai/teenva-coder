@@ -39,5 +39,5 @@ export function parseSessionInitiator(value: string): Implementation {
 }
 
 export function getLegacySessionInitiator(provider: string, external: boolean): Implementation {
-	return { name: !external ? 'vscode' : provider === 'copilotcli' || provider === 'copilot' ? 'github/autopilot' : provider };
+	return { name: !external ? 'vscode' : provider === 'teenva' || provider === 'copilot' ? 'github/autopilot' : provider };
 }

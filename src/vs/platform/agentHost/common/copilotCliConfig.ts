@@ -177,7 +177,7 @@ export const AgentHostCopilotExecutionSubagentModelSettingId = 'chat.agentHost.c
 
 export const DEFAULT_COPILOT_EXECUTION_SUBAGENT_MODEL = 'gpt-5.6-luna';
 
-export const CopilotLocalIndexEnabledSettingId = 'github.copilot.chat.localIndex.enabled';
+export const CopilotLocalIndexEnabledSettingId = 'teenva.agent.chat.localIndex.enabled';
 
 export const AgentHostOpus48PromptEnabledSettingId = 'chat.agentHost.opus48Prompt.enabled';
 
@@ -215,7 +215,7 @@ export type CopilotMemoryMode = typeof copilotMemoryModeValues[number];
 
 export const CopilotSkillCharBudgetSettingId = 'chat.copilot.skillCharBudget';
 
-export const CopilotAutoModeTierOverrideSettingId = 'github.copilot.chat.autoModeTierOverride';
+export const CopilotAutoModeTierOverrideSettingId = 'teenva.agent.chat.autoModeTierOverride';
 
 export const AgentHostCopilotModelCapabilityOverridesSettingId = 'chat.agentHost.copilot.modelCapabilityOverrides';
 
@@ -568,7 +568,7 @@ export const copilotCliConfigSchema = createSchema({
 					type: 'array',
 					items: { type: 'string', title: localize('agentHost.config.modelCapabilityOverrides.availableTools.item.title', "Tool Name or Pattern") },
 					title: localize('agentHost.config.modelCapabilityOverrides.availableTools.title', "Available Tools"),
-					description: localize('agentHost.config.modelCapabilityOverrides.availableTools.description', "When set, only matching tools are available to sessions on this model. Patterns: bare tool names, `builtin:*` or `builtin:<name>` (Teenva AI runtime tools), `mcp:*` or `mcp:<name>` (MCP server tools), and `custom:*` or `custom:<name>` (every tool VS Code registers with the SDK, including the agent host's own terminal tools); a bare `*` expands to all three sources. Applied when the session launches or resumes."),
+					description: localize('agentHost.config.modelCapabilityOverrides.availableTools.description', "When set, only matching tools are available to sessions on this model. Patterns: bare tool names, `builtin:*` or `builtin:<name>` (Teenva AI runtime tools), `mcp:*` or `mcp:<name>` (MCP server tools), and `custom:*` or `custom:<name>` (every tool Teenva Coder registers with the SDK, including the agent host's own terminal tools); a bare `*` expands to all three sources. Applied when the session launches or resumes."),
 				},
 				excludedTools: {
 					type: 'array',
@@ -610,7 +610,7 @@ export const copilotCliConfigSchema = createSchema({
 	[CopilotCliConfigKey.LocalModelLlamaServerPath]: schemaProperty<string>({
 		type: 'string',
 		title: localize('agentHost.config.localModelLlamaServerPath.title', "llama-server Path"),
-		description: localize('agentHost.config.localModelLlamaServerPath.description', "Absolute path to the llama-server executable that serves on-device models. VS Code doesn't install llama.cpp."),
+		description: localize('agentHost.config.localModelLlamaServerPath.description', "Absolute path to the llama-server executable that serves on-device models. Teenva Coder doesn't install llama.cpp."),
 		default: '',
 	}),
 	[CopilotCliConfigKey.LocalModelAccountGate]: schemaProperty<boolean>({

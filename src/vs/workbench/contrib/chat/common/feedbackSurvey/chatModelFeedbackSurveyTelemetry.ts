@@ -15,7 +15,7 @@
  * Events that carry no `comment` are also mirrored to VS Code telemetry by the survey service, so
  * the multiple choice funnel is available without restricted access. Free text never is.
  */
-export const CHAT_MODEL_FEEDBACK_SURVEY_TELEMETRY_COMMAND_ID = '_github.copilot.chat.reportModelFeedbackSurvey';
+export const CHAT_MODEL_FEEDBACK_SURVEY_TELEMETRY_COMMAND_ID = '_teenva.agent.chat.reportModelFeedbackSurvey';
 
 export type ChatModelFeedbackSurveyEventKind =
 	/** The pill became available on a response. */

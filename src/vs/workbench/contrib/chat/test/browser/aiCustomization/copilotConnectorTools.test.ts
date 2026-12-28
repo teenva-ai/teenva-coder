@@ -175,9 +175,9 @@ function chatServiceWithActiveTurn(options: { readonly canceled: boolean }) {
 
 suite('CopilotConnectorTools', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
-	const chat = URI.parse('agent-host-copilotcli:/session-1');
-	const subagentChat = URI.parse('agent-host-copilotcli:/session-1#subagent-1');
-	const otherSession = URI.parse('agent-host-copilotcli:/session-2');
+	const chat = URI.parse('agent-host-teenva:/session-1');
+	const subagentChat = URI.parse('agent-host-teenva:/session-1#subagent-1');
+	const otherSession = URI.parse('agent-host-teenva:/session-2');
 	const slackIcon = URI.parse('https://example.com/slack.png');
 	const catalog = [
 		{ ...connector('githubcopilotslackmcp', 'Slack', 'not_connected', 'Search and send Slack messages.'), icon: slackIcon },

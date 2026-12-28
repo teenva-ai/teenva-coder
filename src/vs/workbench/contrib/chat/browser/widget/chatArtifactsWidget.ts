@@ -263,7 +263,7 @@ export class ChatArtifactsWidget extends Disposable {
 	private async _openMemoryFileArtifact(uri: URI): Promise<void> {
 		const { memoryPath, sessionResource } = ChatMemoryFileResource.parse(uri);
 		const resolvedUriStr: string | undefined = await this._commandService.executeCommand(
-			'github.copilot.chat.tools.memory.resolveMemoryFileUri',
+			'teenva.agent.chat.tools.memory.resolveMemoryFileUri',
 			memoryPath,
 			sessionResource,
 		);

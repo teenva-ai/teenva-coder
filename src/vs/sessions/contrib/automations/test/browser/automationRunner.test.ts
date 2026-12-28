@@ -24,7 +24,7 @@ suite('AutomationRunner', () => {
 		id: 'automation',
 		name: 'Review',
 		prompt: 'Review changes',
-		target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+		target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 		schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
 		enabled: true,
 		createdAt: '2026-01-01T00:00:00Z',
@@ -35,7 +35,7 @@ suite('AutomationRunner', () => {
 		automationId: automation.id,
 		status: 'running',
 		trigger: 'manual',
-		sessionResource: URI.parse('agent-host-copilotcli:/session'),
+		sessionResource: URI.parse('agent-host-teenva:/session'),
 		startedAt: '2026-01-01T00:00:00Z',
 	};
 
@@ -98,7 +98,7 @@ suite('AutomationRunner', () => {
 			token.cancel();
 			return { kind: 'dispatched', run: queued, whenCompleted: Promise.resolve() };
 		});
-		const operation = runner.runOnce({ ...automation, conversation: { sessionResource: run.sessionResource!, chatResource: URI.parse('agent-host-copilotcli:/peer') } }, token.token);
+		const operation = runner.runOnce({ ...automation, conversation: { sessionResource: run.sessionResource!, chatResource: URI.parse('agent-host-teenva:/peer') } }, token.token);
 		const dispatch = await operation.whenDispatched;
 		await operation.whenCompleted;
 		assert.deepStrictEqual({ dispatch, calls, errors }, { dispatch: { kind: 'queued', run: queued }, calls: ['automation'], errors: [] });

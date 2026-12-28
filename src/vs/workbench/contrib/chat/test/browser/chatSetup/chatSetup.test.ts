@@ -62,7 +62,7 @@ suite('buildUpgradeUrlWithRedirect', () => {
 		);
 		const { redirectHost, vscodeUri } = parseRedirectUrl(result);
 		assert.strictEqual(redirectHost, 'vscode.dev');
-		assert.strictEqual(vscodeUri, 'vscode://GitHub.copilot-chat/upgrade-success');
+		assert.strictEqual(vscodeUri, 'vscode://Teenva.agent-chat/upgrade-success');
 	});
 
 	test('insider quality uses insiders.vscode.dev host', () => {
@@ -73,7 +73,7 @@ suite('buildUpgradeUrlWithRedirect', () => {
 		);
 		const { redirectHost, vscodeUri } = parseRedirectUrl(result);
 		assert.strictEqual(redirectHost, 'insiders.vscode.dev');
-		assert.strictEqual(vscodeUri, 'vscode-insiders://GitHub.copilot-chat/upgrade-success');
+		assert.strictEqual(vscodeUri, 'vscode-insiders://Teenva.agent-chat/upgrade-success');
 	});
 
 	test('undefined quality defaults to insiders.vscode.dev host', () => {
@@ -84,7 +84,7 @@ suite('buildUpgradeUrlWithRedirect', () => {
 		);
 		const { redirectHost, vscodeUri } = parseRedirectUrl(result);
 		assert.strictEqual(redirectHost, 'insiders.vscode.dev');
-		assert.strictEqual(vscodeUri, 'code-oss://GitHub.copilot-chat/upgrade-success');
+		assert.strictEqual(vscodeUri, 'code-oss://Teenva.agent-chat/upgrade-success');
 	});
 
 	test('appends with & when base URL already has query params', () => {
@@ -113,7 +113,7 @@ suite('buildUpgradeUrlWithRedirect', () => {
 		);
 		assert.ok(result.startsWith('https://github.example.com/github-copilot/upgrade?utm_source=vscode&return_to='));
 		const { vscodeUri } = parseRedirectUrl(result);
-		assert.strictEqual(vscodeUri, 'vscode://GitHub.copilot-chat/upgrade-success');
+		assert.strictEqual(vscodeUri, 'vscode://Teenva.agent-chat/upgrade-success');
 	});
 });
 

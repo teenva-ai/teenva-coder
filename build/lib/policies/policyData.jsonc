@@ -214,7 +214,7 @@
                 "status": "notApplicable"
             },
             "referencedSettings": [
-                "github.copilot.chat.claudeAgent.enabled"
+                "teenva.agent.chat.claudeAgent.enabled"
             ]
         },
         {
@@ -289,7 +289,7 @@
                 "status": "enforced"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.captureContent"
+                "teenva.agent.chat.otel.captureContent"
             ]
         },
         {
@@ -310,7 +310,7 @@
                 "status": "partial"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.captureIdentity"
+                "teenva.agent.chat.otel.captureIdentity"
             ]
         },
         {
@@ -331,7 +331,7 @@
                 "status": "enforced"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.enabled"
+                "teenva.agent.chat.otel.enabled"
             ]
         },
         {
@@ -376,7 +376,7 @@
                 "status": "partial"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.exporterType"
+                "teenva.agent.chat.otel.exporterType"
             ]
         },
         {
@@ -397,7 +397,7 @@
                 "status": "partial"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.headers"
+                "teenva.agent.chat.otel.headers"
             ]
         },
         {
@@ -418,7 +418,7 @@
                 "status": "enforced"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.otlpEndpoint"
+                "teenva.agent.chat.otel.otlpEndpoint"
             ]
         },
         {
@@ -439,7 +439,7 @@
                 "status": "enforced"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.protocol"
+                "teenva.agent.chat.otel.protocol"
             ]
         },
         {
@@ -460,7 +460,7 @@
                 "status": "enforced"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.outfile"
+                "teenva.agent.chat.otel.outfile"
             ]
         },
         {
@@ -481,7 +481,7 @@
                 "status": "enforced"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.resourceAttributes"
+                "teenva.agent.chat.otel.resourceAttributes"
             ]
         },
         {
@@ -502,7 +502,7 @@
                 "status": "enforced"
             },
             "referencedSettings": [
-                "github.copilot.chat.otel.serviceName"
+                "teenva.agent.chat.otel.serviceName"
             ]
         },
         {
@@ -1170,13 +1170,13 @@
             }
         },
         {
-            "key": "github.copilot.chat.reviewAgent.enabled",
+            "key": "teenva.agent.chat.reviewAgent.enabled",
             "name": "CopilotReviewAgent",
             "category": "InteractiveSession",
             "minimumVersion": "1.104",
             "localization": {
                 "description": {
-                    "key": "github.copilot.chat.reviewAgent.enabled",
+                    "key": "teenva.agent.chat.reviewAgent.enabled",
                     "value": "Enables the code review agent."
                 }
             },
@@ -1188,13 +1188,13 @@
             }
         },
         {
-            "key": "github.copilot.chat.reviewSelection.enabled",
+            "key": "teenva.agent.chat.reviewSelection.enabled",
             "name": "CopilotReviewSelection",
             "category": "InteractiveSession",
             "minimumVersion": "1.104",
             "localization": {
                 "description": {
-                    "key": "github.copilot.chat.reviewSelection.enabled",
+                    "key": "teenva.agent.chat.reviewSelection.enabled",
                     "value": "Enables code review on current selection."
                 }
             },
@@ -1206,13 +1206,13 @@
             }
         },
         {
-            "key": "github.copilot.nextEditSuggestions.enabled",
+            "key": "teenva.agent.nextEditSuggestions.enabled",
             "name": "CopilotNextEditSuggestions",
             "category": "InteractiveSession",
             "minimumVersion": "1.99",
             "localization": {
                 "description": {
-                    "key": "github.copilot.nextEditSuggestions.enabled",
+                    "key": "teenva.agent.nextEditSuggestions.enabled",
                     "value": "Whether to enable next edit suggestions (NES). NES can propose a next edit based on your recent changes."
                 }
             },

@@ -3160,7 +3160,7 @@ suite('PromptsService', () => {
 			const extension = {
 				identifier: { value: 'test.my-extension' },
 			} as IExtensionDescription;
-			const sessionTypes = ['copilotcli'];
+			const sessionTypes = ['teenva'];
 
 			await mockFiles(fileService, [
 				{
@@ -3682,7 +3682,7 @@ suite('PromptsService', () => {
 			enabledApiProposals: ['chatParticipantPrivate']
 		} as unknown as IExtensionDescription;
 
-		const sessionTypes = ['copilotcli'];
+		const sessionTypes = ['teenva'];
 
 		await mockFiles(fileService, [
 			{

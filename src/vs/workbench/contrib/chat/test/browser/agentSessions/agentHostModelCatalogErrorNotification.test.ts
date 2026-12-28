@@ -16,7 +16,7 @@ suite('AgentHostModelCatalogErrorNotification', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('shows the host error in the agent\'s sessions until it clears', () => {
-		const sessionType = 'remote-aG9zdC5leGFtcGxlOjgwODA-copilotcli';
+		const sessionType = 'remote-aG9zdC5leGFtcGxlOjgwODA-teenva';
 		const calls: (Pick<IChatInputNotification, 'id' | 'message' | 'description' | 'sessionTypes'> | string)[] = [];
 		const instantiationService = store.add(new TestInstantiationService());
 		instantiationService.stub(IChatInputNotificationService, {

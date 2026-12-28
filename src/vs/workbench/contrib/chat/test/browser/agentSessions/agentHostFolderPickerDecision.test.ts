@@ -13,9 +13,9 @@ suite('resolveFolderPickerDecisionUpdate', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	const provider = 'copilotcli';
-	const sessionA = URI.parse('agent-host-copilotcli:/a');
-	const sessionB = URI.parse('agent-host-copilotcli:/b');
+	const provider = 'teenva';
+	const sessionA = URI.parse('agent-host-teenva:/a');
+	const sessionB = URI.parse('agent-host-teenva:/b');
 	const frontend = URI.file('/ws/frontend');
 	const backend = URI.file('/ws/backend');
 

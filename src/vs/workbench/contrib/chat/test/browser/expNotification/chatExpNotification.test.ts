@@ -30,7 +30,7 @@ suite('ChatExpNotification', () => {
 		id: 'auto-tier-nudge',
 		title: 'Auto now picks stronger models',
 		description: 'Auto routes each request to the best available model.',
-		match: { sessionTypes: ['copilotcli'], selectedModels: ['gpt-4o'] },
+		match: { sessionTypes: ['teenva'], selectedModels: ['gpt-4o'] },
 		actions: [
 			{ id: 'learn', kind: 'command', label: 'Learn More', commandId: 'vscode.open', args: ['https://aka.ms/x'] },
 			{ id: 'switch', kind: 'switchToModel', label: 'Switch to Auto', model: 'auto', config: { thinkingLevel: 'high' } },
@@ -60,7 +60,7 @@ suite('ChatExpNotification', () => {
 				severity: ChatInputNotificationSeverity.Info,
 				message: 'Auto now picks stronger models',
 				description: 'Auto routes each request to the best available model.',
-				match: { sessionTypes: ['copilotcli'], selectedModels: ['gpt-4o'], excludeSelectedModels: [] },
+				match: { sessionTypes: ['teenva'], selectedModels: ['gpt-4o'], excludeSelectedModels: [] },
 				signature: undefined,
 				actions: [
 					{ kind: ChatInputNotificationActionKind.Command, label: 'Learn More', telemetryActionId: 'learn', commandId: 'vscode.open', commandArgs: ['https://aka.ms/x'], matchesModel: undefined },
@@ -129,10 +129,10 @@ suite('ChatExpNotification', () => {
 		suite('matching', () => {
 
 			const context = (overrides: Partial<IChatExpNotificationMatchContext> = {}): IChatExpNotificationMatchContext => ({
-				sessionType: 'agent-host-copilotcli',
-				harness: 'copilotcli',
-				selectedModelId: 'agent-host-copilotcli:claude-sonnet-4.5',
-				selectedModelAliases: ['claude-sonnet-4.5', 'claude-sonnet-4.5', 'Claude Sonnet 4.5', 'agent-host-copilotcli'],
+				sessionType: 'agent-host-teenva',
+				harness: 'teenva',
+				selectedModelId: 'agent-host-teenva:claude-sonnet-4.5',
+				selectedModelAliases: ['claude-sonnet-4.5', 'claude-sonnet-4.5', 'Claude Sonnet 4.5', 'agent-host-teenva'],
 				...overrides,
 			});
 
@@ -144,10 +144,10 @@ suite('ChatExpNotification', () => {
 
 			test('a session selector matches either the session type or its harness', () => {
 				assert.deepStrictEqual([
-					matches({ sessionTypes: ['copilotcli'] }),
-					matches({ sessionTypes: ['agent-host-copilotcli'] }),
-					matches({ sessionTypes: ['copilotcli'] }, { sessionType: 'remote-foo-copilotcli' }),
-					matches({ sessionTypes: ['agent-host-copilotcli'] }, { sessionType: 'remote-foo-copilotcli' }),
+					matches({ sessionTypes: ['teenva'] }),
+					matches({ sessionTypes: ['agent-host-teenva'] }),
+					matches({ sessionTypes: ['teenva'] }, { sessionType: 'remote-foo-teenva' }),
+					matches({ sessionTypes: ['agent-host-teenva'] }, { sessionType: 'remote-foo-teenva' }),
 					matches({ sessionTypes: ['local'] }),
 					matches({ sessionTypes: ['local'] }, { sessionType: 'local', harness: undefined }),
 				], [true, true, true, false, false, true]);
@@ -168,9 +168,9 @@ suite('ChatExpNotification', () => {
 
 			test('an excluded model suppresses the notification', () => {
 				assert.deepStrictEqual([
-					matches({ sessionTypes: ['copilotcli'], excludeSelectedModels: ['auto'] }),
-					matches({ sessionTypes: ['copilotcli'], excludeSelectedModels: ['claude-sonnet-4.5'] }),
-					matches({ sessionTypes: ['copilotcli'], excludeSelectedModels: ['Claude Sonnet 4.5'] }),
+					matches({ sessionTypes: ['teenva'], excludeSelectedModels: ['auto'] }),
+					matches({ sessionTypes: ['teenva'], excludeSelectedModels: ['claude-sonnet-4.5'] }),
+					matches({ sessionTypes: ['teenva'], excludeSelectedModels: ['Claude Sonnet 4.5'] }),
 					matches({ excludeSelectedModels: ['auto'] }, { selectedModelId: undefined, selectedModelAliases: undefined }),
 				], [true, false, false, true]);
 			});
@@ -181,7 +181,7 @@ suite('ChatExpNotification', () => {
 					matches({ selectedModels: ['Claude Sonnet 4.5'] }),
 					matches({ selectedModels: ['claude-sonnet-4.5'] }, { selectedModelId: 'copilot/claude-sonnet-4.5', selectedModelAliases: undefined }),
 					matches({ selectedModels: ['gpt-4o'] }),
-					matches({ sessionTypes: ['copilotcli'], selectedModels: ['gpt-4o'] }),
+					matches({ sessionTypes: ['teenva'], selectedModels: ['gpt-4o'] }),
 				], [true, true, true, false, false]);
 			});
 		});
@@ -222,7 +222,7 @@ suite('ChatExpNotification', () => {
 					getTreatment: async <T extends string | number | boolean>() => (treatments.length > 1 ? treatments.shift() : treatments[0]) as T,
 				} satisfies IWorkbenchAssignmentService,
 				notificationService,
-				{ getChatSessionContribution: (type: string) => type === 'agent-host-copilotcli' ? { agentHostProviderId: 'copilotcli' } : undefined } as IChatSessionsService,
+				{ getChatSessionContribution: (type: string) => type === 'agent-host-teenva' ? { agentHostProviderId: 'teenva' } : undefined } as IChatSessionsService,
 				configurationService,
 				{ sentiment: entitlementSentiment, onDidChangeSentiment: onDidChangeSentiment.event } as IChatEntitlementService,
 				store.add(new InMemoryStorageService()),
@@ -239,7 +239,7 @@ suite('ChatExpNotification', () => {
 
 		function context(overrides: Partial<IChatInputNotificationContext> = {}): IChatInputNotificationContext {
 			return {
-				sessionType: 'agent-host-copilotcli',
+				sessionType: 'agent-host-teenva',
 				sessionResource: undefined,
 				deferredNotificationsEnabled: true,
 				isTransientChat: false,
@@ -250,7 +250,7 @@ suite('ChatExpNotification', () => {
 		}
 
 		test('registers a namespaced notification bound to the payload targeting', async () => {
-			const test = createContribution([payload({ ...validNotification, match: { sessionTypes: ['copilotcli'] } })]);
+			const test = createContribution([payload({ ...validNotification, match: { sessionTypes: ['teenva'] } })]);
 			await test.settled();
 			const registered = test.notifications.get('chat.expNotification.auto-tier-nudge');
 
@@ -323,7 +323,7 @@ suite('ChatExpNotification', () => {
 		});
 
 		test('stops matching when chat UI is hidden by policy', async () => {
-			const test = createContribution([payload({ ...validNotification, match: { sessionTypes: ['copilotcli'] } })]);
+			const test = createContribution([payload({ ...validNotification, match: { sessionTypes: ['teenva'] } })]);
 			await test.settled();
 			const registered = test.notifications.get('chat.expNotification.auto-tier-nudge');
 			const beforeHide = registered?.when?.(context());
@@ -337,7 +337,7 @@ suite('ChatExpNotification', () => {
 		});
 
 		test('stops matching when AI features are disabled, without unregistering', async () => {
-			const test = createContribution([payload({ ...validNotification, match: { sessionTypes: ['copilotcli'] } })]);
+			const test = createContribution([payload({ ...validNotification, match: { sessionTypes: ['teenva'] } })]);
 			await test.settled();
 			const registered = test.notifications.get('chat.expNotification.auto-tier-nudge');
 			const beforeDisable = registered?.when?.(context());

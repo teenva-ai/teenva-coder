@@ -33,7 +33,7 @@ suite('AgentHostPromptCacheNotification', () => {
 			storageService,
 			new NullLogService(),
 		));
-		const sessionResource = URI.parse('vscode-chat-session://agent-host-copilotcli/session-1');
+		const sessionResource = URI.parse('vscode-chat-session://agent-host-teenva/session-1');
 		const subscription = new TestSessionSubscription(createState('2026-07-24T11:49:59.999Z'));
 		store.add(contribution.trackSession(sessionResource, subscription));
 
@@ -66,7 +66,7 @@ suite('AgentHostPromptCacheNotification', () => {
 			store.add(new InMemoryStorageService()),
 			new NullLogService(),
 		));
-		const sessionResource = URI.parse('vscode-chat-session://agent-host-copilotcli/session-1');
+		const sessionResource = URI.parse('vscode-chat-session://agent-host-teenva/session-1');
 		const subscription = new TestSessionSubscription(createState('2026-07-24T12:01:00.000Z'));
 		store.add(contribution.trackSession(sessionResource, subscription));
 		await Promise.resolve();
@@ -86,7 +86,7 @@ suite('AgentHostPromptCacheNotification', () => {
 			store.add(new InMemoryStorageService()),
 			new NullLogService(),
 		));
-		const sessionResource = URI.parse('vscode-chat-session://agent-host-copilotcli/session-1');
+		const sessionResource = URI.parse('vscode-chat-session://agent-host-teenva/session-1');
 		const subscription = new TestSessionSubscription(createState('2026-07-24T12:01:00.000Z'));
 		store.add(contribution.trackSession(sessionResource, subscription));
 		await Promise.resolve();
@@ -107,7 +107,7 @@ suite('AgentHostPromptCacheNotification', () => {
 			store.add(new InMemoryStorageService()),
 			new NullLogService(),
 		));
-		const sessionResource = URI.parse('vscode-chat-session://agent-host-copilotcli/session-1');
+		const sessionResource = URI.parse('vscode-chat-session://agent-host-teenva/session-1');
 		const subscription = new TestSessionSubscription(createState('2026-07-24T11:49:59.999Z'));
 		store.add(contribution.trackSession(sessionResource, subscription));
 		await Promise.resolve();
@@ -171,8 +171,8 @@ class TestSessionSubscription implements IAgentSubscription<SessionState> {
 function createState(cacheExpiresAt: string): SessionState {
 	return {
 		...createSessionState({
-			resource: 'ahp-session://copilotcli/session-1',
-			provider: 'copilotcli',
+			resource: 'ahp-session://teenva/session-1',
+			provider: 'teenva',
 			title: 'Session',
 			status: SessionStatus.Idle,
 			createdAt: new Date().toISOString(),

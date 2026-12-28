@@ -52,7 +52,7 @@ suite('chatSessionObserver', () => {
 	}
 
 	test('presence: a chat in another window than the one with focus is not focused', () => {
-		const session = URI.parse('copilotcli:/s1');
+		const session = URI.parse('teenva:/s1');
 		let auxiliaryFocused = true;
 		const { widget } = observerWidget(session, true, () => auxiliaryFocused);
 		const activeWindow = store.add(new Emitter<number>());
@@ -65,7 +65,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('presence: a chat that is hidden is no longer visible or focused', () => {
-		const session = URI.parse('copilotcli:/s1');
+		const session = URI.parse('teenva:/s1');
 		const { widget, hide } = observerWidget(session, true);
 		const service = observer([widget], widget);
 		const before = service.activeSessions.map(a => [a.windowFocused, a.inputFocused]);
@@ -74,7 +74,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('presence: each chat is watched once, from when it is added until it is removed, and an unchanged presence fires nothing', () => {
-		const session = URI.parse('copilotcli:/s1');
+		const session = URI.parse('teenva:/s1');
 		const shown = observerWidget(session, true);
 		const listeners: string[] = [];
 		const watched = (name: string) => (listener: () => void) => { listeners.push(`+${name}`); const off = shown.widget.onDidHide(listener); return { dispose: () => { listeners.push(`-${name}`); off.dispose(); } }; };
@@ -98,7 +98,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('presence: a session shown in two chats is focused when the second one is', () => {
-		const session = URI.parse('copilotcli:/s1');
+		const session = URI.parse('teenva:/s1');
 		const first = observerWidget(session).widget;
 		const second = observerWidget(session, true).widget;
 		const service = observer([first, second], second);
@@ -109,7 +109,7 @@ suite('chatSessionObserver', () => {
 		const drafts = store.add(new ChatSuggestedRequestService());
 		const resolved: IChatSuggestedRequestResolution[] = [];
 		store.add(drafts.onDidResolveSuggestedRequest(r => resolved.push(r)));
-		const session = URI.parse('copilotcli:/s1');
+		const session = URI.parse('teenva:/s1');
 		drafts.setSuggestedRequest({ id: 'd1', session, text: 'Stop retrying the same test', label: 'Suggested', createdAt: 1 });
 		drafts.setSuggestedRequest({ id: 'd2', session, text: 'Run the full suite', label: 'Suggested', createdAt: 2 });
 		assert.deepStrictEqual(drafts.getSuggestedRequests(session).map(d => d.id), ['d2']);
@@ -125,7 +125,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('input suggestions: ghost text on an empty input or a prefix, and a submission tied to the accept', async () => {
-		const session = URI.parse('copilotcli:/s1');
+		const session = URI.parse('teenva:/s1');
 		const model = store.add(createTextModel('', null, undefined, URI.from({ scheme: Schemas.vscodeChatInput, path: '/input-1' })));
 		const options: unknown[] = [];
 		const widget = {
@@ -266,7 +266,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('answer surfaces: each question\'s answer box gets its own words, and a multi-question answer goes with its suggestion', async () => {
-		const session = URI.parse('agent-host-copilotcli:/s7');
+		const session = URI.parse('agent-host-teenva:/s7');
 		const { service, states, submissions, provide, provider, answerBox } = suggestionHarness(session);
 		service.setSuggestion(session, { id: 'm1', answer: { questionId: 'c1', questions: [{ selectedOptions: ['Weekly'] }, { freeform: 'Personal' }] } });
 		const claim = store.add(service.claimAnswerSurface(session, 'answer', 'c1'));
@@ -356,7 +356,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('input suggestions: Esc dismisses it for good; only a newer one shows again', async () => {
-		const session = URI.parse('agent-host-copilotcli:/s4');
+		const session = URI.parse('agent-host-teenva:/s4');
 		const { service, states, provide, provider } = suggestionHarness(session);
 		service.setSuggestion(session, { id: 'r1', text: 'Dig deeper on Helmsignal.' });
 		const shown = (await provide())!;
@@ -370,7 +370,7 @@ suite('chatSessionObserver', () => {
 
 	test('input suggestions: a new one always replaces the last; it shows only over input it continues', async () => {
 		// The runtime keeps what the user typed before it offers a reply; the service only renders.
-		const session = URI.parse('agent-host-copilotcli:/s5');
+		const session = URI.parse('agent-host-teenva:/s5');
 		const { service, provide, input } = suggestionHarness(session);
 		service.setSuggestion(session, { id: 'r1', text: 'Commit it, but don\'t push yet.' });
 		input.setValue('Not yet, first');
@@ -382,7 +382,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('input suggestions: a send after Tab took the suggestion names it while the composer starts from it, also once it is withdrawn; one without a take names none', async () => {
-		const session = URI.parse('copilotcli:/s8');
+		const session = URI.parse('teenva:/s8');
 		const model = store.add(createTextModel('', null, undefined, URI.from({ scheme: Schemas.vscodeChatInput, path: '/input-8' })));
 		const widget = {
 			viewModel: { sessionResource: session, model: { hasRequests: true } }, visible: true, onDidShow: Event.None, onDidChangeViewModel: Event.None, input: { boundSessionResource: session }, getInput: () => model.getValue(),
@@ -426,8 +426,8 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('input suggestions: switching sessions or sending drops the ghost text the input still holds', async () => {
-		const a = URI.parse('agent-host-copilotcli:/a');
-		const b = URI.parse('agent-host-copilotcli:/b');
+		const a = URI.parse('agent-host-teenva:/a');
+		const b = URI.parse('agent-host-teenva:/b');
 		const input = store.add(createTextModel('', null, undefined, URI.from({ scheme: Schemas.vscodeChatInput, path: '/input-3' })));
 		const calls: string[] = [];
 		const inline = { stop: () => calls.push('stop'), trigger: () => calls.push('trigger'), state: observableValue('state', undefined) };
@@ -471,7 +471,7 @@ suite('chatSessionObserver', () => {
 
 
 	test('attention: an OS notification goes the needs-input way (window attention, then a toast that opens the session), unless notifications are off', async () => {
-		const session = URI.parse('agent-host-copilotcli:/s11');
+		const session = URI.parse('agent-host-teenva:/s11');
 		const calls: string[] = [];
 		const host = {
 			focus: async (_w: unknown, o?: { mode: number }) => { calls.push(`focus:${o?.mode}`); },
@@ -499,7 +499,7 @@ suite('chatSessionObserver', () => {
 	});
 
 	test('attention: clearing a session\'s mark closes its OS notification', async () => {
-		const session = URI.parse('agent-host-copilotcli:/s12');
+		const session = URI.parse('agent-host-teenva:/s12');
 		const tokens: CancellationToken[] = [];
 		const host = {
 			focus: async () => { },

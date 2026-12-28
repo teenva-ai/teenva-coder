@@ -3,13 +3,22 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { TelemetryConfig } from '@microsoft/copilot-sdk';
 import type { URI } from '../../../../base/common/uri.js';
 import { createDecorator } from '../../../instantiation/common/instantiation.js';
 import { IAgentSessionComparisonMetadata } from '../state/sessionState.js';
 import type { IAgentHostFirstResponseDiagnostic, IAgentHostTurnTimingDiagnostic } from './agentHostTiming.js';
 import type { IChatUserInteractionTiming } from '../../../otel/common/chatUserInteraction.js';
 
+
+/** Where a runtime sends its traces and metrics. */
+export interface IAgentTelemetryExportConfig {
+	otlpEndpoint?: string;
+	otlpProtocol?: 'http/json' | 'http/protobuf';
+	filePath?: string;
+	exporterType?: string;
+	sourceName?: string;
+	captureContent?: boolean;
+}
 
 /**
  * Lean service that wires the @microsoft/copilot-sdk telemetry hook to either:
@@ -73,7 +82,7 @@ export interface IAgentHostOTelService {
 	 * starting the loopback receiver + store on first call when in DB mode.
 	 * Resolves to `undefined` when telemetry is disabled.
 	 */
-	getSdkTelemetryConfig(): Promise<TelemetryConfig | undefined>;
+	getSdkTelemetryConfig(): Promise<IAgentTelemetryExportConfig | undefined>;
 
 	/** Resolve provider-neutral native SDK destinations. Logs and metrics always
 	 * use {@link IAgentHostNativeOTelConfig.external}; only traces use the DB loopback. */

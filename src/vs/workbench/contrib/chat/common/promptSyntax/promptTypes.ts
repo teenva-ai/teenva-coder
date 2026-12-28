@@ -66,7 +66,7 @@ export const ALL_PROMPTS_LANGUAGE_SELECTOR: LanguageSelector = [PROMPT_LANGUAGE_
 /**
  * Configuration key for enabling file logging for the agent debug log.
  */
-export const AGENT_DEBUG_LOG_FILE_LOGGING_ENABLED_SETTING = 'github.copilot.chat.agentDebugLog.fileLogging.enabled';
+export const AGENT_DEBUG_LOG_FILE_LOGGING_ENABLED_SETTING = 'teenva.agent.chat.agentDebugLog.fileLogging.enabled';
 
 /**
  * Configuration key for enabling agent debug logging for agent host (Copilot CLI) sessions.
@@ -194,7 +194,7 @@ export function getSourceDescription(source: PromptFileSource): string | undefin
 		case PromptFileSource.ClaudePersonal:
 			return localize('source.claudePersonal', "Global (only used by Claude agents)");
 		case PromptFileSource.UserData:
-			return localize('source.userData', "Global (roams with Settings Sync, only used by VS Code)");
+			return localize('source.userData', "Global (roams with Settings Sync, only used by Teenva Coder)");
 		case PromptFileSource.ConfigWorkspace:
 			return localize('source.configWorkspace', "Workspace (contributed from settings)");
 		case PromptFileSource.ConfigPersonal:

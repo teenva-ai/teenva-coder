@@ -142,7 +142,7 @@ export class ChatArtifactPillSource extends Disposable {
 	private async openResource(uri: URI): Promise<void> {
 		if (ChatMemoryFileResource.isChatMemoryFileUri(uri)) {
 			const { memoryPath, sessionResource } = ChatMemoryFileResource.parse(uri);
-			const resolved: string | undefined = await this.commandService.executeCommand('github.copilot.chat.tools.memory.resolveMemoryFileUri', memoryPath, sessionResource);
+			const resolved: string | undefined = await this.commandService.executeCommand('teenva.agent.chat.tools.memory.resolveMemoryFileUri', memoryPath, sessionResource);
 			if (!resolved) {
 				throw new Error(localize('chat.artifactPill.unresolvedMemory', "The memory artifact could not be resolved."));
 			}

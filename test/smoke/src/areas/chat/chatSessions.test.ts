@@ -70,7 +70,7 @@ const AGENT_HOST_SESSIONS: readonly SessionConfig[] = [
 	{ name: 'Agent Host Copilot', command: 'smoketest.openAgentHostChat', kind: 'editor', agentHost: true, scenarioId: 'smoke-chat-sessions-agent-host', reply: 'MOCKED_CHAT_SESSIONS_AGENT_HOST_RESPONSE', scenarioId2: 'smoke-chat-sessions-agent-host-2', reply2: 'MOCKED_CHAT_SESSIONS_AGENT_HOST_RESPONSE_2' },
 ];
 
-const AGENT_HOST_COPILOT_SCHEME = 'agent-host-copilotcli';
+const AGENT_HOST_COPILOT_SCHEME = 'agent-host-teenva';
 const AGENT_HOST_TOKEN = 'smoketest-fake-agent-host-token';
 const AGENT_HOST_WARMUP_SCENARIO_ID = 'smoke-chat-sessions-agent-host-warmup';
 const AGENT_HOST_WARMUP_REPLY = 'MOCKED_CHAT_SESSIONS_AGENT_HOST_WARMUP_RESPONSE';
@@ -135,16 +135,16 @@ async function preseedChatSessionProfile(userDataDir: string | undefined, mockSe
 	const settingsPath = path.join(userDataDir, 'User', 'settings.json');
 	fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
 	fs.writeFileSync(settingsPath, JSON.stringify({
-		'github.copilot.advanced.debug.overrideProxyUrl': mockServerUrl,
-		'github.copilot.advanced.debug.overrideCapiUrl': mockServerUrl,
-		'github.copilot.advanced.debug.overrideAuthType': 'token',
+		'teenva.agent.advanced.debug.overrideProxyUrl': mockServerUrl,
+		'teenva.agent.advanced.debug.overrideCapiUrl': mockServerUrl,
+		'teenva.agent.advanced.debug.overrideAuthType': 'token',
 		'chat.allowAnonymousAccess': true,
-		'github.copilot.chat.githubMcpServer.enabled': false,
+		'teenva.agent.chat.githubMcpServer.enabled': false,
 		'chat.mcp.discovery.enabled': false,
 		'chat.mcp.enabled': false,
 		'chat.disableAIFeatures': false,
 		'chat.agentHost.claudeAgent.enabled': true,
-		'github.copilot.chat.backgroundAgent.enabled': true,
+		'teenva.agent.chat.backgroundAgent.enabled': true,
 		'chat.tools.riskAssessment.enabled': false,
 		...settings,
 	}, undefined, '\t'));

@@ -389,7 +389,7 @@ suite('Workbench - RunTestTool', () => {
 				assert.deepStrictEqual({ error: !!result.toolResultError, text: resultText(result) }, {
 					error: true,
 					text: [
-						'No VS Code tests matched the requested files. The request has not been validated.',
+						'No Teenva Coder tests matched the requested files. The request has not been validated.',
 						'Registered VS Code test controllers: 0.',
 						`/workspace/a.ts: path ${exists ? 'exists' : 'is missing'}.`,
 						'No discovered test items match this file; discovery: unknown.',

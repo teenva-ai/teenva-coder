@@ -80,14 +80,14 @@ suite('build-fast planning', () => {
 		assert.deepStrictEqual(
 			createBuildPlan(savedState(), environment, changes([
 				'extensions/configuration-editing/src/configurationEditingMain.ts',
-				'extensions/copilot/src/extension.ts',
+				'extensions/teenva-agent/src/extension.ts',
 				'src/main.ts',
 			]), outputsPresent, false),
 			{
 				reason: '3 input path(s) changed',
 				changedPaths: [
 					'extensions/configuration-editing/src/configurationEditingMain.ts',
-					'extensions/copilot/src/extension.ts',
+					'extensions/teenva-agent/src/extension.ts',
 					'src/main.ts',
 				],
 				client: 'incremental',
@@ -235,7 +235,7 @@ suite('build-fast orchestration', () => {
 			runGit(repoRoot, ['config', 'user.name', 'Build Fast Test']);
 			await write(repoRoot, '.gitignore', '.build/\nout/\n**/out/\n**/dist/\n');
 			await write(repoRoot, 'package.json', JSON.stringify({ type: 'module', scripts: { gulp: 'node build-task.ts' } }));
-			await write(repoRoot, 'extensions/copilot/package.json', JSON.stringify({ scripts: { compile: 'node ../../build-task.ts copilot' } }));
+			await write(repoRoot, 'extensions/teenva-agent/package.json', JSON.stringify({ scripts: { compile: 'node ../../build-task.ts copilot' } }));
 			await write(repoRoot, 'src/main.ts', 'export const value: number = 1;\n');
 			await write(repoRoot, 'src/data.json', '{"value":1}');
 			await write(repoRoot, 'extensions/git/src/git.ts', 'export const version = 1;');
@@ -252,7 +252,7 @@ suite('build-fast orchestration', () => {
 					if (args.includes('compile-extensions')) { throw new Error('unexpected type check'); }
 					const output = args.includes('transpile-extensions')
 						? '/extensions/configuration-editing/out/configurationEditingMain.js'
-						: args.includes('copilot') ? '/extensions/copilot/dist/extension.js' : undefined;
+						: args.includes('copilot') ? '/extensions/teenva-agent/dist/extension.js' : undefined;
 					if (output) {
 						mkdirSync(dirname(root + output), { recursive: true });
 						writeFileSync(root + output, 'built');

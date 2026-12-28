@@ -21,8 +21,6 @@ import '../../../../chat/browser/modelPicker.js';
 import '../../browser/localAgentHost.contribution.js';
 import '../../browser/agentHostAgentPicker.contribution.js';
 import '../../browser/agentHostSessionConfigPicker.contribution.js';
-import '../../../copilotChatSessions/browser/copilotChatSessions.contribution.js';
-import '../../../copilotChatSessions/browser/copilotChatSessionsActions.js';
 
 /**
  * What the registries hold, one line each, in the order they were registered: commands, the items of every menu,

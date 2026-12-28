@@ -565,7 +565,7 @@ export class VoiceSessionController extends Disposable implements IVoiceSessionC
 	private readonly _deferredResponses = new Map<string, IDeferredResponse[]>();
 	/**
 	 * Maps a backend chat resource string (bare provider scheme, e.g.
-	 * `copilotcli:/<id>`) to the UI agent-host session resource string
+	 * `teenva:/<id>`) to the UI agent-host session resource string
 	 * (`agent-host-<provider>:/<id>`) that owns it. The voice backend tags a
 	 * background (unfocused) session's audio with its bare backend id, while the
 	 * UI - focus tracking, defer/flush buffer keys, and the sessions-list pending

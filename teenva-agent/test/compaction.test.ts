@@ -102,3 +102,20 @@ test('a compaction summary is scored on the paths and errors it keeps', () => {
 	assert.equal(bad.missingErrors.length, 1);
 	assert.equal(scoreCompaction({ paths: [], errors: [] }, '').score, 1);
 });
+
+describe('results the model has not read yet', () => {
+	const turn = (size: number): Message[] => [
+		{ role: 'user', content: 'REQUEST' },
+		{ role: 'assistant', content: '', toolCalls: [{ id: 'old', name: 'read_files', input: {} }] },
+		{ role: 'tool', content: 'o'.repeat(40_000), toolCallId: 'old' },
+		{ role: 'assistant', content: '', toolCalls: [{ id: 'new', name: 'read_files', input: {} }] },
+		{ role: 'tool', content: 'n'.repeat(size), toolCallId: 'new' },
+	];
+	const kept = (size: number, tail: number) => partitionTranscript(turn(size), tail).tail.some(message => message.toolCallId === 'new');
+
+	it('stay beside the summary when they are larger than the tail, up to a limit', () => {
+		assert.equal(kept(30_000, 12_000), true);
+		assert.equal(kept(60_000, 12_000), false);
+		assert.equal(kept(30_000, 4_000), false);
+	});
+});

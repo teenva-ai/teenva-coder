@@ -79,7 +79,7 @@ suite('CopilotAssignmentFilterProvider', () => {
 		const extensionService = new class extends mock<IExtensionService>() {
 			override readonly onDidChangeExtensionsStatus = Event.None;
 			override async getExtension(id: string): Promise<IExtensionDescription | undefined> {
-				return id === 'github.copilot-chat' ? extension : undefined;
+				return id === 'teenva.agent-chat' ? extension : undefined;
 			}
 		}();
 		const instantiationService = disposables.add(new TestInstantiationService());

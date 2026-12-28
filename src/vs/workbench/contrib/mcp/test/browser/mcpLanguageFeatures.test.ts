@@ -108,7 +108,7 @@ suite('MCP Language Features', () => {
 	});
 
 	test('shows agent host controls for servers from this file, naming the session', async () => {
-		const agentHostSession = URI.parse('agent-host-copilotcli:/session-1');
+		const agentHostSession = URI.parse('agent-host-teenva:/session-1');
 		const server = (id: string, sourceUri: URI): AgentHostMcpServer => ({
 			id, name: 'local', sourceUri, enabled: true, status: McpServerStatus.Ready, state: { kind: McpServerStatus.Ready },
 			async setEnabled() { }, start: async () => { }, stop: async () => { },

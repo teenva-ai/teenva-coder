@@ -53,7 +53,7 @@ suite('MissionControlTaskArchiveSync', () => {
 		instantiation.stub(ILogService, log);
 		const state = store.add(new AgentHostStateManager(log));
 		for (const { resource, status, external } of local.filter(session => !session.unrestored)) {
-			state.restoreSession({ resource, defaultChat: buildDefaultChatUri(resource), provider: 'copilotcli', title: resource, status, createdAt: at, modifiedAt: at, _meta: external ? withSessionExternal(undefined, true) : undefined }, [], creationTimeChatStorageResource);
+			state.restoreSession({ resource, defaultChat: buildDefaultChatUri(resource), provider: 'teenva', title: resource, status, createdAt: at, modifiedAt: at, _meta: external ? withSessionExternal(undefined, true) : undefined }, [], creationTimeChatStorageResource);
 		}
 		instantiation.stub(IAgentHostStateManager, state);
 		instantiation.stub(IAgentService, new class extends mock<IAgentService>() {

@@ -1199,8 +1199,8 @@ suite('Artifact Integrations', () => {
 		const f = fixture(store, codeAction, new MemoryStorage(), artifact, options);
 		f.registration.dispose();
 		store.add(f.registry.register({ ...f.integration, artifactKind: 'PR' }, 'test-runtime'));
-		f.runtime.getAgentName = chat => chat === 'copilot-chat' ? 'Copilot' : undefined;
-		const copilot: ArtifactActor = { kind: 'agent', chat: 'copilot-chat', autoApproved: true };
+		f.runtime.getAgentName = chat => chat === 'agent-chat' ? 'Copilot' : undefined;
+		const copilot: ArtifactActor = { kind: 'agent', chat: 'agent-chat', autoApproved: true };
 		const reference = store.add(await f.service.acquireArtifact('session', artifact.id));
 		await reference.object.configure('test', 0, { repair: true, review: true }, copilot);
 		await reference.object.configure('test', 1, { repair: false });

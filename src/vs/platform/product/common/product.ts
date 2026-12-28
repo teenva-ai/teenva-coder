@@ -9,12 +9,7 @@ import { ISandboxConfiguration } from '../../../base/parts/sandbox/common/sandbo
 
 interface IPackageConfiguration {
 	readonly version: string;
-	readonly copilotRuntimeVersion?: string;
 	readonly dependencies?: Readonly<Record<string, string>>;
-}
-
-function getDependencyVersion(packageConfiguration: IPackageConfiguration, packageName: string): string | undefined {
-	return packageConfiguration.dependencies?.[packageName]?.replace(/^[~^]/, '');
 }
 
 /**
@@ -58,13 +53,6 @@ else if (globalThis._VSCODE_PRODUCT_JSON && globalThis._VSCODE_PACKAGE_JSON) {
 			version: packageConfiguration.version
 		});
 	}
-
-	if (!product.copilotVersions) {
-		const sdk = getDependencyVersion(packageConfiguration, '@microsoft/copilot-sdk');
-		if (packageConfiguration.copilotRuntimeVersion && sdk) {
-			Object.assign(product, { copilotVersions: { runtime: packageConfiguration.copilotRuntimeVersion, sdk } });
-		}
-	}
 }
 
 // Web environment or unknown
@@ -88,8 +76,8 @@ else {
 			licenseUrl: 'https://github.com/microsoft/vscode/blob/main/LICENSE.txt',
 			serverLicenseUrl: 'https://github.com/microsoft/vscode/blob/main/LICENSE.txt',
 			defaultChatAgent: {
-				extensionId: 'GitHub.copilot',
-				chatExtensionId: 'GitHub.copilot-chat',
+				extensionId: 'Teenva.agent',
+				chatExtensionId: 'Teenva.agent-chat',
 				provider: {
 					default: {
 						id: 'github',

@@ -440,7 +440,7 @@ A future extension could add an `IAuthScheme` with `scheme: 'device_code'` that 
 ## Migration Plan
 
 1. **Phase A**: Add `resourceMetadata` to `IInitializeResult` and the `authenticate` command. Keep `setAuthToken` working as-is.
-2. **Phase B**: Update VS Code renderer to use `authenticate` instead of `setAuthToken`. External clients can start using the new flow.
+2. **Phase B**: Update Teenva Coder renderer to use `authenticate` instead of `setAuthToken`. External clients can start using the new flow.
 3. **Phase C**: Remove `setAuthToken`, `requiresAuth`, and the old imperative push model. Bump protocol version.
 
 ## Open Questions

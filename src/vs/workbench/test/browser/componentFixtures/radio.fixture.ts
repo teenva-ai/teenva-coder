@@ -37,7 +37,7 @@ function renderMultiLineRadio({ container, disposableStore }: ComponentFixtureCo
 	for (const [index, description] of [
 		'Not shared with other devices',
 		'VS Code, browser, and Copilot apps',
-		'VS Code and browser',
+		'Teenva Coder and browser',
 	].entries()) {
 		const detail = dom.append(radio.optionElements[index], dom.$('span.radio-fixture-description', undefined, description));
 		detail.style.flexBasis = '100%';

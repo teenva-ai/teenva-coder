@@ -82,8 +82,8 @@ suite('Session storage identity compatibility', () => {
 		const db = await database();
 		const session = 'ahp-session:/cached-size';
 		const worktree = 'file:///worktree';
-		await db.prepareSessionStorage(session, 'copilotcli');
-		await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+		await db.prepareSessionStorage(session, 'teenva');
+		await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 		const revision = (await db.getWorktreeDiskUsageRevision(session, worktree))!;
 		await db.writeWorktreeDiskUsage(session, worktree, revision, 1234);
 		assert.deepStrictEqual({
@@ -94,18 +94,18 @@ suite('Session storage identity compatibility', () => {
 
 	test('maps only registered local identities and preserves chat IDs and arbitrary text', () => {
 		const codec = new SessionStorageIdentity();
-		codec.add({ runtime: 'ahp-session:/new', storage: 'copilotcli:/new', provider: 'copilotcli' });
+		codec.add({ runtime: 'ahp-session:/new', storage: 'teenva:/new', provider: 'teenva' });
 		const resources = ['ahp-session:/new', buildDefaultChatUri('ahp-session:/new'), buildChatUri('ahp-session:/new', 'peer'), buildSubagentChatUri('ahp-session:/new', 'call/1')];
 		const encoded = resources.map(resource => codec.toStorage(resource));
 		assert.deepStrictEqual({
 			encoded,
 			decoded: encoded.map(resource => codec.toRuntime(resource)),
-			opaque: ['ahp-session://tenant/new?revision=1', 'conversation://tenant/chat', 'codex:/new', 'copilotcli:/historical'].map(resource => codec.toStorage(resource)),
+			opaque: ['ahp-session://tenant/new?revision=1', 'conversation://tenant/chat', 'codex:/new', 'teenva:/historical'].map(resource => codec.toStorage(resource)),
 			message: codec.record({ text: 'ahp-session:/new', providerData: '{"uri":"ahp-session:/new"}' }, 'storage'),
 		}, {
-			encoded: ['copilotcli:/new', buildDefaultChatUri('copilotcli:/new'), buildChatUri('copilotcli:/new', 'peer'), buildSubagentChatUri('copilotcli:/new', 'call/1')],
+			encoded: ['teenva:/new', buildDefaultChatUri('teenva:/new'), buildChatUri('teenva:/new', 'peer'), buildSubagentChatUri('teenva:/new', 'call/1')],
 			decoded: resources,
-			opaque: ['ahp-session://tenant/new?revision=1', 'conversation://tenant/chat', 'codex:/new', 'copilotcli:/historical'],
+			opaque: ['ahp-session://tenant/new?revision=1', 'conversation://tenant/chat', 'codex:/new', 'teenva:/historical'],
 			message: { text: 'ahp-session:/new', providerData: '{"uri":"ahp-session:/new"}' },
 		});
 	});
@@ -137,14 +137,14 @@ suite('Session storage identity compatibility', () => {
 
 	test('canonicalizes a storage-spelled session to its runtime spelling', async () => {
 		const db = await database();
-		await db.prepareSessionStorage('ahp-session:/new', 'copilotcli');
+		await db.prepareSessionStorage('ahp-session:/new', 'teenva');
 		assert.deepStrictEqual(
-			['copilotcli:/new', 'ahp-session:/new', 'copilotcli:/historical'].map(session => db.toRuntimeSession(session)),
-			['ahp-session:/new', 'ahp-session:/new', 'copilotcli:/historical'],
+			['teenva:/new', 'ahp-session:/new', 'teenva:/historical'].map(session => db.toRuntimeSession(session)),
+			['ahp-session:/new', 'ahp-session:/new', 'teenva:/historical'],
 		);
 	});
 
-	for (const provider of ['copilotcli', 'claude', 'codex']) {
+	for (const provider of ['teenva', 'claude', 'codex']) {
 		test(`writes ${provider} as one older-readable registration and reads it natively after restart`, async () => {
 			const db = await database();
 			await db.prepareSessionStorage('ahp-session:/new', provider);
@@ -161,14 +161,14 @@ suite('Session storage identity compatibility', () => {
 
 	test('historical and already-written native or opaque identities are not reencoded', async () => {
 		const raw = track(new AgentHostDatabase(join(directory, 'agent-host.db')));
-		for (const session of ['copilotcli:/old', 'ahp-session:/existing', 'ahp-session://tenant/opaque?revision=1']) {
-			await raw.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		for (const session of ['teenva:/old', 'ahp-session:/existing', 'ahp-session://tenant/opaque?revision=1']) {
+			await raw.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		}
 		await raw.close();
 		const db = await database();
-		await db.prepareSessionStorage('ahp-session:/existing', 'copilotcli');
+		await db.prepareSessionStorage('ahp-session:/existing', 'teenva');
 		assert.deepStrictEqual((await db.listSessionV2Registrations()).map(entry => entry.session).sort(), [
-			'copilotcli:/old', 'ahp-session:/existing', 'ahp-session://tenant/opaque?revision=1',
+			'teenva:/old', 'ahp-session:/existing', 'ahp-session://tenant/opaque?revision=1',
 		].sort());
 	});
 
@@ -183,7 +183,7 @@ suite('Session storage identity compatibility', () => {
 				const original = existing.openDatabase(peer);
 				await original.object.setChatDraft(peer, { text: 'Existing unsent draft', origin: { kind: MessageKind.User } });
 				original.dispose();
-				await db[registration](session.toString(), { provider: 'copilotcli', startTime: 1, source }, { checkTombstone: true });
+				await db[registration](session.toString(), { provider: 'teenva', startTime: 1, source }, { checkTombstone: true });
 				const modern = new SessionDataService(URI.file(directory), fileService, new NullLogService(), undefined, db.identity);
 				const restored = await modern.tryOpenDatabase(peer);
 				const draft = await restored?.object.getChatDraft(peer);
@@ -206,12 +206,12 @@ suite('Session storage identity compatibility', () => {
 		test(`${registration} preserves native deletion tombstones without allocating a compatibility identity`, async () => {
 			const raw = track(new AgentHostDatabase(join(directory, 'agent-host.db')));
 			const session = 'ahp-session:/deleted';
-			await raw.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await raw.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await raw.tombstoneAndUnregisterSession(session);
 			await raw.close();
 			const db = await database();
-			const registered = await db[registration](session, { provider: 'copilotcli', startTime: 2, source: 'discovery' }, {
-				checkTombstone: true, discoveryBackingSession: 'copilotcli:/deleted',
+			const registered = await db[registration](session, { provider: 'teenva', startTime: 2, source: 'discovery' }, {
+				checkTombstone: true, discoveryBackingSession: 'teenva:/deleted',
 			});
 			await db.close();
 			const next = await database();
@@ -228,9 +228,9 @@ suite('Session storage identity compatibility', () => {
 	test('hidden sessions persist in storage spelling and list in runtime spelling after reopening', async () => {
 		const db = await database();
 		const session = 'ahp-session:/hidden';
-		const storage = 'copilotcli:/hidden';
-		await db.prepareSessionStorage(session, 'copilotcli');
-		await db.hideSession(session, 'copilotcli');
+		const storage = 'teenva:/hidden';
+		await db.prepareSessionStorage(session, 'teenva');
+		await db.hideSession(session, 'teenva');
 		await db.close();
 		const next = await database();
 		const hidden = {
@@ -245,7 +245,7 @@ suite('Session storage identity compatibility', () => {
 		await next.clearSessionTombstone(session);
 		assert.deepStrictEqual({ hidden, cleared: await next.listHiddenSessions(), tombstoned: await next.isSessionTombstoned(session) }, {
 			hidden: {
-				runtime: [{ session, provider: 'copilotcli' }], storage: [{ session: storage, provider: 'copilotcli' }],
+				runtime: [{ session, provider: 'teenva' }], storage: [{ session: storage, provider: 'teenva' }],
 				isHidden: true, tombstoned: false, suppressed: true, stored: true, notRuntime: false,
 			},
 			cleared: [], tombstoned: false,
@@ -254,26 +254,26 @@ suite('Session storage identity compatibility', () => {
 
 	test('discovery does not allocate a compatibility identity over a deleted legacy backing', async () => {
 		const db = await database();
-		await db.raw.markSessionTombstoned('copilotcli:/deleted');
+		await db.raw.markSessionTombstoned('teenva:/deleted');
 		const registered = await db.registerRuntimeSession('ahp-session:/deleted', {
-			provider: 'copilotcli', startTime: 2, source: 'discovery',
-		}, { checkTombstone: true, discoveryBackingSession: 'copilotcli:/deleted' });
+			provider: 'teenva', startTime: 2, source: 'discovery',
+		}, { checkTombstone: true, discoveryBackingSession: 'teenva:/deleted' });
 		assert.deepStrictEqual({
 			registered,
-			tombstoned: await db.raw.isSessionTombstoned('copilotcli:/deleted'),
+			tombstoned: await db.raw.isSessionTombstoned('teenva:/deleted'),
 			markers: await db.raw.readStorageIdentityMetadata('sessionStorageIdentity:'),
 		}, { registered: false, tombstoned: true, markers: [] });
 	});
 
-	for (const hidden of ['ahp-session:/hidden', 'copilotcli:/hidden']) {
+	for (const hidden of ['ahp-session:/hidden', 'teenva:/hidden']) {
 		test(`discovery does not allocate a compatibility identity over hidden ${hidden}`, async () => {
 			const db = await database();
 			const session = 'ahp-session:/hidden';
-			await db.raw.hideSession(hidden, 'copilotcli');
-			await db.prepareSessionStorage(session, 'copilotcli');
+			await db.raw.hideSession(hidden, 'teenva');
+			await db.prepareSessionStorage(session, 'teenva');
 			const registered = await db.registerRuntimeSession(session, {
-				provider: 'copilotcli', startTime: 2, source: 'discovery',
-			}, { checkTombstone: true, discoveryBackingSession: 'copilotcli:/hidden' });
+				provider: 'teenva', startTime: 2, source: 'discovery',
+			}, { checkTombstone: true, discoveryBackingSession: 'teenva:/hidden' });
 			assert.deepStrictEqual({
 				registered,
 				hidden: await db.raw.isSessionHidden(hidden),
@@ -296,9 +296,9 @@ suite('Session storage identity compatibility', () => {
 			new NullLogService(), fileService, data, { _serviceBrand: undefined } as IProductService, createNoopGitService(),
 			undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, db,
 		));
-		registerTestAgentProvider(service, store.add(new MockAgent('copilotcli')));
-		await db.prepareSessionStorage(session.toString(), 'copilotcli');
-		await assert.rejects(service.createSession({ legacyChatUris: true, provider: 'copilotcli', session }), /Session storage identity is already in use/);
+		registerTestAgentProvider(service, store.add(new MockAgent('teenva')));
+		await db.prepareSessionStorage(session.toString(), 'teenva');
+		await assert.rejects(service.createSession({ legacyChatUris: true, provider: 'teenva', session }), /Session storage identity is already in use/);
 		assert.deepStrictEqual({
 			tombstoned: await db.isSessionTombstoned(session.toString()),
 			identity: db.identity.toStorage(session.toString()),
@@ -309,7 +309,7 @@ suite('Session storage identity compatibility', () => {
 
 	test('the dual reader accepts a future native writer in a mixed database', async () => {
 		const writer = await database(false);
-		await writer.registerRuntimeSession('ahp-session:/future', { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await writer.registerRuntimeSession('ahp-session:/future', { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await writer.close();
 		const reader = await database();
 		await reader.prepareSessionStorage('ahp-session:/compatible', 'claude');
@@ -325,8 +325,8 @@ suite('Session storage identity compatibility', () => {
 
 	test('historical stable identities keep their address and import older-build edits; a legacy catalog is converted, never registered anew', async () => {
 		const raw = track(new AgentHostDatabase(join(directory, 'agent-host.db')));
-		const session = URI.parse('copilotcli:/historical');
-		await raw.registerRuntimeSession(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		const session = URI.parse('teenva:/historical');
+		await raw.registerRuntimeSession(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await raw.close();
 		const db = await database();
 		const modern = new SessionDataService(URI.file(directory), files(), new NullLogService(), undefined, db.identity);
@@ -353,7 +353,7 @@ suite('Session storage identity compatibility', () => {
 
 	suite('chat moves gate on the stored catalog authority, not the address (Block 4)', () => {
 		async function historicalNormalized(raw: AgentHostDatabase, session: string, peers: readonly string[]): Promise<void> {
-			await raw.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await raw.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			const registered = await raw.registerChatCatalogV2(session, {
 				defaultChat: { chat: buildDefaultChatUri(session), order: 0, storageResource: session },
 				peers: peers.map((peer, index) => ({ chat: buildChatUri(session, peer), order: index + 1, storageResource: buildChatUri(session, peer), providerData: `${peer}-backing` })),
@@ -375,8 +375,8 @@ suite('Session storage identity compatibility', () => {
 		}
 
 		test('moves, reorders and promotes chats of historical sessions whose catalogs are normalized', async () => {
-			const a = 'copilotcli:/historical-a';
-			const b = 'copilotcli:/historical-b';
+			const a = 'teenva:/historical-a';
+			const b = 'teenva:/historical-b';
 			const raw = store.add(new AgentHostDatabase(join(directory, 'agent-host.db')));
 			await historicalNormalized(raw, a, ['moved', 'promoted']);
 			await historicalNormalized(raw, b, []);
@@ -391,7 +391,7 @@ suite('Session storage identity compatibility', () => {
 			});
 			const reorder = await db.reorderChatV2(b, moved, buildDefaultChatUri(b), await revisionOf(db, b));
 			const promote = await db.promoteChatV2({
-				chat: promotedChat, source: a, target: 'ahp-session:/promoted', provider: 'copilotcli', startTime: 2, expectedSourceRevision: await revisionOf(db, a), coOwnedWorktrees: [],
+				chat: promotedChat, source: a, target: 'ahp-session:/promoted', provider: 'teenva', startTime: 2, expectedSourceRevision: await revisionOf(db, a), coOwnedWorktrees: [],
 				state: { expectedSourceRevision: 2, importVersion: 1, importedAt: 2, legacyMirrorBase: '{"v":2,"entries":{}}', values: {}, sourceValues: {}, chats: [{ chat: promotedChat, workingDirectories: ['file:///repo'] }], folders: [] },
 			});
 
@@ -402,27 +402,27 @@ suite('Session storage identity compatibility', () => {
 				legacyRegistry: (await db.raw.getSession('ahp-session:/promoted'))?.provider,
 			}, {
 				statuses: ['applied', 'applied', 'applied'],
-				promotedOnDisk: 'copilotcli',
-				legacyRegistry: 'copilotcli',
+				promotedOnDisk: 'teenva',
+				legacyRegistry: 'teenva',
 			});
 		});
 
 		test('refuses a legacy or missing catalog whatever the address; registering one is no longer gated (Block 4a)', async () => {
-			const normalized = 'copilotcli:/normalized';
-			const historicalLegacy = 'copilotcli:/historical-legacy';
-			const bare = 'copilotcli:/bare';
+			const normalized = 'teenva:/normalized';
+			const historicalLegacy = 'teenva:/historical-legacy';
+			const bare = 'teenva:/bare';
 			const raw = store.add(new AgentHostDatabase(join(directory, 'agent-host.db')));
 			await historicalNormalized(raw, normalized, ['peer']);
 			for (const session of [historicalLegacy, bare]) {
-				await raw.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+				await raw.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			}
 			assert.strictEqual((await raw.replaceSessionChatCatalog(historicalLegacy, [{ chat: buildChatUri(historicalLegacy, 'peer'), order: 0 }], undefined)).status, 'applied');
 			await raw.close();
 			const db = await database();
 			// A legacy catalog, as a session with a compatibility identity had before Block 4a converts it.
 			const compatBacked = 'ahp-session:/compat-backed';
-			await db.prepareSessionStorage(compatBacked, 'copilotcli');
-			await db.registerRuntimeSession(compatBacked, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await db.prepareSessionStorage(compatBacked, 'teenva');
+			await db.registerRuntimeSession(compatBacked, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			assert.strictEqual((await db.replaceSessionChatCatalog(compatBacked, [{ chat: buildChatUri(compatBacked, 'peer'), order: 0 }], undefined)).status, 'applied');
 			const peer = buildChatUri(normalized, 'peer');
 			const moveTo = (target: string) => db.moveChatV2({ chat: peer, source: normalized, target, after: undefined, expectedSourceRevision: 1, expectedTargetRevision: 1, workingDirectories: undefined, state: noState([peer]), coOwnedWorktrees: [] });
@@ -433,7 +433,7 @@ suite('Session storage identity compatibility', () => {
 				compatBackedSource: (await moveFrom(compatBacked)).status,
 				catalogLessTarget: (await moveTo(bare)).status,
 				promoteFromLegacy: (await db.promoteChatV2({
-					chat: buildChatUri(historicalLegacy, 'peer'), source: historicalLegacy, target: 'ahp-session:/never', provider: 'copilotcli', startTime: 2, expectedSourceRevision: 1, coOwnedWorktrees: [],
+					chat: buildChatUri(historicalLegacy, 'peer'), source: historicalLegacy, target: 'ahp-session:/never', provider: 'teenva', startTime: 2, expectedSourceRevision: 1, coOwnedWorktrees: [],
 					state: { expectedSourceRevision: 1, importVersion: 1, importedAt: 2, legacyMirrorBase: '{"v":2,"entries":{}}', values: {}, sourceValues: {}, chats: [], folders: [] },
 				})).status,
 				reorderLegacy: (await db.reorderChatV2(compatBacked, buildChatUri(compatBacked, 'peer'), undefined, 1)).status,
@@ -454,49 +454,49 @@ suite('Session storage identity compatibility', () => {
 
 	test('legacy deletion remains deleted after upgrade without readdressing historical sessions', async () => {
 		const db = await database();
-		await db.prepareSessionStorage('ahp-session:/new', 'copilotcli');
-		await db.registerRuntimeSession('ahp-session:/new', { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage('ahp-session:/new', 'teenva');
+		await db.registerRuntimeSession('ahp-session:/new', { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await db.close();
 		const old = track(new AgentHostDatabase(join(directory, 'agent-host.db')));
-		await old.tombstoneAndUnregisterSession('copilotcli:/new');
-		await old.registerRuntimeSession('copilotcli:/created-by-old', { provider: 'copilotcli', startTime: 2, source: 'explicit' }, { checkTombstone: false });
+		await old.tombstoneAndUnregisterSession('teenva:/new');
+		await old.registerRuntimeSession('teenva:/created-by-old', { provider: 'teenva', startTime: 2, source: 'explicit' }, { checkTombstone: false });
 		await old.close();
 		const next = await database();
 		assert.deepStrictEqual({
 			deleted: await next.isSessionTombstoned('ahp-session:/new'),
 			sessions: (await next.listSessionV2Registrations()).map(entry => entry.session),
-		}, { deleted: true, sessions: ['copilotcli:/created-by-old'] });
+		}, { deleted: true, sessions: ['teenva:/created-by-old'] });
 	});
 
 	test('normalized catalogs read their session and default chat in runtime spelling', async () => {
 		const db = await database();
 		const session = 'ahp-session:/normalized-compat';
-		await db.prepareSessionStorage(session, 'copilotcli');
-		await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage(session, 'teenva');
+		await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const recordedDefault = `${buildDefaultChatUri(session)}?generation=1`;
 		// The compatibility format keeps this session's catalog in its storage spelling.
-		await db.raw.registerChatCatalogV2('copilotcli:/normalized-compat', { defaultChat: { chat: `${buildDefaultChatUri('copilotcli:/normalized-compat')}?generation=1`, order: 0 }, peers: [], privateDescendants: [] });
+		await db.raw.registerChatCatalogV2('teenva:/normalized-compat', { defaultChat: { chat: `${buildDefaultChatUri('teenva:/normalized-compat')}?generation=1`, order: 0 }, peers: [], privateDescendants: [] });
 		assert.deepStrictEqual({
 			runtime: (await db.readSessionRegistrations()).normalizedCatalogs,
 			storage: (await db.raw.readSessionRegistrations()).normalizedCatalogs,
 		}, {
 			runtime: [{ session, defaultChatUri: recordedDefault }],
-			storage: [{ session: 'copilotcli:/normalized-compat', defaultChatUri: `${buildDefaultChatUri('copilotcli:/normalized-compat')}?generation=1` }],
+			storage: [{ session: 'teenva:/normalized-compat', defaultChatUri: `${buildDefaultChatUri('teenva:/normalized-compat')}?generation=1` }],
 		});
 	});
 
 	test('catalog payload checksums and per-session receipts round-trip through storage encoding', async () => {
 		const db = await database();
 		const session = 'ahp-session:/new';
-		await db.prepareSessionStorage(session, 'copilotcli');
-		await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage(session, 'teenva');
+		await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const encoded = encodeAgentHostCatalogPayload(payload(session));
 		assert.ok(encoded.ok);
 		await db.upsertSessionV2({
 			session, sessionGeneration: 'generation', sourceRevision: 1, payloadVersion: AGENT_HOST_CATALOG_PAYLOAD_VERSION, verified: true,
 			payload: encoded.value.payload, payloadHash: encoded.value.payloadHash,
 		}, undefined);
-		const stored = await db.raw.getSessionV2('copilotcli:/new');
+		const stored = await db.raw.getSessionV2('teenva:/new');
 		assert.ok(stored);
 		const data = new SessionDataService(URI.file(directory), files(), new NullLogService(), undefined, db.identity);
 		const ref = data.openDatabase(URI.parse(session));
@@ -518,7 +518,7 @@ suite('Session storage identity compatibility', () => {
 		assert.deepStrictEqual({
 			acknowledged,
 			checksumValid: stored.payloadHash === hashAgentHostCatalogPayload(stored.payload),
-			storedHasLegacyChat: stored.payload.includes(buildDefaultChatUri('copilotcli:/new')),
+			storedHasLegacyChat: stored.payload.includes(buildDefaultChatUri('teenva:/new')),
 			runtimePayload: (await next.getSessionV2(session))?.payload,
 			receiptHash: receipt?.payloadHash,
 			centralReceiptHash: centralReceipt.payloadHash,
@@ -533,8 +533,8 @@ suite('Session storage identity compatibility', () => {
 	test('cancelled or stale central writes retain the durable receipt hash pair', async () => {
 		const db = await database();
 		const session = 'ahp-session:/new';
-		await db.prepareSessionStorage(session, 'copilotcli');
-		await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage(session, 'teenva');
+		await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const first = encodeAgentHostCatalogPayload(payload(session));
 		const next = encodeAgentHostCatalogPayload({ ...payload(session), summary: 'Cancelled replacement' });
 		assert.ok(first.ok && next.ok);
@@ -555,8 +555,8 @@ suite('Session storage identity compatibility', () => {
 	test('cold central receipt translation does not depend on the bounded hash cache', async () => {
 		const db = await database();
 		const session = 'ahp-session:/new';
-		await db.prepareSessionStorage(session, 'copilotcli');
-		await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage(session, 'teenva');
+		await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const encoded = encodeAgentHostCatalogPayload(payload(session));
 		assert.ok(encoded.ok);
 		await db.upsertSessionV2({
@@ -574,14 +574,14 @@ suite('Session storage identity compatibility', () => {
 		const receipts = await restarted.listSessionsV2Receipts();
 		const receipt = receipts[0];
 		const excluded = await restarted.excludeSessionV2({
-			session: receipt.session, provider: 'copilotcli', reason: 'providerAbsent', fingerprint: 'test',
+			session: receipt.session, provider: 'teenva', reason: 'providerAbsent', fingerprint: 'test',
 		}, {
 			identity: await restarted.getSessionV2Registration(receipt.session),
 			catalog: { sessionGeneration: receipt.sessionGeneration, sourceRevision: receipt.sourceRevision, payloadHash: receipt.payloadHash },
 		});
 		const hidden = await restarted.getSessionV2(receipt.session);
 		await restarted.registerRuntimeSession(receipt.session, {
-			provider: 'copilotcli', startTime: receipt.startTime, source: 'restore',
+			provider: 'teenva', startTime: receipt.startTime, source: 'restore',
 		}, { checkTombstone: true });
 		const revived = (await restarted.listSessionsV2Receipts()).find(candidate => candidate.session === receipt.session);
 		await restarted.close();
@@ -590,7 +590,7 @@ suite('Session storage identity compatibility', () => {
 		}, {
 			evictedHash: encoded.value.payloadHash, warmReceipts: receipts,
 			receipts: [{
-				session, provider: 'copilotcli', startTime: 1, sessionGeneration: 'generation', sourceRevision: 1,
+				session, provider: 'teenva', startTime: 1, sessionGeneration: 'generation', sourceRevision: 1,
 				payloadVersion: AGENT_HOST_CATALOG_PAYLOAD_VERSION, payloadHash: encoded.value.payloadHash,
 				external: false, isChatBacking: false, modifiedTime: 1, payloadDirty: 0, source: 'explicit', verified: true,
 			}],
@@ -602,8 +602,8 @@ suite('Session storage identity compatibility', () => {
 		const db = await database();
 		const fileService = files();
 		const session = URI.parse('ahp-session:/new');
-		await db.prepareSessionStorage(session.toString(), 'copilotcli');
-		await db.registerRuntimeSession(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage(session.toString(), 'teenva');
+		await db.registerRuntimeSession(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const modern = new SessionDataService(URI.file(directory), fileService, new NullLogService(), undefined, db.identity);
 		const first = await new AgentHostCatalogSyncService(modern, db, createTestSessionStateStore(db, modern), new NullLogService()).synchronize(session, {
 			data: payload(session.toString()), legacyMetadata: { customTitle: 'Conversation' },
@@ -611,8 +611,8 @@ suite('Session storage identity compatibility', () => {
 		await db.close();
 		const old = track(new AgentHostDatabase(join(directory, 'agent-host.db')));
 		const oldData = new SessionDataService(URI.file(directory), fileService, new NullLogService());
-		const oldWritten = await new AgentHostCatalogSyncService(oldData, old, createTestSessionStateStore(old, oldData), new NullLogService()).synchronize(URI.parse('copilotcli:/new'), {
-			data: { ...payload('copilotcli:/new'), summary: 'Edited by stable' },
+		const oldWritten = await new AgentHostCatalogSyncService(oldData, old, createTestSessionStateStore(old, oldData), new NullLogService()).synchronize(URI.parse('teenva:/new'), {
+			data: { ...payload('teenva:/new'), summary: 'Edited by stable' },
 			legacyMetadata: { customTitle: 'Edited by stable' },
 		});
 		await old.close();
@@ -643,11 +643,11 @@ suite('Session storage identity compatibility', () => {
 
 	test('peer storage and URI-keyed titles and drafts are writable through both readers', async () => {
 		const db = await database();
-		await db.prepareSessionStorage('ahp-session:/new', 'copilotcli');
+		await db.prepareSessionStorage('ahp-session:/new', 'teenva');
 		const modern = new SessionDataService(URI.file(directory), files(), new NullLogService(), undefined, db.identity);
 		const old = new SessionDataService(URI.file(directory), files(), new NullLogService());
 		const runtimeChat = URI.parse(buildChatUri('ahp-session:/new', 'peer'));
-		const storageChat = URI.parse(buildChatUri('copilotcli:/new', 'peer'));
+		const storageChat = URI.parse(buildChatUri('teenva:/new', 'peer'));
 		const first = modern.openDatabase(runtimeChat);
 		await first.object.createTurn('new-turn');
 		await first.object.setMetadata(`customChatTitle:${runtimeChat}`, 'Initial title');
@@ -673,7 +673,7 @@ suite('Session storage identity compatibility', () => {
 		const first = await database();
 		const second = await database();
 		const results = await Promise.allSettled([
-			first.prepareSessionStorage('ahp-session:/claimed', 'copilotcli'),
+			first.prepareSessionStorage('ahp-session:/claimed', 'teenva'),
 			second.prepareSessionStorage('ahp-session:/claimed', 'claude'),
 		]);
 		await first.close();
@@ -682,7 +682,7 @@ suite('Session storage identity compatibility', () => {
 		assert.deepStrictEqual({
 			claims: results.map(result => result.status).sort(),
 			identities: (await next.raw.readStorageIdentityMetadata('sessionStorageIdentity:')).length,
-			storage: ['copilotcli:/claimed', 'claude:/claimed'].filter(uri => next.identity.toRuntime(uri) === 'ahp-session:/claimed').length,
+			storage: ['teenva:/claimed', 'claude:/claimed'].filter(uri => next.identity.toRuntime(uri) === 'ahp-session:/claimed').length,
 		}, { claims: ['fulfilled', 'rejected'], identities: 1, storage: 1 });
 	});
 
@@ -700,18 +700,18 @@ suite('Session storage identity compatibility', () => {
 				claim.restore();
 				await db.raw.setStorageIdentityMetadata(key, value);
 			});
-			const preparing = db.prepareSessionStorage(session, 'copilotcli');
+			const preparing = db.prepareSessionStorage(session, 'teenva');
 			await entered.p;
 			const deleting = db[tombstone](session);
 			await release.complete();
 			await Promise.all([preparing, deleting]);
-			const registered = await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'discovery' }, {
-				checkTombstone: true, discoveryBackingSession: 'copilotcli:/allocating',
+			const registered = await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'discovery' }, {
+				checkTombstone: true, discoveryBackingSession: 'teenva:/allocating',
 			});
 			assert.deepStrictEqual({
 				registered,
 				tombstoned: await db.isSessionTombstoned(session),
-				storedTombstone: await db.raw.isSessionTombstoned('copilotcli:/allocating'),
+				storedTombstone: await db.raw.isSessionTombstoned('teenva:/allocating'),
 				registrations: await db.listSessionV2Registrations(),
 			}, { registered: false, tombstoned: true, storedTombstone: true, registrations: [] });
 		});
@@ -720,17 +720,17 @@ suite('Session storage identity compatibility', () => {
 	test('old peer additions, removal, archive and origin edits survive upgrade', async () => {
 		const db = await database();
 		const session = URI.parse('ahp-session:/new');
-		await db.prepareSessionStorage(session.toString(), 'copilotcli');
-		await db.registerRuntimeSession(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage(session.toString(), 'teenva');
+		await db.registerRuntimeSession(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const modern = new SessionDataService(URI.file(directory), files(), new NullLogService(), undefined, db.identity);
 		const peers = new AgentHostPeerChatStore(db, modern, new NullLogService(), createLiveChatOwnership(() => undefined, () => undefined), createTestSessionStateStore(db, modern), noOlderBuildCopyParticipant);
 		const first = buildChatUri(session, 'first');
 		await peers.replace(session, [{ uri: first, providerData: 'sdk-first' }]);
 		const old = new SessionDataService(URI.file(directory), files(), new NullLogService());
-		const oldRef = old.openDatabase(URI.parse('copilotcli:/new'));
+		const oldRef = old.openDatabase(URI.parse('teenva:/new'));
 		const oldPeers = JSON.parse((await oldRef.object.getMetadata('peerChats'))!);
-		const replacement = buildChatUri('copilotcli:/new', 'replacement');
-		const origin = { kind: ChatOriginKind.Fork, chat: buildDefaultChatUri('copilotcli:/new'), turnId: 'old-turn' };
+		const replacement = buildChatUri('teenva:/new', 'replacement');
+		const origin = { kind: ChatOriginKind.Fork, chat: buildDefaultChatUri('teenva:/new'), turnId: 'old-turn' };
 		await oldRef.object.setMetadata('peerChats', JSON.stringify([{ uri: replacement, archived: true, providerData: 'sdk-replacement', origin }]));
 		oldRef.dispose();
 		const oldPeerRef = old.openDatabase(URI.parse(replacement));
@@ -742,20 +742,20 @@ suite('Session storage identity compatibility', () => {
 			restored,
 			storage: db.identity.toStorage(session.toString()),
 		}, {
-			oldPeers: [{ uri: buildChatUri('copilotcli:/new', 'first'), providerData: 'sdk-first' }],
+			oldPeers: [{ uri: buildChatUri('teenva:/new', 'first'), providerData: 'sdk-first' }],
 			restored: [{ uri: buildChatUri(session, 'replacement'), archived: true, providerData: 'sdk-replacement', origin: { ...origin, chat: buildDefaultChatUri(session) } }],
 			// The session keeps its provider-scheme address on disk.
-			storage: 'copilotcli:/new',
+			storage: 'teenva:/new',
 		});
 	});
 
 	test('a new compatibility-backed session registers a normalized catalog at creation under its provider-scheme address', async () => {
 		const db = await database();
 		const session = 'ahp-session:/fresh';
-		await db.prepareSessionStorage(session, 'copilotcli');
-		await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await db.prepareSessionStorage(session, 'teenva');
+		await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		const registered = await db.registerChatCatalogV2(session, { defaultChat: { chat: buildDefaultChatUri(session), order: 0 }, peers: [], privateDescendants: [] });
-		const [stored] = await db.raw.readCatalogSnapshot(['copilotcli:/fresh']);
+		const [stored] = await db.raw.readCatalogSnapshot(['teenva:/fresh']);
 		assert.deepStrictEqual({
 			registered: registered.status,
 			storedAt: stored?.session,
@@ -763,9 +763,9 @@ suite('Session storage identity compatibility', () => {
 			defaultChat: stored?.header?.defaultChatUri,
 		}, {
 			registered: 'applied',
-			storedAt: 'copilotcli:/fresh',
+			storedAt: 'teenva:/fresh',
 			authority: 2,
-			defaultChat: buildDefaultChatUri('copilotcli:/fresh'),
+			defaultChat: buildDefaultChatUri('teenva:/fresh'),
 		});
 	});
 
@@ -821,7 +821,7 @@ suite('Session storage identity compatibility', () => {
 
 	test('turn-scoped metadata forwards scopes and translates owned keys and values without rewriting opaque data', async () => {
 		const identity = new SessionStorageIdentity();
-		identity.add({ runtime: 'ahp-session:/scoped', storage: 'copilotcli:/scoped', provider: 'copilotcli' });
+		identity.add({ runtime: 'ahp-session:/scoped', storage: 'teenva:/scoped', provider: 'teenva' });
 		const raw = new TestSessionDatabase();
 		const db = store.add(new CompatibleSessionDatabase(raw, identity));
 		const chat = buildChatUri('ahp-session:/scoped', 'peer');
@@ -930,7 +930,7 @@ suite('Session storage identity compatibility', () => {
 
 	test('draft-owned chat attachments and delegation translate without rewriting text or provider metadata', () => {
 		const codec = new SessionStorageIdentity();
-		codec.add({ runtime: 'ahp-session:/new', storage: 'copilotcli:/new', provider: 'copilotcli' });
+		codec.add({ runtime: 'ahp-session:/new', storage: 'teenva:/new', provider: 'teenva' });
 		const chat = buildChatUri('ahp-session:/new', 'peer');
 		const draft: Message = {
 			text: chat, origin: { kind: MessageKind.Agent },
@@ -946,15 +946,15 @@ suite('Session storage identity compatibility', () => {
 			runtime: codec.message(stored, 'runtime'),
 		}, {
 			text: chat,
-			resource: { ...draft.attachments![0], resource: buildChatUri('copilotcli:/new', 'peer') },
-			delegation: { sourceSession: 'copilotcli:/new', sourceChat: buildChatUri('copilotcli:/new', 'peer') },
+			resource: { ...draft.attachments![0], resource: buildChatUri('teenva:/new', 'peer') },
+			delegation: { sourceSession: 'teenva:/new', sourceChat: buildChatUri('teenva:/new', 'peer') },
 			opaque: { resource: chat }, runtime: draft,
 		});
 	});
 
 	test('cancelled source writes cannot replace the durable compact receipt hash', async () => {
 		const db = await database();
-		await db.prepareSessionStorage('ahp-session:/new', 'copilotcli');
+		await db.prepareSessionStorage('ahp-session:/new', 'teenva');
 		const data = new SessionDataService(URI.file(directory), files(), new NullLogService(), undefined, db.identity);
 		const session = URI.parse('ahp-session:/new');
 		const ref = data.openDatabase(session);
@@ -980,7 +980,7 @@ suite('Session storage identity compatibility', () => {
 
 	test('unmapped payload bytes and invalid or future projections remain available to their owning reader', () => {
 		const codec = new SessionStorageIdentity();
-		codec.add({ runtime: 'ahp-session:/new', storage: 'copilotcli:/new', provider: 'copilotcli' });
+		codec.add({ runtime: 'ahp-session:/new', storage: 'teenva:/new', provider: 'teenva' });
 		const encoded = encodeAgentHostCatalogPayload(payload('ahp-session:/unmapped'));
 		assert.ok(encoded.ok);
 		const noncanonical = ' \n' + encoded.value.payload;
@@ -993,7 +993,7 @@ suite('Session storage identity compatibility', () => {
 
 	test('pending acknowledgements survive eviction of unrelated checksum translations', async () => {
 		const db = await database();
-		await db.prepareSessionStorage('ahp-session:/new', 'copilotcli');
+		await db.prepareSessionStorage('ahp-session:/new', 'teenva');
 		const data = new SessionDataService(URI.file(directory), files(), new NullLogService(), undefined, db.identity);
 		const ref = data.openDatabase(URI.parse('ahp-session:/new'));
 		const encoded = encodeAgentHostCatalogPayload(payload('ahp-session:/new'));
@@ -1014,7 +1014,7 @@ suite('Session storage identity compatibility', () => {
 		ref.dispose();
 	});
 
-	for (const provider of ['copilotcli', 'claude', 'codex']) {
+	for (const provider of ['teenva', 'claude', 'codex']) {
 		for (const errorCode of [FileSystemProviderErrorCode.NoPermissions, FileSystemProviderErrorCode.Unavailable]) {
 			test(`${provider} discovery does not change native storage when its directory stat fails with ${errorCode}`, async () => {
 				const db = await database();
@@ -1161,7 +1161,7 @@ suite('Session storage identity compatibility', () => {
 	}
 	suite('opaque chats', () => {
 		const session = 'ahp-session:/opaque';
-		const storageSession = 'copilotcli:/opaque';
+		const storageSession = 'teenva:/opaque';
 		const defaultChat = 'ahp-chat:/11111111-1111-4111-8111-111111111111';
 		const peer = 'ahp-chat:/22222222-2222-4222-8222-222222222222';
 		const subagent = 'ahp-chat:/33333333-3333-4333-8333-333333333333';
@@ -1179,8 +1179,8 @@ suite('Session storage identity compatibility', () => {
 
 		async function compatibilitySession() {
 			const db = await database();
-			await db.prepareSessionStorage(session, 'copilotcli');
-			await db.registerRuntimeSession(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await db.prepareSessionStorage(session, 'teenva');
+			await db.registerRuntimeSession(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			db.recordChatStorageIdentity(session, defaultChat, { kind: 'default', generation: undefined });
 			db.recordChatStorageIdentity(session, peer, { kind: 'peer' });
 			db.recordChatStorageIdentity(session, subagent, { kind: 'subagent', toolCallId: 'call/1' });
@@ -1360,7 +1360,7 @@ suite('Session storage identity compatibility', () => {
 
 		test('a peer keeps its canonical uuid in storage and any other chat URI gets a stable uuid from its SHA-1', () => {
 			const codec = new SessionStorageIdentity();
-			codec.add({ runtime: session, storage: storageSession, provider: 'copilotcli' });
+			codec.add({ runtime: session, storage: storageSession, provider: 'teenva' });
 			const withQuery = `${peer}?one`;
 			for (const chat of [peer, clientChosen, withQuery]) {
 				codec.addChat({ runtime: chat, storage: storedChatUri(storageSession, chat, { kind: 'peer' }) });
@@ -1396,7 +1396,7 @@ suite('Session storage identity compatibility', () => {
 
 		test('a chat whose record never landed surfaces in its shaped runtime spelling after restart', async () => {
 			const db = await database();
-			await db.prepareSessionStorage(session, 'copilotcli');
+			await db.prepareSessionStorage(session, 'teenva');
 			const write = stub(db.raw, 'setStorageIdentityMetadata').callsFake(() => new Promise<void>(() => { }));
 			store.add(toDisposable(() => write.restore()));
 			db.recordChatStorageIdentity(session, peer, { kind: 'peer' });
@@ -1420,7 +1420,7 @@ suite('Session storage identity compatibility', () => {
 
 		test('a recreated default chat keeps its generation in storage', async () => {
 			const db = await database();
-			await db.prepareSessionStorage(session, 'copilotcli');
+			await db.prepareSessionStorage(session, 'teenva');
 			db.recordChatStorageIdentity(session, defaultChat, { kind: 'default', generation: 'regenerated' });
 			await db.close();
 			const next = await database();
@@ -1429,7 +1429,7 @@ suite('Session storage identity compatibility', () => {
 
 		test('chat records are immutable: recording again is idempotent and a chat that no longer exists keeps its record', async () => {
 			const db = await database();
-			await db.prepareSessionStorage(session, 'copilotcli');
+			await db.prepareSessionStorage(session, 'teenva');
 			db.recordChatStorageIdentity(session, peer, { kind: 'peer' });
 			// A rolled back createChat retries with the same URI.
 			db.recordChatStorageIdentity(session, peer, { kind: 'peer' });
@@ -1505,9 +1505,9 @@ suite('Session storage identity compatibility', () => {
 			const service = createService(db, modern);
 			const agent = store.add(new class extends MockAgent {
 				override async createChat() { return { providerData: 'peer-backing' }; }
-			}('copilotcli'));
+			}('teenva'));
 			registerTestAgentProvider(service, agent);
-			const created = await service.createSession({ legacyChatUris: false, provider: 'copilotcli' });
+			const created = await service.createSession({ legacyChatUris: false, provider: 'teenva' });
 			const opaquePeer = URI.parse('ahp-chat:/66666666-6666-4666-8666-666666666666');
 			await service.createChat(created, opaquePeer);
 			const recordKeys = async (target: CompatibleAgentHostDatabase) => (await target.raw.readStorageIdentityMetadata('chatStorageIdentity:')).map(entry => entry.key).sort();
@@ -1517,7 +1517,7 @@ suite('Session storage identity compatibility', () => {
 			const second = await database();
 			const secondData = new SessionDataService(URI.file(directory), fileService, new NullLogService(), undefined, second.identity);
 			const restarted = createService(second, secondData);
-			const fresh = store.add(new MockAgent('copilotcli'));
+			const fresh = store.add(new MockAgent('teenva'));
 			await fresh.chats.createChat(URI.parse(defaultChat), created);
 			registerTestAgentProvider(restarted, fresh);
 			await restarted.restoreSession(created);
@@ -1541,15 +1541,15 @@ suite('Session storage identity compatibility', () => {
 				undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, target,
 			));
 			const creating = createService(db);
-			registerTestAgentProvider(creating, store.add(new MockAgent('copilotcli')));
-			const created = await creating.createSession({ legacyChatUris: false, provider: 'copilotcli' });
+			registerTestAgentProvider(creating, store.add(new MockAgent('teenva')));
+			const created = await creating.createSession({ legacyChatUris: false, provider: 'teenva' });
 			// Each restart must stop the previous host first, as a real restart does: its coalesced session.db mirror
 			// writes would otherwise fire on its own connection during the next host's restore (`SQLITE_BUSY` on Windows).
 			await creating.shutdown();
 
 			const second = await database();
 			const restarted = createService(second);
-			const agent = store.add(new MockAgent('copilotcli'));
+			const agent = store.add(new MockAgent('teenva'));
 			const toolCallId = 'historical-task';
 			agent.sessionMessages = [
 				{ type: 'message', session: created, role: 'user', messageId: 'user', content: 'Delegate', toolRequests: [] },
@@ -1573,7 +1573,7 @@ suite('Session storage identity compatibility', () => {
 
 			const third = await database();
 			const again = createService(third);
-			const freshAgent = store.add(new MockAgent('copilotcli'));
+			const freshAgent = store.add(new MockAgent('teenva'));
 			freshAgent.sessionMessages = agent.sessionMessages;
 			await freshAgent.chats.createChat(URI.parse(originalDefault), created);
 			registerTestAgentProvider(again, freshAgent);

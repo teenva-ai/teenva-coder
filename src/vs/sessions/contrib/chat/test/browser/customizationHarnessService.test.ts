@@ -41,13 +41,13 @@ suite('SessionsCustomizationHarnessService', () => {
 		const context = observableValue<IChatSessionContext | undefined>(disposables, undefined);
 		const service = disposables.add(new SessionsCustomizationHarnessService(createPromptsService(), upcastPartial<IActiveChatSessionService>({ activeContext: context })));
 		disposables.add(service.registerExternalHarness({
-			id: 'copilotcli',
+			id: 'teenva',
 			label: 'Copilot CLI',
 			icon: Codicon.copilot,
 		}));
 
 		const unbound = service.activeHarness.get();
-		const resource = URI.parse('copilotcli:/draft');
+		const resource = URI.parse('teenva:/draft');
 		context.set({ sessionResource: resource }, undefined);
 		const bound = service.activeSessionResource.get();
 		const binding = disposables.add(service.bindSession(resource));
@@ -65,7 +65,7 @@ suite('SessionsCustomizationHarnessService', () => {
 			bound: resource,
 			pinned: resource,
 			activeHarness: '',
-			availableHarnesses: ['copilotcli'],
+			availableHarnesses: ['teenva'],
 		});
 	});
 });

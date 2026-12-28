@@ -73,7 +73,7 @@ suite('CloudSandboxLegacySessionPreparation', () => {
 		const customization = createCloudSandboxConnectionCustomization(cloudSandboxAddress('native-host'), service, true);
 		assert.deepStrictEqual({
 			preparation: customization?.createSessionPreparation,
-			nativeCopilot: customization?.backendSessionScheme?.('copilotcli'),
+			nativeCopilot: customization?.backendSessionScheme?.('teenva'),
 			daemonCopilot: customization?.backendSessionScheme?.('copilot'),
 			claude: customization?.backendSessionScheme?.('claude'),
 		}, { preparation: undefined, nativeCopilot: 'ahp-session', daemonCopilot: 'ahp-session', claude: undefined });

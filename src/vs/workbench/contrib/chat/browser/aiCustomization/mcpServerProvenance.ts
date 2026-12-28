@@ -9,7 +9,7 @@ import { IMcpServer, MCP_PLUGIN_COLLECTION_ID_PREFIX, McpCollectionDefinition, M
 import { AICustomizationScope } from '../../common/aiCustomizationWorkspaceService.js';
 import { ICustomizationMcpServerSupplier } from '../../common/customizationHarness/customizationMcpServerOperations.js';
 
-const COPILOT_EXTENSION_IDS = ['github.copilot', 'github.copilot-chat'];
+const COPILOT_EXTENSION_IDS = ['teenva.agent', 'teenva.agent-chat'];
 
 /** Whether an extension is Copilot's own, whose MCP servers are built in. */
 export function isCopilotExtension(id: ExtensionIdentifier): boolean {

@@ -36,7 +36,7 @@ import { ModelEvaluationTool, ModelEvaluationToolContribution } from '../../brow
 const callerResource = URI.parse('test:/parent#evaluator');
 const project = URI.file('/project');
 const progress: ToolProgress = { report: () => { } };
-const selection = { sessionTypeId: 'copilotcli', modelId: 'model', modelConfiguration: { thinkingLevel: 'high' } };
+const selection = { sessionTypeId: 'teenva', modelId: 'model', modelConfiguration: { thinkingLevel: 'high' } };
 const launchInput = () => ({ prompt: 'Implement a scenario', attempts: [selection, selection], judge: selection });
 
 suite('ModelEvaluationTools', () => {
@@ -60,10 +60,10 @@ suite('ModelEvaluationTools', () => {
 		});
 		const caller = upcastPartial<ISession>({
 			sessionId: 'caller', resource: URI.parse('test:/parent'), providerId: 'local-agent-host',
-			sessionType: 'copilotcli', mainChat: constObservable(chat), chats: constObservable([chat]),
+			sessionType: 'teenva', mainChat: constObservable(chat), chats: constObservable([chat]),
 			isQuickChat: constObservable(options.quickChat ?? false),
 		});
-		const type = { id: 'copilotcli', label: 'Copilot', icon: Codicon.copilot, supportsWorktreeConfiguration: true, authRequirement: SessionTypeAuthRequirement.None };
+		const type = { id: 'teenva', label: 'Copilot', icon: Codicon.copilot, supportsWorktreeConfiguration: true, authRequirement: SessionTypeAuthRequirement.None };
 		const types = [type];
 		const model = upcastPartial<ILanguageModelChatMetadataAndIdentifier>({
 			identifier: 'model',
@@ -322,7 +322,7 @@ suite('ModelEvaluationTools', () => {
 		const fixture = setup();
 		fixture.types.push({ ...fixture.types[0], id: 'other', label: 'Other Harness' });
 		fixture.provider.getComparisonPermissionOptionForSession = (_id, type) => ({
-			id: type, label: type === 'copilotcli' ? 'Manual permissions' : 'Autopilot', description: '',
+			id: type, label: type === 'teenva' ? 'Manual permissions' : 'Autopilot', description: '',
 		});
 		const prepared = await fixture.tool('createModelComparison').prepareToolInvocation({
 			parameters: { ...launchInput(), workspaceMode: 'folderless', judge: undefined, attempts: [selection, { ...selection, sessionTypeId: 'other' }] },
@@ -366,7 +366,7 @@ suite('ModelEvaluationTools', () => {
 			targets: fixture.workspaceConfigRequests.map(request => [request.workspace?.toString(), request.sessionTypeId]),
 		}, {
 			discoveryError: undefined, creationError: undefined, workspace: project.toString(), permissions: ['default', 'default'], nestedSource: true,
-			targets: Array.from({ length: 3 }, () => [project.toString(), 'copilotcli']),
+			targets: Array.from({ length: 3 }, () => [project.toString(), 'teenva']),
 		});
 	});
 
@@ -374,7 +374,7 @@ suite('ModelEvaluationTools', () => {
 		const fixture = setup();
 		fixture.types.push({ ...fixture.types[0], id: 'folder-only', label: 'Folder Only' });
 		fixture.provider.resolveSessionConfigForCreation = async (_workspace, sessionTypeId) => ({
-			schema: { type: 'object', properties: { isolation: { type: 'string', title: 'Isolation', enum: sessionTypeId === 'copilotcli' ? ['folder', 'worktree'] : ['folder'] } } },
+			schema: { type: 'object', properties: { isolation: { type: 'string', title: 'Isolation', enum: sessionTypeId === 'teenva' ? ['folder', 'worktree'] : ['folder'] } } },
 			values: {},
 		});
 		const discovery: { harnesses: { sessionTypeId: string }[] } = JSON.parse(text(await invoke(fixture.tool('getComparisonModels'), {})));
@@ -383,7 +383,7 @@ suite('ModelEvaluationTools', () => {
 			toolCallId: 'call', chatSessionResource: callerResource,
 		}, CancellationToken.None), /unavailable/);
 		assert.deepStrictEqual({ types: discovery.harnesses.map(harness => harness.sessionTypeId), launches: fixture.launches }, {
-			types: ['copilotcli'], launches: [],
+			types: ['teenva'], launches: [],
 		});
 		const resolve = fixture.provider.resolveSessionConfigForCreation;
 		fixture.provider.resolveSessionConfigForCreation = async (workspace, type, token) => {
@@ -500,7 +500,7 @@ suite('ModelEvaluationTools', () => {
 		const fixture = setup();
 		const routing = { ...fixture.model, identifier: 'routing', metadata: { ...fixture.model.metadata, id: 'auto' } };
 		fixture.provider.getModelsSnapshotForCreation = () => ({
-			models: [fixture.model, routing], modelTarget: 'copilotcli', desiredModelResolution: { kind: 'available', model: fixture.model },
+			models: [fixture.model, routing], modelTarget: 'teenva', desiredModelResolution: { kind: 'available', model: fixture.model },
 		});
 		const output: { harnesses: { models: { modelId: string; configurationSchema?: object }[] }[] } = JSON.parse(text(await invoke(fixture.tool('getComparisonModels'), {})));
 		fixture.provider.getComparisonPermissionOptionForSession = () => ({ id: 'default', label: 'Default', description: '', locked: true });
@@ -516,7 +516,7 @@ suite('ModelEvaluationTools', () => {
 		await assert.rejects(tool.prepareToolInvocation({ parameters: launchInput(), toolCallId: 'call', chatSessionResource: callerResource }, CancellationToken.None), /scope model configuration/);
 		const routing = setup();
 		routing.provider.getModelsSnapshotForCreation = () => ({
-			models: [], modelTarget: 'copilotcli', desiredModelResolution: { kind: 'available', model: { ...routing.model, metadata: { ...routing.model.metadata, id: 'auto' } } },
+			models: [], modelTarget: 'teenva', desiredModelResolution: { kind: 'available', model: { ...routing.model, metadata: { ...routing.model.metadata, id: 'auto' } } },
 		});
 		await assert.rejects(routing.tool('createModelComparison').prepareToolInvocation({ parameters: launchInput(), toolCallId: 'call', chatSessionResource: callerResource }, CancellationToken.None), /fixed model/);
 		assert.deepStrictEqual(fixture.launches, []);
@@ -533,13 +533,13 @@ suite('ModelEvaluationTools', () => {
 				},
 			};
 			const legacyAuto = { ...fusion, identifier: 'legacy-auto', metadata: { ...fusion.metadata, autoModelFusion: false } };
-			const hydraFusion = { ...fixture.model, identifier: 'hydrafusion', metadata: { ...fixture.model.metadata, id: 'hydrafusion', modelGroup: { id: 'copilotcli' } } };
+			const hydraFusion = { ...fixture.model, identifier: 'hydrafusion', metadata: { ...fixture.model.metadata, id: 'hydrafusion', modelGroup: { id: 'teenva' } } };
 			fixture.provider.getModelsSnapshotForCreation = (_workspace, _type, desired) => ({
-				models: [fixture.model, fusion, legacyAuto, hydraFusion], modelTarget: 'copilotcli',
+				models: [fixture.model, fusion, legacyAuto, hydraFusion], modelTarget: 'teenva',
 				desiredModelResolution: { kind: 'available', model: desired === fusion.identifier ? fusion : fixture.model },
 			});
 			const output: { harnesses: { models: { modelId: string }[] }[] } = JSON.parse(text(await invoke(fixture.tool('getComparisonModels'), {})));
-			const fusionSelection = { sessionTypeId: 'copilotcli', modelId: fusion.identifier, modelConfiguration: { tier } };
+			const fusionSelection = { sessionTypeId: 'teenva', modelId: fusion.identifier, modelConfiguration: { tier } };
 			await invoke(fixture.tool('createModelComparison'), {
 				...launchInput(), attempts: [selection, fusionSelection], judge: fusionSelection, synthesizer: fusionSelection,
 			}, true);
@@ -768,7 +768,7 @@ suite('ModelEvaluationTools', () => {
 });
 
 function harness() {
-	return { providerId: 'local-agent-host', sessionTypeId: 'copilotcli', label: 'Copilot', modelId: 'model', modelLabel: 'Model' };
+	return { providerId: 'local-agent-host', sessionTypeId: 'teenva', label: 'Copilot', modelId: 'model', modelLabel: 'Model' };
 }
 
 function comparison(overrides: Partial<ISessionComparison> = {}): ISessionComparison {

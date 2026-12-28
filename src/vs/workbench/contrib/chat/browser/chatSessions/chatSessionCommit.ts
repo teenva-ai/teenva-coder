@@ -60,7 +60,7 @@ export async function commitChatSession(accessor: ServicesAccessor, chatSessionT
 		// only has a "Load Hooks" event) and the real session has no events
 		// until someone navigates to it — which can't happen because it's
 		// not listed.
-		if (chatSessionType === 'copilotcli') {
+		if (chatSessionType === 'teenva') {
 			// Fire-and-forget: don't block the editor swap. Errors are
 			// handled internally by invokeProviders via onUnexpectedError.
 			chatDebugService.invokeProviders(modifiedResource).catch(() => { /* handled internally */ });

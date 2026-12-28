@@ -240,8 +240,8 @@ suite('applyAgentHostCompletionAction', () => {
 		const input = { autoApprove: 'autoApprove' };
 		const connection = { resolveSessionConfig: async () => { throw new Error('No discovery expected'); } };
 		assert.deepStrictEqual([
-			await resolveInitialAgentHostApprovalConfig(new PolicyTestConfigurationService(undefined), connection, 'copilotcli', undefined, input),
-			await resolveInitialAgentHostApprovalConfig(new PolicyTestConfigurationService(undefined), connection, 'copilotcli', undefined, { autoApprove: 'default' }),
+			await resolveInitialAgentHostApprovalConfig(new PolicyTestConfigurationService(undefined), connection, 'teenva', undefined, input),
+			await resolveInitialAgentHostApprovalConfig(new PolicyTestConfigurationService(undefined), connection, 'teenva', undefined, { autoApprove: 'default' }),
 		], [input, { autoApprove: 'default' }]);
 	});
 
@@ -271,7 +271,7 @@ suite('applyAgentHostCompletionAction', () => {
 			const failure = new Error('Discovery unavailable');
 			await assert.rejects(resolveInitialAgentHostApprovalConfig(new PolicyTestConfigurationService(false), {
 				resolveSessionConfig: async () => { throw failure; },
-			}, 'copilotcli', undefined, autoApprove === undefined ? {} : { autoApprove }), error => error === failure);
+			}, 'teenva', undefined, autoApprove === undefined ? {} : { autoApprove }), error => error === failure);
 		});
 	}
 

@@ -360,7 +360,7 @@ class TypeScriptQuickFixProvider implements vscode.CodeActionProvider<VsCodeCode
 		};
 		actions.push(codeAction);
 
-		const copilot = vscode.extensions.getExtension('github.copilot-chat');
+		const copilot = vscode.extensions.getExtension('teenva.agent-chat');
 		if (copilot?.isActive) {
 			let message: string | undefined;
 			let expand: Expand | undefined;

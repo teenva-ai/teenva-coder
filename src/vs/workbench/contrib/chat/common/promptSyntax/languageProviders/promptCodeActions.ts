@@ -96,7 +96,7 @@ export class PromptCodeActionProvider implements CodeActionProvider {
 					range,
 					localize('enableGithubMcpServerSetting', "Enable Built-in GitHub MCP Server"),
 					undefined,
-					{ id: 'workbench.action.openSettings', title: '', arguments: ['@id:github.copilot.chat.githubMcpServer.enabled'] }
+					{ id: 'workbench.action.openSettings', title: '', arguments: ['@id:teenva.agent.chat.githubMcpServer.enabled'] }
 				));
 				result.push(this.createCodeAction(
 					model,

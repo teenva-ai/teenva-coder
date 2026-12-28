@@ -93,7 +93,7 @@ suite('AgentModelRefreshScheduler', () => {
 	}
 
 	test('does not refresh a provider that has not been used', async () => {
-		const copilot = new TestAgent('copilotcli');
+		const copilot = new TestAgent('teenva');
 		await withScheduler(asAgents(copilot), async ({ advanceIntervals }) => {
 			await advanceIntervals(10);
 
@@ -102,15 +102,15 @@ suite('AgentModelRefreshScheduler', () => {
 	});
 
 	test('refreshes on the first turn, then only once per interval while in use', async () => {
-		const copilot = new TestAgent('copilotcli');
+		const copilot = new TestAgent('teenva');
 		await withScheduler(asAgents(copilot), async ({ startTurn, advanceIntervals }) => {
 			// First turn: the catalog has never been fetched, so refresh now.
-			startTurn('copilotcli');
+			startTurn('teenva');
 			const afterFirstTurn = copilot.refreshCount;
 
 			// Further turns inside the same interval must not each hit the network.
-			startTurn('copilotcli');
-			startTurn('copilotcli');
+			startTurn('teenva');
+			startTurn('teenva');
 			const afterBurst = copilot.refreshCount;
 
 			// The activity recorded by the burst is honoured by the next tick.
@@ -129,11 +129,11 @@ suite('AgentModelRefreshScheduler', () => {
 	});
 
 	test('stops refreshing once a provider goes quiet', async () => {
-		const copilot = new TestAgent('copilotcli');
+		const copilot = new TestAgent('teenva');
 		await withScheduler(asAgents(copilot), async ({ startTurn, advanceIntervals }) => {
 			// A lone turn is served by the immediate path, which also consumes
 			// the activity — so no catch-up tick follows it.
-			startTurn('copilotcli');
+			startTurn('teenva');
 			const countAfterTurn = copilot.refreshCount;
 			await advanceIntervals(10);
 
@@ -148,10 +148,10 @@ suite('AgentModelRefreshScheduler', () => {
 	});
 
 	test('only refreshes the provider that was actually used', async () => {
-		const copilot = new TestAgent('copilotcli');
+		const copilot = new TestAgent('teenva');
 		const claude = new TestAgent('claude');
 		await withScheduler(asAgents(copilot, claude), async ({ startTurn, advanceIntervals }) => {
-			startTurn('copilotcli');
+			startTurn('teenva');
 			await advanceIntervals(3);
 
 			assert.deepStrictEqual({
@@ -165,33 +165,33 @@ suite('AgentModelRefreshScheduler', () => {
 	});
 
 	test('refreshes immediately when a turn arrives against an already-stale catalog', async () => {
-		const copilot = new TestAgent('copilotcli');
+		const copilot = new TestAgent('teenva');
 		await withScheduler(asAgents(copilot), async ({ startTurn, advanceIntervals }) => {
-			startTurn('copilotcli');
+			startTurn('teenva');
 			// Go quiet long enough that the catalog is older than the interval.
 			await advanceIntervals(5);
 			const countBeforeReturn = copilot.refreshCount;
 
 			// The next turn must not wait up to a full interval for fresh models.
-			startTurn('copilotcli');
+			startTurn('teenva');
 
 			assert.strictEqual(copilot.refreshCount, countBeforeReturn + 1);
 		});
 	});
 
 	test('does not tick while no agents are registered, and starts once one appears', async () => {
-		const agent = new TestAgent('copilotcli');
+		const agent = new TestAgent('teenva');
 		await withScheduler([], async ({ agents, startTurn, advanceIntervals }) => {
 			await advanceIntervals(10);
 			agents.set(asAgents(agent), undefined);
-			startTurn('copilotcli');
+			startTurn('teenva');
 
 			assert.strictEqual(agent.refreshCount, 1, 'expected a refresh once an agent was registered and used');
 		});
 	});
 
 	test('ignores turn activity for an unknown provider', async () => {
-		const copilot = new TestAgent('copilotcli');
+		const copilot = new TestAgent('teenva');
 		await withScheduler(asAgents(copilot), async ({ startTurn, advanceIntervals }) => {
 			startTurn('not-registered');
 			await advanceIntervals(10);
@@ -201,13 +201,13 @@ suite('AgentModelRefreshScheduler', () => {
 	});
 
 	test('stops refreshing on dispose', async () => {
-		const copilot = new TestAgent('copilotcli');
+		const copilot = new TestAgent('teenva');
 		await withScheduler(asAgents(copilot), async ({ scheduler, startTurn, advanceIntervals }) => {
-			startTurn('copilotcli');
+			startTurn('teenva');
 			const countAtDispose = copilot.refreshCount;
 			scheduler.dispose();
 
-			startTurn('copilotcli');
+			startTurn('teenva');
 			await advanceIntervals(10);
 
 			assert.deepStrictEqual({

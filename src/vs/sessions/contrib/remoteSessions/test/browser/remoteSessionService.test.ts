@@ -819,18 +819,18 @@ suite('RemoteSessionService', () => {
 	});
 
 	test('unregistered models are not advertised but declared Auto keeps default workspace-less creation available', async () => {
-		const host = new RemoteProvider('host', 0, 'linux', 'copilotcli');
+		const host = new RemoteProvider('host', 0, 'linux', 'teenva');
 		const { service, create, calls, models, autoModelSessionTypes } = setup([host]);
 		autoModelSessionTypes.add(host.sessionTypes[0].chatSessionType!);
 		models.clear();
-		await assert.rejects(create({ model: { provider: 'copilotcli', id: 'test-model' } }), /is not available/);
+		await assert.rejects(create({ model: { provider: 'teenva', id: 'test-model' } }), /is not available/);
 		const result = await create({}, 'default');
 		assert.deepStrictEqual({
 			advertised: service.listHosts()[0].agents[0].models,
 			model: result.model,
 			workspace: result.workspace,
 			requestedModels: calls.map(call => call.options?.modelId),
-		}, { advertised: [], model: { provider: 'copilotcli', id: null }, workspace: null, requestedModels: [undefined] });
+		}, { advertised: [], model: { provider: 'teenva', id: null }, workspace: null, requestedModels: [undefined] });
 	});
 
 	for (const provider of ['claude', 'codex']) {
@@ -883,7 +883,7 @@ suite('RemoteSessionService', () => {
 
 	test('default placement can choose a later agent with only a declared Auto fallback', async () => {
 		const host = new RemoteProvider('host', 0, 'linux', 'claude');
-		const auto = new RemoteProvider('host', 0, 'linux', 'copilotcli');
+		const auto = new RemoteProvider('host', 0, 'linux', 'teenva');
 		host.root.agents[0].models = [];
 		auto.root.agents[0].models = [];
 		host.root.agents.push(...auto.root.agents);
@@ -895,7 +895,7 @@ suite('RemoteSessionService', () => {
 			sessionType: calls[0].options?.sessionTypeId,
 			modelOverride: calls[0].options?.modelId,
 			model: result.model,
-		}, { sessionType: 'copilotcli', modelOverride: undefined, model: { provider: 'copilotcli', id: null } });
+		}, { sessionType: 'teenva', modelOverride: undefined, model: { provider: 'teenva', id: null } });
 	});
 
 	test('an older host without origin support is never selected', async () => {
@@ -1197,7 +1197,7 @@ suite('RemoteSessionService', () => {
 
 	for (const auto of [false, true]) {
 		test(`revalidates default model availability after workspace inspection: Auto=${auto}`, async () => {
-			const host = new RemoteProvider('host', 0, 'linux', auto ? 'copilotcli' : 'claude');
+			const host = new RemoteProvider('host', 0, 'linux', auto ? 'teenva' : 'claude');
 			if (auto) {
 				host.root.agents[0].models = [];
 			}

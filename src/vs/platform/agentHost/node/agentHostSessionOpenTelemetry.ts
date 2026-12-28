@@ -116,7 +116,7 @@ class AgentHostSessionOpenTelemetryAttempt extends Disposable {
 		readonly context: IAgentHostSessionSubscribeTelemetryContext | undefined,
 	) {
 		super();
-		this.sdkResumeOutcome = provider === 'copilotcli' ? 'notStarted' : undefined;
+		this.sdkResumeOutcome = provider === 'teenva' ? 'notStarted' : undefined;
 	}
 }
 
@@ -315,7 +315,7 @@ export class AgentHostSessionOpenTelemetry extends Disposable implements IAgentH
 			servedFromMemory,
 			joinedRestore: attempt.joinedRestore,
 			sdkResumeOutcome: attempt.sdkResumeOutcome,
-			sdkResumeAttemptCount: attempt.provider === 'copilotcli' ? attempt.sdkResumeAttemptCount : undefined,
+			sdkResumeAttemptCount: attempt.provider === 'teenva' ? attempt.sdkResumeAttemptCount : undefined,
 			timeToRestoreStartMs,
 			timeToSdkResumeStartMs,
 			sdkResumeDurationMs: attempt.sdkResumeAttemptCount > 0 ? attempt.sdkResumeDurationMs : undefined,

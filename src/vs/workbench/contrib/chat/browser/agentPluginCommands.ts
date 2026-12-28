@@ -57,7 +57,7 @@ function reportCopilotPluginUpdates(results: readonly ICustomizationPluginUpdate
 }
 
 function notifyCopilotUpdateInBackground(notificationService: INotificationService): void {
-	notificationService.info(localize('agentPlugins.copilotUpdateInBackground', "Teenva AI is still updating plugins in the background. VS Code will report the result when it finishes."));
+	notificationService.info(localize('agentPlugins.copilotUpdateInBackground', "Teenva AI is still updating plugins in the background. Teenva Coder will report the result when it finishes."));
 }
 
 /**

@@ -99,7 +99,7 @@ export const KNOWN_AUTO_APPROVE_VALUES: ReadonlySet<string> = new Set(['default'
  * The set of enum values understood for the {@link SessionConfigKey.Mode}
  * property: the agent execution mode axis.
  */
-export const KNOWN_MODE_VALUES: ReadonlySet<string> = new Set(['interactive', 'plan', 'autopilot']);
+export const KNOWN_MODE_VALUES: ReadonlySet<string> = new Set(['interactive', 'plan', 'ask', 'autopilot']);
 
 /**
  * Removes session config that is derived from live client state and must not

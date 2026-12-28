@@ -12,11 +12,11 @@ suite('AgentModelCatalogStatus', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('reads only valid namespaced statuses', () => {
-		const key = agentModelCatalogStatusKey('copilotcli');
+		const key = agentModelCatalogStatusKey('teenva');
 		const read = (value: unknown) => readAgentModelCatalogStatus({
 			agents: [],
 			config: { schema: { type: 'object', properties: {} }, values: { [key]: value } },
-		} satisfies RootState, 'copilotcli');
+		} satisfies RootState, 'teenva');
 
 		assert.deepStrictEqual(
 			['pending', 'ready', 'error', 'resolved', undefined].map(read),
@@ -28,8 +28,8 @@ suite('AgentModelCatalogStatus', () => {
 		const error = { errorType: 'openSslUnavailable', message: 'Install OpenSSL 3.' };
 		const read = (status: unknown, value: unknown) => readAgentModelCatalogError({
 			agents: [],
-			config: { schema: { type: 'object', properties: {} }, values: { [agentModelCatalogStatusKey('copilotcli')]: status, [agentModelCatalogErrorKey('copilotcli')]: value } },
-		} satisfies RootState, 'copilotcli');
+			config: { schema: { type: 'object', properties: {} }, values: { [agentModelCatalogStatusKey('teenva')]: status, [agentModelCatalogErrorKey('teenva')]: value } },
+		} satisfies RootState, 'teenva');
 
 		assert.deepStrictEqual([
 			read('error', { ...error, stack: 'not shown' }),

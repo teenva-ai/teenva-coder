@@ -245,7 +245,7 @@ suite('ChatInputPart', () => {
 		const savedMode = { id: 'file:///reviewer.agent.md', kind: ChatModeKind.Agent };
 		const draft = observableValue('draft', upcastPartial<IChatModelInputState>({ mode: savedMode }));
 		const input: ChatInputPart = Object.assign(Object.create(ChatInputPart.prototype), {
-			_inputModelSessionResource: URI.parse('agent-host-copilotcli:/existing'),
+			_inputModelSessionResource: URI.parse('agent-host-teenva:/existing'),
 			_inputModel: { state: draft, setState: (state: IChatModelInputState) => draft.set(state, undefined) },
 			_currentModeObservable: observableValue<IChatMode>('mode', ChatMode.Agent),
 			_currentChatModesObservable: constObservable({ findModeById: () => ChatMode.Agent }),
@@ -667,7 +667,7 @@ suite('ChatInputPart', () => {
 	});
 
 	function createModelPoolInput(models: readonly ILanguageModelChatMetadataAndIdentifier[]) {
-		const sessionResource = URI.from({ scheme: 'agent-host-copilotcli', path: '/session', fragment: 'peer' });
+		const sessionResource = URI.from({ scheme: 'agent-host-teenva', path: '/session', fragment: 'peer' });
 		const revalidations: (string | undefined)[] = [];
 		const inputPart: ChatInputPart = Object.create(ChatInputPart.prototype);
 		Object.defineProperty(inputPart, 'currentModeKind', { value: ChatModeKind.Agent });
@@ -675,7 +675,7 @@ suite('ChatInputPart', () => {
 			location: ChatAgentLocation.Chat,
 			_inputModelSessionResource: sessionResource,
 			_widget: { viewModel: { model: { sessionResource } } },
-			_currentSessionTypeObservable: observableValue<string | undefined>('currentSessionType', 'agent-host-copilotcli'),
+			_currentSessionTypeObservable: observableValue<string | undefined>('currentSessionType', 'agent-host-teenva'),
 			_currentModeObservable: observableValue('currentMode', ChatMode.Agent),
 			_modelSessionTypeOverride: observableValue<{ readonly resource: URI; readonly sessionType: string } | undefined>('override', undefined),
 			_modelSelectionController: { revalidateForSessionType: () => revalidations.push(inputPart.modelTargetSessionType) },
@@ -691,8 +691,8 @@ suite('ChatInputPart', () => {
 	}
 
 	test('required agents filter the model pool and reject stale manual choices before persisting them', () => {
-		const required = targetedModel('agent-host-copilotcli', 'sonnet');
-		const other = targetedModel('agent-host-copilotcli', 'other');
+		const required = targetedModel('agent-host-teenva', 'sonnet');
+		const other = targetedModel('agent-host-teenva', 'other');
 		const { inputPart } = createModelPoolInput([required, other]);
 		Object.assign(inputPart, {
 			_currentModeObservable: constObservable({
@@ -705,7 +705,7 @@ suite('ChatInputPart', () => {
 	});
 
 	test('agent preferences resolve IDs and ordered aliases and apply effort only to this input', () => {
-		const base = targetedModel('agent-host-copilotcli', 'sonnet');
+		const base = targetedModel('agent-host-teenva', 'sonnet');
 		const model: ILanguageModelChatMetadataAndIdentifier = {
 			...base, metadata: { ...base.metadata, name: 'Sonnet', configurationSchema: { type: 'object', properties: { reasoningEffort: { type: 'string', enum: ['low', 'medium'] } } } },
 		};
@@ -736,7 +736,7 @@ suite('ChatInputPart', () => {
 	});
 
 	test('agent aliases do not select BYOK models, but explicit IDs and vendor-qualified names do', () => {
-		const base = targetedModel('agent-host-copilotcli', 'byok');
+		const base = targetedModel('agent-host-teenva', 'byok');
 		const byok = { ...base, metadata: { ...base.metadata, name: 'Sonnet', vendor: 'copilot', isBYOK: true } };
 		const custom = { ...base, identifier: 'custom:model', metadata: { ...base.metadata, id: 'custom-model', name: 'Custom Model', vendor: 'custom', isBYOK: true } };
 		const { inputPart } = createModelPoolInput([byok, custom]);
@@ -760,7 +760,7 @@ suite('ChatInputPart', () => {
 	});
 
 	test('selects a chat\'s models from the session type it is answered by, never another one\'s', () => {
-		const copilot = targetedModel('agent-host-copilotcli', 'gpt');
+		const copilot = targetedModel('agent-host-teenva', 'gpt');
 		const claude = targetedModel('agent-host-claude', 'claude-haiku');
 		const read = (input: ChatInputPart) => ({ target: input.modelTargetSessionType, models: (input as unknown as { getModels(): ILanguageModelChatMetadataAndIdentifier[] }).getModels().map(model => model.identifier) });
 
@@ -779,23 +779,23 @@ suite('ChatInputPart', () => {
 		unresolved.inputPart.setModelSessionTypeOverride({ sessionType: 'agent-host-claude' });
 		const onceResolved = read(unresolved.inputPart);
 		const otherChat = createModelPoolInput([copilot, claude]);
-		otherChat.inputPart.setModelSessionTypeOverride({ sessionType: 'agent-host-claude' }, URI.parse('agent-host-copilotcli:/session#incoming'));
+		otherChat.inputPart.setModelSessionTypeOverride({ sessionType: 'agent-host-claude' }, URI.parse('agent-host-teenva:/session#incoming'));
 
 		assert.deepStrictEqual({ sessionDefault, overridden, restored, revalidations: withClaude.revalidations, emptyVendor: read(emptyVendor.inputPart), whileUnresolved, onceResolved, otherChat: { ...read(otherChat.inputPart), revalidations: otherChat.revalidations } }, {
-			sessionDefault: { target: 'agent-host-copilotcli', models: [copilot.identifier] },
+			sessionDefault: { target: 'agent-host-teenva', models: [copilot.identifier] },
 			overridden: { target: 'agent-host-claude', models: [claude.identifier] },
-			restored: { target: 'agent-host-copilotcli', models: [copilot.identifier] },
-			revalidations: ['agent-host-claude', 'agent-host-copilotcli'],
+			restored: { target: 'agent-host-teenva', models: [copilot.identifier] },
+			revalidations: ['agent-host-claude', 'agent-host-teenva'],
 			emptyVendor: { target: 'agent-host-claude', models: [] },
-			whileUnresolved: { target: 'agent-host-copilotcli', models: [] },
+			whileUnresolved: { target: 'agent-host-teenva', models: [] },
 			onceResolved: { target: 'agent-host-claude', models: [claude.identifier] },
 			// Set ahead for a chat that is not bound yet: the bound chat is not revalidated against it.
-			otherChat: { target: 'agent-host-copilotcli', models: [copilot.identifier], revalidations: [] },
+			otherChat: { target: 'agent-host-teenva', models: [copilot.identifier], revalidations: [] },
 		});
 	});
 
 	test('reads the remembered model of the session type the input validates against before a chat is bound', () => {
-		const sessionType = 'agent-host-copilotcli';
+		const sessionType = 'agent-host-teenva';
 		const storageService = store.add(new InMemoryStorageService());
 		storeSelectedModel(storageService, ChatAgentLocation.Chat, undefined, 'copilot/gpt-6.1-sol');
 		storeSelectedModel(storageService, ChatAgentLocation.Chat, sessionType, `${sessionType}:claude-sonnet-5.5`);
@@ -896,10 +896,10 @@ suite('ChatInputPart', () => {
 
 	test('replacing or dropping the bound chat\'s pool while switching away never revalidates it against another pool', () => {
 		const claude = targetedModel('agent-host-claude', 'claude-haiku');
-		const { inputPart, revalidations } = createModelPoolInput([targetedModel('agent-host-copilotcli', 'gpt'), claude]);
+		const { inputPart, revalidations } = createModelPoolInput([targetedModel('agent-host-teenva', 'gpt'), claude]);
 		inputPart.setModelSessionTypeOverride({ sessionType: 'agent-host-claude' });
 		const bound = revalidations.length;
-		inputPart.setModelSessionTypeOverride({ sessionType: 'agent-host-codex' }, URI.parse('agent-host-copilotcli:/session#incoming'), { revalidate: false });
+		inputPart.setModelSessionTypeOverride({ sessionType: 'agent-host-codex' }, URI.parse('agent-host-teenva:/session#incoming'), { revalidate: false });
 		inputPart.setModelSessionTypeOverride(undefined, undefined, { revalidate: false });
 		Object.assign(inputPart, { _widget: { viewModel: undefined } });
 		inputPart.setModelSessionTypeOverride({ sessionType: 'agent-host-claude' });
@@ -1461,7 +1461,7 @@ suite('ChatInputPart', () => {
 	});
 
 	test('renders contributed attachment widgets for the session of the input model that holds the attachments, else the widget session', () => {
-		const restoredSession = URI.parse('remote-remote.example__1-copilotcli:/restored');
+		const restoredSession = URI.parse('remote-remote.example__1-teenva:/restored');
 		const chip = createChatReferenceVariableEntry(URI.parse('ahp-chat://default/c2Vzc2lvbg'), undefined, 'Chat');
 		const createdFor: (string | undefined)[] = [];
 		// While setInputModel restores the incoming session's attachments, the
@@ -1492,9 +1492,9 @@ suite('ChatInputPart', () => {
 			attachedContextDisposables.dispose();
 		};
 
-		const editedRequestSession = URI.parse('agent-host-copilotcli:/edited');
+		const editedRequestSession = URI.parse('agent-host-teenva:/edited');
 		render(restoredSession, undefined);
-		render(restoredSession, URI.parse('agent-host-copilotcli:/outgoing'));
+		render(restoredSession, URI.parse('agent-host-teenva:/outgoing'));
 		// The inline request-edit input part never binds an input model.
 		render(undefined, editedRequestSession);
 

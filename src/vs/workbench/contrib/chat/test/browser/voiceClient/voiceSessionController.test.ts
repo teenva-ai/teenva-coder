@@ -4920,7 +4920,7 @@ suite('VoiceSessionController', () => {
 		await controller.connect(mainWindow);
 		voiceClientService.fireConnectionState(true);
 		voiceClientService.fireSessionInit();
-		const session = URI.parse('agent-host-copilotcli:/created-draft');
+		const session = URI.parse('agent-host-teenva:/created-draft');
 		controller.promoteDraftTarget(session);
 		voiceClientService.flushSessionContext();
 		const context = voiceClientService.wireEvents.filter(event => event.type === 'session_context').at(-1)?.context;
@@ -5405,8 +5405,8 @@ suite('VoiceSessionController', () => {
 		test(`materializing an untitled chat preserves Voice Mode ownership (BYOK=${byok})`, async () => {
 			const voiceClientService = new TestVoiceClientService();
 			voiceClientService.gptLiveByok = byok;
-			const untitledSession = URI.parse('agent-host-copilotcli:/untitled-voice-session');
-			const materializedSession = URI.parse('agent-host-copilotcli:/materialized-voice-session');
+			const untitledSession = URI.parse('agent-host-teenva:/untitled-voice-session');
+			const materializedSession = URI.parse('agent-host-teenva:/materialized-voice-session');
 			const widget = store.add(new MaterializingChatWidget(untitledSession));
 			const chatWidgetService = new TestChatWidgetService([widget]);
 			const controller = createController(
@@ -5429,8 +5429,8 @@ suite('VoiceSessionController', () => {
 
 	test('stops tracking a removed chat widget', () => {
 		const voiceClientService = new TestVoiceClientService();
-		const initialSession = URI.parse('agent-host-copilotcli:/initial-session');
-		const removedSession = URI.parse('agent-host-copilotcli:/removed-session');
+		const initialSession = URI.parse('agent-host-teenva:/initial-session');
+		const removedSession = URI.parse('agent-host-teenva:/removed-session');
 		const widget = store.add(new MaterializingChatWidget(initialSession));
 		const widgetRemovals = store.add(new Emitter<IChatWidget>());
 		const chatWidgetService = new TestChatWidgetService([widget], widgetRemovals.event);

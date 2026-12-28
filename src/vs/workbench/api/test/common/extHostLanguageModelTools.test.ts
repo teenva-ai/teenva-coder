@@ -54,7 +54,7 @@ suite('ExtHostLanguageModelTools request model resolution', () => {
 		};
 	}
 
-	for (const modelId of ['agent-host-copilotcli:claude-opus-5.5', 'remote-host:opaque-model', 'test/missing']) {
+	for (const modelId of ['agent-host-teenva:claude-opus-5.5', 'remote-host:opaque-model', 'test/missing']) {
 		test(`model-independent tool runs with unresolved ${modelId} without falling back`, async () => {
 			const { invoke, selections } = await createTools({
 				invoke: () => new LanguageModelToolResult([new LanguageModelTextPart('["readAttemptComparison","completeAttemptComparison"]')]),

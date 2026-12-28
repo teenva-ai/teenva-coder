@@ -461,7 +461,7 @@ suite('aiCustomizationListWidget', () => {
 			override getUriLabel(resource: URI): string { return resource.path; }
 		}();
 		const productService = new class extends mock<IProductService>() {
-			override readonly defaultChatAgent = { chatExtensionId: 'GitHub.copilot-chat' } as IProductService['defaultChatAgent'];
+			override readonly defaultChatAgent = { chatExtensionId: 'Teenva.agent-chat' } as IProductService['defaultChatAgent'];
 		}();
 		const normalizer = new AICustomizationItemNormalizer(labelService, productService);
 		const normalize = (item: Partial<ICustomizationItem> & Pick<ICustomizationItem, 'uri' | 'source'>) => {
@@ -474,9 +474,9 @@ suite('aiCustomizationListWidget', () => {
 			normalize({ uri: URI.file('/home/.copilot/agents/a.agent.md'), source: PromptsStorage.user, groupKey: 'remote-client' }),
 			normalize({ uri: URI.file('/home/.copilot/plugins/azure/agents/a.agent.md'), source: PromptsStorage.plugin, pluginUri: URI.file('/home/.copilot/plugins/azure'), pluginLabel: 'azure', groupKey: 'remote-host' }),
 			normalize({ uri: URI.file('/ext/acme/agents/a.agent.md'), source: PromptsStorage.extension, extensionId: 'acme.tools', extensionLabel: 'Acme Tools' }),
-			normalize({ uri: URI.file('/ext/copilot/agents/Plan.agent.md'), source: PromptsStorage.extension, extensionId: 'GitHub.copilot-chat' }),
-			normalize({ uri: URI.file('/home/dev/github/vscode/extensions/copilot-chat/agents/Plan.agent.md'), source: PromptsStorage.extension, extensionId: 'GitHub.copilot-chat' }),
-			normalize({ uri: URI.file('/home/dev/.config/Code/User/globalStorage/github.copilot-chat/github/contoso/agents/a.agent.md'), source: PromptsStorage.extension, extensionId: 'GitHub.copilot-chat' }),
+			normalize({ uri: URI.file('/ext/copilot/agents/Plan.agent.md'), source: PromptsStorage.extension, extensionId: 'Teenva.agent-chat' }),
+			normalize({ uri: URI.file('/home/dev/github/vscode/extensions/teenva-agent-chat/agents/Plan.agent.md'), source: PromptsStorage.extension, extensionId: 'Teenva.agent-chat' }),
+			normalize({ uri: URI.file('/home/dev/.config/Code/User/globalStorage/teenva.agent-chat/github/contoso/agents/a.agent.md'), source: PromptsStorage.extension, extensionId: 'Teenva.agent-chat' }),
 			normalize({ uri: URI.parse('copilot-builtin:/agents/ask.agent.md'), source: AICustomizationSources.builtin, origin: { kind: 'harness' } }),
 			normalize({ uri: URI.file('/host/agents/a.agent.md'), source: PromptsStorage.user, scope: AICustomizationScopes.application }),
 		], [

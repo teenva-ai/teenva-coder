@@ -2982,7 +2982,7 @@ suite('EnableAIFeaturesInWorkspaceAction', () => {
 
 	setup(() => {
 		setupTest(disposables);
-		instantiationService.stub(IProductService, { defaultChatAgent: { chatExtensionId: 'GitHub.copilot-chat' } } as Partial<IProductService>);
+		instantiationService.stub(IProductService, { defaultChatAgent: { chatExtensionId: 'Teenva.agent-chat' } } as Partial<IProductService>);
 	});
 
 	test('test enable AI in workspace updates workspace setting when AI is disabled globally', async () => {
@@ -2996,14 +2996,14 @@ suite('EnableAIFeaturesInWorkspaceAction', () => {
 			return originalUpdateValue(key, value);
 		};
 
-		const chatExtension = aLocalExtension('copilot-chat', { publisher: 'GitHub' }, { type: ExtensionType.System });
+		const chatExtension = aLocalExtension('agent-chat', { publisher: 'Teenva' }, { type: ExtensionType.System });
 		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [chatExtension]);
 
 		const workbenchService = instantiationService.get(IExtensionsWorkbenchService);
 		await workbenchService.queryLocal();
 
 		const extensions = workbenchService.local;
-		const copilotChat = extensions.find(e => e.identifier.id === 'github.copilot-chat');
+		const copilotChat = extensions.find(e => e.identifier.id === 'teenva.agent-chat');
 		assert.ok(copilotChat);
 
 		const testObject: ExtensionsActions.EnableAIFeaturesInWorkspaceAction = disposables.add(instantiationService.createInstance(ExtensionsActions.EnableAIFeaturesInWorkspaceAction));
@@ -3022,13 +3022,13 @@ suite('EnableAIFeaturesInWorkspaceAction', () => {
 		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
 		configurationService.setUserConfiguration(ChatAIDisabledSettingId, false);
 
-		const chatExtension = aLocalExtension('copilot-chat', { publisher: 'GitHub' }, { type: ExtensionType.System });
+		const chatExtension = aLocalExtension('agent-chat', { publisher: 'Teenva' }, { type: ExtensionType.System });
 		await instantiationService.get(IWorkbenchExtensionEnablementService).setEnablement([chatExtension], EnablementState.DisabledWorkspace);
 		instantiationService.stubPromise(IExtensionManagementService, 'getInstalled', [chatExtension]);
 
 		const workbenchService = instantiationService.get(IExtensionsWorkbenchService);
 		await workbenchService.queryLocal();
-		const copilotChat = workbenchService.local.find(e => e.identifier.id === 'github.copilot-chat');
+		const copilotChat = workbenchService.local.find(e => e.identifier.id === 'teenva.agent-chat');
 		assert.ok(copilotChat);
 		assert.strictEqual(copilotChat.enablementState, EnablementState.DisabledWorkspace);
 

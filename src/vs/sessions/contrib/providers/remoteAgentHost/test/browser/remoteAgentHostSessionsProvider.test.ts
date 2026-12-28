@@ -34,7 +34,6 @@ import { IAgentHostService, type IAgentConnection } from '../../../../../../plat
 import type { IAgentHostTcpConnection } from '../../../../../../platform/agentHost/common/agentHostTcpConnection.js';
 import { BrowserRemoteProxyEnabledSettingId } from '../../../../../../workbench/contrib/browserView/common/browserView.js';
 import { IRemoteAgentHostConnectionInfo, IRemoteAgentHostService, NullRemoteAgentHostService, RemoteAgentHostConnectionStatus } from '../../../../../../platform/agentHost/common/remoteAgentHostService.js';
-import { CLOUD_SANDBOX_TASK_SCHEME, cloudSandboxAddress, cloudSandboxTaskResource, CloudSandboxAutoConnectOnOpenSettingId, CloudSandboxRequestError, ICloudSandboxTask } from '../../../../../../platform/agentHost/common/cloudSandboxAgentHost.js';
 import { readRemoteSessionOrigin, withRemoteSessionOrigin } from '../../../../../../platform/agentHost/common/meta/agentRemoteSessionMeta.js';
 import { AgentHostTransportFailureReason } from '../../../../../../platform/agentHost/common/state/sessionTransport.js';
 import { AhpErrorCodes, JsonRpcErrorCodes, ProtocolError } from '../../../../../../platform/agentHost/common/state/sessionProtocol.js';
@@ -42,7 +41,7 @@ import { SessionArtifactType, withSessionArtifacts } from '../../../../../../pla
 import { ResourceType, type ResolveSessionConfigResult } from '../../../../../../platform/agentHost/common/state/protocol/commands.js';
 import { ChatOriginKind, ChangesetStatus, CustomizationType, MessageKind, ResponsePartKind, SessionLifecycle, SessionOriginKind, ToolCallConfirmationReason, ToolCallStatus, ToolResultContentType, TurnState, type AgentCustomization, type AgentInfo, type AutomationState, type ChangesetFile, type ChangesetState, type ChatState, type RootState, type SessionConfigState, type SessionState } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
 import { ActionType, NotificationType, type ActionEnvelope, type IRootConfigChangedAction, type ChatAction, type SessionAction, type TerminalAction, type INotification, type ClientAnnotationsAction } from '../../../../../../platform/agentHost/common/state/sessionActions.js';
-import { buildDefaultChatUri, createActiveTurn, createChatState, isAhpAutomationCatalogChannel, readSessionWorkspaceless, SessionStatus as ProtocolSessionStatus, StateComponents, withSessionEhcliAdoptable, withSessionExternal, type ComponentToState, withFolderScopeGitState } from '../../../../../../platform/agentHost/common/state/sessionState.js';
+import { buildDefaultChatUri, createActiveTurn, createChatState, isAhpAutomationCatalogChannel, SessionStatus as ProtocolSessionStatus, StateComponents, withSessionEhcliAdoptable, withSessionExternal, type ComponentToState, withFolderScopeGitState } from '../../../../../../platform/agentHost/common/state/sessionState.js';
 import { VSCODE_WORKING_DIRECTORY_KEY_POLICY_META_KEY } from '../../../../../../platform/agentHost/common/meta/vscode/agentWorkingDirectoryKeyPolicyMeta.js';
 import { RootStateSubscription, type IAgentSubscription } from '../../../../../../platform/agentHost/common/state/agentSubscription.js';
 import { ConfigurationTarget, IConfigurationService, IConfigurationValue } from '../../../../../../platform/configuration/common/configuration.js';
@@ -59,15 +58,14 @@ import { IProgressService } from '../../../../../../platform/progress/common/pro
 import { IWorkspaceTrustManagementService, IWorkspaceTrustRequestService } from '../../../../../../platform/workspace/common/workspaceTrust.js';
 import { IChatWidget, IChatWidgetService } from '../../../../../../workbench/contrib/chat/browser/chat.js';
 import { IChatService, type ChatSendResult, type IChatSendRequestData, type IChatSendRequestOptions, type IChatRequestAcceptedEvent } from '../../../../../../workbench/contrib/chat/common/chatService/chatService.js';
-import type { IChatModel, IChatResponseModel } from '../../../../../../workbench/contrib/chat/common/model/chatModel.js';
+import type { IChatResponseModel } from '../../../../../../workbench/contrib/chat/common/model/chatModel.js';
 import { IChatSessionsService } from '../../../../../../workbench/contrib/chat/common/chatSessionsService.js';
 import { ILanguageModelsService } from '../../../../../../workbench/contrib/chat/common/languageModels.js';
 import { ISessionChangeEvent, ISessionsProvider, ISessionsProviderCreateSessionOptions } from '../../../../../../workbench/contrib/sessions/common/sessionsProvider.js';
 import { IAgentHostSessionsProvider } from '../../../../../../workbench/contrib/sessions/common/agentHostSessionsProvider.js';
 import { DevContainerIdleTimeoutSettingId, DevContainerWorktreeEnabledSettingId, IDevContainerAgentHostService } from '../../../../../../workbench/contrib/sessions/common/devContainerAgentHostService.js';
 import { ISessionsProvidersService } from '../../../../../../workbench/contrib/sessions/browser/sessionsProvidersService.js';
-import { BRANCH_CHANGES_CHANGESET_ID, ChatInteractivity, ChatModelSource, getChatCapabilities, getGitHubPullRequestRefs, getSessionOwnedGitHubPullRequestRefs, SessionRemoteConnectionFailureReason, SessionStatus, UNCOMMITTED_CHANGES_CHANGESET_ID, type IChat, type IChatCheckpoints, type ISession, type ISessionFileChange } from '../../../../../../workbench/services/sessions/common/session.js';
-import { VisibleSessions } from '../../../../../../workbench/services/sessions/browser/visibleSessions.js';
+import { BRANCH_CHANGES_CHANGESET_ID, ChatInteractivity, ChatModelSource, getChatCapabilities, getGitHubPullRequestRefs, getSessionOwnedGitHubPullRequestRefs, SessionRemoteConnectionFailureReason, SessionStatus, UNCOMMITTED_CHANGES_CHANGESET_ID, type IChat, type ISession, type ISessionFileChange } from '../../../../../../workbench/services/sessions/common/session.js';
 import { SessionPullRequestPresentationModel } from '../../../../../../workbench/contrib/sessions/browser/github/pullRequestIconStatus.js';
 import { buildSessionPullRequestSections } from '../../../../../../workbench/contrib/sessions/browser/chat/sessionChatInputToolbar.js';
 import { ICommandService } from '../../../../../../platform/commands/common/commands.js';
@@ -77,10 +75,6 @@ import { RemoteAgentHostSessionsProvider, type IRemoteAgentHostSessionsProviderC
 import { getRemoteAgentHostPickerKey, RemoteAgentHostPickerVisibility } from '../../../../../../workbench/contrib/sessions/providers/remoteAgentHost/browser/remoteAgentHostPickerVisibility.js';
 import { ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING } from '../../../../../../workbench/contrib/sessions/common/chatConstants.js';
 import { getSessionCreationEnvironments } from '../../../../../../workbench/contrib/sessions/browser/chat/sessionEnvironmentPicker.js';
-import { CloudSandboxSessionsProvider } from '../../../../../../workbench/contrib/sessions/providers/remoteAgentHost/browser/cloudSandboxSessionsProvider.js';
-import { CloudSandboxTaskSessionsProvider, CLOUD_SANDBOX_TASK_PROVIDER_ID, createCloudSandboxTaskSession } from '../../../../../../workbench/contrib/sessions/providers/remoteAgentHost/browser/cloudSandboxTaskSessionsProvider.js';
-import { CLOUD_SANDBOX_CREATION_PROVIDER_ID, COPILOT_PROVIDER_ID } from '../../../../../../workbench/contrib/sessions/providers/copilotChatSessions/common/copilotChatSessions.js';
-import { ProviderAutomationService } from '../../../../../../workbench/contrib/sessions/browser/automations/providerAutomationService.js';
 import { ILabelService } from '../../../../../../platform/label/common/label.js';
 import { ILogService, NullLogService } from '../../../../../../platform/log/common/log.js';
 import { IGitHubService } from '../../../../../../workbench/contrib/sessions/browser/github/githubService.js';
@@ -99,7 +93,7 @@ import { ITestSessionWithChat, sessionHostServiceOf, stubFocusedSessionHostFromS
 import { ISessionsRecentWorkspacesService } from '../../../../../../workbench/contrib/sessions/browser/sessionsRecentWorkspacesService.js';
 import { MockLabelService } from '../../../../../../workbench/services/label/test/common/mockLabelService.js';
 import { IUriIdentityService } from '../../../../../../platform/uriIdentity/common/uriIdentity.js';
-import { extUri, extUriIgnorePathCase, isEqual } from '../../../../../../base/common/resources.js';
+import { extUri, extUriIgnorePathCase } from '../../../../../../base/common/resources.js';
 import { isLinux } from '../../../../../../base/common/platform.js';
 import { INewSessionComposerService, NewSessionComposerService } from '../../../../../../workbench/contrib/sessions/browser/newSessionComposerService.js';
 import { isIChatSessionFileChange2 } from '../../../../../../workbench/common/chatSessionFileChange.js';
@@ -125,7 +119,7 @@ class MockAgentConnection extends mock<IAgentConnection>() {
 	override readonly onDidNotification = this._onDidNotification.event;
 
 	private readonly _onDidRootStateChange = new Emitter<RootState>();
-	private _rootStateValue: RootState = { agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo] };
+	private _rootStateValue: RootState = { agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo] };
 	override readonly rootState: IAgentSubscription<RootState>;
 	readonly handshakeState = observableValue<InitializeResult>(this, {
 		protocolVersion: PROTOCOL_VERSION,
@@ -177,7 +171,7 @@ class MockAgentConnection extends mock<IAgentConnection>() {
 	public createdSessionUris: URI[] = [];
 	public createdSessionConfigs: (IAgentCreateSessionConfig | undefined)[] = [];
 	override async createSession(config?: IAgentCreateSessionConfig): Promise<URI> {
-		const uri = config?.session ?? URI.parse('copilotcli:///auto');
+		const uri = config?.session ?? URI.parse('teenva:///auto');
 		this.createdSessionUris.push(uri);
 		this.createdSessionConfigs.push(config);
 		return uri;
@@ -233,7 +227,7 @@ class MockAgentConnection extends mock<IAgentConnection>() {
 		if (kind === StateComponents.Session && this.echoDispatchedActions && !this._sessionStateValues.has(key)) {
 			const meta = this._sessions.get(AgentSession.id(resource));
 			queueMicrotask(() => this.setChannelState(resource, {
-				provider: AgentSession.provider(resource) ?? 'copilotcli', title: meta?.summary ?? '', status: meta?.status ?? ProtocolSessionStatus.Idle,
+				provider: AgentSession.provider(resource) ?? 'teenva', title: meta?.summary ?? '', status: meta?.status ?? ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 			}));
 		}
@@ -338,8 +332,8 @@ class MockAgentConnection extends mock<IAgentConnection>() {
 
 function createSession(id: string, opts?: { session?: URI; provider?: string; summary?: string; project?: { uri: URI; displayName: string }; workingDirectory?: URI; startTime?: number; modifiedTime?: number; status?: ProtocolSessionStatus; _meta?: IAgentSessionMetadata['_meta'] }): IAgentSessionMetadata {
 	return {
-		session: opts?.session ?? AgentSession.uri(opts?.provider ?? 'copilotcli', id),
-		...(opts?.session ? { provider: opts.provider ?? 'copilotcli' } : {}),
+		session: opts?.session ?? AgentSession.uri(opts?.provider ?? 'teenva', id),
+		...(opts?.session ? { provider: opts.provider ?? 'teenva' } : {}),
 		startTime: opts?.startTime ?? 1000,
 		modifiedTime: opts?.modifiedTime ?? 2000,
 		summary: opts?.summary,
@@ -520,7 +514,7 @@ async function waitForSessionConfig(provider: RemoteAgentHostSessionsProvider, s
 }
 
 function fireSessionAdded(connection: MockAgentConnection, rawId: string, opts?: { session?: URI; provider?: string; title?: string; project?: { uri: string; displayName: string }; workingDirectory?: string; createdAt?: string; modifiedAt?: string; metadata?: Record<string, unknown>; status?: ProtocolSessionStatus }): void {
-	const provider = opts?.provider ?? 'copilotcli';
+	const provider = opts?.provider ?? 'teenva';
 	const sessionUri = opts?.session ?? AgentSession.uri(provider, rawId);
 	connection.fireNotification({
 		channel: 'ahp-root://',
@@ -539,7 +533,7 @@ function fireSessionAdded(connection: MockAgentConnection, rawId: string, opts?:
 	});
 }
 
-function fireSessionSummaryChanged(connection: MockAgentConnection, rawId: string, status: ProtocolSessionStatus, provider = 'copilotcli'): void {
+function fireSessionSummaryChanged(connection: MockAgentConnection, rawId: string, status: ProtocolSessionStatus, provider = 'teenva'): void {
 	connection.fireNotification({
 		channel: 'ahp-root://',
 		type: NotificationType.SessionSummaryChanged,
@@ -548,7 +542,7 @@ function fireSessionSummaryChanged(connection: MockAgentConnection, rawId: strin
 	});
 }
 
-function fireSessionRemoved(connection: MockAgentConnection, rawId: string, provider = 'copilotcli'): void {
+function fireSessionRemoved(connection: MockAgentConnection, rawId: string, provider = 'teenva'): void {
 	const sessionUri = AgentSession.uri(provider, rawId);
 	connection.fireNotification({
 		channel: 'ahp-root://',
@@ -708,28 +702,6 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		return disposables.add(instantiationService.createInstance(SessionsManagementService));
 	}
 
-	function createTaskCatalog(tasks: readonly ICloudSandboxTask[], discover: (taskId: string) => Promise<void> = async () => { }) {
-		class Runtime extends CloudSandboxSessionsProvider {
-			createCatalog(): CloudSandboxTaskSessionsProvider {
-				return this._instantiationService.createInstance(CloudSandboxTaskSessionsProvider);
-			}
-		}
-		const storage = disposables.add(new InMemoryStorageService());
-		const resources = new Map(tasks.map(task => [task.sessionId, cloudSandboxTaskResource(task.taskId)]));
-		const runtime = createProvider(disposables, connection, { noConnection: true, storageService: storage, ctor: Runtime }, {
-			providerId: CLOUD_SANDBOX_TASK_PROVIDER_ID,
-			mapSessionResource: session => resources.get(AgentSession.id(session)),
-		});
-		assert.ok(runtime instanceof Runtime);
-		const catalog = disposables.add(runtime.createCatalog());
-		catalog.initialize({
-			accountKey: () => 'account',
-			resolve: async () => { throw new Error('Read-state changes must not acquire an execution.'); },
-			rename: async () => { }, archive: async () => { }, delete: async () => { }, discover,
-		});
-		return { runtime, catalog, storage };
-	}
-
 	test('gives a session of several folders no repository changesets, although the host records its folders, as it may be from before it served their scopes', () => {
 		const api = URI.file('/work/api');
 		const web = URI.file('/work/web');
@@ -773,144 +745,6 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			macOrWindowsHost: folderBranches('mac-host'),
 			unnamespacedLookalike: folderBranches('lookalike-host'),
 		}, { linuxHost: [undefined, undefined], macOrWindowsHost: [undefined, 'main'], unnamespacedLookalike: [undefined, isLinux ? undefined : 'main'] });
-	});
-
-	test('without a listing scope, a provider that lists its sessions its own way finds by lookup exactly the sessions it lists', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const ids = (sessions: readonly ISession[]) => sessions.map(session => session.sessionId).sort();
-		const listedAndFound = (provider: { getSessions(): ISession[]; getAllSessions(): ISession[] }) => ({ listed: ids(provider.getSessions()), found: ids(provider.getAllSessions()) });
-
-		// The Cloud catalog lists its task rows, not the cache of its base
-		const { catalog, runtime: sandbox } = createTaskCatalog([]);
-		catalog.setTasks([{ taskId: 'first', name: 'First' }, { taskId: 'second', name: 'Second' }]);
-		const catalogRows = listedAndFound(catalog);
-
-		// A cloud sandbox withholds a session it provisioned until it publishes it
-		sandbox.seedProvisionalSession({ session: AgentSession.uri('ahp-session', 'withheld'), provider: 'copilotcli', startTime: 0, modifiedTime: 0, summary: 'Withheld' });
-		const withheld = listedAndFound(sandbox);
-
-		// A remote host that is unreachable unpublishes its cached sessions
-		connection.addSession(createSession('cached', { summary: 'Cached' }));
-		const remote = createProvider(disposables, connection);
-		await timeout(0);
-		remote.unpublishCachedSessions();
-		const unpublished = listedAndFound(remote);
-
-		// The sessions management service finds the logical Cloud task rows, before any environment is attached
-		const management = createManagementService(catalog);
-		const first = catalog.getSessions().find(row => row.title.get() === 'First')!;
-		const lookups = {
-			bySession: management.getSession(first.resource) === first,
-			byChat: management.getSessionForChatResource(first.mainChat.get().resource)?.session === first,
-		};
-
-		assert.deepStrictEqual({ catalogRows: catalogRows.found.length, catalog: catalogRows.found, lookups, withheld, unpublished }, {
-			catalogRows: 2,
-			catalog: catalogRows.listed,
-			lookups: { bySession: true, byChat: true },
-			withheld: { listed: [], found: [] },
-			unpublished: { listed: [], found: [] },
-		});
-	}));
-
-	test('resource lookups follow a Cloud task rebinding to another environment, also for observers of the same update', () => {
-		const { catalog } = createTaskCatalog([]);
-		catalog.setTasks([{ taskId: 'task', name: 'Task', environmentId: 'first-env', sessionId: 'first-session' }]);
-		const management = createManagementService(catalog);
-		const row = catalog.getSessions()[0];
-		const firstAlias = row.previousIdentities![0].resource;
-		const second: ICloudSandboxTask = { taskId: 'task', name: 'Renamed', environmentId: 'second-env', sessionId: 'second-session' };
-		const secondAlias = createCloudSandboxTaskSession(second).session.previousIdentities![0].resource;
-		const lookups = () => ({ byFirstAlias: management.getSession(firstAlias)?.resource.toString(), bySecondAlias: management.getSession(secondAlias)?.resource.toString() });
-		const warm = lookups();
-		const observed: ReturnType<typeof lookups>[] = [];
-		disposables.add(autorun(reader => {
-			if (row.title.read(reader) === 'Renamed') {
-				observed.push(lookups());
-			}
-		}));
-
-		catalog.setTasks([second]);
-
-		const rebound = { byFirstAlias: undefined, bySecondAlias: row.resource.toString() };
-		assert.deepStrictEqual({ warm, observed, after: lookups(), secondAlias: row.previousIdentities![0].resource.toString() }, {
-			warm: { byFirstAlias: row.resource.toString(), bySecondAlias: undefined },
-			observed: [rebound],
-			after: rebound,
-			secondAlias: secondAlias.toString(),
-		});
-	});
-
-	test('a Cloud task catalog looks up a task it does not list as the task is opened, but not as it is restored', async () => {
-		const older: ICloudSandboxTask = { taskId: 'older', name: 'Older', environmentId: 'env', sessionId: 'older-session' };
-		const discovered: string[] = [];
-		const { catalog } = createTaskCatalog([], async taskId => {
-			discovered.push(taskId);
-			if (taskId === older.taskId) {
-				catalog.setTasks([older]);
-			}
-		});
-		const resource = cloudSandboxTaskResource(older.taskId);
-
-		const resolved = {
-			restored: (await catalog.resolveSessionResource(resource, 'restore'))?.toString(),
-			missing: (await catalog.resolveSessionResource(cloudSandboxTaskResource('missing'), 'open'))?.toString(),
-			opened: (await catalog.resolveSessionResource(resource, 'open'))?.toString(),
-			openedAgain: (await catalog.resolveSessionResource(resource, 'open'))?.toString(),
-		};
-
-		assert.deepStrictEqual({ resolved, discovered }, {
-			resolved: { restored: undefined, missing: undefined, opened: resource.toString(), openedAgain: resource.toString() },
-			discovered: ['missing', 'older'],
-		});
-	});
-
-	test('a Cloud task catalog looks up a runtime session, a task alias and a miss without enumerating its tasks or runtime sessions', () => {
-		const task: ICloudSandboxTask = { taskId: 'task', name: 'Task', environmentId: 'env', sessionId: 'task-session' };
-		const others = [0, 1, 2].map(i => ({ taskId: `other-${i}`, name: `Other ${i}`, environmentId: 'env', sessionId: `other-session-${i}` }));
-		const { runtime, catalog } = createTaskCatalog([task]);
-		catalog.setTasks([task, ...others]);
-		catalog.attach(task.taskId, runtime, task);
-		runtime.seedProvisionalSession(createSession('external', { session: AgentSession.uri('ahp-session', 'external'), provider: 'copilot', summary: 'External' }));
-		runtime.publishWithheldSession('external', { announce: true });
-		const row = catalog.getAllSessions().find(session => isEqual(session.resource, cloudSandboxTaskResource(task.taskId)))!;
-		const external = catalog.getAllSessions().find(session => session.resource.scheme !== CLOUD_SANDBOX_TASK_SCHEME)!;
-		const alias = row.previousIdentities![0].resource;
-		const externalResource = external.resource;
-		let reads = 0;
-		for (const session of catalog.getAllSessions()) {
-			// Listing the catalog reads every task's aliases and every runtime session's resource
-			const property = session.resource.scheme === CLOUD_SANDBOX_TASK_SCHEME ? 'previousIdentities' : 'resource';
-			const descriptor = Object.getOwnPropertyDescriptor(session, property)!;
-			Object.defineProperty(session, property, { configurable: true, get: () => { reads++; return descriptor.get ? descriptor.get.call(session) : descriptor.value; } });
-		}
-
-		const found = {
-			miss: catalog.getSession(URI.parse('remote-unrelated:/missing'))?.sessionId,
-			runtime: catalog.getSession(externalResource) === external,
-			alias: catalog.getSession(alias) === row,
-		};
-
-		assert.deepStrictEqual({ found, reads }, { found: { miss: undefined, runtime: true, alias: true }, reads: 0 });
-	});
-
-	test('resource lookups find a Cloud task its runtime publishes silently', () => {
-		const task: ICloudSandboxTask = { taskId: 'new-task', sessionId: 'new-session', environmentId: 'environment', name: 'Preparing' };
-		const { runtime, catalog } = createTaskCatalog([task]);
-		const resource = cloudSandboxTaskResource(task.taskId);
-		catalog.attach(task.taskId, runtime, task);
-		runtime.seedProvisionalSession(createSession(task.sessionId!, { session: AgentSession.uri('ahp-session', task.sessionId!), provider: 'copilot', summary: task.name }));
-		catalog.setTasks([task]);
-		const management = createManagementService(catalog);
-		const lookUp = () => ({ task: management.getSession(resource)?.resource.toString(), runtime: runtime.getSession(resource)?.sessionId, runtimeListed: runtime.getAllSessions().map(session => session.sessionId) });
-		const withheld = lookUp();
-
-		runtime.publishWithheldSession(task.sessionId!, { announce: false });
-
-		const published = lookUp();
-		assert.deepStrictEqual({ withheld, published }, {
-			withheld: { task: undefined, runtime: undefined, runtimeListed: [] },
-			published: { task: resource.toString(), runtime: published.runtimeListed[0], runtimeListed: [published.runtimeListed[0]] },
-		});
 	});
 
 	test('resource lookups find cached sessions as soon as a reconnect republishes them, before the host lists them', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
@@ -960,440 +794,6 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		assert.deepStrictEqual({ pending, hidden }, {
 			pending: { listed: [session.resource.toString()], found: session.resource.toString() },
 			hidden: { listed: [], found: undefined },
-		});
-	});
-
-	test('a restored visible chat keeps its facade while runtime fields and interactivity hydrate', () => {
-		const entry = createCloudSandboxTaskSession({ taskId: 'task', name: 'Summary' });
-		const chat = entry.session.mainChat.get();
-		const visible = disposables.add(new VisibleSessions(
-			session => session.mainChat.get(),
-			() => [],
-			() => [],
-			() => { },
-			upcastPartial<IUriIdentityService>({ extUri }),
-		));
-		visible.setActive(entry.session);
-		const pane = visible.activePane.get()!;
-		const interactivity = observableValue('liveInteractivity', ChatInteractivity.Full);
-		const checkpoints = upcastPartial<IChatCheckpoints>({});
-		const runtimeChat = upcastPartial<IChat>({
-			resource: chat.resource, interactivity,
-			changes: constObservable([upcastPartial<ISessionFileChange>({})]),
-			checkpoints: constObservable(checkpoints), modelSource: constObservable(ChatModelSource.Chosen),
-		});
-		const states: (string | number | boolean | undefined)[][] = [];
-		disposables.add(autorun(reader => {
-			const active = pane.chat.read(reader)!;
-			states.push([active.interactivity.read(reader), active.changes.read(reader).length, active.checkpoints.read(reader) === checkpoints, active.modelSource.read(reader)]);
-		}));
-		entry.runtime.set(upcastPartial<ISession>({ mainChat: constObservable(runtimeChat), chats: constObservable([runtimeChat]) }), undefined);
-		interactivity.set(ChatInteractivity.ReadOnly, undefined);
-		assert.deepStrictEqual({
-			states, stable: pane.chat.get() === chat && entry.session.mainChat.get() === chat && entry.session.chats.get()[0] === chat,
-		}, {
-			states: [[ChatInteractivity.DraftOnly, 0, false, undefined], [ChatInteractivity.Full, 1, true, ChatModelSource.Chosen], [ChatInteractivity.ReadOnly, 1, true, ChatModelSource.Chosen]],
-			stable: true,
-		});
-	});
-
-	test('stops advertising summary workspace metadata when the runtime explicitly has no workspace', () => {
-		const entry = createCloudSandboxTaskSession({ taskId: 'task', name: 'Summary', repoName: 'owner/repo' });
-		const hadWorkspace = entry.session.workspace.get() !== undefined;
-		entry.runtime.set(upcastPartial<ISession>({
-			workspace: constObservable(undefined),
-			mainChat: constObservable(upcastPartial<IChat>({ workspace: constObservable(undefined) })),
-		}), undefined);
-		assert.deepStrictEqual({
-			hadWorkspace, session: entry.session.workspace.get(), chat: entry.session.mainChat.get().workspace.get(),
-		}, { hadWorkspace: true, session: undefined, chat: undefined });
-	});
-
-	test('new catalog tasks default to unread while saved read and unread states survive restoration', () => {
-		const { catalog, storage } = createTaskCatalog([]);
-		storage.store(`sessions.cloudSandbox.taskRead.${JSON.stringify(['account', 'read'])}`, true, StorageScope.PROFILE, StorageTarget.MACHINE);
-		storage.store(`sessions.cloudSandbox.taskRead.${JSON.stringify(['account', 'unread'])}`, false, StorageScope.PROFILE, StorageTarget.MACHINE);
-		const tasks = ['new', 'read', 'unread'].map(taskId => ({ taskId, name: taskId }));
-		const readStates = () => catalog.getSessions().map(session => [session.isRead.get(), session.mainChat.get().isRead.get()]);
-		catalog.setTasks(tasks);
-		const discovered = readStates();
-		catalog.clear();
-		catalog.setTasks(tasks);
-		assert.deepStrictEqual({ discovered, restored: readStates(), subscriptions: [...connection.sessionSubscribeCounts] }, {
-			discovered: [[false, false], [true, true], [false, false]],
-			restored: [[false, false], [true, true], [false, false]],
-			subscriptions: [],
-		});
-	});
-
-	test('suggests repository targets from cached Cloud tasks in activity order without discovery', () => {
-		const { catalog } = createTaskCatalog([], async () => assert.fail('Must not discover tasks to suggest a repository'));
-		catalog.setTasks([
-			{ taskId: 'older', name: 'Older', repoName: 'owner/older', updatedAt: '2026-01-01T00:00:00Z' },
-			{ taskId: 'archived', name: 'Archived', repoName: 'owner/archived', isArchived: true },
-			{ taskId: 'no-repo', name: 'No repository' },
-			{ taskId: 'latest', name: 'Latest', repoName: 'owner/latest', updatedAt: '2026-02-01T00:00:00Z' },
-			{ taskId: 'another-session', name: 'Another session', repoName: 'Owner/Latest', updatedAt: '2026-01-15T00:00:00Z' },
-		]);
-		const beforeAccountChange = catalog.getRecentSessionTargets().map(target => target.folderUri.path);
-		catalog.clear();
-		assert.deepStrictEqual({ beforeAccountChange, afterAccountChange: catalog.getRecentSessionTargets() }, {
-			beforeAccountChange: ['/owner/latest/HEAD', '/owner/older/HEAD'], afterAccountChange: [],
-		});
-	});
-
-	test('indexes shared-environment legacy read state once and skips it when task read state is saved', () => {
-		const tasks = Array.from({ length: 1750 }, (_, index) => ({ taskId: `task-${index}`, sessionId: `session-${index}`, environmentId: 'environment', name: 'Task' }));
-		const { catalog, storage } = createTaskCatalog(tasks);
-		const legacyKey = `remoteAgentHost.cachedSessions.v5.${agentHostAuthority(cloudSandboxAddress('environment'))}`;
-		storage.store(legacyKey, JSON.stringify(tasks.map((task, index) => ({
-			session: AgentSession.uri('ahp-session', task.sessionId).toString(), provider: 'copilot',
-			startTime: 0, modifiedTime: 0, status: index % 2 === 0 ? ProtocolSessionStatus.IsRead : ProtocolSessionStatus.Idle,
-		}))), StorageScope.APPLICATION, StorageTarget.MACHINE);
-		const reads = sinon.spy(storage, 'getObject');
-		catalog.setTasks(tasks);
-		const migrated = { reads: reads.getCalls().filter(call => call.args[0] === legacyKey).length, read: catalog.getSessions().filter(session => session.isRead.get()).length };
-		catalog.clear();
-		for (const task of tasks) {
-			storage.store(`sessions.cloudSandbox.taskRead.${JSON.stringify(['account', task.taskId])}`, true, StorageScope.PROFILE, StorageTarget.MACHINE);
-		}
-		reads.resetHistory();
-		catalog.setTasks(tasks);
-		assert.deepStrictEqual({
-			migrated, saved: { reads: reads.getCalls().filter(call => call.args[0] === legacyKey).length, read: catalog.getSessions().filter(session => session.isRead.get()).length },
-			subscriptions: [...connection.sessionSubscribeCounts],
-		}, { migrated: { reads: 1, read: 875 }, saved: { reads: 0, read: 1750 }, subscriptions: [] });
-	});
-
-	for (const isRead of [true, false]) {
-		test(`preserves catalog read=${isRead} when opening a sibling acquires their shared runtime`, async () => {
-			const tasks = ['first', 'second'].map(taskId => ({ taskId, sessionId: `session-${taskId}`, environmentId: 'environment', name: taskId }));
-			const { catalog, runtime, storage } = createTaskCatalog(tasks);
-			catalog.setTasks(tasks);
-			const second = catalog.getSessions()[1];
-			await catalog.setChatReadState(second.sessionId, second.mainChat.get().resource, isRead);
-			runtime.seedSessions(tasks.map(task => createSession(task.sessionId, {
-				provider: 'copilot', session: AgentSession.uri('ahp-session', task.sessionId),
-				status: ProtocolSessionStatus.Idle | (isRead ? 0 : ProtocolSessionStatus.IsRead),
-			})));
-			catalog.attach(tasks[0].taskId, runtime, tasks[0]);
-			assert.deepStrictEqual({
-				catalogRead: second.isRead.get(), chatRead: second.mainChat.get().isRead.get(),
-				runtimeRead: runtime.getCachedSession(tasks[1].sessionId)?.isRead.get(),
-				savedRead: storage.getBoolean(`sessions.cloudSandbox.taskRead.${JSON.stringify(['account', tasks[1].taskId])}`, StorageScope.PROFILE),
-				subscriptions: [...connection.sessionSubscribeCounts],
-			}, { catalogRead: isRead, chatRead: isRead, runtimeRead: isRead, savedRead: isRead, subscriptions: [] });
-		});
-	}
-
-	test('per-chat and bulk read actions work before any task runtime is acquired', async () => {
-		const { catalog } = createTaskCatalog([]);
-		catalog.setTasks([{ taskId: 'first', name: 'First' }, { taskId: 'second', name: 'Second' }]);
-		const sessions = catalog.getSessions();
-		await catalog.setSessionsReadState(sessions.map(session => session.sessionId), false);
-		await catalog.setChatReadStates(sessions[1].sessionId, [sessions[1].mainChat.get().resource], true);
-		assert.deepStrictEqual({
-			read: sessions.map(session => [session.isRead.get(), session.mainChat.get().isRead.get()]),
-			subscriptions: [...connection.sessionSubscribeCounts],
-		}, { read: [[false, false], [true, true]], subscriptions: [] });
-	});
-
-	test('rebinds a host-discovered session after its task binding is learned, preserving state and model targets, and links it to the task page', async () => {
-		const tasks = new Map<string, URI>();
-		const first = cloudSandboxTaskResource('first-task');
-		const second = cloudSandboxTaskResource('second-task');
-		tasks.set('first-session', first);
-		const runtime = createProvider(disposables, connection, { noConnection: true, ctor: CloudSandboxSessionsProvider }, {
-			providerId: CLOUD_SANDBOX_TASK_PROVIDER_ID,
-			mapSessionResource: session => tasks.get(AgentSession.id(session)),
-		});
-		assert.ok(runtime instanceof CloudSandboxSessionsProvider);
-		runtime.seedSessions([
-			createSession('first-session', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'first-session') }),
-			createSession('second-session', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'second-session'), summary: 'Host title', status: ProtocolSessionStatus.InputNeeded | ProtocolSessionStatus.IsRead }),
-		]);
-		const previous = runtime.getCachedSession('second-session')!;
-		const replacements: string[][] = [];
-		disposables.add(runtime.onDidReplaceSession(event => replacements.push([event.from.resource.toString(), event.to.resource.toString()])));
-		tasks.set('second-session', second);
-		runtime.reconcileTaskResource('second-session');
-		const rebound = runtime.getCachedSession('second-session')!;
-		const scheme = 'remote-localhost__4321-copilot';
-		assert.deepStrictEqual({
-			resources: runtime.getSessions().map(session => session.resource.toString()),
-			replacements,
-			state: [rebound.title.get(), rebound.status.get(), rebound.isRead.get()],
-			webUrls: [previous.webUrl?.get()?.toString(), rebound.webUrl?.get()?.toString()],
-			backend: runtime.getBackendSessionResource(rebound.sessionId)?.toString(),
-			modelTarget: runtime.getModelsSnapshot(rebound.sessionId).modelTarget,
-			subscribed: [...connection.sessionSubscribeCounts],
-		}, {
-			resources: [first.toString(), second.toString()],
-			replacements: [[previous.resource.toString(), second.toString()]],
-			state: ['Host title', SessionStatus.NeedsInput, true],
-			webUrls: [undefined, 'https://github.com/copilot/tasks/second-task'],
-			backend: 'ahp-session:/second-session',
-			modelTarget: scheme,
-			subscribed: [],
-		});
-	});
-
-	/** A real Cloud runtime and its real task catalog, whose task bindings the test learns as it goes. */
-	function createCatalogRuntime() {
-		class Runtime extends CloudSandboxSessionsProvider {
-			createCatalog(): CloudSandboxTaskSessionsProvider {
-				return this._instantiationService.createInstance(CloudSandboxTaskSessionsProvider);
-			}
-		}
-		const bindings = new Map<string, URI>();
-		const runtime = createProvider(disposables, connection, { noConnection: true, ctor: Runtime }, {
-			providerId: CLOUD_SANDBOX_TASK_PROVIDER_ID,
-			mapSessionResource: session => bindings.get(AgentSession.id(session)),
-		});
-		assert.ok(runtime instanceof Runtime);
-		const catalog = disposables.add(runtime.createCatalog());
-		catalog.initialize({
-			accountKey: () => 'account', resolve: async () => runtime,
-			rename: async () => { }, archive: async () => { }, delete: async () => { }, discover: async () => { },
-		});
-		const resources = (sessions: readonly ISession[]) => sessions.map(session => session.resource.toString());
-		const events: { added: string[]; removed: string[]; changed: string[] }[] = [];
-		disposables.add(catalog.onDidChangeAllSessions(event => events.push({ added: resources(event.added), removed: resources(event.removed), changed: resources(event.changed) })));
-		const task: ICloudSandboxTask = { taskId: 'the-task', sessionId: 'task-session', environmentId: 'environment', name: 'Task' };
-		const discover = () => runtime.seedSessions([createSession('task-session', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'task-session'), summary: 'Task' })]);
-		const bind = () => {
-			bindings.set('task-session', cloudSandboxTaskResource('the-task'));
-			runtime.reconcileTaskResource('task-session');
-		};
-		return { runtime, catalog, task, events, resources, discover, bind };
-	}
-
-	test('a pending task\'s row that a runtime session rebinds to is reported added, and is the replacement, as the catalog lists it', async () => {
-		const { runtime, catalog, task, events, resources, discover, bind } = createCatalogRuntime();
-		// Attached before its task is known: the task is pending until its session shows
-		catalog.attach(task.taskId, runtime, task);
-		discover();
-		const atReplacement: { listed: string[]; all: string[]; toIsListed: boolean }[] = [];
-		disposables.add(catalog.onDidReplaceSession(({ to }) => atReplacement.push({
-			listed: resources(catalog.getSessions()),
-			all: resources(catalog.getAllSessions()),
-			toIsListed: catalog.getAllSessions().includes(to),
-		})));
-		catalog.setListingScope({ folders: constObservable([]) });
-		events.length = 0;
-		bind();
-
-		assert.deepStrictEqual({ atReplacement, events }, {
-			atReplacement: [{ listed: ['cloud-sandbox-task:/the-task'], all: ['cloud-sandbox-task:/the-task'], toIsListed: true }],
-			events: [{ added: ['cloud-sandbox-task:/the-task'], removed: ['remote-localhost__4321-copilot:/task-session'], changed: [] }],
-		});
-	});
-
-	test('a cleared scoped catalog reports the sessions its scope hides as removed too', async () => {
-		const { runtime, catalog, task, events, resources, discover } = createCatalogRuntime();
-		// The task is still pending, so what the empty scope hides is the runtime's session
-		catalog.attach(task.taskId, runtime, task);
-		discover();
-		catalog.setListingScope({ folders: constObservable([URI.file('/elsewhere')]) });
-		events.length = 0;
-
-		catalog.clear();
-
-		assert.deepStrictEqual({ listed: resources(catalog.getSessions()), removed: events.map(event => event.removed) }, { listed: [], removed: [['remote-localhost__4321-copilot:/task-session']] });
-	});
-
-	test('a catalog cleared before its runtime reports a replacement reports the task\'s row as it attaches again', async () => {
-		const { runtime, catalog, task, events, discover, bind } = createCatalogRuntime();
-		catalog.attach(task.taskId, runtime, task);
-		discover();
-		// Reset as the replacement is reported, before its runtime reports the session added
-		disposables.add(catalog.onDidReplaceSession(() => catalog.clear()));
-		bind();
-		catalog.setTasks([task]);
-		events.length = 0;
-		catalog.attach(task.taskId, runtime, task);
-
-		assert.deepStrictEqual(events, [{ added: [], removed: [], changed: ['cloud-sandbox-task:/the-task'] }]);
-	});
-
-	test('a scoped catalog lists the task, not the legacy row, as a runtime session rebinds to its task binding', async () => {
-		class Runtime extends CloudSandboxSessionsProvider {
-			createCatalog(): CloudSandboxTaskSessionsProvider {
-				return this._instantiationService.createInstance(CloudSandboxTaskSessionsProvider);
-			}
-		}
-		const bindings = new Map<string, URI>();
-		const runtime = createProvider(disposables, connection, { noConnection: true, ctor: Runtime }, {
-			providerId: CLOUD_SANDBOX_TASK_PROVIDER_ID,
-			mapSessionResource: session => bindings.get(AgentSession.id(session)),
-		});
-		assert.ok(runtime instanceof Runtime);
-		const catalog = disposables.add(runtime.createCatalog());
-		catalog.initialize({
-			accountKey: () => 'account', resolve: async () => runtime,
-			rename: async () => { }, archive: async () => { }, delete: async () => { }, discover: async () => { },
-		});
-		// The host discovers the session before its task binding is known: a legacy row
-		runtime.seedSessions([createSession('task-session', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'task-session'), summary: 'Task' })]);
-		const task: ICloudSandboxTask = { taskId: 'the-task', sessionId: 'task-session', environmentId: 'environment', name: 'Task' };
-		catalog.setTasks([task]);
-		catalog.attach(task.taskId, runtime, task);
-		const resources = (sessions: readonly ISession[]) => sessions.map(session => session.resource.toString());
-		const before = resources(catalog.getAllSessions());
-		// Who learns of the replacement, such as the sessions management service, subscribed before the scope was set
-		const atReplacement: { listed: string[]; all: string[] }[] = [];
-		disposables.add(catalog.onDidReplaceSession(() => atReplacement.push({ listed: resources(catalog.getSessions()), all: resources(catalog.getAllSessions()) })));
-		const events: { added: string[]; removed: string[]; changed: string[] }[] = [];
-		disposables.add(catalog.onDidChangeAllSessions(event => events.push({ added: resources(event.added), removed: resources(event.removed), changed: resources(event.changed) })));
-		catalog.setListingScope({ folders: constObservable([]) });
-
-		bindings.set('task-session', cloudSandboxTaskResource('the-task'));
-		runtime.reconcileTaskResource('task-session');
-
-		assert.deepStrictEqual({ before, atReplacement, events, after: resources(catalog.getSessions()) }, {
-			before: ['cloud-sandbox-task:/the-task', 'remote-localhost__4321-copilot:/task-session'],
-			atReplacement: [{ listed: ['cloud-sandbox-task:/the-task'], all: ['cloud-sandbox-task:/the-task'] }],
-			events: [{ added: [], removed: ['remote-localhost__4321-copilot:/task-session'], changed: ['cloud-sandbox-task:/the-task'] }],
-			after: ['cloud-sandbox-task:/the-task'],
-		});
-	});
-
-	test('the real catalog forwards exact runtime membership changes without hydrating other tasks or refreshing every row', async () => {
-		class Runtime extends CloudSandboxSessionsProvider {
-			createCatalog(): CloudSandboxTaskSessionsProvider {
-				return this._instantiationService.createInstance(CloudSandboxTaskSessionsProvider);
-			}
-		}
-		const task = (id: string): ICloudSandboxTask => ({ taskId: id, sessionId: `session-${id}`, environmentId: 'environment', name: id });
-		const tasks = Array.from({ length: 1750 }, (_, index) => task(`task-${index}`));
-		const runtime = createProvider(disposables, connection, { noConnection: true, ctor: Runtime }, {
-			providerId: CLOUD_SANDBOX_TASK_PROVIDER_ID,
-			mapSessionResource: session => {
-				const id = AgentSession.id(session);
-				return id.startsWith('session-task-') ? cloudSandboxTaskResource(id.slice('session-'.length)) : undefined;
-			},
-		});
-		assert.ok(runtime instanceof Runtime);
-		const catalog = disposables.add(runtime.createCatalog());
-		catalog.initialize({
-			accountKey: () => 'account', resolve: async () => runtime,
-			rename: async () => { }, archive: async () => { }, delete: async () => { }, discover: async () => { },
-		});
-		catalog.setTasks(tasks);
-		catalog.attach(tasks[0].taskId, runtime, tasks[0]);
-		const events: { added: string[]; removed: string[]; changed: string[] }[] = [];
-		disposables.add(catalog.onDidChangeSessions(event => events.push({
-			added: event.added.map(session => session.resource.toString()),
-			removed: event.removed.map(session => session.resource.toString()),
-			changed: event.changed.map(session => session.resource.toString()),
-		})));
-		runtime.seedSessions([
-			createSession('session-task-0', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'session-task-0'), summary: 'First task' }),
-			createSession('session-task-1', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'session-task-1'), summary: 'Second task' }),
-			createSession('live-only', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'live-only') }),
-		], { updateExisting: true });
-		for (const task of tasks.slice(0, 2)) {
-			catalog.attach(task.taskId, runtime, task);
-		}
-		runtime.seedSessions([createSession('session-task-0', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'session-task-0'), summary: 'Changed', modifiedTime: Date.now() + 1 })], { updateExisting: true });
-		runtime.removeDeletedSession('live-only');
-		assert.deepStrictEqual({
-			events,
-			count: catalog.getSessions().length,
-			title: catalog.getSessions()[0].title.get(),
-			subscriptions: [...connection.sessionSubscribeCounts],
-		}, {
-			events: [
-				{ added: ['remote-localhost__4321-copilot:/live-only'], removed: [], changed: ['cloud-sandbox-task:/task-0', 'cloud-sandbox-task:/task-1'] },
-				{ added: [], removed: [], changed: ['cloud-sandbox-task:/task-0'] },
-				{ added: [], removed: ['remote-localhost__4321-copilot:/live-only'], changed: [] },
-			],
-			count: 1750, title: 'Changed', subscriptions: [],
-		});
-	});
-
-	for (const announce of [true, false]) {
-		test(`keeps a provisioning task withheld across feed discovery and host metadata until publication (announce=${announce})`, async () => {
-			class Runtime extends CloudSandboxSessionsProvider {
-				createCatalog(): CloudSandboxTaskSessionsProvider {
-					return this._instantiationService.createInstance(CloudSandboxTaskSessionsProvider);
-				}
-			}
-			const task: ICloudSandboxTask = { taskId: 'new-task', sessionId: 'new-session', environmentId: 'environment', name: 'Preparing' };
-			const resource = cloudSandboxTaskResource(task.taskId);
-			const metadata = createSession(task.sessionId!, { session: AgentSession.uri('ahp-session', task.sessionId!), provider: 'copilot', summary: task.name });
-			const runtime = createProvider(disposables, connection, { noConnection: true, ctor: Runtime }, {
-				providerId: CLOUD_SANDBOX_TASK_PROVIDER_ID,
-				mapSessionResource: session => isEqual(session, metadata.session) ? resource : undefined,
-			});
-			assert.ok(runtime instanceof Runtime);
-			const catalog = disposables.add(runtime.createCatalog());
-			catalog.initialize({
-				accountKey: () => 'account', resolve: async () => runtime,
-				rename: async () => { }, archive: async () => { }, delete: async () => { }, discover: async () => { },
-			});
-			catalog.attach(task.taskId, runtime, task);
-			const events: { added: number; changed: number; removed: number }[] = [];
-			disposables.add(catalog.onDidChangeSessions(event => events.push({ added: event.added.length, changed: event.changed.length, removed: event.removed.length })));
-			runtime.seedProvisionalSession(metadata);
-			catalog.setTasks([{ ...task, name: 'Feed title' }]);
-			const afterFeed = catalog.getSessions().length;
-			connection.addSession(metadata);
-			runtime.setConnection(connection);
-			await timeout(0);
-			const afterHost = catalog.getSessions().length;
-			runtime.publishWithheldSession(task.sessionId!, { announce });
-			assert.deepStrictEqual({
-				afterFeed, afterHost, events,
-				resources: catalog.getSessions().map(session => session.resource.toString()),
-			}, { afterFeed: 0, afterHost: 0, events: announce ? [{ added: 1, changed: 0, removed: 0 }] : [], resources: [resource.toString()] });
-		});
-	}
-
-	test('keeps task-facing identity separate from the backend session used by operations', () => {
-		const backend = URI.parse('ahp-session:/execution');
-		const resource = URI.parse('cloud-sandbox-task:/work-item');
-		const provider = createProvider(disposables, connection, { noConnection: true, ctor: CloudSandboxSessionsProvider }, {
-			providerId: 'agenthost-cloud-tasks',
-			mapSessionResource: session => isEqual(session, backend) ? resource : undefined,
-		});
-
-		provider.seedSessions([createSession('execution', { session: backend, provider: 'copilot' })]);
-		const session = provider.getSessions()[0];
-		assert.deepStrictEqual({
-			resource: session.resource.toString(),
-			provider: session.providerId,
-			backend: provider.getBackendSessionResource(session.sessionId)?.toString(),
-			lookup: provider.getSessionByResource(resource)?.sessionId,
-		}, {
-			resource: resource.toString(), provider: 'agenthost-cloud-tasks', backend: backend.toString(),
-			lookup: session.sessionId,
-		});
-	});
-
-	test('resolves an acquired task working directory through its environment resource alias', () => {
-		const resolvers = new Map<string, Parameters<IAgentHostSessionWorkingDirectoryResolver['registerResolver']>[1]>();
-		const resolver = upcastPartial<IAgentHostSessionWorkingDirectoryResolver>({
-			registerResolver: (type, resolve) => {
-				resolvers.set(type, resolve);
-				return toDisposable(() => resolvers.delete(type));
-			},
-		});
-		const resource = cloudSandboxTaskResource('task');
-		connection.setAgents([{ provider: 'copilot', displayName: 'Copilot', description: '', models: [] }]);
-		const metadata = createSession('session', { provider: 'copilot', session: AgentSession.uri('ahp-session', 'session'), workingDirectory: URI.file('/workspace/task') });
-		connection.addSession(metadata);
-		const provider = createProvider(disposables, connection, { ctor: CloudSandboxSessionsProvider, workingDirectoryResolver: resolver }, {
-			providerId: CLOUD_SANDBOX_TASK_PROVIDER_ID,
-			mapSessionResource: session => AgentSession.id(session) === 'session' ? resource : undefined,
-		});
-		provider.seedSessions([{ ...metadata, workingDirectories: [toAgentHostUri(URI.file('/workspace/task'), agentHostAuthority('localhost:4321'))] }]);
-		assert.deepStrictEqual({
-			directory: resolvers.get('remote-localhost__4321-copilot')?.(URI.parse('remote-localhost__4321-copilot:/session'))?.toString(),
-			expected: provider.getSessionByResource(resource)?.workspace.get()?.folders[0]?.workingDirectory.toString(),
-		}, {
-			directory: toAgentHostUri(URI.file('/workspace/task'), agentHostAuthority('localhost:4321')).toString(),
-			expected: toAgentHostUri(URI.file('/workspace/task'), agentHostAuthority('localhost:4321')).toString(),
 		});
 	});
 
@@ -1606,52 +1006,6 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		assert.strictEqual(provider.isVisibleInEnvironmentPicker?.get(), true);
 	});
 
-	for (const isWebPlatform of [false, true]) {
-		test(`cloud New Session targets the repository and logical provider (web: ${isWebPlatform})`, () => {
-			const provider = createProvider(disposables, connection, { ctor: CloudSandboxSessionsProvider, noConnection: true, isWebPlatform });
-			assert.ok(provider instanceof CloudSandboxSessionsProvider);
-			provider.seedSessions([createSession('cloud-session', {
-				project: { uri: URI.parse('https://github.com/owner/repo'), displayName: 'owner/repo' },
-				workingDirectory: URI.file('/workspaces/repo'),
-			})]);
-			const session = provider.getSessions()[0];
-			const target = provider.getNewSessionTarget(session.resource);
-			assert.deepStrictEqual({
-				providerId: target?.providerId, folderUri: target?.folderUri.toString(),
-				unknownSession: provider.getNewSessionTarget(URI.parse('remote-provider:/missing')),
-			}, {
-				providerId: isWebPlatform ? CLOUD_SANDBOX_CREATION_PROVIDER_ID : COPILOT_PROVIDER_ID,
-				folderUri: 'github-remote-file://github/owner/repo/HEAD', unknownSession: undefined,
-			});
-		});
-	}
-
-	test('cloud New Session uses repository metadata after the host supplies a filesystem workspace', () => {
-		const provider = createProvider(disposables, connection, { ctor: CloudSandboxSessionsProvider, noConnection: true, isWebPlatform: false });
-		assert.ok(provider instanceof CloudSandboxSessionsProvider);
-		provider.seedSessions([createSession('cloud-session', {
-			project: { uri: URI.file('/workspaces/repo'), displayName: 'repo' },
-			workingDirectory: URI.file('/workspaces/repo'),
-			_meta: {
-				'copilot.githubReferences': [{
-					referenceType: 'pr', repository: 'owner/repo', number: 1, title: 'Changes',
-					url: 'https://github.com/owner/repo/pull/1', relations: ['headBranch'],
-				}],
-			},
-		})]);
-		const target = provider.getNewSessionTarget(provider.getSessions()[0].resource);
-		assert.deepStrictEqual({ providerId: target?.providerId, folderUri: target?.folderUri.toString() }, {
-			providerId: COPILOT_PROVIDER_ID, folderUri: 'github-remote-file://github/owner/repo/HEAD',
-		});
-	});
-
-	test('cloud New Session does not mistake a remote filesystem path for a repository', () => {
-		const provider = createProvider(disposables, connection, { ctor: CloudSandboxSessionsProvider, noConnection: true });
-		assert.ok(provider instanceof CloudSandboxSessionsProvider);
-		provider.seedSessions([createSession('cloud-session', { workingDirectory: URI.file('/workspaces/repo') })]);
-		assert.strictEqual(provider.getNewSessionTarget(provider.getSessions()[0].resource), undefined);
-	});
-
 	for (const status of [ProtocolSessionStatus.Idle, ProtocolSessionStatus.InProgress, ProtocolSessionStatus.InputNeeded]) {
 		test(`forwards the advertised identity so the host decides whether all worktree owners are idle (${status})`, async () => {
 			connection.handshakeState.set({ ...connection.handshakeState.get(), _meta: { [AgentHostWorktreeDiskUsageCapabilityMetaKey]: true } }, undefined);
@@ -1692,55 +1046,6 @@ suite('RemoteAgentHostSessionsProvider', () => {
 				size: await provider.getSessionWorktreeDiskUsage(provider.getSessions()[0].sessionId),
 				measurements,
 			}, { size: availability === 'available' ? 0 : undefined, measurements: availability === 'available' ? 1 : 0 });
-		});
-	}
-
-	for (const sandbox of [false, true]) {
-		test(sandbox ? 'does not measure cloud sandbox worktrees' : 'continues measuring ordinary remote worktrees', async () => {
-			connection.handshakeState.set({ ...connection.handshakeState.get(), _meta: { [AgentHostWorktreeDiskUsageCapabilityMetaKey]: true } }, undefined);
-			let resourceRequests = 0;
-			const aggregateRequests: URI[] = [];
-			connection.measureWorktreeDiskUsage = async root => {
-				aggregateRequests.push(root);
-				return 0;
-			};
-			connection.resourceResolve = async params => {
-				resourceRequests++;
-				return { uri: params.uri, type: ResourceType.Directory };
-			};
-			connection.resourceList = async () => {
-				resourceRequests++;
-				return { entries: [] };
-			};
-			connection.addSession(createSession('worktree-session', {
-				project: { uri: URI.file('/repo'), displayName: 'repo' },
-				workingDirectory: URI.file('/repo.worktrees/worktree-session'),
-			}));
-			const provider = createProvider(disposables, connection, {
-				ctor: sandbox ? CloudSandboxSessionsProvider : RemoteAgentHostSessionsProvider,
-			});
-			provider.seedSessions([createSession('worktree-session', {
-				project: { uri: URI.file('/repo'), displayName: 'repo' },
-				workingDirectory: URI.file('/repo.worktrees/worktree-session'),
-			})]);
-			const session = provider.getSessions()[0];
-
-			const sizeBytes = await provider.getSessionWorktreeDiskUsage(session.sessionId);
-			const exists = await provider.sessionWorktreeExists(session.sessionId);
-
-			assert.deepStrictEqual({
-				hasWorktree: session.workspace.get()?.folders.some(folder => !!folder.gitRepository?.workTreeUri),
-				sizeBytes,
-				exists,
-				aggregateRequests: aggregateRequests.map(root => root.toString()),
-				resourceRequests,
-			}, {
-				hasWorktree: true,
-				sizeBytes: sandbox ? undefined : 0,
-				exists: sandbox ? undefined : true,
-				aggregateRequests: sandbox ? [] : [URI.file('/repo.worktrees/worktree-session').toString()],
-				resourceRequests: sandbox ? 0 : 1,
-			});
 		});
 	}
 
@@ -1853,8 +1158,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		assert.deepStrictEqual({ status, calls, unchanged: before === session.isArchived.get() }, {
 			status: { state: 'failed', message: 'git failed' },
 			calls: [
-				{ session: AgentSession.uri('copilotcli', 'cleanup').toString(), retry: false },
-				{ session: AgentSession.uri('copilotcli', 'cleanup').toString(), retry: true },
+				{ session: AgentSession.uri('teenva', 'cleanup').toString(), retry: false },
+				{ session: AgentSession.uri('teenva', 'cleanup').toString(), retry: true },
 			],
 			unchanged: true,
 		});
@@ -1965,7 +1270,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			const session = provider.getSessions()[0];
 			provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 			const state = upcastPartial<SessionState>({
-				provider: 'copilotcli', title: 'Host session', status: ProtocolSessionStatus.Idle,
+				provider: 'teenva', title: 'Host session', status: ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready, activeClients: [], workingDirectories: ['file:///repo'],
 				defaultChat: chat.toString(),
 				chats: [{ resource: chat.toString(), title: '', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() }],
@@ -2036,7 +1341,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			connection.addSession({
 				...createSession('read-state', { status: ProtocolSessionStatus.Idle }),
 				session: backend,
-				provider: 'copilotcli',
+				provider: 'teenva',
 				chats: [{ chat, kind: 'default', isRead: false }],
 			});
 			const provider = createProvider(disposables, connection);
@@ -2044,7 +1349,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			const session = provider.getSessions()[0];
 			provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 			connection.setChannelState(backend, upcastPartial<SessionState>({
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Read state',
 				status: ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready,
@@ -2111,7 +1416,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		}());
 		tcpConnection.handshakeState.set({ ...tcpConnection.handshakeState.get(), tcpConnections: {} }, undefined);
 		tcpConnection.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot CLI', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot CLI', description: '', models: [] } as AgentInfo,
 			{ provider: 'copilot', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 		]);
 		const configurationService = new TestConfigurationService();
@@ -2458,7 +1763,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		disposables.add(provider.onDidChangeSessionTypes!(() => changes++));
 
 		connection.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'openai', displayName: 'OpenAI', description: '', models: [] } as AgentInfo,
 		]);
 
@@ -2473,7 +1778,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		const provider = createProvider(disposables, connection, { address: '10.0.0.1:8080', connectionName: 'My Host', isWebPlatform: true });
 
 		connection.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'openai', displayName: 'OpenAI', description: '', models: [] } as AgentInfo,
 		]);
 
@@ -2670,7 +1975,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		const replacements: string[] = [];
 		disposables.add(provider.onDidReplaceSession(event => replacements.push(...[...event.chats ?? []].map(([chat, ownChat]) => `${chat.toString()} -> ${ownChat.toString()}`))));
 		const attempts: string[] = [];
-		const attempt = (when: string) => attempts.push(`${when}: ${provider.adoptSession(from, AgentSession.uri('copilotcli', 'handed-off'))}`);
+		const attempt = (when: string) => attempts.push(`${when}: ${provider.adoptSession(from, AgentSession.uri('teenva', 'handed-off'))}`);
 		attempt('offline');
 		provider.setConnection(connection);
 		attempt('listing');
@@ -2697,8 +2002,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 				}
 			}
 		};
-		// The host hashes the session URI it uses, which need not be `copilotcli:/<id>`.
-		const backends = [AgentSession.uri('copilotcli', 'remote-adoptable'), URI.parse('ahp-session://tenant/opaque-adoptable')];
+		// The host hashes the session URI it uses, which need not be `teenva:/<id>`.
+		const backends = [AgentSession.uri('teenva', 'remote-adoptable'), URI.parse('ahp-session://tenant/opaque-adoptable')];
 		connection.addSession(createSession('remote-adoptable', { _meta: withSessionEhcliAdoptable(undefined) }));
 		connection.addSession(createSession('opaque-adoptable', { session: backends[1], _meta: withSessionEhcliAdoptable(undefined) }));
 		const provider = createProvider(disposables, connection, { telemetryService });
@@ -2740,7 +2045,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 
 	test('session type icons use per-agent codicons', () => {
 		connection.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'copilot', displayName: 'GitHub Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo,
 			{ provider: 'openai', displayName: 'OpenAI', description: '', models: [] } as AgentInfo,
@@ -3174,12 +2479,12 @@ suite('RemoteAgentHostSessionsProvider', () => {
 
 	test('session added notifications ingest any advertised agent provider', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		connection.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'openai', displayName: 'OpenAI', description: '', models: [] } as AgentInfo,
 		]);
 		const provider = createProvider(disposables, connection);
 
-		fireSessionAdded(connection, 'cop-1', { provider: 'copilotcli', title: 'Copilot Session' });
+		fireSessionAdded(connection, 'cop-1', { provider: 'teenva', title: 'Copilot Session' });
 		fireSessionAdded(connection, 'oai-1', { provider: 'openai', title: 'OpenAI Session' });
 
 		const sessions = provider.getSessions();
@@ -3347,7 +2652,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		// frontend identity collides with their parent session, in any order.
 		const listed = [
 			createSession('before'),
-			createSession('parent-subagent', { session: URI.parse('copilotcli:/parent#subagent%2Ftool-1') }),
+			createSession('parent-subagent', { session: URI.parse('teenva:/parent#subagent%2Ftool-1') }),
 			createSession('parent'),
 			createSession('after'),
 		];
@@ -3447,7 +2752,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 				connection.addSession(createSession(id, { summary: `${id} updated` }));
 			}
 			connection.addSession(createSession('new', { summary: 'new' }));
-			await connection.disposeSession(AgentSession.uri('copilotcli', 'removed'));
+			await connection.disposeSession(AgentSession.uri('teenva', 'removed'));
 			provider.fail = true;
 			await provider.refresh();
 			await timeout(0);
@@ -3458,7 +2763,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 				added: changes.flatMap(event => event.added.map(session => session.title.get())),
 				changed: changes.flatMap(event => event.changed.map(session => session.title.get())),
 				removed: changes.flatMap(event => event.removed.map(session => session.title.get())),
-				reportedFailure: warnings.some(message => message.includes('copilotcli:/bad')),
+				reportedFailure: warnings.some(message => message.includes('teenva:/bad')),
 			}, {
 				sessions: ['before updated', 'bad', 'after updated', 'new'],
 				retainedBadSession: true,
@@ -3580,9 +2885,9 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Set Model Session');
 		assert.ok(session);
 
-		provider.setModel(session!.sessionId, session!.resource, 'remote-localhost__4321-copilotcli:new-model', ChatModelSource.Chosen);
+		provider.setModel(session!.sessionId, session!.resource, 'remote-localhost__4321-teenva:new-model', ChatModelSource.Chosen);
 
-		assert.strictEqual(session!.modelId.get(), 'remote-localhost__4321-copilotcli:new-model');
+		assert.strictEqual(session!.modelId.get(), 'remote-localhost__4321-teenva:new-model');
 		assert.strictEqual(connection.dispatchedActions.length, 0);
 	});
 
@@ -3593,9 +2898,9 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Set Model Config Session');
 		assert.ok(session);
 
-		provider.setModel(session!.sessionId, session!.resource, 'remote-localhost__4321-copilotcli:configured-model', ChatModelSource.Chosen);
+		provider.setModel(session!.sessionId, session!.resource, 'remote-localhost__4321-teenva:configured-model', ChatModelSource.Chosen);
 
-		assert.strictEqual(session!.modelId.get(), 'remote-localhost__4321-copilotcli:configured-model');
+		assert.strictEqual(session!.modelId.get(), 'remote-localhost__4321-teenva:configured-model');
 		assert.strictEqual(connection.dispatchedActions.length, 0);
 	});
 
@@ -3604,7 +2909,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 	test('advertises workspace-less creation and sends its origin to the remote host without a working directory', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const provider = createProvider(disposables, connection);
 		provider.setAuthenticationPending(false);
-		const origin = { session: 'agent-host-copilotcli:/parent', chat: 'agent-host-copilotcli:/parent#peer', depth: 1 };
+		const origin = { session: 'agent-host-teenva:/parent', chat: 'agent-host-teenva:/parent#peer', depth: 1 };
 		const session = provider.createQuickChat(provider.sessionTypes[0].id, { metadata: withRemoteSessionOrigin(undefined, origin) });
 		await timeout(0);
 		assert.deepStrictEqual({
@@ -3649,7 +2954,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 	});
 
 	test('clearConnection clears pending new session config and capabilities', () => {
-		connection.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
+		connection.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
 		const provider = createProvider(disposables, connection);
 		fireSessionAdded(connection, 'running-session', { title: 'Running Session' });
 		const runningSession = provider.getSessions()[0];
@@ -3756,7 +3061,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		// The disposed URI must be a backend agent session URI (copilot://del-sess),
 		// not the UI resource (remote-localhost_4321-copilot:///del-sess)
 		const disposedUri = connection.disposedSessions[0];
-		assert.strictEqual(AgentSession.provider(disposedUri), 'copilotcli');
+		assert.strictEqual(AgentSession.provider(disposedUri), 'teenva');
 		assert.strictEqual(AgentSession.id(disposedUri), 'del-sess');
 		// Session should no longer appear in getSessions
 		const remaining = provider.getSessions();
@@ -4851,8 +4156,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		await timeout(0);
 		const togglesBeforeLoad = connection.dispatchedActions.filter(entry => entry.action.type === ActionType.SessionIsArchivedChanged).length;
 		connection.echoDispatchedActions = true;
-		connection.setSessionState('cold-archive', 'copilotcli', {
-			provider: 'copilotcli', title: 'Cold Archive', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
+		connection.setSessionState('cold-archive', 'teenva', {
+			provider: 'teenva', title: 'Cold Archive', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 		});
 		await archive;
 
@@ -4876,8 +4181,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		await timeout(20 * 1000);
 		const stopsWhileLoading = stops;
 		connection.echoDispatchedActions = true;
-		connection.setSessionState('slow-archive', 'copilotcli', {
-			provider: 'copilotcli', title: 'Slow Archive', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
+		connection.setSessionState('slow-archive', 'teenva', {
+			provider: 'teenva', title: 'Slow Archive', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 		});
 		await archive;
 		await timeout(15 * 1000 - 1);
@@ -4902,7 +4207,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		fireSessionAdded(connection, 'unloadable-archive', { title: 'Unloadable Archive' });
 		const session = provider.getSessions().find(candidate => candidate.title.get() === 'Unloadable Archive');
 		assert.ok(session);
-		connection.failNextSessionSubscribe.add(AgentSession.uri('copilotcli', 'unloadable-archive').toString());
+		connection.failNextSessionSubscribe.add(AgentSession.uri('teenva', 'unloadable-archive').toString());
 
 		await assert.rejects(provider.archiveSession(session.sessionId), /Unable to archive Dev Container session .*not found/);
 
@@ -5257,7 +4562,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		assert.strictEqual((dispatched.action as { title: string }).title, 'New Title');
 		// The session URI in the action must be the backend agent session URI
 		const actionSession = dispatched.channel.toString();
-		assert.strictEqual(AgentSession.provider(actionSession), 'copilotcli');
+		assert.strictEqual(AgentSession.provider(actionSession), 'teenva');
 		assert.strictEqual(AgentSession.id(actionSession), 'rename-sess');
 		assert.strictEqual(dispatched.clientId, 'test-client-1');
 	});
@@ -5313,7 +4618,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 
 		// Simulate the server echoing a title change (from auto-generation or another client)
 		connection.fireAction({
-			channel: AgentSession.uri('copilotcli', 'echo-sess').toString(),
+			channel: AgentSession.uri('teenva', 'echo-sess').toString(),
 			action: {
 				type: ActionType.SessionTitleChanged,
 				title: 'Server Title',
@@ -5333,13 +4638,13 @@ suite('RemoteAgentHostSessionsProvider', () => {
 
 		const target = provider.getSessions().find(s => s.title.get() === 'Model Change');
 		assert.ok(target);
-		provider.setModel(target!.sessionId, target!.resource, 'remote-localhost__4321-copilotcli:old-model', ChatModelSource.Chosen);
+		provider.setModel(target!.sessionId, target!.resource, 'remote-localhost__4321-teenva:old-model', ChatModelSource.Chosen);
 
 		const changes: ISessionChangeEvent[] = [];
 		disposables.add(provider.onDidChangeSessions((e: ISessionChangeEvent) => changes.push(e)));
 
 		connection.fireAction({
-			channel: AgentSession.uri('copilotcli', 'model-change').toString(),
+			channel: AgentSession.uri('teenva', 'model-change').toString(),
 			action: {
 				type: ActionType.ChatTurnStarted,
 				turnId: 'turn-1',
@@ -5350,7 +4655,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			origin: undefined,
 		} as ActionEnvelope);
 
-		assert.strictEqual(target!.modelId.get(), 'remote-localhost__4321-copilotcli:old-model');
+		assert.strictEqual(target!.modelId.get(), 'remote-localhost__4321-teenva:old-model');
 		assert.strictEqual(changes.length, 0);
 	});
 
@@ -5441,7 +4746,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		const storageService = disposables.add(new InMemoryStorageService());
 		const entries = Array.from({ length: 150 }, (_, index) => ({
 			session: `ahp-session:/cached-${index}`,
-			provider: index % 2 ? 'codex' : 'copilotcli',
+			provider: index % 2 ? 'codex' : 'teenva',
 			startTime: 1000, modifiedTime: 2000, summary: `Cached ${index}`,
 		}));
 		storageService.store('remoteAgentHost.cachedSessions.v5.localhost__4321', JSON.stringify(entries), StorageScope.APPLICATION, StorageTarget.MACHINE);
@@ -5500,8 +4805,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		let listed: IAgentSessionMetadata[] = [
 			{ ...createSession('shared', { summary: 'Codex', status: ProtocolSessionStatus.IsRead }), session: URI.parse('codex:/shared'), provider: 'codex' },
 			{ ...createSession('shared', { summary: 'Claude' }), session: URI.parse('claude:/shared'), provider: 'claude' },
-			{ ...createSession('standard', { summary: 'Standard Copilot' }), session: URI.parse('ahp-session:/standard'), provider: 'copilotcli' },
-			{ ...createSession('legacy', { summary: 'Legacy Copilot' }), provider: 'copilotcli' },
+			{ ...createSession('standard', { summary: 'Standard Copilot' }), session: URI.parse('ahp-session:/standard'), provider: 'teenva' },
+			{ ...createSession('legacy', { summary: 'Legacy Copilot' }), provider: 'teenva' },
 		];
 		const createConnection = () => new class extends MockAgentConnection {
 			override async listSessions(): Promise<IAgentSessionMetadata[]> { return listed; }
@@ -5541,7 +4846,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			survivingCodex: restored.getSessions().find(session => session.sessionId === codex.sessionId)?.resource.toString(),
 		}, {
 			reloaded: before,
-			archived: ['codex:/shared', 'ahp-session:/standard', 'copilotcli:/legacy'],
+			archived: ['codex:/shared', 'ahp-session:/standard', 'teenva:/legacy'],
 			deleted: ['claude:/shared'],
 			survivingCodex: codex.resource.toString(),
 		});
@@ -5990,8 +5295,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			values: { autoApprove: 'default', availableApprovalModes: ['default', 'autoApprove'], effectiveApprovalMode: 'default' },
 		};
 		connection.resolveSessionConfigResult = config;
-		connection.setSessionState('managed-modes', 'copilotcli', {
-			provider: 'copilotcli', title: 'Managed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [], config,
+		connection.setSessionState('managed-modes', 'teenva', {
+			provider: 'teenva', title: 'Managed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [], config,
 		});
 		await waitForSessionConfig(provider, session, state => state?.values.autoApprove === 'default');
 		await provider.setSessionConfigValue(session.sessionId, session.mainChat.get().resource, 'autoApprove', 'autoApprove');
@@ -6000,8 +5305,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		}, { requests: [{ type: ActionType.SessionConfigChanged, config: { autoApprove: 'autoApprove' } }] });
 
 		delete config.schema.properties.availableApprovalModes;
-		connection.setSessionState('managed-modes', 'copilotcli', {
-			provider: 'copilotcli', title: 'Managed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [], config,
+		connection.setSessionState('managed-modes', 'teenva', {
+			provider: 'teenva', title: 'Managed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [], config,
 		});
 		await waitForSessionConfig(provider, session, state => state?.schema.properties.availableApprovalModes === undefined);
 		connection.dispatchedActions.length = 0;
@@ -6032,13 +5337,13 @@ suite('RemoteAgentHostSessionsProvider', () => {
 			values: { autoApprove: 'default', isolation: 'worktree' },
 		};
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'Seeded Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Seeded Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
 			config,
 		};
-		connection.setSessionState('seed-1', 'copilotcli', fakeState);
+		connection.setSessionState('seed-1', 'teenva', fakeState);
 
 		await waitForSessionConfig(provider, session!, c => c?.values.autoApprove === 'default');
 
@@ -6063,7 +5368,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		const sessionUriStr = AgentSession.uri('copilotcli', 'seed-2').toString();
+		const sessionUriStr = AgentSession.uri('teenva', 'seed-2').toString();
 		assert.strictEqual(connection.sessionSubscribeCounts.get(sessionUriStr), 1);
 		assert.strictEqual(connection.sessionUnsubscribeCounts.get(sessionUriStr) ?? 0, 0);
 
@@ -6081,7 +5386,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		const sessionUriStr = AgentSession.uri('copilotcli', 'seed-3').toString();
+		const sessionUriStr = AgentSession.uri('teenva', 'seed-3').toString();
 		assert.strictEqual(connection.sessionSubscribeCounts.get(sessionUriStr), 1);
 		assert.strictEqual(connection.sessionUnsubscribeCounts.get(sessionUriStr) ?? 0, 0);
 
@@ -6171,7 +5476,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		// a later pass meets. Skipping cached entries would make retrying the lookup pointless.
 		const storageService = disposables.add(new InMemoryStorageService());
 		const seed = (provider: RemoteAgentHostSessionsProvider, project?: { uri: URI; displayName: string }) => provider.seedSessions([{
-			session: AgentSession.uri('copilotcli', 'seeded-1'),
+			session: AgentSession.uri('teenva', 'seeded-1'),
 			startTime: 0,
 			modifiedTime: 0,
 			summary: 'Seeded Session',
@@ -6211,7 +5516,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		// A failed pre-creation subscribe must remain retryable so later session state can arrive.
 		connection.addSession(createSession('late-1', { summary: 'Created after we asked' }));
 		const provider = createProvider(disposables, connection, { isWebPlatform: false, omitHostFromWorkspaceLabel: true });
-		const backendUri = AgentSession.uri('copilotcli', 'late-1').toString();
+		const backendUri = AgentSession.uri('teenva', 'late-1').toString();
 		provider.getSessions();
 		await timeout(0);
 		connection.failNextSessionSubscribe.add(backendUri);
@@ -6222,8 +5527,8 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		const afterFailedSubscribe = connection.sessionSubscribeCounts.get(backendUri);
 
 		// The host has created the session by the time anything asks again.
-		connection.setSessionState('late-1', 'copilotcli', {
-			provider: 'copilotcli', title: 'Created after we asked', status: ProtocolSessionStatus.Idle,
+		connection.setSessionState('late-1', 'teenva', {
+			provider: 'teenva', title: 'Created after we asked', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -6250,7 +5555,7 @@ suite('RemoteAgentHostSessionsProvider', () => {
 		await timeout(0);
 
 		provider.seedSessions([{
-			session: AgentSession.uri('copilotcli', 'authoritative-1'),
+			session: AgentSession.uri('teenva', 'authoritative-1'),
 			startTime: 0,
 			modifiedTime: 0,
 			summary: 'Stale Seed',
@@ -6367,175 +5672,10 @@ suite('RemoteAgentHostSessionsProvider', () => {
 
 });
 
-suite('CloudSandboxSessionsProvider external sessions', () => {
+suite('RemoteAgentHostSessionsProvider external sessions', () => {
 	const disposables = new DisposableStore();
 	teardown(() => disposables.clear());
 	ensureNoDisposablesAreLeakedInTestSuite();
-
-	function createSandbox(storageService: IStorageService, onDidAcceptRequest: Event<IChatRequestAcceptedEvent> = Event.None) {
-		const connection = disposables.add(new MockAgentConnection());
-		const provider = createProvider(disposables, connection, {
-			address: 'cloudsandbox:external-test',
-			ctor: CloudSandboxSessionsProvider,
-			sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-			noConnection: true,
-			storageService,
-			onDidAcceptRequest,
-		}) as CloudSandboxSessionsProvider;
-		return { provider, connection };
-	}
-
-	function isExternalInternally(storageService: IStorageService, provider: CloudSandboxSessionsProvider, rawId: string): boolean {
-		return !storageService.getBoolean(`sessions.cloudSandbox.localSession.${provider.id}.${rawId}`, StorageScope.PROFILE, false);
-	}
-
-	test('discovered sessions remain non-external when opened, updated by the host, and restored', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const { provider, connection } = createSandbox(storage);
-		const metadata = createSession('created-elsewhere', { provider: 'copilot' });
-		provider.seedSessions([metadata], { updateExisting: true });
-		const session = provider.getSessions()[0];
-		const discovered = session.isExternal?.get();
-		const discoveredProvenance = isExternalInternally(storage, provider, 'created-elsewhere');
-		const backendUri = AgentSession.uri('ahp-session', 'created-elsewhere');
-		connection.addSession({ ...metadata, session: backendUri, _meta: withSessionExternal(undefined, true) });
-		provider.setConnection(connection);
-		await timeout(0);
-		const connected = session.isExternal?.get();
-		const connectedProvenance = isExternalInternally(storage, provider, 'created-elsewhere');
-		const opened = provider.getSessionByResource(session.resource)?.isExternal?.get();
-		connection.fireNotification({
-			channel: 'ahp-root://',
-			type: NotificationType.SessionSummaryChanged,
-			session: backendUri.toString(),
-			changes: { _meta: withSessionExternal(undefined, true) },
-		});
-		await timeout(0);
-		const updated = session.isExternal?.get();
-		provider.clearConnection();
-		const disconnected = session.isExternal?.get();
-		const disconnectedProvenance = isExternalInternally(storage, provider, 'created-elsewhere');
-		await storage.flush();
-		const restored = createSandbox(storage).provider;
-		assert.deepStrictEqual({
-			discovered,
-			connected,
-			opened,
-			updated,
-			disconnected,
-			restored: restored.getSessions()[0].isExternal?.get(),
-			provenance: [
-				discoveredProvenance,
-				connectedProvenance,
-				isExternalInternally(storage, provider, 'created-elsewhere'),
-				disconnectedProvenance,
-				isExternalInternally(storage, restored, 'created-elsewhere'),
-			],
-		}, { discovered: false, connected: false, opened: false, updated: false, disconnected: false, restored: false, provenance: [true, true, true, true, true] });
-	}));
-
-	test('sessions created in this profile stay internal after rediscovery and reload', () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const { provider } = createSandbox(storage);
-		const metadata = createSession('created-here', { provider: 'copilot' });
-		provider.seedProvisionalSession(metadata);
-		provider.publishWithheldSession('created-here');
-		provider.seedSessions([metadata], { updateExisting: true });
-		const created = provider.getSessions()[0].isExternal?.get();
-		const restored = createSandbox(storage).provider;
-		restored.seedSessions([metadata], { updateExisting: true });
-		const otherStorage = disposables.add(new InMemoryStorageService());
-		const otherProfile = createSandbox(otherStorage).provider;
-		otherProfile.seedSessions([metadata], { updateExisting: true });
-		assert.deepStrictEqual({
-			created,
-			restored: restored.getSessions()[0].isExternal?.get(),
-			otherProfile: otherProfile.getSessions()[0].isExternal?.get(),
-			provenance: [
-				isExternalInternally(storage, provider, 'created-here'),
-				isExternalInternally(storage, restored, 'created-here'),
-				isExternalInternally(otherStorage, otherProfile, 'created-here'),
-			],
-		}, { created: false, restored: false, otherProfile: false, provenance: [false, false, true] });
-	});
-
-	test('an accepted user message tracks adoption privately without changing the external observable', () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const accepted = disposables.add(new Emitter<IChatRequestAcceptedEvent>());
-		const { provider } = createSandbox(storage, accepted.event);
-		const metadata = createSession('adopted', { provider: 'copilot' });
-		provider.seedSessions([metadata, createSession('other', { provider: 'copilot' })]);
-		const session = provider.getCachedSession('adopted')!;
-		const observed: boolean[] = [];
-		disposables.add(autorun(reader => observed.push(session.isExternal!.read(reader))));
-		accepted.fire({ chatSessionResource: session.resource.with({ scheme: 'another-host' }), isNewSession: false });
-		const beforeAdoption = isExternalInternally(storage, provider, 'adopted');
-		accepted.fire({ chatSessionResource: session.resource.with({ fragment: 'peer-chat' }), isNewSession: false });
-		const restored = createSandbox(storage).provider;
-		restored.seedSessions([metadata]);
-		assert.deepStrictEqual({
-			beforeAdoption,
-			observed,
-			other: isExternalInternally(storage, provider, 'other'),
-			restored: isExternalInternally(storage, restored, 'adopted'),
-			presentation: [session.isExternal?.get(), restored.getCachedSession('adopted')!.isExternal?.get()],
-			supportsImport: session.capabilities.get().supportsImport,
-		}, { beforeAdoption: true, observed: [false], other: true, restored: false, presentation: [false, false], supportsImport: false });
-	});
-
-	test('reuses provenance stored before presentation became non-external', () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const { provider } = createSandbox(storage);
-		storage.store(`sessions.cloudSandbox.localSession.${provider.id}.legacy`, true, StorageScope.PROFILE, StorageTarget.MACHINE);
-		provider.seedSessions([createSession('legacy', { provider: 'copilot' })]);
-		const session = provider.getSessions()[0];
-		assert.deepStrictEqual({
-			presentation: session.isExternal?.get(),
-			provenance: isExternalInternally(storage, provider, 'legacy'),
-		}, { presentation: false, provenance: false });
-	});
-
-	test('a direct import call does not adopt a non-external sandbox session', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const { provider } = createSandbox(storage);
-		const importedSessions: URI[] = [];
-		const connection = disposables.add(new class extends MockAgentConnection {
-			override readonly initializeResult = constObservable({
-				protocolVersion: PROTOCOL_VERSION, serverSeq: 0, snapshots: [],
-				automations: { create: {}, schedules: {}, runCancellation: {} },
-				_meta: getAgentHostExtensionInitializeResultMeta(true, false, false, true),
-			});
-			override async importSession(session: URI): Promise<void> {
-				importedSessions.push(session);
-			}
-		}());
-		connection.addSession(createSession('not-imported', { provider: 'ahp-session', _meta: withSessionExternal(undefined, true) }));
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		await provider.importSession(session.sessionId);
-
-		assert.deepStrictEqual({
-			importedSessions,
-			provenance: isExternalInternally(storage, provider, 'not-imported'),
-			external: session.isExternal?.get(),
-			supportsImport: session.capabilities.get().supportsImport,
-		}, { importedSessions: [], provenance: true, external: false, supportsImport: false });
-	}));
-
-	test('host-listed sandbox sessions are non-external without prior discovery or local provenance', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const { provider, connection } = createSandbox(storage);
-		connection.addSession(createSession('host-listed', { provider: 'ahp-session', _meta: withSessionExternal(undefined, true) }));
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		assert.deepStrictEqual({
-			external: session.isExternal?.get(),
-			provenance: isExternalInternally(storage, provider, 'host-listed'),
-			supportsImport: session.capabilities.get().supportsImport,
-		}, { external: false, provenance: true, supportsImport: false });
-	}));
 
 	test('ordinary remote hosts retain host-reported external-session classification', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const connection = disposables.add(new MockAgentConnection());
@@ -6546,48 +5686,7 @@ suite('CloudSandboxSessionsProvider external sessions', () => {
 	}));
 });
 
-suite('CloudSandboxSessionsProvider discovery metadata', () => {
-	for (const sandbox of [false, true]) {
-		test(`older sandbox addresses in current caches are normalized only by the sandbox provider (${sandbox})`, async () => {
-			const storageService = disposables.add(new InMemoryStorageService());
-			storageService.store('remoteAgentHost.cachedSessions.v5.localhost__4321', JSON.stringify([{
-				session: 'copilot:/cached-address',
-				provider: 'copilot',
-				startTime: 1000,
-				modifiedTime: 2000,
-				summary: 'Cached',
-			}]), StorageScope.APPLICATION, StorageTarget.USER);
-			const connection = disposables.add(new MockAgentConnection());
-			const provider = createProvider(disposables, connection, {
-				noConnection: true,
-				storageService,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				ctor: sandbox ? CloudSandboxSessionsProvider : RemoteAgentHostSessionsProvider,
-			});
-			const resource = URI.parse('remote-localhost__4321-copilot:/cached-address');
-			const cached = provider.getSessionByResource(resource);
-			assert.ok(cached instanceof AgentHostSessionAdapter);
-			const expectedBackend = sandbox ? 'ahp-session:/cached-address' : 'copilot:/cached-address';
-			provider.seedSessions([{
-				session: URI.parse(expectedBackend),
-				provider: 'copilot',
-				startTime: 1000,
-				modifiedTime: 3000,
-				summary: 'Discovered',
-			}]);
-			assert.deepStrictEqual({
-				backend: cached.backendUri.toString(),
-				sameAdapter: provider.getSessionByResource(resource) === cached,
-				title: cached.title.get(),
-				resources: provider.getSessions().map(session => session.resource.toString()),
-			}, {
-				backend: expectedBackend,
-				sameAdapter: true,
-				title: 'Cached',
-				resources: [resource.toString()],
-			});
-		});
-	}
+suite('RemoteAgentHostSessionsProvider discovery metadata', () => {
 
 	const disposables = new DisposableStore();
 	const originalProject = { uri: URI.parse('https://github.com/owner/original'), displayName: 'owner/original' };
@@ -6596,7 +5695,6 @@ suite('CloudSandboxSessionsProvider discovery metadata', () => {
 		summary: 'Original task',
 		project: originalProject,
 	});
-	const replacementProject = { uri: URI.parse('https://github.com/owner/replacement'), displayName: 'owner/replacement' };
 	const backendResource = AgentSession.uri('ahp-session', 'discovered-session');
 	let connection: MockAgentConnection;
 
@@ -6610,287 +5708,11 @@ suite('CloudSandboxSessionsProvider discovery metadata', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	function createSandboxProvider(storageService?: IStorageService): CloudSandboxSessionsProvider {
-		return createProvider(disposables, connection, {
-			address: 'cloudsandbox:discovery-test',
-			ctor: CloudSandboxSessionsProvider,
-			sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-			omitHostFromWorkspaceLabel: true,
-			noConnection: true,
-			storageService,
-		}) as CloudSandboxSessionsProvider;
-	}
-
-	test('rejects new drafts on an environment backend before allocating a host session', async () => {
-		const provider = createSandboxProvider();
-		provider.setConnection(connection);
-		await timeout(0);
-		const type = provider.sessionTypes[0].id;
-		assert.throws(() => provider.createNewSession(toAgentHostUri(URI.file('/project'), agentHostAuthority(provider.remoteAddress)), type), /Start new cloud sessions/);
-		assert.throws(() => provider.createQuickChat(type), /Start new cloud sessions/);
-		await timeout(0);
-		assert.deepStrictEqual({ created: connection.createdSessionUris, sessions: provider.getSessions() }, { created: [], sessions: [] });
-	});
-
-	test('resolves initial configuration before the host knows the provisional session', async () => {
-		const provider = createSandboxProvider();
-		provider.seedProvisionalSession(metadata);
-		provider.setConnection(connection);
-		connection.resolveSessionConfigResult = {
-			schema: {
-				type: 'object', properties: {
-					mode: { type: 'string', title: 'Mode', enum: ['interactive', 'plan', 'autopilot'] },
-					approvalMode: { type: 'string', title: 'Approvals', enum: ['manual', 'assisted', 'allow-all'] },
-				}
-			},
-			values: { mode: 'plan', approvalMode: 'manual' },
-		};
-		const session = provider.getCachedSession('discovered-session')!;
-		const values = await provider.resolveInitialSessionConfig(session.sessionId, { mode: 'plan', approvalMode: 'manual' }, CancellationToken.None);
-		assert.deepStrictEqual({ values, created: connection.createdSessionUris, dispatched: connection.dispatchedActions }, {
-			values: { mode: 'plan', approvalMode: 'manual' }, created: [], dispatched: [],
-		});
-	});
-
-	test('rejects a host that cannot apply initial configuration', async () => {
-		const provider = createSandboxProvider();
-		provider.seedProvisionalSession(metadata);
-		provider.setConnection(connection);
-		connection.resolveSessionConfigResult = {
-			schema: { type: 'object', properties: { mode: { type: 'string', title: 'Mode', enum: ['interactive', 'plan'] } } },
-			values: { mode: 'interactive' },
-		};
-		await assert.rejects(provider.resolveInitialSessionConfig(provider.getCachedSession('discovered-session')!.sessionId, { mode: 'plan' }, CancellationToken.None), /could not apply/);
-	});
-
-	test('opts out of workspace selection while retaining workspace resolution', () => {
-		const provider = createSandboxProvider();
-		const uri = toAgentHostUri(URI.file('/workspace'), agentHostAuthority(provider.remoteAddress));
-
-		assert.deepStrictEqual({
-			supportsWorkspaceSelection: provider.supportsWorkspaceSelection,
-			resolvedWorkspace: provider.resolveWorkspace(uri)?.uri.toString(),
-		}, {
-			supportsWorkspaceSelection: false,
-			resolvedWorkspace: uri.toString(),
-		});
-	});
-
-	for (const connected of [false, true]) {
-		test(`excludes ${connected ? 'connected' : 'disconnected'} sandboxes from the Automation catalogue and unavailable hosts`, () => {
-			const sandbox = createSandboxProvider();
-			if (connected) {
-				sandbox.setConnection(connection);
-			}
-			const remote = createProvider(disposables, connection, { noConnection: true });
-			const instantiationService = disposables.add(new TestInstantiationService());
-			instantiationService.stub(ISessionsProvidersService, upcastPartial<ISessionsProvidersService>({
-				onDidChangeProviders: Event.None,
-				getProviders: () => [remote, sandbox],
-			}));
-			const automationService = disposables.add(instantiationService.createInstance(ProviderAutomationService, constObservable(true)));
-
-			assert.deepStrictEqual({
-				hasSandboxAutomations: sandbox.automations !== undefined,
-				availableHosts: automationService.availableProviders.get().map(provider => provider.id),
-				unavailableHosts: automationService.unavailableProviders.get().map(provider => provider.id),
-				automations: automationService.automations.get(),
-				catalogueState: automationService.catalogueState.get(),
-			}, {
-				hasSandboxAutomations: false,
-				availableHosts: [],
-				unavailableHosts: [remote.id],
-				automations: [],
-				catalogueState: 'unavailable',
-			});
-		});
-	}
-
 	function seed(provider: RemoteAgentHostSessionsProvider, changes?: Partial<IAgentSessionMetadata>): void {
 		provider.seedSessions([{ ...metadata, ...changes }], { updateExisting: true });
 	}
 
-	function snapshot(session: ISession) {
-		return {
-			title: session.title.get(),
-			modifiedTime: session.updatedAt.get().getTime(),
-			project: session.workspace.get()?.label,
-		};
-	}
-
-	for (const [ctor, agentProvider] of [
-		[CloudSandboxSessionsProvider, 'copilot'],
-		[RemoteAgentHostSessionsProvider, 'copilot'],
-		[RemoteAgentHostSessionsProvider, 'copilotcli'],
-		[RemoteAgentHostSessionsProvider, 'other-agent'],
-	] as const) {
-		test(`${ctor.name} ${agentProvider} default chat title after metadata and catalog hydration`, () => {
-			const provider = createProvider(disposables, connection, {
-				ctor,
-				noConnection: true,
-				sessionSchemeAlias: { ui: agentProvider, backend: 'ahp-session' },
-			});
-			const defaultChat = URI.parse('ahp-chat:/conversation/primary');
-			const peerChat = URI.parse('ahp-chat:/conversation/review');
-			provider.seedSessions([{
-				...metadata,
-				provider: agentProvider,
-				chats: [
-					{ chat: defaultChat, kind: 'default', summary: 'main' },
-					{ chat: peerChat, kind: 'peer', summary: 'Review' },
-				],
-			}]);
-			const session = provider.getSessions()[0];
-			assert.ok(session instanceof AgentHostSessionAdapter);
-			session.updateDiscoveryMetadata(metadata);
-			const titles = () => ({
-				session: session.title.get(),
-				chats: session.chats.get().map(chat => chat.title.get()),
-			});
-			const afterMetadata = titles();
-			const state: SessionState = {
-				provider: agentProvider,
-				title: 'Original task',
-				status: ProtocolSessionStatus.Idle,
-				lifecycle: SessionLifecycle.Ready,
-				activeClients: [],
-				defaultChat: defaultChat.toString(),
-				chats: [createChatState({
-					resource: defaultChat.toString(),
-					title: 'main',
-					status: ProtocolSessionStatus.Idle,
-					modifiedAt: new Date(2000).toISOString(),
-				}), createChatState({
-					resource: peerChat.toString(),
-					title: 'Review',
-					status: ProtocolSessionStatus.Idle,
-					modifiedAt: new Date(2000).toISOString(),
-				})],
-			};
-			session.applyChatCatalog(state);
-			const afterCatalog = titles();
-			session.updateDiscoveryMetadata({ summary: 'Updated task', modifiedTime: 4000 });
-			const afterDiscovery = titles();
-			const usesSessionTitle = ctor === CloudSandboxSessionsProvider || agentProvider === 'copilot';
-
-			assert.deepStrictEqual({ afterMetadata, afterCatalog, afterDiscovery }, {
-				afterMetadata: { session: 'Original task', chats: [usesSessionTitle ? 'Original task' : 'main', 'Review'] },
-				afterCatalog: { session: 'Original task', chats: [usesSessionTitle ? 'Original task' : 'main', 'Review'] },
-				afterDiscovery: { session: 'Updated task', chats: [usesSessionTitle ? 'Updated task' : 'main', 'Review'] },
-			});
-		});
-	}
-
-	for (const ctor of [CloudSandboxSessionsProvider, RemoteAgentHostSessionsProvider]) {
-		for (const rawId of ['opaque-session-id', 'd3561946-d567-4c65-a1c4-b8fe0ab37c25']) {
-			test(`${ctor.name} handles identifier placeholder titles for ${rawId}`, async () => {
-				const provider = createProvider(disposables, connection, {
-					ctor, noConnection: true, sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				});
-				connection.handshakeState.set({ ...connection.handshakeState.get(), _meta: undefined }, undefined);
-				const resource = AgentSession.uri('ahp-session', rawId);
-				const discovery = { ...metadata, session: resource, summary: 'New remote session' };
-				provider.seedSessions([discovery], { updateExisting: true });
-				const session = provider.getSessions()[0];
-				const titles: string[] = [];
-				const capture = () => titles.push(session.title.get(), session.mainChat.get().title.get());
-				connection.addSession({ ...discovery, summary: rawId, modifiedTime: 3000 });
-				provider.setConnection(connection);
-				await timeout(0);
-				capture();
-
-				fireSessionAdded(connection, rawId, { session: resource, provider: 'copilot', title: rawId });
-				capture();
-				connection.fireAction({
-					channel: resource.toString(),
-					action: { type: ActionType.SessionTitleChanged, title: rawId },
-					serverSeq: 1,
-					origin: undefined,
-				});
-				capture();
-				connection.fireNotification({
-					channel: 'ahp-root://',
-					type: NotificationType.SessionSummaryChanged,
-					session: resource.toString(),
-					changes: { title: rawId },
-				});
-				capture();
-
-				provider.seedSessions([{ ...discovery, summary: 'Updated task', modifiedTime: 4000 }], { updateExisting: true });
-				capture();
-				connection.fireAction({
-					channel: resource.toString(),
-					action: { type: ActionType.SessionTitleChanged, title: 'Useful host title' },
-					serverSeq: 2,
-					origin: undefined,
-				});
-				capture();
-				provider.seedSessions([{ ...discovery, summary: 'Stale task', modifiedTime: 5000 }], { updateExisting: true });
-				capture();
-				connection.fireNotification({
-					channel: 'ahp-root://',
-					type: NotificationType.SessionSummaryChanged,
-					session: resource.toString(),
-					changes: { title: '7df7ccce-66b6-4aa4-82ba-c69293ff0923' },
-				});
-				capture();
-
-				const sandbox = ctor === CloudSandboxSessionsProvider;
-				assert.deepStrictEqual({ titles, dispatched: connection.dispatchedActions }, {
-					titles: [
-						...Array.from({ length: 8 }, () => sandbox ? 'New remote session' : rawId),
-						...Array.from({ length: 2 }, () => sandbox ? 'Updated task' : rawId),
-						'Useful host title', 'Useful host title',
-						'Useful host title', 'Useful host title',
-						'7df7ccce-66b6-4aa4-82ba-c69293ff0923', '7df7ccce-66b6-4aa4-82ba-c69293ff0923',
-					],
-					dispatched: [],
-				});
-			});
-		}
-	}
-
-	test('discovery repairs cached identifier titles and retains the replacement across reconnect and reload', async () => {
-		const storageService = disposables.add(new InMemoryStorageService());
-		let provider = createSandboxProvider(storageService);
-		connection.addSession({ ...metadata, session: backendResource, summary: 'discovered-session' });
-		provider.setConnection(connection);
-		await timeout(0);
-		provider.clearConnection();
-		await storageService.flush();
-		provider.dispose();
-
-		provider = createSandboxProvider(storageService);
-		seed(provider, { summary: undefined });
-		const withoutTitle = provider.getSessions()[0].title.get();
-		seed(provider);
-		const session = provider.getSessions()[0];
-		const recovered = session.title.get();
-		provider.setConnection(connection);
-		await timeout(0);
-		const connected = session.title.get();
-		provider.clearConnection();
-		await storageService.flush();
-		provider.dispose();
-
-		provider = createSandboxProvider(storageService);
-		seed(provider, { summary: 'Updated task', modifiedTime: 4000 });
-		assert.deepStrictEqual({
-			withoutTitle,
-			recovered,
-			connected,
-			restored: provider.getSessions()[0].title.get(),
-			dispatched: connection.dispatchedActions,
-		}, {
-			withoutTitle: 'discovered-session',
-			recovered: 'Original task',
-			connected: 'Original task',
-			restored: 'Updated task',
-			dispatched: [],
-		});
-	});
-
-	for (const ctor of [CloudSandboxSessionsProvider, RemoteAgentHostSessionsProvider]) {
+	for (const ctor of [RemoteAgentHostSessionsProvider]) {
 		test(`${ctor.name} renaming the Copilot default chat updates the session title`, async () => {
 			const provider = createProvider(disposables, connection, {
 				ctor, noConnection: true, sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
@@ -6947,832 +5769,9 @@ suite('CloudSandboxSessionsProvider discovery metadata', () => {
 			updated: ['Updated task', 'Review'],
 		});
 	});
-
-	for (const [application, id, label] of [
-		['slack', 'slack', 'Slack'],
-		['CUSTOM_cloud_app', 'CUSTOM_cloud_app', 'Custom Cloud App'],
-		['agent_tasks_api', 'unknown', 'Unknown'],
-		['unknown', 'unknown', 'Unknown'],
-	]) {
-		for (const discoveredFirst of [true, false]) {
-			test(`preserves the discovery application ${application} through host hydration and reload (discovery first: ${discoveredFirst})`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-				const storageService = disposables.add(new InMemoryStorageService());
-				const provider = createSandboxProvider(storageService);
-				const discoveryMeta = withSessionInitiator(undefined, { name: application });
-				if (discoveredFirst) {
-					seed(provider, { _meta: discoveryMeta });
-				}
-				connection.addSession({
-					...metadata,
-					session: backendResource,
-					_meta: withSessionInitiator(undefined, { name: 'vscode-agents-window' }),
-				});
-				provider.setConnection(connection);
-				await timeout(0);
-				if (!discoveredFirst) {
-					seed(provider, { _meta: discoveryMeta });
-				}
-				const applications = [provider.getSessions()[0].application.get()];
-				provider.clearConnection();
-				await storageService.flush();
-				provider.dispose();
-
-				const restored = createSandboxProvider(storageService);
-				applications.push(restored.getSessions()[0].application.get());
-				restored.setConnection(connection);
-				await timeout(0);
-				seed(restored);
-				applications.push(restored.getSessions()[0].application.get());
-				seed(restored, { _meta: withSessionInitiator(undefined, { name: 'teams' }) });
-				applications.push(restored.getSessions()[0].application.get());
-
-				assert.deepStrictEqual(applications, [
-					{ id, label },
-					{ id, label },
-					{ id, label },
-					{ id: 'teams', label: 'Microsoft Teams' },
-				]);
-			}));
-		}
-	}
-
-	test('discovery refreshes a provisional session without publishing or replacing it', () => {
-		const provider = createSandboxProvider();
-		provider.seedProvisionalSession(metadata);
-		const seeded = provider.getCachedSession('discovered-session');
-		seed(provider, { summary: 'Discovered task', modifiedTime: 4000, project: replacementProject });
-		const listedBeforePublish = provider.getSessions().length;
-		provider.publishWithheldSession('discovered-session');
-		const session = provider.getSessions()[0];
-
-		assert.deepStrictEqual({
-			...snapshot(session),
-			listedBeforePublish,
-			sameSession: session === seeded,
-		}, {
-			title: 'Discovered task',
-			modifiedTime: 4000,
-			project: 'owner/replacement',
-			listedBeforePublish: 0,
-			sameSession: true,
-		});
-	});
-
-	test('repeated discovery refreshes titles and modified times without replacing the session', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider();
-		seed(provider);
-		const session = provider.getSessions()[0];
-		await timeout(0);
-		const events: { added: number; changed: boolean; removed: number }[] = [];
-		disposables.add(provider.onDidChangeSessions(event => events.push({
-			added: event.added.length,
-			changed: event.changed.length === 1 && event.changed[0] === session,
-			removed: event.removed.length,
-		})));
-
-		seed(provider, { summary: 'Renamed task', modifiedTime: 4000 });
-		await timeout(0);
-		seed(provider, { summary: 'Latest task', modifiedTime: 5000 });
-		await timeout(0);
-		seed(provider, { summary: 'Latest task', modifiedTime: 5000, project: { ...originalProject, uri: URI.parse(originalProject.uri.toString()) } });
-		await timeout(0);
-
-		assert.deepStrictEqual({
-			...snapshot(session),
-			sameSession: provider.getSessions()[0] === session,
-			createdAt: session.createdAt.getTime(),
-			status: session.status.get(),
-			events,
-		}, {
-			title: 'Latest task',
-			modifiedTime: 5000,
-			project: 'owner/original',
-			sameSession: true,
-			createdAt: 1000,
-			status: SessionStatus.Completed,
-			events: [
-				{ added: 0, changed: true, removed: 0 },
-				{ added: 0, changed: true, removed: 0 },
-			],
-		});
-	}));
-
-	test('repository replacement and removal survive reload and can be discovered again', async () => {
-		const storageService = disposables.add(new InMemoryStorageService());
-		let provider = createSandboxProvider(storageService);
-		seed(provider);
-		const projects: (string | undefined)[] = [];
-		const identities: boolean[] = [];
-		for (const project of [replacementProject, undefined, originalProject]) {
-			const session = provider.getSessions()[0];
-			seed(provider, { project });
-			projects.push(session.workspace.get()?.label);
-			identities.push(provider.getSessions()[0] === session);
-			await storageService.flush();
-			provider.dispose();
-			provider = createSandboxProvider(storageService);
-			projects.push(provider.getSessions()[0].workspace.get()?.label);
-		}
-
-		assert.deepStrictEqual({ projects, identities }, {
-			projects: [
-				'owner/replacement', 'owner/replacement',
-				undefined, undefined,
-				'owner/original', 'owner/original',
-			],
-			identities: [true, true, true],
-		});
-	});
-
-	test('restored provider summaries pick up later discovery changes and persist their baseline', async () => {
-		const storageService = disposables.add(new InMemoryStorageService());
-		const first = createSandboxProvider(storageService);
-		first.seedSessions([metadata]);
-		await storageService.flush();
-		first.dispose();
-
-		const restored = createSandboxProvider(storageService);
-		const session = restored.getSessions()[0];
-		seed(restored);
-		seed(restored, { summary: 'Renamed after restoration', modifiedTime: 4000, project: replacementProject });
-		const afterDiscovery = snapshot(session);
-		const sameSession = restored.getSessions()[0] === session;
-		await storageService.flush();
-		restored.dispose();
-
-		const restoredAgain = createSandboxProvider(storageService);
-		const beforeNextDiscovery = snapshot(restoredAgain.getSessions()[0]);
-		seed(restoredAgain, { summary: 'Latest discovery', modifiedTime: 5000, project: undefined });
-
-		assert.deepStrictEqual({
-			afterDiscovery,
-			beforeNextDiscovery,
-			afterNextDiscovery: snapshot(restoredAgain.getSessions()[0]),
-			sameSession,
-		}, {
-			afterDiscovery: { title: 'Renamed after restoration', modifiedTime: 4000, project: 'owner/replacement' },
-			beforeNextDiscovery: { title: 'Renamed after restoration', modifiedTime: 4000, project: 'owner/replacement' },
-			afterNextDiscovery: { title: 'Latest discovery', modifiedTime: 5000, project: undefined },
-			sameSession: true,
-		});
-	});
-
-	test('refreshes cached activity alongside discovery-owned fields without accepting an older result', async () => {
-		const storageService = disposables.add(new InMemoryStorageService());
-		const first = createSandboxProvider(storageService);
-		seed(first, { status: ProtocolSessionStatus.InputNeeded });
-		await storageService.flush();
-		first.dispose();
-
-		const restored = createSandboxProvider(storageService);
-		const session = restored.getSessions()[0];
-		seed(restored, { summary: 'Updated task', modifiedTime: 4000, project: replacementProject, status: ProtocolSessionStatus.InputNeeded });
-		const afterRestoration = { ...snapshot(session), status: session.status.get() };
-		seed(restored, { summary: 'Finished task', modifiedTime: 5000, project: undefined, status: ProtocolSessionStatus.Idle });
-		seed(restored, { summary: 'Older task', modifiedTime: 3000, status: ProtocolSessionStatus.InputNeeded });
-
-		assert.deepStrictEqual({ afterRestoration, afterCompletion: { ...snapshot(session), status: session.status.get() } }, {
-			afterRestoration: { title: 'Updated task', modifiedTime: 4000, project: 'owner/replacement', status: SessionStatus.NeedsInput },
-			afterCompletion: { title: 'Finished task', modifiedTime: 5000, project: undefined, status: SessionStatus.Completed },
-		});
-	});
-
-	for (const discoveredFirst of [false, true]) {
-		test(`discovery preserves host metadata ${discoveredFirst ? 'after a seeded session connects' : 'when the host was discovered first'}`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			const storageService = disposables.add(new InMemoryStorageService());
-			const provider = createSandboxProvider(storageService);
-			if (discoveredFirst) {
-				seed(provider);
-			}
-			const hostMetadata = {
-				...metadata,
-				session: backendResource,
-				summary: 'Host title',
-				modifiedTime: 9000,
-				project: { uri: URI.parse('file:///workspaces/host-repo'), displayName: 'Host repository' },
-				workingDirectories: [URI.parse('file:///workspaces/host-repo')],
-				status: ProtocolSessionStatus.InProgress,
-			};
-			connection.addSession(hostMetadata);
-			provider.setConnection(connection);
-			await timeout(0);
-			const session = provider.getSessions()[0];
-			seed(provider, { summary: 'Stale discovery', modifiedTime: 3000, project: replacementProject });
-			const connected = { ...snapshot(session), status: session.status.get() };
-			provider.clearConnection();
-			seed(provider, hostMetadata);
-			seed(provider, { summary: 'Another stale discovery', modifiedTime: 4000, project: undefined });
-			const disconnected = snapshot(session);
-			const sameSession = provider.getSessions()[0] === session;
-			await storageService.flush();
-			provider.dispose();
-
-			const restored = createSandboxProvider(storageService);
-			seed(restored, { summary: 'Discovery after reload', modifiedTime: 5000, project: replacementProject });
-
-			assert.deepStrictEqual({
-				connected,
-				disconnected,
-				restored: snapshot(restored.getSessions()[0]),
-				sameSession,
-			}, {
-				connected: { title: 'Host title', modifiedTime: 9000, project: 'Host repository', status: SessionStatus.InProgress },
-				disconnected: { title: 'Host title', modifiedTime: 9000, project: 'Host repository' },
-				restored: { title: 'Host title', modifiedTime: 9000, project: 'Host repository' },
-				sameSession: true,
-			});
-		}));
-	}
-
-	test('updates untouched discovery fields while preserving a host title and live status', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider();
-		seed(provider);
-		const session = provider.getSessions()[0];
-		connection.addSession({ ...metadata, session: backendResource, summary: 'Host title', status: ProtocolSessionStatus.InProgress });
-		provider.setConnection(connection);
-		await timeout(0);
-		seed(provider, { summary: 'Discovery title', modifiedTime: 4000, project: replacementProject });
-
-		assert.deepStrictEqual({
-			...snapshot(session),
-			status: session.status.get(),
-			sameSession: provider.getSessions()[0] === session,
-		}, {
-			title: 'Host title',
-			modifiedTime: 4000,
-			project: 'owner/replacement',
-			status: SessionStatus.InProgress,
-			sameSession: true,
-		});
-	}));
-
-	test('does not replace a project cleared by the host or its real working directory', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider();
-		seed(provider);
-		const session = provider.getSessions()[0];
-		connection.addSession({
-			...metadata,
-			session: backendResource,
-			project: undefined,
-			workingDirectories: [URI.parse('file:///workspaces/host-directory')],
-		});
-		provider.setConnection(connection);
-		await timeout(0);
-		seed(provider, { summary: 'Discovery title', modifiedTime: 4000, project: replacementProject });
-
-		assert.deepStrictEqual(snapshot(session), {
-			title: 'Discovery title',
-			modifiedTime: 4000,
-			project: 'host-directory',
-		});
-	}));
 });
 
-suite('CloudSandboxSessionsProvider discovery status', () => {
-	const disposables = new DisposableStore();
-	let connection: MockAgentConnection;
-
-	setup(() => {
-		connection = disposables.add(new MockAgentConnection());
-	});
-
-	teardown(() => disposables.clear());
-	ensureNoDisposablesAreLeakedInTestSuite();
-
-	function sandbox(storageService?: IStorageService): RemoteAgentHostSessionsProvider {
-		return createProvider(disposables, connection, {
-			address: 'cloudsandbox:status-test',
-			ctor: CloudSandboxSessionsProvider,
-			noConnection: true,
-			readOnlyWhenDisconnected: true,
-			storageService,
-		});
-	}
-
-	test('fresh discovery replaces a cached activity placeholder without changing user flags', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const metadata = {
-			...createSession('discovered', {
-				summary: 'Cached title',
-				modifiedTime: 1_000,
-				status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead,
-				workingDirectory: URI.file('/remote/project'),
-			}),
-			session: AgentSession.uri('ahp-session', 'discovered'),
-			provider: 'copilot',
-		};
-		const first = sandbox(storage);
-		assert.ok(first instanceof CloudSandboxSessionsProvider);
-		first.setTaskArchiveHandler('discovered', async () => { });
-		first.seedSessions([metadata]);
-		await first.archiveSession(first.getSessions()[0].sessionId);
-		await storage.flush();
-		first.dispose();
-
-		const restored = sandbox(storage);
-		restored.seedSessions([{
-			...metadata,
-			summary: 'Fresh title',
-			modifiedTime: 900,
-			workingDirectories: undefined,
-			status: ProtocolSessionStatus.InputNeeded,
-		}]);
-		const session = restored.getSessions()[0];
-		assert.deepStrictEqual({
-			status: session.status.get(),
-			chatStatus: session.mainChat.get().status.get(),
-			title: session.title.get(),
-			isRead: session.isRead.get(),
-			isArchived: session.isArchived.get(),
-			updatedAt: session.updatedAt.get().getTime(),
-			directory: session.workspace.get()?.folders[0].workingDirectory.path,
-		}, {
-			status: SessionStatus.NeedsInput,
-			chatStatus: SessionStatus.NeedsInput,
-			title: 'Cached title',
-			isRead: true,
-			isArchived: true,
-			updatedAt: 1_000,
-			directory: '/remote/project',
-		});
-	}));
-
-	test('rediscovery clears input needed when the source reports a finished turn', () => {
-		const provider = sandbox();
-		const metadata = createSession('discovered', { modifiedTime: 1_000, status: ProtocolSessionStatus.InputNeeded });
-		provider.seedSessions([metadata]);
-		const session = provider.getSessions()[0];
-		const statuses = [session.mainChat.get().status.get()];
-		provider.seedSessions([{ ...metadata, modifiedTime: 2_000, status: ProtocolSessionStatus.Idle }]);
-		statuses.push(session.mainChat.get().status.get());
-		provider.seedSessions([metadata]);
-		statuses.push(session.mainChat.get().status.get());
-		assert.deepStrictEqual(statuses, [SessionStatus.NeedsInput, SessionStatus.Completed, SessionStatus.Completed]);
-	});
-
-	test('connection availability does not change the last reported sandbox activity', () => {
-		const provider = sandbox();
-		provider.setAuthenticationPending(false);
-		provider.seedSessions([createSession('question', { status: ProtocolSessionStatus.InputNeeded })]);
-		const session = provider.getSessions()[0];
-		const chat = session.mainChat.get();
-		const states = [
-			RemoteAgentHostConnectionStatus.disconnected,
-			RemoteAgentHostConnectionStatus.connected,
-			RemoteAgentHostConnectionStatus.disconnectedBecause(AgentHostTransportFailureReason.HostNotRunning),
-		].map(status => {
-			provider.setConnectionStatus(status);
-			return { status: chat.status.get(), interactivity: chat.interactivity.get() };
-		});
-		assert.deepStrictEqual(states, [
-			{ status: SessionStatus.NeedsInput, interactivity: ChatInteractivity.DraftOnly },
-			{ status: SessionStatus.NeedsInput, interactivity: ChatInteractivity.Full },
-			{ status: SessionStatus.NeedsInput, interactivity: ChatInteractivity.DraftOnly },
-		]);
-	});
-
-	test('discovery with no activity does not manufacture completion', () => {
-		const provider = sandbox();
-		const metadata = createSession('question', { modifiedTime: 1_000, status: ProtocolSessionStatus.InputNeeded });
-		provider.seedSessions([metadata]);
-		provider.seedSessions([{ ...metadata, status: undefined, modifiedTime: 2_000 }]);
-		assert.deepStrictEqual(provider.getSessions().map(session => session.mainChat.get().status.get()), [SessionStatus.NeedsInput]);
-	});
-
-	test('discovery cannot replace a host status, including after disconnection', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = sandbox();
-		const metadata = createSession('discovered', { modifiedTime: 1_000, status: ProtocolSessionStatus.InputNeeded });
-		provider.seedSessions([metadata]);
-		connection.addSession({ ...metadata, status: ProtocolSessionStatus.Idle });
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		const before = session.status.get();
-		provider.clearConnection();
-		provider.seedSessions([{ ...metadata, modifiedTime: 2_000 }]);
-		assert.deepStrictEqual({ before, after: session.status.get() }, {
-			before: SessionStatus.Completed,
-			after: SessionStatus.Completed,
-		});
-	}));
-});
-
-suite('CloudSandboxSessionsProvider renaming', () => {
-	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const backendUri = AgentSession.uri('ahp-session', 'sandbox-session');
-	const metadata = { ...createSession('sandbox-session', { provider: 'copilot', summary: 'Old title' }), session: backendUri, provider: 'copilot' };
-
-	class TestSandboxProvider extends CloudSandboxSessionsProvider {
-		refresh(): Promise<void> { return this._refreshSessions(); }
-	}
-
-	function createSandbox(provisional = false, chatService?: IChatService, storageService?: IStorageService): { provider: TestSandboxProvider; connection: MockAgentConnection; renamed: string[] } {
-		const connection = store.add(new MockAgentConnection());
-		connection.addSession({ ...metadata, session: backendUri });
-		const provider = createProvider(store.add(new DisposableStore()), connection, {
-			address: 'cloudsandbox:rename-test', ctor: TestSandboxProvider,
-			sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' }, noConnection: true,
-			chatService,
-			storageService,
-		}) as TestSandboxProvider;
-		const renamed: string[] = [];
-		provider.setTaskRenameHandler('sandbox-session', async title => { renamed.push(title); });
-		if (provisional) {
-			provider.seedProvisionalSession(metadata);
-		} else {
-			provider.seedSessions([metadata], { updateExisting: true });
-		}
-		return { provider, connection, renamed };
-	}
-
-	for (const nativeProvider of ['copilotcli', 'codex', 'claude']) {
-		test(`task rename and removal retain a colliding ${nativeProvider} session`, async () => {
-			const connection = store.add(new MockAgentConnection());
-			const provider = createProvider(store.add(new DisposableStore()), connection, {
-				address: 'cloudsandbox:rename-test', ctor: TestSandboxProvider,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' }, noConnection: true,
-			}) as TestSandboxProvider;
-			const renamed: string[] = [];
-			provider.setTaskRenameHandler('sandbox-session', async title => { renamed.push(title); });
-			provider.seedSessions([createSession('sandbox-session', { provider: nativeProvider }), metadata]);
-			const other = provider.getSessions().find(session => session instanceof AgentHostSessionAdapter && session.agentProvider === nativeProvider);
-			const task = provider.getCachedSession('sandbox-session');
-			assert.ok(other && task);
-			const otherTitle = other.title.get();
-
-			await assert.rejects(provider.renameSession(other.sessionId, 'Other title'), /Connect to the environment/);
-			provider.removeDeletedSession('sandbox-session');
-
-			assert.deepStrictEqual({
-				taskBackend: task instanceof AgentHostSessionAdapter ? task.backendUri.toString() : undefined,
-				renamed,
-				cachedTask: provider.getCachedSession('sandbox-session'),
-				remaining: provider.getSessions().map(session => session.sessionId),
-				otherTitleUnchanged: other.title.get() === otherTitle,
-			}, {
-				taskBackend: backendUri.toString(),
-				renamed: [],
-				cachedTask: undefined,
-				remaining: [other.sessionId],
-				otherTitleUnchanged: true,
-			});
-		});
-	}
-
-	test('renames a disconnected task and its default chat without connecting', async () => {
-		const { provider, connection, renamed } = createSandbox();
-		const session = provider.getSessions()[0];
-		await provider.renameChat(session.sessionId, session.mainChat.get().resource, 'New title');
-		assert.deepStrictEqual({
-			taskRenames: renamed, title: session.title.get(), chatTitle: session.mainChat.get().title.get(),
-			dispatched: connection.dispatchedActions,
-		}, { taskRenames: ['New title'], title: 'New title', chatTitle: 'New title', dispatched: [] });
-	});
-
-	test('renames the task and dispatches to the advertised host session when connected', async () => {
-		const { provider, connection, renamed } = createSandbox();
-		provider.setConnection(connection);
-		await provider.refresh();
-		const session = provider.getSessions()[0];
-		await provider.renameSession(session.sessionId, 'New title');
-		assert.deepStrictEqual({
-			taskRenames: renamed, title: session.title.get(),
-			dispatched: connection.dispatchedActions.map(({ channel, action }) => ({ channel, action })),
-		}, {
-			taskRenames: ['New title'], title: 'New title',
-			dispatched: [{ channel: backendUri.toString(), action: { type: ActionType.SessionTitleChanged, title: 'New title' } }],
-		});
-	});
-
-	test('does not replay an offline rename when connecting', async () => {
-		const { provider, connection } = createSandbox();
-		await provider.renameSession(provider.getSessions()[0].sessionId, 'New title');
-		provider.setConnection(connection);
-		await provider.refresh();
-		assert.deepStrictEqual({
-			title: provider.getSessions()[0].title.get(), dispatchCount: connection.dispatchedActions.length,
-		}, { title: 'Old title', dispatchCount: 0 });
-	});
-
-	for (const connected of [false, true]) {
-		test(`preserves an explicit identifier rename through stale discovery and host echo (connected: ${connected})`, async () => {
-			const { provider, connection, renamed } = createSandbox();
-			if (connected) {
-				provider.setConnection(connection);
-				await provider.refresh();
-			}
-			const session = provider.getSessions()[0];
-			await provider.renameSession(session.sessionId, 'sandbox-session');
-			provider.seedSessions([metadata], { updateExisting: true });
-			const afterDiscovery = session.title.get();
-			if (!connected) {
-				connection.addSession({ ...metadata, summary: 'sandbox-session' });
-				provider.setConnection(connection);
-				await provider.refresh();
-			}
-			connection.fireAction({
-				channel: backendUri.toString(),
-				action: { type: ActionType.SessionTitleChanged, title: 'sandbox-session' },
-				serverSeq: 1,
-				origin: undefined,
-			});
-
-			assert.deepStrictEqual({
-				afterDiscovery,
-				title: session.title.get(),
-				chatTitle: session.mainChat.get().title.get(),
-				renamed,
-				dispatched: connection.dispatchedActions.map(({ channel, action }) => ({ channel, action })),
-			}, {
-				afterDiscovery: 'sandbox-session',
-				title: 'sandbox-session',
-				chatTitle: 'sandbox-session',
-				renamed: ['sandbox-session'],
-				dispatched: connected ? [{ channel: backendUri.toString(), action: { type: ActionType.SessionTitleChanged, title: 'sandbox-session' } }] : [],
-			});
-		});
-	}
-
-	test('preserves an explicit identifier rename through cache restore and discovery', async () => {
-		const storageService = store.add(new InMemoryStorageService());
-		const first = createSandbox(false, undefined, storageService);
-		await first.provider.renameSession(first.provider.getSessions()[0].sessionId, 'sandbox-session');
-		await storageService.flush();
-		first.provider.dispose();
-
-		const restored = createSandbox(false, undefined, storageService);
-		const session = restored.provider.getSessions()[0];
-		const afterRestore = session.title.get();
-		restored.connection.addSession({ ...metadata, summary: 'sandbox-session' });
-		restored.provider.setConnection(restored.connection);
-		await restored.provider.refresh();
-		restored.provider.seedSessions([metadata], { updateExisting: true });
-
-		assert.deepStrictEqual({
-			afterRestore,
-			title: session.title.get(),
-			chatTitle: session.mainChat.get().title.get(),
-			dispatched: restored.connection.dispatchedActions,
-		}, {
-			afterRestore: 'sandbox-session',
-			title: 'sandbox-session',
-			chatTitle: 'sandbox-session',
-			dispatched: [],
-		});
-	});
-
-	test('accepts subsequent host title changes without replaying the rename', async () => {
-		const { provider, connection } = createSandbox();
-		provider.setConnection(connection);
-		await provider.refresh();
-		await provider.renameSession(provider.getSessions()[0].sessionId, 'New title');
-		connection.addSession({ ...metadata, session: backendUri, summary: 'Peer title' });
-		provider.clearConnection();
-		provider.setConnection(connection);
-		await provider.refresh();
-		assert.deepStrictEqual({
-			title: provider.getSessions()[0].title.get(), dispatchCount: connection.dispatchedActions.length,
-		}, { title: 'Peer title', dispatchCount: 1 });
-	});
-
-	test('does not change the local title when Mission Control rejects the rename', async () => {
-		const { provider, connection } = createSandbox();
-		provider.setTaskRenameHandler('sandbox-session', async () => { throw new Error('task rename rejected'); });
-		const session = provider.getSessions()[0];
-		await assert.rejects(provider.renameSession(session.sessionId, 'New title'), /task rename rejected/);
-		assert.deepStrictEqual({ title: session.title.get(), dispatched: connection.dispatchedActions }, { title: 'Old title', dispatched: [] });
-	});
-
-	test('dispatches the first prompt once after an initial task rename returns HTTP 500', async () => {
-		const sent: { resource: string; query: string }[] = [];
-		const chatService = new class extends mock<IChatService>() {
-			override readonly onDidAcceptRequest = Event.None;
-			override async acquireOrLoadSession() {
-				return new ImmortalReference(new class extends mock<IChatModel>() { }());
-			}
-			override async sendRequest(resource: URI, query: string): Promise<ChatSendResult> {
-				sent.push({ resource: resource.toString(), query });
-				return { kind: 'sent', data: upcastPartial<IChatSendRequestData>({}) };
-			}
-		}();
-		const { provider, connection } = createSandbox(true, chatService);
-		provider.setTaskRenameHandler('sandbox-session', async () => { throw new CloudSandboxRequestError(500, 'task rename failed'); });
-		const session = provider.getCachedSession('sandbox-session')!;
-
-		await provider.setInitialSessionTitle(session.sessionId, 'First prompt');
-		provider.setConnection(connection);
-		await provider.refresh();
-		const chat = session.mainChat.get();
-		const committed = await provider.sendRequest(session.sessionId, chat.resource, { query: 'First prompt' });
-
-		assert.deepStrictEqual({
-			sent,
-			committed: committed === session,
-			title: committed.title.get(),
-		}, {
-			sent: [{ resource: chat.resource.toString(), query: 'First prompt' }],
-			committed: true,
-			title: 'First prompt',
-		});
-	});
-
-	for (const status of [408, 429, 500, 502, 503, 504]) {
-		test(`retains and applies the initial title after a transient task rename failure: HTTP ${status}`, async () => {
-			const { provider, connection } = createSandbox(true);
-			const taskRenames: string[] = [];
-			provider.setTaskRenameHandler('sandbox-session', async title => {
-				taskRenames.push(title);
-				throw new CloudSandboxRequestError(status, 'task rename failed');
-			});
-			const session = provider.getCachedSession('sandbox-session')!;
-			await provider.setInitialSessionTitle(session.sessionId, 'First prompt');
-			const provisionalTitle = session.title.get();
-			provider.setConnection(connection);
-			await provider.refresh();
-
-			assert.deepStrictEqual({
-				provisionalTitle,
-				title: session.title.get(),
-				taskRenames,
-				dispatched: connection.dispatchedActions.map(({ channel, action }) => ({ channel, action })),
-			}, {
-				provisionalTitle: 'First prompt',
-				title: 'First prompt',
-				taskRenames: ['First prompt'],
-				dispatched: [{ channel: backendUri.toString(), action: { type: ActionType.SessionTitleChanged, title: 'First prompt' } }],
-			});
-		});
-
-		test(`explicit renames still reject transient task failures: HTTP ${status}`, async () => {
-			const { provider, connection } = createSandbox(true);
-			const error = new CloudSandboxRequestError(status, 'task rename failed');
-			provider.setTaskRenameHandler('sandbox-session', async () => { throw error; });
-			const session = provider.getCachedSession('sandbox-session')!;
-			await assert.rejects(provider.renameSession(session.sessionId, 'New title'), error);
-			provider.setConnection(connection);
-			await provider.refresh();
-
-			assert.deepStrictEqual({ title: session.title.get(), dispatched: connection.dispatchedActions }, { title: 'Old title', dispatched: [] });
-		});
-	}
-
-	for (const error of [
-		new CancellationError(),
-		new Error('Unexpected rename failure'),
-		...([400, 401, 403, 404, 422].map(status => new CloudSandboxRequestError(status, `task rename failed: HTTP ${status}`))),
-	]) {
-		test(`initial title still rejects non-transient failures: ${error.message}`, async () => {
-			const { provider, connection } = createSandbox(true);
-			provider.setTaskRenameHandler('sandbox-session', async () => { throw error; });
-			const session = provider.getCachedSession('sandbox-session')!;
-			await assert.rejects(provider.setInitialSessionTitle(session.sessionId, 'First prompt'), error);
-			provider.setConnection(connection);
-			await provider.refresh();
-
-			assert.deepStrictEqual({ title: session.title.get(), dispatched: connection.dispatchedActions }, { title: 'Old title', dispatched: [] });
-		});
-	}
-
-	test('does not queue a provisional rename rejected by Mission Control', async () => {
-		const { provider, connection } = createSandbox(true);
-		const session = provider.getCachedSession('sandbox-session')!;
-		provider.setTaskRenameHandler('sandbox-session', async () => { throw new Error('task rename rejected'); });
-		await assert.rejects(provider.renameSession(session.sessionId, 'New title'), /task rename rejected/);
-		provider.setConnection(connection);
-		await provider.refresh();
-
-		assert.deepStrictEqual({
-			title: session.title.get(),
-			dispatched: connection.dispatchedActions,
-		}, {
-			title: 'Old title',
-			dispatched: [],
-		});
-	});
-
-	test('does not update a session deleted while task rename is in flight', async () => {
-		const { provider, connection } = createSandbox();
-		const pending = new DeferredPromise<void>();
-		provider.setTaskRenameHandler('sandbox-session', () => pending.p);
-		const session = provider.getSessions()[0];
-		const rename = provider.renameSession(session.sessionId, 'New title');
-		provider.removeDeletedSession('sandbox-session');
-		await pending.complete();
-		await assert.rejects(rename, CancellationError);
-		assert.deepStrictEqual({
-			sessions: provider.getSessions(), dispatchCount: connection.dispatchedActions.length,
-		}, { sessions: [], dispatchCount: 0 });
-	});
-
-	test('cancels initial title synchronization when the session is deleted during a transient task failure', async () => {
-		const { provider, connection } = createSandbox(true);
-		const pending = new DeferredPromise<void>();
-		provider.setTaskRenameHandler('sandbox-session', () => pending.p);
-		const session = provider.getCachedSession('sandbox-session')!;
-		const title = provider.setInitialSessionTitle(session.sessionId, 'First prompt');
-		const rejected = assert.rejects(title, CancellationError);
-		provider.removeDeletedSession('sandbox-session');
-		await pending.error(new CloudSandboxRequestError(500, 'task rename failed'));
-		await rejected;
-		assert.deepStrictEqual({ sessions: provider.getSessions(), dispatched: connection.dispatchedActions }, { sessions: [], dispatched: [] });
-	});
-
-	test('keeps sessions not owned by the task on AHP and reports unavailable offline renames', async () => {
-		const { provider, connection, renamed } = createSandbox();
-		provider.seedSessions([createSession('additional-session', { provider: 'copilot' })]);
-		const session = provider.getSessions().find(session => AgentSession.id(session.resource) === 'additional-session')!;
-		await assert.rejects(provider.renameSession(session.sessionId, 'New title'), /Connect to the environment/);
-		connection.addSession(createSession('additional-session', { provider: 'ahp-session' }));
-		provider.setConnection(connection);
-		await provider.refresh();
-		await provider.renameSession(session.sessionId, 'New title');
-		assert.deepStrictEqual({
-			taskRenames: renamed, channels: connection.dispatchedActions.map(action => action.channel),
-		}, { taskRenames: [], channels: ['ahp-session:/additional-session'] });
-	});
-
-});
-
-suite('CloudSandboxSessionsProvider history retention', () => {
-	const store = ensureNoDisposablesAreLeakedInTestSuite();
-
-	class TestSandboxProvider extends CloudSandboxSessionsProvider {
-		refreshFromHost(): Promise<void> {
-			return this._refreshSessions();
-		}
-	}
-
-	for (const connectedBeforeDiscovery of [false, true]) {
-		test(`retains an inventory-owned session through empty listings (connectedBeforeDiscovery=${connectedBeforeDiscovery})`, async () => {
-			const metadata = createSession('recorded-session', {
-				session: URI.parse('ahp-session:/recorded-session'), provider: 'copilot', summary: 'Recorded title',
-			});
-			let hostSessions: IAgentSessionMetadata[] = [];
-			const connection = store.add(new class extends MockAgentConnection {
-				override async listSessions(): Promise<IAgentSessionMetadata[]> { return hostSessions; }
-			}());
-			const provider = createProvider(store.add(new DisposableStore()), connection, {
-				ctor: TestSandboxProvider, noConnection: true,
-				address: 'cloudsandbox:history-retention',
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				deleteSessionsOnDemand: {
-					ownsSession: session => extUri.isEqual(session, metadata.session),
-					deleteSessions: async () => { },
-				},
-			});
-			assert.ok(provider instanceof TestSandboxProvider);
-			if (connectedBeforeDiscovery) {
-				provider.setConnection(connection);
-				await timeout(0);
-			}
-			provider.seedSessions([metadata]);
-			const original = provider.getCachedSession('recorded-session');
-			assert.ok(original);
-			const removed: ISession[] = [];
-			store.add(provider.onDidChangeSessions(delta => removed.push(...delta.removed)));
-			if (!connectedBeforeDiscovery) {
-				provider.setConnection(connection);
-				await timeout(0);
-			}
-			await provider.refreshFromHost();
-			const initiallyRetained = provider.getCachedSession('recorded-session') === original;
-
-			hostSessions = [
-				{ ...metadata, summary: 'Live title', modifiedTime: 3000 },
-				createSession('recorded-session', { provider: 'codex', summary: 'Other provider' }),
-			];
-			await provider.refreshFromHost();
-			const updatedInPlace = provider.getCachedSession('recorded-session') === original && original.title.get() === 'Live title';
-			const other = provider.getSessions().find(session => session !== original);
-			assert.ok(other);
-
-			hostSessions = [createSession('companion', { session: URI.parse('ahp-session:/companion'), provider: 'copilot' })];
-			await provider.refreshFromHost();
-			const retainedInPartialList = provider.getCachedSession('recorded-session') === original;
-			const companion = provider.getCachedSession('companion');
-			assert.ok(companion);
-			hostSessions = [];
-			await provider.refreshFromHost();
-			provider.clearConnection();
-			provider.setConnection(connection);
-			await timeout(0);
-			await provider.refreshFromHost();
-			assert.deepStrictEqual({
-				initiallyRetained, updatedInPlace, retainedInPartialList,
-				retained: provider.getSessions().map(session => session === original),
-				removed: removed.map(session => session.sessionId),
-			}, { initiallyRetained: true, updatedInPlace: true, retainedInPartialList: true, retained: [true], removed: [other.sessionId, companion.sessionId] });
-
-			provider.removeDeletedSession('recorded-session');
-			await provider.refreshFromHost();
-			assert.deepStrictEqual({
-				remaining: provider.getSessions(), removed: removed.map(session => session.sessionId),
-			}, { remaining: [], removed: [other.sessionId, companion.sessionId, original.sessionId] });
-		});
-	}
-});
-
-suite('CloudSandboxSessionsProvider deletion', () => {
+suite('RemoteAgentHostSessionsProvider deletion', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	for (const targetProvider of ['codex', 'claude']) {
@@ -7798,149 +5797,10 @@ suite('CloudSandboxSessionsProvider deletion', () => {
 			}, targetProvider === 'codex' ? { ownerDeleted: ['codex:/shared'], hostDeleted: [] } : { ownerDeleted: [], hostDeleted: ['claude:/shared'] });
 		});
 	}
-
-	for (const targets of [['additional-session'], ['sandbox-session', 'additional-session'], ['additional-session', 'sandbox-session']]) {
-		test(`routes mixed catalogs to their deletion owners: ${targets.join(', ')}`, async () => {
-			const operations: string[] = [];
-			const connection = store.add(new class extends MockAgentConnection {
-				override async disposeSession(session: URI): Promise<void> {
-					operations.push(`ahp:${session.toString()}`);
-					await super.disposeSession(session);
-				}
-			}());
-			const metadata = ['sandbox-session', 'additional-session'].map(id => createSession(id, { provider: 'copilot' }));
-			for (const session of metadata) {
-				connection.addSession({ ...session, session: session.session.with({ scheme: 'ahp-session' }) });
-			}
-			const provider = createProvider(store.add(new DisposableStore()), connection, {
-				address: 'cloudsandbox:mixed-delete',
-				ctor: CloudSandboxSessionsProvider,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				noConnection: true,
-				deleteSessionsOnDemand: {
-					ownsSession: session => session.toString() === 'ahp-session:/sandbox-session',
-					deleteSessions: async ids => {
-						operations.push(`missionControl:${ids.map(session => AgentSession.id(session)).join(',')}`);
-						for (const id of ids) {
-							sandbox.removeDeletedSession(AgentSession.id(id));
-						}
-						provider.clearConnection();
-					},
-				},
-			});
-			const sandbox = provider as CloudSandboxSessionsProvider;
-			provider.setConnection(connection);
-			await timeout(0);
-			provider.seedSessions(metadata);
-			const sessions = targets.map(id => sandbox.getCachedSession(id)!);
-			await provider.deleteSessions(sessions.map(session => session.sessionId));
-			assert.deepStrictEqual({
-				supportsDelete: sessions.map(session => session.capabilities.get().supportsDelete),
-				operations,
-				remaining: provider.getSessions().map(session => AgentSession.id(session.resource)),
-			}, {
-				supportsDelete: targets.map(() => true),
-				operations: ['ahp:ahp-session:/additional-session', ...(targets.includes('sandbox-session') ? ['missionControl:sandbox-session'] : [])],
-				remaining: targets.includes('sandbox-session') ? [] : ['sandbox-session'],
-			});
-		});
-	}
-
-	test('does not delete the Mission Control task when a mixed batch fails on AHP', async () => {
-		const connection = store.add(new class extends MockAgentConnection {
-			override async disposeSession(): Promise<void> {
-				throw new Error('AHP deletion rejected');
-			}
-		}());
-		const owned: string[] = [];
-		const metadata = [createSession('sandbox-session'), createSession('additional-session')];
-		for (const session of metadata) {
-			connection.addSession(session);
-		}
-		const provider = createProvider(store.add(new DisposableStore()), connection, {
-			ctor: CloudSandboxSessionsProvider,
-			deleteSessionsOnDemand: {
-				ownsSession: session => session.toString() === 'copilotcli:/sandbox-session',
-				deleteSessions: async ids => { owned.push(...ids.map(session => session.toString())); },
-			},
-		});
-		provider.seedSessions(metadata);
-		const sessions = provider.getSessions();
-		await assert.rejects(provider.deleteSessions(sessions.map(session => session.sessionId)), /AHP deletion rejected/);
-		assert.deepStrictEqual({ owned, remaining: provider.getSessions().map(session => AgentSession.id(session.resource)) }, {
-			owned: [], remaining: ['sandbox-session', 'additional-session'],
-		});
-	});
-
-	for (const connected of [false, true]) {
-		test(`deletes through the inventory owner without AHP: connected=${connected}`, async () => {
-			const connection = store.add(new MockAgentConnection());
-			const deleted: string[][] = [];
-			const removed: string[] = [];
-			let connects = 0;
-			const provider = createProvider(store.add(new DisposableStore()), connection, {
-				address: 'cloudsandbox:delete-test',
-				ctor: CloudSandboxSessionsProvider,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				noConnection: true,
-				readOnlyWhenDisconnected: true,
-				connectOnDemand: async () => { connects++; },
-				deleteSessionsOnDemand: {
-					ownsSession: session => session.toString() === 'ahp-session:/sandbox-session',
-					deleteSessions: async ids => {
-						deleted.push(ids.map(session => AgentSession.id(session)));
-						for (const id of ids) {
-							sandbox.removeDeletedSession(AgentSession.id(id));
-						}
-					},
-				},
-			});
-			const sandbox = provider as CloudSandboxSessionsProvider;
-			const metadata = createSession('sandbox-session', { provider: 'copilot' });
-			if (connected) {
-				connection.addSession({ ...metadata, session: AgentSession.uri('ahp-session', 'sandbox-session') });
-				provider.setConnection(connection);
-				await timeout(0);
-			}
-			provider.seedSessions([metadata]);
-			const session = provider.getSessions()[0];
-			store.add(provider.onDidChangeSessions(event => removed.push(...event.removed.map(session => session.sessionId))));
-			const supportsDelete = session.capabilities.get().supportsDelete;
-			await provider.deleteSession(session.sessionId);
-			assert.deepStrictEqual({
-				supportsDelete, deleted, removed, connects,
-				hostDeletions: connection.disposedSessions, remaining: provider.getSessions().map(session => session.sessionId),
-			}, {
-				supportsDelete: true, deleted: [['sandbox-session']], removed: [session.sessionId],
-				connects: 0, hostDeletions: [], remaining: [],
-			});
-		});
-	}
-
-	test('keeps cached sessions when owner deletion fails', async () => {
-		const connection = store.add(new MockAgentConnection());
-		const provider = createProvider(store.add(new DisposableStore()), connection, {
-			ctor: CloudSandboxSessionsProvider, noConnection: true,
-			deleteSessionsOnDemand: {
-				ownsSession: session => session.toString() === 'copilotcli:/sandbox-session',
-				deleteSessions: async () => { throw new Error('Mission Control rejected deletion'); },
-			},
-		});
-		provider.seedSessions([createSession('sandbox-session')]);
-		const session = provider.getSessions()[0];
-		await assert.rejects(provider.deleteSession(session.sessionId), /rejected deletion/);
-		assert.deepStrictEqual(provider.getSessions(), [session]);
-	});
 });
 
-suite('CloudSandboxSessionsProvider archiving', () => {
+suite('RemoteAgentHostSessionsProvider archiving', () => {
 	const disposables = new DisposableStore();
-	const backendResource = AgentSession.uri('ahp-session', 'sandbox-session');
-	const metadata = {
-		...createSession('sandbox-session', { provider: 'copilot', summary: 'Sandbox Session' }),
-		session: backendResource,
-		provider: 'copilot',
-	};
 	let connection: MockAgentConnection;
 
 	setup(() => {
@@ -7952,418 +5812,6 @@ suite('CloudSandboxSessionsProvider archiving', () => {
 	});
 
 	ensureNoDisposablesAreLeakedInTestSuite();
-
-	function createSandboxProvider(overrides?: { storageService?: IStorageService; connectOnDemand?: () => Promise<void>; setArchived?: (archived: boolean) => Promise<void>; deleteSessionsOnDemand?: IRemoteAgentHostSessionsProviderConfig['deleteSessionsOnDemand'] }): CloudSandboxSessionsProvider {
-		const provider = createProvider(disposables, connection, {
-			address: 'cloudsandbox:archive-test',
-			sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-			ctor: CloudSandboxSessionsProvider,
-			noConnection: true,
-			...overrides,
-		});
-		assert.ok(provider instanceof CloudSandboxSessionsProvider);
-		provider.setTaskArchiveHandler('sandbox-session', overrides?.setArchived ?? (async () => { }));
-		return provider;
-	}
-
-	for (const nativeProvider of ['copilotcli', 'codex', 'claude']) {
-		test(`task archive ownership does not claim a colliding ${nativeProvider} session`, async () => {
-			const taskArchives: boolean[] = [];
-			const provider = createSandboxProvider({ setArchived: async archived => { taskArchives.push(archived); } });
-			provider.seedSessions([metadata, createSession('sandbox-session', { provider: nativeProvider })]);
-			const other = provider.getSessions().find(session => session instanceof AgentHostSessionAdapter && session.agentProvider === nativeProvider);
-			const task = provider.getSessions().find(session => session instanceof AgentHostSessionAdapter && session.agentProvider === 'copilot');
-			assert.ok(other && task);
-
-			await assert.rejects(provider.archiveSession(other.sessionId), /Connect to the environment/);
-			await provider.archiveSession(task.sessionId);
-			const archived = task.isArchived.get();
-			provider.setSessionArchived('sandbox-session', false);
-
-			assert.deepStrictEqual({
-				taskArchives,
-				archived,
-				unarchived: task.isArchived.get(),
-				otherArchived: other.isArchived.get(),
-				hostActions: connection.dispatchedActions,
-			}, { taskArchives: [true], archived: true, unarchived: false, otherArchived: false, hostActions: [] });
-		});
-	}
-
-	test('archives and unarchives the owning task without connecting or dispatching host actions', async () => {
-		let connectCalls = 0;
-		const taskArchives: boolean[] = [];
-		const provider = createSandboxProvider({
-			connectOnDemand: async () => { connectCalls++; },
-			setArchived: async archived => { taskArchives.push(archived); },
-		});
-		provider.seedSessions([metadata]);
-		const session = provider.getSessions()[0];
-		const archivedStates: boolean[] = [];
-		disposables.add(autorun(reader => archivedStates.push(session.isArchived.read(reader))));
-
-		await provider.archiveSession(session.sessionId);
-		await provider.unarchiveSession(session.sessionId);
-
-		assert.deepStrictEqual({
-			archivedStates,
-			connectCalls,
-			hostActions: connection.dispatchedActions,
-			taskArchives,
-		}, {
-			archivedStates: [false, true, false],
-			connectCalls: 0,
-			hostActions: [],
-			taskArchives: [true, false],
-		});
-	});
-
-	test('keeps archive handlers for multiple tasks in one environment', async () => {
-		const mutations: string[] = [];
-		const provider = createSandboxProvider({ setArchived: async archived => { mutations.push(`first:${archived}`); } });
-		provider.setTaskArchiveHandler('second-session', async archived => { mutations.push(`second:${archived}`); });
-		provider.seedSessions([metadata, { ...metadata, session: AgentSession.uri('ahp-session', 'second-session') }]);
-		const sessions = provider.getSessions();
-		for (const session of sessions) {
-			await provider.archiveSession(session.sessionId);
-		}
-		await provider.unarchiveSession(sessions[0].sessionId);
-		assert.deepStrictEqual({ mutations, archived: sessions.map(session => session.isArchived.get()), actions: connection.dispatchedActions }, {
-			mutations: ['first:true', 'second:true', 'first:false'], archived: [false, true], actions: [],
-		});
-	});
-
-	test('marks recorded conversations read and unread offline and persists the state', async () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const provider = createSandboxProvider({ storageService: storage });
-		provider.seedSessions([{ ...metadata, status: ProtocolSessionStatus.Idle }]);
-		const session = provider.getSessions()[0];
-		const states = [session.mainChat.get().isRead.get()];
-		await provider.setChatReadState(session.sessionId, session.mainChat.get().resource, true);
-		states.push(session.mainChat.get().isRead.get());
-		await storage.flush();
-		provider.dispose();
-		const restored = createSandboxProvider({ storageService: storage });
-		const restoredSession = restored.getSessions()[0];
-		states.push(restoredSession.mainChat.get().isRead.get());
-		await restored.setChatReadState(restoredSession.sessionId, restoredSession.mainChat.get().resource, false);
-		states.push(restoredSession.mainChat.get().isRead.get());
-		assert.deepStrictEqual({ states, actions: connection.dispatchedActions }, { states: [false, true, true, false], actions: [] });
-	});
-
-	test('marks recorded conversations read and unread when the connected host has no matching chat', async () => {
-		const storage = disposables.add(new InMemoryStorageService());
-		const deleteSessionsOnDemand: IRemoteAgentHostSessionsProviderConfig['deleteSessionsOnDemand'] = {
-			ownsSession: session => extUri.isEqual(session, backendResource),
-			deleteSessions: async () => { },
-		};
-		const provider = createSandboxProvider({ storageService: storage, deleteSessionsOnDemand });
-		provider.seedSessions([{ ...metadata, status: ProtocolSessionStatus.Idle }]);
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		const states = [session.mainChat.get().isRead.get()];
-
-		await provider.setChatReadState(session.sessionId, session.mainChat.get().resource, true);
-		states.push(session.mainChat.get().isRead.get());
-		await storage.flush();
-		provider.dispose();
-
-		const restored = createSandboxProvider({ storageService: storage, deleteSessionsOnDemand });
-		restored.setConnection(connection);
-		await timeout(0);
-		const restoredSession = restored.getSessions()[0];
-		states.push(restoredSession.mainChat.get().isRead.get());
-		await restored.setChatReadState(restoredSession.sessionId, restoredSession.mainChat.get().resource, false);
-		states.push(restoredSession.mainChat.get().isRead.get());
-
-		assert.deepStrictEqual({ states, actions: connection.dispatchedActions }, { states: [false, true, true, false], actions: [] });
-	});
-
-	test('dispatches read-state changes for a chat advertised by the connected host', async () => {
-		const provider = createSandboxProvider();
-		const backendChat = URI.parse('conversation://tenant/recorded-main');
-		connection.addSession({
-			...metadata,
-			status: ProtocolSessionStatus.Idle,
-			chats: [{ chat: backendChat, kind: 'default', isRead: false }],
-		});
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		await provider.setChatReadState(session.sessionId, session.mainChat.get().resource, true);
-		const read = session.mainChat.get().isRead.get();
-		await provider.setChatReadState(session.sessionId, session.mainChat.get().resource, false);
-
-		assert.deepStrictEqual({
-			read,
-			unread: !session.mainChat.get().isRead.get(),
-			actions: connection.dispatchedActions.map(({ channel, action }) => ({ channel, action })),
-		}, {
-			read: true,
-			unread: true,
-			actions: [
-				{ channel: backendChat.toString(), action: { type: ActionType.ChatIsReadChanged, isRead: true } },
-				{ channel: backendChat.toString(), action: { type: ActionType.ChatIsReadChanged, isRead: false } },
-			],
-		});
-	});
-
-	test('retains archive state when Mission Control rejects a mutation', async () => {
-		const provider = createSandboxProvider({ setArchived: async () => { throw new Error('archive rejected'); } });
-		provider.seedSessions([metadata]);
-		const session = provider.getSessions()[0];
-		await assert.rejects(provider.archiveSession(session.sessionId), /archive rejected/);
-		const afterArchive = session.isArchived.get();
-		provider.setSessionArchived('sandbox-session', true);
-		await assert.rejects(provider.unarchiveSession(session.sessionId), /archive rejected/);
-		assert.deepStrictEqual({ afterArchive, afterUnarchive: session.isArchived.get() }, { afterArchive: false, afterUnarchive: true });
-	});
-
-	test('serializes task mutations and changes local state only after success', async () => {
-		const pending = new DeferredPromise<void>();
-		const entered = new DeferredPromise<void>();
-		const mutations: boolean[] = [];
-		const provider = createSandboxProvider({
-			setArchived: async archived => {
-				mutations.push(archived);
-				if (archived) {
-					await entered.complete();
-					await pending.p;
-				}
-			}
-		});
-		provider.seedSessions([metadata]);
-		const session = provider.getSessions()[0];
-		const archive = provider.archiveSession(session.sessionId);
-		await entered.p;
-		const unarchive = provider.unarchiveSession(session.sessionId);
-		const before = { archived: session.isArchived.get(), mutations: [...mutations] };
-		await pending.complete();
-		await Promise.all([archive, unarchive]);
-		assert.deepStrictEqual({ before, after: { archived: session.isArchived.get(), mutations } }, {
-			before: { archived: false, mutations: [true] },
-			after: { archived: false, mutations: [true, false] },
-		});
-	});
-
-	test('cancels queued task mutations when the provider is disposed', async () => {
-		const pending = new DeferredPromise<void>();
-		const entered = new DeferredPromise<void>();
-		const mutations: boolean[] = [];
-		const provider = createSandboxProvider({
-			setArchived: async archived => {
-				mutations.push(archived);
-				await entered.complete();
-				await pending.p;
-			},
-		});
-		provider.seedSessions([metadata]);
-		const session = provider.getSessions()[0];
-		const archive = assert.rejects(provider.archiveSession(session.sessionId), CancellationError);
-		await entered.p;
-		const unarchive = assert.rejects(provider.unarchiveSession(session.sessionId), CancellationError);
-		provider.dispose();
-		await pending.complete();
-		await Promise.all([archive, unarchive]);
-		assert.deepStrictEqual(mutations, [true]);
-	});
-
-	test('applies archive and unarchive discoveries from another client despite conflicting host state', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider();
-		provider.seedSessions([metadata]);
-		connection.addSession({ ...metadata, session: backendResource, status: ProtocolSessionStatus.Idle });
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		provider.setSessionArchived('sandbox-session', true);
-		connection.fireNotification({
-			channel: 'ahp-root://', type: NotificationType.SessionSummaryChanged,
-			session: backendResource.toString(), changes: { status: ProtocolSessionStatus.Idle },
-		});
-		const archived = session.isArchived.get();
-		provider.setSessionArchived('sandbox-session', false);
-		connection.fireAction({
-			channel: backendResource.toString(),
-			action: { type: ActionType.SessionIsArchivedChanged, isArchived: true },
-			serverSeq: 1, origin: undefined,
-		});
-		assert.deepStrictEqual({ archived, unarchived: session.isArchived.get() }, { archived: true, unarchived: false });
-	}));
-
-	test('rejects offline mutations for sessions without an owning task', async () => {
-		const provider = createSandboxProvider();
-		provider.seedSessions([createSession('additional-session')]);
-		const session = provider.getSessions()[0];
-		await assert.rejects(provider.archiveSession(session.sessionId), /Connect to the environment/);
-		assert.strictEqual(session.isArchived.get(), false);
-	});
-
-	test('routes a live conversation through AHP after discovery removes its task ownership', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const taskArchives: boolean[] = [];
-		const provider = createSandboxProvider({ setArchived: async archived => { taskArchives.push(archived); } });
-		connection.addSession(metadata);
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		provider.removeTaskOwnership('sandbox-session');
-		await provider.archiveSession(session.sessionId);
-		assert.deepStrictEqual({
-			sessions: provider.getSessions(), taskArchives,
-			actions: connection.dispatchedActions.map(({ channel, action }) => ({ channel, action })),
-		}, {
-			sessions: [session], taskArchives: [],
-			actions: [{ channel: backendResource.toString(), action: { type: ActionType.SessionIsArchivedChanged, isArchived: true } }],
-		});
-	}));
-
-	test('uses AHP for additional sessions sharing the sandbox', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider();
-		connection.addSession({ ...createSession('additional-session', { provider: 'copilot' }), session: AgentSession.uri('ahp-session', 'additional-session') });
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		await provider.archiveSession(session.sessionId);
-		connection.fireAction({
-			channel: 'ahp-session:/additional-session',
-			action: { type: ActionType.SessionIsArchivedChanged, isArchived: false },
-			serverSeq: 1, origin: undefined,
-		});
-		assert.deepStrictEqual({
-			archived: session.isArchived.get(),
-			actions: connection.dispatchedActions.map(({ channel, action }) => ({ channel, action })),
-		}, {
-			archived: false,
-			actions: [{ channel: 'ahp-session:/additional-session', action: { type: ActionType.SessionIsArchivedChanged, isArchived: true } }],
-		});
-	}));
-
-	test('restores local archive and unarchive choices through rediscovery and reconnect', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const storageService = disposables.add(new InMemoryStorageService());
-		const provider = createSandboxProvider({ storageService });
-		provider.seedSessions([metadata]);
-		await provider.archiveSession(provider.getSessions()[0].sessionId);
-		await storageService.flush();
-		provider.dispose();
-
-		const restored = createSandboxProvider({ storageService });
-		const unarchivedMetadata = { ...metadata, session: backendResource, status: ProtocolSessionStatus.Idle };
-		restored.seedSessions([unarchivedMetadata]);
-		connection.addSession(unarchivedMetadata);
-		restored.setConnection(connection);
-		await timeout(0);
-		const archived = restored.getSessions()[0].isArchived.get();
-		await restored.unarchiveSession(restored.getSessions()[0].sessionId);
-		await storageService.flush();
-		restored.dispose();
-
-		const restoredAgain = createSandboxProvider({ storageService });
-		const archivedMetadata = { ...metadata, session: backendResource, status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsArchived };
-		restoredAgain.seedSessions([archivedMetadata]);
-		connection.addSession(archivedMetadata);
-		restoredAgain.setConnection(connection);
-		await timeout(0);
-		assert.deepStrictEqual({
-			archived,
-			unarchived: restoredAgain.getSessions()[0].isArchived.get(),
-		}, {
-			archived: true,
-			unarchived: false,
-		});
-	}));
-
-	for (const isArchived of [true, false]) {
-		test(`keeps a local ${isArchived ? 'archive' : 'unarchive'} choice through host updates and reconnect`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			const provider = createSandboxProvider();
-			provider.seedSessions([metadata]);
-			const session = provider.getSessions()[0];
-			if (isArchived) {
-				await provider.archiveSession(session.sessionId);
-			} else {
-				await provider.unarchiveSession(session.sessionId);
-			}
-			const hostStatus = ProtocolSessionStatus.InProgress | ProtocolSessionStatus.IsRead | (isArchived ? 0 : ProtocolSessionStatus.IsArchived);
-			connection.addSession({ ...metadata, session: backendResource, status: hostStatus });
-			provider.setConnection(connection);
-			await timeout(0);
-			const afterListing = session.isArchived.get();
-
-			connection.fireAction({
-				channel: backendResource.toString(),
-				action: { type: ActionType.SessionIsArchivedChanged, isArchived: !isArchived },
-				serverSeq: 1,
-				origin: undefined,
-			});
-			const afterAction = session.isArchived.get();
-
-			connection.fireNotification({
-				channel: 'ahp-root://',
-				type: NotificationType.SessionSummaryChanged,
-				session: backendResource.toString(),
-				changes: { status: hostStatus, title: 'Updated Title' },
-			});
-			const afterSummary = {
-				isArchived: session.isArchived.get(),
-				title: session.title.get(),
-				status: session.status.get(),
-				isRead: session.isRead.get(),
-			};
-
-			await provider.archiveSession(session.sessionId);
-			const afterConnectedArchive = session.isArchived.get();
-			await provider.unarchiveSession(session.sessionId);
-			const afterConnectedUnarchive = session.isArchived.get();
-			if (isArchived) {
-				await provider.archiveSession(session.sessionId);
-			}
-
-			provider.clearConnection();
-			provider.setConnection(connection);
-			await timeout(0);
-
-			assert.deepStrictEqual({
-				afterListing,
-				afterAction,
-				afterSummary,
-				afterConnectedArchive,
-				afterConnectedUnarchive,
-				afterReconnect: provider.getSessions()[0].isArchived.get(),
-				archiveActions: connection.dispatchedActions.filter(entry => entry.action.type === ActionType.SessionIsArchivedChanged),
-			}, {
-				afterListing: isArchived,
-				afterAction: isArchived,
-				afterSummary: { isArchived, title: 'Updated Title', status: SessionStatus.InProgress, isRead: true },
-				afterConnectedArchive: true,
-				afterConnectedUnarchive: false,
-				afterReconnect: isArchived,
-				archiveActions: [],
-			});
-		}));
-	}
-
-	test('initializes archive state from metadata and preserves it on host updates', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider();
-		connection.addSession({ ...metadata, session: backendResource, status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsArchived });
-		provider.setConnection(connection);
-		await timeout(0);
-		const session = provider.getSessions()[0];
-		const before = session.isArchived.get();
-
-		connection.fireNotification({
-			channel: 'ahp-root://',
-			type: NotificationType.SessionSummaryChanged,
-			session: backendResource.toString(),
-			changes: { status: ProtocolSessionStatus.Idle },
-		});
-
-		assert.deepStrictEqual({ before, after: session.isArchived.get() }, { before: true, after: true });
-	}));
-
-	test('rejects archiving or unarchiving an unknown session', async () => {
-		const provider = createSandboxProvider();
-		await assert.rejects(() => provider.archiveSession('missing'), /Sandbox session not found/);
-		await assert.rejects(() => provider.unarchiveSession('missing'), /Sandbox session not found/);
-	});
 
 	test('other remote providers still dispatch archive changes to the host', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		connection.addSession(createSession('remote-session'));
@@ -8382,682 +5830,9 @@ suite('CloudSandboxSessionsProvider archiving', () => {
 			archived: true,
 			unarchived: false,
 			actions: [
-				{ channel: AgentSession.uri('copilotcli', 'remote-session').toString(), action: { type: ActionType.SessionIsArchivedChanged, isArchived: true } },
-				{ channel: AgentSession.uri('copilotcli', 'remote-session').toString(), action: { type: ActionType.SessionIsArchivedChanged, isArchived: false } },
+				{ channel: AgentSession.uri('teenva', 'remote-session').toString(), action: { type: ActionType.SessionIsArchivedChanged, isArchived: true } },
+				{ channel: AgentSession.uri('teenva', 'remote-session').toString(), action: { type: ActionType.SessionIsArchivedChanged, isArchived: false } },
 			],
 		});
 	}));
-});
-
-suite('CloudSandboxSessionsProvider opening', () => {
-	const disposables = new DisposableStore();
-	let connection: MockAgentConnection;
-
-	setup(() => {
-		connection = disposables.add(new MockAgentConnection());
-	});
-
-	teardown(() => {
-		disposables.clear();
-	});
-
-	ensureNoDisposablesAreLeakedInTestSuite();
-
-	test('passive sandbox connections remain read-only rather than allowing offline drafts', async () => {
-		const provider = createProvider(disposables, connection, {
-			address: 'cloudsandbox:passive-test',
-			ctor: CloudSandboxSessionsProvider,
-		});
-		provider.seedSessions([createSession('passive-session')]);
-		provider.setConnectionStatus(RemoteAgentHostConnectionStatus.connected);
-		provider.setAuthenticationPending(false);
-		const session = provider.getSessions()[0];
-		const chat = session.mainChat.get();
-		const resolving = provider.isSessionConfigResolving(session.sessionId, session.mainChat.get().resource);
-		const states: { interactivity: ChatInteractivity; settingsUnavailable: boolean }[] = [];
-		disposables.add(autorun(reader => states.push({
-			interactivity: chat.interactivity.read(reader),
-			settingsUnavailable: resolving.read(reader),
-		})));
-
-		connection.handshakeState.set({
-			...connection.handshakeState.get(),
-			_meta: { ...connection.handshakeState.get()._meta, 'copilot.passive': true },
-		}, undefined);
-		await assert.rejects(provider.setSessionConfigValue(session.sessionId, session.mainChat.get().resource, 'approvalMode', 'manual'), /connection is read-only/);
-		await assert.rejects(provider.replaceSessionConfig(session.sessionId, { approvalMode: 'manual' }), /connection is read-only/);
-		connection.handshakeState.set({
-			...connection.handshakeState.get(),
-			_meta: { ...connection.handshakeState.get()._meta, 'copilot.passive': false },
-		}, undefined);
-
-		assert.deepStrictEqual({ states, actions: connection.dispatchedActions }, {
-			states: [
-				{ interactivity: ChatInteractivity.Full, settingsUnavailable: false },
-				{ interactivity: ChatInteractivity.ReadOnly, settingsUnavailable: true },
-				{ interactivity: ChatInteractivity.Full, settingsUnavailable: false },
-			],
-			actions: [],
-		});
-	});
-
-	test('keeps offline chats draftable and settings unavailable until authenticated', async () => {
-		const provider = createProvider(disposables, connection, {
-			address: 'cloudsandbox:draft-test',
-			ctor: CloudSandboxSessionsProvider,
-			noConnection: true,
-			readOnlyWhenDisconnected: true,
-		});
-		provider.seedSessions([
-			createSession('draft'),
-			createSession('archived', { status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsArchived }),
-		]);
-		const session = provider.getSessions().find(session => AgentSession.id(session.resource) === 'draft')!;
-		const archived = provider.getSessions().find(session => AgentSession.id(session.resource) === 'archived')!;
-		const resolving = provider.isSessionConfigResolving(session.sessionId, session.mainChat.get().resource);
-		const snapshots: { chat: ChatInteractivity; archived: ChatInteractivity; settingsUnavailable: boolean }[] = [];
-		const capture = () => snapshots.push({
-			chat: session.mainChat.get().interactivity.get(),
-			archived: archived.mainChat.get().interactivity.get(),
-			settingsUnavailable: resolving.get(),
-		});
-		capture();
-		await assert.rejects(provider.setSessionConfigValue(session.sessionId, session.mainChat.get().resource, 'approvalMode', 'manual'), /Connect to the environment/);
-		await assert.rejects(provider.replaceSessionConfig(session.sessionId, { approvalMode: 'manual' }), /Connect to the environment/);
-		provider.setConnectionStatus(RemoteAgentHostConnectionStatus.connecting);
-		capture();
-		provider.setConnectionStatus(RemoteAgentHostConnectionStatus.connected);
-		capture();
-		provider.setAuthenticationPending(false);
-		capture();
-		provider.setConnectionStatus(RemoteAgentHostConnectionStatus.disconnected);
-		capture();
-
-		assert.deepStrictEqual({ snapshots, actions: connection.dispatchedActions }, {
-			snapshots: [
-				{ chat: ChatInteractivity.DraftOnly, archived: ChatInteractivity.ReadOnly, settingsUnavailable: true },
-				{ chat: ChatInteractivity.DraftOnly, archived: ChatInteractivity.ReadOnly, settingsUnavailable: true },
-				{ chat: ChatInteractivity.DraftOnly, archived: ChatInteractivity.ReadOnly, settingsUnavailable: true },
-				{ chat: ChatInteractivity.Full, archived: ChatInteractivity.ReadOnly, settingsUnavailable: false },
-				{ chat: ChatInteractivity.DraftOnly, archived: ChatInteractivity.ReadOnly, settingsUnavailable: true },
-			],
-			actions: [],
-		});
-	});
-
-	test('wakes cached sessions on open and restore without blocking or sending their draft', async () => {
-		let connectCalls = 0;
-		let wake = new DeferredPromise<void>();
-		const configurationService = new TestConfigurationService({ [CloudSandboxAutoConnectOnOpenSettingId]: true });
-		const provider = createProvider(disposables, connection, {
-			address: 'cloudsandbox:open-test',
-			sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-			ctor: CloudSandboxSessionsProvider,
-			noConnection: true,
-			configurationService,
-			connectOnDemand: async () => {
-				connectCalls++;
-				provider.setConnectionStatus(RemoteAgentHostConnectionStatus.connecting);
-				await wake.p;
-			},
-		});
-		provider.seedSessions([createSession('sandbox-session', { provider: 'copilot' })]);
-		const session = provider.getSessions()[0];
-
-		const resolved = await provider.resolveSessionResource(session.resource, 'open');
-		await provider.prepareSessionForOpen(session, 'restore');
-		const restored = { connectCalls, wakeSettled: wake.isSettled };
-		await provider.prepareSessionForOpen(session, 'open');
-		const stillWaking = connectCalls;
-		await wake.complete();
-		provider.setConnectionStatus(RemoteAgentHostConnectionStatus.disconnected);
-		wake = new DeferredPromise<void>();
-		await configurationService.setUserConfiguration(CloudSandboxAutoConnectOnOpenSettingId, false);
-		await provider.prepareSessionForOpen(session, 'open');
-		const disabled = connectCalls;
-		await configurationService.setUserConfiguration(CloudSandboxAutoConnectOnOpenSettingId, true);
-		await provider.prepareSessionForOpen(session, 'open');
-		const reopened = { connectCalls, wakeSettled: wake.isSettled };
-		await wake.complete();
-
-		assert.deepStrictEqual({
-			resolved: resolved?.toString(),
-			restored,
-			stillWaking,
-			disabled,
-			reopened,
-			hostActions: connection.dispatchedActions,
-		}, {
-			resolved: session.resource.toString(),
-			restored: { connectCalls: 1, wakeSettled: false },
-			stillWaking: 1,
-			disabled: 1,
-			reopened: { connectCalls: 2, wakeSettled: false },
-			hostActions: [],
-		});
-	});
-
-	for (const reason of ['open', 'restore'] as const) {
-		test(`does not auto-connect cached chats on ${reason} when disabled but allows explicit connections`, async () => {
-			let connectCalls = 0;
-			const provider = createProvider(disposables, connection, {
-				address: 'cloudsandbox:open-test',
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				ctor: CloudSandboxSessionsProvider,
-				noConnection: true,
-				configurationService: new TestConfigurationService({ [CloudSandboxAutoConnectOnOpenSettingId]: false }),
-				connectOnDemand: async () => { connectCalls++; },
-			});
-			provider.seedSessions([createSession('sandbox-session', { provider: 'copilot' })]);
-			await provider.prepareSessionForOpen(provider.getSessions()[0], reason);
-			const beforeExplicitConnect = connectCalls;
-			await provider.connect();
-
-			assert.deepStrictEqual({ beforeExplicitConnect, connectCalls, hostActions: connection.dispatchedActions }, {
-				beforeExplicitConnect: 0, connectCalls: 1, hostActions: [],
-			});
-		});
-	}
-});
-
-suite('CloudSandboxSessionsProvider provisional sessions', () => {
-
-	const disposables = new DisposableStore();
-	let connection: MockAgentConnection;
-
-	setup(() => {
-		connection = new MockAgentConnection();
-	});
-
-	teardown(() => {
-		disposables.clear();
-	});
-
-	ensureNoDisposablesAreLeakedInTestSuite();
-
-	/** The sandbox provider, built on the same mocks as the remote provider it extends. */
-	class RefreshableSandboxProvider extends CloudSandboxSessionsProvider {
-		refresh(): Promise<void> { return this._refreshSessions(); }
-	}
-
-	function createSandboxProvider(store: DisposableStore, conn: MockAgentConnection, overrides?: { noConnection?: boolean; isWebPlatform?: boolean; omitHostFromWorkspaceLabel?: boolean }): RefreshableSandboxProvider {
-		return createProvider(store, conn, { ...overrides, ctor: RefreshableSandboxProvider }) as RefreshableSandboxProvider;
-	}
-
-	test('a repo-less provisional session stays a quick chat through host hydration, rediscovery and cache restoration', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const storageService = disposables.add(new InMemoryStorageService());
-		const options = {
-			ctor: CloudSandboxSessionsProvider,
-			sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-			noConnection: true,
-			storageService,
-		};
-		const provider = createProvider(disposables, connection, options);
-		assert.ok(provider instanceof CloudSandboxSessionsProvider);
-		const metadata = createSession('repo-less', {
-			session: AgentSession.uri('ahp-session', 'repo-less'),
-			provider: 'copilot',
-			_meta: { workspaceless: true },
-		});
-		provider.seedProvisionalSession(metadata);
-		const snapshot = (session: ISession) => ({
-			quickChat: session.isQuickChat?.get(),
-			external: session.isExternal?.get(),
-			workspace: session.workspace.get(),
-			chatWorkspace: session.mainChat.get().workspace.get(),
-		});
-		const provisional = snapshot(provider.getCachedSession('repo-less')!);
-		const discoveryMetadata = { ...metadata, _meta: withSessionInitiator(undefined, { name: 'vscode-agents-window' }) };
-		provider.seedSessions([discoveryMetadata], { updateExisting: true });
-		const rediscoveredProvisional = snapshot(provider.getCachedSession('repo-less')!);
-
-		connection.addSession({ ...metadata, _meta: {}, workingDirectories: [URI.file('/scratch')] });
-		provider.setConnection(connection);
-		await timeout(0);
-		provider.publishWithheldSession('repo-less');
-		const hydrated = snapshot(provider.getSessions()[0]);
-		await storageService.flush();
-		provider.dispose();
-
-		const restored = createProvider(disposables, new MockAgentConnection(), options);
-		const restoredSnapshot = snapshot(restored.getSessions()[0]);
-		restored.seedSessions([discoveryMetadata], { updateExisting: true });
-		const expected = { quickChat: true, external: false, workspace: undefined, chatWorkspace: undefined };
-		assert.deepStrictEqual({ provisional, rediscoveredProvisional, hydrated, restored: restoredSnapshot, rediscoveredRestored: snapshot(restored.getSessions()[0]) }, {
-			provisional: expected, rediscoveredProvisional: expected, hydrated: expected, restored: expected, rediscoveredRestored: expected,
-		});
-	}));
-
-	for (const discoveredFirst of [true, false]) {
-		test(`repo-less discovery stays a quick chat through host hydration and reload (discovered first: ${discoveredFirst})`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			const storageService = disposables.add(new InMemoryStorageService());
-			const options = {
-				ctor: CloudSandboxSessionsProvider,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				noConnection: true,
-				storageService,
-			};
-			const provider = createProvider(disposables, connection, options);
-			connection.handshakeState.set({ ...connection.handshakeState.get(), _meta: undefined }, undefined);
-			const metadata = createSession('remote-chat', { session: AgentSession.uri('ahp-session', 'remote-chat'), provider: 'copilot' });
-			const seed = () => provider.seedSessions([metadata], { updateExisting: true, workspaceless: true });
-			const snapshot = (session: ISession) => ({
-				quickChat: session.isQuickChat?.get(),
-				workspace: session.workspace.get()?.label,
-				chatWorkspace: session.mainChat.get().workspace.get()?.label,
-			});
-			if (discoveredFirst) {
-				seed();
-			}
-			const beforeConnection = discoveredFirst ? snapshot(provider.getSessions()[0]) : undefined;
-			connection.addSession({ ...metadata, workingDirectories: [URI.file('/root')] });
-			provider.setConnection(connection);
-			await timeout(0);
-			if (!discoveredFirst) {
-				seed();
-			}
-			const session = provider.getSessions()[0];
-			const hydrated = snapshot(session);
-			connection.fireNotification({
-				channel: 'ahp-root://',
-				type: NotificationType.SessionSummaryChanged,
-				session: metadata.session.toString(),
-				changes: { _meta: {}, workingDirectories: ['file:///root'] },
-			});
-			const afterMetadata = snapshot(session);
-			provider.clearConnection();
-			await storageService.flush();
-			provider.dispose();
-
-			const restoredConnection = disposables.add(new MockAgentConnection());
-			restoredConnection.addSession({ ...metadata, _meta: {}, workingDirectories: [URI.file('/root')] });
-			const restored = createProvider(disposables, restoredConnection, options);
-			const afterRestore = snapshot(restored.getSessions()[0]);
-			restored.seedSessions([metadata], { updateExisting: true });
-			restored.setConnection(restoredConnection);
-			await timeout(0);
-
-			const expected = { quickChat: true, workspace: undefined, chatWorkspace: undefined };
-			assert.deepStrictEqual({ beforeConnection, hydrated, afterMetadata, afterRestore, reconnected: snapshot(restored.getSessions()[0]) }, {
-				beforeConnection: discoveredFirst ? expected : undefined, hydrated: expected, afterMetadata: expected, afterRestore: expected, reconnected: expected,
-			});
-		}));
-	}
-
-	for (const hostWorkspaceless of [undefined, false, true]) {
-		test(`cache separates discovery intent from host classification (host hint: ${hostWorkspaceless})`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			const storageService = disposables.add(new InMemoryStorageService());
-			const options = {
-				ctor: CloudSandboxSessionsProvider,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				noConnection: true,
-				storageService,
-			};
-			const metadata = createSession('repository-correction', {
-				session: AgentSession.uri('ahp-session', 'repository-correction'),
-				provider: 'copilot',
-			});
-			const provider = createProvider(disposables, connection, options);
-			provider.seedSessions([metadata], { updateExisting: true, workspaceless: true });
-			if (hostWorkspaceless !== undefined) {
-				connection.addSession({
-					...metadata,
-					_meta: hostWorkspaceless ? { workspaceless: true } : {},
-					workingDirectories: [URI.file('/root')],
-				});
-				provider.setConnection(connection);
-				await timeout(0);
-				provider.clearConnection();
-			}
-			await storageService.flush();
-			provider.dispose();
-
-			const restored = createProvider(disposables, disposables.add(new MockAgentConnection()), options);
-			const session = restored.getSessions()[0];
-			assert.ok(session instanceof AgentHostSessionAdapter);
-			const beforeCorrection = session.isQuickChat.get();
-			restored.seedSessions([{ ...metadata, modifiedTime: 4000 }], { updateExisting: true, workspaceless: false });
-
-			assert.deepStrictEqual({
-				beforeCorrection,
-				quickChat: session.isQuickChat.get(),
-				hostHint: readSessionWorkspaceless(session.sessionMeta),
-				discoveryIntent: session.discoveryMetadata?.workspaceless,
-				project: session.project,
-			}, {
-				beforeCorrection: true,
-				quickChat: hostWorkspaceless === true,
-				hostHint: hostWorkspaceless === true,
-				discoveryIntent: false,
-				project: undefined,
-			});
-		}));
-	}
-
-	for (const source of ['listing', 'summary', 'state']) {
-		test(`a host project from ${source} replaces the repo-less discovery fallback`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			const provider = createProvider(disposables, connection, {
-				ctor: CloudSandboxSessionsProvider,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				noConnection: true,
-				omitHostFromWorkspaceLabel: true,
-			});
-			const metadata = createSession('promoted-chat', { session: AgentSession.uri('ahp-session', 'promoted-chat'), provider: 'copilot' });
-			provider.seedSessions([metadata], { updateExisting: true, workspaceless: true });
-			connection.addSession({ ...metadata, workingDirectories: [URI.file('/root')] });
-			provider.setConnection(connection);
-			await timeout(0);
-			const session = provider.getSessions()[0];
-			assert.ok(session instanceof AgentHostSessionAdapter);
-			const before = session.isQuickChat.get();
-			const project = { uri: URI.file('/work/repo'), displayName: 'Repository' };
-			if (source === 'listing') {
-				connection.addSession({ ...metadata, project, workingDirectories: [project.uri] });
-				provider.clearConnection();
-				provider.setConnection(connection);
-				await timeout(0);
-			} else if (source === 'summary') {
-				connection.fireNotification({
-					channel: 'ahp-root://',
-					type: NotificationType.SessionSummaryChanged,
-					session: metadata.session.toString(),
-					changes: { project: { uri: project.uri.toString(), displayName: project.displayName }, workingDirectories: [project.uri.toString()] },
-				});
-			} else {
-				session.applySessionStateMetadata({ project, workingDirectories: [project.uri] }, undefined);
-			}
-			provider.seedSessions([metadata], { updateExisting: true, workspaceless: true });
-
-			assert.deepStrictEqual({
-				before,
-				quickChat: session.isQuickChat.get(),
-				workspace: session.workspace.get()?.label,
-				chatWorkspace: session.mainChat.get().workspace.get()?.label,
-			}, { before: true, quickChat: false, workspace: 'Repository', chatWorkspace: 'Repository' });
-		}));
-	}
-
-	test('unknown repository association stays host-driven until metadata identifies a quick chat', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createProvider(disposables, connection, {
-			ctor: CloudSandboxSessionsProvider,
-			sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-			noConnection: true,
-		});
-		const metadata = createSession('uncached-repo-less', {
-			session: AgentSession.uri('ahp-session', 'uncached-repo-less'),
-			provider: 'copilot',
-		});
-		provider.seedSessions([metadata], { updateExisting: true });
-		const discovered = provider.getSessions()[0];
-		const beforeHydration = { quickChat: discovered.isQuickChat?.get(), workspace: discovered.workspace.get() };
-
-		connection.addSession({ ...metadata, _meta: { workspaceless: true }, workingDirectories: [URI.file('/scratch')] });
-		provider.setConnection(connection);
-		await timeout(0);
-		const hydrated = provider.getSessions()[0];
-
-		assert.deepStrictEqual({
-			beforeHydration,
-			afterHydration: { quickChat: hydrated.isQuickChat?.get(), workspace: hydrated.workspace.get() },
-		}, {
-			beforeHydration: { quickChat: false, workspace: undefined },
-			afterHydration: { quickChat: true, workspace: undefined },
-		});
-	}));
-
-	for (const source of ['session-added notification', 'host listing'] as const) {
-		test(`a provisional rename reaches the host after delayed creation via ${source}`, async () => {
-			const rawId = 'delayed-title';
-			let hostTitle: string | undefined;
-			const rejectedTitles: string[] = [];
-			connection = new class extends MockAgentConnection {
-				override dispatch(channel: string, action: SessionAction | TerminalAction | ClientAnnotationsAction | IRootConfigChangedAction): void {
-					if (action.type === ActionType.SessionTitleChanged) {
-						if (hostTitle === undefined) {
-							rejectedTitles.push(action.title);
-						} else {
-							hostTitle = action.title;
-							this.addSession(createSession(rawId, { provider: 'ahp-session', summary: hostTitle }));
-						}
-					}
-					super.dispatch(channel, action);
-				}
-			}();
-			const provider = createProvider(disposables, connection, {
-				ctor: RefreshableSandboxProvider,
-				sessionSchemeAlias: { ui: 'copilot', backend: 'ahp-session' },
-				noConnection: true,
-			}) as RefreshableSandboxProvider;
-			const metadata = createSession(rawId, { provider: 'copilot', summary: 'owner/repository' });
-			provider.seedProvisionalSession(metadata);
-			const taskRenames: string[] = [];
-			provider.setTaskRenameHandler(rawId, async title => { taskRenames.push(title); });
-			provider.setConnection(connection);
-			await timeout(0);
-			const session = provider.getCachedSession(rawId)!;
-
-			await provider.renameSession(session.sessionId, 'Fix the login bug');
-			provider.seedSessions([{ ...metadata, summary: 'Discovery title', modifiedTime: metadata.modifiedTime + 1 }], { updateExisting: true });
-			const beforeHostCreation = {
-				localTitle: session.title.get(),
-				actions: [...connection.dispatchedActions],
-				taskRenames: [...taskRenames],
-			};
-
-			hostTitle = 'main';
-			connection.addSession(createSession(rawId, { provider: 'ahp-session', summary: hostTitle }));
-			if (source === 'session-added notification') {
-				fireSessionAdded(connection, rawId, { provider: 'ahp-session', title: hostTitle });
-			} else {
-				await provider.refresh();
-			}
-			await provider.refresh();
-
-			assert.deepStrictEqual({
-				beforeHostCreation,
-				localTitle: session.title.get(),
-				hostTitle,
-				rejectedTitles,
-				taskRenames,
-				actions: connection.dispatchedActions.map(({ channel, action }) => ({ channel, action })),
-			}, {
-				beforeHostCreation: { localTitle: 'Fix the login bug', actions: [], taskRenames: ['Fix the login bug'] },
-				localTitle: 'Fix the login bug',
-				hostTitle: 'Fix the login bug',
-				rejectedTitles: [],
-				taskRenames: ['Fix the login bug'],
-				actions: [{ channel: `ahp-session:/${rawId}`, action: { type: ActionType.SessionTitleChanged, title: 'Fix the login bug' } }],
-			});
-		});
-	}
-
-	test('a newer rename replaces the queued initial title before host creation', async () => {
-		const provider = createSandboxProvider(disposables, connection, { noConnection: true });
-		provider.seedProvisionalSession(createSession('renamed-before-create', { session: AgentSession.uri('ahp-session', 'renamed-before-create') }));
-		const session = provider.getCachedSession('renamed-before-create')!;
-
-		await provider.renameSession(session.sessionId, 'First prompt');
-		await provider.renameSession(session.sessionId, 'My chosen title');
-		provider.setConnection(connection);
-		await timeout(0);
-		fireSessionAdded(connection, 'renamed-before-create', { session: AgentSession.uri('ahp-session', 'renamed-before-create'), title: 'main' });
-
-		assert.deepStrictEqual({
-			title: session.title.get(),
-			actions: connection.dispatchedActions.map(({ action }) => action),
-		}, {
-			title: 'My chosen title',
-			actions: [{ type: ActionType.SessionTitleChanged, title: 'My chosen title' }],
-		});
-	});
-
-	for (const removal of ['local deletion', 'host removal'] as const) {
-		test(`a queued title is discarded on ${removal}`, async () => {
-			const provider = createSandboxProvider(disposables, connection, { noConnection: true });
-			const metadata = createSession('removed-before-create', { session: AgentSession.uri('ahp-session', 'removed-before-create') });
-			provider.seedProvisionalSession(metadata);
-			const session = provider.getCachedSession('removed-before-create')!;
-			await provider.renameSession(session.sessionId, 'First prompt');
-			provider.setConnection(connection);
-			await timeout(0);
-
-			if (removal === 'local deletion') {
-				provider.removeDeletedSession('removed-before-create');
-			} else {
-				fireSessionRemoved(connection, 'removed-before-create', 'ahp-session');
-			}
-			provider.seedSessions([metadata]);
-			fireSessionAdded(connection, 'removed-before-create', { session: AgentSession.uri('ahp-session', 'removed-before-create'), title: 'main' });
-
-			assert.deepStrictEqual({
-				title: provider.getCachedSession('removed-before-create')?.title.get(),
-				actions: connection.dispatchedActions,
-			}, {
-				title: 'main',
-				actions: [],
-			});
-		});
-	}
-
-	test('a provisional session survives a host listing that does not know it yet', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		// The first listing after connecting can legitimately omit a just-minted session.
-		connection.addSession(createSession('other-1', { summary: 'Someone else' }));
-		const provider = createSandboxProvider(disposables, connection, { isWebPlatform: false, omitHostFromWorkspaceLabel: true });
-		provider.seedProvisionalSession({
-			session: AgentSession.uri('ahp-session', 'provisional-1'),
-			provider: 'copilotcli',
-			startTime: 0,
-			modifiedTime: 0,
-			summary: 'Just provisioned',
-		});
-		provider.publishWithheldSession('provisional-1');
-
-		await timeout(0);
-		const survivedUnknown = provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)).sort();
-
-		// Once the host knows it, it reconciles like any other session.
-		connection.addSession({ ...createSession('provisional-1', { summary: 'Just provisioned' }), session: AgentSession.uri('ahp-session', 'provisional-1'), provider: 'copilotcli' });
-		await provider.refresh();
-		const afterHostKnows = provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)).sort();
-
-		assert.deepStrictEqual({ survivedUnknown, afterHostKnows }, {
-			survivedUnknown: ['other-1', 'provisional-1'],
-			afterHostKnows: ['other-1', 'provisional-1'],
-		});
-	}));
-
-	test('a provisional session the host never lists is evicted once its grace period ends', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		connection.addSession(createSession('other-1', { summary: 'Someone else' }));
-		const provider = createSandboxProvider(disposables, connection, { isWebPlatform: false, omitHostFromWorkspaceLabel: true });
-		provider.seedProvisionalSession({
-			session: AgentSession.uri('ahp-session', 'never-listed'),
-			provider: 'copilotcli',
-			startTime: 0,
-			modifiedTime: 0,
-			summary: 'Never materialized',
-		});
-		provider.publishWithheldSession('never-listed');
-		await timeout(0);
-
-		// The first listing that omits it starts the clock; it is still protected here.
-		await provider.refresh();
-		const afterFirstOmission = provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)).sort();
-
-		// The protection is bounded so a session the host will never list cannot become a
-		// permanent row that only a reload clears, even when nothing else lists the host.
-		await timeout(CloudSandboxSessionsProvider.PROVISIONAL_GRACE_MS + 1);
-		await timeout(0);
-
-		assert.deepStrictEqual({
-			afterFirstOmission,
-			afterGrace: provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)),
-		}, {
-			afterFirstOmission: ['never-listed', 'other-1'],
-			afterGrace: ['other-1'],
-		});
-	}));
-
-	test('a slow connection does not consume the grace period before the host answers', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		// Waking a sandbox can take minutes. If the clock ran from the seed, the first listing
-		// would meet an already-expired deadline and evict immediately — the disappearance this
-		// guard exists to prevent.
-		connection.addSession(createSession('other-1', { summary: 'Someone else' }));
-		// Seeded before connecting, exactly as provisioning does it: no listing can arrive until
-		// the sandbox is awake.
-		const provider = createSandboxProvider(disposables, connection, { noConnection: true, isWebPlatform: false, omitHostFromWorkspaceLabel: true });
-		provider.seedProvisionalSession({
-			session: AgentSession.uri('ahp-session', 'slow-wake'),
-			provider: 'copilotcli',
-			startTime: 0,
-			modifiedTime: 0,
-			summary: 'Slow to wake',
-		});
-		provider.publishWithheldSession('slow-wake');
-
-		await timeout(CloudSandboxSessionsProvider.PROVISIONAL_GRACE_MS * 2);
-		provider.setConnection(connection);
-		await timeout(0);
-
-		assert.deepStrictEqual(provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)).sort(), ['other-1', 'slow-wake']);
-	}));
-
-	test('a withheld seed is cached and openable but stays out of the sessions list until published', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider(disposables, new MockAgentConnection(), { noConnection: true, isWebPlatform: false, omitHostFromWorkspaceLabel: true });
-		const announced: string[][] = [];
-		disposables.add(provider.onDidChangeSessions(e => announced.push(e.added.map(s => s.sessionId))));
-
-		provider.seedProvisionalSession({
-			session: AgentSession.uri('ahp-session', 'withheld-1'),
-			provider: 'copilotcli',
-			startTime: 0,
-			modifiedTime: 0,
-			summary: 'Withheld Session',
-		});
-
-		const whileWithheld = {
-			listed: provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)),
-			// Reachable by id so the caller that seeded it can still act on it, and openable by
-			// resource so a swap into it does not land on a session the UI cannot resolve.
-			cached: AgentSession.id(provider.getCachedSession('withheld-1')!.resource),
-			announced: announced.length,
-		};
-
-		provider.publishWithheldSession('withheld-1');
-
-		assert.deepStrictEqual({
-			whileWithheld,
-			listedAfterPublish: provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)),
-			announcedAfterPublish: announced,
-		}, {
-			whileWithheld: { listed: [], cached: 'withheld-1', announced: 0 },
-			listedAfterPublish: ['withheld-1'],
-			announcedAfterPublish: [['agenthost-localhost__4321:remote-localhost__4321-copilotcli:/withheld-1']],
-		});
-	}));
-
-	test('publishing with announce:false lists the session without firing its own event', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const provider = createSandboxProvider(disposables, new MockAgentConnection(), { noConnection: true, isWebPlatform: false, omitHostFromWorkspaceLabel: true });
-		provider.seedProvisionalSession({
-			session: AgentSession.uri('ahp-session', 'withheld-2'),
-			provider: 'copilotcli',
-			startTime: 0,
-			modifiedTime: 0,
-			summary: 'Withheld Session',
-		});
-
-		const announced: string[][] = [];
-		disposables.add(provider.onDidChangeSessions(e => announced.push(e.added.map(s => s.sessionId))));
-		// The caller fires its own replace event covering this session, so a second event here
-		// would list the new row a frame before the placeholder row disappears.
-		provider.publishWithheldSession('withheld-2', { announce: false });
-
-		assert.deepStrictEqual({
-			listed: provider.getSessions().map((s: ISession) => AgentSession.id(s.resource)),
-			announced,
-		}, {
-			listed: ['withheld-2'],
-			announced: [],
-		});
-	}));
-
 });

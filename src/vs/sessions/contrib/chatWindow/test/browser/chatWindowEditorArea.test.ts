@@ -226,7 +226,7 @@ suite('Chat window editor area', () => {
 		});
 	});
 
-	test('Run and Open in VS Code show in the main window and in every chat window, as the main window\'s rule says, and not in editor windows', () => {
+	test('Run and Open in Teenva Coder show in the main window and in every chat window, as the main window\'s rule says, and not in editor windows', () => {
 		const items = MenuRegistry.getMenuItems(AgentsWindowMenus.TitleBarCenterRight);
 		const visible = (values: Record<string, ContextKeyValue>) => items.filter(item => evaluate(item.when, { [SessionsWelcomeVisibleContext.key]: false, ...values })).length;
 		const mainWindow = visible({});

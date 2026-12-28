@@ -1,69 +1,69 @@
 {
 	"extensionConfigurationPolicy": {
-		"github.copilot.nextEditSuggestions.enabled": {
+		"teenva.agent.nextEditSuggestions.enabled": {
 			"name": "CopilotNextEditSuggestions",
 			"minimumVersion": "1.99",
 			"category": "InteractiveSession",
 			"description": "Whether to enable next edit suggestions (NES). NES can propose a next edit based on your recent changes."
 		},
-		"github.copilot.chat.reviewSelection.enabled": {
+		"teenva.agent.chat.reviewSelection.enabled": {
 			"name": "CopilotReviewSelection",
 			"minimumVersion": "1.104",
 			"category": "InteractiveSession",
 			"description": "Enables code review on current selection."
 		},
-		"github.copilot.chat.reviewAgent.enabled": {
+		"teenva.agent.chat.reviewAgent.enabled": {
 			"name": "CopilotReviewAgent",
 			"minimumVersion": "1.104",
 			"category": "InteractiveSession",
 			"description": "Enables the code review agent."
 		},
-		"github.copilot.chat.claudeAgent.enabled": {
+		"teenva.agent.chat.claudeAgent.enabled": {
 			"policyReference": {
 				"name": "Claude3PIntegration"
 			}
 		},
-		"github.copilot.chat.otel.enabled": {
+		"teenva.agent.chat.otel.enabled": {
 			"policyReference": {
 				"name": "CopilotOtelEnabled"
 			}
 		},
-		"github.copilot.chat.otel.exporterType": {
+		"teenva.agent.chat.otel.exporterType": {
 			"policyReference": {
 				"name": "CopilotOtelProtocol"
 			}
 		},
-		"github.copilot.chat.otel.protocol": {
+		"teenva.agent.chat.otel.protocol": {
 			"policyReference": {
 				"name": "CopilotOtelOtlpProtocol"
 			}
 		},
-		"github.copilot.chat.otel.otlpEndpoint": {
+		"teenva.agent.chat.otel.otlpEndpoint": {
 			"policyReference": {
 				"name": "CopilotOtelEndpoint"
 			}
 		},
-		"github.copilot.chat.otel.captureContent": {
+		"teenva.agent.chat.otel.captureContent": {
 			"policyReference": {
 				"name": "CopilotOtelCaptureContent"
 			}
 		},
-		"github.copilot.chat.otel.serviceName": {
+		"teenva.agent.chat.otel.serviceName": {
 			"policyReference": {
 				"name": "CopilotOtelServiceName"
 			}
 		},
-		"github.copilot.chat.otel.resourceAttributes": {
+		"teenva.agent.chat.otel.resourceAttributes": {
 			"policyReference": {
 				"name": "CopilotOtelResourceAttributes"
 			}
 		},
-		"github.copilot.chat.otel.headers": {
+		"teenva.agent.chat.otel.headers": {
 			"policyReference": {
 				"name": "CopilotOtelHeaders"
 			}
 		},
-		"github.copilot.chat.otel.outfile": {
+		"teenva.agent.chat.otel.outfile": {
 			"policyReference": {
 				"name": "CopilotOtelOutfile"
 			}

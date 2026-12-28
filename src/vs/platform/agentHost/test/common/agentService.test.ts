@@ -40,22 +40,22 @@ suite('AgentSession namespace', () => {
 	});
 
 	test('native URI helpers preserve legacy schemes without assigning a provider to standard sessions', () => {
-		const session = AgentSession.uri('copilotcli', 'mc-test');
+		const session = AgentSession.uri('teenva', 'mc-test');
 		assert.deepStrictEqual({
 			session: session.toString(),
 			id: AgentSession.id(session),
 			provider: AgentSession.provider(session),
 			stringProvider: AgentSession.provider(session.toString()),
-			legacyProvider: AgentSession.provider('copilotcli:/existing-session'),
+			legacyProvider: AgentSession.provider('teenva:/existing-session'),
 			standardProvider: AgentSession.provider('ahp-session:/standard-session'),
 			claude: AgentSession.uri('claude', 'unchanged').toString(),
 			codex: AgentSession.uri('codex', 'unchanged').toString(),
 		}, {
-			session: 'copilotcli:/mc-test',
+			session: 'teenva:/mc-test',
 			id: 'mc-test',
-			provider: 'copilotcli',
-			stringProvider: 'copilotcli',
-			legacyProvider: 'copilotcli',
+			provider: 'teenva',
+			stringProvider: 'teenva',
+			legacyProvider: 'teenva',
 			standardProvider: undefined,
 			claude: 'claude:/unchanged',
 			codex: 'codex:/unchanged',

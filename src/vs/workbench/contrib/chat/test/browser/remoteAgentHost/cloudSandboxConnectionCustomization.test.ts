@@ -19,8 +19,8 @@ suite('CloudSandboxConnectionCustomization', () => {
 		const sandbox = createCloudSandboxConnectionCustomization(cloudSandboxAddress('env-1'), service);
 		const userLocal = createCloudSandboxConnectionCustomization(cloudSandboxAddress('desktop'), service, true);
 		assert.deepStrictEqual({
-			sandbox: ['copilot', 'copilotcli', 'claude'].map(provider => sandbox?.inputPlaceholder?.(provider)),
-			userLocal: ['copilot', 'copilotcli', 'claude'].map(provider => userLocal?.inputPlaceholder?.(provider)),
+			sandbox: ['copilot', 'teenva', 'claude'].map(provider => sandbox?.inputPlaceholder?.(provider)),
+			userLocal: ['copilot', 'teenva', 'claude'].map(provider => userLocal?.inputPlaceholder?.(provider)),
 			ordinaryRemote: createCloudSandboxConnectionCustomization('ssh:host', service)?.inputPlaceholder?.('copilot'),
 		}, {
 			sandbox: ['Chat with Copilot Cloud', undefined, undefined],
@@ -47,8 +47,8 @@ suite('CloudSandboxConnectionCustomization', () => {
 		const sandbox = createCloudSandboxConnectionCustomization(cloudSandboxAddress('env-1'), service);
 		const userLocal = createCloudSandboxConnectionCustomization(cloudSandboxAddress('desktop'), service, true);
 		assert.deepStrictEqual({
-			sandbox: ['copilot', 'copilotcli', 'claude', 'codex'].map(provider => sandbox?.retainConsumedSteeringMessages?.(provider)),
-			userLocal: ['copilot', 'copilotcli', 'claude', 'codex'].map(provider => userLocal?.retainConsumedSteeringMessages?.(provider)),
+			sandbox: ['copilot', 'teenva', 'claude', 'codex'].map(provider => sandbox?.retainConsumedSteeringMessages?.(provider)),
+			userLocal: ['copilot', 'teenva', 'claude', 'codex'].map(provider => userLocal?.retainConsumedSteeringMessages?.(provider)),
 			ssh: createCloudSandboxConnectionCustomization('ssh:host', service),
 			websocket: createCloudSandboxConnectionCustomization('localhost:8080', service),
 		}, {

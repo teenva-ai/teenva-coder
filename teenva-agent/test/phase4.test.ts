@@ -4,7 +4,6 @@ import { HOOK_EVENTS } from '../src/hooks.ts';
 import { MemoryHost } from '../src/memory-host.ts';
 import { runAgent } from '../src/runtime.ts';
 import { chunkSource, describeSearchIndex, emptyStoredIndex, LOCAL_EMBEDDER, parseStoredIndex, rankChunks, resolveSearchKind, searchIndexFromStored, serializeStoredIndex, trustedIndex, upsertStoredFile } from '../src/search-index.ts';
-import { buildTabPrompt, parseTabCompletion, recentEditSummary, requestTabCompletion } from '../src/tab.ts';
 import type { AgentModel, ModelProfile } from '../src/types.ts';
 
 const profile: ModelProfile = {
@@ -126,42 +125,8 @@ describe('search index', () => {
 	});
 });
 
-describe('tab completion', () => {
-	it('builds a short prompt from the prefix, suffix, and the last minute of edits', async () => {
-		const now = 1_000_000;
-		const summary = recentEditSummary([
-			{ at: now - 120_000, path: 'old.ts', text: 'stale' },
-			{ at: now - 5_000, path: 'db.ts', text: 'open' },
-		], now);
-		assert.equal(summary, 'db.ts: open');
-		const prompt = buildTabPrompt({ prefix: 'function open', suffix: '\n}', recentEdits: summary });
-		assert.match(prompt.system, /only the text to insert/);
-		assert.match(prompt.user, /function open/);
-		assert.match(prompt.user, /db\.ts: open/);
-		assert.doesNotMatch(`${prompt.system}\n${prompt.user}`, /tool/);
-
-		let body = '';
-		const suggestion = await requestTabCompletion({
-			url: 'https://example.test/v1/chat/completions',
-			modelId: 'teenva-ai',
-			apiKey: 'secret-key-value',
-			prefix: 'function open',
-			suffix: '\n}',
-			recentEdits: summary,
-			fetchImpl: async (_url, init) => {
-				body = String(init?.body);
-				assert.equal((init?.headers as Record<string, string>).authorization, 'Bearer secret-key-value');
-				return new Response(JSON.stringify({
-					choices: [{ message: { content: '```ts\nDatabase()\n```' } }],
-				}), { status: 200 });
-			},
-		});
-		assert.equal(suggestion, 'Database()');
-		assert.equal(parseTabCompletion('```ts\nDatabase()\n```'), 'Database()');
-		const parsed: unknown = JSON.parse(body);
-		assert.equal(typeof parsed, 'object');
-		assert.equal(Object.fromEntries(Object.entries(parsed as Record<string, unknown>)).tools, undefined);
-		assert.doesNotMatch(body, /secret-key-value/);
+describe('hook events', () => {
+	it('keeps the events that code suggestions use', () => {
 		assert.ok(HOOK_EVENTS.includes('beforeTabFileRead'));
 		assert.ok(HOOK_EVENTS.includes('afterTabFileEdit'));
 	});

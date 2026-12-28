@@ -303,8 +303,8 @@ export class WSLRemoteAgentHostMainService extends Disposable implements IWSLRem
 			if (probe.missingLibraries.length) {
 				// The command and library names are placeholders so they stay untranslated for the troubleshooting page to recognize.
 				throw new Error(probe.hasApk
-					? localize('wslMissingLibrariesApk', "The VS Code server can't run in '{0}' without {1}. Install the libstdc++ package in the distribution as root with '{2}', then connect again.", distro, probe.missingLibraries.join(', '), WSL_INSTALL_SERVER_LIBRARIES_COMMAND)
-					: localize('wslMissingLibraries', "The VS Code server can't run in '{0}' without {1}. Install the libstdc++ and libgcc packages in the distribution as root, then connect again.", distro, probe.missingLibraries.join(', ')));
+					? localize('wslMissingLibrariesApk', "The Teenva Coder server can't run in '{0}' without {1}. Install the libstdc++ package in the distribution as root with '{2}', then connect again.", distro, probe.missingLibraries.join(', '), WSL_INSTALL_SERVER_LIBRARIES_COMMAND)
+					: localize('wslMissingLibraries', "The Teenva Coder server can't run in '{0}' without {1}. Install the libstdc++ and libgcc packages in the distribution as root, then connect again.", distro, probe.missingLibraries.join(', ')));
 			}
 			if (!probe.cliRunnable) {
 				await this._downloadAndInstallCLI(distro, probe, reportProgress);

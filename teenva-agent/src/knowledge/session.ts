@@ -17,7 +17,7 @@ import * as path from 'node:path';
 import type { KnowledgeDetector, KnowledgeService, KnowledgeStack } from './api.ts';
 import { attachableFile, attachGuidance } from './attach.ts';
 import { DetectorSession } from './detectors/run.ts';
-import { buildFinishChecklist, type ChecklistFinding } from './finish-check.ts';
+import { buildFinishChecklist, openFindingsNote, type ChecklistFinding } from './finish-check.ts';
 import { RulesLedger } from './ledger.ts';
 import { BEST_PRACTICES_TOOL, buildSystemKnowledge, knowledgeBudgets, type KnowledgeBudgets, type KnowledgeInjectionMode } from './protocol.ts';
 import { currentKnowledgeService } from './provider.ts';
@@ -340,8 +340,13 @@ export class KnowledgeSession {
 		this.ledger.recordShown(ids, 'tool');
 	}
 
+	/** What the user sees below a finished answer: the problems the edits brought in, or undefined. */
+	openFindings(): string | undefined {
+		return this.svc && this.mode === 'on' ? openFindingsNote(this.detectors.introduced()) : undefined;
+	}
+
 	/**
-	 * The advice-only checklist for the files changed in this task, or undefined. Once per task: `key` names the task (the
+	 * For the model, together with a refused finish. The advice-only checklist for the files changed in this task, or undefined. Once per task: `key` names the task (the
 	 * standalone runtime has one task per run; the editor passes the turn key). Counts "checklist shown" in the ledger.
 	 */
 	finishChecklist(options: { key?: string; changedFiles?: readonly string[] } = {}): string | undefined {

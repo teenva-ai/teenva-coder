@@ -158,8 +158,8 @@ function makeModel(identifier: string, id: string): ILanguageModelChatMetadataAn
 const autoModel = makeModel('copilot/auto', 'auto');
 const manualModel = makeModel('copilot/test-model', 'test-model');
 const byokModel = {
-	...makeModel('agent-host-copilotcli:byok', 'byok'),
-	metadata: { id: 'byok', vendor: 'agent-host-copilotcli', family: 'byok', byokModelIdentifier: 'openrouter/test' } as ILanguageModelChatMetadata,
+	...makeModel('agent-host-teenva:byok', 'byok'),
+	metadata: { id: 'byok', vendor: 'agent-host-teenva', family: 'byok', byokModelIdentifier: 'openrouter/test' } as ILanguageModelChatMetadata,
 };
 
 function inputContext(selectedLanguageModel = manualModel, availableLanguageModels: readonly ILanguageModelChatMetadataAndIdentifier[] = [autoModel, manualModel]): IChatInputNotificationContext {
@@ -590,7 +590,7 @@ suite('ChatQuotaNotificationContribution', () => {
 				{ quotas: { usageBasedBilling: true, premiumChat: makeQuotaSnapshot(60) } },
 				{ switchToAutoTreatment: true },
 			);
-			const alternateAuto = makeModel('agent-host-copilotcli:auto', 'auto');
+			const alternateAuto = makeModel('agent-host-teenva:auto', 'auto');
 			updateQuotas(entitlementMock, { premiumChat: makeQuotaSnapshot(50) });
 			updateQuotas(entitlementMock, { premiumChat: makeQuotaSnapshot(50) });
 			const body = resolveBody(notificationMock.getNotification()!, inputContext(alternateAuto, [alternateAuto, manualModel]))!;

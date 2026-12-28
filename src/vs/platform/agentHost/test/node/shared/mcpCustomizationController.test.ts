@@ -121,7 +121,7 @@ const PLUGIN_CUSTOMIZATIONS: readonly Customization[] = [
 ];
 
 suite('McpCustomizationController', () => {
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		test(`standard chat channels carry explicit ${provider} routing`, () => {
 			const chat = URI.parse(buildChatUri('ahp-session:/fresh', 'peer'));
 			const channel = buildMcpChannel(chat, 'search', provider);

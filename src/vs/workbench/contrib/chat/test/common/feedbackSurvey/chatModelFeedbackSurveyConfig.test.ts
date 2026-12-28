@@ -14,7 +14,7 @@ suite('ChatModelFeedbackSurveyConfig', () => {
 	const validPayload = {
 		version: CHAT_MODEL_FEEDBACK_SURVEY_CONFIG_VERSION,
 		id: 'auto-routing-2026-08',
-		match: { selectedModels: ['auto'], harnesses: ['copilotcli', 'none'] },
+		match: { selectedModels: ['auto'], harnesses: ['teenva', 'none'] },
 		prompt: { cooldownDays: 7, maxPerSession: 1, chance: { initial: 0.1, increment: 0.05, max: 0.5 } },
 		steps: [
 			{
@@ -143,7 +143,7 @@ suite('ChatModelFeedbackSurveyConfig', () => {
 			assert.deepStrictEqual({
 				bare: match({ selectedModelId: 'auto', harness: undefined }),
 				vendorQualified: match({ selectedModelId: 'copilot/auto', harness: undefined }),
-				agentHostQualified: match({ selectedModelId: 'agent-host-copilotcli:auto', harness: 'copilotcli' }),
+				agentHostQualified: match({ selectedModelId: 'agent-host-teenva:auto', harness: 'teenva' }),
 				byAlias: match({ selectedModelId: 'copilot/gpt-5.2', selectedModelAliases: ['auto'], harness: undefined }),
 				unrelatedModel: match({ selectedModelId: 'copilot/gpt-5.2', harness: undefined }),
 			}, {
@@ -172,7 +172,7 @@ suite('ChatModelFeedbackSurveyConfig', () => {
 		test('treats a session with no agent host as the "none" harness', () => {
 			assert.deepStrictEqual({
 				noHarnessAllowed: match({ selectedModelId: 'auto', harness: undefined }),
-				harnessAllowed: match({ selectedModelId: 'auto', harness: 'copilotcli' }),
+				harnessAllowed: match({ selectedModelId: 'auto', harness: 'teenva' }),
 				harnessExcluded: match({ selectedModelId: 'auto', harness: 'claude' }),
 			}, {
 				noHarnessAllowed: true,

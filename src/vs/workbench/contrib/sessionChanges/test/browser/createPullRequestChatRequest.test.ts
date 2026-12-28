@@ -41,7 +41,7 @@ suite('CreatePullRequestChatRequest', () => {
 			}
 		}();
 		const chat = upcastPartial<IChat>({
-			resource: URI.parse('agent-host-copilotcli:/original-session'),
+			resource: URI.parse('agent-host-teenva:/original-session'),
 			isArchived: constObservable(config?.chatArchived ?? false),
 			interactivity: constObservable(config?.interactivity ?? ChatInteractivity.Full),
 		});
@@ -78,7 +78,7 @@ suite('CreatePullRequestChatRequest', () => {
 	test('sends to the chat whose changes the pull request is created from', async () => {
 		const fixture = setup();
 		const peerChat = upcastPartial<IChat>({
-			resource: URI.parse('agent-host-copilotcli:/original-session#peer'),
+			resource: URI.parse('agent-host-teenva:/original-session#peer'),
 			isArchived: constObservable(false),
 			interactivity: constObservable(ChatInteractivity.Full),
 		});

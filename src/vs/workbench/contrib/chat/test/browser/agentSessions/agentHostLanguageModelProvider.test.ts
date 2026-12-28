@@ -24,11 +24,11 @@ suite('AgentHostLanguageModelProvider', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	function makeModel(id: string, meta?: Record<string, unknown>): SessionModelInfo {
-		return { id, provider: 'copilotcli', name: id === 'auto' ? 'Auto' : id, ...(meta && { _meta: meta }) };
+		return { id, provider: 'teenva', name: id === 'auto' ? 'Auto' : id, ...(meta && { _meta: meta }) };
 	}
 
 	function createProvider(): AgentHostLanguageModelProvider {
-		return store.add(new AgentHostLanguageModelProvider('agent-host-copilotcli', 'copilotcli'));
+		return store.add(new AgentHostLanguageModelProvider('agent-host-teenva', 'teenva'));
 	}
 
 	test('passes host-owned defaults and locks through without assuming model identifiers', async () => {
@@ -59,7 +59,7 @@ suite('AgentHostLanguageModelProvider', () => {
 		test(`a model router's row carries its file when it has one, its routes and whether it switches, and a host that sends only its file still gets a router row: ${kind.name}`, async () => {
 			// The routers this window registers with the host, and their files on this machine.
 			const registered = store.add(new AgentHostModelRouterStatusService());
-			const provider = store.add(new AgentHostLanguageModelProvider('agent-host-copilotcli', 'copilotcli', undefined, uri => kind.resourceUris.fromAgentHost(uri), registered));
+			const provider = store.add(new AgentHostLanguageModelProvider('agent-host-teenva', 'teenva', undefined, uri => kind.resourceUris.fromAgentHost(uri), registered));
 			const file = URI.file('/routers/daily.model-router.yaml');
 			const localFile = URI.file('/home/.agents/model-routers/review.model-router.yaml');
 			// As it arrives over the wire.
@@ -73,7 +73,7 @@ suite('AgentHostLanguageModelProvider', () => {
 				// A router a client registered with the host has no file there.
 				makeModel('router-a-client-registered', wire(withAgentModelRouterRoutesMeta(createModelRouterModelMeta('A router.', undefined), routes))),
 				// One this window registers has its file on this machine, once the window read it.
-				{ ...makeModel('router-this-window-registered', wire(createModelRouterModelMeta('A router.', undefined))), modelSourceId: getModelRouterModelSourceId('copilotcli', 'review') },
+				{ ...makeModel('router-this-window-registered', wire(createModelRouterModelMeta('A router.', undefined))), modelSourceId: getModelRouterModelSourceId('teenva', 'review') },
 				// A way of switching this window does not know is not shown.
 				makeModel('router-from-a-newer-host', wire({ ...row, 'vscode.chat.modelRouterSwitching': 'mid-turn' })),
 				makeModel('not-a-router'),
@@ -841,13 +841,13 @@ suite('AgentHostLanguageModelProvider', () => {
 
 	test('derives the picker group from the model-id prefix, not the harness provider', async () => {
 		const provider = createProvider();
-		// The agent host reports every model under the harness provider (`copilotcli`);
+		// The agent host reports every model under the harness provider (`teenva`);
 		// the upstream provider lives in the id prefix. Native models have no prefix.
 		provider.updateModels([
-			{ id: 'claude-haiku-4.5', provider: 'copilotcli', name: 'Claude Haiku 4.5' },
-			{ id: 'openai/gpt-5-nano', provider: 'copilotcli', name: 'GPT-5 nano' },
-			{ id: 'huggingface/allenai/Olmo-3-7B-Instruct:cheapest', provider: 'copilotcli', name: 'Olmo 3' },
-			{ id: 'acme/model', provider: 'copilotcli', name: 'Acme' },
+			{ id: 'claude-haiku-4.5', provider: 'teenva', name: 'Claude Haiku 4.5' },
+			{ id: 'openai/gpt-5-nano', provider: 'teenva', name: 'GPT-5 nano' },
+			{ id: 'huggingface/allenai/Olmo-3-7B-Instruct:cheapest', provider: 'teenva', name: 'Olmo 3' },
+			{ id: 'acme/model', provider: 'teenva', name: 'Acme' },
 		]);
 
 		const infos = await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None);
@@ -856,7 +856,7 @@ suite('AgentHostLanguageModelProvider', () => {
 		// The group carries only the vendor id — native (no prefix) → harness `provider`,
 		// BYOK-routed → id prefix. The picker resolves the display name from the vendor registry.
 		assert.deepStrictEqual(groups, {
-			'claude-haiku-4.5': { id: 'copilotcli' },
+			'claude-haiku-4.5': { id: 'teenva' },
 			'openai/gpt-5-nano': { id: 'openai' },
 			'huggingface/allenai/Olmo-3-7B-Instruct:cheapest': { id: 'huggingface' },
 			'acme/model': { id: 'acme' },
@@ -875,15 +875,15 @@ suite('AgentHostLanguageModelProvider', () => {
 		const provider = createProvider();
 		// The rows are published as `vscode-on-device/<alias>` with `_meta["vscode.localModel"]`.
 		provider.updateModels([
-			{ id: 'vscode-on-device/MAI-Code-1.1-Flash', provider: 'copilotcli', name: 'Example Flash 1.0', _meta: createLocalModelRowMeta({ familyId: 'mai-code-1.1-flash-local', contentId: 'c1', active: true }) },
-			{ id: 'vscode-on-device/Qwen-Coder', provider: 'copilotcli', name: 'Qwen Coder' },
-			{ id: 'openai/gpt-5-nano', provider: 'copilotcli', name: 'GPT-5 nano' },
+			{ id: 'vscode-on-device/MAI-Code-1.1-Flash', provider: 'teenva', name: 'Example Flash 1.0', _meta: createLocalModelRowMeta({ familyId: 'mai-code-1.1-flash-local', contentId: 'c1', active: true }) },
+			{ id: 'vscode-on-device/Qwen-Coder', provider: 'teenva', name: 'Qwen Coder' },
+			{ id: 'openai/gpt-5-nano', provider: 'teenva', name: 'GPT-5 nano' },
 		]);
 
 		const infos = await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None);
 		assert.deepStrictEqual(Object.fromEntries(infos.map(m => [m.metadata.id, m.metadata.modelGroup])), {
-			'vscode-on-device/MAI-Code-1.1-Flash': { id: 'copilotcli' },
-			'vscode-on-device/Qwen-Coder': { id: 'copilotcli' },
+			'vscode-on-device/MAI-Code-1.1-Flash': { id: 'teenva' },
+			'vscode-on-device/Qwen-Coder': { id: 'teenva' },
 			'openai/gpt-5-nano': { id: 'openai' },
 		});
 	});

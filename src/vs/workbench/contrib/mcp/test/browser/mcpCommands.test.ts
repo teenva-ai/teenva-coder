@@ -58,7 +58,7 @@ suite('MCP commands', () => {
 
 	test('sign-in revives the linked session and authenticates its exact server directly', async () => {
 		const instantiationService = store.add(new TestInstantiationService());
-		const sessionResource = URI.parse('agent-host-copilotcli://remote-host/other-session');
+		const sessionResource = URI.parse('agent-host-teenva://remote-host/other-session');
 		const calls: { resource: URI; serverId: string }[] = [];
 		instantiationService.stub(IAgentHostCustomizationService, new class extends mock<IAgentHostCustomizationService>() {
 			override async authenticateMcpServer(resource: URI, serverId: string): Promise<boolean> {

@@ -673,7 +673,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		rig.config.schema.properties.mode = { ...rig.config.schema.properties.mode, chatMutable: true };
 		rig.config.values = { mode: 'interactive', autoApprove: 'default' };
 		const chat = 'ahp-chat://peer/session';
-		rig.setSession(URI.parse('agent-host-copilotcli:/test-session#peer'), URI.parse('copilotcli:/test-session'), rig.connection, undefined, {
+		rig.setSession(URI.parse('agent-host-teenva:/test-session#peer'), URI.parse('teenva:/test-session'), rig.connection, undefined, {
 			resource: chat,
 			state: { resource: chat, title: 'Peer', status: SessionStatus.Idle, modifiedAt: new Date(0).toISOString(), turns: [], config: { values: { mode: 'plan', autoApprove: 'autoApprove' } } },
 		});
@@ -685,7 +685,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 			mode: 'plan',
 			// A property the session's schema does not let a chat set reads, and is written, as the session's.
 			autoApprove: 'default',
-			sent: [{ channel: chat, type: ActionType.ChatConfigChanged }, { channel: 'copilotcli:/test-session', type: ActionType.SessionConfigChanged }],
+			sent: [{ channel: chat, type: ActionType.ChatConfigChanged }, { channel: 'teenva:/test-session', type: ActionType.SessionConfigChanged }],
 		});
 	});
 
@@ -698,7 +698,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		const subagent = 'ahp-chat://subagent/session';
 		const chatState = (resource: string, values?: Record<string, unknown>): ChatState => ({ ...summary(resource), turns: [], ...(values ? { config: { values } } : {}) });
 		const peerChat: { resource: string; state: ChatState | undefined } = { resource: peer, state: undefined };
-		rig.setSession(URI.parse('agent-host-copilotcli:/test-session#subagent'), URI.parse('copilotcli:/test-session'), rig.connection, undefined,
+		rig.setSession(URI.parse('agent-host-teenva:/test-session#subagent'), URI.parse('teenva:/test-session'), rig.connection, undefined,
 			{ resource: subagent, state: chatState(subagent), spawnedBy: [peerChat] },
 			[summary('ahp-chat://default/session'), summary(peer), summary(subagent, { kind: ChatOriginKind.Tool, chat: peer, toolCallId: 't' })]);
 		const read = () => ({ resolving: rig.modePicker['_isChatConfigResolving'](rig.modePicker['_readContext']()!), mode: rig.modePicker['_readContext']()?.value });
@@ -720,7 +720,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		rig.config.values = { mode: 'interactive', autoApprove: 'default' };
 		const resource = 'ahp-chat://peer/session';
 		const chat: { resource: string; state: ChatState | undefined } = { resource, state: undefined };
-		rig.setSession(URI.parse('agent-host-copilotcli:/test-session#peer'), URI.parse('copilotcli:/test-session'), rig.connection, undefined, chat);
+		rig.setSession(URI.parse('agent-host-teenva:/test-session#peer'), URI.parse('teenva:/test-session'), rig.connection, undefined, chat);
 		rig.modePicker.render(rig.modeContainer);
 		const read = () => ({
 			resolving: !!rig.modeContainer.querySelector('.agent-host-chat-input-picker-slot.resolving'),
@@ -911,8 +911,8 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 			const { permissionPicker, configuration, config, actionWidget, sandboxReady, setSession, dispatches } = setup(false);
 			await sandboxReady();
 			const remote = createRemoteConnection(async () => ({ version: '1', os, arch: 'x64', proxySettings: {}, proxyEnv: {}, endpoints: [] }));
-			const sessionResource = URI.from({ scheme: remoteAgentHostSessionTypeId('test-host', 'copilotcli'), path: '/remote-session' });
-			const backendSession = URI.parse('copilotcli:/remote-session');
+			const sessionResource = URI.from({ scheme: remoteAgentHostSessionTypeId('test-host', 'teenva'), path: '/remote-session' });
+			const backendSession = URI.parse('teenva:/remote-session');
 			setSession(sessionResource, backendSession, remote);
 			await configuration.setUserConfiguration(AgentSandboxSettingId.AgentSandboxEnabled, 'off');
 			permissionPicker['_getSandboxSettingId']();
@@ -953,11 +953,11 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		const first = createRemoteConnection(() => pending.p);
 		const second = createRemoteConnection(async () => ({ version: '1', os: 'linux', arch: 'x64', proxySettings: {}, proxyEnv: {}, endpoints: [] }));
 		await configuration.setUserConfiguration(AgentSandboxSettingId.AgentSandboxEnabled, 'off');
-		const backend = URI.parse('copilotcli:/session');
-		const firstResource = URI.from({ scheme: remoteAgentHostSessionTypeId('first', 'copilotcli'), path: '/session' });
+		const backend = URI.parse('teenva:/session');
+		const firstResource = URI.from({ scheme: remoteAgentHostSessionTypeId('first', 'teenva'), path: '/session' });
 		setSession(firstResource, backend, first);
 		permissionPicker['_getSandboxSettingId']();
-		setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('second', 'copilotcli'), path: '/session' }), backend, second);
+		setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('second', 'teenva'), path: '/session' }), backend, second);
 		permissionPicker['_getSandboxSettingId']();
 		await sandboxReady();
 		await pending.complete({ version: '1', os: 'win32', arch: 'x64', proxySettings: {}, proxyEnv: {}, endpoints: [] });
@@ -1023,7 +1023,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		const { permissionPicker, sandboxReady, setSession, config } = setup(false);
 		await sandboxReady();
 		const remote = createRemoteConnection(async () => ({ version: '1', os: 'linux', arch: 'x64', proxySettings: {}, proxyEnv: {}, endpoints: [] }));
-		const state = setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('test-host', 'copilotcli'), path: '/session' }), URI.parse('ahp://remote/session/123'), remote, 'copilotcli');
+		const state = setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('test-host', 'teenva'), path: '/session' }), URI.parse('ahp://remote/session/123'), remote, 'teenva');
 		config.values[SessionConfigKey.SandboxEnabled] = 'off';
 		state._meta = withSessionSandboxPolicy(undefined, { enabled: true });
 		const required = permissionPicker['_getSandboxStandaloneToggle']()!;
@@ -1070,7 +1070,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		const { permissionPicker, sandboxReady, setSession, config, actionWidget, managedSandboxEnforced } = setup(false);
 		await sandboxReady();
 		const remote = createRemoteConnection(async () => ({ version: '1', os: 'linux', arch: 'x64', proxySettings: {}, proxyEnv: {}, endpoints: [] }));
-		const state = setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('first', 'copilotcli'), path: '/session' }), URI.parse('ahp://first/session/1'), remote, 'copilotcli');
+		const state = setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('first', 'teenva'), path: '/session' }), URI.parse('ahp://first/session/1'), remote, 'teenva');
 		config.values[SessionConfigKey.SandboxEnabled] = 'off';
 		managedSandboxEnforced.set(true, undefined);
 		const withoutMetadata = permissionPicker['_getSandboxStandaloneToggle']()!.disabled;
@@ -1090,7 +1090,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		permissionPicker['_sandboxConfigChanged'].trigger(undefined);
 		const removed = actionWidget.items.find(item => item.standaloneToggle)!.standaloneToggle!;
 		actionWidget.hide();
-		setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('second', 'copilotcli'), path: '/session' }), URI.parse('ahp://second/session/1'), remote, 'copilotcli');
+		setSession(URI.from({ scheme: remoteAgentHostSessionTypeId('second', 'teenva'), path: '/session' }), URI.parse('ahp://second/session/1'), remote, 'teenva');
 		assert.deepStrictEqual({
 			withoutMetadata,
 			enforced,
@@ -1125,7 +1125,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 			const rig = setup(combined);
 			rig.config.schema.properties.availableApprovalModes = { type: 'array', title: 'Available', readOnly: true };
 			rig.config.values.availableApprovalModes = ['default', 'assisted', 'autoApprove'];
-			const state = rig.setSession(URI.parse('agent-host-copilotcli:/existing'), URI.parse('copilotcli:/existing'), rig.connection, 'copilotcli');
+			const state = rig.setSession(URI.parse('agent-host-teenva:/existing'), URI.parse('teenva:/existing'), rig.connection, 'teenva');
 			const changed = store.add(new Emitter<SessionState>());
 			const sub = new class extends mock<IAgentSubscription<SessionState>>() {
 				override readonly value = state;
@@ -1154,7 +1154,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		rig.config.schema.properties.availableApprovalModes = { type: 'array', title: 'Available', readOnly: true };
 		rig.config.schema.properties.effectiveApprovalMode = { type: 'string', title: 'Effective', readOnly: true };
 		rig.config.values = { mode: 'interactive', autoApprove: 'default', effectiveApprovalMode: 'default', availableApprovalModes: ['default'] };
-		rig.setSession(URI.parse('agent-host-copilotcli:/untitled-existing'), URI.parse('copilotcli:/provisional'), rig.connection);
+		rig.setSession(URI.parse('agent-host-teenva:/untitled-existing'), URI.parse('teenva:/provisional'), rig.connection);
 		rig.instantiationService.stub(IAgentHostUntitledProvisionalSessionService, 'getResolvedConfig', () => ({
 			schema: rig.config.schema,
 			values: { mode: 'plan', autoApprove: 'assisted', effectiveApprovalMode: 'assisted', availableApprovalModes: ['default', 'assisted', 'autoApprove'] },
@@ -1172,7 +1172,7 @@ suite('AgentHostChatInputPicker - combined mode and permissions', () => {
 		rig.config.schema.properties.availableApprovalModes = { type: 'array', title: 'Available', readOnly: true };
 		rig.config.schema.properties.effectiveApprovalMode = { type: 'string', title: 'Effective', readOnly: true };
 		rig.config.values = { mode: 'interactive', autoApprove: 'default', effectiveApprovalMode: 'default', availableApprovalModes: ['default', 'assisted', 'autoApprove'] };
-		rig.setSession(URI.parse('agent-host-copilotcli:/untitled-existing'), URI.parse('copilotcli:/provisional'), rig.connection);
+		rig.setSession(URI.parse('agent-host-teenva:/untitled-existing'), URI.parse('teenva:/provisional'), rig.connection);
 		rig.instantiationService.stub(IAgentHostUntitledProvisionalSessionService, 'getResolvedConfig', () => ({
 			schema: rig.config.schema,
 			values: { autoApprove: 'autoApprove', effectiveApprovalMode: 'autoApprove', availableApprovalModes: ['default', 'assisted', 'autoApprove'] },
@@ -2081,7 +2081,7 @@ suite('AgentHostChatInputPicker - sandbox toggle', () => {
 		picker['_getSandboxSettingId']();
 		const sessionConfig = picker['_initialResolved'].result;
 		const state = new class extends mock<SessionState>() {
-			override readonly provider = 'copilotcli';
+			override readonly provider = 'teenva';
 			override readonly config = sessionConfig;
 			override get _meta() {
 				return withSessionSandboxPolicy(undefined, { enabled: managedSandboxEnforced.get(), allowBypass });
@@ -2089,7 +2089,7 @@ suite('AgentHostChatInputPicker - sandbox toggle', () => {
 		}();
 		picker['_subRef'].value = Object.assign(toDisposable(() => { }), {
 			sessionResource: widget.viewModel.sessionResource,
-			backendSession: URI.parse('copilotcli:/test-session'),
+			backendSession: URI.parse('teenva:/test-session'),
 			connection,
 			generation: picker['_sessionGeneration'],
 			getChat: () => undefined,
@@ -2116,7 +2116,7 @@ suite('AgentHostChatInputPicker - sandbox toggle', () => {
 							? disabled ? 'Sandboxing is required by your organization' : 'Your organization allows you to turn sandboxing off for this session. Changes are subject to runtime approval.'
 							: 'Run this session\'s commands and tools inside a sandbox that restricts file system and network access. The applied setting is saved for this session and checked against your organization\'s current requirements when restored.',
 						writes: disabled ? [] : (managed || configured === AgentSandboxEnabledValue.On ? ['off', 'on'] : ['on']).map(value => ({
-							channel: 'copilotcli:/test-session', action: { type: ActionType.SessionConfigChanged, config: { [SessionConfigKey.SandboxEnabled]: value } },
+							channel: 'teenva:/test-session', action: { type: ActionType.SessionConfigChanged, config: { [SessionConfigKey.SandboxEnabled]: value } },
 						})),
 					});
 				}
@@ -2263,7 +2263,7 @@ suite('AgentHostChatInputPicker - list options', () => {
 			copilot: getAgentHostSandboxSettingId(SessionType.AgentHostCopilot),
 			claude: getAgentHostSandboxSettingId(SessionType.AgentHostClaude),
 			codex: getAgentHostSandboxSettingId(SessionType.AgentHostCodex),
-			remoteCopilot: getAgentHostSandboxSettingId(remoteAgentHostSessionTypeId('test-host', 'copilotcli')),
+			remoteCopilot: getAgentHostSandboxSettingId(remoteAgentHostSessionTypeId('test-host', 'teenva')),
 			remoteClaude: getAgentHostSandboxSettingId(remoteAgentHostSessionTypeId('test-host', 'claude')),
 			remoteCodex: getAgentHostSandboxSettingId(remoteAgentHostSessionTypeId('test-host', 'codex')),
 			missing: getAgentHostSandboxSettingId(undefined),

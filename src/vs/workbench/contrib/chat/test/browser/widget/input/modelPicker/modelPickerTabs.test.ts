@@ -252,18 +252,18 @@ suite('Model picker destinations', () => {
 		// provider's catalogue under it, so neither the vendor nor the BYOK flags say
 		// where a model actually came from. Only the provider group does.
 		const relayed = createModel('gpt-5-5', 'GPT-5.5', {
-			vendor: 'agent-host-copilotcli',
+			vendor: 'agent-host-teenva',
 			isBYOK: true,
 			byokModelIdentifier: 'copilot/gpt-5-5',
 			modelGroupId: 'copilot',
 		});
 		const relayedNative = createModel('cli-model', 'CLI Model', {
-			vendor: 'agent-host-copilotcli',
+			vendor: 'agent-host-teenva',
 			isBYOK: true,
-			modelGroupId: 'copilotcli',
+			modelGroupId: 'teenva',
 		});
 		const relayedByok = createModel('llama-3', 'Llama 3', {
-			vendor: 'agent-host-copilotcli',
+			vendor: 'agent-host-teenva',
 			isBYOK: true,
 			modelGroupId: 'ollama',
 		});
@@ -273,7 +273,7 @@ suite('Model picker destinations', () => {
 				{ id: 'builtIn', label: 'GitHub Copilot', models: ['GPT-5.5', 'CLI Model'] },
 				// The relayed model carries the host's vendor, so that is the identity it
 				// is keyed by; only the group supplies the name the user reads.
-				{ id: providerId('agent-host-copilotcli', 'Ollama'), label: 'Ollama', models: ['Llama 3'] },
+				{ id: providerId('agent-host-teenva', 'Ollama'), label: 'Ollama', models: ['Llama 3'] },
 			],
 		);
 	});
@@ -291,7 +291,7 @@ suite('Model picker destinations', () => {
 		} as unknown as ILanguageModelsService;
 		const routed = createModel('nova-micro', 'Nova Micro', { vendor: 'openrouter', isBYOK: true });
 		// An agent host relays the provider under its own vendor, naming it only by its group.
-		const relayed = createModel('nova-pro', 'Nova Pro', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'openrouter' });
+		const relayed = createModel('nova-pro', 'Nova Pro', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'openrouter' });
 		const signingIn: IModelPickerProviderPlaceholder = { vendor: 'ollama', label: 'Ollama', message: 'Start Ollama to use its models.' };
 		const describeIcon = (icon: LanguageModelProviderIcon) => ThemeIcon.isThemeIcon(icon) ? icon.id : { light: icon.light.path, dark: icon.dark.path };
 
@@ -318,7 +318,7 @@ suite('Model picker destinations', () => {
 	});
 
 	test('a model with its own row, such as HydraFusion, is left out of every destination', () => {
-		const hydraFusion = createModel('hydrafusion', 'HydraFusion', { vendor: 'agent-host-copilotcli', isBYOK: true, modelGroupId: 'copilotcli' });
+		const hydraFusion = createModel('hydrafusion', 'HydraFusion', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'teenva' });
 		const hasOwnRow = (model: ILanguageModelChatMetadataAndIdentifier) => model === auto || model === hydraFusion;
 		const summarizeWithOwnRows = (models: readonly ILanguageModelChatMetadataAndIdentifier[]) =>
 			buildModelPickerDestinations(models, service, [], hasOwnRow).map(destination => ({ id: destination.id, models: destination.models.map(model => model.metadata.name) }));
@@ -1090,7 +1090,7 @@ suite('Model picker destinations', () => {
 			unresolved: getModelConfigSummary(unresolved, createConfigurationAccess()),
 			stale: getModelConfigSummary(model, createConfigurationAccess({ reasoningEffort: 'removed', contextSize: NaN })),
 			auto: getModelConfigSummary(createModel('auto', 'Auto'), createConfigurationAccess()),
-			hydra: getModelConfigSummary(createModel('hydrafusion', 'HydraFusion', { modelGroupId: 'copilotcli' }), createConfigurationAccess()),
+			hydra: getModelConfigSummary(createModel('hydrafusion', 'HydraFusion', { modelGroupId: 'teenva' }), createConfigurationAccess()),
 			missing: getModelConfigSummary(undefined, createConfigurationAccess()),
 		}, { unresolved: 'Model default', stale: undefined, auto: undefined, hydra: undefined, missing: undefined });
 	});

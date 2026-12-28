@@ -8,5 +8,5 @@ export const enum CopilotToolId {
 }
 
 export const enum CopilotChatSettingId {
-	Gpt55ReadFileToolEnabled = 'github.copilot.chat.gpt55ReadFileTool.enabled',
+	Gpt55ReadFileToolEnabled = 'teenva.agent.chat.gpt55ReadFileTool.enabled',
 }

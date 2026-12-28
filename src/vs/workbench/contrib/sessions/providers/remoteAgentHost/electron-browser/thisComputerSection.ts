@@ -40,8 +40,8 @@ const methodLabels: Record<RemoteConnectionsMethod, string> = {
 
 const methodDescriptions: Record<RemoteConnectionsMethod, string> = {
 	off: localize('thisComputer.offDescription', "Only this computer"),
-	githubEnvironment: localize('thisComputer.githubEnvironmentDescription', "VS Code, browser, and Teenva AI apps"),
-	devTunnel: localize('thisComputer.devTunnelDescription', "VS Code and browser"),
+	githubEnvironment: localize('thisComputer.githubEnvironmentDescription', "Teenva Coder, browser, and Teenva AI apps"),
+	devTunnel: localize('thisComputer.devTunnelDescription', "Teenva Coder and browser"),
 };
 
 function getOptionLabel(method: RemoteConnectionsMethod): string {

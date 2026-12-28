@@ -86,7 +86,7 @@ export function createChatUserInteractionTestHarness(disposables: Pick<Disposabl
 		? disposables.add(createInstance(ChatUserInteraction, { ...args[0] as IChatUserInteractionOptions, now: () => now }))
 		: createInstance(ctor, ...args));
 
-	function createResponse(resource = URI.parse('agent-host-copilotcli:/session'), properties: Partial<IChatResponseModel> = {}) {
+	function createResponse(resource = URI.parse('agent-host-teenva:/session'), properties: Partial<IChatResponseModel> = {}) {
 		const requestId = properties.requestId ?? `request-${resource.path}`;
 		const changed = disposables.add(new Emitter<ChatResponseModelChangeReason>());
 		const disposed = disposables.add(new Emitter<void>());

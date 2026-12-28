@@ -23,7 +23,7 @@ suite('summarizeAgentSessionActivity', () => {
 			session('claude', 10, 2, false, 'discovery'),
 			session('claude', 20, 20, true, 'discovery'),
 			session('codex', 6, 6),
-			session('copilotcli', 40, 40),
+			session('teenva', 40, 40),
 		], now), [
 			{ provider: 'claude', created7d: 1, active1d: 1, active7d: 3, external7d: 2 },
 			{ provider: 'codex', created7d: 1, active1d: 0, active7d: 1, external7d: 0 },

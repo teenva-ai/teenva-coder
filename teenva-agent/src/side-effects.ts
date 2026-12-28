@@ -1,5 +1,6 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { GENERATED_DIRS } from './code-index/generated.ts';
 
 /**
  * A checkpoint snapshots files. Commands the agent ran in the terminal can change much more: installed packages,
@@ -364,7 +365,7 @@ export function restoreSideEffectWarning(input: RestoreReportInput): string | un
 	return parts.join('\n');
 }
 
-const SCAN_IGNORED = new Set(['node_modules', 'dist', 'out', 'build', '.git', '.hg', '.svn', '.next', '.nuxt', '.turbo', '.cache', 'coverage', '__pycache__', '.venv', 'venv', 'target', '.gradle', '.idea', '.vscode-test']);
+const SCAN_IGNORED = new Set([...GENERATED_DIRS, 'out', 'build', 'coverage', 'target', '.idea']);
 
 export interface NewFileScanOptions {
 	/** Files that were in the snapshot, as absolute paths. They are never reported. */

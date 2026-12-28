@@ -18,7 +18,7 @@ import type { IWorktreeRemovalRequest } from '../../node/agentHostWorktreeRemova
 import { SESSION_WORKING_DIRECTORIES_KEY } from '../../node/shared/persistSessionMetadata.js';
 
 const WORKTREE = 'file:///repo.worktrees/session';
-const OWNER = 'copilotcli:/owner';
+const OWNER = 'teenva:/owner';
 
 function request(overrides: Partial<IWorktreeRemovalRequest> = {}): IWorktreeRemovalRequest {
 	return {
@@ -36,12 +36,12 @@ function request(overrides: Partial<IWorktreeRemovalRequest> = {}): IWorktreeRem
 }
 
 async function importSession(database: AgentHostDatabase, session: string, values: Record<string, string>, chats: readonly IAgentHostSessionChatStateData[] = []): Promise<void> {
-	await database.registerSessionV2(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+	await database.registerSessionV2(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 	assert.strictEqual(await database.importSessionState(session, { importVersion: 1, importedAt: 1, values, folders: [], chats, legacyMirrorBase: '{}', launchDirsBackfilled: true }), 'imported');
 }
 
 async function listSession(database: AgentHostDatabase, session: string, workingDirectories: readonly string[], isArchived: boolean, isChatBacking?: boolean): Promise<void> {
-	await database.registerSessionV2(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+	await database.registerSessionV2(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 	const encoded = encodeAgentHostCatalogPayload({ modifiedTime: 1, isRead: true, isArchived, workingDirectories: [...workingDirectories], chats: [], ...(isChatBacking ? { isChatBacking } : {}) });
 	assert.ok(encoded.ok);
 	assert.strictEqual(await database.upsertSessionV2({
@@ -146,10 +146,10 @@ suite('AgentHostWorktreeRemovalDatabase', () => {
 
 	test('a deleted session records its removals in the same transaction as its tombstone', async () => {
 		const database = disposables.add(new AgentHostDatabase(':memory:'));
-		const deleted = 'copilotcli:/deleted';
-		const failed = 'copilotcli:/failed';
+		const deleted = 'teenva:/deleted';
+		const failed = 'teenva:/failed';
 		for (const session of [deleted, failed]) {
-			await database.registerSessionV2(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		}
 
 		await database.tombstoneAndUnregisterSession(deleted, [
@@ -179,48 +179,48 @@ suite('AgentHostWorktreeRemovalDatabase', () => {
 		const scenarios: Record<string, (database: AgentHostDatabase) => Promise<void>> = {
 			'nothing': async () => { },
 			'the owner session itself': database => importSession(database, OWNER, { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([WORKTREE]) }),
-			'another session at the worktree': database => importSession(database, 'copilotcli:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([WORKTREE]) }),
-			'another session inside the worktree, spelled in another case': database => importSession(database, 'copilotcli:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify(['file:///REPO.worktrees/Session/src']) }),
-			'another session in a sibling folder sharing the prefix': database => importSession(database, 'copilotcli:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${WORKTREE}-2`]) }),
-			'an archived session inside the worktree': database => importSession(database, 'copilotcli:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${WORKTREE}/src`]), [AH_META_IS_ARCHIVED_DB_KEY]: 'true' }),
+			'another session at the worktree': database => importSession(database, 'teenva:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([WORKTREE]) }),
+			'another session inside the worktree, spelled in another case': database => importSession(database, 'teenva:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify(['file:///REPO.worktrees/Session/src']) }),
+			'another session in a sibling folder sharing the prefix': database => importSession(database, 'teenva:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${WORKTREE}-2`]) }),
+			'an archived session inside the worktree': database => importSession(database, 'teenva:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${WORKTREE}/src`]), [AH_META_IS_ARCHIVED_DB_KEY]: 'true' }),
 			'a deleted session inside the worktree': async database => {
-				await importSession(database, 'copilotcli:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${WORKTREE}/src`]) });
-				await database.tombstoneAndUnregisterSession('copilotcli:/other');
+				await importSession(database, 'teenva:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${WORKTREE}/src`]) });
+				await database.tombstoneAndUnregisterSession('teenva:/other');
 			},
 			'a chat of another session inside the worktree': async database => {
-				await importSession(database, 'copilotcli:/other', {});
-				await database.registerChatCatalogV2('copilotcli:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
+				await importSession(database, 'teenva:/other', {});
+				await database.registerChatCatalogV2('teenva:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
 			},
 			'an archived chat inside the worktree': async database => {
-				await importSession(database, 'copilotcli:/other', {});
-				await database.registerChatCatalogV2('copilotcli:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, archived: true, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
+				await importSession(database, 'teenva:/other', {});
+				await database.registerChatCatalogV2('teenva:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, archived: true, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
 			},
 			'a chat of an archived session inside the worktree': async database => {
-				await importSession(database, 'copilotcli:/other', { [AH_META_IS_ARCHIVED_DB_KEY]: 'true' });
-				await database.registerChatCatalogV2('copilotcli:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
+				await importSession(database, 'teenva:/other', { [AH_META_IS_ARCHIVED_DB_KEY]: 'true' });
+				await database.registerChatCatalogV2('teenva:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
 			},
 			'a chat of a deleted session inside the worktree': async database => {
-				await importSession(database, 'copilotcli:/other', {});
-				await database.registerChatCatalogV2('copilotcli:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
-				await database.tombstoneAndUnregisterSession('copilotcli:/other');
+				await importSession(database, 'teenva:/other', {});
+				await database.registerChatCatalogV2('teenva:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/moved', order: 1, workingDirectories: [`${WORKTREE}/src`] }], privateDescendants: [] });
+				await database.tombstoneAndUnregisterSession('teenva:/other');
 			},
-			'a legacy-catalog chat of another session inside the worktree': database => importSession(database, 'copilotcli:/other', {}, [legacyChat('copilotcli:/other-peer', [`${WORKTREE}/src`])]),
-			'another listed session inside the worktree': database => listSession(database, 'copilotcli:/other', [`${WORKTREE}/src`], false),
-			'another listed session archived in its list entry': database => listSession(database, 'copilotcli:/other', [`${WORKTREE}/src`], true),
+			'a legacy-catalog chat of another session inside the worktree': database => importSession(database, 'teenva:/other', {}, [legacyChat('teenva:/other-peer', [`${WORKTREE}/src`])]),
+			'another listed session inside the worktree': database => listSession(database, 'teenva:/other', [`${WORKTREE}/src`], false),
+			'another listed session archived in its list entry': database => listSession(database, 'teenva:/other', [`${WORKTREE}/src`], true),
 			'another listed session unarchived in its session state but still archived in its list entry': async database => {
-				await listSession(database, 'copilotcli:/other', [`${WORKTREE}/src`], true);
-				assert.strictEqual(await database.importSessionState('copilotcli:/other', { importVersion: 1, importedAt: 1, values: { [AH_META_IS_ARCHIVED_DB_KEY]: '' }, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true }), 'imported');
+				await listSession(database, 'teenva:/other', [`${WORKTREE}/src`], true);
+				assert.strictEqual(await database.importSessionState('teenva:/other', { importVersion: 1, importedAt: 1, values: { [AH_META_IS_ARCHIVED_DB_KEY]: '' }, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true }), 'imported');
 			},
 			'another listed session archived in its session state': async database => {
-				await listSession(database, 'copilotcli:/other', [`${WORKTREE}/src`], false);
-				assert.strictEqual(await database.importSessionState('copilotcli:/other', { importVersion: 1, importedAt: 1, values: { [AH_META_IS_ARCHIVED_DB_KEY]: 'true' }, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true }), 'imported');
+				await listSession(database, 'teenva:/other', [`${WORKTREE}/src`], false);
+				assert.strictEqual(await database.importSessionState('teenva:/other', { importVersion: 1, importedAt: 1, values: { [AH_META_IS_ARCHIVED_DB_KEY]: 'true' }, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true }), 'imported');
 			},
 			'a chat without folders of a listed session inside the worktree': async database => {
-				await listSession(database, 'copilotcli:/other', [`${WORKTREE}/src`], false);
-				await database.registerChatCatalogV2('copilotcli:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/fork', order: 1 }], privateDescendants: [] });
+				await listSession(database, 'teenva:/other', [`${WORKTREE}/src`], false);
+				await database.registerChatCatalogV2('teenva:/other', { defaultChat: { chat: 'ahp-chat:/default', order: 0 }, peers: [{ chat: 'ahp-chat:/fork', order: 1 }], privateDescendants: [] });
 			},
 			'the owner listed inside its own worktree': database => listSession(database, OWNER, [WORKTREE], false),
-			'a peer chat backing provider session inside the worktree': database => listSession(database, 'copilotcli:/peer-backing', [WORKTREE], false, true),
+			'a peer chat backing provider session inside the worktree': database => listSession(database, 'teenva:/peer-backing', [WORKTREE], false, true),
 		};
 		const inUse: Record<string, boolean> = {};
 		for (const [name, seed] of Object.entries(scenarios)) {
@@ -254,23 +254,23 @@ suite('AgentHostWorktreeRemovalDatabase', () => {
 
 	test('a session\'s archived state comes from its session state first, then its list entry', async () => {
 		const database = disposables.add(new AgentHostDatabase(':memory:'));
-		await listSession(database, 'copilotcli:/listed-archived', [], true);
-		await listSession(database, 'copilotcli:/unarchived', [], true);
-		await importSession(database, 'copilotcli:/unarchived', { [AH_META_IS_ARCHIVED_DB_KEY]: '' });
-		await importSession(database, 'copilotcli:/archived', { [AH_META_IS_ARCHIVED_DB_KEY]: 'true' });
+		await listSession(database, 'teenva:/listed-archived', [], true);
+		await listSession(database, 'teenva:/unarchived', [], true);
+		await importSession(database, 'teenva:/unarchived', { [AH_META_IS_ARCHIVED_DB_KEY]: '' });
+		await importSession(database, 'teenva:/archived', { [AH_META_IS_ARCHIVED_DB_KEY]: 'true' });
 
 		assert.deepStrictEqual({
-			listedArchived: await database.readSessionArchived('copilotcli:/listed-archived'),
-			unarchived: await database.readSessionArchived('copilotcli:/unarchived'),
-			archived: await database.readSessionArchived('copilotcli:/archived'),
-			unknown: await database.readSessionArchived('copilotcli:/unknown'),
+			listedArchived: await database.readSessionArchived('teenva:/listed-archived'),
+			unarchived: await database.readSessionArchived('teenva:/unarchived'),
+			archived: await database.readSessionArchived('teenva:/archived'),
+			unknown: await database.readSessionArchived('teenva:/unknown'),
 		}, { listedArchived: true, unarchived: false, archived: true, unknown: undefined });
 	});
 
 	test('a folder with non-ASCII letters keeps its worktree in use', async () => {
 		const database = disposables.add(new AgentHostDatabase(':memory:'));
 		const worktree = 'file:///repo.worktrees/Élise';
-		await importSession(database, 'copilotcli:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${worktree}/src`]) });
+		await importSession(database, 'teenva:/other', { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([`${worktree}/src`]) });
 
 		assert.deepStrictEqual({
 			sameSpelling: await database.isWorktreeInUse(worktree, OWNER),
@@ -288,8 +288,8 @@ suite('AgentHostWorktreeRemovalDatabase', () => {
 
 	test('a live co-owner keeps a shared worktree in use, also through a chat archived there, until it is archived or deleted; pruning keeps one row (Block 5)', async () => {
 		const database = disposables.add(new AgentHostDatabase(':memory:'));
-		const coOwner = 'copilotcli:/co-owner';
-		const stale = 'copilotcli:/moved-away';
+		const coOwner = 'teenva:/co-owner';
+		const stale = 'teenva:/moved-away';
 		await importSession(database, OWNER, { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([WORKTREE]) });
 		await importSession(database, coOwner, {});
 		await importSession(database, stale, {});
@@ -325,7 +325,7 @@ suite('AgentHostWorktreeRemovalDatabase', () => {
 
 	test('a normalized chat that left a shared worktree no longer keeps its share live through the folders its move recorded (PR review)', async () => {
 		const database = disposables.add(new AgentHostDatabase(':memory:'));
-		const coOwner = 'copilotcli:/co-owner';
+		const coOwner = 'teenva:/co-owner';
 		await importSession(database, coOwner, {});
 		// The move recorded the chat's folders in its session-state row; the chat then left the worktree, which only its
 		// normalized row (`chats_v2`) records.
@@ -343,9 +343,9 @@ suite('AgentHostWorktreeRemovalDatabase', () => {
 		const handle = '33333333-3333-4333-8333-333333333333';
 		const list = JSON.stringify([{ handle, workingDirectory: WORKTREE, repositoryRoot: 'file:///repo' }]);
 		await importSession(database, OWNER, { 'agentHost.additionalWorktrees': list });
-		await importSession(database, 'copilotcli:/deleted', { 'agentHost.additionalWorktrees': list });
-		await importSession(database, 'copilotcli:/other', { 'agentHost.additionalWorktrees': JSON.stringify([{ handle: '44444444-4444-4444-8444-444444444444', workingDirectory: WORKTREE, repositoryRoot: 'file:///repo' }]) });
-		await sql(database, `INSERT INTO metadata (key, value) VALUES ('sessionTombstone:copilotcli:/deleted', 'true')`);
+		await importSession(database, 'teenva:/deleted', { 'agentHost.additionalWorktrees': list });
+		await importSession(database, 'teenva:/other', { 'agentHost.additionalWorktrees': JSON.stringify([{ handle: '44444444-4444-4444-8444-444444444444', workingDirectory: WORKTREE, repositoryRoot: 'file:///repo' }]) });
+		await sql(database, `INSERT INTO metadata (key, value) VALUES ('sessionTombstone:teenva:/deleted', 'true')`);
 		assert.deepStrictEqual(await database.findAdditionalWorktreeOwners(handle), [OWNER]);
 	});
 

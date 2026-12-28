@@ -517,7 +517,7 @@ suite('ModelPickerActionItem', () => {
 			},
 		};
 		const max = createModel('hydrafusion-max');
-		const hydraFusionMax: ILanguageModelChatMetadataAndIdentifier = { ...max, metadata: { ...max.metadata, name: 'HydraFusion Max', modelGroup: { id: 'copilotcli' }, configurationSchema: undefined } };
+		const hydraFusionMax: ILanguageModelChatMetadataAndIdentifier = { ...max, metadata: { ...max.metadata, name: 'HydraFusion Max', modelGroup: { id: 'teenva' }, configurationSchema: undefined } };
 		const read = (selected: ILanguageModelChatMetadataAndIdentifier) => {
 			const { domNode, getHoverContents } = renderPicker(selected, { models: [fusion, hydraFusionMax] });
 			const hover = getHoverContents();

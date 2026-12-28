@@ -87,13 +87,13 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('installs raw plugin sources through management using the owning backend session and chat', async () => {
-		const frontendSession = URI.parse('agent-host-copilotcli:/frontend');
+		const frontendSession = URI.parse('agent-host-teenva:/frontend');
 		const backendSession = URI.parse('vendor-session://host/opaque-session');
 		const backendChat = URI.parse('vendor-chat://host/opaque-chat');
 		const calls: { provider: string; request: IAgentPluginInstallRequest; session: URI | undefined; chat: URI | undefined }[] = [];
 		let connectionAuthority = AMBIENT_AGENT_HOST_AUTHORITY;
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -129,7 +129,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 
 		assert.deepStrictEqual({ calls, changes }, {
 			calls: sources.map(source => ({
-				provider: 'copilotcli', request: { source }, session: backendSession, chat: backendChat,
+				provider: 'teenva', request: { source }, session: backendSession, chat: backendChat,
 			})),
 			changes: sources.length,
 		});
@@ -138,7 +138,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	test('session-free marketplace additions notify source consumers without resolving a session or chat', async () => {
 		const calls: unknown[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -166,8 +166,8 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		await assert.rejects(provider.add(undefined, 'invalid'), /SDK rejected source/);
 		assert.deepStrictEqual({ calls, changes }, {
 			calls: [
-				['copilotcli', undefined, 'owner/repo#feature/beta', undefined],
-				['copilotcli', undefined, 'invalid', undefined],
+				['teenva', undefined, 'owner/repo#feature/beta', undefined],
+				['teenva', undefined, 'invalid', undefined],
 			],
 			changes: ['marketplaces', 'customizations'],
 		});
@@ -176,7 +176,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	test('routes saved feeds through the owning session and preserves SDK identities and authentication recovery', async () => {
 		const requests: { session: string; request: IAgentCustomizationMarketplaceSearchRequest }[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -207,7 +207,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			new class extends mock<IDialogService>() { }(),
 			new NullLogService(),
 		));
-		const session = URI.parse('agent-host-copilotcli:/frontend');
+		const session = URI.parse('agent-host-teenva:/frontend');
 		await assert.rejects(provider.getFeed(session, 'feed_auth', CancellationToken.None), /Sign in to Copilot/);
 		const page = await provider.getFeed(session, 'feed_editorial', CancellationToken.None);
 		const item = page.items[0];
@@ -231,11 +231,11 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	test('routes marketplace management and batches runtime customization changes', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
 		const calls: { readonly operation: string; readonly args: readonly unknown[] }[] = [];
 		const customizationChanges = store.add(new Emitter<void>());
-		const frontendSession = URI.parse('agent-host-copilotcli:/frontend-session');
-		const backendSession = URI.parse('agent-host-copilotcli:/backend-session');
+		const frontendSession = URI.parse('agent-host-teenva:/frontend-session');
+		const backendSession = URI.parse('agent-host-teenva:/backend-session');
 		const backendChat = URI.parse('vendor-chat://opaque-host/peer-chat');
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -385,24 +385,24 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			changeCount: 4,
 			marketplaceChangeCount: 3,
 			calls: [
-				{ operation: 'list', args: ['copilotcli', backendSession.toString(), backendChat.toString()] },
-				{ operation: 'add', args: ['copilotcli', backendSession.toString(), 'owner/repository', backendChat.toString()] },
-				{ operation: 'browse', args: ['copilotcli', backendSession.toString(), 'marketplace', backendChat.toString()] },
-				{ operation: 'browse', args: ['copilotcli', backendSession.toString(), 'marketplace', backendChat.toString()] },
-				{ operation: 'remove', args: ['copilotcli', backendSession.toString(), 'marketplace', undefined, backendChat.toString()] },
-				{ operation: 'remove', args: ['copilotcli', backendSession.toString(), 'marketplace', true, backendChat.toString()] },
-				{ operation: 'refresh', args: ['copilotcli', backendSession.toString(), 'marketplace', backendChat.toString()] },
-				{ operation: 'addMcp', args: ['copilotcli', 'demo', { type: McpServerType.REMOTE, url: 'https://example.com/mcp' }] },
+				{ operation: 'list', args: ['teenva', backendSession.toString(), backendChat.toString()] },
+				{ operation: 'add', args: ['teenva', backendSession.toString(), 'owner/repository', backendChat.toString()] },
+				{ operation: 'browse', args: ['teenva', backendSession.toString(), 'marketplace', backendChat.toString()] },
+				{ operation: 'browse', args: ['teenva', backendSession.toString(), 'marketplace', backendChat.toString()] },
+				{ operation: 'remove', args: ['teenva', backendSession.toString(), 'marketplace', undefined, backendChat.toString()] },
+				{ operation: 'remove', args: ['teenva', backendSession.toString(), 'marketplace', true, backendChat.toString()] },
+				{ operation: 'refresh', args: ['teenva', backendSession.toString(), 'marketplace', backendChat.toString()] },
+				{ operation: 'addMcp', args: ['teenva', 'demo', { type: McpServerType.REMOTE, url: 'https://example.com/mcp' }] },
 			],
 		});
 	}));
 
 	test('routes plugin update checks, updates and marketplace auto-update through the Agent Host provider', async () => {
 		const calls: unknown[] = [];
-		const backendSession = URI.parse('agent-host-copilotcli:/backend-session');
+		const backendSession = URI.parse('agent-host-teenva:/backend-session');
 		const backendChat = URI.parse('vendor-chat://opaque-host/peer-chat');
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -438,7 +438,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		const changes: string[] = [];
 		store.add(provider.onDidChangeUpdates(() => changes.push('updates')));
 		store.add(provider.onDidChangeMarketplaces(() => changes.push('marketplaces')));
-		const frontendSession = URI.parse('agent-host-copilotcli:/frontend-session');
+		const frontendSession = URI.parse('agent-host-teenva:/frontend-session');
 
 		const checks = await provider.refreshAndCheckForUpdates(frontendSession);
 		const scopedChecks = await provider.refreshAndCheckForUpdates(frontendSession, 'marketplace');
@@ -451,24 +451,24 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			scopedChecks: [{ name: 'plugin', marketplace: 'marketplace', updateAvailable: false, installedVersion: '1.0.0', latestVersion: '2.0.0', error: 'Marketplace offline' }],
 			results: [{ name: 'plugin', marketplace: 'marketplace', success: true, previousVersion: '1.0.0', newVersion: '2.0.0' }],
 			calls: [
-				['refresh', 'copilotcli', backendSession.toString(), undefined, backendChat.toString()],
-				['check', 'copilotcli', backendSession.toString(), backendChat.toString()],
-				['refresh', 'copilotcli', backendSession.toString(), 'marketplace', backendChat.toString()],
-				['check', 'copilotcli', backendSession.toString(), backendChat.toString()],
-				['update', 'copilotcli', ['plugin@marketplace'], backendSession.toString(), backendChat.toString()],
-				['update', 'copilotcli', undefined, undefined, undefined],
-				['autoUpdate', 'copilotcli', 'marketplace', true],
+				['refresh', 'teenva', backendSession.toString(), undefined, backendChat.toString()],
+				['check', 'teenva', backendSession.toString(), backendChat.toString()],
+				['refresh', 'teenva', backendSession.toString(), 'marketplace', backendChat.toString()],
+				['check', 'teenva', backendSession.toString(), backendChat.toString()],
+				['update', 'teenva', ['plugin@marketplace'], backendSession.toString(), backendChat.toString()],
+				['update', 'teenva', undefined, undefined, undefined],
+				['autoUpdate', 'teenva', 'marketplace', true],
 			],
 			notified: [true, true],
 		});
 	});
 
 	test('uses the host-advertised backend session for SDK inventory', async () => {
-		const frontendSession = URI.parse('agent-host-copilotcli:/frontend-session');
+		const frontendSession = URI.parse('agent-host-teenva:/frontend-session');
 		const backendSession = URI.parse('vendor-session://opaque-host/backend-session?version=2');
 		const calls: { provider: string; session: string }[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -509,7 +509,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		const installations = await provider.getInstallations(frontendSession, CancellationToken.None);
 
 		assert.deepStrictEqual({ calls, installations }, {
-			calls: [{ provider: 'copilotcli', session: backendSession.toString() }],
+			calls: [{ provider: 'teenva', session: backendSession.toString() }],
 			installations: [{
 				installationId: 'figma-installation',
 				resource: {
@@ -537,10 +537,10 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('matches marketplace plugin separators consistently', async () => {
-		const frontendSession = URI.parse('agent-host-copilotcli:/frontend-session');
-		const backendSession = URI.parse('agent-host-copilotcli:/backend-session');
+		const frontendSession = URI.parse('agent-host-teenva:/frontend-session');
+		const backendSession = URI.parse('agent-host-teenva:/backend-session');
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -580,9 +580,9 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('reports what the organization\'s managed settings say about marketplace plugins, and ignores assignments it does not know', async () => {
-		const backendSession = URI.parse('agent-host-copilotcli:/backend-session');
+		const backendSession = URI.parse('agent-host-teenva:/backend-session');
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -610,7 +610,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		));
 		const marketplace = { name: 'marketplace', source: 'GitHub: owner/repository', isDefault: false, managed: false, available: true };
 
-		const page = await provider.queryMarketplace(URI.parse('agent-host-copilotcli:/frontend-session'), marketplace, {}, CancellationToken.None);
+		const page = await provider.queryMarketplace(URI.parse('agent-host-teenva:/frontend-session'), marketplace, {}, CancellationToken.None);
 
 		assert.deepStrictEqual(page.items.map(({ displayName, recommendation, organizationRequiredEnabled }) => ({ displayName, recommendation, organizationRequiredEnabled })), [
 			{ displayName: 'plain', recommendation: undefined, organizationRequiredEnabled: undefined },
@@ -622,11 +622,11 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('projects SDK catalog searches and featured plugin browse results', async () => {
-		const frontendSession = URI.parse('agent-host-copilotcli:/frontend-session');
+		const frontendSession = URI.parse('agent-host-teenva:/frontend-session');
 		const backendSession = URI.parse('ahp-session:/backend-session');
 		const calls: { readonly provider: string; readonly session: string; readonly query: string }[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -697,8 +697,8 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			},
 		}, {
 			calls: [
-				{ provider: 'copilotcli', session: backendSession.toString(), query: 'demo' },
-				{ provider: 'copilotcli', session: backendSession.toString(), query: '' },
+				{ provider: 'teenva', session: backendSession.toString(), query: 'demo' },
+				{ provider: 'teenva', session: backendSession.toString(), query: '' },
 			],
 			browse: {
 				items: [{
@@ -766,7 +766,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		let authenticationRequests = 0;
 		let searchRequests = 0;
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => {
 				authenticationRequests++;
 				return true;
@@ -805,13 +805,13 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		));
 
 		await assert.rejects(
-			provider.query(URI.parse('agent-host-copilotcli:/frontend-session'), { query: 'figma' }, CancellationToken.None),
+			provider.query(URI.parse('agent-host-teenva:/frontend-session'), { query: 'figma' }, CancellationToken.None),
 			/Sign in to Copilot/,
 		);
 		const recovery = provider.getRecoveryAction();
 		const beforeSignIn = { authenticationRequests, searchRequests, recovery: recovery && { label: recovery.label, kind: recovery.kind, groupId: recovery.groupId } };
 		await recovery?.run(CancellationToken.None);
-		const page = await provider.query(URI.parse('agent-host-copilotcli:/frontend-session'), { query: 'figma' }, CancellationToken.None);
+		const page = await provider.query(URI.parse('agent-host-teenva:/frontend-session'), { query: 'figma' }, CancellationToken.None);
 
 		assert.deepStrictEqual({
 			beforeSignIn,
@@ -832,7 +832,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 
 	test('surfaces an unavailable SDK catalog as a source error', async () => {
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => { throw new Error('Unexpected authentication'); },
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -857,19 +857,19 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		));
 
 		await assert.rejects(
-			provider.query(URI.parse('agent-host-copilotcli:/frontend-session'), { query: 'figma' }, CancellationToken.None),
+			provider.query(URI.parse('agent-host-teenva:/frontend-session'), { query: 'figma' }, CancellationToken.None),
 			/does not support GitHub Feed search/,
 		);
 	});
 
 	test('installs the retained SDK catalog selection without searching again', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const requests: unknown[] = [];
 		const applied: string[] = [];
 		let authenticationRequests = 0;
 		let installed = false;
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => {
 				authenticationRequests++;
 				return true;
@@ -971,7 +971,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('routes a retained catalog plugin through verified SDK review and apply', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const requests: unknown[] = [];
 		const applied: string[] = [];
 		const confirmations: { message: string; detail?: string; primaryButton?: string }[] = [];
@@ -980,7 +980,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		const pluginUri = URI.file('/plugins/demo');
 		let plugins: readonly IAgentPluginInstallation[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1119,7 +1119,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			const calls: string[] = [];
 			const directSourceId = await getCopilotCliPluginSourceId({ kind: 'github', repository: 'owner/repo', sha: 'revision', path: 'plugins/canvas' });
 			const provider = store.add(createTestProvider(
-				'copilotcli', async () => true,
+				'teenva', async () => true,
 				new class extends mock<IAgentHostService>() {
 					override readonly onAgentHostStart = Event.None;
 					override readonly onAgentHostExit = Event.None;
@@ -1187,13 +1187,13 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	}
 
 	test('routes MCP Gallery installation through the Agent Host SDK card flow', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const calls: string[] = [];
 		const requests: unknown[] = [];
 		const reviewed: IAgentCustomizationInstallationConfigurationRequest[] = [];
 		const applied: unknown[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => {
 				calls.push('authenticate');
 				return true;
@@ -1292,9 +1292,9 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('uses the durable MCP server identity when a receipt has no catalogue metadata', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1336,11 +1336,11 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('names configured MCP servers after their MCP registry entries and marks those without a catalog entry', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const configured = (serverName: string): IAgentCustomizationInstallation => ({ installationId: `mcp-config:${serverName}`, kind: 'mcp', mediaType: 'application/mcp-server+json', serverName, state: 'installed' });
 		const lookups: string[][] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1395,11 +1395,11 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('looks MCP server names up again when the MCP registry changes and ignores answers from the previous one', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const registryChanged = store.add(new Emitter<IMcpGalleryManifest | null>());
 		const lookups: DeferredPromise<string>[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1455,10 +1455,10 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('installs a featured SDK marketplace plugin without local marketplace identity', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const calls: unknown[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1495,7 +1495,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		await provider.install(session, resource, CancellationToken.None);
 
 		assert.deepStrictEqual(calls, [{
-			provider: 'copilotcli',
+			provider: 'teenva',
 			request: { source: 'azure@awesome-copilot' },
 			session: session.toString(),
 			chat: session.toString(),
@@ -1506,7 +1506,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		let plugins: readonly IAgentPluginInstallation[] = [];
 		const calls: unknown[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1542,20 +1542,20 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			representativeQueries: [],
 			installation: { kind: 'providerPlugin' as const, name: 'azure', marketplace: 'awesome-copilot', marketplaceSource: 'GitHub: github/awesome-copilot' },
 		};
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		await provider.install(session, resource, CancellationToken.None);
 		const installations = await provider.getInstallations(session, CancellationToken.None);
 		await provider.uninstall(session, installations[0], CancellationToken.None);
 		assert.deepStrictEqual({ calls, remaining: await provider.getInstallations(session, CancellationToken.None) }, {
-			calls: [{ provider: 'copilotcli', request: { name: 'azure', marketplace: 'awesome-copilot', directSourceId: undefined }, session, chat: undefined }],
+			calls: [{ provider: 'teenva', request: { name: 'azure', marketplace: 'awesome-copilot', directSourceId: undefined }, session, chat: undefined }],
 			remaining: [],
 		});
 	});
 
 	test('preserves SDK plugin inventory when session-bound receipt inventory is unavailable', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend-session');
+		const session = URI.parse('agent-host-teenva:/frontend-session');
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1589,7 +1589,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('uses SDK direct-source IDs for same-name uninstall and refreshes through the selected backend', async () => {
-		const frontend = URI.parse('agent-host-copilotcli:/frontend');
+		const frontend = URI.parse('agent-host-teenva:/frontend');
 		const backend = URI.parse('vendor-session://host/opaque');
 		const chat = URI.parse('vendor-chat://host/opaque-peer');
 		const first = { name: 'same-name', marketplace: '', directSourceId: 'first-source' };
@@ -1599,7 +1599,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		const calls: unknown[] = [];
 		let changes = 0;
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1636,10 +1636,10 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		const remaining = await provider.getInstallations(frontend, CancellationToken.None);
 		assert.deepStrictEqual({ calls, changes, identities: installations.map(item => item.installationId), remaining: remaining.map(item => item.resource.identifier) }, {
 			calls: [
-				['list', 'copilotcli', backend, chat],
-				['list', 'copilotcli', backend, chat],
-				['uninstall', 'copilotcli', renamedSecond, backend, chat],
-				['list', 'copilotcli', backend, chat],
+				['list', 'teenva', backend, chat],
+				['list', 'teenva', backend, chat],
+				['uninstall', 'teenva', renamedSecond, backend, chat],
+				['list', 'teenva', backend, chat],
 			],
 			changes: 1,
 			identities: ['["plugin","direct","first-source"]', '["plugin","direct","second-source"]'],
@@ -1669,7 +1669,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('records plugin installations from the host inventory, also after a restart, without inventing installations', async () => {
-		const session = URI.parse('agent-host-copilotcli:/frontend');
+		const session = URI.parse('agent-host-teenva:/frontend');
 		const direct = { name: 'token-pacman', marketplace: '', directSourceId: 'direct-source', version: '1.0.0', resource: URI.file('/plugins/_direct/cache-id') };
 		const marketplace = { name: 'token-pacman', marketplace: 'awesome-copilot', version: '1.0.0' };
 		let inventory: readonly IAgentPluginInstallation[] = [direct, marketplace];
@@ -1679,7 +1679,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			override async listPluginInstallations() { return inventory; }
 		}();
 		const createProvider = () => store.add(createTestProvider(
-			'copilotcli', async () => true, hostService,
+			'teenva', async () => true, hostService,
 			new class extends mock<IAgentHostConnectionsService>() {
 				override resolveSessionResourceIdentity() { return undefined; }
 			}(),
@@ -1725,7 +1725,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		];
 		const warnings: string[] = [];
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1758,7 +1758,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	test('does not read local SDK inventory for a remote host session', async () => {
 		let localReads = 0;
 		const provider = store.add(createTestProvider(
-			'copilotcli',
+			'teenva',
 			async () => true,
 			new class extends mock<IAgentHostService>() {
 				override readonly onAgentHostStart = Event.None;
@@ -1784,7 +1784,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 	});
 
 	test('remote catalog install activates through the harness without local discovery or enablement', async () => {
-		const frontend = URI.parse('remote-host-copilotcli:/frontend');
+		const frontend = URI.parse('remote-host-teenva:/frontend');
 		const backend = URI.parse('other-agent://host/opaque-session');
 		const chat = URI.parse('other-chat://host/opaque-chat');
 		const directSourceId = await getCopilotCliPluginSourceId({ kind: 'github', repository: 'owner/repo', sha: 'revision', path: 'plugins/demo' });
@@ -1814,7 +1814,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 			}
 		}();
 		const provider = store.add(createTestProvider(
-			'copilotcli', async () => true,
+			'teenva', async () => true,
 			new class extends mock<IAgentHostService>() { }(),
 			new class extends mock<IAgentHostConnectionsService>() {
 				override resolveSessionResourceIdentity() { return { connectionAuthority: 'remote-host', backendSession: backend }; }
@@ -1834,10 +1834,10 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		const config = { type: McpServerType.REMOTE, url: 'https://example.com/mcp' } as const;
 		await provider.addGlobal('docs', config);
 		assert.deepStrictEqual(calls, [
-			['search', 'copilotcli', backend], ['prepare', 'copilotcli', backend],
-			['apply', 'copilotcli', { hostGeneration: 'generation', ownershipToken: 'token', operationId: 'operation' }],
-			['inventory', 'copilotcli', backend, chat], ['enable', 'copilotcli', directSourceId, true, 'global', backend, chat],
-			['mcp', 'copilotcli', 'docs', config],
+			['search', 'teenva', backend], ['prepare', 'teenva', backend],
+			['apply', 'teenva', { hostGeneration: 'generation', ownershipToken: 'token', operationId: 'operation' }],
+			['inventory', 'teenva', backend, chat], ['enable', 'teenva', directSourceId, true, 'global', backend, chat],
+			['mcp', 'teenva', 'docs', config],
 		]);
 	});
 
@@ -1847,7 +1847,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		const calls: unknown[][] = [];
 		const targets: unknown[] = [];
 		for (const authority of ['host-a', 'host-b']) {
-			const frontend = URI.parse(`remote-${authority}-copilotcli:/frontend`);
+			const frontend = URI.parse(`remote-${authority}-teenva:/frontend`);
 			const mapper = createAgentHostResourceUriMapper(authority);
 			const content = mapper.fromAgentHost(URI.file('/plugins/shared'));
 			const marketplace = { name: 'catalog', source: 'owner/repo', isDefault: false, managed: false, available: true, autoUpdate: true };
@@ -1888,7 +1888,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 				};
 			}();
 			const provider = store.add(createTestProvider(
-				'copilotcli', async () => { throw new Error('Local authentication must not run'); },
+				'teenva', async () => { throw new Error('Local authentication must not run'); },
 				new class extends mock<IAgentHostService>() { }(),
 				new class extends mock<IAgentHostConnectionsService>() {
 					override resolveSessionResourceIdentity(resource: URI) {
@@ -1934,17 +1934,17 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 		}
 		assert.deepStrictEqual({ calls, targets }, {
 			calls: ['host-a', 'host-b'].flatMap(authority => [
-				[authority, 'install', 'copilotcli', { source: 'owner/repo' }, backend, chat],
-				[authority, 'list', 'copilotcli', backend, chat],
-				[authority, 'add', 'copilotcli', undefined, 'owner/repo', undefined],
-				[authority, 'browse', 'copilotcli', backend, 'catalog', chat],
-				[authority, 'install', 'copilotcli', { source: 'shared@catalog' }, backend, chat],
-				[authority, 'inventory', 'copilotcli', backend, chat],
-				[authority, 'inventory', 'copilotcli', backend, chat],
-				[authority, 'uninstall', 'copilotcli', { name: 'shared', marketplace: 'catalog', directSourceId: undefined }, backend, chat],
-				[authority, 'refresh', 'copilotcli', backend, 'catalog', chat],
-				[authority, 'remove', 'copilotcli', backend, 'catalog', true, chat],
-				[authority, 'install', 'copilotcli', { source: 'reject' }, backend, chat],
+				[authority, 'install', 'teenva', { source: 'owner/repo' }, backend, chat],
+				[authority, 'list', 'teenva', backend, chat],
+				[authority, 'add', 'teenva', undefined, 'owner/repo', undefined],
+				[authority, 'browse', 'teenva', backend, 'catalog', chat],
+				[authority, 'install', 'teenva', { source: 'shared@catalog' }, backend, chat],
+				[authority, 'inventory', 'teenva', backend, chat],
+				[authority, 'inventory', 'teenva', backend, chat],
+				[authority, 'uninstall', 'teenva', { name: 'shared', marketplace: 'catalog', directSourceId: undefined }, backend, chat],
+				[authority, 'refresh', 'teenva', backend, 'catalog', chat],
+				[authority, 'remove', 'teenva', backend, 'catalog', true, chat],
+				[authority, 'install', 'teenva', { source: 'reject' }, backend, chat],
 			]),
 			targets: ['host-a', 'host-b'].map(authority => ({
 				kind: 'plugin', name: 'shared', uri: createAgentHostResourceUriMapper(authority).fromAgentHost(URI.file('/plugins/shared')),
@@ -1954,7 +1954,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 
 	suite('configured MCP installation', () => {
 		const sentinels = { region: 'SENTINEL-REGION-a1', tenant: 'SENTINEL-TENANT-b2', secret: 'SENTINEL-SECRET-c3' };
-		const backendSession = URI.parse('copilotcli:/backend-session');
+		const backendSession = URI.parse('teenva:/backend-session');
 		const configuration: IAgentCustomizationInstallationConfigurationRequest = {
 			kind: 'configuration', operationId: 'preparation', hostGeneration: 'generation', ownershipToken: 'token', displayName: 'Configured MCP', serverName: 'owner/configured',
 			target: 'owner/configured', recommendedChoiceId: 'remote:1',
@@ -1998,7 +1998,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 				}
 			}();
 			const provider = store.add(createTestProvider(
-				'copilotcli', async () => true,
+				'teenva', async () => true,
 				host,
 				new class extends mock<IAgentHostConnectionsService>() {
 					override resolveSessionResourceIdentity() { return { connectionAuthority: AMBIENT_AGENT_HOST_AUTHORITY, backendSession }; }
@@ -2027,7 +2027,7 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 
 		test('installs once with the answers of the configuration form, without a separate confirmation', async () => {
 			const { provider, calls } = createFlow({ answers });
-			await provider.install(URI.parse('agent-host-copilotcli:/frontend'), resource, CancellationToken.None);
+			await provider.install(URI.parse('agent-host-teenva:/frontend'), resource, CancellationToken.None);
 			assert.deepStrictEqual(calls, [
 				['prepare', backendSession.toString()],
 				['configure', true],
@@ -2037,13 +2037,13 @@ suite('AgentHostCustomizationMarketplaceInstallProvider', () => {
 
 		test('declining workspace trust stops before any connection call', async () => {
 			const { provider, calls } = createFlow({ trusted: false, grantTrust: false, answers });
-			await assert.rejects(provider.install(URI.parse('agent-host-copilotcli:/frontend'), resource, CancellationToken.None), /Canceled/);
+			await assert.rejects(provider.install(URI.parse('agent-host-teenva:/frontend'), resource, CancellationToken.None), /Canceled/);
 			assert.deepStrictEqual(calls, ['requestTrust']);
 		});
 
 		test('sends nothing when the configuration form is cancelled', async () => {
 			const { provider, calls } = createFlow();
-			await assert.rejects(provider.install(URI.parse('agent-host-copilotcli:/frontend'), resource, CancellationToken.None), /Canceled/);
+			await assert.rejects(provider.install(URI.parse('agent-host-teenva:/frontend'), resource, CancellationToken.None), /Canceled/);
 			assert.deepStrictEqual(calls, [['prepare', backendSession.toString()], ['configure', true]]);
 		});
 	});

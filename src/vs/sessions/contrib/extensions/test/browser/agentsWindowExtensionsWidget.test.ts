@@ -875,7 +875,7 @@ suite('AgentsWindowExtensionsWidget', () => {
 			return button.textContent;
 		}, 100, 30);
 
-		const confirmation = 'Do you want to uninstall \'Tools\'? Uninstalling it here also uninstalls it from VS Code. [Do not ask me again]';
+		const confirmation = 'Do you want to uninstall \'Tools\'? Uninstalling it here also uninstalls it from Teenva Coder. [Do not ask me again]';
 		assert.deepStrictEqual({ ariaLabel, menus, dialogs, calls, restart, rows: container.querySelectorAll('.monaco-list-row').length }, {
 			ariaLabel: 'More Actions for Tools',
 			// Only asks for more input while uninstalling asks for confirmation.

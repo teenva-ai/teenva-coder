@@ -384,6 +384,14 @@ function isOnlyToolMarkup(text: string): boolean {
 	return rest.trim().length === 0;
 }
 
+/** The server could not read a tool call the model left open, for example `unfinished parameter "files"`. */
+export const UNREADABLE_CALL = /\bparse \S+ call to\b|unfinished parameter/i;
+
+/** The model's own reply was incomplete. Sending the same request again often breaks again, so the retry says what went wrong. */
+export function isBrokenReply(error: ModelError): boolean {
+	return /^The model stream ended|unfinished tool call/.test(error.message);
+}
+
 /** Ollama 0.40 forwards llama-server's 400, or its own 413, with one of these phrases. */
 const CONTEXT_OVERFLOW = /context_length_exceeded|context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
 
@@ -393,6 +401,9 @@ function errorForStatus(status: number, body: string, retryAfter?: string): Mode
 	}
 	if ((status === 400 || status === 413) && CONTEXT_OVERFLOW.test(body)) {
 		return new ModelError('The request exceeded the model context window', 'overflow', status, retryAfter);
+	}
+	if (status >= 500 && UNREADABLE_CALL.test(body)) {
+		return new ModelError(`The model sent an unfinished tool call (${status})`, 'retryable', status, retryAfter);
 	}
 	if (status === 408 || status === 429 || status >= 500) {
 		return new ModelError(`The model endpoint returned ${status}`, 'retryable', status, retryAfter);

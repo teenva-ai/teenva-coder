@@ -2162,10 +2162,10 @@ suite('ChatListRenderer', () => {
 		test('hides local Copilot and Agent Host Copilot response identity', () => {
 			assert.deepStrictEqual([
 				shouldHideChatUserIdentity('GitHub Copilot', URI.from({ scheme: 'vscode-chat-editor' }), true, false, false),
-				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'agent-host-copilotcli' }), true, false, false),
-				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'agent-host-copilotcli' }), false, false, false),
-				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'remote-test-authority-copilotcli' }), true, false, false),
-				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'remote-test-authority-copilotcli' }), false, false, false),
+				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'agent-host-teenva' }), true, false, false),
+				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'agent-host-teenva' }), false, false, false),
+				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'remote-test-authority-teenva' }), true, false, false),
+				shouldHideChatUserIdentity('Copilot', URI.from({ scheme: 'remote-test-authority-teenva' }), false, false, false),
 				shouldHideChatUserIdentity('Claude', URI.from({ scheme: 'remote-test-authority-claude' }), true, false, false),
 				shouldHideChatUserIdentity('Claude', URI.from({ scheme: 'agent-host-claude' }), true, false, false),
 				shouldHideChatUserIdentity('Claude', URI.from({ scheme: 'agent-host-claude' }), true, true, false),
@@ -2781,7 +2781,7 @@ suite('ChatListRenderer', () => {
 			override getWidgetBySessionResource() { return widget; }
 		}();
 		const { disposables, instantiationService, model, viewModel, request, container, renderer, template, node } = createPersistentProgressRenderer({
-			sessionResource: URI.from({ scheme: 'agent-host-copilotcli', path: '/notice-placement' }),
+			sessionResource: URI.from({ scheme: 'agent-host-teenva', path: '/notice-placement' }),
 			chatWidgetService,
 		});
 		const inputUri = URI.parse('test:notice-input');
@@ -4454,7 +4454,7 @@ suite('ChatListRenderer', () => {
 			const { instantiationService, model, request, renderer, template, node } = createPersistentProgressRenderer();
 			renderer.layout(600);
 			const prompt = '{"prompt":"Draw a puppy"}';
-			const backendSession = URI.parse(`${toolName === 'image_generation' ? 'copilotcli' : 'codex'}:/image-progress`);
+			const backendSession = URI.parse(`${toolName === 'image_generation' ? 'teenva' : 'codex'}:/image-progress`);
 			const toolCall: ToolCallRunningState = {
 				toolCallId: 'image-1',
 				toolName,
@@ -6019,7 +6019,7 @@ suite('ChatListRenderer', () => {
 			for (const firstResultSuccess of [true, false]) {
 				test(`overlapping image generations keep one placeholder and reveal terminal dropdowns for ${toolName} when call ${firstToFinish} ${firstResultSuccess ? 'succeeds' : 'fails'} first`, async () => {
 					const { model, request, renderer, template, node } = createPersistentProgressRenderer();
-					const backendSession = URI.parse(`${toolName === 'image_generation' ? 'copilotcli' : 'codex'}:/overlapping-images`);
+					const backendSession = URI.parse(`${toolName === 'image_generation' ? 'teenva' : 'codex'}:/overlapping-images`);
 					const calls: ToolCallRunningState[] = [0, 1].map(index => ({
 						toolCallId: `image-${index}`,
 						toolName,
@@ -6158,7 +6158,7 @@ suite('ChatListRenderer', () => {
 	for (const storage of ['json', 'operationLog'] as const) {
 		for (const count of [1, 5]) {
 			test(`${count} generated images survive ${storage} reload into a fresh model and renderer`, async () => {
-				const sessionResource = URI.parse('agent-host-copilotcli:/image-persistence');
+				const sessionResource = URI.parse('agent-host-teenva:/image-persistence');
 				const live = createPersistentProgressRenderer({ sessionResource });
 				const imageData = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff'].slice(0, count).map((color, index) => {
 					const canvas = dom.$<HTMLCanvasElement>('canvas', { width: 48 + index, height: 32 + index });
@@ -16421,7 +16421,7 @@ suite('ChatListRenderer', () => {
 			assert.ok(footer && logo, template.value.innerHTML);
 			tools[1].toolSpecificData = {
 				kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: true, isChatAvailable: true,
-				chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+				chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 			};
 			tools[1].notifyToolSpecificDataChanged();
 			render();
@@ -16446,7 +16446,7 @@ suite('ChatListRenderer', () => {
 			context.configurationService.setUserConfiguration(ChatConfiguration.ThinkingGenerateTitles, false);
 			const agent = createSubagentTool('agent', {
 				kind: 'subagent', description: 'Track faint investigation', hasStarted: true, isActive: true, isChatAvailable: true,
-				chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/agent',
+				chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/agent',
 			});
 			context.model.acceptResponseProgress(context.request, agent);
 			await agent.didExecuteTool(undefined);
@@ -16504,7 +16504,7 @@ suite('ChatListRenderer', () => {
 		const launch = async (toolCallId: string, description: string) => {
 			const agent = createSubagentTool(toolCallId, {
 				kind: 'subagent', description, hasStarted: true, isActive: true, isChatAvailable: true,
-				chatResource: `ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/${toolCallId}`,
+				chatResource: `ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/${toolCallId}`,
 			});
 			context.model.acceptResponseProgress(context.request, agent);
 			await agent.didExecuteTool(undefined);
@@ -16757,7 +16757,7 @@ suite('ChatListRenderer', () => {
 				for (let i = 0; i < 4; i++) {
 					const agent = createSubagentTool(`agent-${i}`, {
 						kind: 'subagent', description: `Review ${i}`, hasStarted: true, isActive: true, isChatAvailable: true,
-						chatResource: `ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/agent-${i}`,
+						chatResource: `ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/agent-${i}`,
 					});
 					context.model.acceptResponseProgress(context.request, agent);
 					await agent.didExecuteTool(undefined);
@@ -17946,7 +17946,7 @@ suite('ChatListRenderer', () => {
 
 		invocation.toolSpecificData = {
 			kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: true, isChatAvailable: true,
-			chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+			chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 		};
 		invocation.notifyToolSpecificDataChanged();
 		const subagent = template.renderedParts?.find(part => part instanceof ChatSubagentContentPart);
@@ -18029,7 +18029,7 @@ suite('ChatListRenderer', () => {
 
 				invocation.toolSpecificData = {
 					kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: true, isChatAvailable: true,
-					chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+					chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 				};
 				invocation.notifyToolSpecificDataChanged();
 				render();
@@ -18101,7 +18101,7 @@ suite('ChatListRenderer', () => {
 		assert.strictEqual(groupsBefore.length, 2);
 		launch.toolSpecificData = {
 			kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: true, isChatAvailable: true,
-			chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+			chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 		};
 		launch.notifyToolSpecificDataChanged();
 		render();
@@ -18175,7 +18175,7 @@ suite('ChatListRenderer', () => {
 
 			launch.toolSpecificData = {
 				kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: true, isChatAvailable: true,
-				chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+				chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 			};
 			launch.notifyToolSpecificDataChanged();
 			render();
@@ -18202,7 +18202,7 @@ suite('ChatListRenderer', () => {
 			const { disposables, model, request, template, render } = createBackgroundSubagentRenderer();
 			const data: IChatSubagentToolInvocationData = {
 				kind: 'subagent', description: 'Review changes', hasStarted, isActive: true, isChatAvailable: hasStarted,
-				chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+				chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 			};
 			const invocation = new ChatToolInvocation({
 				invocationMessage: 'Delegating work', toolSpecificData: data,
@@ -18250,7 +18250,7 @@ suite('ChatListRenderer', () => {
 		const { disposables, model, request, template, render } = createBackgroundSubagentRenderer();
 		const data: IChatSubagentToolInvocationData = {
 			kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: true, isChatAvailable: true,
-			chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+			chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 		};
 		const invocation = createSubagentTool('launch', data);
 		const ordinary = new ChatToolInvocation(
@@ -18289,7 +18289,7 @@ suite('ChatListRenderer', () => {
 			installSubagentPillRenderer(instantiationService);
 			const data: IChatSubagentToolInvocationData = {
 				kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: true, isChatAvailable: true,
-				chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+				chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 			};
 			const ordinary = new ChatToolInvocation(
 				{ invocationMessage: 'Checking work', pastTenseMessage: 'Checked work' },
@@ -18346,7 +18346,7 @@ suite('ChatListRenderer', () => {
 		const { disposables, model, request, template, render } = createBackgroundSubagentRenderer();
 		const data: IChatSubagentToolInvocationData = {
 			kind: 'subagent', description: 'Review changes', hasStarted: true, isActive: false, isChatAvailable: true,
-			chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/launch',
+			chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/launch',
 		};
 		const invocation = createSubagentTool('launch', data);
 		model.acceptResponseProgress(request, invocation);
@@ -18385,11 +18385,11 @@ suite('ChatListRenderer', () => {
 		const { disposables, model, request, template, render } = createBackgroundSubagentRenderer();
 		const root = createSubagentTool('root', {
 			kind: 'subagent', description: 'Root reviewer', hasStarted: true, isActive: false, isChatAvailable: true,
-			chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/root',
+			chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/root',
 		});
 		const nestedData: IChatSubagentToolInvocationData = {
 			kind: 'subagent', description: 'Nested reviewer', hasStarted: false, isActive: true, isChatAvailable: false,
-			chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/nested',
+			chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/nested',
 		};
 		const nested = createSubagentTool('nested', nestedData, root.toolCallId);
 		model.acceptResponseProgress(request, { kind: 'markdownContent', content: new MarkdownString('Earlier work.') });
@@ -18427,7 +18427,7 @@ suite('ChatListRenderer', () => {
 		const { disposables, model, viewModel, request, template, renderer, render } = createBackgroundSubagentRenderer();
 		const data: IChatSubagentToolInvocationData = {
 			kind: 'subagent', description: 'Original child', hasStarted: true, isActive: true, isChatAvailable: true,
-			chatResource: 'ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/original',
+			chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/original',
 		};
 		const invocation = createSubagentTool('original', data);
 		model.acceptResponseProgress(request, invocation);

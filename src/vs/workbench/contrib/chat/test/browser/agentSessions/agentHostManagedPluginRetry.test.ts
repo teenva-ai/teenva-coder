@@ -19,7 +19,7 @@ import { AGENT_HOST_RETRY_MANAGED_PLUGINS_COMMAND_ID } from '../../../browser/ag
 
 suite('AgentHostManagedPluginRetry', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const target = { provider: 'copilotcli', session: 'copilotcli:/owner', chat: 'copilotcli:/owner#peer' };
+	const target = { provider: 'teenva', session: 'teenva:/owner', chat: 'teenva:/owner#peer' };
 
 	async function retry(outcome: readonly IAgentManagedPluginRetryEntry[] | Error, args: unknown = target, chatEnabled = true) {
 		const requests: unknown[] = [];
@@ -56,7 +56,7 @@ suite('AgentHostManagedPluginRetry', () => {
 	}
 
 	const progress = [{ telemetry: 'plugins.managed.retry', title: 'Preparing plugins required by your organization...' }];
-	const request = [['copilotcli', 'copilotcli:/owner', 'copilotcli:/owner#peer']];
+	const request = [['teenva', 'teenva:/owner', 'teenva:/owner#peer']];
 
 	test('reports the failed plugins with their errors as a warning', async () => {
 		assert.deepStrictEqual(await retry([
@@ -97,7 +97,7 @@ suite('AgentHostManagedPluginRetry', () => {
 	});
 
 	test('ignores malformed arguments and disabled chat', async () => {
-		const malformed = await retry([], { provider: 'copilotcli', session: 'copilotcli:/owner' });
+		const malformed = await retry([], { provider: 'teenva', session: 'teenva:/owner' });
 		const disabled = await retry([], target, false);
 		assert.deepStrictEqual({ malformed, disabled }, {
 			malformed: { requests: [], progress: [], notifications: [] },

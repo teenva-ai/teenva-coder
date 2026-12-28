@@ -52,8 +52,8 @@ suite('AgentHostWorktreeLocations', () => {
 	 */
 	function session(workingDirectoryPath: string, projectPath: string | undefined, options: { readonly provider?: string; readonly archived?: boolean; readonly branchName?: string } = {}): SessionSummary {
 		return upcastPartial<SessionSummary>({
-			resource: AgentSession.uri(options.provider ?? 'copilotcli', workingDirectoryPath.replace(/\W/g, '-')).toString(),
-			provider: options.provider ?? 'copilotcli',
+			resource: AgentSession.uri(options.provider ?? 'teenva', workingDirectoryPath.replace(/\W/g, '-')).toString(),
+			provider: options.provider ?? 'teenva',
 			title: workingDirectoryPath,
 			status: SessionStatus.Idle | (options.archived ? SessionStatus.IsArchived : 0),
 			createdAt: new Date(0).toISOString(),
@@ -65,7 +65,7 @@ suite('AgentHostWorktreeLocations', () => {
 	}
 
 	/**
-	 * A provider over the sessions the local agent host lists, once `loading` completes (`listFailures` listings fail first), and its one agent `copilotcli`, once
+	 * A provider over the sessions the local agent host lists, once `loading` completes (`listFailures` listings fail first), and its one agent `teenva`, once
 	 * `started` (by default). The shared sessions model, which extensions also
 	 * feed, has `sharedModel`. A folder in `realpaths` has that real path, read once `realpathHeld` completes;
 	 * `realpathFailures` reads fail first.
@@ -75,7 +75,7 @@ suite('AgentHostWorktreeLocations', () => {
 		// The local agent host: what it lists, and tells of
 		let listed = [...sessions];
 		let listings = 0;
-		let rootState: RootState | undefined = options.started === false ? undefined : advertising('copilotcli');
+		let rootState: RootState | undefined = options.started === false ? undefined : advertising('teenva');
 		const onDidChangeRootState = store.add(new Emitter<RootState>());
 		const onDidNotification = store.add(new Emitter<INotification>());
 		instantiationService.stub(IAgentHostService, upcastPartial<IAgentHostService>({
@@ -262,7 +262,7 @@ suite('AgentHostWorktreeLocations', () => {
 			return { offered: paths(await service.getLocations(primary, CancellationToken.None)), resolved, changes };
 		};
 		const beforeStart = await state();
-		provider.changeRootState(advertising('copilotcli'));
+		provider.changeRootState(advertising('teenva'));
 		const advertised = await state();
 		provider.changeRootState(advertising('claude'));
 		const removed = await state();
@@ -390,13 +390,13 @@ suite('AgentHostWorktreeLocations', () => {
 		}));
 		// Such as its terminals, configuration or active sessions changing: the same agents
 		for (let change = 0; change < 5; change++) {
-			provider.changeRootState(advertising('copilotcli'));
+			provider.changeRootState(advertising('teenva'));
 			await tick();
 		}
 		const unrelated = { changes, listings: provider.listings() };
 		// It can list them again, and its agents change
 		options.listFailures = 0;
-		provider.changeRootState(advertising('copilotcli', 'claude'));
+		provider.changeRootState(advertising('teenva', 'claude'));
 		await tick();
 
 		assert.deepStrictEqual({ unrelated, listings: provider.listings(), offered: paths(await provider.provideLocations(primary, CancellationToken.None)) }, {
@@ -411,7 +411,7 @@ suite('AgentHostWorktreeLocations', () => {
 		await provider.provideLocations(primary, CancellationToken.None);
 		await tick();
 		const beforeStart = provider.listings();
-		provider.changeRootState(advertising('copilotcli'));
+		provider.changeRootState(advertising('teenva'));
 		await tick();
 
 		assert.deepStrictEqual({ beforeStart, listings: provider.listings(), offered: paths(await provider.provideLocations(primary, CancellationToken.None)) }, { beforeStart: 0, listings: 1, offered: ['/work/vscode.worktrees/feature'] });

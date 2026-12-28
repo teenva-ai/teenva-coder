@@ -229,8 +229,8 @@ export interface IChatSessionsExtensionPoint {
 	readonly supportsAutoModel?: boolean;
 	/**
 	 * Logical Agent Host provider ID for Agent Host-backed chat sessions.
-	 * For example, both local `agent-host-copilotcli` and remote
-	 * `remote-{authority}-copilotcli` sessions use `copilotcli`.
+	 * For example, both local `agent-host-teenva` and remote
+	 * `remote-{authority}-teenva` sessions use `teenva`.
 	 */
 	readonly agentHostProviderId?: string;
 	/**
@@ -417,7 +417,7 @@ export function isTerminalCommandPrompt(text: string, prefix: string | undefined
  * A set of well-known session types
  */
 export namespace SessionType {
-	export const CopilotCLI = 'copilotcli';
+	export const CopilotCLI = 'teenva';
 	export const CopilotCloud = 'copilot-cloud-agent';
 	/** Core-owned conversations for existing GitHub automation tasks opened from History. */
 	export const CloudAutomationRun = 'cloud-automation-run';
@@ -426,7 +426,7 @@ export namespace SessionType {
 	export const Local = 'local';
 	export const Codex = 'openai-codex';
 	export const Growth = 'copilot-growth';
-	export const AgentHostCopilot = 'agent-host-copilotcli';
+	export const AgentHostCopilot = 'agent-host-teenva';
 	export const AgentHostClaude = 'agent-host-claude';
 	export const AgentHostCodex = 'agent-host-codex';
 }

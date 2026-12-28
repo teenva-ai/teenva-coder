@@ -277,7 +277,7 @@ function safeStringify(value: unknown): string {
 
 export type AutoApproveLevel = 'default' | 'assisted' | 'autoApprove';
 
-export type SessionMode = 'interactive' | 'plan' | 'autopilot';
+export type SessionMode = 'interactive' | 'plan' | 'ask' | 'autopilot';
 
 /** Additive permission lists with deny-before-ask-before-allow precedence. */
 export interface IPermissionsValue {
@@ -427,15 +427,17 @@ export const platformSessionSchema = createSchema({
 		type: 'string',
 		title: localize('agentHost.sessionConfig.mode', "Agent Mode"),
 		description: localize('agentHost.sessionConfig.modeDescription', "How the agent should approach this turn"),
-		enum: ['interactive', 'plan', 'autopilot'],
+		enum: ['interactive', 'plan', 'ask', 'autopilot'],
 		enumLabels: [
-			localize('agentHost.sessionConfig.mode.interactive', "Interactive"),
+			localize('agentHost.sessionConfig.mode.agent', "Agent"),
 			localize('agentHost.sessionConfig.mode.plan', "Plan"),
+			localize('agentHost.sessionConfig.mode.ask', "Ask"),
 			localize('agentHost.sessionConfig.mode.autopilot', "Autopilot"),
 		],
 		enumDescriptions: [
 			localize('agentHost.sessionConfig.mode.interactiveDescription', "Step-by-step collaboration"),
 			localize('agentHost.sessionConfig.mode.planDescription', "Plan first, execute when ready"),
+			localize('agentHost.sessionConfig.mode.askDescription', "Answers questions without changing files"),
 			localize('agentHost.sessionConfig.mode.autopilotDescription', "Works autonomously within permissions"),
 		],
 		default: 'interactive',
@@ -783,8 +785,8 @@ export const agentHostResumeSessionsConfiguration = {
 	type: 'string' as const,
 	enum: [AgentHostResumeSessionsMode.AfterRestart, AgentHostResumeSessionsMode.AfterShutdown, AgentHostResumeSessionsMode.Off],
 	enumDescriptions: [
-		localize('agentHost.config.resumeSessions.afterRestart', "Continue working sessions after VS Code restarts itself, for example to install an update, but not after it quits."),
-		localize('agentHost.config.resumeSessions.afterShutdown', "Continue working sessions whenever VS Code starts again after it shut down, including after it quits."),
+		localize('agentHost.config.resumeSessions.afterRestart', "Continue working sessions after Teenva Coder restarts itself, for example to install an update, but not after it quits."),
+		localize('agentHost.config.resumeSessions.afterShutdown', "Continue working sessions whenever Teenva Coder starts again after it shut down, including after it quits."),
 		localize('agentHost.config.resumeSessions.off', "Never continue working sessions automatically."),
 	],
 	default: AgentHostResumeSessionsMode.AfterRestart,
@@ -1028,7 +1030,7 @@ export const platformRootSchema = createSchema({
 	[AgentHostGlobalAutoApproveEnabledConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.globalAutoApproveEnabled.title', "Global Auto Approve"),
-		description: localize('agentHost.config.globalAutoApproveEnabled.description', "Whether VS Code's global auto-approve setting is enabled. When `true`, every tool call is auto-approved, equivalent to a session using Allow all."),
+		description: localize('agentHost.config.globalAutoApproveEnabled.description', "Whether Teenva Coder's global auto-approve setting is enabled. When `true`, every tool call is auto-approved, equivalent to a session using Allow all."),
 		default: false,
 	}),
 	[AgentHostAutoApprovePolicyRestrictedConfigKey]: schemaProperty<boolean>({
@@ -1060,13 +1062,13 @@ export const platformRootSchema = createSchema({
 	[AgentHostHooksEnabledConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.hooksEnabled.title', "Hooks"),
-		description: localize('agentHost.config.hooksEnabled.description', "Whether VS Code's `chat.useHooks` setting allows hooks. When `false`, Teenva AI sessions run no repository, user, plugin or custom agent hooks. Managed policy hooks, and hooks of plugins that managed policy requires, still run."),
+		description: localize('agentHost.config.hooksEnabled.description', "Whether Teenva Coder's `chat.useHooks` setting allows hooks. When `false`, Teenva AI sessions run no repository, user, plugin or custom agent hooks. Managed policy hooks, and hooks of plugins that managed policy requires, still run."),
 		default: true,
 	}),
 	[AgentHostAutoReplyEnabledConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.autoReplyEnabled.title', "Auto Reply"),
-		description: localize('agentHost.config.autoReplyEnabled.description', "Whether VS Code's auto-reply setting is enabled. When `true`, `ask_user` questions are auto-answered instead of blocking on the user, mirroring autopilot mode."),
+		description: localize('agentHost.config.autoReplyEnabled.description', "Whether Teenva Coder's auto-reply setting is enabled. When `true`, `ask_user` questions are auto-answered instead of blocking on the user, mirroring autopilot mode."),
 		default: false,
 	}),
 	[AgentHostNextActionPredictionEnabledConfigKey]: schemaProperty<boolean>({
@@ -1078,19 +1080,19 @@ export const platformRootSchema = createSchema({
 	[AgentHostNextActionPredictionWorkIqConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.nextActionPredictionWorkIq.title', "Next Action Prediction: Work IQ"),
-		description: localize('agentHost.config.nextActionPredictionWorkIq.description', "VS Code's `chat.nextActionPrediction.workiq.enabled` setting: the `workIq` option."),
+		description: localize('agentHost.config.nextActionPredictionWorkIq.description', "Teenva Coder's `chat.nextActionPrediction.workiq.enabled` setting: the `workIq` option."),
 		default: false,
 	}),
 	[AgentHostNextActionPredictionHarnessAnswerQuestionsConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.nextActionPredictionHarnessAnswerQuestions.title', "Next Action Prediction: Answer Questions in Autopilot"),
-		description: localize('agentHost.config.nextActionPredictionHarnessAnswerQuestions.description', "VS Code's `chat.nextActionPrediction.harness.answerQuestions` setting: whether, in autopilot, Next Action Prediction answers the agent's questions with the reply it predicts, instead of telling the agent the user is not available."),
+		description: localize('agentHost.config.nextActionPredictionHarnessAnswerQuestions.description', "Teenva Coder's `chat.nextActionPrediction.harness.answerQuestions` setting: whether, in autopilot, Next Action Prediction answers the agent's questions with the reply it predicts, instead of telling the agent the user is not available."),
 		default: false,
 	}),
 	[AgentHostNextActionPredictionHarnessApplySteersConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.nextActionPredictionHarnessApplySteers.title', "Next Action Prediction: Apply Steers in Autopilot"),
-		description: localize('agentHost.config.nextActionPredictionHarnessApplySteers.description', "VS Code's `chat.nextActionPrediction.harness.applySteers` setting: whether, in autopilot, Next Action Prediction sends its steers to the running agent itself."),
+		description: localize('agentHost.config.nextActionPredictionHarnessApplySteers.description', "Teenva Coder's `chat.nextActionPrediction.harness.applySteers` setting: whether, in autopilot, Next Action Prediction sends its steers to the running agent itself."),
 		default: false,
 	}),
 	[AgentHostSystemProxyEnabledConfigKey]: schemaProperty<boolean>({
@@ -1126,7 +1128,7 @@ export const platformRootSchema = createSchema({
 	[AgentHostMcpGalleryServiceUrlConfigKey]: schemaProperty<string>({
 		type: 'string',
 		title: localize('agentHost.config.mcpGalleryServiceUrl.title', "MCP Gallery Service URL"),
-		description: localize('agentHost.config.mcpGalleryServiceUrl.description', "The MCP Gallery service URL configured in VS Code. The agent host downloads MCP server details for installation from this gallery itself, including when it is on a private network. Empty when no gallery is configured."),
+		description: localize('agentHost.config.mcpGalleryServiceUrl.description', "The MCP Gallery service URL configured in Teenva Coder. The agent host downloads MCP server details for installation from this gallery itself, including when it is on a private network. Empty when no gallery is configured."),
 		default: '',
 	}),
 	[AgentHostMcpSamplingAllowedServersConfigKey]: schemaProperty<string[]>({

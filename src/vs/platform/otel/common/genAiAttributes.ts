@@ -5,7 +5,7 @@
 
 /**
  * Platform-side mirror of the extension's GenAI attribute constants.
- * Kept intentionally in sync with `extensions/copilot/src/platform/otel/common/genAiAttributes.ts`.
+ * Kept intentionally in sync with `extensions/teenva-agent/src/platform/otel/common/genAiAttributes.ts`.
  */
 
 // gen_ai.operation.name values
@@ -89,6 +89,6 @@ export const CopilotChatAttr = {
  * (read by the bridge processor; the host itself does not produce these).
  */
 export const CopilotCliSdkAttr = {
-	HOOK_TYPE: 'github.copilot.hook.type',
-	HOOK_INVOCATION_ID: 'github.copilot.hook.invocation_id',
+	HOOK_TYPE: 'teenva.agent.hook.type',
+	HOOK_INVOCATION_ID: 'teenva.agent.hook.invocation_id',
 } as const;

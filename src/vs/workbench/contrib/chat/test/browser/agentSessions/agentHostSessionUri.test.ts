@@ -32,11 +32,11 @@ suite('Agent Host committed configuration identity', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('a subagent\'s sandbox state is the one the chat that spawned it runs with', () => {
-		const session = 'copilotcli:/sandboxed';
+		const session = 'teenva:/sandboxed';
 		const [main, peer, subagent] = [buildDefaultChatUri(session), buildChatUri(session, 'peer'), buildChatUri(session, 'subagent')];
 		const summary = (resource: string, origin?: ChatSummary['origin']): ChatSummary => ({ resource, title: resource, status: SessionStatus.Idle, modifiedAt: new Date(0).toISOString(), ...(origin ? { origin } : {}) });
 		const state: SessionState = {
-			provider: 'copilotcli', title: 'sandboxed', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat: main,
+			provider: 'teenva', title: 'sandboxed', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat: main,
 			chats: [summary(main), summary(peer), summary(subagent, { kind: ChatOriginKind.Tool, chat: peer, toolCallId: 't' })],
 			_meta: withChatSandboxState(withSessionSandboxState(undefined, { enabled: false }), peer, { enabled: true }),
 		};
@@ -77,13 +77,13 @@ suite('Agent Host committed configuration identity', () => {
 	});
 
 	test('a chat reads its own values and its changes go to the chat or its session by property', async () => {
-		const resource = URI.parse('agent-host-copilotcli:/shared').with({ fragment: 'peer' });
-		const backendSession = URI.parse('copilotcli:/shared');
+		const resource = URI.parse('agent-host-teenva:/shared').with({ fragment: 'peer' });
+		const backendSession = URI.parse('teenva:/shared');
 		const peer = buildChatUri(backendSession, 'peer');
 		const summary: ChatSummary = { resource: peer, title: 'Peer', status: SessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
 		const states = new Map<string, SessionState | ChatState>([
 			[backendSession.toString(), {
-				provider: 'copilotcli', title: 'Shared', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
+				provider: 'teenva', title: 'Shared', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
 				chats: [summary], defaultChat: buildDefaultChatUri(backendSession),
 				config: {
 					schema: {
@@ -141,13 +141,13 @@ suite('Agent Host committed configuration identity', () => {
 	});
 
 	test('a chat on another agent reads its own schema from its state, never the session\'s, and writes only its chat-settable properties', async () => {
-		const resource = URI.parse('agent-host-copilotcli:/mixed').with({ fragment: 'peer' });
-		const backendSession = URI.parse('copilotcli:/mixed');
+		const resource = URI.parse('agent-host-teenva:/mixed').with({ fragment: 'peer' });
+		const backendSession = URI.parse('teenva:/mixed');
 		const peer = buildChatUri(backendSession, 'peer');
 		const summary: ChatSummary = { resource: peer, title: 'Peer', status: SessionStatus.Idle, modifiedAt: new Date(0).toISOString(), provider: 'claude' };
 		const states = new Map<string, SessionState | ChatState>([
 			[backendSession.toString(), {
-				provider: 'copilotcli', title: 'Mixed', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
+				provider: 'teenva', title: 'Mixed', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
 				chats: [summary], defaultChat: buildDefaultChatUri(backendSession), workingDirectories: ['file:///repo'],
 				config: {
 					schema: { type: 'object', properties: { mode: { type: 'string', title: 'Mode', enum: ['interactive', 'plan'], sessionMutable: true, chatMutable: true }, isolation: { type: 'string', title: 'Isolation', enum: ['folder', 'worktree'], sessionMutable: true } } },
@@ -204,11 +204,11 @@ suite('Agent Host committed configuration identity', () => {
 	});
 
 	test('a change from the default chat writes what the session may set to the session on a host that applies it to the default chat (chats with their own agents on), and to the default chat otherwise', () => {
-		const backendSession = URI.parse('copilotcli:/main');
+		const backendSession = URI.parse('teenva:/main');
 		const main = buildDefaultChatUri(backendSession);
 		const summary: ChatSummary = { resource: main, title: 'Main', status: SessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
 		const state: SessionState = {
-			provider: 'copilotcli', title: 'Main', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: main,
+			provider: 'teenva', title: 'Main', status: SessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: main,
 			config: {
 				schema: {
 					type: 'object', properties: {
@@ -288,7 +288,7 @@ suite('Agent Host committed configuration identity', () => {
 		});
 	});
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		for (const backendResource of [`${provider}:/shared`, 'ahp-session:/shared', 'session-store://tenant/shared?revision%3D2']) {
 			test(`${provider} config changes use the advertised backend ${backendResource}`, async () => {
 				const resource = URI.parse(`agent-host-${provider}:/shared`);

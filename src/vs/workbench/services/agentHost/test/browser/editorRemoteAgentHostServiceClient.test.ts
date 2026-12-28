@@ -144,25 +144,25 @@ suite('EditorRemoteAgentHostServiceClient', () => {
 			removePluginMarketplace: async (...args) => { calls.push(['remove', ...args]); return { removed: true }; },
 			refreshPluginMarketplaces: async (...args) => { calls.push(['refresh', ...args]); return []; },
 		}, 'wsl+test');
-		await service.installPlugin!('copilotcli', { source: 'sample@test' }, session, chat);
-		await service.listPluginInstallations!('copilotcli', session, chat);
-		await service.uninstallPlugin!('copilotcli', { name: 'sample', marketplace: 'test' }, session, chat);
-		await service.setPluginEnabled!('copilotcli', 'sample@test', null, 'repository', session, chat);
-		await service.listPluginMarketplaces!('copilotcli', session, chat);
-		await service.addPluginMarketplace!('copilotcli', session, 'repo', chat);
-		await service.browsePluginMarketplace!('copilotcli', session, 'test', chat);
-		await service.removePluginMarketplace!('copilotcli', session, 'test', true, chat);
-		await service.refreshPluginMarketplaces!('copilotcli', session, 'test', chat);
+		await service.installPlugin!('teenva', { source: 'sample@test' }, session, chat);
+		await service.listPluginInstallations!('teenva', session, chat);
+		await service.uninstallPlugin!('teenva', { name: 'sample', marketplace: 'test' }, session, chat);
+		await service.setPluginEnabled!('teenva', 'sample@test', null, 'repository', session, chat);
+		await service.listPluginMarketplaces!('teenva', session, chat);
+		await service.addPluginMarketplace!('teenva', session, 'repo', chat);
+		await service.browsePluginMarketplace!('teenva', session, 'test', chat);
+		await service.removePluginMarketplace!('teenva', session, 'test', true, chat);
+		await service.refreshPluginMarketplaces!('teenva', session, 'test', chat);
 		assert.deepStrictEqual(calls, [
-			['install', 'copilotcli', { source: 'sample@test' }, session, chat],
-			['inventory', 'copilotcli', session, chat],
-			['uninstall', 'copilotcli', { name: 'sample', marketplace: 'test' }, session, chat],
-			['enable', 'copilotcli', 'sample@test', null, 'repository', session, chat],
-			['list', 'copilotcli', session, chat],
-			['add', 'copilotcli', session, 'repo', chat],
-			['browse', 'copilotcli', session, 'test', chat],
-			['remove', 'copilotcli', session, 'test', true, chat],
-			['refresh', 'copilotcli', session, 'test', chat],
+			['install', 'teenva', { source: 'sample@test' }, session, chat],
+			['inventory', 'teenva', session, chat],
+			['uninstall', 'teenva', { name: 'sample', marketplace: 'test' }, session, chat],
+			['enable', 'teenva', 'sample@test', null, 'repository', session, chat],
+			['list', 'teenva', session, chat],
+			['add', 'teenva', session, 'repo', chat],
+			['browse', 'teenva', session, 'test', chat],
+			['remove', 'teenva', session, 'test', true, chat],
+			['refresh', 'teenva', session, 'test', chat],
 		]);
 	});
 

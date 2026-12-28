@@ -149,7 +149,7 @@ suite('InlineChatEditReviewSession', () => {
 		const collection = new ServiceCollection();
 		collection.set(IAgentHostConnectionsService, new class extends mock<IAgentHostConnectionsService>() {
 			override resolveSessionResourceIdentity() {
-				return { connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/owner-session') };
+				return { connectionAuthority: 'local', backendSession: URI.parse('teenva:/owner-session') };
 			}
 		}());
 		collection.set(IAiEditTelemetryService, new class extends mock<IAiEditTelemetryService>() {
@@ -385,7 +385,7 @@ suite('InlineChatEditReviewSession', () => {
 
 	for (const outcome of ['accepted', 'rejected'] as const) {
 		test(`attributes AH inline review ${outcome} edits to their originating session and request`, async () => {
-			const resource = URI.parse('agent-host-copilotcli:/owner-session#peer');
+			const resource = URI.parse('agent-host-teenva:/owner-session#peer');
 			session.dispose();
 			session = store.add(instantiation.createInstance(InlineChatEditReviewSession, resource, targetUri));
 			seededContents.set(targetUri, 'before\n');

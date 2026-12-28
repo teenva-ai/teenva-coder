@@ -100,7 +100,7 @@ suite('github smoke test', function () {
 		test('returns no link for resources that are not files in a repository', async () => {
 			const { gitAPI, statusCalls } = createGitAPI();
 			const links = [];
-			for (const uri of [Uri.parse('agent-host-copilotcli:/untitled-1234'), Uri.parse('untitled:Untitled-1'), Uri.parse('vscode-userdata:/settings.json')]) {
+			for (const uri of [Uri.parse('agent-host-teenva:/untitled-1234'), Uri.parse('untitled:Untitled-1'), Uri.parse('vscode-userdata:/settings.json')]) {
 				links.push(await getLink(gitAPI, true, true, 'https://vscode.dev/github', 'headlink', uri));
 			}
 

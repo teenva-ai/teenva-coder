@@ -421,28 +421,28 @@ suite('ChatContext', () => {
 
 	test('shows Open Editors for regular Copilot CLI sessions with eligible editors', () => {
 		assert.strictEqual(
-			shouldShowOpenEditorsContext(widgetWithSession(URI.parse('copilotcli:/session-1')), true),
+			shouldShowOpenEditorsContext(widgetWithSession(URI.parse('teenva:/session-1')), true),
 			true
 		);
 	});
 
 	test('hides Open Editors for Agent Host sessions with eligible editors', () => {
 		assert.strictEqual(
-			shouldShowOpenEditorsContext(widgetWithSession(URI.parse('agent-host-copilotcli:/session-1')), true),
+			shouldShowOpenEditorsContext(widgetWithSession(URI.parse('agent-host-teenva:/session-1')), true),
 			false
 		);
 	});
 
 	test('hides Open Editors for locked Agent Host ids without a session resource', () => {
 		assert.strictEqual(
-			shouldShowOpenEditorsContext(widget({ lockedAgentId: 'agent-host-copilotcli' }), true),
+			shouldShowOpenEditorsContext(widget({ lockedAgentId: 'agent-host-teenva' }), true),
 			false
 		);
 	});
 
 	test('hides Open Editors when there are no eligible editors', () => {
 		assert.strictEqual(
-			shouldShowOpenEditorsContext(widgetWithSession(URI.parse('copilotcli:/session-1')), false),
+			shouldShowOpenEditorsContext(widgetWithSession(URI.parse('teenva:/session-1')), false),
 			false
 		);
 	});
@@ -464,7 +464,7 @@ suite('ChatContext', () => {
 		}, {
 			enabled: true,
 			command: {
-				id: 'github.copilot.chat.cloudSessions.openIssue',
+				id: 'teenva.agent.chat.cloudSessions.openIssue',
 				repository: undefined,
 			},
 		});
@@ -496,7 +496,7 @@ suite('ChatContext', () => {
 			}
 		}, {
 			command: {
-				id: 'github.copilot.chat.cloudSessions.openIssue',
+				id: 'teenva.agent.chat.cloudSessions.openIssue',
 				repository: 'microsoft/vscode',
 			},
 			attachment: {

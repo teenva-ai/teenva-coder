@@ -31,7 +31,7 @@ suite('Agent session initiator metadata', () => {
 
 	test('legacy defaults depend on creating harness and original external state', () => {
 		assert.deepStrictEqual([
-			getLegacySessionInitiator('copilotcli', true),
+			getLegacySessionInitiator('teenva', true),
 			getLegacySessionInitiator('copilot', true),
 			getLegacySessionInitiator('claude', true),
 			getLegacySessionInitiator('codex', true),

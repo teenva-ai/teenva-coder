@@ -38,7 +38,7 @@ suite('ChatSubmitRequestHandlerService', () => {
 		}));
 
 		const result = await service.tryHandle({
-			sessionResource: URI.parse('agent-host-copilotcli:/test'),
+			sessionResource: URI.parse('agent-host-teenva:/test'),
 			input: '/yolo on',
 		});
 
@@ -50,7 +50,7 @@ suite('ChatSubmitRequestHandlerService', () => {
 
 	test('tells that a handler held the submission also where a later one answers it, or none does', async () => {
 		const service = new ChatSubmitRequestHandlerService();
-		const request = { sessionResource: URI.parse('agent-host-copilotcli:/test'), input: 'hello' };
+		const request = { sessionResource: URI.parse('agent-host-teenva:/test'), input: 'hello' };
 		const holding = store.add(service.register({ id: 'holding', tryHandle: async () => ({ outcome: ChatSubmitRequestOutcome.Continue, held: true }) }));
 		const continued = await service.tryHandle(request);
 		const handling = store.add(service.register({ id: 'handling', tryHandle: async () => true }));

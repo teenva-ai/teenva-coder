@@ -25,7 +25,7 @@ import { ChatContextKeys } from '../../../common/actions/chatContextKeys.js';
 import { ILanguageModelChatMetadata, ILanguageModelChatMetadataAndIdentifier } from '../../../common/languageModels.js';
 import { createChatInputNotificationService, createStatus, installedFamily, otherFamily, RecordingChatInputNotificationService, RecordingCommandService, RecordingTelemetryService, TestLocalModelConnection } from './localModelTestUtils.js';
 
-const VENDOR = 'agent-host-copilotcli';
+const VENDOR = 'agent-host-teenva';
 
 function model(id: string, vendor = VENDOR): ILanguageModelChatMetadataAndIdentifier {
 	return {

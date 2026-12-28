@@ -122,7 +122,6 @@ import { buildSessionDbUri } from '../../common/sessionDbUri.js';
 import { buildPendingEditContentUri } from '../../common/pendingEditContentUri.js';
 import { buildGitBlobUri } from '../../node/gitDiffContent.js';
 import { MockDevContainerService } from '../common/mockDevContainerService.js';
-import { CopilotBuiltinSkillResourceProvider } from '../../node/copilot/copilotBuiltinSkills.js';
 import { McpAuthRequiredReason } from '../../common/state/protocol/channels-session/state.js';
 import { AutomationTargetKind, type AutomationState } from '../../common/state/protocol/channels-automation/state.js';
 import { AutomationRunOriginKind, AutomationRunStatus } from '../../common/state/protocol/channels-automation-run/state.js';
@@ -497,7 +496,7 @@ class MockAgentService extends Disposable implements IAgentService {
 		if (this.detachSessionsFromWorkspaceError) {
 			throw this.detachSessionsFromWorkspaceError;
 		}
-		return [URI.parse('copilotcli:/session-1')];
+		return [URI.parse('teenva:/session-1')];
 	}
 	async answerShellAuthentication(chat: URI, requestId: string, answer: string | undefined): Promise<boolean> {
 		this.answerShellAuthenticationCalls.push({ chat: chat.toString(), requestId, answer });
@@ -1616,7 +1615,7 @@ suite('ProtocolServerHandler', () => {
 			disposables.add(toDisposable(() => failed.restore()));
 			const transport = connectClient('policy-client');
 			const response = waitForResponse(transport, 2);
-			transport.simulateMessage(request(2, method, { channel: method === 'createSession' ? sessionUri : ROOT_STATE_URI, provider: 'copilotcli' }));
+			transport.simulateMessage(request(2, method, { channel: method === 'createSession' ? sessionUri : ROOT_STATE_URI, provider: 'teenva' }));
 			const result = await response;
 			assert.ok(hasKey(result, { error: true }));
 			assert.deepStrictEqual(JSON.parse(JSON.stringify(result.error)), {
@@ -1632,7 +1631,7 @@ suite('ProtocolServerHandler', () => {
 		disposables.add(toDisposable(() => failed.restore()));
 		const transport = connectClient('model-source-client');
 		const response = waitForResponse(transport, 2);
-		transport.simulateMessage(request(2, 'createSession', { channel: sessionUri, provider: 'copilotcli' }));
+		transport.simulateMessage(request(2, 'createSession', { channel: sessionUri, provider: 'teenva' }));
 		const result = await response;
 		assert.ok(hasKey(result, { error: true }));
 		assert.deepStrictEqual(JSON.parse(JSON.stringify(result.error)), { code: AhpErrorCodes.ModelSourceUnavailable, message: 'The model is unavailable.' });
@@ -1831,7 +1830,7 @@ suite('ProtocolServerHandler', () => {
 	];
 	for (const { clientInfo, config } of [editorWindowAgentHostClientInfo, agentsWindowAgentHostClientInfo, { name: 'mobile-client' }, undefined].flatMap(clientInfo => automationModelConfigs.map(config => ({ clientInfo, config })))) {
 		test(`automation model options are adapted at the boundary for ${clientInfo?.name ?? 'unmarked peer'} from ${JSON.stringify(config)}`, async () => {
-			const entries: AutomationEntry[] = ['copilotcli', 'claude', undefined].map((provider, index) => ({
+			const entries: AutomationEntry[] = ['teenva', 'claude', undefined].map((provider, index) => ({
 				resource: `ahp-automation:/${index}`,
 				definition: {
 					title: 'Shared automation',
@@ -1887,7 +1886,7 @@ suite('ProtocolServerHandler', () => {
 			assert.ok(hasKey(subscription, { result: true }));
 			const vscode = clientInfo?.name === editorWindowAgentHostClientInfo.name || clientInfo?.name === agentsWindowAgentHostClientInfo.name;
 			const expectedConfig = vscode ? { thinkingLevel: 'high', tier: 'intelligence' } : { reasoningEffort: 'high', autoTier: 'intelligence' };
-			const expected = entries.map(entry => entry.definition.session.provider !== 'copilotcli' ? entry : {
+			const expected = entries.map(entry => entry.definition.session.provider !== 'teenva' ? entry : {
 				...entry,
 				definition: {
 					...entry.definition,
@@ -2288,11 +2287,11 @@ suite('ProtocolServerHandler', () => {
 		const transport = connectClient('client-debug-logs');
 		transport.sent.length = 0;
 		const responsePromise = waitForResponse(transport, 12);
-		agentService.chatOwners.set(buildChatUri('copilotcli:/session-1', 'peer-1'), 'copilotcli:/session-1');
+		agentService.chatOwners.set(buildChatUri('teenva:/session-1', 'peer-1'), 'teenva:/session-1');
 
 		transport.simulateMessage(request(12, 'vscode/collectAgentHostDebugLogs', {
-			session: 'copilotcli:/session-1',
-			chat: buildChatUri('copilotcli:/session-1', 'peer-1'),
+			session: 'teenva:/session-1',
+			chat: buildChatUri('teenva:/session-1', 'peer-1'),
 			kind: 'archive',
 		}));
 
@@ -2305,7 +2304,7 @@ suite('ProtocolServerHandler', () => {
 				id: 12,
 				result: { kind: 'archive', resource: 'file:///tmp/agent-host-debug.zip', providerLogsIncluded: true, size: 1024, uncompressedSize: 2048, entries: [{ path: 'agenthost.log', size: 2048 }] },
 			},
-			calls: [{ session: 'copilotcli:/session-1', chat: buildChatUri('copilotcli:/session-1', 'peer-1'), kind: 'archive' }],
+			calls: [{ session: 'teenva:/session-1', chat: buildChatUri('teenva:/session-1', 'peer-1'), kind: 'archive' }],
 		});
 	});
 
@@ -2341,11 +2340,11 @@ suite('ProtocolServerHandler', () => {
 		const transport = connectClient('client-session-state-file');
 		transport.sent.length = 0;
 		const responsePromise = waitForResponse(transport, 17);
-		const chat = buildChatUri('copilotcli:/session-1', 'peer-1');
-		agentService.chatOwners.set(chat, 'copilotcli:/session-1');
+		const chat = buildChatUri('teenva:/session-1', 'peer-1');
+		agentService.chatOwners.set(chat, 'teenva:/session-1');
 
 		transport.simulateMessage(request(17, 'vscode/getAgentHostSessionStateFile', {
-			session: 'copilotcli:/session-1',
+			session: 'teenva:/session-1',
 			chat,
 		}));
 
@@ -2358,7 +2357,7 @@ suite('ProtocolServerHandler', () => {
 				id: 17,
 				result: { resource: 'file:///state/sdk-session/events.jsonl' },
 			},
-			calls: [{ session: 'copilotcli:/session-1', chat }],
+			calls: [{ session: 'teenva:/session-1', chat }],
 		});
 	});
 
@@ -2377,7 +2376,7 @@ suite('ProtocolServerHandler', () => {
 			transport.simulateMessage(request(1, 'initialize', { protocolVersions: [PROTOCOL_VERSION], clientId: 'state-file-relay' }));
 			const initialized = findResponse(transport.sent, 1);
 			assert.ok(initialized && hasKey(initialized, { result: true }));
-			const session = 'copilotcli:/session-1';
+			const session = 'teenva:/session-1';
 			const chat = buildChatUri(session, 'peer-1');
 			agentService.chatOwners.set(chat, session);
 			const response = waitForResponse(transport, 2);
@@ -3059,7 +3058,7 @@ suite('ProtocolServerHandler', () => {
 			agentService, stateManager, relay,
 			{
 				scopedRelayCredentials: true, relayAutomationsUseHostCredentials: true, relayRootMeta: {}, relayResourceRoots: () => [granted],
-				sessionConfigAdapter: missionControlSessionConfigAdapter, advertisedModelProviders: ['copilotcli'],
+				sessionConfigAdapter: missionControlSessionConfigAdapter, advertisedModelProviders: ['teenva'],
 			},
 			disposables.add(new AgentHostFileSystemProvider()), logService, NullTelemetryService,
 			managedSettingsService, clientConnections, devContainerService, NullAgentHostOTelService,
@@ -3087,7 +3086,7 @@ suite('ProtocolServerHandler', () => {
 		dispatch(AUTOMATION_CATALOG_URI, { type: ActionType.AutomationUpdateRequested, resource: 'ahp-automation:/host-only', changes: { session: { workingDirectories: [inside] } } });
 		dispatch(AUTOMATION_CATALOG_URI, { type: ActionType.AutomationCreateRequested, resource: 'ahp-automation:/previous', definition: definition(inside, undefined, { target: { kind: AutomationTargetKind.PreviousSession } }) });
 		dispatch(AUTOMATION_CATALOG_URI, { type: ActionType.AutomationCreateRequested, resource: 'ahp-automation:/other-provider', definition: definition(inside, { provider: 'claude' }) });
-		dispatch(AUTOMATION_CATALOG_URI, { type: ActionType.AutomationCreateRequested, resource: 'ahp-automation:/translated', definition: definition(inside, { provider: 'copilotcli', config: { approvalMode: 'allow-all' } }) });
+		dispatch(AUTOMATION_CATALOG_URI, { type: ActionType.AutomationCreateRequested, resource: 'ahp-automation:/translated', definition: definition(inside, { provider: 'teenva', config: { approvalMode: 'allow-all' } }) });
 		dispatch(AUTOMATION_CATALOG_URI, { type: ActionType.AutomationCreateRequested, resource: 'ahp-automation:/invalid-config', definition: definition(inside, { config: { approvalMode: 'bogus' } }) });
 		dispatch('ahp-automation-run:/host-only-run', { type: ActionType.AutomationRunCancelRequested });
 		dispatch('ahp-automation-run:/granted-run', { type: ActionType.AutomationRunCancelRequested });
@@ -3381,7 +3380,7 @@ suite('ProtocolServerHandler', () => {
 		assert.ok(initialized && hasKey(initialized, { result: true }));
 		const result = initialized.result as InitializeResult;
 		const response = waitForResponse(transport, 20);
-		transport.simulateMessage(request(20, 'vscode/importSession', { session: 'copilotcli:/session-1' }));
+		transport.simulateMessage(request(20, 'vscode/importSession', { session: 'teenva:/session-1' }));
 		assert.deepStrictEqual({
 			supported: supportsAgentHostSessionImport(result),
 			legacy: supportsAgentHostSessionImport({ ...result, _meta: undefined }),
@@ -3392,7 +3391,7 @@ suite('ProtocolServerHandler', () => {
 		}, {
 			supported: true, legacy: false, malformed: false, uninitialized: false,
 			response: { jsonrpc: '2.0', id: 20, result: { session: 'ahp-session:/session-1' } },
-			imported: ['copilotcli:/session-1'],
+			imported: ['teenva:/session-1'],
 		});
 	});
 
@@ -3417,7 +3416,7 @@ suite('ProtocolServerHandler', () => {
 		const transport = connectClient('catalog-management');
 		const initialized = findResponse(transport.sent, 1);
 		assert.ok(initialized && hasKey(initialized, { result: true }));
-		const scope = { provider: 'copilotcli', session: 'ahp-session:/opaque' };
+		const scope = { provider: 'teenva', session: 'ahp-session:/opaque' };
 		const search = { query: '', limit: 30 };
 		const handle = { hostGeneration: 'generation', ownershipToken: 'owner-token', operationId: 'operation' };
 		const config = { type: 'http' as const, url: 'https://example.com/mcp', headers: { Authorization: 'test-secret' } };
@@ -3453,7 +3452,7 @@ suite('ProtocolServerHandler', () => {
 		const wireInstallations = [{ kind: 'skill', installationId: 'receipt', mediaType: 'text/markdown', name: 'skill', state: 'installed', targetUri: 'file:///skills/SKILL.md' }];
 		assert.deepStrictEqual({ supported: supportsAgentHostCatalogManagement(initialized.result as InitializeResult), calls: calls.map(args => args.map(arg => URI.isUri(arg) ? arg.toString() : arg)), results }, {
 			supported: true,
-			calls: [['search', 'copilotcli', s, search], ['list', 'copilotcli', s], ['prepare', 'copilotcli', s, { installationId: 'receipt' }], ['apply', 'copilotcli', handle], ['recover', 'copilotcli', s], ['mcp', 'copilotcli', 'docs', config]],
+			calls: [['search', 'teenva', s, search], ['list', 'teenva', s], ['prepare', 'teenva', s, { installationId: 'receipt' }], ['apply', 'teenva', handle], ['recover', 'teenva', s], ['mcp', 'teenva', 'docs', config]],
 			results: [{ kind: 'page', items: [] }, wireInstallations, preparation, { kind: 'receipt', installationId: 'receipt' }, wireInstallations, null],
 		});
 	});
@@ -3521,7 +3520,7 @@ suite('ProtocolServerHandler', () => {
 		assert.ok(initialized && hasKey(initialized, { result: true }));
 		const session = 'ahp-session:/opaque';
 		const chat = 'vendor-chat://host/thread';
-		const scope = { provider: 'copilotcli', session, chat };
+		const scope = { provider: 'teenva', session, chat };
 		const operations = [
 			[InstallPluginExtensionMethod, { ...scope, source: 'sample@test' }],
 			[ListPluginInstallationsExtensionMethod, scope],
@@ -3550,16 +3549,16 @@ suite('ProtocolServerHandler', () => {
 		}, {
 			supported: true,
 			calls: [
-				['install', 'copilotcli', { source: 'sample@test' }, s, c],
-				['inventory', 'copilotcli', s, c],
-				['uninstall', 'copilotcli', { name: 'sample', marketplace: 'test' }, s, c],
-				['enable', 'copilotcli', 'sample@test', false, 'global', s, c],
-				['enable', 'copilotcli', 'sample@test', null, 'repository', s, c],
-				['list', 'copilotcli', s, c],
-				['add', 'copilotcli', s, 'owner/repo', c],
-				['browse', 'copilotcli', s, 'test', c],
-				['remove', 'copilotcli', s, 'test', true, c],
-				['refresh', 'copilotcli', s, 'test', c],
+				['install', 'teenva', { source: 'sample@test' }, s, c],
+				['inventory', 'teenva', s, c],
+				['uninstall', 'teenva', { name: 'sample', marketplace: 'test' }, s, c],
+				['enable', 'teenva', 'sample@test', false, 'global', s, c],
+				['enable', 'teenva', 'sample@test', null, 'repository', s, c],
+				['list', 'teenva', s, c],
+				['add', 'teenva', s, 'owner/repo', c],
+				['browse', 'teenva', s, 'test', c],
+				['remove', 'teenva', s, 'test', true, c],
+				['refresh', 'teenva', s, 'test', c],
 			],
 			results: [null, [{ name: 'sample', marketplace: 'test', resource: 'file:///plugins/sample', enabled: true }],
 				null, null, null, [marketplace], marketplace, [{ name: 'sample' }], { removed: true }, [{ name: 'test', success: true }]],
@@ -3571,15 +3570,15 @@ suite('ProtocolServerHandler', () => {
 		const transport = connectClient('invalid-plugin-management');
 		const operations = [
 			[InstallPluginExtensionMethod, { provider: '', source: 'test' }],
-			[InstallPluginExtensionMethod, { provider: 'copilotcli', source: '' }],
-			[ListPluginInstallationsExtensionMethod, { provider: 'copilotcli', chat: 'vendor-chat:/peer' }],
-			[UninstallPluginExtensionMethod, { provider: 'copilotcli', name: 'test', marketplace: false }],
-			[SetPluginEnabledExtensionMethod, { provider: 'copilotcli', plugin: 'test', enabled: 'true', scope: 'global' }],
-			[SetPluginEnabledExtensionMethod, { provider: 'copilotcli', plugin: 'test', enabled: null, scope: 'global' }],
-			[SetPluginEnabledExtensionMethod, { provider: 'copilotcli', plugin: 'test', enabled: true, scope: 'repository' }],
-			[AddPluginMarketplaceExtensionMethod, { provider: 'copilotcli', source: 'repo', session: 'not a URI' }],
-			[RemovePluginMarketplaceExtensionMethod, { provider: 'copilotcli', name: 'test' }],
-			[RefreshPluginMarketplacesExtensionMethod, { provider: 'copilotcli', session: '' }],
+			[InstallPluginExtensionMethod, { provider: 'teenva', source: '' }],
+			[ListPluginInstallationsExtensionMethod, { provider: 'teenva', chat: 'vendor-chat:/peer' }],
+			[UninstallPluginExtensionMethod, { provider: 'teenva', name: 'test', marketplace: false }],
+			[SetPluginEnabledExtensionMethod, { provider: 'teenva', plugin: 'test', enabled: 'true', scope: 'global' }],
+			[SetPluginEnabledExtensionMethod, { provider: 'teenva', plugin: 'test', enabled: null, scope: 'global' }],
+			[SetPluginEnabledExtensionMethod, { provider: 'teenva', plugin: 'test', enabled: true, scope: 'repository' }],
+			[AddPluginMarketplaceExtensionMethod, { provider: 'teenva', source: 'repo', session: 'not a URI' }],
+			[RemovePluginMarketplaceExtensionMethod, { provider: 'teenva', name: 'test' }],
+			[RefreshPluginMarketplacesExtensionMethod, { provider: 'teenva', session: '' }],
 		] as const;
 		const codes: unknown[] = [];
 		for (const [index, [method, params]] of operations.entries()) {
@@ -3609,14 +3608,14 @@ suite('ProtocolServerHandler', () => {
 		const initialized = findResponse(transport.sent, 1);
 		assert.ok(initialized && hasKey(initialized, { result: true }));
 		const installed = waitForResponse(transport, 20);
-		transport.simulateMessage(request(20, InstallPluginExtensionMethod, { provider: 'copilotcli', source: 'sample@test' }));
+		transport.simulateMessage(request(20, InstallPluginExtensionMethod, { provider: 'teenva', source: 'sample@test' }));
 		const shutdown = waitForResponse(transport, 21);
 		transport.simulateMessage(request(21, 'shutdown'));
 		const extensions = waitForResponse(transport, 22);
 		transport.simulateMessage(request(22, SetAgentExtensionEnabledExtensionMethod, { extensionId: 'sample', enabled: false }));
 		const unsupported = await Promise.all([shutdown, extensions]);
 		const catalogResponse = waitForResponse(transport, 23);
-		transport.simulateMessage(request(23, ListCustomizationInstallationsMethod, { provider: 'copilotcli', session: 'ahp-session:/local' }));
+		transport.simulateMessage(request(23, ListCustomizationInstallationsMethod, { provider: 'teenva', session: 'ahp-session:/local' }));
 		await catalogResponse;
 		const scopedResponse = waitForResponse(transport, 24);
 		transport.simulateMessage(request(24, SetSessionMcpServerEnabledMethod, { session: 'ahp-session:/local', id: 'server', enabled: false }));
@@ -3634,11 +3633,11 @@ suite('ProtocolServerHandler', () => {
 		}, {
 			scopedSupported: true, scopedCalls: [false],
 			supported: true, installed: { jsonrpc: '2.0', id: 20, result: null },
-			calls: [['install', 'copilotcli', { source: 'sample@test' }, undefined, undefined]],
+			calls: [['install', 'teenva', { source: 'sample@test' }, undefined, undefined]],
 			errors: [JsonRpcErrorCodes.MethodNotFound, JsonRpcErrorCodes.MethodNotFound],
 			extensionCalls: [],
 			catalogSupported: true,
-			catalogCalls: [['list', 'copilotcli', 'ahp-session:/local']],
+			catalogCalls: [['list', 'teenva', 'ahp-session:/local']],
 		});
 	});
 
@@ -3669,7 +3668,7 @@ suite('ProtocolServerHandler', () => {
 			const responses: unknown[] = [];
 			for (const [index, method] of [InstallPluginExtensionMethod, ListPluginInstallationsExtensionMethod, UninstallPluginExtensionMethod, SetPluginEnabledExtensionMethod, ListPluginMarketplacesExtensionMethod, AddPluginMarketplaceExtensionMethod, BrowsePluginMarketplaceExtensionMethod, RemovePluginMarketplaceExtensionMethod, RefreshPluginMarketplacesExtensionMethod].entries()) {
 				const response = waitForResponse(transport, index + 20);
-				transport.simulateMessage(request(index + 20, method, { provider: 'copilotcli', source: 'test' }));
+				transport.simulateMessage(request(index + 20, method, { provider: 'teenva', source: 'test' }));
 				const message = await response;
 				responses.push(hasKey(message, { error: true }) ? message.error?.code : message);
 			}
@@ -3679,7 +3678,7 @@ suite('ProtocolServerHandler', () => {
 			});
 			for (const [index, method] of [SearchCustomizationMarketplaceMethod, ListCustomizationInstallationsMethod, PrepareCustomizationInstallationMethod, ApplyCustomizationInstallationMethod, RecoverCustomizationInstallationsMethod, AddMcpServerConfigurationMethod].entries()) {
 				const response = waitForResponse(transport, index + 40);
-				transport.simulateMessage(request(index + 40, method, { provider: 'copilotcli', session: 'ahp-session:/scope' }));
+				transport.simulateMessage(request(index + 40, method, { provider: 'teenva', session: 'ahp-session:/scope' }));
 				const message = await response;
 				assert.ok(hasKey(message, { error: true }));
 			}
@@ -3715,14 +3714,14 @@ suite('ProtocolServerHandler', () => {
 
 		const listExtensions = waitForResponse(transport, 20);
 		transport.simulateMessage(request(20, ListAgentExtensionsExtensionMethod, {
-			session: 'copilotcli:/session-1',
+			session: 'teenva:/session-1',
 			chat: 'vendor-chat://opaque.example/threads/chat-1',
 		}));
 		const setExtension = waitForResponse(transport, 21);
 		transport.simulateMessage(request(21, SetAgentExtensionEnabledExtensionMethod, {
 			extensionId: 'user:preview',
 			enabled: false,
-			session: 'copilotcli:/session-1',
+			session: 'teenva:/session-1',
 			chat: 'vendor-chat://opaque.example/threads/chat-1',
 		}));
 
@@ -3748,9 +3747,9 @@ suite('ProtocolServerHandler', () => {
 					}],
 				},
 			},
-			listCalls: [{ session: 'copilotcli:/session-1', chat: 'vendor-chat://opaque.example/threads/chat-1' }],
+			listCalls: [{ session: 'teenva:/session-1', chat: 'vendor-chat://opaque.example/threads/chat-1' }],
 			setExtension: { jsonrpc: '2.0', id: 21, result: null },
-			setCalls: [{ extensionId: 'user:preview', enabled: false, session: 'copilotcli:/session-1', chat: 'vendor-chat://opaque.example/threads/chat-1' }],
+			setCalls: [{ extensionId: 'user:preview', enabled: false, session: 'teenva:/session-1', chat: 'vendor-chat://opaque.example/threads/chat-1' }],
 		});
 	});
 
@@ -3861,9 +3860,9 @@ suite('ProtocolServerHandler', () => {
 		const transport = connectClient('client-import-invalid');
 		for (const [index, params] of [
 			undefined, null, [], {}, { session: 1 }, { session: 'session-1' },
-			{ session: 'copilotcli:/' }, { session: 'copilotcli://host/session' },
-			{ session: 'copilotcli:/session?query' }, { session: 'copilotcli:/session#fragment' },
-			{ session: buildChatUri('copilotcli:/session-1', 'peer-1') },
+			{ session: 'teenva:/' }, { session: 'teenva://host/session' },
+			{ session: 'teenva:/session?query' }, { session: 'teenva:/session#fragment' },
+			{ session: buildChatUri('teenva:/session-1', 'peer-1') },
 		].entries()) {
 			const id = index + 20;
 			const response = waitForResponse(transport, id);
@@ -3881,7 +3880,7 @@ suite('ProtocolServerHandler', () => {
 		const initialized = findResponse(transport.sent, 1);
 		assert.ok(initialized && hasKey(initialized, { result: true }));
 		const response = waitForResponse(transport, 20);
-		transport.simulateMessage(request(20, 'vscode/importSession', { session: 'copilotcli:/session-1' }));
+		transport.simulateMessage(request(20, 'vscode/importSession', { session: 'teenva:/session-1' }));
 		assert.deepStrictEqual({
 			supported: supportsAgentHostSessionImport(initialized.result as InitializeResult),
 			response: await response,
@@ -3898,7 +3897,7 @@ suite('ProtocolServerHandler', () => {
 		const error = new Error('Import persistence failed');
 		agentService.importSession = async () => { throw error; };
 		const response = waitForResponse(transport, 20);
-		transport.simulateMessage(request(20, 'vscode/importSession', { session: 'copilotcli:/session-1' }));
+		transport.simulateMessage(request(20, 'vscode/importSession', { session: 'teenva:/session-1' }));
 		assert.deepStrictEqual(await response, {
 			jsonrpc: '2.0', id: 20,
 			error: { code: JSON_RPC_INTERNAL_ERROR, message: error.stack },
@@ -3913,7 +3912,7 @@ suite('ProtocolServerHandler', () => {
 		const responsePromise = waitForResponse(transport, 20);
 
 		transport.simulateMessage(request(20, RemoveSessionArtifactExtensionMethod, {
-			session: 'copilotcli:/session-1',
+			session: 'teenva:/session-1',
 			artifactId: 'artifact-1',
 		}));
 
@@ -3930,7 +3929,7 @@ suite('ProtocolServerHandler', () => {
 			malformed: false,
 			uninitialized: false,
 			response: { jsonrpc: '2.0', id: 20, result: null },
-			calls: [{ session: 'copilotcli:/session-1', artifactId: 'artifact-1' }],
+			calls: [{ session: 'teenva:/session-1', artifactId: 'artifact-1' }],
 		});
 	});
 
@@ -3967,12 +3966,12 @@ suite('ProtocolServerHandler', () => {
 			undefined, null, [], {},
 			{ session: 1, artifactId: 'artifact-1' },
 			{ session: 'session-1', artifactId: 'artifact-1' },
-			{ session: 'copilotcli:/', artifactId: 'artifact-1' },
-			{ session: buildChatUri('copilotcli:/session-1', 'peer-1'), artifactId: 'artifact-1' },
-			{ session: 'copilotcli:/session-1' },
-			{ session: 'copilotcli:/session-1', artifactId: 1 },
-			{ session: 'copilotcli:/session-1', artifactId: '' },
-			{ session: 'copilotcli:/session-1', artifactId: ' ' },
+			{ session: 'teenva:/', artifactId: 'artifact-1' },
+			{ session: buildChatUri('teenva:/session-1', 'peer-1'), artifactId: 'artifact-1' },
+			{ session: 'teenva:/session-1' },
+			{ session: 'teenva:/session-1', artifactId: 1 },
+			{ session: 'teenva:/session-1', artifactId: '' },
+			{ session: 'teenva:/session-1', artifactId: ' ' },
 		];
 		for (const [index, params] of invalidParams.entries()) {
 			const id = index + 20;
@@ -3989,7 +3988,7 @@ suite('ProtocolServerHandler', () => {
 		const error = new Error('artifact persistence failed');
 		agentService.removeSessionArtifact = async () => { throw error; };
 		const responsePromise = waitForResponse(transport, 20);
-		transport.simulateMessage(request(20, RemoveSessionArtifactExtensionMethod, { session: 'copilotcli:/session-1', artifactId: 'artifact-1' }));
+		transport.simulateMessage(request(20, RemoveSessionArtifactExtensionMethod, { session: 'teenva:/session-1', artifactId: 'artifact-1' }));
 		assert.deepStrictEqual(await responsePromise, {
 			jsonrpc: '2.0',
 			id: 20,
@@ -4316,7 +4315,7 @@ suite('ProtocolServerHandler', () => {
 
 	test('routes stopping background work through the extension request', async () => {
 		const transport = connectClient('client-stop-background-work');
-		const chat = buildChatUri('copilotcli:/session-1', 'peer-1');
+		const chat = buildChatUri('teenva:/session-1', 'peer-1');
 		const responsePromise = waitForResponse(transport, 20);
 
 		transport.simulateMessage(request(20, StopBackgroundWorkExtensionMethod, { chat, id: 'shell:3' }));
@@ -4359,7 +4358,7 @@ suite('ProtocolServerHandler', () => {
 			relayed: errorCode(await relayed),
 			calls: agentService.detachSessionsFromWorkspaceCalls,
 		}, {
-			response: { jsonrpc: '2.0', id: 20, result: { sessions: ['copilotcli:/session-1'] } },
+			response: { jsonrpc: '2.0', id: 20, result: { sessions: ['teenva:/session-1'] } },
 			invalid: JsonRpcErrorCodes.InvalidParams,
 			relayed: JsonRpcErrorCodes.InvalidRequest,
 			calls: [[workspaceFile]],
@@ -4378,7 +4377,7 @@ suite('ProtocolServerHandler', () => {
 
 	test('rejects invalid background work stop params before routing', async () => {
 		const transport = connectClient('client-stop-background-work-invalid');
-		const chat = buildChatUri('copilotcli:/session-1', 'peer-1');
+		const chat = buildChatUri('teenva:/session-1', 'peer-1');
 		const invalidParams = [
 			undefined, null, [], {},
 			{ chat },
@@ -4387,7 +4386,7 @@ suite('ProtocolServerHandler', () => {
 			{ chat, id: ' ' },
 			{ chat: 1, id: 'shell:3' },
 			{ chat: 'not a uri', id: 'shell:3' },
-			{ chat: 'copilotcli:/session-1', id: 'shell:3' },
+			{ chat: 'teenva:/session-1', id: 'shell:3' },
 		];
 		for (const [index, params] of invalidParams.entries()) {
 			const id = index + 20;
@@ -4401,7 +4400,7 @@ suite('ProtocolServerHandler', () => {
 
 	test('routes shell authentication answers and cancellations through the extension request', async () => {
 		const transport = connectClient('client-shell-authentication');
-		const chat = buildChatUri('copilotcli:/session-1', 'peer-1');
+		const chat = buildChatUri('teenva:/session-1', 'peer-1');
 		const answered = waitForResponse(transport, 20);
 		transport.simulateMessage(request(20, AnswerShellAuthenticationExtensionMethod, { chat, requestId: 'prompt-1', answer: 'secret' }));
 		const cancelled = waitForResponse(transport, 21);
@@ -4423,7 +4422,7 @@ suite('ProtocolServerHandler', () => {
 
 	test('rejects invalid shell authentication params before routing', async () => {
 		const transport = connectClient('client-shell-authentication-invalid');
-		const chat = buildChatUri('copilotcli:/session-1', 'peer-1');
+		const chat = buildChatUri('teenva:/session-1', 'peer-1');
 		const invalidParams = [
 			undefined, null, [], {},
 			{ chat },
@@ -4431,7 +4430,7 @@ suite('ProtocolServerHandler', () => {
 			{ chat, requestId: ' ' },
 			{ chat, requestId: 'prompt-1', answer: 1 },
 			{ chat: 'not a uri', requestId: 'prompt-1' },
-			{ chat: 'copilotcli:/session-1', requestId: 'prompt-1' },
+			{ chat: 'teenva:/session-1', requestId: 'prompt-1' },
 		];
 		for (const [index, params] of invalidParams.entries()) {
 			const id = index + 20;
@@ -4504,7 +4503,7 @@ suite('ProtocolServerHandler', () => {
 		const responsePromise = waitForResponse(transport, 20);
 
 		transport.simulateMessage(request(20, 'vscode/createAgentHostDetachedWorktree', {
-			session: 'copilotcli:/session-1',
+			session: 'teenva:/session-1',
 			prompt: 'Fix the issue',
 		}));
 
@@ -4517,7 +4516,7 @@ suite('ProtocolServerHandler', () => {
 				id: 20,
 				result: { handle: '00000000-0000-4000-8000-000000000001', resource: 'file:///workspace.worktrees/prepared' },
 			},
-			calls: [{ session: 'copilotcli:/session-1', prompt: 'Fix the issue' }],
+			calls: [{ session: 'teenva:/session-1', prompt: 'Fix the issue' }],
 		});
 	});
 
@@ -4601,8 +4600,8 @@ suite('ProtocolServerHandler', () => {
 		const responsePromise = waitForResponse(transport, 19);
 
 		transport.simulateMessage(request(19, 'vscode/collectAgentHostDebugLogs', {
-			session: 'copilotcli:/session-1',
-			chat: buildChatUri('copilotcli:/session-2', 'peer-1'),
+			session: 'teenva:/session-1',
+			chat: buildChatUri('teenva:/session-2', 'peer-1'),
 			kind: 'archive',
 		}));
 
@@ -4632,7 +4631,7 @@ suite('ProtocolServerHandler', () => {
 		transport.sent.length = 0;
 		const responsePromise = waitForResponse(transport, 13);
 
-		transport.simulateMessage(request(13, 'vscode/collectAgentHostDebugLogs', { session: 'copilotcli:/session-1', kind: 'tgz' }));
+		transport.simulateMessage(request(13, 'vscode/collectAgentHostDebugLogs', { session: 'teenva:/session-1', kind: 'tgz' }));
 
 		assert.deepStrictEqual(await responsePromise, {
 			jsonrpc: '2.0',
@@ -4740,7 +4739,7 @@ suite('ProtocolServerHandler', () => {
 		assert.ok(containerResponse && hasKey(containerResponse, { error: true }) && containerResponse.error?.code === JsonRpcErrorCodes.MethodNotFound);
 		const removeResponsePromise = waitForResponse(transport, 4);
 		transport.simulateMessage(request(4, RemoveSessionArtifactExtensionMethod, {
-			session: 'copilotcli:/session-1',
+			session: 'teenva:/session-1',
 			artifactId: 'artifact-1',
 		}));
 		transport.simulateMessage(notification('setClientManagedSettingsPermissions', {
@@ -4757,7 +4756,7 @@ suite('ProtocolServerHandler', () => {
 			response: { jsonrpc: '2.0', id: 2, error: { code: JsonRpcErrorCodes.MethodNotFound, message: 'Method not found: shutdown' } },
 			shutdownCalls: 0,
 			removeResponse: { jsonrpc: '2.0', id: 4, result: null },
-			removeSessionArtifactCalls: [{ session: 'copilotcli:/session-1', artifactId: 'artifact-1' }],
+			removeSessionArtifactCalls: [{ session: 'teenva:/session-1', artifactId: 'artifact-1' }],
 			managedSettingsPermissions: { disableBypassPermissionsMode: 'disable', ask: ['Shell'] },
 		});
 	});
@@ -5697,7 +5696,7 @@ suite('ProtocolServerHandler', () => {
 		});
 
 		test('projects windowed snapshots exactly like ordinary subscribe results', async () => {
-			stateManager.createSession({ ...makeSessionSummary(), provider: 'copilotcli' });
+			stateManager.createSession({ ...makeSessionSummary(), provider: 'teenva' });
 			stateManager.dispatchServerAction(defaultChatUri, {
 				type: ActionType.ChatDraftChanged,
 				draft: { text: 'draft', origin: { kind: MessageKind.User }, model: { id: 'model', config: { reasoningEffort: 'high' } } },
@@ -6268,8 +6267,8 @@ suite('ProtocolServerHandler', () => {
 				transport.simulateMessage(request(1, 'initialize', { clientId: 'discovery-client', protocolVersions: [PROTOCOL_VERSION] }));
 				const cases = [
 					{ method: 'listSessions', params: { channel: ROOT_STATE_URI }, result: { items: [] } },
-					{ method: 'resolveSessionConfig', params: { channel: ROOT_STATE_URI, provider: 'copilotcli' }, result: { schema: { type: 'object', properties: {} }, values: {} } },
-					{ method: 'sessionConfigCompletions', params: { channel: ROOT_STATE_URI, provider: 'copilotcli', property: 'model' }, result: { items: [] } },
+					{ method: 'resolveSessionConfig', params: { channel: ROOT_STATE_URI, provider: 'teenva' }, result: { schema: { type: 'object', properties: {} }, values: {} } },
+					{ method: 'sessionConfigCompletions', params: { channel: ROOT_STATE_URI, provider: 'teenva', property: 'model' }, result: { items: [] } },
 					{ method: 'extensions/listProjects', params: {}, result: { projects: [project] } },
 					{ method: 'subscribe', params: { channel: ROOT_STATE_URI }, result: { snapshot: { resource: ROOT_STATE_URI, fromSeq: stateManager.serverSeq, state: { agents: [], config: stateManager.rootState.config, _meta: {} } } } },
 					{ method: 'unsubscribe', params: { channel: ROOT_STATE_URI }, result: null },
@@ -6349,7 +6348,7 @@ suite('ProtocolServerHandler', () => {
 					transport.simulateMessage(request(1, 'initialize', { clientId: 'config-client', protocolVersions: [PROTOCOL_VERSION] }));
 					const directories = [undefined, URI.file(workspace).toString(), URI.file(outside).toString(), URI.file(join(workspace, 'escape')).toString(), 'https://example.com/private', null];
 					for (const [index, workingDirectory] of directories.entries()) {
-						transport.simulateMessage(request(index + 2, method, { channel: ROOT_STATE_URI, provider: 'copilotcli', property: 'branch', workingDirectory }));
+						transport.simulateMessage(request(index + 2, method, { channel: ROOT_STATE_URI, provider: 'teenva', property: 'branch', workingDirectory }));
 						await scopedHandler.whenIdle();
 					}
 					assert.deepStrictEqual({
@@ -6404,7 +6403,7 @@ suite('ProtocolServerHandler', () => {
 			transport.relayAuthenticated = false;
 			expired.fire();
 			transport.sent.length = 0;
-			const agent: AgentInfo = { provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], customizations: [] };
+			const agent: AgentInfo = { provider: 'teenva', displayName: 'Copilot', description: '', models: [], customizations: [] };
 			const { customizations, ...discoveryAgent } = agent;
 			stateManager.dispatchServerAction(ROOT_STATE_URI, { type: ActionType.RootConfigChanged, config: { secret: 'private-root-content' } });
 			stateManager.dispatchServerAction(ROOT_STATE_URI, { type: ActionType.RootTerminalsChanged, terminals: [] });
@@ -6850,7 +6849,7 @@ suite('ProtocolServerHandler', () => {
 
 		test('authenticated CLI-host lanes receive isolated model catalogs in snapshots and live updates', async () => {
 			const f = await fixture(undefined, undefined, false);
-			const agents: AgentInfo[] = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] }];
+			const agents: AgentInfo[] = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] }];
 			stateManager.dispatchServerAction(ROOT_STATE_URI, { type: ActionType.RootAgentsChanged, agents });
 			agentService.getModelsForCredentials = async (provider, credentials) => {
 				const token = credentials.getCredential({ resource })?.token;
@@ -6897,9 +6896,9 @@ suite('ProtocolServerHandler', () => {
 			stateManager.dispatchServerAction(ROOT_STATE_URI, {
 				type: ActionType.RootAgentsChanged,
 				agents: [{
-					provider: 'copilotcli', displayName: 'Copilot', description: '', models: [
-						{ provider: 'copilotcli', id: 'host-model', name: 'Host Model' },
-						{ provider: 'copilotcli', id: 'source/model', name: 'Source Model', modelSourceId: 'source' },
+					provider: 'teenva', displayName: 'Copilot', description: '', models: [
+						{ provider: 'teenva', id: 'host-model', name: 'Host Model' },
+						{ provider: 'teenva', id: 'source/model', name: 'Source Model', modelSourceId: 'source' },
 					],
 				}],
 			});
@@ -6923,11 +6922,11 @@ suite('ProtocolServerHandler', () => {
 			const openIdentity = owner.relayAuthenticate!;
 			const registration = { format: 'format', definition: { models: [{ endpoint: 'https://models.example.test' }, { endpoint: 'https://second.example.test' }] } };
 			// The digest the client sealed with its key: of the registration it sent.
-			const intended = await getModelSourceRegistrationDigest('source', { provider: 'copilotcli', registration });
+			const intended = await getModelSourceRegistrationDigest('source', { provider: 'teenva', registration });
 			owner.relayAuthenticate = async params => params.target ? { ...params, token: `opened:${params.token}`, modelSourceRegistration: intended } : openIdentity(params);
-			const publish = (definition: Record<string, unknown>, id = 'source') => stateManager.dispatchServerAction(ROOT_STATE_URI, { type: ActionType.RootModelSourceSet, modelSource: { id, provider: 'copilotcli', displayName: 'Group', registration: { format: 'format', definition }, state: { kind: ModelSourceStatus.Ready } } });
+			const publish = (definition: Record<string, unknown>, id = 'source') => stateManager.dispatchServerAction(ROOT_STATE_URI, { type: ActionType.RootModelSourceSet, modelSource: { id, provider: 'teenva', displayName: 'Group', registration: { format: 'format', definition }, state: { kind: ModelSourceStatus.Ready } } });
 			publish(registration.definition);
-			const register = { type: ActionType.RootModelSourceRegisterRequested, modelSourceId: 'source', provider: 'copilotcli', displayName: 'Group', registration };
+			const register = { type: ActionType.RootModelSourceRegisterRequested, modelSourceId: 'source', provider: 'teenva', displayName: 'Group', registration };
 			const lanes = { owner, passive, unauthenticated };
 			for (const transport of Object.values(lanes)) {
 				transport.simulateMessage(request(6, 'subscribe', { channel: ROOT_STATE_URI }));
@@ -6986,7 +6985,7 @@ suite('ProtocolServerHandler', () => {
 			const f = await fixture();
 			stateManager.dispatchServerAction(ROOT_STATE_URI, {
 				type: ActionType.RootAgentsChanged,
-				agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [{ provider: 'copilotcli', id: 'host-model', name: 'Host Model' }] }],
+				agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [{ provider: 'teenva', id: 'host-model', name: 'Host Model' }] }],
 			});
 			agentService.getModelsForCredentials = async () => { throw new Error('model discovery failed'); };
 			const transport = f.connect('failed-model-client');
@@ -7012,7 +7011,7 @@ suite('ProtocolServerHandler', () => {
 			const f = await fixture();
 			stateManager.dispatchServerAction(ROOT_STATE_URI, {
 				type: ActionType.RootAgentsChanged,
-				agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] }],
+				agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] }],
 			});
 			const gate = new DeferredPromise<readonly IAgentModelInfo[]>();
 			let cancellation: CancellationToken | undefined;
@@ -7026,7 +7025,7 @@ suite('ProtocolServerHandler', () => {
 			await authenticated;
 			const before = transport.sent.length;
 			transport.simulateClose();
-			gate.complete([{ provider: 'copilotcli', id: 'late-model', name: 'Late Model', supportsVision: false }]);
+			gate.complete([{ provider: 'teenva', id: 'late-model', name: 'Late Model', supportsVision: false }]);
 			await f.scopedHandler.whenIdle();
 			assert.deepStrictEqual({ cancelled: cancellation?.isCancellationRequested, additionalMessages: transport.sent.length - before, errors: logService.errors }, {
 				cancelled: true, additionalMessages: 0, errors: [],
@@ -7038,9 +7037,9 @@ suite('ProtocolServerHandler', () => {
 			const expiry = disposables.add(new Emitter<void>());
 			stateManager.dispatchServerAction(ROOT_STATE_URI, {
 				type: ActionType.RootAgentsChanged,
-				agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] }],
+				agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] }],
 			});
-			agentService.getModelsForCredentials = async () => [{ provider: 'copilotcli', id: 'caller-model', name: 'Caller Model', supportsVision: false }];
+			agentService.getModelsForCredentials = async () => [{ provider: 'teenva', id: 'caller-model', name: 'Caller Model', supportsVision: false }];
 			const transport = f.connect('expired-model-client', false, '123', expiry.event);
 			transport.simulateMessage(request(3, 'subscribe', { channel: ROOT_STATE_URI }));
 			await f.authenticate(transport, 'caller-token');
@@ -7058,7 +7057,7 @@ suite('ProtocolServerHandler', () => {
 			const f = await fixture();
 			stateManager.dispatchServerAction(ROOT_STATE_URI, {
 				type: ActionType.RootAgentsChanged,
-				agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] }],
+				agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] }],
 			});
 			const oldModels = new DeferredPromise<readonly IAgentModelInfo[]>();
 			agentService.getModelsForCredentials = async (provider, credentials) => {
@@ -7079,7 +7078,7 @@ suite('ProtocolServerHandler', () => {
 			}));
 			transport.simulateMessage(request(5, 'authenticate', { resource, token: 'new-token' }));
 			await newModels;
-			oldModels.complete([{ provider: 'copilotcli', id: 'old-model', name: 'Old Model', supportsVision: false }]);
+			oldModels.complete([{ provider: 'teenva', id: 'old-model', name: 'Old Model', supportsVision: false }]);
 			await f.scopedHandler.whenIdle();
 			const catalogs = transport.sent.filter(isJsonRpcNotification)
 				.filter(message => message.method === 'action')
@@ -7761,9 +7760,9 @@ suite('ProtocolServerHandler', () => {
 			const effort = { type: 'string' as const, title: 'Effort Level', enum: ['low', 'medium', 'high'] };
 			const tier = { type: 'string' as const, title: 'Optimize for', enum: ['efficiency', 'balance', 'intelligence'] };
 			const agents: AgentInfo[] = [{
-				provider: 'copilotcli', displayName: 'Copilot', description: 'Copilot',
+				provider: 'teenva', displayName: 'Copilot', description: 'Copilot',
 				models: [{
-					id: 'model', name: 'Model', provider: 'copilotcli',
+					id: 'model', name: 'Model', provider: 'teenva',
 					configSchema: {
 						type: 'object', properties: {
 							thinkingLevel: { ...effort, default: 'medium' }, reasoningEffort: effort,
@@ -7771,7 +7770,7 @@ suite('ProtocolServerHandler', () => {
 						}
 					},
 				}, {
-					id: 'canonical-only', name: 'Canonical Only', provider: 'copilotcli',
+					id: 'canonical-only', name: 'Canonical Only', provider: 'teenva',
 					configSchema: { type: 'object', properties: { reasoningEffort: effort } },
 				}],
 			}, {
@@ -7856,11 +7855,11 @@ suite('ProtocolServerHandler', () => {
 	}
 
 	for (const scenario of [
-		{ name: 'older editor', clientInfo: { ...editorWindowAgentHostClientInfo, version: '1.142.0' }, vscode: true, provider: 'copilotcli' },
-		{ name: 'current editor', clientInfo: { ...editorWindowAgentHostClientInfo, version: '1.143.0' }, vscode: true, provider: 'copilotcli' },
-		{ name: 'Agents window', clientInfo: agentsWindowAgentHostClientInfo, vscode: true, provider: 'copilotcli' },
-		{ name: 'mobile', clientInfo: { name: 'mobile-client' }, vscode: false, provider: 'copilotcli' },
-		{ name: 'unmarked peer', clientInfo: undefined, vscode: false, provider: 'copilotcli' },
+		{ name: 'older editor', clientInfo: { ...editorWindowAgentHostClientInfo, version: '1.142.0' }, vscode: true, provider: 'teenva' },
+		{ name: 'current editor', clientInfo: { ...editorWindowAgentHostClientInfo, version: '1.143.0' }, vscode: true, provider: 'teenva' },
+		{ name: 'Agents window', clientInfo: agentsWindowAgentHostClientInfo, vscode: true, provider: 'teenva' },
+		{ name: 'mobile', clientInfo: { name: 'mobile-client' }, vscode: false, provider: 'teenva' },
+		{ name: 'unmarked peer', clientInfo: undefined, vscode: false, provider: 'teenva' },
 		{ name: 'Claude in VS Code', clientInfo: editorWindowAgentHostClientInfo, vscode: true, provider: 'claude' },
 		{ name: 'Claude on mobile', clientInfo: { name: 'mobile-client' }, vscode: false, provider: 'claude' },
 	]) {
@@ -7948,7 +7947,7 @@ suite('ProtocolServerHandler', () => {
 				const subscription = await subscribed;
 				assert.ok(hasKey(subscription, { result: true }));
 				const restored = (subscription.result as SubscribeResult).snapshot;
-				const expected = scenario.provider === 'copilotcli' ? { ...sharedConfig, ...scenario.vscode ? selection.legacy : selection.config } : config;
+				const expected = scenario.provider === 'teenva' ? { ...sharedConfig, ...scenario.vscode ? selection.legacy : selection.config } : config;
 				assert.deepStrictEqual({
 					initial: snapshotConfigs(initial),
 					live,
@@ -7969,7 +7968,7 @@ suite('ProtocolServerHandler', () => {
 
 	for (const clientInfo of [editorWindowAgentHostClientInfo, agentsWindowAgentHostClientInfo]) {
 		test(`${clientInfo.name} and mobile can change the shared effort without retaining a stale alias`, async () => {
-			const summary = { ...makeSessionSummary(), provider: 'copilotcli' };
+			const summary = { ...makeSessionSummary(), provider: 'teenva' };
 			const chat = summary.defaultChat;
 			stateManager.restoreSession(summary, [], creationTimeChatStorageResource);
 			const editor = disposables.add(connectClient('editor', [ROOT_STATE_URI, chat], clientInfo));
@@ -8005,10 +8004,10 @@ suite('ProtocolServerHandler', () => {
 		test(`Mission Control model advertisements hide other agents in snapshots, live updates and replay (initially authenticated: ${initiallyAuthenticated})`, async () => {
 			const agents: AgentInfo[] = [
 				{ provider: 'codex', displayName: 'Codex', description: 'Codex agent', models: [{ id: 'shared-id', provider: 'codex', name: 'Shared name' }], protectedResources: [], capabilities: {} },
-				{ provider: 'copilotcli', displayName: 'Copilot', description: 'Copilot agent', models: [{ id: 'shared-id', provider: 'copilotcli', name: 'Shared name' }, { id: 'copilot-model', provider: 'copilotcli', name: 'Copilot model' }], protectedResources: [], capabilities: {} },
+				{ provider: 'teenva', displayName: 'Copilot', description: 'Copilot agent', models: [{ id: 'shared-id', provider: 'teenva', name: 'Shared name' }, { id: 'copilot-model', provider: 'teenva', name: 'Copilot model' }], protectedResources: [], capabilities: {} },
 				{ provider: 'claude', displayName: 'Claude', description: 'Claude agent', models: [{ id: 'claude-model', provider: 'claude', name: 'Claude model' }], protectedResources: [], capabilities: { multipleChats: {} } },
 			];
-			const project = (values: AgentInfo[]) => values.map(agent => agent.provider === 'copilotcli' ? agent : { ...agent, models: [] });
+			const project = (values: AgentInfo[]) => values.map(agent => agent.provider === 'teenva' ? agent : { ...agent, models: [] });
 			const rootAgents = (snapshot: IStateSnapshot | undefined) => {
 				assert.ok(snapshot && hasKey(snapshot.state, { agents: true }));
 				return snapshot.state.agents;
@@ -8023,7 +8022,7 @@ suite('ProtocolServerHandler', () => {
 			const relay = disposables.add(new MockProtocolServer());
 			const relayHandler = disposables.add(new ProtocolServerHandler(
 				agentService, stateManager, relay,
-				{ allowExtensionMethods: false, advertisedModelProviders: ['copilotcli'] },
+				{ allowExtensionMethods: false, advertisedModelProviders: ['teenva'] },
 				disposables.add(new AgentHostFileSystemProvider()), logService, NullTelemetryService,
 				managedSettingsService, clientConnections, devContainerService, NullAgentHostOTelService, new TestHandlerChatOwnership(stateManager, agentService.chatOwners), proxyResolver, NullAgentHostClientForwardingService,
 			));
@@ -8077,7 +8076,7 @@ suite('ProtocolServerHandler', () => {
 
 			const cursor = stateManager.serverSeq;
 			transport.simulateClose();
-			const withoutCopilot = updated.filter(agent => agent.provider !== 'copilotcli');
+			const withoutCopilot = updated.filter(agent => agent.provider !== 'teenva');
 			stateManager.dispatchServerAction(ROOT_STATE_URI, { type: ActionType.RootAgentsChanged, agents: withoutCopilot });
 			const replayTransport = connectRelay();
 			const replayPromise = waitForResponse(replayTransport, 4);
@@ -8116,7 +8115,7 @@ suite('ProtocolServerHandler', () => {
 
 	for (const kind of [AgentHostClientConnectionKind.Local, AgentHostClientConnectionKind.SSH, AgentHostClientConnectionKind.DevTunnel]) {
 		test(`model advertisements preserve all providers on ${kind} connections`, () => {
-			const agents: AgentInfo[] = ['copilotcli', 'codex', 'claude'].map(provider => ({
+			const agents: AgentInfo[] = ['teenva', 'codex', 'claude'].map(provider => ({
 				provider, displayName: provider, description: provider,
 				models: [{ id: 'shared-model', provider, name: 'Shared model' }],
 			}));
@@ -8127,7 +8126,7 @@ suite('ProtocolServerHandler', () => {
 			assert.ok(response && hasKey(response, { result: true }));
 			assert.deepStrictEqual(((response.result as InitializeResult).snapshots.find(snapshot => snapshot.resource === ROOT_STATE_URI)?.state as RootState).agents, agents);
 			transport.sent.length = 0;
-			const withoutCopilot = agents.filter(agent => agent.provider !== 'copilotcli');
+			const withoutCopilot = agents.filter(agent => agent.provider !== 'teenva');
 			stateManager.dispatchServerAction(ROOT_STATE_URI, { type: ActionType.RootAgentsChanged, agents: withoutCopilot });
 			const live = findNotifications(transport.sent, 'action').map(notification => notification.params as ActionEnvelope)
 				.find(envelope => envelope.action.type === ActionType.RootAgentsChanged);
@@ -8547,7 +8546,7 @@ suite('ProtocolServerHandler', () => {
 			stateManager.createSession(makeSessionSummary());
 			stateManager.setSessionConfig(sessionUri, { schema: platformSessionSchema.toProtocol(), values: { autoApprove: 'default' } });
 			const { relay, scopedHandler, connect } = createExtensionHandler(extension, {
-				sessionConfigAdapter: missionControlSessionConfigAdapter, advertisedModelProviders: ['copilotcli'],
+				sessionConfigAdapter: missionControlSessionConfigAdapter, advertisedModelProviders: ['teenva'],
 			});
 			const transport = connect('extension-projection', false);
 			transport.relayAuthenticated = true;
@@ -8558,7 +8557,7 @@ suite('ProtocolServerHandler', () => {
 			await scopedHandler.whenIdle();
 			transport.sent.length = 0;
 			local.sent.length = 0;
-			const agents: AgentInfo[] = ['copilotcli', 'other'].map(provider => ({
+			const agents: AgentInfo[] = ['teenva', 'other'].map(provider => ({
 				provider, displayName: provider, description: provider, models: [{ provider, id: 'model', name: 'Model' }],
 			}));
 			const emit = () => {
@@ -8757,13 +8756,13 @@ suite('ProtocolServerHandler', () => {
 			const config = { approvalMode: 'assisted', mode: 'plan', target: 'workspace', baseBranch: 'release/mobile' };
 			const nativeConfig = { autoApprove: 'assisted', mode: 'plan', isolation: 'folder', branch: 'release/mobile' };
 			const localConfig = { autoApprove: 'default', mode: 'plan', isolation: 'worktree', branch: 'main' };
-			transport.simulateMessage(request(2, 'resolveSessionConfig', { provider: 'copilotcli', config }));
-			transport.simulateMessage(request(3, 'createSession', { channel: 'copilot:/mc-config-created', provider: 'copilotcli', config }));
-			transport.simulateMessage(request(4, 'sessionConfigCompletions', { provider: 'copilotcli', config, property: 'approvalMode' }));
-			transport.simulateMessage(request(5, 'sessionConfigCompletions', { provider: 'copilotcli', config, property: 'baseBranch', query: 'release' }));
-			transport.simulateMessage(request(6, 'createSession', { channel: 'copilot:/mc-worktree-created', provider: 'copilotcli', config: { target: 'worktree', baseBranch: 'release/isolated' } }));
-			transport.simulateMessage(request(7, 'createSession', { channel: 'copilot:/mc-legacy-created', provider: 'copilotcli', config: { isolation: 'folder', branch: 'main' } }));
-			native.simulateMessage(request(2, 'resolveSessionConfig', { provider: 'copilotcli', config: localConfig }));
+			transport.simulateMessage(request(2, 'resolveSessionConfig', { provider: 'teenva', config }));
+			transport.simulateMessage(request(3, 'createSession', { channel: 'copilot:/mc-config-created', provider: 'teenva', config }));
+			transport.simulateMessage(request(4, 'sessionConfigCompletions', { provider: 'teenva', config, property: 'approvalMode' }));
+			transport.simulateMessage(request(5, 'sessionConfigCompletions', { provider: 'teenva', config, property: 'baseBranch', query: 'release' }));
+			transport.simulateMessage(request(6, 'createSession', { channel: 'copilot:/mc-worktree-created', provider: 'teenva', config: { target: 'worktree', baseBranch: 'release/isolated' } }));
+			transport.simulateMessage(request(7, 'createSession', { channel: 'copilot:/mc-legacy-created', provider: 'teenva', config: { isolation: 'folder', branch: 'main' } }));
+			native.simulateMessage(request(2, 'resolveSessionConfig', { provider: 'teenva', config: localConfig }));
 			await Promise.all([scopedHandler.whenIdle(), handler.whenIdle()]);
 			const wire = result<ResolveSessionConfigResult>(transport, 2);
 			const local = result<ResolveSessionConfigResult>(native, 2);
@@ -8792,8 +8791,8 @@ suite('ProtocolServerHandler', () => {
 				nativeWorkspaceKeys: [undefined, undefined],
 				received: [nativeConfig, localConfig],
 				created: [nativeConfig, { isolation: 'worktree', branch: 'release/isolated' }, { isolation: 'folder', branch: 'main' }],
-				completion: { provider: 'copilotcli', workingDirectory: undefined, config: nativeConfig, property: 'autoApprove', query: undefined },
-				branchCompletion: { provider: 'copilotcli', workingDirectory: undefined, config: nativeConfig, property: 'branch', query: 'release' },
+				completion: { provider: 'teenva', workingDirectory: undefined, config: nativeConfig, property: 'autoApprove', query: undefined },
+				branchCompletion: { provider: 'teenva', workingDirectory: undefined, config: nativeConfig, property: 'branch', query: 'release' },
 				localValues: localConfig, localSchema: sessionSchema(),
 			});
 		});
@@ -8840,7 +8839,7 @@ suite('ProtocolServerHandler', () => {
 				initial: { approvalMode: 'manual', mode: 'plan', target: 'worktree', baseBranch: 'main' },
 				subscribe: { approvalMode: 'manual', mode: 'plan', target: 'worktree', baseBranch: 'main' },
 				approvalEnum: ['manual', 'assisted', 'allow-all'],
-				modeEnum: ['interactive', 'plan', 'autopilot'],
+				modeEnum: ['interactive', 'plan', 'ask', 'autopilot'],
 				targetEnum: ['workspace', 'worktree'],
 				baseBranch: sessionSchema().properties.branch,
 				changes: [{ type: ActionType.SessionConfigChanged, config: { approvalMode: 'allow-all', mode: 'autopilot' } }],
@@ -8919,7 +8918,7 @@ suite('ProtocolServerHandler', () => {
 			disposables.add(toDisposable(() => resolve.restore()));
 			const { scopedHandler, transport, connect } = createRelay();
 			const local = connectClient('native-approval-reports', [sessionUri]);
-			transport.simulateMessage(request(2, 'resolveSessionConfig', { provider: 'copilotcli' }));
+			transport.simulateMessage(request(2, 'resolveSessionConfig', { provider: 'teenva' }));
 			transport.simulateMessage(request(3, 'subscribe', { channel: sessionUri }));
 			await Promise.all([scopedHandler.whenIdle(), handler.whenIdle()]);
 			const initial = result<InitializeResult>(transport, 1).snapshots?.find(snapshot => snapshot.resource === sessionUri)?.state as SessionState;
@@ -9178,58 +9177,6 @@ suite('ProtocolServerHandler', () => {
 		}
 	});
 
-	test('MC built-in skill sources allow exact reads without filesystem grants, not writes or other resources', async () => {
-		const relay = disposables.add(new MockProtocolServer());
-		disposables.add(new ProtocolServerHandler(
-			agentService, stateManager, relay,
-			{ allowExtensionMethods: false, relayResourceRoots: () => [] },
-			disposables.add(new AgentHostFileSystemProvider()), logService, NullTelemetryService,
-			managedSettingsService, clientConnections, devContainerService, NullAgentHostOTelService, new TestHandlerChatOwnership(stateManager, agentService.chatOwners), proxyResolver, NullAgentHostClientForwardingService,
-		));
-		const transport = disposables.add(new MockProtocolTransport(AgentHostTransportKind.WebSocket, 'builtin-skills', false));
-		transport.relayAuthenticated = true;
-		relay.simulateConnection(transport);
-		transport.simulateMessage(request(1, 'initialize', { clientId: 'builtin-skills', protocolVersions: [PROTOCOL_VERSION] }));
-		const provider = new CopilotBuiltinSkillResourceProvider();
-		const reads: string[] = [];
-		agentService.resourceRead = uri => {
-			reads.push(uri.toString());
-			return provider.read(uri, ContentEncoding.Utf8);
-		};
-		const resources = [
-			'agent-builtin-skill:/troubleshoot/SKILL.md',
-			'agent-builtin-skill:/model-router/SKILL.md',
-			'agent-builtin:/skill/troubleshoot',
-			'agent-builtin:/skill/model-router',
-		];
-		const cases = [
-			...resources.map(uri => ({ method: 'resourceRead', uri, expected: 'source' })),
-			...['resourceWrite', 'resourceDelete', 'resourceMkdir', 'resourceRequest', 'resourceResolve', 'resourceList', 'createResourceWatch', 'resourceCopy', 'resourceMove'].map(method =>
-			({ method, uri: resources[0], expected: AhpErrorCodes.PermissionDenied })),
-			...[
-				'agent-builtin-skill:/unknown/SKILL.md',
-				'agent-builtin-skill://other/troubleshoot/SKILL.md',
-				'agent-builtin-skill:/troubleshoot/SKILL.md?other=1',
-				'agent-builtin-skill:/troubleshoot/SKILL.md/child',
-				'agent-builtin:/skill/unknown',
-				'agent-builtin:/skills',
-				'file:///private/secret',
-			].map(uri => ({ method: 'resourceRead', uri, expected: AhpErrorCodes.PermissionDenied })),
-		];
-		const results = [];
-		const expected = [];
-		for (const [index, item] of cases.entries()) {
-			const id = index + 2;
-			const response = waitForResponse(transport, id);
-			transport.simulateMessage(request(id, item.method, { uri: item.uri, source: item.uri, destination: item.uri, data: 'overwrite', encoding: ContentEncoding.Utf8, write: true }));
-			const message = await response;
-			results.push(hasKey(message, { error: true }) ? message.error.code
-				: hasKey(message, { result: true }) ? message.result : undefined);
-			expected.push(item.expected === 'source' ? await provider.read(URI.parse(item.uri), ContentEncoding.Utf8) : item.expected);
-		}
-		assert.deepStrictEqual({ results, reads }, { results: expected, reads: resources });
-	});
-
 	test('MC MCP app resources route to their owning provider without filesystem grants', async () => {
 		const relay = disposables.add(new MockProtocolServer());
 		disposables.add(new ProtocolServerHandler(
@@ -9242,7 +9189,7 @@ suite('ProtocolServerHandler', () => {
 		transport.relayAuthenticated = true;
 		relay.simulateConnection(transport);
 		transport.simulateMessage(request(1, 'initialize', { clientId: 'mcp-lane', protocolVersions: [PROTOCOL_VERSION] }));
-		const channel = 'mcp://copilotcli/ahp-chat%3A%2F%2Fdefault%2Fsession/github-mcp-server';
+		const channel = 'mcp://teenva/ahp-chat%3A%2F%2Fdefault%2Fsession/github-mcp-server';
 		const uri = 'ui://github-mcp-server/get-me';
 		const calls: { channel: string; method: string; params: Record<string, unknown> | undefined }[] = [];
 		const resource = { contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: '<html>GitHub profile</html>' }] };
@@ -9298,7 +9245,7 @@ suite('ProtocolServerHandler', () => {
 		let fileReads = 0;
 		agentService.handleMcpRequest = async () => { mcpCalls++; return {}; };
 		agentService.resourceRead = async () => { fileReads++; return { data: 'private', encoding: ContentEncoding.Utf8 }; };
-		const channel = 'mcp://copilotcli/session/github-mcp-server';
+		const channel = 'mcp://teenva/session/github-mcp-server';
 		const cases = [
 			{ authenticated: false, passive: false, method: 'resources/read', uri: 'ui://github-mcp-server/get-me', error: AHP_AUTH_REQUIRED },
 			{ authenticated: true, passive: true, method: 'resources/read', uri: 'ui://github-mcp-server/get-me', error: JsonRpcErrorCodes.InvalidRequest },
@@ -10385,7 +10332,7 @@ suite('ProtocolServerHandler', () => {
 	});
 
 	test('mixed identities are visible to standard clients but not identified legacy VS Code clients', async () => {
-		for (const provider of ['copilotcli', 'codex', 'claude']) {
+		for (const provider of ['teenva', 'codex', 'claude']) {
 			for (const scheme of [provider, 'ahp-session']) {
 				agentService.listedSessions.push({ session: URI.parse(`${scheme}:/${provider}-${scheme}`), provider, startTime: 1000, modifiedTime: 2000 });
 			}

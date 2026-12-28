@@ -40,6 +40,9 @@ export interface IExtensionStorageService {
 
 const EXTENSION_KEYS_ID_VERSION_REGEX = /^extensionKeys\/([^.]+\..+)@(\d+\.\d+\.\d+(-.*)?)$/;
 
+/** Built-in extensions that got a new ID, by that ID. Their state and files move over on first use. */
+const renamedBuiltinExtensions: ReadonlyMap<string, string> = new Map([['Teenva.agent-chat', 'GitHub.copilot-chat']]);
+
 export class ExtensionStorageService extends Disposable implements IExtensionStorageService {
 
 	readonly _serviceBrand: undefined;
@@ -201,7 +204,7 @@ export class ExtensionStorageService extends Disposable implements IExtensionSto
 
 	getSourceExtensionToMigrate(toExtensionId: string): string | undefined {
 		const entry = this.migrationList.find(([, to]) => toExtensionId === to);
-		return entry ? entry[0] : undefined;
+		return entry ? entry[0] : renamedBuiltinExtensions.get(toExtensionId);
 	}
 
 	private get migrationList(): [string, string][] {

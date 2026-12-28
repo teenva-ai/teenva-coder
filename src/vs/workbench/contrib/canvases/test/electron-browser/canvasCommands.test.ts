@@ -18,7 +18,7 @@ suite('CanvasCommands', () => {
 
 	test('reveals the referenced canvas through the canvas service', async () => {
 		const reference: ICanvasReference = {
-			providerId: 'local/copilotcli',
+			providerId: 'local/teenva',
 			session: URI.parse('ahp-session:/42'),
 			chat: URI.parse('ahp-session:/42/chats/main'),
 			canvas: URI.parse('agent-host-canvas:/preview'),

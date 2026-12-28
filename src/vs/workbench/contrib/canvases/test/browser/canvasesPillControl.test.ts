@@ -24,7 +24,7 @@ import { ICanvas, ICanvasOwner } from '../../../../common/canvasReference.js';
 
 suite('CanvasesPillControl', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const owner: ICanvasOwner = { providerId: 'local/copilotcli', session: URI.parse('ahp-session:/42'), chat: URI.parse('ahp-session:/42/chats/main') };
+	const owner: ICanvasOwner = { providerId: 'local/teenva', session: URI.parse('ahp-session:/42'), chat: URI.parse('ahp-session:/42/chats/main') };
 	const canvas = (instanceId: string, title: string): ICanvas => ({
 		resource: URI.parse(`agent-host-canvas:/${title.toLowerCase()}`),
 		instanceId,

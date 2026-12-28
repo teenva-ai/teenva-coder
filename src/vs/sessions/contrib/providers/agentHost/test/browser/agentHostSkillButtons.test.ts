@@ -53,7 +53,7 @@ function makeActiveSession(providerId: string): ITestSessionWithChat {
 		sessionId: `${providerId}:x`,
 		resource: chat.resource,
 		providerId,
-		sessionType: 'copilotcli',
+		sessionType: 'teenva',
 		harness: 'copilot',
 		environment: 'local',
 		application: constObservable({ id: 'vscode', label: 'VS Code' }),
@@ -236,7 +236,7 @@ suite.skip('agentHostSkillButtons - menu registration', () => {
 
 	test('isAgentHostSkillButtonId only matches our prefix', () => {
 		assert.strictEqual(isAgentHostSkillButtonId('workbench.action.agentSessions.runSkill.merge'), true);
-		assert.strictEqual(isAgentHostSkillButtonId('github.copilot.sessions.commit'), false);
+		assert.strictEqual(isAgentHostSkillButtonId('teenva.agent.sessions.commit'), false);
 		assert.strictEqual(isAgentHostSkillButtonId(''), false);
 	});
 });

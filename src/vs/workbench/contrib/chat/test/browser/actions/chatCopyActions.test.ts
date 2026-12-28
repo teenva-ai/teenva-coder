@@ -65,14 +65,14 @@ suite('Chat editor Copy Link', () => {
 
 	test('copies the context editor rather than the active editor', async () => {
 		const services = createServices([
-			URI.parse('agent-host-copilotcli:/active'),
-			URI.parse('agent-host-copilotcli:/session'),
+			URI.parse('agent-host-teenva:/active'),
+			URI.parse('agent-host-teenva:/session'),
 		], [
-			{ connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/active') },
-			{ connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/session') },
+			{ connectionAuthority: 'local', backendSession: URI.parse('teenva:/active') },
+			{ connectionAuthority: 'local', backendSession: URI.parse('teenva:/session') },
 		], undefined, [0]);
 		await new CopyChatSessionLinkAction().run(services.instantiationService, undefined, { groupId: 1, editorIndex: 1 });
-		assert.deepStrictEqual(services.written, ['agent-host-session://copilotcli/session?connectionAuthority=local']);
+		assert.deepStrictEqual(services.written, ['agent-host-session://teenva/session?connectionAuthority=local']);
 	});
 
 	test('preserves remote host, exact backend identity and peer chat', async () => {
@@ -95,39 +95,39 @@ suite('Chat editor Copy Link', () => {
 
 	test('waits for the provisional backend instead of copying the untitled UI identity', async () => {
 		const pending = new DeferredPromise<URI | undefined>();
-		const services = createServices([URI.parse('agent-host-copilotcli:/untitled-editor')], [{
-			connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/untitled-editor'),
+		const services = createServices([URI.parse('agent-host-teenva:/untitled-editor')], [{
+			connectionAuthority: 'local', backendSession: URI.parse('teenva:/untitled-editor'),
 		}], pending.p);
 		const copying = new CopyChatSessionLinkAction().run(services.instantiationService, { groupId: 1, editorIndex: 0 });
-		await pending.complete(URI.parse('copilotcli:/actual-session'));
+		await pending.complete(URI.parse('teenva:/actual-session'));
 		await copying;
-		assert.deepStrictEqual(services.written, ['agent-host-session://copilotcli/actual-session?connectionAuthority=local']);
+		assert.deepStrictEqual(services.written, ['agent-host-session://teenva/actual-session?connectionAuthority=local']);
 	});
 
 	test('copies selected chats once each with one URL per line', async () => {
 		const services = createServices([
-			URI.parse('agent-host-copilotcli:/one'),
-			URI.parse('agent-host-copilotcli:/two'),
-			URI.parse('agent-host-copilotcli:/three'),
+			URI.parse('agent-host-teenva:/one'),
+			URI.parse('agent-host-teenva:/two'),
+			URI.parse('agent-host-teenva:/three'),
 		], [
-			{ connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/one') },
-			{ connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/two') },
-			{ connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/one') },
+			{ connectionAuthority: 'local', backendSession: URI.parse('teenva:/one') },
+			{ connectionAuthority: 'local', backendSession: URI.parse('teenva:/two') },
+			{ connectionAuthority: 'local', backendSession: URI.parse('teenva:/one') },
 		]);
 		await new CopyChatSessionLinkAction().run(services.instantiationService, { groupId: 1, editorIndex: 1 });
-		assert.deepStrictEqual(services.written, ['agent-host-session://copilotcli/two?connectionAuthority=local\nagent-host-session://copilotcli/one?connectionAuthority=local']);
+		assert.deepStrictEqual(services.written, ['agent-host-session://teenva/two?connectionAuthority=local\nagent-host-session://teenva/one?connectionAuthority=local']);
 	});
 
 	test('reports uncreated sessions without changing the clipboard', async () => {
-		const services = createServices([URI.parse('agent-host-copilotcli:/untitled-editor')], [{
-			connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/untitled-editor'),
+		const services = createServices([URI.parse('agent-host-teenva:/untitled-editor')], [{
+			connectionAuthority: 'local', backendSession: URI.parse('teenva:/untitled-editor'),
 		}]);
 		await assert.rejects(new CopyChatSessionLinkAction().run(services.instantiationService), /Send a message/);
 		assert.deepStrictEqual(services.written, []);
 	});
 
 	test('reports unsupported identities without changing the clipboard', async () => {
-		const services = createServices([URI.parse('agent-host-copilotcli:/session')], [undefined]);
+		const services = createServices([URI.parse('agent-host-teenva:/session')], [undefined]);
 		await assert.rejects(new CopyChatSessionLinkAction().run(services.instantiationService), /does not have an Agent Host session link/);
 		assert.deepStrictEqual(services.written, []);
 	});
@@ -136,9 +136,9 @@ suite('Chat editor Copy Link', () => {
 		const menu = new CopyChatSessionLinkAction().desc.menu;
 		assert.ok(menu && !Array.isArray(menu));
 		const cases = [
-			{ enabled: true, editor: ChatEditorInput.EditorID, scheme: 'agent-host-copilotcli' },
+			{ enabled: true, editor: ChatEditorInput.EditorID, scheme: 'agent-host-teenva' },
 			{ enabled: true, editor: ChatEditorInput.EditorID, scheme: 'remote-server-copilot' },
-			{ enabled: false, editor: ChatEditorInput.EditorID, scheme: 'agent-host-copilotcli' },
+			{ enabled: false, editor: ChatEditorInput.EditorID, scheme: 'agent-host-teenva' },
 			{ enabled: true, editor: ChatEditorInput.EditorID, scheme: 'vscode-local-chat-session' },
 			{ enabled: true, editor: 'workbench.editors.textEditor', scheme: 'file' },
 		];

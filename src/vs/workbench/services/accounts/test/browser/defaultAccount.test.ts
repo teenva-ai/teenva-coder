@@ -1694,7 +1694,7 @@ suite('DefaultAccountProvider', () => {
 		const configuration = enterpriseConfiguration();
 		const requestService = new TestRequestService(async request => {
 			if (request.callSite === 'defaultAccount.entitlements') {
-				await configuration.setUserConfiguration('github.copilot.advanced.authProvider', undefined);
+				await configuration.setUserConfiguration('teenva.agent.advanced.authProvider', undefined);
 			}
 			return enterpriseResponse(request);
 		});
@@ -1749,7 +1749,7 @@ suite('DefaultAccountProvider', () => {
 			};
 		};
 		const outcomes = [snapshot()];
-		const key = 'github.copilot.advanced.authProvider';
+		const key = 'teenva.agent.advanced.authProvider';
 		for (const value of [undefined, 'github-enterprise']) {
 			await changeConfiguration(configuration, key, value);
 			await timeout(200);
@@ -1812,15 +1812,15 @@ suite('DefaultAccountProvider', () => {
 			const logService = new NullLogService();
 			const currentConfiguration = Configuration.parse({
 				defaults: empty, policy: empty, application: empty, userRemote: empty, workspace: empty, folders: [],
-				userLocal: { contents, keys: ['github.copilot.advanced'], overrides: [] },
+				userLocal: { contents, keys: ['teenva.agent.advanced'], overrides: [] },
 			}, logService);
 			const event = new ConfigurationChangeEvent(
-				{ keys: ['github.copilot.advanced'], overrides: [] }, undefined, currentConfiguration, undefined, logService);
+				{ keys: ['teenva.agent.advanced'], overrides: [] }, undefined, currentConfiguration, undefined, logService);
 			event.source = ConfigurationTarget.USER;
 			configuration.onDidChangeConfigurationEmitter.fire(event);
 			await timeout(200);
 			outcomes.push({
-				matchesNestedKey: event.affectsConfiguration('github.copilot.advanced.authProvider'),
+				matchesNestedKey: event.affectsConfiguration('teenva.agent.advanced.authProvider'),
 				provider: provider.defaultAccount?.authenticationProvider.id,
 				session: provider.defaultAccount?.sessionId,
 				policy: provider.policyData?.managedSettings,
@@ -1847,7 +1847,7 @@ suite('DefaultAccountProvider', () => {
 			const account = provider.defaultAccount;
 			const requests = [...requestService.requests];
 
-			await changeConfiguration(configuration, 'github.copilot.advanced.unrelated', 'changed');
+			await changeConfiguration(configuration, 'teenva.agent.advanced.unrelated', 'changed');
 			await timeout(200);
 
 			assert.deepStrictEqual({
@@ -1870,7 +1870,7 @@ suite('DefaultAccountProvider', () => {
 			getSessions: async id => id === 'github' ? sessions : [enterprise],
 		}, configuration);
 
-		await changeConfiguration(configuration, 'github.copilot.advanced.authProvider', undefined);
+		await changeConfiguration(configuration, 'teenva.agent.advanced.authProvider', undefined);
 		await timeout(200);
 
 		assert.deepStrictEqual({
@@ -2030,7 +2030,7 @@ suite('DefaultAccountProvider', () => {
 
 	function enterpriseConfiguration(): TestConfigurationService {
 		return new TestConfigurationService({
-			'github.copilot.advanced.authProvider': 'github-enterprise',
+			'teenva.agent.advanced.authProvider': 'github-enterprise',
 		});
 	}
 
@@ -2120,7 +2120,7 @@ suite('DefaultAccountProvider', () => {
 			authenticationProvider: {
 				default: { id: 'github', name: 'GitHub' },
 				enterprise: { id: 'github-enterprise', name: 'GitHub Enterprise' },
-				enterpriseProviderConfig: 'github.copilot.advanced.authProvider',
+				enterpriseProviderConfig: 'teenva.agent.advanced.authProvider',
 				scopes: [['user:email']],
 			},
 			tokenEntitlementUrl: '',
@@ -2211,7 +2211,7 @@ suite('DefaultAccountProvider sign in scopes', () => {
 			authenticationProvider: {
 				default: { id: 'github', name: 'GitHub' },
 				enterprise: { id: 'github-enterprise', name: 'GitHub Enterprise' },
-				enterpriseProviderConfig: 'github.copilot.advanced.authProvider',
+				enterpriseProviderConfig: 'teenva.agent.advanced.authProvider',
 				scopes: [['read:user', 'user:email', 'repo']],
 			},
 			tokenEntitlementUrl: '',
@@ -2242,7 +2242,7 @@ suite('DefaultAccountProvider sign in scopes', () => {
 			enabled: await signIn(undefined, { [CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true }),
 			enterprise: await signIn(undefined, {
 				[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-				'github.copilot.advanced.authProvider': 'github-enterprise',
+				'teenva.agent.advanced.authProvider': 'github-enterprise',
 			}),
 		}, {
 			unset: [{ scopes: ['read:user', 'user:email', 'repo'], options: {} }],
@@ -2473,7 +2473,7 @@ suite('DefaultAccountProvider Microsoft account', () => {
 			authenticationProvider: {
 				default: { id: 'github', name: 'GitHub' },
 				enterprise: { id: 'github-enterprise', name: 'GitHub Enterprise' },
-				enterpriseProviderConfig: 'github.copilot.advanced.authProvider',
+				enterpriseProviderConfig: 'teenva.agent.advanced.authProvider',
 				scopes: [githubScopes],
 			},
 			tokenEntitlementUrl: '',
@@ -2836,7 +2836,7 @@ suite('DefaultAccountProvider Microsoft account', () => {
 	test('with GitHub Enterprise configured a Microsoft default account resolves GitHub URLs like a window without an account', async () => {
 		const resolve = async (rememberedAccountLabel: string | undefined) => {
 			const { world, provider } = await createWorld({ rememberedAccountLabel, microsoftSessions: [session('s1', 'alice')] });
-			await world.configuration.setUserConfiguration('github.copilot.advanced.authProvider', 'github-enterprise');
+			await world.configuration.setUserConfiguration('teenva.agent.advanced.authProvider', 'github-enterprise');
 			return { account: provider.defaultAccount?.authenticationProvider.id ?? null, url: provider.resolveGitHubUrl('login') ?? null };
 		};
 

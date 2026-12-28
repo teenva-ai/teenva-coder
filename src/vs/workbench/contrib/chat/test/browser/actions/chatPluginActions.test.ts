@@ -74,7 +74,7 @@ suite('InstallFromSourceAction', () => {
 			override hide() { hideEmitter.fire({ reason: QuickInputHideReason.Other }); }
 			override dispose() { }
 		}();
-		const session = URI.parse('agent-host-copilotcli:/session');
+		const session = URI.parse('agent-host-teenva:/session');
 		const activeSessionResource = observableValue('activeSession', session);
 		const harnesses = new Map<string, { readonly descriptor: IHarnessDescriptor; readonly plugins: TestPluginOperations | undefined }>([
 			[session.scheme, { descriptor: { id: 'test', label: 'Test', icon: { id: 'vm' } }, plugins: operations }],

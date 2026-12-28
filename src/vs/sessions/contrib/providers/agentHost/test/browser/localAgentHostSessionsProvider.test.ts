@@ -178,7 +178,7 @@ class MockAgentHostService extends mock<IAgentHostService>() {
 		onWillRemoveListener: () => this._rootStateListenerCount--,
 	});
 	private readonly _onDidRootStateError = new Emitter<Error>();
-	private _rootStateValue: RootState | Error | undefined = { agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo] };
+	private _rootStateValue: RootState | Error | undefined = { agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo] };
 	private _rootStateSubscription: IAgentSubscription<RootState>;
 	override get rootState(): IAgentSubscription<RootState> { return this._rootStateSubscription; }
 	private readonly _onAgentHostStart = new Emitter<void>();
@@ -233,7 +233,7 @@ class MockAgentHostService extends mock<IAgentHostService>() {
 			throw this.moveChatError;
 		}
 		this.movedChats.push({ chat: chat.toString(), destination: destination.kind === 'session' ? `${destination.session.toString()} after ${destination.after?.toString()}` : 'newSession' });
-		return destination.kind === 'session' ? destination.session : URI.parse('copilotcli:/new');
+		return destination.kind === 'session' ? destination.session : URI.parse('teenva:/new');
 	}
 	override async removeSessionArtifact(session: URI, artifactId: string): Promise<void> {
 		this.removedArtifacts.push({ session, artifactId });
@@ -358,7 +358,7 @@ class MockAgentHostService extends mock<IAgentHostService>() {
 	/** Every `createSession` call's working directories. */
 	public createSessionWorkingDirectories: (readonly URI[] | undefined)[] = [];
 	override async createSession(config?: IAgentCreateSessionConfig): Promise<URI> {
-		const uri = config?.session ?? URI.parse('copilotcli:///auto-' + this._nextSeq);
+		const uri = config?.session ?? URI.parse('teenva:///auto-' + this._nextSeq);
 		this.createSessionConfigs.push({
 			...(config?.agent ? { agent: config.agent } : {}),
 			...(config?.model ? { model: config.model } : {}),
@@ -735,7 +735,7 @@ function createSession(id: string, opts?: { provider?: string; summary?: string;
 		_meta = withSessionEhcliAdoptable(_meta);
 	}
 	return {
-		session: AgentSession.uri(opts?.provider ?? 'copilotcli', id),
+		session: AgentSession.uri(opts?.provider ?? 'teenva', id),
 		startTime: opts?.startTime ?? 1000,
 		modifiedTime: opts?.modifiedTime ?? 2000,
 		summary: opts?.summary,
@@ -792,12 +792,12 @@ function createRefreshableProvider(disposables: DisposableStore, agentHostServic
 
 class BackendSchemeTestProvider extends LocalAgentHostSessionsProvider {
 	protected override _backendSessionScheme(agentProvider: string): string {
-		return agentProvider === 'copilotcli' ? 'ahp-session' : agentProvider;
+		return agentProvider === 'teenva' ? 'ahp-session' : agentProvider;
 	}
 }
 
 function createProvider(disposables: DisposableStore, agentHostService: MockAgentHostService, contributions = [
-	{ type: 'agent-host-copilotcli', name: 'copilot', displayName: 'Copilot', description: 'test', icon: undefined },
+	{ type: 'agent-host-teenva', name: 'copilot', displayName: 'Copilot', description: 'test', icon: undefined },
 ], options?: { chatSessionsService?: Partial<IChatSessionsService>; sendRequest?: (resource: URI, message: string, options?: IChatSendRequestOptions) => Promise<ChatSendResult>; acquireOrLoadSession?: (resource: URI) => Promise<IChatModelReference | undefined>; languageModelsService?: Partial<ILanguageModelsService>; languageModelIds?: string[]; lookupLanguageModel?: (modelId: string) => ILanguageModelChatMetadata | undefined; languageModelChanges?: Event<string>; hiddenLanguageModelIds?: ReadonlySet<string>; languageModelVisibilityChanges?: Event<void>; getChatModel?: (resource: URI) => IChatModel | undefined; openSession?: boolean; configurationService?: IConfigurationService; activeSession?: IObservable<ITestSessionWithChat | undefined>; visibleSessions?: IObservable<readonly (ITestSessionWithChat | undefined)[]>; windowSessions?: IObservable<readonly ITestSessionWithChat[]>; activeClient?: Omit<SessionActiveClient, 'clientId'>; sessionTools?: (resource: URI) => readonly ToolDefinition[]; mcpAppTools?: (resource: URI) => readonly ToolDefinition[]; activeClientAgents?: IObservable<readonly AgentCustomization[]>; activeClientScope?: (sessionType: string, roots: readonly URI[]) => IAgentCustomizationScope; storageService?: IStorageService; userDataProfileService?: IUserDataProfileService; recentWorkspacesService?: ISessionsRecentWorkspacesService; isSessionsWindow?: boolean; confirmDelete?: boolean; workspaceTrusted?: boolean; untrustedUris?: readonly URI[]; requestWorkspaceTrust?: (uri: URI) => Promise<boolean>; workspaceTrustBarrier?: DeferredPromise<void>; workspaceTrustError?: Error; setUrisTrust?: (uris: URI[], trusted: boolean) => Promise<void>; gitHubService?: IGitHubService; devContainerAgentHostService?: IDevContainerAgentHostService; sessionsProvidersService?: ISessionsProvidersService; pathService?: IPathService; labelService?: ILabelService; telemetryService?: ITelemetryService; providerCtor?: typeof LocalAgentHostSessionsProvider; extUri?: IExtUri }): LocalAgentHostSessionsProvider {
 	const instantiationService = disposables.add(new TestInstantiationService());
 
@@ -972,7 +972,7 @@ function createTestLanguageModel(id: string): ILanguageModelChatMetadata {
 	return {
 		extension: new ExtensionIdentifier('test.agentHost'),
 		id,
-		vendor: 'agent-host-copilotcli',
+		vendor: 'agent-host-teenva',
 		name: id,
 		version: '1.0',
 		family: id,
@@ -1001,7 +1001,7 @@ async function waitForSessionConfig(provider: LocalAgentHostSessionsProvider, se
 }
 
 function fireSessionAdded(agentHost: MockAgentHostService, rawId: string, opts?: { resource?: URI; provider?: string; title?: string; listsMintedDefaultChat?: boolean; annotations?: SessionState['annotations'] | null; status?: ProtocolSessionStatus; project?: { uri: string; displayName: string }; workingDirectory?: string; workingDirectories?: readonly string[]; changes?: ChangesSummary; workspaceless?: boolean; createdAt?: string; modifiedAt?: string }): void {
-	const provider = opts?.provider ?? 'copilotcli';
+	const provider = opts?.provider ?? 'teenva';
 	const sessionUri = opts?.resource ?? AgentSession.uri(provider, rawId);
 	agentHost.fireNotification({
 		channel: 'ahp-root://',
@@ -1027,7 +1027,7 @@ function fireSessionAdded(agentHost: MockAgentHostService, rawId: string, opts?:
 	});
 }
 
-function fireSessionMetaChanged(agentHost: MockAgentHostService, rawId: string, meta: Record<string, unknown> | undefined, provider = 'copilotcli'): void {
+function fireSessionMetaChanged(agentHost: MockAgentHostService, rawId: string, meta: Record<string, unknown> | undefined, provider = 'teenva'): void {
 	agentHost.fireAction({
 		channel: AgentSession.uri(provider, rawId).toString(),
 		action: {
@@ -1039,7 +1039,7 @@ function fireSessionMetaChanged(agentHost: MockAgentHostService, rawId: string, 
 	});
 }
 
-function fireSessionRemoved(agentHost: MockAgentHostService, rawId: string, provider = 'copilotcli'): void {
+function fireSessionRemoved(agentHost: MockAgentHostService, rawId: string, provider = 'teenva'): void {
 	const sessionUri = AgentSession.uri(provider, rawId);
 	agentHost.fireNotification({
 		channel: 'ahp-root://',
@@ -1048,7 +1048,7 @@ function fireSessionRemoved(agentHost: MockAgentHostService, rawId: string, prov
 	});
 }
 
-function fireSessionSummaryChanged(agentHost: MockAgentHostService, rawId: string, changes: SessionSummaryChangedParams['changes'], provider = 'copilotcli'): void {
+function fireSessionSummaryChanged(agentHost: MockAgentHostService, rawId: string, changes: SessionSummaryChangedParams['changes'], provider = 'teenva'): void {
 	const sessionUri = AgentSession.uri(provider, rawId);
 	agentHost.fireNotification({
 		channel: 'ahp-root://',
@@ -1120,15 +1120,15 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('publishes a directly imported conversation without creating or sending another session', async () => {
 		const provider = createProvider(disposables, agentHost);
 		agentHost.addSession(createSession('copied', { summary: 'Copied conversation' }));
-		const session = await provider.resolveCreatedSession(URI.parse('agent-host-copilotcli:/copied'));
+		const session = await provider.resolveCreatedSession(URI.parse('agent-host-teenva:/copied'));
 		assert.deepStrictEqual({ resource: session.resource.toString(), listed: provider.getSessions().map(item => item.resource.toString()), disposed: agentHost.disposedSessions }, {
-			resource: 'agent-host-copilotcli:/copied', listed: ['agent-host-copilotcli:/copied'], disposed: [],
+			resource: 'agent-host-teenva:/copied', listed: ['agent-host-teenva:/copied'], disposed: [],
 		});
 	});
 
 	test('does not present an unlisted imported conversation as an empty draft', async () => {
 		const provider = createProvider(disposables, agentHost);
-		await assert.rejects(provider.resolveCreatedSession(URI.parse('agent-host-copilotcli:/missing')), /hasn't listed/);
+		await assert.rejects(provider.resolveCreatedSession(URI.parse('agent-host-teenva:/missing')), /hasn't listed/);
 		assert.deepStrictEqual(provider.getSessions(), []);
 	});
 
@@ -1279,9 +1279,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(provider.label.length > 0);
 		assert.strictEqual(provider.sessionTypes.length, 1);
 		// The logical sessionType id is the agent provider name itself, so
-		// the same agent (e.g. `copilotcli`) shares one session type across
+		// the same agent (e.g. `teenva`) shares one session type across
 		// local and remote hosts and the standalone Copilot CLI provider.
-		assert.strictEqual(provider.sessionTypes[0].id, 'copilotcli');
+		assert.strictEqual(provider.sessionTypes[0].id, 'teenva');
 		assert.strictEqual(provider.sessionTypes[0].label, 'Copilot');
 	});
 
@@ -1295,21 +1295,21 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('session types update when the local host advertises additional agents', () => {
 		const provider = createProvider(disposables, agentHost);
 		assert.deepStrictEqual(provider.sessionTypes.map(t => ({ id: t.id, label: t.label })), [
-			{ id: 'copilotcli', label: 'Copilot' },
+			{ id: 'teenva', label: 'Copilot' },
 		]);
 
 		let changes = 0;
 		disposables.add(provider.onDidChangeSessionTypes!(() => changes++));
 
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'openai', displayName: 'OpenAI', description: '', models: [] } as AgentInfo,
 		]);
 
 		assert.strictEqual(changes, 1);
 		// The logical sessionType id is the agent provider name itself.
 		assert.deepStrictEqual(provider.sessionTypes.map(t => ({ id: t.id, label: t.label })), [
-			{ id: 'copilotcli', label: 'Copilot' },
+			{ id: 'teenva', label: 'Copilot' },
 			{ id: 'openai', label: 'OpenAI' },
 		]);
 	});
@@ -1359,7 +1359,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('shares the root-state listener across session adapters', () => {
-		agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
+		agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
 		const provider = createProvider(disposables, agentHost);
 		const listenerCountBeforeSessions = agentHost.rootStateListenerCount;
 
@@ -1369,7 +1369,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		const listenerCountAfterSessions = agentHost.rootStateListenerCount;
 		agentHost.setRootState({
-			agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo],
+			agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo],
 			config: { schema: { type: 'object', properties: {} }, values: {} },
 		});
 		const supportsMultipleChatsAfterHydration = provider.getSessions()[0].capabilities.get().supportsMultipleChats;
@@ -1397,7 +1397,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('enables canvas presentation only for Copilot sessions', () => {
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} },
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} },
 			{ provider: CODEX_AGENT_PROVIDER_ID, displayName: 'Codex', description: '', models: [], capabilities: {} },
 		]);
 		const configurationService = new TestConfigurationService();
@@ -1410,7 +1410,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			sessionType: session.sessionType,
 			supportsCanvases: session.capabilities.get().supportsCanvases,
 		})), [
-			{ sessionType: 'copilotcli', supportsCanvases: true },
+			{ sessionType: 'teenva', supportsCanvases: true },
 			{ sessionType: CODEX_AGENT_PROVIDER_ID, supportsCanvases: false },
 		]);
 	});
@@ -1422,7 +1422,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		function setup(open: (session: URI) => AgentCanvasOpenResult) {
 			agentHost.setAgents([
 				{ provider: CODEX_AGENT_PROVIDER_ID, displayName: 'Codex', description: '', models: [], capabilities: {} },
-				{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} },
+				{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} },
 			]);
 			const configurationService = new TestConfigurationService();
 			configurationService.setUserConfiguration(AgentHostCodexAgentEnabledSettingId, true);
@@ -1474,7 +1474,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				listedBeforeOpen: 0,
 				created: [undefined],
 				opened: [{ session: backend.toString(), chat: buildDefaultChatUri(backend), request: { canvasId: 'plan', extensionId: 'user:agent-plan', instanceId: 'plan-instance' } }],
-				committed: { rawId: AgentSession.id(backend), sessionType: 'copilotcli', title: 'Agent Plan' },
+				committed: { rawId: AgentSession.id(backend), sessionType: 'teenva', title: 'Agent Plan' },
 				listed: [committed.sessionId],
 				replaced: [`draft -> ${committed.sessionId}`],
 				titles: [{ channel: backend.toString(), action: { type: ActionType.SessionTitleChanged, title: 'Agent Plan' } }],
@@ -1510,7 +1510,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('projects observed canvas channels for an inactive session through hydration, source updates, errors and removal', () => {
 		const activeSession = observableValue<ITestSessionWithChat | undefined>('activeSession', undefined);
-		agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
+		agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
 		const provider = createProvider(disposables, agentHost, undefined, { activeSession });
 		const rawId = 'canvas-owner';
 		fireSessionAdded(agentHost, rawId);
@@ -1518,8 +1518,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const resource = 'ahp-canvas://another-host/documents/preview';
 		const chat = 'ahp-chat:/canvas-owner';
 		const summary: ChatSummary = { resource: chat, title: 'Main', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
-		agentHost.setSessionState(rawId, 'copilotcli', {
-			provider: 'copilotcli', title: 'Canvas owner', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+		agentHost.setSessionState(rawId, 'teenva', {
+			provider: 'teenva', title: 'Canvas owner', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats: [summary], defaultChat: chat,
 		});
 		const chatState: ChatState = { ...summary, turns: [], canvases: [{ resource }] };
@@ -1594,8 +1594,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 		const mainSummary: ChatSummary = { resource: main.toString(), title: 'Main', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
 		const peerSummary: ChatSummary = { resource: peer.toString(), title: 'Peer', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
-		agentHost.setSessionState('peer-canvases', 'copilotcli', {
-			provider: 'copilotcli', title: 'Peer canvases', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+		agentHost.setSessionState('peer-canvases', 'teenva', {
+			provider: 'teenva', title: 'Peer canvases', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats: [mainSummary, peerSummary], defaultChat: main.toString(),
 		});
 		agentHost.setChatState(peer.toString(), { ...peerSummary, turns: [], canvases: [{ resource }] });
@@ -1623,7 +1623,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('observes a canvas of an inactive session while the reference is held', () => {
-		agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
+		agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
 		const provider = createProvider(disposables, agentHost, undefined, { activeSession: observableValue<ITestSessionWithChat | undefined>('activeSession', undefined) });
 		fireSessionAdded(agentHost, 'pinned-owner');
 		const session = provider.getSessions()[0];
@@ -1649,14 +1649,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('observes the canvases of an inactive chat, which its chat model leaves unknown, and contributes to its session while the reference is held', async () => {
-		agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
+		agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
 		const provider = createProvider(disposables, agentHost, undefined, { activeSession: observableValue<ITestSessionWithChat | undefined>('activeSession', undefined) });
 		const rawId = 'pinned-chat-owner';
 		agentHost.addSession(createSession(rawId));
 		fireSessionAdded(agentHost, rawId);
 		const session = provider.getSessions()[0];
 		// The chat the session listing advertises, which the session never subscribes to while inactive.
-		const chat = buildDefaultChatUri(AgentSession.uri('copilotcli', rawId).toString());
+		const chat = buildDefaultChatUri(AgentSession.uri('teenva', rawId).toString());
 		const resource = 'ahp-canvas:/pinned-chat-owner/plan';
 		const summary: ChatSummary = { resource: chat, title: 'Main', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
 		agentHost.setChatState(chat, { ...summary, turns: [], canvases: [{ resource }] });
@@ -1680,7 +1680,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			observed: [{ resource, instanceId: 'plan' }],
 			chatModel: undefined,
 			subscribedWhileHeld: [1, 1],
-			contributedTo: [AgentSession.uri('copilotcli', rawId).toString(), AgentSession.uri('copilotcli', rawId).toString()],
+			contributedTo: [AgentSession.uri('teenva', rawId).toString(), AgentSession.uri('teenva', rawId).toString()],
 			unsubscribes: [2, 2],
 		});
 	});
@@ -1694,8 +1694,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 		const session = provider.getSessions()[0];
 		const summaries = [main, peer].map((resource, index): ChatSummary => ({ resource: resource.toString(), title: `Chat ${index}`, status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() }));
-		agentHost.setSessionState('hidden-changes', 'copilotcli', {
-			provider: 'copilotcli', title: 'Hidden changes', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+		agentHost.setSessionState('hidden-changes', 'teenva', {
+			provider: 'teenva', title: 'Hidden changes', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats: summaries, defaultChat: main.toString(),
 		});
 		for (const [index, summary] of summaries.entries()) {
@@ -1740,10 +1740,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const provider = createProvider(disposables, agentHost, undefined, { activeSession });
 		await timeout(0);
 		const session = provider.getSessions().find(candidate => candidate.title.get() === 'Hidden Turn')!;
-		const chatUri = buildDefaultChatUri(AgentSession.uri('copilotcli', 'hidden-turn').toString());
+		const chatUri = buildDefaultChatUri(AgentSession.uri('teenva', 'hidden-turn').toString());
 		const summary: ChatSummary = { resource: chatUri, title: 'Default', status: ProtocolSessionStatus.InProgress, modifiedAt: new Date(0).toISOString() };
-		agentHost.setSessionState('hidden-turn', 'copilotcli', {
-			provider: 'copilotcli', title: 'Hidden Turn', status: ProtocolSessionStatus.InProgress, lifecycle: SessionLifecycle.Ready,
+		agentHost.setSessionState('hidden-turn', 'teenva', {
+			provider: 'teenva', title: 'Hidden Turn', status: ProtocolSessionStatus.InProgress, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], defaultChat: chatUri, chats: [summary], workingDirectories: [workingDirectory.toString()],
 		});
 		const streamedFile = URI.file('/repo/streamed.ts').toString();
@@ -1789,7 +1789,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 
 		agentHost.replaceRootStateOnStart([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 		]);
 		agentHost.addSession(createSession('after-rebind'));
 		fireSessionAdded(agentHost, 'after-rebind');
@@ -1800,13 +1800,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 			rootStateListenerCount: agentHost.rootStateListenerCount,
 			addedSessions,
 		}, {
-			sessionTypes: [{ id: 'copilotcli', label: 'Copilot' }],
+			sessionTypes: [{ id: 'teenva', label: 'Copilot' }],
 			rootStateListenerCount: 1,
 			addedSessions: 1,
 		});
 	}));
 
-	for (const providerId of ['codex', 'copilotcli'] as const) {
+	for (const providerId of ['codex', 'teenva'] as const) {
 		test(`${providerId} external discovery notifications update the same session facade without refreshing the window`, () => runWithFakedTimers({}, async () => {
 			agentHost.setAgents([{ provider: providerId, displayName: providerId, description: '', models: [] } as AgentInfo]);
 			const configurationService = new TestConfigurationService();
@@ -1942,7 +1942,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('session type icons use per-agent codicons', () => {
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo,
 			{ provider: 'openai', displayName: 'OpenAI', description: '', models: [] } as AgentInfo,
 			{ provider: 'unknown-agent', displayName: 'Unknown', description: '', models: [] } as AgentInfo,
@@ -1951,7 +1951,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.deepStrictEqual(
 			provider.sessionTypes.map(t => ({ id: t.id, icon: t.icon.id, supportsWorktreeConfiguration: t.supportsWorktreeConfiguration })),
 			[
-				{ id: 'copilotcli', icon: 'copilot', supportsWorktreeConfiguration: true },
+				{ id: 'teenva', icon: 'copilot', supportsWorktreeConfiguration: true },
 				{ id: 'claude', icon: 'claude', supportsWorktreeConfiguration: true },
 				{ id: 'openai', icon: 'openai', supportsWorktreeConfiguration: true },
 				{ id: 'unknown-agent', icon: 'vm', supportsWorktreeConfiguration: true },
@@ -1981,8 +1981,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(candidate => candidate.title.get() === 'Branch Protection');
 		assert.ok(session);
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		agentHost.setSessionState('branch-protection', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('branch-protection', 'teenva', {
+			provider: 'teenva',
 			title: 'Branch Protection',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -2003,24 +2003,24 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('always advertises agent-host Claude', () => {
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo,
 		]);
 		const provider = createProvider(disposables, agentHost);
 
-		assert.deepStrictEqual(provider.sessionTypes.map(t => t.id), ['copilotcli', 'claude']);
+		assert.deepStrictEqual(provider.sessionTypes.map(t => t.id), ['teenva', 'claude']);
 	});
 
 	test('gates agent-host Codex in the Agents window on the provider enablement setting', () => {
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'codex', displayName: 'Codex', description: '', models: [] } as AgentInfo,
 		]);
 		const configService = new TestConfigurationService();
 		configService.setUserConfiguration(AgentHostCodexAgentEnabledSettingId, false);
 		const provider = createProvider(disposables, agentHost, undefined, { configurationService: configService, isSessionsWindow: true });
 
-		assert.deepStrictEqual(provider.sessionTypes.map(t => t.id), ['copilotcli']);
+		assert.deepStrictEqual(provider.sessionTypes.map(t => t.id), ['teenva']);
 
 		let sessionTypesChanged = false;
 		disposables.add(provider.onDidChangeSessionTypes(() => { sessionTypesChanged = true; }));
@@ -2032,7 +2032,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			sessionTypes: provider.sessionTypes.map(t => t.id),
 		}, {
 			sessionTypesChanged: true,
-			sessionTypes: ['copilotcli', 'codex'],
+			sessionTypes: ['teenva', 'codex'],
 		});
 	});
 
@@ -2050,7 +2050,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			saved: provider.getSessions().map(s => s.sessionType).sort(),
 			creation: provider.sessionTypes.map(t => t.id),
 			interactivity: provider.getSessions().map(session => session.mainChat.get().interactivity.get()),
-		}, { saved: ['claude', 'codex'], creation: ['copilotcli'], interactivity: [ChatInteractivity.ReadOnly, ChatInteractivity.ReadOnly] });
+		}, { saved: ['claude', 'codex'], creation: ['teenva'], interactivity: [ChatInteractivity.ReadOnly, ChatInteractivity.ReadOnly] });
 	});
 
 	test('listing policy-disabled saved sessions reads the policy once per agent, not once per session', () => {
@@ -2093,7 +2093,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		fireSessionAdded(agentHost, 'copilot-saved');
 		fireSessionAdded(agentHost, 'claude-saved', { provider: 'claude' });
 		fireSessionAdded(agentHost, 'codex-saved', { provider: 'codex' });
-		const resources = ['agent-host-copilotcli:/copilot-saved', 'agent-host-claude:/claude-saved', 'agent-host-codex:/codex-saved', 'agent-host-copilotcli:/missing'].map(resource => URI.parse(resource));
+		const resources = ['agent-host-teenva:/copilot-saved', 'agent-host-claude:/claude-saved', 'agent-host-codex:/codex-saved', 'agent-host-teenva:/missing'].map(resource => URI.parse(resource));
 		const lookUp = () => resources.map(resource => provider.getSession(resource)?.resource.toString());
 		listings = 0;
 		const codexDisabled = lookUp();
@@ -2111,7 +2111,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('getSession finds a parent session and the subagent fragment row an older host also lists, as either is removed', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const parent = createSession('parent', { summary: 'Parent' });
 		const subagent = { ...parent, session: parent.session.with({ fragment: 'subagent/call-1' }), summary: 'Subagent' };
-		const parentResource = URI.parse('agent-host-copilotcli:/parent');
+		const parentResource = URI.parse('agent-host-teenva:/parent');
 		const fragmentResource = parentResource.with({ fragment: 'subagent/call-1' });
 		const lookUp = (provider: LocalAgentHostSessionsProvider, sessionIds: string[]) => ({
 			listed: provider.getAllSessions().map(session => session.resource.toString()).sort(),
@@ -2140,7 +2140,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	}));
 
 	test('resource lookups see sessions added and removed before the change event is debounced', () => {
-		agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
+		agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} }]);
 		const provider = createProvider(disposables, agentHost);
 		const management = createManagementService(disposables, provider);
 		const resourceOf = (rawId: string) => provider.getAllSessions().find(session => session.resource.path.includes(rawId))?.resource;
@@ -2194,7 +2194,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), _meta: undefined }, undefined);
 		const resource = URI.parse('ahp-session:/opaque-session');
 		const annotations = { resource: 'ahp-annotations://another-host/reviews?scope=one', annotationCount: 0, entryCount: 0 };
-		const metadata = { ...createSession('opaque-session'), session: resource, provider: 'copilotcli' };
+		const metadata = { ...createSession('opaque-session'), session: resource, provider: 'teenva' };
 		agentHost.addSession({ ...metadata, annotations });
 		const provider = createRefreshableProvider(disposables, agentHost);
 		await provider.refreshForTest();
@@ -2236,8 +2236,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				agentHost.addSession({ ...metadata, annotations });
 				await provider.refreshForTest();
 			} else {
-				agentHost.setSessionState('late-annotations', 'copilotcli', {
-					provider: 'copilotcli', title: 'Saved', status: ProtocolSessionStatus.Idle,
+				agentHost.setSessionState('late-annotations', 'teenva', {
+					provider: 'teenva', title: 'Saved', status: ProtocolSessionStatus.Idle,
 					lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [], annotations,
 				});
 			}
@@ -2257,16 +2257,16 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions()[0];
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 		const state: SessionState = {
-			provider: 'copilotcli', title: 'Saved', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Saved', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 		};
 		const channel = () => provider.getFeedbackAnnotationsChannel(session.sessionId)?.annotationsUri.toString();
-		agentHost.setSessionState('annotations-hydration', 'copilotcli', state);
+		agentHost.setSessionState('annotations-hydration', 'teenva', state);
 		const firstOmitted = channel();
-		agentHost.setSessionState('annotations-hydration', 'copilotcli', { ...state, annotations });
+		agentHost.setSessionState('annotations-hydration', 'teenva', { ...state, annotations });
 		const replacement = { ...annotations, resource: 'ahp-annotations://another-host/catalogue' };
 		fireSessionSummaryChanged(agentHost, 'annotations-hydration', { annotations: replacement });
-		agentHost.setSessionState('annotations-hydration', 'copilotcli', { ...state, annotations: { ...annotations }, activity: 'Continuing' });
+		agentHost.setSessionState('annotations-hydration', 'teenva', { ...state, annotations: { ...annotations }, activity: 'Continuing' });
 		const unchangedSnapshot = channel();
 		const observed: (string | undefined)[] = [];
 		disposables.add(provider.onDidChangeSessions(event => {
@@ -2275,8 +2275,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}
 		}));
 		const changed = { ...annotations, resource: 'ahp-annotations://another-host/state' };
-		agentHost.setSessionState('annotations-hydration', 'copilotcli', { ...state, annotations: changed });
-		agentHost.setSessionState('annotations-hydration', 'copilotcli', state);
+		agentHost.setSessionState('annotations-hydration', 'teenva', { ...state, annotations: changed });
+		agentHost.setSessionState('annotations-hydration', 'teenva', state);
 		assert.deepStrictEqual({
 			firstOmitted, unchangedSnapshot, observed, removed: channel(),
 		}, {
@@ -2298,18 +2298,18 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}
 			const provider = createRefreshableProvider(disposables, agentHost);
 			await provider.refreshForTest();
-			agentHost.fireNotification(JSON.parse('{"channel":"ahp-root://","type":"root/sessionAdded","summary":{"resource":"copilotcli:/pre-sync-feedback","provider":"copilotcli","title":"Pre-sync feedback","status":1,"createdAt":"2026-11-13T00:00:00Z","modifiedAt":"2026-11-13T00:00:00Z","chats":[]}}'));
+			agentHost.fireNotification(JSON.parse('{"channel":"ahp-root://","type":"root/sessionAdded","summary":{"resource":"teenva:/pre-sync-feedback","provider":"teenva","title":"Pre-sync feedback","status":1,"createdAt":"2026-11-13T00:00:00Z","modifiedAt":"2026-11-13T00:00:00Z","chats":[]}}'));
 			const session = provider.getSessions()[0];
 			const resolve = () => provider.getFeedbackAnnotationsChannel(session.sessionId)?.annotationsUri.toString();
 			const legacy = resolve();
 			const advertised: (string | undefined)[] = [];
-			for (const resource of ['review-store://elsewhere/opaque?generation=2', 'copilotcli:/another-session/annotations']) {
+			for (const resource of ['review-store://elsewhere/opaque?generation=2', 'teenva:/another-session/annotations']) {
 				fireSessionSummaryChanged(agentHost, 'pre-sync-feedback', { annotations: { resource, annotationCount: 0, entryCount: 0 } });
 				advertised.push(resolve());
 			}
 			assert.deepStrictEqual({ legacy, advertised }, {
-				legacy: identity === 'unmarked' ? undefined : 'copilotcli:/pre-sync-feedback/annotations',
-				advertised: ['review-store://elsewhere/opaque?generation=2', 'copilotcli:/another-session/annotations'].map(resource => URI.parse(resource).toString()),
+				legacy: identity === 'unmarked' ? undefined : 'teenva:/pre-sync-feedback/annotations',
+				advertised: ['review-store://elsewhere/opaque?generation=2', 'teenva:/another-session/annotations'].map(resource => URI.parse(resource).toString()),
 			});
 		}));
 	}
@@ -2452,27 +2452,27 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('getSessions includes agent-host Claude sessions', () => {
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo,
 		]);
 		const provider = createProvider(disposables, agentHost);
-		fireSessionAdded(agentHost, 'cli-sess', { title: 'CLI', provider: 'copilotcli' });
+		fireSessionAdded(agentHost, 'cli-sess', { title: 'CLI', provider: 'teenva' });
 		fireSessionAdded(agentHost, 'claude-sess', { title: 'Claude', provider: 'claude' });
 
 		assert.deepStrictEqual(
 			provider.getSessions().map(s => s.sessionType).sort(),
-			['claude', 'copilotcli'],
+			['claude', 'teenva'],
 		);
 	});
 
 	test('session icons match the session type icon', () => {
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo,
 			{ provider: 'unknown-agent', displayName: 'Unknown', description: '', models: [] } as AgentInfo,
 		]);
 		const provider = createProvider(disposables, agentHost);
-		fireSessionAdded(agentHost, 'cli-sess', { title: 'CLI', provider: 'copilotcli' });
+		fireSessionAdded(agentHost, 'cli-sess', { title: 'CLI', provider: 'teenva' });
 		fireSessionAdded(agentHost, 'claude-sess', { title: 'Claude', provider: 'claude' });
 		fireSessionAdded(agentHost, 'unknown-sess', { title: 'Unknown', provider: 'unknown-agent' });
 
@@ -2480,7 +2480,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			provider.getSessions().map(s => ({ sessionType: s.sessionType, icon: s.icon.id })).sort((a, b) => a.sessionType.localeCompare(b.sessionType)),
 			[
 				{ sessionType: 'claude', icon: 'claude' },
-				{ sessionType: 'copilotcli', icon: 'copilot' },
+				{ sessionType: 'teenva', icon: 'copilot' },
 				{ sessionType: 'unknown-agent', icon: 'vm' },
 			],
 		);
@@ -2657,8 +2657,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				events: [ids, ['bulk-read-1']],
 				read: [false, true, true],
 				dispatched: [
-					...ids.map(id => ({ channel: AgentSession.uri('copilotcli', id).toString(), isRead: true })),
-					{ channel: AgentSession.uri('copilotcli', 'bulk-read-1').toString(), isRead: false },
+					...ids.map(id => ({ channel: AgentSession.uri('teenva', id).toString(), isRead: true })),
+					{ channel: AgentSession.uri('teenva', 'bulk-read-1').toString(), isRead: false },
 				],
 			});
 		});
@@ -2679,7 +2679,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.deepStrictEqual({
 			removed: changes[0]?.removed.length,
 			session: provider.getSessions().find(s => s.title.get() === 'Removed'),
-			metadata: metadata.get('copilotcli:/to-remove'),
+			metadata: metadata.get('teenva:/to-remove'),
 		}, {
 			removed: 1,
 			session: undefined,
@@ -3080,7 +3080,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			attempts,
 			rejectedSessions,
 			recovered: provider.getSessions().map(session => session.resource.toString()),
-		}, { attempts: 6, rejectedSessions: 0, recovered: ['agent-host-copilotcli:/registration-retry'] });
+		}, { attempts: 6, rejectedSessions: 0, recovered: ['agent-host-teenva:/registration-retry'] });
 	});
 
 	test('a session whose agent reports nothing survives the refresh', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
@@ -3090,13 +3090,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// sessions: `removed` is treated as a definitive deletion downstream
 		// and would discard the user's pins and groups.
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'codex', displayName: 'Codex', description: '', models: [] } as AgentInfo,
 		]);
 		const configurationService = new TestConfigurationService();
 		configurationService.setUserConfiguration(AgentHostCodexAgentEnabledSettingId, true);
 		agentHost.addSession(createSession('codex-1', { provider: 'codex', summary: 'Codex One' }));
-		agentHost.addSession(createSession('cli-1', { provider: 'copilotcli', summary: 'CLI One' }));
+		agentHost.addSession(createSession('cli-1', { provider: 'teenva', summary: 'CLI One' }));
 
 		const provider = createRefreshableProvider(disposables, agentHost, { configurationService });
 		await timeout(0);
@@ -3119,8 +3119,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('a session missing while its agent still reports others is evicted', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		// The agent answered and listed a sibling session, so its namespace is
 		// known: the missing session really is gone and must be evicted.
-		agentHost.addSession(createSession('cli-gone', { provider: 'copilotcli', summary: 'Gone' }));
-		agentHost.addSession(createSession('cli-kept', { provider: 'copilotcli', summary: 'Kept' }));
+		agentHost.addSession(createSession('cli-gone', { provider: 'teenva', summary: 'Gone' }));
+		agentHost.addSession(createSession('cli-kept', { provider: 'teenva', summary: 'Kept' }));
 
 		const provider = createRefreshableProvider(disposables, agentHost);
 		await timeout(0);
@@ -3169,7 +3169,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		for (const rawId of ['turn-1', 'turn-2', 'turn-1']) {
 			agentHost.fireAction({
-				channel: buildDefaultChatUri(AgentSession.uri('copilotcli', rawId).toString()),
+				channel: buildDefaultChatUri(AgentSession.uri('teenva', rawId).toString()),
 				action: { type: ActionType.ChatTurnComplete, turnId: `turn-${rawId}`, duration: 1 },
 				serverSeq: 1,
 				origin: undefined,
@@ -3271,12 +3271,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('does not register stable cached backend identities before native host reconciliation', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const storageService: IStorageService = disposables.add(new InMemoryStorageService());
 		const stableKey = 'localAgentHost.cachedSessions.v4';
-		const stable = [{ session: 'copilotcli:/compatible', provider: 'copilotcli', startTime: 1000, modifiedTime: 2000 }];
+		const stable = [{ session: 'teenva:/compatible', provider: 'teenva', startTime: 1000, modifiedTime: 2000 }];
 		storageService.store(stableKey, JSON.stringify(stable), StorageScope.APPLICATION, StorageTarget.USER);
 		agentHost.setAuthenticationPending(true);
 		const provider = createProvider(disposables, agentHost, undefined, { storageService });
 		const beforeHost = provider.getSessions().length;
-		agentHost.addSession({ ...createSession('compatible'), session: URI.parse('ahp-session:/compatible'), provider: 'copilotcli' });
+		agentHost.addSession({ ...createSession('compatible'), session: URI.parse('ahp-session:/compatible'), provider: 'teenva' });
 		agentHost.setAuthenticationPending(false);
 		await timeout(0);
 		await storageService.flush();
@@ -3296,9 +3296,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('a downgrade can update the stable cache without changing native cached identity on re-upgrade', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const storageService = disposables.add(new InMemoryStorageService());
 		const backend = URI.parse('ahp-session:/compatible');
-		await persistCachedSessions(disposables, storageService, [{ ...createSession('compatible'), session: backend, provider: 'copilotcli' }]);
+		await persistCachedSessions(disposables, storageService, [{ ...createSession('compatible'), session: backend, provider: 'teenva' }]);
 		const stableKey = 'localAgentHost.cachedSessions.v4';
-		const stable = [{ session: 'copilotcli:/compatible', provider: 'copilotcli', startTime: 1000, modifiedTime: 3000 }];
+		const stable = [{ session: 'teenva:/compatible', provider: 'teenva', startTime: 1000, modifiedTime: 3000 }];
 		storageService.store(stableKey, JSON.stringify(stable), StorageScope.APPLICATION, StorageTarget.USER);
 		agentHost.setAuthenticationPending(true);
 		const provider = createProvider(disposables, agentHost, undefined, { storageService });
@@ -3309,7 +3309,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			resource: session.resource.toString(),
 			stableCache: storageService.getObject(stableKey, StorageScope.APPLICATION),
 		}, {
-			backend: backend.toString(), resource: 'agent-host-copilotcli:/compatible', stableCache: stable,
+			backend: backend.toString(), resource: 'agent-host-teenva:/compatible', stableCache: stable,
 		});
 	}));
 
@@ -3318,8 +3318,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const cacheKey = 'localAgentHost.cachedSessions.v5';
 		const entries = [
 			{ session: 'ahp-session:/poisoned', provider: 'ahp-session', startTime: 1000, modifiedTime: 2000 },
-			{ session: 'copilotcli:/legacy', startTime: 1000, modifiedTime: 2000 },
-			{ session: 'ahp-session:/healthy', provider: 'copilotcli', startTime: 1000, modifiedTime: 2000 },
+			{ session: 'teenva:/legacy', startTime: 1000, modifiedTime: 2000 },
+			{ session: 'ahp-session:/healthy', provider: 'teenva', startTime: 1000, modifiedTime: 2000 },
 			{ session: 'ahp-session://tenant/opaque/session', provider: 'claude', startTime: 1000, modifiedTime: 2000 },
 		];
 		storageService.store(cacheKey, JSON.stringify(entries), StorageScope.APPLICATION, StorageTarget.USER);
@@ -3332,8 +3332,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.deepStrictEqual({ restored, persisted: persisted?.map(entry => entry.session).sort() }, {
 			restored: [
 				['agent-host-claude://tenant/opaque/session', 'claude'],
-				['agent-host-copilotcli:/healthy', 'copilotcli'],
-				['agent-host-copilotcli:/legacy', 'copilotcli'],
+				['agent-host-teenva:/healthy', 'teenva'],
+				['agent-host-teenva:/legacy', 'teenva'],
 			],
 			persisted: entries.slice(1).map(entry => entry.session).sort(),
 		});
@@ -3355,7 +3355,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}, { sessions: [], persisted: undefined });
 	}));
 
-	for (const advertisedProvider of ['copilotcli', 'claude', 'codex']) {
+	for (const advertisedProvider of ['teenva', 'claude', 'codex']) {
 		test(`rebuilds a poisoned local cache from ${advertisedProvider} host metadata and retains it after restart`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 			const storageService: IStorageService = disposables.add(new InMemoryStorageService());
 			const cacheKey = 'localAgentHost.cachedSessions.v5';
@@ -3410,7 +3410,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const defaultChat = URI.parse('conversation://tenant/main');
 		const peerChat = URI.parse('conversation://tenant/peer');
 		const metadata: IAgentSessionMetadata = {
-			session: hostResource, provider: 'copilotcli', startTime: 1000, modifiedTime: 2000,
+			session: hostResource, provider: 'teenva', startTime: 1000, modifiedTime: 2000,
 			status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead,
 			chats: [{ chat: defaultChat, kind: 'default', isRead: true }, { chat: peerChat, kind: 'peer', isRead: false }],
 		};
@@ -3431,7 +3431,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			chatReadState: session.chats.get().map(chat => chat.isRead.get()),
 		}, {
 			backend: hostResource.toString(),
-			resource: hostResource.with({ scheme: 'agent-host-copilotcli' }).toString(),
+			resource: hostResource.with({ scheme: 'agent-host-teenva' }).toString(),
 			chats: [['', defaultChat.toString()], [peerChat.toString(), peerChat.toString()]],
 			// Opaque chats link into the session that advertises them.
 			links: [buildOpenSessionLinkForChat(hostResource, defaultChat, defaultChat, undefined), buildOpenSessionLinkForChat(hostResource, peerChat, defaultChat, undefined)],
@@ -3447,7 +3447,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const storageService = disposables.add(new InMemoryStorageService());
 			await persistCachedSessions(disposables, storageService, [{
 				session: backend,
-				provider: 'copilotcli',
+				provider: 'teenva',
 				startTime: 1000,
 				modifiedTime: 2000,
 				chats: withPeer ? [{ chat: peer, kind: 'peer' }] : [],
@@ -3473,14 +3473,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	suite('routing default chat', () => {
 		async function resolveRoutedChats(advertisedDefault: string | undefined, chats: readonly string[]) {
-			const backend = AgentSession.uri('copilotcli', 'routing-default');
-			agentHost.addSession({ ...createSession('routing-default'), session: backend, provider: 'copilotcli' });
+			const backend = AgentSession.uri('teenva', 'routing-default');
+			agentHost.addSession({ ...createSession('routing-default'), session: backend, provider: 'teenva' });
 			const provider = createProvider(disposables, agentHost);
 			await timeout(0);
 			const session = provider.getSessions()[0];
 			provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 			agentHost.setSessionStateResource(backend, {
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Routing',
 				status: ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready,
@@ -3494,7 +3494,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			};
 		}
 
-		const backend = AgentSession.uri('copilotcli', 'routing-default');
+		const backend = AgentSession.uri('teenva', 'routing-default');
 		const shapedDefault = buildDefaultChatUri(backend);
 		const peer = buildChatUri(backend, 'peer');
 
@@ -3516,7 +3516,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 	});
 
-	for (const resource of ['copilotcli:/chat-read-routing', 'ahp-session:/chat-read-routing', 'ahp-session://tenant/opaque/session']) {
+	for (const resource of ['teenva:/chat-read-routing', 'ahp-session:/chat-read-routing', 'ahp-session://tenant/opaque/session']) {
 		test(`chat read state routes exact advertised resources for ${resource}`, async () => {
 			const backend = URI.parse(resource);
 			const defaultChat = backend.authority ? URI.parse('conversation://tenant/main') : URI.parse(buildDefaultChatUri(backend));
@@ -3527,14 +3527,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 					chats: [{ chat: defaultChat, kind: 'default', isRead: true }, { chat: peerChat, kind: 'peer', isRead: true }],
 				}),
 				session: backend,
-				provider: 'copilotcli',
+				provider: 'teenva',
 			});
 			const provider = createProvider(disposables, agentHost);
 			await timeout(0);
 			const session = provider.getSessions()[0];
 			provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 			agentHost.setSessionStateResource(backend, {
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Read State',
 				status: ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready,
@@ -3569,8 +3569,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('mixed resources and cross-provider raw IDs keep frontend identity after cache reload', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const storageService = disposables.add(new InMemoryStorageService());
 		const metas = [
-			{ ...createSession('legacy'), provider: 'copilotcli' },
-			{ ...createSession('new'), session: URI.parse('ahp-session:/new'), provider: 'copilotcli' },
+			{ ...createSession('legacy'), provider: 'teenva' },
+			{ ...createSession('new'), session: URI.parse('ahp-session:/new'), provider: 'teenva' },
 			{ ...createSession('shared'), session: URI.parse('codex:/shared'), provider: 'codex' },
 			{ ...createSession('shared'), session: URI.parse('claude:/shared'), provider: 'claude' },
 		];
@@ -3630,7 +3630,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const previousHost = new MockAgentHostService();
 		disposables.add(toDisposable(() => previousHost.dispose()));
 		const rawId = 'cached-chat-read-state';
-		const sessionUri = AgentSession.uri('copilotcli', rawId);
+		const sessionUri = AgentSession.uri('teenva', rawId);
 		const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 		const peerChat = URI.parse(buildChatUri(sessionUri, 'peer-1'));
 		previousHost.addSession(createSession(rawId, {
@@ -3644,8 +3644,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 		const previousSession = previousProvider.getSessions()[0];
 		previousProvider.getSessionConfig(previousSession.sessionId, previousSession.mainChat.get().resource);
-		previousHost.setSessionState(rawId, 'copilotcli', {
-			provider: 'copilotcli',
+		previousHost.setSessionState(rawId, 'teenva', {
+			provider: 'teenva',
 			title: 'Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -3678,7 +3678,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const previousHost = new MockAgentHostService();
 		disposables.add(toDisposable(() => previousHost.dispose()));
 		const rawId = 'cached-chat-details';
-		const sessionUri = AgentSession.uri('copilotcli', rawId);
+		const sessionUri = AgentSession.uri('teenva', rawId);
 		const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 		const peerChat = URI.parse(buildChatUri(sessionUri, 'peer-1'));
 		previousHost.addSession(createSession(rawId, {
@@ -3693,8 +3693,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 		const previousSession = previousProvider.getSessions()[0];
 		previousProvider.getSessionConfig(previousSession.sessionId, previousSession.mainChat.get().resource);
-		previousHost.setSessionState(rawId, 'copilotcli', {
-			provider: 'copilotcli',
+		previousHost.setSessionState(rawId, 'teenva', {
+			provider: 'teenva',
 			title: 'Session',
 			status: ProtocolSessionStatus.InProgress | ProtocolSessionStatus.IsRead,
 			lifecycle: SessionLifecycle.Ready,
@@ -3970,7 +3970,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		const session = createProvider(disposables, nextHost, undefined, { storageService }).getSessions()[0];
 		nextHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'multi-root-cached').toString(),
+			channel: AgentSession.uri('teenva', 'multi-root-cached').toString(),
 			action: { type: ActionType.SessionTitleChanged, title: 'Updated after hydration' },
 			serverSeq: 1,
 			origin: undefined,
@@ -4246,7 +4246,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const provider = createProvider(disposables, agentHost);
 		await timeout(0);
 		const session = provider.getSessions()[0];
-		const sessionUri = AgentSession.uri('copilotcli', 'first-peer').toString();
+		const sessionUri = AgentSession.uri('teenva', 'first-peer').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
 
 		fireSessionSummaryChanged(agentHost, 'first-peer', {
@@ -4308,17 +4308,17 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const lastStates = (provider as unknown as { _lastSessionStates: Map<string, SessionState> })._lastSessionStates;
 
 		const state: SessionState = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Legacy',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
-			defaultChat: buildDefaultChatUri(AgentSession.uri('copilotcli', 'adopt-sub')),
+			defaultChat: buildDefaultChatUri(AgentSession.uri('teenva', 'adopt-sub')),
 		};
 		// While adoptable the channel has no subscriber, so pushing a state has
 		// no effect on the client.
-		agentHost.setSessionState('adopt-sub', 'copilotcli', state);
+		agentHost.setSessionState('adopt-sub', 'teenva', state);
 		assert.strictEqual(lastStates.get(session.sessionId), undefined, 'no passive subscription while adoptable');
 
 		fireSessionSummaryChanged(agentHost, 'adopt-sub', { _meta: undefined });
@@ -4353,8 +4353,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(100);
 
 		const expected = [
-			{ resource: 'agent-host-copilotcli:/legacy-active', archived: false },
-			{ resource: 'agent-host-copilotcli:/legacy-archived', archived: true },
+			{ resource: 'agent-host-teenva:/legacy-active', archived: false },
+			{ resource: 'agent-host-teenva:/legacy-archived', archived: true },
 		];
 		assert.deepStrictEqual({
 			initial, adopted, reconnected: rows(),
@@ -4367,9 +4367,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('resolveSessionResource seeds the twin in cache when the legacy provider is absent and refresh produces no row', async () => {
 		const configurationService = new TestConfigurationService();
 		const provider = createProvider(disposables, agentHost, undefined, { configurationService });
-		const legacyUri = URI.parse('copilotcli:/missing-from-list');
-		const twinUri = URI.parse('agent-host-copilotcli:/missing-from-list');
-		const backendUri = AgentSession.uri('copilotcli', 'missing-from-list');
+		const legacyUri = URI.parse('teenva:/missing-from-list');
+		const twinUri = URI.parse('agent-host-teenva:/missing-from-list');
+		const backendUri = AgentSession.uri('teenva', 'missing-from-list');
 
 		// Fail the adoption probe immediately so `adopted` is undefined and `listSessions` returns [].
 		queueMicrotask(() => agentHost.fireSessionStateError(backendUri, new ProtocolError(AHP_SESSION_NOT_FOUND, 'not found')));
@@ -4396,7 +4396,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		agentHost.addSession(createSession('row-native', { summary: 'Native' }));
 		const provider = createProvider(disposables, agentHost, undefined, { telemetryService });
 		await timeout(0);
-		const row = (id: string) => URI.parse(`agent-host-copilotcli:/${id}`);
+		const row = (id: string) => URI.parse(`agent-host-teenva:/${id}`);
 		const reported = () => events.map(event => ({ id: event.migrationSessionId, source: event.source, entry: event.entry, surfaced: event.surfaced, reason: event.reason }));
 
 		// The open is not delayed or redirected; a second open of the same row joins the first's report.
@@ -4412,7 +4412,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const afterAdoption = reported();
 		await timeout(LEGACY_MIGRATION_RESTORE_TIMEOUT_MS);
 
-		const id = (rawId: string) => getTelemetryMigrationSessionId(AgentSession.uri('copilotcli', rawId));
+		const id = (rawId: string) => getTelemetryMigrationSessionId(AgentSession.uri('teenva', rawId));
 		const adopted = { id: id('row-adopted'), source: 'open', entry: 'agentHostRow', surfaced: true, reason: 'surfaced' };
 		assert.deepStrictEqual({ resolved, beforeAdoption, afterAdoption, afterBudget: reported() }, {
 			resolved: [undefined, undefined, undefined, undefined],
@@ -4512,7 +4512,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('getModels returns only models targeting the session resource scheme', () => {
-		const matchingModel = { ...createTestLanguageModel('matching'), targetChatSessionType: 'agent-host-copilotcli' };
+		const matchingModel = { ...createTestLanguageModel('matching'), targetChatSessionType: 'agent-host-teenva' };
 		const otherModel = { ...createTestLanguageModel('other'), targetChatSessionType: 'agent-host-other' };
 		const provider = createProvider(disposables, agentHost, undefined, {
 			languageModelIds: ['matching', 'other', 'missing'],
@@ -4529,13 +4529,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 			creationModels: provider.getModelsSnapshotForCreation(URI.file('/workspace'), provider.sessionTypes[0].id).models.map(model => model.identifier),
 		}, {
 			models: ['matching'],
-			modelTarget: 'agent-host-copilotcli',
+			modelTarget: 'agent-host-teenva',
 			creationModels: ['matching'],
 		});
 	});
 
 	test('getModelsSnapshot excludes hidden models and announces visibility changes', async () => {
-		const matchingModel = { ...createTestLanguageModel('matching'), targetChatSessionType: 'agent-host-copilotcli' };
+		const matchingModel = { ...createTestLanguageModel('matching'), targetChatSessionType: 'agent-host-teenva' };
 		const hiddenLanguageModelIds = new Set(['matching']);
 		const visibilityChanges = disposables.add(new Emitter<void>());
 		const provider = createProvider(disposables, agentHost, undefined, {
@@ -4573,7 +4573,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			modelIdsAtNotification = [...languageModelIds];
 		}));
 		const modelsChanged = Event.toPromise(provider.onDidChangeModels);
-		languageModelChanges.fire('agent-host-copilotcli');
+		languageModelChanges.fire('agent-host-teenva');
 		languageModelIds.push('matching');
 		await modelsChanged;
 
@@ -4582,14 +4582,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('getModelsSnapshot canonicalizes a matching logical-session model identifier', () => {
 		const modelId = 'gpt-5.6-sol';
-		const logicalIdentifier = `copilotcli/${modelId}`;
+		const logicalIdentifier = `teenva/${modelId}`;
 		const unrelatedIdentifier = `other/${modelId}`;
-		const targetIdentifier = `agent-host-copilotcli:${modelId}`;
+		const targetIdentifier = `agent-host-teenva:${modelId}`;
 		const languageModelIds = [logicalIdentifier, unrelatedIdentifier];
 		const languageModels = new Map([
-			[logicalIdentifier, { ...createTestLanguageModel(modelId), vendor: 'copilotcli', targetChatSessionType: 'copilotcli' }],
+			[logicalIdentifier, { ...createTestLanguageModel(modelId), vendor: 'teenva', targetChatSessionType: 'teenva' }],
 			[unrelatedIdentifier, { ...createTestLanguageModel(modelId), vendor: 'other', targetChatSessionType: 'other' }],
-			[targetIdentifier, { ...createTestLanguageModel(modelId), targetChatSessionType: 'agent-host-copilotcli' }],
+			[targetIdentifier, { ...createTestLanguageModel(modelId), targetChatSessionType: 'agent-host-teenva' }],
 		]);
 		const provider = createProvider(disposables, agentHost, undefined, {
 			languageModelIds,
@@ -4622,9 +4622,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Set Model Session');
 		assert.ok(session);
 
-		provider.setModel(session!.sessionId, session!.resource, 'agent-host-copilotcli:new-model', ChatModelSource.Chosen);
+		provider.setModel(session!.sessionId, session!.resource, 'agent-host-teenva:new-model', ChatModelSource.Chosen);
 
-		assert.strictEqual(session!.modelId.get(), 'agent-host-copilotcli:new-model');
+		assert.strictEqual(session!.modelId.get(), 'agent-host-teenva:new-model');
 		assert.deepStrictEqual(agentHost.dispatchedActions, []);
 	});
 
@@ -4635,16 +4635,16 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Set Model Config Session');
 		assert.ok(session);
 
-		provider.setModel(session!.sessionId, session!.resource, 'agent-host-copilotcli:configured-model', ChatModelSource.Chosen);
+		provider.setModel(session!.sessionId, session!.resource, 'agent-host-teenva:configured-model', ChatModelSource.Chosen);
 
-		assert.strictEqual(session!.modelId.get(), 'agent-host-copilotcli:configured-model');
+		assert.strictEqual(session!.modelId.get(), 'agent-host-teenva:configured-model');
 		assert.deepStrictEqual(agentHost.dispatchedActions, []);
 	});
 
 	test('initial configuration and model preferences reach the first send of a host-listed session', async () => {
-		const modelId = 'agent-host-copilotcli:configured-model';
+		const modelId = 'agent-host-teenva:configured-model';
 		const metadata = {
-			...createTestLanguageModel('configured-model'), targetChatSessionType: 'agent-host-copilotcli',
+			...createTestLanguageModel('configured-model'), targetChatSessionType: 'agent-host-teenva',
 			configurationSchema: { type: 'object' as const, properties: { reasoningEffort: { type: 'string' as const, enum: ['low', 'high'] } } },
 		};
 		let sent: object | undefined;
@@ -4687,8 +4687,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('a draft applies agent model and effort once without changing shared preferences', async () => {
-		const pickerId = 'agent-host-copilotcli:picker';
-		const pinnedId = 'agent-host-copilotcli:sonnet';
+		const pickerId = 'agent-host-teenva:picker';
+		const pinnedId = 'agent-host-teenva:sonnet';
 		const agents: AgentCustomization[] = [{
 			type: CustomizationType.Agent, id: 'review', uri: 'other-host:/opaque/review', name: 'Review',
 			model: 'missing', _meta: { 'vscode.models': ['missing', 'Sonnet (copilot)'], 'vscode.reasoningEffort': 'low' },
@@ -4700,7 +4700,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			lookupLanguageModel: id => ({
 				...createTestLanguageModel(id === pinnedId ? 'sonnet' : 'picker'),
 				name: id === pinnedId ? 'Sonnet' : 'Picker',
-				targetChatSessionType: 'agent-host-copilotcli',
+				targetChatSessionType: 'agent-host-teenva',
 				configurationSchema: { type: 'object', properties: { reasoningEffort: { type: 'string', enum: ['low', 'medium'], default: 'medium' } } },
 			}),
 			languageModelsService: { setModelConfiguration: async (...args) => { sharedWrites.push(args); } },
@@ -4725,13 +4725,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('an agent preference waits for its model catalogue without overtaking a later explicit choice', async () => {
-		const modelId = 'agent-host-copilotcli:sonnet';
+		const modelId = 'agent-host-teenva:sonnet';
 		const models: string[] = [];
 		const changed = disposables.add(new Emitter<string>());
 		const agents: AgentCustomization[] = [{ type: CustomizationType.Agent, id: 'review', uri: 'other-host:/review', name: 'Review', model: 'sonnet' }];
 		const provider = createProvider(disposables, agentHost, undefined, {
 			activeClientAgents: constObservable(agents), languageModelIds: models, languageModelChanges: changed.event,
-			lookupLanguageModel: () => ({ ...createTestLanguageModel('sonnet'), targetChatSessionType: 'agent-host-copilotcli' }),
+			lookupLanguageModel: () => ({ ...createTestLanguageModel('sonnet'), targetChatSessionType: 'agent-host-teenva' }),
 		});
 
 		const waiting = provider.createNewSession(URI.parse('file:///home/user/first'), provider.sessionTypes[0].id);
@@ -4747,7 +4747,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('required agent models filter the picker and reject stale selections and sends until available', async () => {
-		const ids = ['agent-host-copilotcli:other'];
+		const ids = ['agent-host-teenva:other'];
 		const changed = disposables.add(new Emitter<string>());
 		const agent: AgentCustomization = {
 			type: CustomizationType.Agent, id: 'required', uri: 'other-host:/required', name: 'Required',
@@ -4757,7 +4757,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			activeClientAgents: constObservable([agent]),
 			languageModelIds: ids,
 			languageModelChanges: changed.event,
-			lookupLanguageModel: id => ({ ...createTestLanguageModel(id.split(':')[1]), targetChatSessionType: 'agent-host-copilotcli' }),
+			lookupLanguageModel: id => ({ ...createTestLanguageModel(id.split(':')[1]), targetChatSessionType: 'agent-host-teenva' }),
 		});
 		const session = provider.createNewSession(URI.parse('file:///home/user/required'), provider.sessionTypes[0].id);
 		provider.setModel(session.sessionId, session.resource, ids[0], ChatModelSource.Chosen);
@@ -4765,7 +4765,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const unavailable = provider.getModelsSnapshot(session.sessionId);
 		assert.throws(() => provider.setModel(session.sessionId, session.resource, ids[0], ChatModelSource.Chosen), /No model required/);
 		await assert.rejects(() => provider.sendRequest(session.sessionId, session.resource, { query: 'Do not send' }), /No model required/);
-		ids.push('agent-host-copilotcli:sonnet', 'agent-host-copilotcli:opus');
+		ids.push('agent-host-teenva:sonnet', 'agent-host-teenva:opus');
 		changed.fire(ids[1]);
 		await timeout(0);
 		provider.setModel(session.sessionId, session.resource, ids[2], ChatModelSource.Chosen);
@@ -4842,11 +4842,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 			model: 'sonnet', _meta: { 'vscode.modelPolicy': 'required' },
 		};
 		const agents = observableValue<readonly AgentCustomization[]>('agents', [agent]);
-		const modelId = 'agent-host-copilotcli:other';
+		const modelId = 'agent-host-teenva:other';
 		const provider = createProvider(disposables, agentHost, undefined, {
 			activeClientAgents: agents,
 			languageModelIds: [modelId],
-			lookupLanguageModel: () => ({ ...createTestLanguageModel('other'), targetChatSessionType: 'agent-host-copilotcli' }),
+			lookupLanguageModel: () => ({ ...createTestLanguageModel('other'), targetChatSessionType: 'agent-host-teenva' }),
 		});
 		const session = provider.createNewSession(URI.parse('file:///home/user/required'), provider.sessionTypes[0].id);
 		provider.setAgent(session.sessionId, { uri: agent.uri, name: agent.name });
@@ -4863,8 +4863,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('agent model and effort are sent on first, follow-up, and running-session agent changes', async () => {
-		const pickerId = 'agent-host-copilotcli:picker';
-		const pinnedId = 'agent-host-copilotcli:sonnet';
+		const pickerId = 'agent-host-teenva:picker';
+		const pinnedId = 'agent-host-teenva:sonnet';
 		const agent: AgentCustomization = {
 			type: CustomizationType.Agent, id: 'review', uri: 'other-host:/review', name: 'Review', model: 'sonnet',
 			_meta: { 'vscode.reasoningEffort': 'low' },
@@ -4874,7 +4874,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			openSession: true, activeClientAgents: constObservable([agent]),
 			languageModelIds: [pickerId, pinnedId],
 			lookupLanguageModel: id => ({
-				...createTestLanguageModel(id === pinnedId ? 'sonnet' : 'picker'), targetChatSessionType: 'agent-host-copilotcli',
+				...createTestLanguageModel(id === pinnedId ? 'sonnet' : 'picker'), targetChatSessionType: 'agent-host-teenva',
 				configurationSchema: { type: 'object', properties: { reasoningEffort: { type: 'string', enum: ['low', 'medium'], default: 'medium' } } },
 			}),
 			acquireOrLoadSession: async () => new ImmortalReference(new class extends mock<IChatModel>() {
@@ -4901,8 +4901,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			...agent, id: 'other', uri: 'other-host:/other', name: 'Other', _meta: { 'vscode.reasoningEffort': 'medium' },
 		};
 		provider.getSessionConfig(committed.sessionId, committed.resource);
-		agentHost.setSessionState(AgentSession.id(committed.resource), 'copilotcli', {
-			provider: 'copilotcli', title: 'Agent Preferences', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState(AgentSession.id(committed.resource), 'teenva', {
+			provider: 'teenva', title: 'Agent Preferences', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 			customizations: [{
 				type: CustomizationType.Plugin, id: 'plugin://other', uri: 'plugin://other', name: 'Other',
@@ -4965,11 +4965,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Managed Session')!;
 		const other = provider.getSessions().find(s => s.title.get() === 'Other Session')!;
 		const state: SessionState = {
-			provider: 'copilotcli', title: 'Managed Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Managed Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 			_meta: withSessionSandboxPolicy(undefined, { enabled: true }),
 		};
-		agentHost.setSessionState('policy', 'copilotcli', JSON.parse(JSON.stringify(state)));
+		agentHost.setSessionState('policy', 'teenva', JSON.parse(JSON.stringify(state)));
 		const initial = provider.getSessionSandboxPolicy(session.sessionId);
 		const updates: ReturnType<typeof provider.getSessionSandboxPolicy>[] = [];
 		disposables.add(provider.onDidChangeSessionConfig(id => {
@@ -4977,8 +4977,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				updates.push(provider.getSessionSandboxPolicy(id));
 			}
 		}));
-		agentHost.setSessionState('policy', 'copilotcli', { ...state, _meta: withSessionSandboxPolicy(undefined, { enabled: true, allowBypass: true }) });
-		agentHost.setSessionState('policy', 'copilotcli', { ...state, _meta: undefined });
+		agentHost.setSessionState('policy', 'teenva', { ...state, _meta: withSessionSandboxPolicy(undefined, { enabled: true, allowBypass: true }) });
+		agentHost.setSessionState('policy', 'teenva', { ...state, _meta: undefined });
 		assert.deepStrictEqual({ initial, updates, unrelated: provider.getSessionSandboxPolicy(other.sessionId) }, {
 			initial: { enabled: true },
 			updates: [{ enabled: true, allowBypass: true }, undefined],
@@ -5047,9 +5047,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const session = provider.getSessions().find(session => session.title.get() === 'Remote State')!;
 			const initial = session.workspace.get()?.folders.map(folder => folder.workingDirectory.toString());
 			provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-			const defaultChat = buildDefaultChatUri(AgentSession.uri('copilotcli', 'remote-state'));
-			agentHost.setSessionState('remote-state', 'copilotcli', {
-				provider: 'copilotcli', title: 'Remote State', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
+			const defaultChat = buildDefaultChatUri(AgentSession.uri('teenva', 'remote-state'));
+			agentHost.setSessionState('remote-state', 'teenva', {
+				provider: 'teenva', title: 'Remote State', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
 				workingDirectories: ['file:///workspace/updated'], defaultChat,
 				chats: [{ resource: defaultChat, title: 'Remote State', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString(), workingDirectories: ['file:///workspace/updated'] }],
 				customizations: [{
@@ -5089,7 +5089,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// the default chat subscription used to read the persisted draft agent.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
 
-		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('copilotcli', 'resume-agent'));
+		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('teenva', 'resume-agent'));
 		agentHost.setChatState(defaultChatUri, {
 			resource: defaultChatUri,
 			title: 'Resume Agent Session',
@@ -5107,7 +5107,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		fireSessionAdded(agentHost, 'resume-late-default', { title: 'Resume Late Default', listsMintedDefaultChat: false });
 		const session = provider.getSessions().find(s => s.title.get() === 'Resume Late Default');
 		assert.ok(session);
-		const defaultChatUri = buildChatUri(AgentSession.uri('copilotcli', 'resume-late-default'), 'main');
+		const defaultChatUri = buildChatUri(AgentSession.uri('teenva', 'resume-late-default'), 'main');
 		agentHost.setChatState(defaultChatUri, {
 			resource: defaultChatUri,
 			title: 'Resume Late Default',
@@ -5120,8 +5120,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// The session state, and with it the default chat, arrives after the subscription opens.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
 		const before = session!.mode.get();
-		agentHost.setSessionState('resume-late-default', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('resume-late-default', 'teenva', {
+			provider: 'teenva',
 			title: 'Resume Late Default',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5144,7 +5144,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.setAgent?.(session!.sessionId, { uri: 'agent://live', name: 'live' });
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
 
-		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('copilotcli', 'resume-nooverride'));
+		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('teenva', 'resume-nooverride'));
 		agentHost.setChatState(defaultChatUri, {
 			resource: defaultChatUri,
 			title: 'Resume No Override',
@@ -5164,9 +5164,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Follow Agent');
 		assert.ok(session);
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('copilotcli', 'follow-agent'));
-		agentHost.setSessionState('follow-agent', 'copilotcli', {
-			provider: 'copilotcli',
+		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('teenva', 'follow-agent'));
+		agentHost.setSessionState('follow-agent', 'teenva', {
+			provider: 'teenva',
 			title: 'Follow Agent',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5201,9 +5201,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Follow Hidden');
 		assert.ok(session);
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('copilotcli', 'follow-hidden'));
-		agentHost.setSessionState('follow-hidden', 'copilotcli', {
-			provider: 'copilotcli', title: 'Follow Hidden', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
+		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('teenva', 'follow-hidden'));
+		agentHost.setSessionState('follow-hidden', 'teenva', {
+			provider: 'teenva', title: 'Follow Hidden', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [],
 			chats: [{ resource: defaultChatUri, title: 'Follow Hidden', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() }],
 			defaultChat: defaultChatUri,
 		});
@@ -5237,7 +5237,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
 
-		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('copilotcli', 'resume-model'));
+		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('teenva', 'resume-model'));
 		agentHost.setChatState(defaultChatUri, {
 			resource: defaultChatUri,
 			title: 'Resume Model Session',
@@ -5249,12 +5249,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		assert.deepStrictEqual({
 			modelId: session!.modelId.get(),
-			modelConfiguration: provider.getAutomationModelConfiguration(session!.sessionId)?.getModelConfiguration('agent-host-copilotcli:resumed-model'),
+			modelConfiguration: provider.getAutomationModelConfiguration(session!.sessionId)?.getModelConfiguration('agent-host-teenva:resumed-model'),
 			// The conversation's own model, read back from where the host persisted it — so it
 			// outranks `chat.defaultModel` rather than inviting it.
 			modelSource: session!.mainChat.get().modelSource.get(),
 		}, {
-			modelId: 'agent-host-copilotcli:resumed-model',
+			modelId: 'agent-host-teenva:resumed-model',
 			modelConfiguration: { thinkingLevel: 'medium' },
 			modelSource: ChatModelSource.Chosen,
 		});
@@ -5268,10 +5268,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		// A live pick wins; a later draft snapshot must not clobber it.
-		provider.setModel(session!.sessionId, session!.resource, 'agent-host-copilotcli:live-model', ChatModelSource.Chosen);
+		provider.setModel(session!.sessionId, session!.resource, 'agent-host-teenva:live-model', ChatModelSource.Chosen);
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
 
-		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('copilotcli', 'resume-model-nooverride'));
+		const defaultChatUri = buildDefaultChatUri(AgentSession.uri('teenva', 'resume-model-nooverride'));
 		agentHost.setChatState(defaultChatUri, {
 			resource: defaultChatUri,
 			title: 'Resume Model No Override',
@@ -5285,7 +5285,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			modelId: session!.modelId.get(),
 			modelSource: session!.mainChat.get().modelSource.get(),
 		}, {
-			modelId: 'agent-host-copilotcli:live-model',
+			modelId: 'agent-host-teenva:live-model',
 			modelSource: ChatModelSource.Chosen,
 		});
 	});
@@ -5314,8 +5314,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// must derive the worktree root from the agent list, not the (still
 		// folder) working directory, so the selection is re-pointed in time.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		const publishAgent = (uri?: string) => agentHost.setSessionState('rebase-worktree', 'copilotcli', {
-			provider: 'copilotcli',
+		const publishAgent = (uri?: string) => agentHost.setSessionState('rebase-worktree', 'teenva', {
+			provider: 'teenva',
 			title: 'Rebase Worktree',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5355,8 +5355,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// An unrelated agent (different repo-relative file) must not be treated
 		// as a relocation of the selection.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		agentHost.setSessionState('rebase-none', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('rebase-none', 'teenva', {
+			provider: 'teenva',
 			title: 'Rebase None',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5399,10 +5399,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('carries the picked model and configuration onto the committed session when a new session graduates', async () => {
-		const modelId = 'agent-host-copilotcli:model';
+		const modelId = 'agent-host-teenva:model';
 		const metadata: ILanguageModelChatMetadata = {
 			...createTestLanguageModel('model'),
-			targetChatSessionType: 'agent-host-copilotcli',
+			targetChatSessionType: 'agent-host-teenva',
 			configurationSchema: {
 				type: 'object',
 				properties: { thinkingLevel: { type: 'string', enum: ['low', 'medium', 'high'], default: 'high' } },
@@ -5478,7 +5478,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			languageModelIds: [...modelIds],
 			lookupLanguageModel: modelId => modelIds.includes(modelId) ? {
 				...createTestLanguageModel(modelId.substring(modelId.indexOf(':') + 1)),
-				targetChatSessionType: 'agent-host-copilotcli',
+				targetChatSessionType: 'agent-host-teenva',
 				configurationSchema: {
 					type: 'object',
 					properties: { thinkingLevel: { type: 'string', enum: ['low', 'medium', 'high'], default: 'high' } },
@@ -5536,7 +5536,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await provider.setSessionConfigValue(session.sessionId, chat.resource, SessionConfigKey.AutoApprove, 'autoApprove');
 		const committed = await commit();
 		const committedResolveConfig = agentHost.resolveSessionConfigRequests.at(-1)?.config;
-		const sessionChannel = AgentSession.uri('copilotcli', rawId).toString();
+		const sessionChannel = AgentSession.uri('teenva', rawId).toString();
 		const configDispatches = agentHost.dispatchedActions
 			.filter(dispatch => dispatch.channel === sessionChannel && dispatch.action.type === ActionType.SessionConfigChanged)
 			.map(dispatch => dispatch.action);
@@ -5545,8 +5545,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const committedChat = committed.mainChat.get().resource;
 		provider.getSessionConfig(committed.sessionId, committedChat);
 		const hostValues = Object.assign({}, sent[0].agentHostSessionConfig, ...configDispatches.map(action => action.type === ActionType.SessionConfigChanged ? action.config : {}));
-		agentHost.setSessionState(rawId, 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState(rawId, 'teenva', {
+			provider: 'teenva',
 			title: 'Committed Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5569,8 +5569,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('carries a model and configuration picked while a new session was starting onto the committed session', async () => {
-		const modelA = 'agent-host-copilotcli:model-a';
-		const modelB = 'agent-host-copilotcli:model-b';
+		const modelA = 'agent-host-teenva:model-a';
+		const modelB = 'agent-host-teenva:model-b';
 		const { provider, session, chat, sent, commit } = await sendFirstRequestWithoutCommitting({
 			template: { modelId: modelA, modelConfiguration: { thinkingLevel: 'medium' } },
 			modelIds: [modelA, modelB],
@@ -5634,7 +5634,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// from there. A duplicate `uri` across customizations is coalesced
 		// (first seen wins).
 		const fakeState: SessionState = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Merge Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5685,7 +5685,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// populated when we push the fake state below. `getSessionConfig`
 		// is the public hook that calls `_keepSessionStateAlive`.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		agentHost.setSessionState('agents-merge', 'copilotcli', fakeState);
+		agentHost.setSessionState('agents-merge', 'teenva', fakeState);
 
 		assert.deepStrictEqual(provider.getCustomAgents(session!.sessionId), [
 			{ type: CustomizationType.Agent, id: 'agent://another', uri: 'agent://another', name: 'another' },
@@ -5703,7 +5703,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		const fakeState: SessionState = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'MCP Lifecycle',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5718,7 +5718,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}],
 		};
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		agentHost.setSessionState('mcp-lifecycle', 'copilotcli', fakeState);
+		agentHost.setSessionState('mcp-lifecycle', 'teenva', fakeState);
 
 		const servers = provider.getMcpServers(session!.sessionId);
 		assert.strictEqual(servers.length, 1);
@@ -5748,11 +5748,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// The backend chat URIs are host-supplied and independent of the client
 		// resources; the lookup returns them verbatim rather than constructing them.
 		// On the wire they are strings.
-		const backendSession = AgentSession.uri('copilotcli', 'backend-abc').toString();
+		const backendSession = AgentSession.uri('teenva', 'backend-abc').toString();
 		const defaultBackend = buildDefaultChatUri(backendSession);
 		const peerBackend = buildChatUri(backendSession, 'peer-1');
 		const fakeState: SessionState = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Chat Lookup',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5764,7 +5764,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			defaultChat: defaultBackend,
 		};
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		agentHost.setSessionState('chat-lookup', 'copilotcli', fakeState);
+		agentHost.setSessionState('chat-lookup', 'teenva', fakeState);
 
 		assert.deepStrictEqual({
 			// Default chat (client resource has no fragment) resolves via `defaultChat`.
@@ -5780,7 +5780,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			defaultChat: URI.parse(defaultBackend).toString(),
 			peerChat: URI.parse(peerBackend).toString(),
 			missingPeer: undefined,
-			notHydrated: buildDefaultChatUri(AgentSession.uri('copilotcli', 'no-state')),
+			notHydrated: buildDefaultChatUri(AgentSession.uri('teenva', 'no-state')),
 			notHydratedPeer: undefined,
 		});
 	});
@@ -5791,11 +5791,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 		const session = provider.getSessions().find(candidate => candidate.title.get() === 'Canvas Route');
 		assert.ok(session);
-		const backendSession = AgentSession.uri('copilotcli', 'backend-canvas-route').toString();
+		const backendSession = AgentSession.uri('teenva', 'backend-canvas-route').toString();
 		const defaultBackend = buildDefaultChatUri(backendSession);
 		const peerBackend = buildChatUri(backendSession, 'peer-1');
 		const state: SessionState = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Canvas Route',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -5807,7 +5807,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			defaultChat: defaultBackend,
 		};
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		agentHost.setSessionState('chat-canvas-route', 'copilotcli', state);
+		agentHost.setSessionState('chat-canvas-route', 'teenva', state);
 		const peer = session.chats.get().find(chat => chat.resource.fragment === 'peer-1');
 		assert.ok(peer);
 		agentHost.canvasDefinitions = [{
@@ -5854,11 +5854,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}],
 			backendChat: peerBackend,
 			list: [{
-				session: AgentSession.uri('copilotcli', 'chat-canvas-route').toString(),
+				session: AgentSession.uri('teenva', 'chat-canvas-route').toString(),
 				chat: peerBackend,
 			}],
 			open: [{
-				session: AgentSession.uri('copilotcli', 'chat-canvas-route').toString(),
+				session: AgentSession.uri('teenva', 'chat-canvas-route').toString(),
 				chat: peerBackend,
 				request: {
 					canvasId: 'preview',
@@ -5867,7 +5867,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			}],
 			close: [{
-				session: AgentSession.uri('copilotcli', 'chat-canvas-route').toString(),
+				session: AgentSession.uri('teenva', 'chat-canvas-route').toString(),
 				chat: peerBackend,
 				resource: 'ahp-canvas://another-host/documents/preview',
 			}],
@@ -5905,7 +5905,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// does — so a session without a `SessionState` resolves to empty.
 		agentHost.setAgents([
 			{
-				provider: 'copilotcli',
+				provider: 'teenva',
 				displayName: 'Copilot',
 				description: '',
 				models: [],
@@ -5973,8 +5973,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.createNewSession(URI.parse('file:///home/user/proj'), provider.sessionTypes[0].id);
 		provider.setAgent(session.sessionId, { uri: clientAgents[0].uri, name: 'Reviewer' });
 		await timeout(0);
-		agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-			provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+		agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+			provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats: [], customizations: [{
 				type: CustomizationType.Plugin, id: 'opaque-plugin', uri: 'other-host:/plugin', name: 'Plugin',
 				load: { kind: CustomizationLoadStatus.Loaded }, children: published,
@@ -6001,8 +6001,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost, undefined, { activeClientAgents: constObservable([client]) });
 			const session = provider.createNewSession(URI.parse('file:///home/user/proj'), provider.sessionTypes[0].id);
 			await timeout(0);
-			agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-				provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+			agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+				provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 				activeClients: [], chats: [], customizations: [{
 					type: CustomizationType.Plugin, id: 'plugin', uri: 'other-host:/plugin', name: 'Plugin', children: hosts,
 				}],
@@ -6019,7 +6019,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test(`first send resolves a remembered agent against the new draft (${outcome})`, async () => {
 			const ask: AgentCustomization = { type: CustomizationType.Agent, id: 'ask', uri: 'copilot-builtin:/agents/ask.agent.md', name: 'Ask' };
 			const storageService = disposables.add(new InMemoryStorageService());
-			storageService.store(agentHostAgentPickerStorageKey('agent-host-copilotcli'), ask.uri, StorageScope.PROFILE, StorageTarget.MACHINE);
+			storageService.store(agentHostAgentPickerStorageKey('agent-host-teenva'), ask.uri, StorageScope.PROFILE, StorageTarget.MACHINE);
 			const sent: (string | undefined)[] = [];
 			const provider = createProvider(disposables, agentHost, undefined, {
 				storageService,
@@ -6039,8 +6039,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			if (outcome === 'cleared') {
 				provider.setAgent(session.sessionId, undefined);
 			}
-			agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-				provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+			agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+				provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 				activeClients: [], chats: [],
 				customizations: outcome === 'unavailable' ? [] : [{
 					type: CustomizationType.Plugin, id: 'builtin', uri: 'copilot-builtin:/agents', name: 'Built-in',
@@ -6058,7 +6058,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('first send keeps a remembered agent while its enabled container is loading', async () => {
 		const ask: AgentCustomization = { type: CustomizationType.Agent, id: 'ask', uri: 'copilot-builtin:/agents/ask.agent.md', name: 'Ask' };
 		const storageService = disposables.add(new InMemoryStorageService());
-		storageService.store(agentHostAgentPickerStorageKey('agent-host-copilotcli'), ask.uri, StorageScope.PROFILE, StorageTarget.MACHINE);
+		storageService.store(agentHostAgentPickerStorageKey('agent-host-teenva'), ask.uri, StorageScope.PROFILE, StorageTarget.MACHINE);
 		const sent: (string | undefined)[] = [];
 		const provider = createProvider(disposables, agentHost, undefined, {
 			storageService,
@@ -6069,8 +6069,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				return { kind: 'sent', data: {} as ChatSendResult extends { kind: 'sent'; data: infer D } ? D : never };
 			},
 		});
-		const publish = (resource: URI, loaded: boolean) => agentHost.setSessionState(AgentSession.id(resource), 'copilotcli', {
-			provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+		const publish = (resource: URI, loaded: boolean) => agentHost.setSessionState(AgentSession.id(resource), 'teenva', {
+			provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats: [], defaultChat: buildDefaultChatUri(resource),
 			customizations: [{
 				type: CustomizationType.Plugin, id: 'builtin', uri: 'copilot-builtin:/agents', name: 'Built-in',
@@ -6127,8 +6127,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const session = provider.createNewSession(URI.parse('file:///home/user/proj'), provider.sessionTypes[0].id);
 			const chat = await provider.createNewChat(session.sessionId);
 			await timeout(0);
-			const publish = (loaded: boolean) => agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-				provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+			const publish = (loaded: boolean) => agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+				provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 				activeClients: [], chats: [], customizations: [{
 					type: CustomizationType.Plugin, id: 'bundle', uri: 'client-sync:/bundle', name: 'Bundle',
 					load: { kind: loaded ? CustomizationLoadStatus.Loaded : CustomizationLoadStatus.Loading },
@@ -6172,8 +6172,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const chat = await provider.createNewChat(session.sessionId);
 			await timeout(0);
 			const publish = (load: CustomizationLoadStatus.Loading | CustomizationLoadStatus.Loaded | CustomizationLoadStatus.Error, children?: AgentCustomization[]) =>
-				agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-					provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+				agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+					provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 					activeClients: [], chats: [], customizations: [{
 						type: CustomizationType.Plugin, id: 'plugin', uri: 'client-agent:/plugin', name: 'Plugin',
 						load: load === CustomizationLoadStatus.Error ? { kind: load, message: 'Parsing failed' } : { kind: load },
@@ -6234,8 +6234,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				const chat = await provider.createNewChat(session.sessionId);
 				await timeout(0);
 				const publish = (load: CustomizationLoadStatus.Loading | CustomizationLoadStatus.Loaded | CustomizationLoadStatus.Error) =>
-					agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-						provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+					agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+						provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 						activeClients: [], chats: [], customizations: [{
 							...plugin, clientId: agentHost.clientId,
 							load: load === CustomizationLoadStatus.Error ? { kind: load, message: 'Parsing failed' } : { kind: load },
@@ -6284,8 +6284,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.createNewSession(URI.parse('file:///home/user/proj'), provider.sessionTypes[0].id);
 		const chat = await provider.createNewChat(session.sessionId);
 		await timeout(0);
-		agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-			provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+		agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+			provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats: [], customizations: [{
 				type: CustomizationType.Plugin, id: 'plugin', uri: 'client-agent:/plugin', name: 'Plugin',
 				load: { kind: CustomizationLoadStatus.Loaded },
@@ -6306,8 +6306,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.createNewSession(URI.parse('file:///home/user/proj'), provider.sessionTypes[0].id);
 		const chat = await provider.createNewChat(session.sessionId);
 		await timeout(0);
-		agentHost.setSessionState(AgentSession.id(session.resource), 'copilotcli', {
-			provider: 'copilotcli', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+		agentHost.setSessionState(AgentSession.id(session.resource), 'teenva', {
+			provider: 'teenva', title: '', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats: [], customizations: [{
 				type: CustomizationType.Plugin, id: 'plugin', uri: 'client-agent:/plugin', name: 'Plugin',
 				load: { kind: CustomizationLoadStatus.Error, message: 'Discovery failed' },
@@ -6331,7 +6331,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// fire the event. This is the only path that mutates agents in the
 		// real reducer (`RootAgentsChanged`).
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 		]);
 		const afterRoot = fired;
 		assert.ok(afterRoot > 0, 'expected event to fire when the agents reference is replaced');
@@ -6345,8 +6345,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		// Session-state update with new customizations should fire it again.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		agentHost.setSessionState('cust-events', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('cust-events', 'teenva', {
+			provider: 'teenva',
 			title: 'Cust Events',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -6367,8 +6367,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// NOT fire — only churn in `customizations` / `activeClients[].customizations`
 		// counts.
 		const afterFirstCustomization = fired;
-		agentHost.setSessionState('cust-events', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('cust-events', 'teenva', {
+			provider: 'teenva',
 			title: 'Cust Events Updated',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7124,7 +7124,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('createQuickChat throws when no agents are advertised', () => {
 		agentHost.setAgents([]);
 		const provider = createProvider(disposables, agentHost);
-		assert.throws(() => provider.createQuickChat('copilotcli'));
+		assert.throws(() => provider.createQuickChat('teenva'));
 	});
 
 	const automationOrigin = { kind: SessionOriginKind.Automation, automation: 'ahp-automation:/automation', run: 'ahp-automation-run:/run' } as const;
@@ -7170,7 +7170,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				definition: {
 					title: 'Automation',
 					message: { text: 'Run', origin: { kind: MessageKind.Automation } },
-					session: { provider: 'copilotcli' },
+					session: { provider: 'teenva' },
 					enabled: true,
 					triggers: [],
 				},
@@ -7213,7 +7213,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				definition: {
 					title: 'Automation',
 					message: { text: 'Run', origin: { kind: MessageKind.Automation } },
-					session: { provider: 'copilotcli' },
+					session: { provider: 'teenva' },
 					enabled: true,
 					triggers: [],
 				},
@@ -7313,13 +7313,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions()[0];
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'quick-mixed').toString();
+		const sessionUri = AgentSession.uri('teenva', 'quick-mixed').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
 		const sessionScratch = URI.file('/home/user/.copilot/chats/quick-mixed').toString();
 		const chatScratch = URI.file('/home/user/.copilot/chats/nested-x').toString();
 		const folder = URI.file('/work/repo').toString();
-		agentHost.setSessionState('quick-mixed', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('quick-mixed', 'teenva', {
+			provider: 'teenva',
 			title: 'Quick Chat',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7350,11 +7350,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 	}));
 
 	test('a restored, unsubscribed workspace-less session lists a nested chat with its own folder and hides scratch folders', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-		const backend = AgentSession.uri('copilotcli', 'wl-restored');
+		const backend = AgentSession.uri('teenva', 'wl-restored');
 		const sessionScratch = URI.file('/home/user/.copilot/chats/wl-restored').toString();
 		const folder = URI.file('/work/repo').toString();
 		const listed = (): IAgentSessionMetadata => createSession('wl-restored', {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			summary: 'Reply w1',
 			workingDirectories: [URI.parse(sessionScratch), URI.parse(folder)],
 			chats: [
@@ -7382,11 +7382,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	for (const listsScratchFolders of [false, true]) {
 		test(`a restored, unopened workspace session shows a moved-in scratch folder only while the host listing omits it (${listsScratchFolders})`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			const backend = AgentSession.uri('copilotcli', 'ws-restored');
+			const backend = AgentSession.uri('teenva', 'ws-restored');
 			const folder = URI.file('/work/repo').toString();
 			const chatScratch = URI.file('/home/user/.copilot/chats/moved-x').toString();
 			const listed = (meta: IAgentSessionMetadata['_meta']): IAgentSessionMetadata => createSession('ws-restored', {
-				provider: 'copilotcli',
+				provider: 'teenva',
 				summary: 'Workspace Session',
 				workingDirectories: [URI.parse(folder), URI.parse(chatScratch)],
 				chats: [
@@ -7433,12 +7433,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions()[0];
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'ws-mixed').toString();
+		const sessionUri = AgentSession.uri('teenva', 'ws-mixed').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
 		const folder = URI.file('/work/repo').toString();
 		const chatScratch = URI.file('/home/user/.copilot/chats/moved-x').toString();
 		const state = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Workspace Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7451,7 +7451,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				{ resource: buildChatUri(sessionUri, 'moved'), title: 'Moved', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString(), workingDirectories: [chatScratch] },
 			],
 		};
-		agentHost.setSessionState('ws-mixed', 'copilotcli', state);
+		agentHost.setSessionState('ws-mixed', 'teenva', state);
 		fireSessionSummaryChanged(agentHost, 'ws-mixed', { workingDirectories: state.workingDirectories, _meta: state._meta });
 
 		assert.deepStrictEqual({
@@ -7484,10 +7484,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// Subscribe to session state so the restored snapshot reaches the adapter.
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'quick-multi').toString();
+		const sessionUri = AgentSession.uri('teenva', 'quick-multi').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
-		agentHost.setSessionState('quick-multi', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('quick-multi', 'teenva', {
+			provider: 'teenva',
 			title: 'Quick Chat',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7539,10 +7539,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// Subscribe to session state so the host's snapshot reaches the adapter.
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'quick-untagged').toString();
+		const sessionUri = AgentSession.uri('teenva', 'quick-untagged').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
-		agentHost.setSessionState('quick-untagged', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('quick-untagged', 'teenva', {
+			provider: 'teenva',
 			title: 'Quick Chat',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7590,10 +7590,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const changed: string[] = [];
 		disposables.add(provider.onDidChangeSessions(e => changed.push(...e.changed.map(s => s.sessionId))));
 
-		const sessionUri = AgentSession.uri('copilotcli', 'quick-no-cwd').toString();
+		const sessionUri = AgentSession.uri('teenva', 'quick-no-cwd').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
-		agentHost.setSessionState('quick-no-cwd', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('quick-no-cwd', 'teenva', {
+			provider: 'teenva',
 			title: 'Quick Chat',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7656,10 +7656,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 		const session = provider.getSessions()[0];
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		const sessionUri = AgentSession.uri('copilotcli', 'quick-late-directory').toString();
+		const sessionUri = AgentSession.uri('teenva', 'quick-late-directory').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
 		const state: SessionState = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Quick Chat',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7669,11 +7669,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 			_meta: withSessionWorkspaceless(undefined, true),
 			chats: [{ resource: defaultChat, title: '', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() }],
 		};
-		agentHost.setSessionState('quick-late-directory', 'copilotcli', state);
+		agentHost.setSessionState('quick-late-directory', 'teenva', state);
 		const directories: (string | undefined)[] = [];
 		disposables.add(autorun(reader => directories.push(provider.getWorkingDirectory(session.sessionId, reader))));
 
-		agentHost.setSessionState('quick-late-directory', 'copilotcli', { ...state, workingDirectories: ['file:///root'] });
+		agentHost.setSessionState('quick-late-directory', 'teenva', { ...state, workingDirectories: ['file:///root'] });
 
 		assert.deepStrictEqual({
 			directories,
@@ -7699,10 +7699,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		const session = provider.getSessions()[0] as AgentHostSessionAdapter;
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		const sessionUri = AgentSession.uri('copilotcli', 'quick-converted').toString();
+		const sessionUri = AgentSession.uri('teenva', 'quick-converted').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
-		agentHost.setSessionState('quick-converted', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('quick-converted', 'teenva', {
+			provider: 'teenva',
 			title: 'Quick Chat',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7722,8 +7722,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const changed: string[] = [];
 		disposables.add(provider.onDidChangeSessions(event => changed.push(...event.changed.map(candidate => candidate.sessionId))));
 
-		agentHost.setSessionState('quick-converted', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('quick-converted', 'teenva', {
+			provider: 'teenva',
 			title: 'Quick Chat',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -7762,15 +7762,15 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 		const session = provider.getSessions()[0];
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		const defaultChat = buildDefaultChatUri(AgentSession.uri('copilotcli', 'workspace-change'));
+		const defaultChat = buildDefaultChatUri(AgentSession.uri('teenva', 'workspace-change'));
 		const state: SessionState = {
-			provider: 'copilotcli', title: 'Chat', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Chat', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat,
 			project: previousProject, workingDirectories: [previous.toString()],
 			chats: [{ resource: defaultChat, title: 'Chat', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() }],
 		};
-		agentHost.setSessionState('workspace-change', 'copilotcli', state);
-		agentHost.setSessionState('workspace-change', 'copilotcli', {
+		agentHost.setSessionState('workspace-change', 'teenva', state);
+		agentHost.setSessionState('workspace-change', 'teenva', {
 			...state,
 			workingDirectories: [next.toString()],
 			chats: [{ ...state.chats[0], workingDirectories: [next.toString()] }],
@@ -7780,7 +7780,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			workingDirectories: [next.toString()],
 		});
 		await timeout(0);
-		agentHost.setSessionState('workspace-change', 'copilotcli', {
+		agentHost.setSessionState('workspace-change', 'teenva', {
 			...state,
 			workingDirectories: [next.toString()],
 			chats: [{ ...state.chats[0], workingDirectories: [next.toString()] }],
@@ -8576,8 +8576,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const trustedTargetUris: string[] = [];
 		const deletedTargetDrafts: string[] = [];
 		const transferredConfig: [string, unknown][] = [];
-		const sourceModelId = 'agent-host-copilotcli:gpt-5';
-		const targetModelId = 'agent-host-devcontainer-copilotcli:gpt-5';
+		const sourceModelId = 'agent-host-teenva:gpt-5';
+		const targetModelId = 'agent-host-devcontainer-teenva:gpt-5';
 		const selectedTargetModels: [string, URI, string, ChatModelSource][] = [];
 		const selectedTargetAgents: [string, string, string][] = [];
 		let targetMetadata: Record<string, unknown> | undefined;
@@ -8633,7 +8633,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 						identifier: targetModelId,
 						metadata: {
 							...createTestLanguageModel('gpt-5'),
-							vendor: 'agent-host-devcontainer-copilotcli',
+							vendor: 'agent-host-devcontainer-teenva',
 							targetChatSessionType: 'remote-devcontainer-copilot',
 						},
 					}],
@@ -8680,7 +8680,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			configurationService: new TestConfigurationService({ [DevContainerWorktreeEnabledSettingId]: true }),
 			languageModelIds: [sourceModelId],
 			lookupLanguageModel: id => id === sourceModelId
-				? { ...createTestLanguageModel('gpt-5'), targetChatSessionType: 'agent-host-copilotcli' }
+				? { ...createTestLanguageModel('gpt-5'), targetChatSessionType: 'agent-host-teenva' }
 				: undefined,
 			setUrisTrust: async (uris, trusted) => {
 				assert.strictEqual(trusted, true);
@@ -9266,7 +9266,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const cachedSourceId = await preSeed.resolveSourceId(agentHost.clientConnectionKind);
 
 		agentHost.setRootState({
-			agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo],
+			agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo],
 			config: {
 				schema: sandboxConfigSchema.toProtocol(),
 				values: { [AgentHostSandboxConfigKey.SandboxBySource]: {} },
@@ -9753,7 +9753,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test(`first send falls back when eager create ${outcome} during remembered agent restore`, async () => {
 			const ask: AgentCustomization = { type: CustomizationType.Agent, id: 'ask', uri: 'copilot-builtin:/agents/ask.agent.md', name: 'Ask' };
 			const storageService = disposables.add(new InMemoryStorageService());
-			storageService.store(agentHostAgentPickerStorageKey('agent-host-copilotcli'), ask.uri, StorageScope.PROFILE, StorageTarget.MACHINE);
+			storageService.store(agentHostAgentPickerStorageKey('agent-host-teenva'), ask.uri, StorageScope.PROFILE, StorageTarget.MACHINE);
 			let sendCalls = 0;
 			let sentAgent: string | undefined;
 			const provider = createProvider(disposables, agentHost, undefined, {
@@ -10711,11 +10711,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('draft presentation schemas are isolated between harnesses on the same host', async () => {
 		const provider = createProvider(disposables, agentHost);
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] },
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] },
 			{ provider: 'other', displayName: 'Other', description: '', models: [] },
 		]);
 		agentHost.resolveSessionConfigResult = { schema: createVSCodeSessionConfigSchema(), values: {} };
-		const first = provider.createNewSession(URI.file('/workspace-a'), 'copilotcli');
+		const first = provider.createNewSession(URI.file('/workspace-a'), 'teenva');
 		await provider.whenSessionConfigResolved(first.sessionId, CancellationToken.None);
 		const firstSchema = provider.getSessionConfig(first.sessionId, first.mainChat.get().resource)?.schema;
 
@@ -10724,7 +10724,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const otherSeed = provider.getSessionConfig(other.sessionId, other.mainChat.get().resource)?.schema.properties;
 		await provider.whenSessionConfigResolved(other.sessionId, CancellationToken.None);
 
-		const next = provider.createNewSession(URI.file('/workspace-b'), 'copilotcli');
+		const next = provider.createNewSession(URI.file('/workspace-b'), 'teenva');
 		assert.deepStrictEqual({
 			otherSeed,
 			firstHarnessSeed: provider.getSessionConfig(next.sessionId, next.mainChat.get().resource)?.schema,
@@ -10843,10 +10843,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		};
 		// Reading its config follows its state, as the chat showing it does
 		provider.getSessionConfig(committed.sessionId, committed.resource);
-		agentHost.fireRunningSessionStates('copilotcli', runningConfig);
+		agentHost.fireRunningSessionStates('teenva', runningConfig);
 		locationReads = 0;
-		agentHost.fireRunningSessionStates('copilotcli', runningConfig);
-		agentHost.fireRunningSessionStates('copilotcli', runningConfig);
+		agentHost.fireRunningSessionStates('teenva', runningConfig);
+		agentHost.fireRunningSessionStates('teenva', runningConfig);
 		const unchanged = { reads: locationReads, changes: changedConfigs().length };
 
 		configService.setUserConfiguration(ChatHookFilesLocationsSettingId, {
@@ -10880,8 +10880,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		let hostValue: unknown = [{ path: 'agents-window-hooks', isDirectory: true }];
 		const broadcast = () => {
 			for (const host of clients) {
-				host.setSessionState('shared', 'copilotcli', {
-					provider: 'copilotcli', title: 'Shared Session', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
+				host.setSessionState('shared', 'teenva', {
+					provider: 'teenva', title: 'Shared Session', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 					config: { schema: createVSCodeSessionConfigSchema(), values: { isolation: 'worktree', [SessionConfigKey.SensitiveEditLocations]: hostValue } },
 				});
 			}
@@ -11164,12 +11164,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions()[0];
 		const chat = session.mainChat.get().resource;
 		provider.getSessionConfig(session.sessionId, chat);
-		agentHost.setSessionState('evaluation-source', 'copilotcli', {
-			provider: 'copilotcli', title: 'Evaluator', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('evaluation-source', 'teenva', {
+			provider: 'teenva', title: 'Evaluator', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 			config: { schema: createVSCodeSessionConfigSchema(), values: { mode: 'plan', autoApprove: 'assisted' } },
 		});
-		const permission = provider.getComparisonPermissionOptionForSession(session.sessionId, 'copilotcli', chat);
+		const permission = provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', chat);
 		const translated = provider.getComparisonPermissionOptionForSession(session.sessionId, 'claude', chat);
 		assert.deepStrictEqual({
 			permission: permission && { id: permission.id, mode: permission.comparisonModeId },
@@ -11185,7 +11185,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	for (const approval of [
 		{ provider: 'conforming-host', key: 'approvalMode', values: ['manual', 'assisted', 'allow-all'] },
 		{ provider: 'conforming-host', key: 'autoApprove', values: ['default', 'assisted', 'autoApprove'] },
-		{ provider: 'copilotcli', key: 'approvalMode', values: ['manual', 'assisted', 'allow-all'] },
+		{ provider: 'teenva', key: 'approvalMode', values: ['manual', 'assisted', 'allow-all'] },
 	]) {
 		for (const [index, permissionId] of ['default', 'assisted', 'autoApprove'].entries()) {
 			test(`comparison permissions preserve ${approval.provider} ${approval.key} ${permissionId} through management launch`, async () => {
@@ -11383,7 +11383,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test(`restores ordinary draft configuration before resolving the provider (quick chat: ${quickChat})`, async () => {
 			const provider = createProvider(disposables, agentHost);
 			const sessionTemplate = {
-				modelId: 'agent-host-copilotcli:auto',
+				modelId: 'agent-host-teenva:auto',
 				modelConfiguration: { thinkingLevel: 'low' },
 				config: { mode: 'plan', autoApprove: 'assisted' },
 			};
@@ -11487,7 +11487,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('createNewSession restores and captures an Automation session template', async () => {
 		const sessionTemplate = {
-			modelId: 'agent-host-copilotcli:auto',
+			modelId: 'agent-host-teenva:auto',
 			modelConfiguration: { thinkingLevel: 'low', futureOption: true },
 			agent: { uri: 'file:///agents/reviewer.agent.md' },
 			config: {
@@ -11619,7 +11619,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.createNewSession(URI.file('/home/user/project'), provider.sessionTypes[0].id, {
 			metadata: { existing: 'value' },
 			createdBySession: {
-				session: URI.parse('agent-host-copilotcli:/parent'),
+				session: URI.parse('agent-host-teenva:/parent'),
 				chat: URI.parse('agent-host-chat:/parent/default'),
 				turnId: 'turn-1',
 			},
@@ -11627,17 +11627,17 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 
 		assert.deepStrictEqual(agentHost.createSessionConfigs[0]?.metadata, withSessionCreationReference({ existing: 'value' }, {
-			session: 'agent-host-copilotcli:/parent',
+			session: 'agent-host-teenva:/parent',
 			chat: 'agent-host-chat:/parent/default',
 			turnId: 'turn-1',
 		}));
 	});
 
 	test('Automation model options reach eager creation and the browser-executed first request', async () => {
-		const modelId = 'agent-host-copilotcli:model';
+		const modelId = 'agent-host-teenva:model';
 		const metadata: ILanguageModelChatMetadata = {
 			...createTestLanguageModel('model'),
-			targetChatSessionType: 'agent-host-copilotcli',
+			targetChatSessionType: 'agent-host-teenva',
 			configurationSchema: {
 				type: 'object',
 				properties: { thinkingLevel: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' } },
@@ -11682,10 +11682,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('Draft-scoped model options reach eager creation and the first request without changing global defaults', async () => {
-		const modelId = 'agent-host-copilotcli:model';
+		const modelId = 'agent-host-teenva:model';
 		const metadata: ILanguageModelChatMetadata = {
 			...createTestLanguageModel('model'),
-			targetChatSessionType: 'agent-host-copilotcli',
+			targetChatSessionType: 'agent-host-teenva',
 			configurationSchema: {
 				type: 'object',
 				properties: { thinkingLevel: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' } },
@@ -11726,10 +11726,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('Automation picker edits are captured independently and survive provider model qualification', async () => {
-		const modelId = 'agent-host-copilotcli:model';
+		const modelId = 'agent-host-teenva:model';
 		const metadata: ILanguageModelChatMetadata = {
 			...createTestLanguageModel('model'),
-			targetChatSessionType: 'agent-host-copilotcli',
+			targetChatSessionType: 'agent-host-teenva',
 			configurationSchema: {
 				type: 'object',
 				properties: { thinkingLevel: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' } },
@@ -11738,7 +11738,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const writes: Record<string, unknown>[] = [];
 		const provider = createProvider(disposables, agentHost, undefined, {
 			languageModelIds: [modelId],
-			lookupLanguageModel: id => id === modelId ? metadata : id === 'model' ? { ...metadata, targetChatSessionType: 'copilotcli' } : undefined,
+			lookupLanguageModel: id => id === modelId ? metadata : id === 'model' ? { ...metadata, targetChatSessionType: 'teenva' } : undefined,
 			languageModelsService: {
 				getModelConfiguration: () => ({ thinkingLevel: 'high' }),
 				setModelConfiguration: async (_modelId, values) => { writes.push(values); },
@@ -11863,7 +11863,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			provider.sessionTypes[0].id,
 			{
 				automationConfiguration: {
-					modelId: 'agent-host-copilotcli:auto',
+					modelId: 'agent-host-teenva:auto',
 					mode: 'autopilot',
 					permissionLevel: 'assisted',
 				},
@@ -11881,16 +11881,16 @@ suite('LocalAgentHostSessionsProvider', () => {
 				mode: 'autopilot',
 				autoApprove: 'assisted',
 			},
-			modelId: 'agent-host-copilotcli:auto',
+			modelId: 'agent-host-teenva:auto',
 			captured: {
 				sessionTemplate: {
-					modelId: 'agent-host-copilotcli:auto',
+					modelId: 'agent-host-teenva:auto',
 					config: {
 						mode: 'autopilot',
 						autoApprove: 'assisted',
 					},
 				},
-				modelId: 'agent-host-copilotcli:auto',
+				modelId: 'agent-host-teenva:auto',
 				mode: 'autopilot',
 				permissionLevel: 'assisted',
 			},
@@ -12135,7 +12135,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessions();
 		await timeout(0);
 		agentHost.dispatchedActions.length = 0;
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/active-client' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/active-client' });
 		const selectedSession = {
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
@@ -12149,7 +12149,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 
 		assert.deepStrictEqual(agentHost.dispatchedActions.filter(dispatch => dispatch.action.type === ActionType.SessionActiveClientSet), [{
-			channel: AgentSession.uri('copilotcli', 'active-client').toString(),
+			channel: AgentSession.uri('teenva', 'active-client').toString(),
 			action: {
 				type: ActionType.SessionActiveClientSet,
 				activeClient: { clientId: 'test-local-client', ...activeClient },
@@ -12176,13 +12176,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessions();
 		await timeout(0);
 		agentHost.dispatchedActions.length = 0;
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/active-client-idle-release' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/active-client-idle-release' });
 		const selectedSession = {
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
 			resource,
 		} as ITestSessionWithChat;
-		const sessionUri = AgentSession.uri('copilotcli', 'active-client-idle-release').toString();
+		const sessionUri = AgentSession.uri('teenva', 'active-client-idle-release').toString();
 
 		visibleSessions.set([selectedSession], undefined);
 		activeSession.set(selectedSession, undefined);
@@ -12207,7 +12207,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('session refresh preserves scope, session and MCP app tools with first-name precedence', async () => {
 		const activeSession = observableValue<ITestSessionWithChat | undefined>('activeSession', undefined);
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/active-client-tools' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/active-client-tools' });
 		const scopeTool: ToolDefinition = { name: 'scope-tool', description: 'Scope definition' };
 		const sessionTool: ToolDefinition = { name: 'session-tool', description: 'Session definition' };
 		const appTool: ToolDefinition = { name: 'app-tool', description: 'App definition' };
@@ -12254,7 +12254,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		} satisfies Omit<SessionActiveClient, 'clientId'>;
 		const publishedActiveClient = { clientId: agentHost.clientId, ...activeClient };
 		const state = (activeClients: SessionActiveClient[]): SessionState => ({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Optimistic active client',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -12262,12 +12262,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 			chats: [],
 		});
 		agentHost.addSession(createSession('active-client-optimistic'));
-		agentHost.setSessionState('active-client-optimistic', 'copilotcli', state([]));
+		agentHost.setSessionState('active-client-optimistic', 'teenva', state([]));
 		const provider = createProvider(disposables, agentHost, undefined, { activeSession, visibleSessions, activeClient });
 		provider.getSessions();
 		await timeout(0);
 		agentHost.dispatchedActions.length = 0;
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/active-client-optimistic' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/active-client-optimistic' });
 		const selectedSession = {
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
@@ -12277,12 +12277,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 		activeSession.set(selectedSession, undefined);
 		await timeout(0);
 
-		agentHost.setOptimisticSessionState('active-client-optimistic', 'copilotcli', state([publishedActiveClient]));
+		agentHost.setOptimisticSessionState('active-client-optimistic', 'teenva', state([publishedActiveClient]));
 		activeSession.set(undefined, undefined);
 		await timeout(0);
 		activeSession.set(selectedSession, undefined);
 		await timeout(0);
-		agentHost.setOptimisticSessionState('active-client-optimistic', 'copilotcli', undefined);
+		agentHost.setOptimisticSessionState('active-client-optimistic', 'teenva', undefined);
 		activeSession.set(undefined, undefined);
 		await timeout(0);
 		activeSession.set(selectedSession, undefined);
@@ -12305,7 +12305,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		} satisfies Omit<SessionActiveClient, 'clientId'>;
 		const publishedActiveClient = { clientId: agentHost.clientId, ...activeClient };
 		const state = (activeClients: SessionActiveClient[]): SessionState => ({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Active client removal',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -12313,12 +12313,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 			chats: [],
 		});
 		agentHost.addSession(createSession('active-client-removal'));
-		agentHost.setSessionState('active-client-removal', 'copilotcli', state([]));
+		agentHost.setSessionState('active-client-removal', 'teenva', state([]));
 		const provider = createProvider(disposables, agentHost, undefined, { activeSession, visibleSessions, activeClient });
 		provider.getSessions();
 		await timeout(0);
 		agentHost.dispatchedActions.length = 0;
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/active-client-removal' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/active-client-removal' });
 		const selectedSession = {
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
@@ -12328,10 +12328,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		activeSession.set(selectedSession, undefined);
 		await timeout(0);
 
-		agentHost.setSessionState('active-client-removal', 'copilotcli', state([publishedActiveClient]));
-		agentHost.setSessionState('active-client-removal', 'copilotcli', state([]));
+		agentHost.setSessionState('active-client-removal', 'teenva', state([publishedActiveClient]));
+		agentHost.setSessionState('active-client-removal', 'teenva', state([]));
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'active-client-removal').toString(),
+			channel: AgentSession.uri('teenva', 'active-client-removal').toString(),
 			action: {
 				type: ActionType.SessionActiveClientRemoved,
 				clientId: agentHost.clientId,
@@ -12353,7 +12353,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		} satisfies Omit<SessionActiveClient, 'clientId'>;
 		const publishedActiveClient = { clientId: agentHost.clientId, ...activeClient };
 		const state = (activeClients: SessionActiveClient[]): SessionState => ({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Rejected active client',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -12361,12 +12361,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 			chats: [],
 		});
 		agentHost.addSession(createSession('active-client-rejected'));
-		agentHost.setSessionState('active-client-rejected', 'copilotcli', state([]));
+		agentHost.setSessionState('active-client-rejected', 'teenva', state([]));
 		const provider = createProvider(disposables, agentHost, undefined, { activeSession, visibleSessions, activeClient });
 		provider.getSessions();
 		await timeout(0);
 		agentHost.dispatchedActions.length = 0;
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/active-client-rejected' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/active-client-rejected' });
 		const selectedSession = {
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
@@ -12376,9 +12376,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		activeSession.set(selectedSession, undefined);
 		await timeout(0);
 
-		agentHost.setSessionState('active-client-rejected', 'copilotcli', state([publishedActiveClient]));
+		agentHost.setSessionState('active-client-rejected', 'teenva', state([publishedActiveClient]));
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'active-client-rejected').toString(),
+			channel: AgentSession.uri('teenva', 'active-client-rejected').toString(),
 			action: {
 				type: ActionType.SessionActiveClientSet,
 				activeClient: publishedActiveClient,
@@ -12387,7 +12387,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			origin: { clientId: agentHost.clientId, clientSeq: 0 },
 			rejectionReason: 'Publication rejected',
 		});
-		agentHost.setSessionState('active-client-rejected', 'copilotcli', state([]));
+		agentHost.setSessionState('active-client-rejected', 'teenva', state([]));
 		await timeout(0);
 
 		assert.strictEqual(agentHost.dispatchedActions.filter(dispatch => dispatch.action.type === ActionType.SessionActiveClientSet).length, 1);
@@ -12431,7 +12431,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessions();
 		await timeout(0);
 		agentHost.dispatchedActions.length = 0;
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/active-client-stale-rejection' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/active-client-stale-rejection' });
 		const selectedSession = {
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
@@ -12446,7 +12446,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await timeout(0);
 
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'active-client-stale-rejection').toString(),
+			channel: AgentSession.uri('teenva', 'active-client-stale-rejection').toString(),
 			action: {
 				type: ActionType.SessionActiveClientSet,
 				activeClient: firstActiveClient,
@@ -12490,7 +12490,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 		provider.getSessions();
 		await timeout(0);
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/quick-active-client' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/quick-active-client' });
 		activeSession.set({
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
@@ -12542,7 +12542,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessions();
 		await timeout(0);
 		agentHost.dispatchedActions.length = 0;
-		const resource = URI.from({ scheme: 'agent-host-copilotcli', path: '/delayed-active-client' });
+		const resource = URI.from({ scheme: 'agent-host-teenva', path: '/delayed-active-client' });
 		activeSession.set({
 			providerId: provider.id,
 			sessionId: `${provider.id}:${resource.toString()}`,
@@ -12571,7 +12571,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			scopeRequests: 1,
 			activeClientReads: 1,
 			actions: [{
-				channel: AgentSession.uri('copilotcli', 'delayed-active-client').toString(),
+				channel: AgentSession.uri('teenva', 'delayed-active-client').toString(),
 				action: {
 					type: ActionType.SessionActiveClientSet,
 					activeClient: { clientId: 'test-local-client', ...activeClient },
@@ -12602,7 +12602,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		);
 	});
 
-	for (const agentProvider of ['copilotcli', 'codex', 'claude']) {
+	for (const agentProvider of ['teenva', 'codex', 'claude']) {
 		for (const supported of [false, true]) {
 			test(`${agentProvider} eager allocation registers its exact address before catalog publication (${supported})`, async () => {
 				agentHost.initializeResult.set({
@@ -12781,14 +12781,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const target = sessions.find(s => s.title.get() === 'To Delete');
 		assert.ok(target);
 		const state: SessionState = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'To Delete',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
 		};
-		agentHost.setSessionState('del-sess', 'copilotcli', state);
+		agentHost.setSessionState('del-sess', 'teenva', state);
 		provider.getSessionConfig(target.sessionId, target.mainChat.get().resource);
 
 		const metadata = Reflect.get(provider, '_metadataBySession') as Map<string, IAgentSessionMetadata>;
@@ -12796,7 +12796,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const subscriptions = Reflect.get(provider, '_sessionStateSubscriptions') as DisposableMap<string, DisposableStore>;
 		const idleTimers = Reflect.get(provider, '_sessionStateIdleTimers') as DisposableMap<string>;
 		assert.deepStrictEqual({
-			metadata: metadata.has('copilotcli:/del-sess'),
+			metadata: metadata.has('teenva:/del-sess'),
 			state: lastStates.has(target.sessionId),
 			subscription: subscriptions.has(target.sessionId),
 			timer: idleTimers.has(target.sessionId),
@@ -12815,13 +12815,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 				id: AgentSession.id(uri),
 			})),
 			session: provider.getSessions().find(s => s.title.get() === 'To Delete'),
-			metadata: metadata.get('copilotcli:/del-sess'),
+			metadata: metadata.get('teenva:/del-sess'),
 			state: lastStates.get(target.sessionId),
 			subscription: subscriptions.has(target.sessionId),
 			timer: idleTimers.has(target.sessionId),
-			unsubscribeCount: agentHost.sessionUnsubscribeCounts.get(AgentSession.uri('copilotcli', 'del-sess').toString()),
+			unsubscribeCount: agentHost.sessionUnsubscribeCounts.get(AgentSession.uri('teenva', 'del-sess').toString()),
 		}, {
-			disposedSessions: [{ provider: 'copilotcli', id: 'del-sess' }],
+			disposedSessions: [{ provider: 'teenva', id: 'del-sess' }],
 			session: undefined,
 			metadata: undefined,
 			state: undefined,
@@ -12917,7 +12917,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.strictEqual(dispatched.action.type, ActionType.SessionTitleChanged);
 		assert.strictEqual((dispatched.action as { title: string }).title, 'New Title');
 		const actionSession = dispatched.channel.toString();
-		assert.strictEqual(AgentSession.provider(actionSession), 'copilotcli');
+		assert.strictEqual(AgentSession.provider(actionSession), 'teenva');
 		assert.strictEqual(AgentSession.id(actionSession), 'rename-sess');
 		assert.strictEqual(dispatched.clientId, 'test-local-client');
 	});
@@ -12951,7 +12951,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.strictEqual(agentHost.dispatchedActions.length, 1);
 		const dispatched = agentHost.dispatchedActions[0];
 		assert.strictEqual(dispatched.action.type, ActionType.SessionTitleChanged);
-		assert.strictEqual(dispatched.channel.toString(), buildDefaultChatUri(AgentSession.uri('copilotcli', 'rename-default-chat').toString()));
+		assert.strictEqual(dispatched.channel.toString(), buildDefaultChatUri(AgentSession.uri('teenva', 'rename-default-chat').toString()));
 	});
 
 	test('renameChat is no-op for unknown session', async () => {
@@ -12970,7 +12970,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		function makeState(chats: ChatSummary[], opts?: { sessionTitle?: string; defaultChat?: string; configValues?: Record<string, unknown>; meta?: SessionState['_meta']; workingDirectories?: readonly string[]; status?: ProtocolSessionStatus }): SessionState {
 			return {
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: opts?.sessionTitle ?? 'Session',
 				status: opts?.status ?? ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready,
@@ -12988,7 +12988,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			// authoritative empty list would evict the adapter the notification just created —
 			// leaving later writes landing on an instance nothing reads.
 			const metadata = createSession(rawId, { summary: 'Session', workingDirectories });
-			agentHost.addSession(backendSession ? { ...metadata, session: backendSession, provider: 'copilotcli' } : metadata);
+			agentHost.addSession(backendSession ? { ...metadata, session: backendSession, provider: 'teenva' } : metadata);
 			// The session's state advertises its default chat; its summary lists none.
 			fireSessionAdded(agentHost, rawId, { resource: backendSession, title: 'Session', workingDirectories: workingDirectories?.map(uri => uri.toString()), listsMintedDefaultChat: false });
 			const session = provider.getSessions().find(s => AgentSession.id(s.resource.toString()) === rawId);
@@ -12999,7 +12999,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}
 
 		test('agent effort and explicit model configuration stay scoped to each running chat', async () => {
-			const modelId = 'agent-host-copilotcli:sonnet';
+			const modelId = 'agent-host-teenva:sonnet';
 			const agent: AgentCustomization = {
 				type: CustomizationType.Agent, id: 'review', uri: 'other-host:/review', name: 'Review', model: 'sonnet',
 				_meta: { 'vscode.reasoningEffort': 'low' },
@@ -13011,7 +13011,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				activeSession,
 				languageModelIds: [modelId],
 				lookupLanguageModel: () => ({
-					...createTestLanguageModel('sonnet'), targetChatSessionType: 'agent-host-copilotcli',
+					...createTestLanguageModel('sonnet'), targetChatSessionType: 'agent-host-teenva',
 					configurationSchema: { type: 'object', properties: { reasoningEffort: { type: 'string', enum: ['low', 'medium', 'high'], default: 'medium' } } },
 				}),
 				acquireOrLoadSession: async resource => {
@@ -13039,8 +13039,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'chat-local-effort');
-			const backend = AgentSession.uri('copilotcli', 'chat-local-effort').toString();
-			agentHost.setSessionState('chat-local-effort', 'copilotcli', {
+			const backend = AgentSession.uri('teenva', 'chat-local-effort').toString();
+			agentHost.setSessionState('chat-local-effort', 'teenva', {
 				...makeState([makeChatSummary(buildDefaultChatUri(backend), ''), makeChatSummary(buildChatUri(backend, 'peer'), 'Peer')]),
 				customizations: [{
 					type: CustomizationType.Plugin, id: 'plugin://review', uri: 'plugin://review', name: 'Review',
@@ -13085,7 +13085,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('resolves exact chat modified times lazily while single-chat sessions use the aggregate time', async () => {
 			const singleModifiedTime = 10_000;
 			agentHost.addSession(createSession('single-chat-time', { summary: 'Single', modifiedTime: singleModifiedTime }));
-			const multiSessionUri = AgentSession.uri('copilotcli', 'multi-chat-time');
+			const multiSessionUri = AgentSession.uri('teenva', 'multi-chat-time');
 			const defaultChat = URI.parse(buildDefaultChatUri(multiSessionUri));
 			const peerChat = URI.parse(buildChatUri(multiSessionUri, 'peer-1'));
 			agentHost.addSession(createSession('multi-chat-time', {
@@ -13120,7 +13120,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}));
 			const mainModifiedAt = new Date(30_000).toISOString();
 			const peerModifiedAt = new Date(40_000).toISOString();
-			agentHost.setSessionState('multi-chat-time', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-chat-time', 'teenva', makeState([
 				makeChatSummary(defaultChat.toString(), 'Default', ProtocolSessionStatus.Idle, undefined, mainModifiedAt),
 				makeChatSummary(peerChat.toString(), 'Peer', ProtocolSessionStatus.Idle, undefined, peerModifiedAt),
 			], { defaultChat: defaultChat.toString() }));
@@ -13129,7 +13129,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			assert.deepStrictEqual({
 				before,
 				session: multi.updatedAt.get().getTime(),
-				singleSubscriptions: agentHost.sessionSubscribeCounts.get(AgentSession.uri('copilotcli', 'single-chat-time').toString()) ?? 0,
+				singleSubscriptions: agentHost.sessionSubscribeCounts.get(AgentSession.uri('teenva', 'single-chat-time').toString()) ?? 0,
 				multiSubscriptions: agentHost.sessionSubscribeCounts.get(multiSessionUri.toString()),
 				observed,
 			}, {
@@ -13154,7 +13154,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('session-list chat details do not subscribe default chat snapshots until the session is shown', async () => {
 			const visibleSessions = observableValue<readonly (ITestSessionWithChat | undefined)[]>('visibleSessions', []);
 			const addMultiChatSession = (rawId: string) => {
-				const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+				const sessionUri = AgentSession.uri('teenva', rawId).toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
 				agentHost.addSession(createSession(rawId, {
 					summary: rawId,
@@ -13217,7 +13217,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('shown sessions subscribe their default chat again after the session-state subscription is recreated', async () => {
 			const visibleSessions = observableValue<readonly (ITestSessionWithChat | undefined)[]>('visibleSessions', []);
 			const rawId = 'shown-recreated';
-			const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+			const sessionUri = AgentSession.uri('teenva', rawId).toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			agentHost.addSession(createSession(rawId, {
 				summary: rawId,
@@ -13247,7 +13247,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('explicitly hydrated sessions subscribe their default chat again after a host restart while passive rows do not', async () => {
 			const addMultiChatSession = (rawId: string) => {
-				const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+				const sessionUri = AgentSession.uri('teenva', rawId).toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
 				agentHost.addSession(createSession(rawId, {
 					summary: rawId,
@@ -13297,7 +13297,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const repo = URI.file('/repo');
 			const worktree = URI.file('/repo.worktrees/peer');
 			const session = setupMultiChatSession(provider, rawId, [repo, worktree]);
-			const backend = AgentSession.uri('copilotcli', rawId).toString();
+			const backend = AgentSession.uri('teenva', rawId).toString();
 			const main = buildDefaultChatUri(backend);
 			const peer = buildChatUri(backend, 'peer');
 			const sameFolderPeer = buildChatUri(backend, 'same-folder-peer');
@@ -13305,7 +13305,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const chatState = (resource: string, changesets: ChatState['changesets']): ChatState => ({
 				resource, title: '', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString(), turns: [], changesets,
 			});
-			const setSessionState = (peerWorkingDirectories: readonly string[] | undefined) => agentHost.setSessionState(rawId, 'copilotcli', {
+			const setSessionState = (peerWorkingDirectories: readonly string[] | undefined) => agentHost.setSessionState(rawId, 'teenva', {
 				...makeState([
 					makeChatSummary(main, 'Main'),
 					makeChatSummary(peer, 'Peer', ProtocolSessionStatus.Idle, peerWorkingDirectories),
@@ -13340,7 +13340,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost, undefined, { activeSession });
 			const rawId = 'background-shell-catalog';
 			const session = setupMultiChatSession(provider, rawId);
-			const backend = AgentSession.uri('copilotcli', rawId);
+			const backend = AgentSession.uri('teenva', rawId);
 			const main = buildDefaultChatUri(backend);
 			const peer = buildChatUri(backend, 'peer');
 			const startedAt = new Date(0).toISOString();
@@ -13359,7 +13359,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const chatState = (resource: string, backgroundWork: BackgroundWork[]): ChatState => ({
 				resource, title: '', status: ProtocolSessionStatus.Idle, modifiedAt: startedAt, turns: [], backgroundWork,
 			});
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([makeChatSummary(main, 'Main'), makeChatSummary(peer, 'Peer')], { defaultChat: main }));
+			agentHost.setSessionState(rawId, 'teenva', makeState([makeChatSummary(main, 'Main'), makeChatSummary(peer, 'Peer')], { defaultChat: main }));
 			agentHost.setChatState(main, chatState(main, [copilotShell, subagent]));
 			agentHost.setChatState(peer, chatState(peer, [plainShell]));
 			disposables.add(autorun(reader => {
@@ -13386,9 +13386,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 
 		test('list metadata surfaces exact chat state without subscribing and loads stable chat details while observed', async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
 			const rawId = 'multi-catalog-list';
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 			const peerChat = URI.parse(buildChatUri(sessionUri, 'peer-1'));
 			agentHost.addSession(createSession(rawId, {
@@ -13434,7 +13434,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				initialPeer.title.read(reader);
 				initialPeer.status.read(reader);
 			}));
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(defaultChat.toString(), 'Default', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 				makeChatSummary(peerChat.toString(), 'Hydrated Peer', ProtocolSessionStatus.InProgress),
 			], { defaultChat: defaultChat.toString() }));
@@ -13457,9 +13457,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 
 		test('list metadata and root summary updates surface chat change summaries without subscribing', async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
 			const rawId = 'multi-catalog-changes';
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 			const peerChat = URI.parse(buildChatUri(sessionUri, 'peer-1'));
 			agentHost.addSession(createSession(rawId, {
@@ -13498,9 +13498,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 
 		test('list metadata and root summary updates surface chat status without subscribing', async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
 			const rawId = 'multi-catalog-status';
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 			const peerChat = URI.parse(buildChatUri(sessionUri, 'peer-1'));
 			agentHost.addSession(createSession(rawId, {
@@ -13569,7 +13569,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}));
 
 			for (const status of [ProtocolSessionStatus.InProgress, ProtocolSessionStatus.InputNeeded, ProtocolSessionStatus.Idle]) {
-				agentHost.setSessionState(rawId, 'copilotcli', makeState([
+				agentHost.setSessionState(rawId, 'teenva', makeState([
 					makeChatSummary(defaultChat, 'Primary', status),
 				], { defaultChat, status }));
 				fireSessionSummaryChanged(agentHost, rawId, {
@@ -13577,7 +13577,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 					chats: [{ resource: defaultChat, title: 'Primary', status }],
 				});
 			}
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(defaultChat, 'Primary'),
 			], { defaultChat }));
 
@@ -13590,7 +13590,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		for (const hydrated of [false, true]) {
 			test(`partial chat summaries preserve opaque default chat identity (${hydrated ? 'hydrated' : 'metadata-only'})`, async () => {
 				const rawId = 'opaque-chat-summary';
-				const sessionUri = AgentSession.uri('copilotcli', rawId);
+				const sessionUri = AgentSession.uri('teenva', rawId);
 				const defaultChat = URI.parse('ahp-chat:/opaque-default');
 				const peerChat = URI.parse('conversation://tenant/peer');
 				agentHost.addSession(createSession(rawId, {
@@ -13604,7 +13604,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				const session = provider.getSessions()[0];
 				if (hydrated) {
 					provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-					agentHost.setSessionState(rawId, 'copilotcli', makeState([
+					agentHost.setSessionState(rawId, 'teenva', makeState([
 						makeChatSummary(defaultChat.toString(), 'Default'),
 						makeChatSummary(peerChat.toString(), 'Peer'),
 					], { defaultChat: defaultChat.toString() }));
@@ -13624,7 +13624,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 					});
 					statuses.push(session.mainChat.get().status.get());
 					if (hydrated) {
-						agentHost.setSessionState(rawId, 'copilotcli', makeState([
+						agentHost.setSessionState(rawId, 'teenva', makeState([
 							makeChatSummary(defaultChat.toString(), 'Default', status),
 							makeChatSummary(peerChat.toString(), 'Peer'),
 						], { defaultChat: defaultChat.toString() }));
@@ -13649,7 +13649,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('explicit default chat updates override cached identity and local URI conventions', async () => {
 			const rawId = 'changed-default-chat';
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			const previousDefault = URI.parse(buildDefaultChatUri(sessionUri));
 			const nextDefault = URI.parse('conversation://tenant/main');
 			agentHost.addSession(createSession(rawId, {
@@ -13683,7 +13683,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('observed peer details resubscribe after subscription failure with bounded retries and host restart', async () => {
 			const rawId = 'multi-catalog-reconnect';
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 			const peerChat = URI.parse(buildChatUri(sessionUri, 'peer-1'));
 			agentHost.addSession(createSession(rawId, {
@@ -13705,7 +13705,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 			agentHost.fireSessionStateError(sessionUri, new Error('subscription failed'));
 			await timeout(0);
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(defaultChat.toString(), 'Default'),
 				makeChatSummary(peerChat.toString(), 'After failure'),
 			], { defaultChat: defaultChat.toString() }));
@@ -13738,7 +13738,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 			agentHost.fireAgentHostStart();
 			await timeout(0);
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(defaultChat.toString(), 'Default'),
 				makeChatSummary(peerChat.toString(), 'After restart'),
 			], { defaultChat: defaultChat.toString() }));
@@ -13779,11 +13779,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('default + peer catalog surfaces both chats with the default as mainChat', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-1');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-1').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-1').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('multi-1', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-1', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -13806,12 +13806,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const primaryDirectory = URI.file('/workspace-primary');
 			const peerDirectory = URI.file('/workspace-peer');
 			const session = setupMultiChatSession(provider, 'multi-workspaces', [primaryDirectory, peerDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-workspaces').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-workspaces').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const inheritedPeerChat = buildChatUri(sessionUri, 'peer-2');
 
-			agentHost.setSessionState('multi-workspaces', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-workspaces', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [peerDirectory.toString()]),
 				makeChatSummary(inheritedPeerChat, 'Inherited Peer'),
@@ -13836,18 +13836,18 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('peer read state follows the exact chat summary', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-read-state');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-read-state').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-read-state').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('multi-read-state', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-read-state', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 			], { defaultChat }));
 			const peer = session.chats.get()[1];
 			const read = peer.isRead.get();
 
-			agentHost.setSessionState('multi-read-state', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-read-state', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle),
 			], { defaultChat }));
@@ -13858,11 +13858,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('lightweight chat status updates exact read state and absence remains unknown', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'compact-read-state');
-			const sessionUri = AgentSession.uri('copilotcli', 'compact-read-state').toString();
+			const sessionUri = AgentSession.uri('teenva', 'compact-read-state').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('compact-read-state', 'copilotcli', makeState([
+			agentHost.setSessionState('compact-read-state', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 			], { defaultChat, status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead }));
@@ -13901,7 +13901,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('tool chat unread state does not clamp the session aggregate', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'tool-read-state');
-			const sessionUri = AgentSession.uri('copilotcli', 'tool-read-state').toString();
+			const sessionUri = AgentSession.uri('teenva', 'tool-read-state').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const toolChat = buildSubagentChatUri(sessionUri, 'tool-call');
 			const peerChat = buildChatUri(sessionUri, 'peer');
@@ -13909,7 +13909,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead,
 			});
 
-			agentHost.setSessionState('tool-read-state', 'copilotcli', makeState([
+			agentHost.setSessionState('tool-read-state', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 				{
 					...makeChatSummary(toolChat, 'Tool'),
@@ -13917,7 +13917,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			], { defaultChat, status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead }));
 			const withUnreadTool = session.isRead.get();
-			agentHost.setSessionState('tool-read-state', 'copilotcli', makeState([
+			agentHost.setSessionState('tool-read-state', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 				{
 					...makeChatSummary(toolChat, 'Tool'),
@@ -13941,14 +13941,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 			// Keyed with its case by a host on a case-sensitive platform.
 			const peerDirectory = URI.file('/Workspace-Peer');
 			const session = setupMultiChatSession(provider, 'multi-agent-merge', [primaryDirectory, peerDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-agent-merge').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-agent-merge').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const loadingChat = buildChatUri(sessionUri, 'peer-2');
 			let meta: SessionState['_meta'] = undefined;
 			meta = withWorkingDirectoryKey(meta, primaryDirectory.toString(), primaryDirectory.toString());
 			meta = withWorkingDirectoryKey(meta, peerDirectory.toString(), peerDirectory.toString());
-			const setConfigValues = (values: Record<string, unknown>) => agentHost.setSessionState('multi-agent-merge', 'copilotcli', {
+			const setConfigValues = (values: Record<string, unknown>) => agentHost.setSessionState('multi-agent-merge', 'teenva', {
 				...makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 					makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [peerDirectory.toString()]),
@@ -14008,7 +14008,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const peerDirectory = URI.file('/workspace-peer');
 			const nested = URI.file('/workspace-primary/packages/lib');
 			const session = setupMultiChatSession(provider, 'repository-agent-merge', [primaryDirectory, peerDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'repository-agent-merge').toString();
+			const sessionUri = AgentSession.uri('teenva', 'repository-agent-merge').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			// The host has published only its folders' keys: the repository gets one with its first settings.
 			let meta: SessionState['_meta'] = withWorkingDirectoryKey(withWorkingDirectoryKey(undefined, primaryDirectory.toString()), peerDirectory.toString());
@@ -14016,7 +14016,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				[getWorkingDirectoryKey(primaryDirectory.toString())]: [{ root: primaryDirectory.toString(), kind: 'folder' }, { root: nested.toString(), kind: 'nested' }],
 				[getWorkingDirectoryKey(peerDirectory.toString())]: [{ root: peerDirectory.toString(), kind: 'folder' }],
 			});
-			const setConfigValues = (values: Record<string, unknown>) => agentHost.setSessionState('repository-agent-merge', 'copilotcli', {
+			const setConfigValues = (values: Record<string, unknown>) => agentHost.setSessionState('repository-agent-merge', 'teenva', {
 				...makeState([makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()])], { defaultChat, meta, workingDirectories: [primaryDirectory.toString(), peerDirectory.toString()] }),
 				config: { schema: { type: 'object', properties: {} }, values },
 			});
@@ -14059,7 +14059,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}();
 			const provider = createProvider(disposables, agentHost, undefined, { configurationService });
 			const session = setupMultiChatSession(provider, 'repository-ignored-checks', [primaryDirectory, peerDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'repository-ignored-checks').toString();
+			const sessionUri = AgentSession.uri('teenva', 'repository-ignored-checks').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			let meta: SessionState['_meta'] = withWorkingDirectoryKey(withWorkingDirectoryKey(undefined, primaryDirectory.toString()), peerDirectory.toString());
 			meta = withSessionRepositories(meta, {
@@ -14067,7 +14067,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				[getWorkingDirectoryKey(peerDirectory.toString())]: [{ root: peerDirectory.toString(), kind: 'folder' }],
 			});
 			fireSessionMetaChanged(agentHost, 'repository-ignored-checks', meta);
-			agentHost.setSessionState('repository-ignored-checks', 'copilotcli', {
+			agentHost.setSessionState('repository-ignored-checks', 'teenva', {
 				...makeState([makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()])], { defaultChat, meta, workingDirectories: [primaryDirectory.toString(), peerDirectory.toString()] }),
 				config: { schema: { type: 'object', properties: {} }, values: {} },
 			});
@@ -14103,9 +14103,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost, undefined, { configurationService });
 			setupMultiChatSession(provider, 'ignored-checks-agent-merge', [agentMergeDirectory]);
 			setupMultiChatSession(provider, 'ignored-checks-other', [otherDirectory]);
-			const defaultChat = buildDefaultChatUri(AgentSession.uri('copilotcli', 'ignored-checks-agent-merge').toString());
+			const defaultChat = buildDefaultChatUri(AgentSession.uri('teenva', 'ignored-checks-agent-merge').toString());
 			const meta = withWorkingDirectoryKey(undefined, agentMergeDirectory.toString(), agentMergeDirectory.toString());
-			agentHost.setSessionState('ignored-checks-agent-merge', 'copilotcli', {
+			agentHost.setSessionState('ignored-checks-agent-merge', 'teenva', {
 				...makeState([makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [agentMergeDirectory.toString()])], { defaultChat, meta, workingDirectories: [agentMergeDirectory.toString()] }),
 				config: { schema: { type: 'object', properties: {} }, values: { [SessionConfigKey.AgentMergeFolders]: { [getWorkingDirectoryKey(agentMergeDirectory.toString())]: { enabled: true, chat: defaultChat } } } },
 			});
@@ -14131,11 +14131,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost);
 			const directory = URI.file('/workspace-moved-away');
 			const session = setupMultiChatSession(provider, 'agent-merge-moved-away', [directory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'agent-merge-moved-away').toString();
+			const sessionUri = AgentSession.uri('teenva', 'agent-merge-moved-away').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const movedChat = buildChatUri(sessionUri, 'moved');
 			const meta = withWorkingDirectoryKey(undefined, directory.toString(), directory.toString());
-			const setConfigValues = (values: Record<string, unknown>) => agentHost.setSessionState('agent-merge-moved-away', 'copilotcli', {
+			const setConfigValues = (values: Record<string, unknown>) => agentHost.setSessionState('agent-merge-moved-away', 'teenva', {
 				...makeState([makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [directory.toString()])], { defaultChat, meta, workingDirectories: [directory.toString()] }),
 				config: { schema: { type: 'object', properties: {} }, values },
 			});
@@ -14163,7 +14163,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const primaryDirectory = URI.file('/work/MyRepo');
 			const peerDirectory = URI.file('/work/API');
 			const session = setupMultiChatSession(provider, 'multi-host-keys', [primaryDirectory, peerDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-host-keys').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-host-keys').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const primaryKey = primaryDirectory.toString();
@@ -14177,7 +14177,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			meta = withWorkingDirectoryKey(meta, peerDirectory.toString(), peerFolderKey);
 			meta = withWorkingDirectoryScopeId(meta, [peerDirectory.toString()], peerScopeId);
 
-			agentHost.setSessionState('multi-host-keys', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-host-keys', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [peerDirectory.toString()]),
 			], { defaultChat, meta }));
@@ -14211,7 +14211,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const primaryDirectory = URI.file('/work/MyRepo');
 			const peerDirectory = URI.file('/work/api.worktrees/task');
 			const session = setupMultiChatSession(provider, 'multi-archived-detached', [primaryDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-archived-detached').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-archived-detached').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const peerScopeId = 'host-scope-api';
@@ -14222,7 +14222,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			meta = withWorkingDirectoryKey(meta, primaryDirectory.toString(), primaryDirectory.toString());
 			meta = withWorkingDirectoryKey(meta, peerDirectory.toString(), peerDirectory.toString());
 			meta = withWorkingDirectoryScopeId(meta, [peerDirectory.toString()], peerScopeId);
-			const setPeerArchived = (archived: boolean) => agentHost.setSessionState('multi-archived-detached', 'copilotcli', makeState([
+			const setPeerArchived = (archived: boolean) => agentHost.setSessionState('multi-archived-detached', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', archived ? ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsArchived : ProtocolSessionStatus.Idle, [peerDirectory.toString()]),
 			], { defaultChat, meta, workingDirectories: [primaryDirectory.toString()] }));
@@ -14259,7 +14259,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const upperDirectory = URI.file('/work/API');
 			const lowerDirectory = URI.file('/work/api');
 			const session = setupMultiChatSession(provider, 'multi-case-distinct', [upperDirectory, lowerDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-case-distinct').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-case-distinct').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			// A case-sensitive host keys the two folders apart; only `API` has a GitHub remote.
@@ -14269,7 +14269,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			meta = withWorkingDirectoryKey(meta, upperDirectory.toString(), upperDirectory.toString());
 			meta = withWorkingDirectoryKey(meta, lowerDirectory.toString(), lowerDirectory.toString());
 
-			agentHost.setSessionState('multi-case-distinct', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-case-distinct', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [upperDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [lowerDirectory.toString()]),
 			], { defaultChat, meta }));
@@ -14290,7 +14290,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				const rawId = `multi-pr-owner-${customDefaultChat}`;
 				const directory = URI.file('/work/vscode');
 				const session = setupMultiChatSession(provider, rawId, [directory]);
-				const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+				const sessionUri = AgentSession.uri('teenva', rawId).toString();
 				const defaultChat = customDefaultChat ? 'custom-chat://host/conversation/main' : buildDefaultChatUri(sessionUri);
 				const peerChat = buildChatUri(sessionUri, 'peer-1');
 				const meta = withSessionArtifacts({
@@ -14302,7 +14302,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 					{ id: 'peer-pr', chat: peerChat, type: SessionArtifactType.PullRequest, label: 'Peer PR', isArtifact: true, isGitHub: true, link: 'https://github.com/microsoft/vscode/pull/2' },
 				]);
 
-				agentHost.setSessionState(rawId, 'copilotcli', makeState([
+				agentHost.setSessionState(rawId, 'teenva', makeState([
 					makeChatSummary(defaultChat, 'Main', ProtocolSessionStatus.Idle, [directory.toString()]),
 					makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [directory.toString()]),
 				], { defaultChat, meta }));
@@ -14330,7 +14330,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProviderWithPullRequestModels();
 			const directory = URI.file('/work/vscode');
 			const session = setupMultiChatSession(provider, 'multi-pr-icon', [directory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-pr-icon').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-pr-icon').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const discovered: SessionState['_meta'] = {
@@ -14352,10 +14352,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 			};
 
 			// Discovered on the shared worktree only: the main chat owns the session folder.
-			agentHost.setSessionState('multi-pr-icon', 'copilotcli', makeState(chats, { defaultChat, meta: discovered }));
+			agentHost.setSessionState('multi-pr-icon', 'teenva', makeState(chats, { defaultChat, meta: discovered }));
 			const discoveredOnly = readIcons();
 
-			agentHost.setSessionState('multi-pr-icon', 'copilotcli', makeState(chats, {
+			agentHost.setSessionState('multi-pr-icon', 'teenva', makeState(chats, {
 				defaultChat,
 				meta: withSessionArtifacts(discovered, [
 					{ id: 'peer-pr', chat: peerChat, type: SessionArtifactType.PullRequest, label: 'Peer PR', isArtifact: true, isGitHub: true, link: 'https://github.com/microsoft/vscode/pull/2' },
@@ -14364,7 +14364,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const recordedByPeer = readIcons();
 
 			// An owner that is not a listed chat keeps its pull request off every listed chat.
-			agentHost.setSessionState('multi-pr-icon', 'copilotcli', makeState(chats, {
+			agentHost.setSessionState('multi-pr-icon', 'teenva', makeState(chats, {
 				defaultChat,
 				meta: withSessionArtifacts(discovered, [
 					{ id: 'unknown-pr', chat: 'custom-chat://host/conversation/unknown', type: SessionArtifactType.PullRequest, label: 'Unknown PR', isArtifact: true, isGitHub: true, link: 'https://github.com/microsoft/vscode/pull/2' },
@@ -14373,7 +14373,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const recordedByUnknownChat = readIcons();
 
 			// Only one of these is the folder's primary pull request, yet each chat shows its own while their live state loads.
-			agentHost.setSessionState('multi-pr-icon', 'copilotcli', makeState(chats, {
+			agentHost.setSessionState('multi-pr-icon', 'teenva', makeState(chats, {
 				defaultChat,
 				meta: withSessionArtifacts({
 					githubData: {
@@ -14387,7 +14387,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const recordedByEach = readIcons();
 
 			// A chat that only references a pull request another chat created does not show its icon.
-			agentHost.setSessionState('multi-pr-icon', 'copilotcli', makeState(chats, {
+			agentHost.setSessionState('multi-pr-icon', 'teenva', makeState(chats, {
 				defaultChat,
 				meta: withSessionArtifacts(discovered, [
 					{ id: 'main-pr', chat: defaultChat, type: SessionArtifactType.PullRequest, label: 'Main PR', isArtifact: true, isGitHub: true, link: 'https://github.com/microsoft/vscode/pull/2' },
@@ -14411,7 +14411,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const sessionDirectory = URI.file('/work/vscode');
 			const worktreeDirectory = URI.file('/work/vscode.worktrees/feature');
 			const session = setupMultiChatSession(provider, 'multi-folder-pr-icon', [sessionDirectory, worktreeDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-folder-pr-icon').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-folder-pr-icon').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			let discovered: SessionState['_meta'] = {
@@ -14432,10 +14432,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 				peer: session.chats.get().find(chat => chat.resource.fragment === 'peer-1')?.completedStateIcon?.get()?.id,
 			});
 
-			agentHost.setSessionState('multi-folder-pr-icon', 'copilotcli', makeState(chats, { defaultChat, meta: discovered }));
+			agentHost.setSessionState('multi-folder-pr-icon', 'teenva', makeState(chats, { defaultChat, meta: discovered }));
 			const discoveredOnly = readIcons();
 
-			agentHost.setSessionState('multi-folder-pr-icon', 'copilotcli', makeState(chats, {
+			agentHost.setSessionState('multi-folder-pr-icon', 'teenva', makeState(chats, {
 				defaultChat,
 				meta: withSessionArtifacts(discovered, [
 					{ id: 'peer-pr', chat: peerChat, type: SessionArtifactType.PullRequest, label: 'Peer PR', isArtifact: true, isGitHub: true, link: 'https://github.com/microsoft/vscode/pull/4' },
@@ -14463,11 +14463,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 				{ id: 'legacy-pr', type: SessionArtifactType.PullRequest, label: 'Legacy PR', isArtifact: true, isGitHub: true, link: 'https://github.com/microsoft/vscode/pull/3' },
 			]);
 			const snapshots: (readonly (readonly (string | undefined)[])[])[] = [];
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([], { meta }));
+			agentHost.setSessionState(rawId, 'teenva', makeState([], { meta }));
 			disposables.add(autorun(reader => {
 				snapshots.push(session.artifacts?.read(reader).map(artifact => [artifact.id, artifact.chat?.toString()]) ?? []);
 			}));
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(defaultChat, 'Main'),
 			], { defaultChat, meta }));
 
@@ -14509,7 +14509,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const sessionDirectory = URI.file('/work/vscode');
 			const worktreeDirectory = URI.file('/work/vscode.worktrees/feature');
 			const session = setupMultiChatSession(provider, 'multi-recorded-prs', [sessionDirectory, worktreeDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-recorded-prs').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-recorded-prs').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			// The worktree's own branch has no pull request.
@@ -14522,7 +14522,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			meta = withWorkingDirectoryKey(meta, sessionDirectory.toString(), sessionDirectory.toString());
 			meta = withWorkingDirectoryKey(meta, worktreeDirectory.toString(), worktreeDirectory.toString());
 
-			agentHost.setSessionState('multi-recorded-prs', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-recorded-prs', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [sessionDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [worktreeDirectory.toString()]),
 			], { defaultChat, meta: recordedGitHubReferences(meta) }));
@@ -14549,7 +14549,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const betaDirectory = URI.file('/work/beta');
 			const describeSession = (rawId: string, folders: readonly URI[]) => {
 				const session = setupMultiChatSession(provider, rawId, folders);
-				const defaultChat = buildDefaultChatUri(AgentSession.uri('copilotcli', rawId).toString());
+				const defaultChat = buildDefaultChatUri(AgentSession.uri('teenva', rawId).toString());
 				let meta: SessionState['_meta'] = {
 					githubData: {
 						[alphaDirectory.toString()]: { owner: 'microsoft', repo: 'alpha' },
@@ -14562,7 +14562,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				meta = withSessionArtifacts(meta, [
 					{ id: 'beta-pr', type: SessionArtifactType.PullRequest, label: 'Beta PR', isArtifact: true, link: 'https://github.com/microsoft/beta/pull/7', isGitHub: true },
 				]);
-				agentHost.setSessionState(rawId, 'copilotcli', makeState([
+				agentHost.setSessionState(rawId, 'teenva', makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, folders.map(folder => folder.toString())),
 				], { defaultChat, meta }));
 				return {
@@ -14588,7 +14588,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProviderWithPullRequestModels();
 			const directory = URI.file('/work/vscode');
 			const session = setupMultiChatSession(provider, 'other-repository-pr-icon', [directory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'other-repository-pr-icon').toString();
+			const sessionUri = AgentSession.uri('teenva', 'other-repository-pr-icon').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const discovered: SessionState['_meta'] = { githubData: { [directory.toString()]: { owner: 'microsoft', repo: 'vscode' } } };
@@ -14598,7 +14598,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			];
 			const vscePullRequest = { id: 'vsce-pr', chat: defaultChat, type: SessionArtifactType.PullRequest, label: 'VSCE PR', isArtifact: true, isGitHub: true, link: 'https://github.com/microsoft/vscode-vsce/pull/7' };
 			const readIcons = (artifacts: Parameters<typeof withSessionArtifacts>[1]) => {
-				agentHost.setSessionState('other-repository-pr-icon', 'copilotcli', makeState(chats, { defaultChat, meta: withSessionArtifacts(discovered, artifacts) }));
+				agentHost.setSessionState('other-repository-pr-icon', 'teenva', makeState(chats, { defaultChat, meta: withSessionArtifacts(discovered, artifacts) }));
 				return {
 					session: session.completedStateIcon?.get()?.id,
 					main: session.mainChat.get().completedStateIcon?.get()?.id,
@@ -14626,7 +14626,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const sessionDirectory = URI.file('/work/vscode');
 			const worktreeDirectory = URI.file('/work/vscode.worktrees/feature');
 			const session = setupMultiChatSession(provider, 'multi-peer-recorded-pr', [sessionDirectory, worktreeDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-peer-recorded-pr').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-peer-recorded-pr').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			// The peer chat created pull request 4 from its worktree and recorded it; pull request 1 was discovered in both folders.
@@ -14643,7 +14643,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				{ id: 'recorded-pr', type: SessionArtifactType.PullRequest, label: 'Recorded PR', isArtifact: true, link: 'https://github.com/microsoft/vscode/pull/2', isGitHub: true },
 			]);
 
-			agentHost.setSessionState('multi-peer-recorded-pr', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-peer-recorded-pr', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [sessionDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [worktreeDirectory.toString()]),
 			], { defaultChat, meta }));
@@ -14662,14 +14662,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProviderWithPullRequestModels();
 			const sessionDirectory = URI.file('/work/vscode');
 			const session = setupMultiChatSession(provider, 'single-folder-recorded-prs', [sessionDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'single-folder-recorded-prs').toString();
+			const sessionUri = AgentSession.uri('teenva', 'single-folder-recorded-prs').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const meta = withWorkingDirectoryKey({
 				githubData: { [sessionDirectory.toString()]: { owner: 'microsoft', repo: 'vscode', pullRequestUrls: ['https://github.com/microsoft/vscode/pull/1'] } },
 			}, sessionDirectory.toString(), sessionDirectory.toString());
 
-			agentHost.setSessionState('single-folder-recorded-prs', 'copilotcli', makeState([
+			agentHost.setSessionState('single-folder-recorded-prs', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [sessionDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [sessionDirectory.toString()]),
 			], { defaultChat, meta: recordedGitHubReferences(meta) }));
@@ -14692,14 +14692,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 				const worktree = URI.file('/work/repo.worktrees/isolated').toString();
 				const id = 'chat-isolation';
 				const session = setupMultiChatSession(provider, id, [URI.parse(original)]);
-				const sessionUri = AgentSession.uri('copilotcli', id).toString();
+				const sessionUri = AgentSession.uri('teenva', id).toString();
 				const main = buildDefaultChatUri(sessionUri);
 				const peer = buildChatUri(sessionUri, 'peer-1');
 				const publish = (isolated: boolean) => {
 					const meta = withSessionGitState(withWorkingDirectoryScopeId({
 						gitData: { isolated: { branchName: 'agents/isolated', baseBranchName: 'main' } },
 					}, [worktree], 'isolated'), { branchName: 'main' });
-					agentHost.setSessionState(id, 'copilotcli', makeState([
+					agentHost.setSessionState(id, 'teenva', makeState([
 						makeChatSummary(main, '', ProtocolSessionStatus.Idle, [isolated && isolateMain ? worktree : original]),
 						makeChatSummary(peer, 'Peer', ProtocolSessionStatus.Idle, [isolated && !isolateMain ? worktree : original]),
 					], { defaultChat: main, meta, workingDirectories: isolated ? [original, worktree] : [original] }));
@@ -14731,9 +14731,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost);
 			const primaryDirectory = URI.file('/workspace-primary');
 			const session = setupMultiChatSession(provider, 'main-chat-workspace-identity', [primaryDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'main-chat-workspace-identity').toString();
+			const sessionUri = AgentSession.uri('teenva', 'main-chat-workspace-identity').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('main-chat-workspace-identity', 'copilotcli', makeState([
+			agentHost.setSessionState('main-chat-workspace-identity', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 			], { defaultChat, workingDirectories: [primaryDirectory.toString()] }));
 
@@ -14746,8 +14746,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const worktree = URI.file('/work/repo.worktrees/isolated');
 			const id = 'single-chat-isolation';
 			const session = setupMultiChatSession(provider, id, [repository]);
-			const main = buildDefaultChatUri(AgentSession.uri('copilotcli', id));
-			agentHost.setSessionState(id, 'copilotcli', makeState([
+			const main = buildDefaultChatUri(AgentSession.uri('teenva', id));
+			agentHost.setSessionState(id, 'teenva', makeState([
 				makeChatSummary(main, '', ProtocolSessionStatus.Idle, [repository.toString()]),
 			], { defaultChat: main, workingDirectories: [repository.toString()] }));
 			const chat = session.mainChat.get();
@@ -14756,7 +14756,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				project: { uri: repository.toString(), displayName: 'repo' },
 				workingDirectories: [worktree.toString()], _meta: meta,
 			});
-			agentHost.setSessionState(id, 'copilotcli', makeState([
+			agentHost.setSessionState(id, 'teenva', makeState([
 				makeChatSummary(main, '', ProtocolSessionStatus.Idle, [worktree.toString()]),
 			], { defaultChat: main, meta, workingDirectories: [worktree.toString()], configValues: { isolation: 'worktree' } }));
 			const describe = (workspace: ISessionWorkspace | undefined) => ({
@@ -14777,7 +14777,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}, { session: expected, chat: expected, sameChat: true });
 		});
 
-		for (const scheme of ['copilotcli', 'ahp-session']) {
+		for (const scheme of ['teenva', 'ahp-session']) {
 			test(`authoritative ${scheme} isolation config clears worktree pending after moving back to a folder`, () => {
 				const provider = createProvider(disposables, agentHost);
 				const repository = URI.file('/work/repo');
@@ -14830,14 +14830,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const primaryDirectory = URI.file('/workspace-primary');
 			const peerDirectory = URI.file('/workspace-peer');
 			const session = setupMultiChatSession(provider, 'multi-agent-merge-hydration', [primaryDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-agent-merge-hydration').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-agent-merge-hydration').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const configValues = { [SessionConfigKey.AgentMergeFolders]: { [peerDirectory.toString()]: { enabled: true, chat: peerChat } } };
 			let meta: SessionState['_meta'] = undefined;
 			meta = withWorkingDirectoryKey(meta, primaryDirectory.toString());
 			meta = withWorkingDirectoryKey(meta, peerDirectory.toString());
-			agentHost.setSessionState('multi-agent-merge-hydration', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-agent-merge-hydration', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [peerDirectory.toString()]),
 			], { defaultChat, configValues, meta, workingDirectories: [primaryDirectory.toString()] }));
@@ -14848,7 +14848,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				observed.push(provider.getAgentMergeClientStateObservable(session.sessionId, peer.resource).read(reader)?.enabled);
 			}));
 
-			agentHost.setSessionState('multi-agent-merge-hydration', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-agent-merge-hydration', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [peerDirectory.toString()]),
 			], { defaultChat, configValues, meta, workingDirectories: [primaryDirectory.toString(), peerDirectory.toString()] }));
@@ -14862,10 +14862,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const primaryDirectory = URI.file('/workspace-primary');
 			const peerDirectory = URI.file('/workspace-peer');
 			const session = setupMultiChatSession(provider, 'multi-agent-merge-legacy', [primaryDirectory, peerDirectory]);
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-agent-merge-legacy').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-agent-merge-legacy').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
-			agentHost.setSessionState('multi-agent-merge-legacy', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-agent-merge-legacy', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [primaryDirectory.toString()]),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle, [peerDirectory.toString()]),
 			], { defaultChat, workingDirectories: [primaryDirectory.toString(), peerDirectory.toString()] }));
@@ -14892,7 +14892,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('equivalent chat catalogs do not notify chat observers', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-stable');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-stable').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-stable').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const makeCatalog = () => makeState([
@@ -14900,14 +14900,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat });
 
-			agentHost.setSessionState('multi-stable', 'copilotcli', makeCatalog());
+			agentHost.setSessionState('multi-stable', 'teenva', makeCatalog());
 			let updateCount = 0;
 			disposables.add(autorun(reader => {
 				session.chats.read(reader);
 				updateCount++;
 			}));
 
-			agentHost.setSessionState('multi-stable', 'copilotcli', makeCatalog());
+			agentHost.setSessionState('multi-stable', 'teenva', makeCatalog());
 
 			assert.strictEqual(updateCount, 1);
 		});
@@ -14916,19 +14916,19 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost);
 			const source = setupMultiChatSession(provider, 'move-source');
 			const target = setupMultiChatSession(provider, 'move-target');
-			const sourceUri = AgentSession.uri('copilotcli', 'move-source').toString();
-			const targetUri = AgentSession.uri('copilotcli', 'move-target').toString();
+			const sourceUri = AgentSession.uri('teenva', 'move-source').toString();
+			const targetUri = AgentSession.uri('teenva', 'move-target').toString();
 			const sourceDefault = buildDefaultChatUri(sourceUri);
 			const targetDefault = buildDefaultChatUri(targetUri);
 			// The chat keeps its URI wherever it moves.
 			const moved = buildChatUri(sourceUri, 'mover');
-			agentHost.setSessionState('move-source', 'copilotcli', makeState([makeChatSummary(sourceDefault, ''), makeChatSummary(moved, 'Mover')], { defaultChat: sourceDefault }));
-			agentHost.setSessionState('move-target', 'copilotcli', makeState([makeChatSummary(targetDefault, ''), makeChatSummary(buildChatUri(targetUri, 'other'), 'Other')], { defaultChat: targetDefault }));
+			agentHost.setSessionState('move-source', 'teenva', makeState([makeChatSummary(sourceDefault, ''), makeChatSummary(moved, 'Mover')], { defaultChat: sourceDefault }));
+			agentHost.setSessionState('move-target', 'teenva', makeState([makeChatSummary(targetDefault, ''), makeChatSummary(buildChatUri(targetUri, 'other'), 'Other')], { defaultChat: targetDefault }));
 			const moves: string[] = [];
 			disposables.add(provider.onDidMoveChat(({ from, to }) => moves.push(`${from.session.sessionId} ${from.chat.toString()} -> ${to.session.sessionId} ${to.chat.toString()}`)));
 
-			agentHost.setSessionState('move-source', 'copilotcli', makeState([makeChatSummary(sourceDefault, '')], { defaultChat: sourceDefault }));
-			agentHost.setSessionState('move-target', 'copilotcli', makeState([makeChatSummary(targetDefault, ''), makeChatSummary(buildChatUri(targetUri, 'other'), 'Other'), makeChatSummary(moved, 'Mover')], { defaultChat: targetDefault }));
+			agentHost.setSessionState('move-source', 'teenva', makeState([makeChatSummary(sourceDefault, '')], { defaultChat: sourceDefault }));
+			agentHost.setSessionState('move-target', 'teenva', makeState([makeChatSummary(targetDefault, ''), makeChatSummary(buildChatUri(targetUri, 'other'), 'Other'), makeChatSummary(moved, 'Mover')], { defaultChat: targetDefault }));
 
 			assert.deepStrictEqual(moves, [
 				`${source.sessionId} ${source.resource.with({ fragment: 'mover' }).toString()} -> ${target.sessionId} ${target.resource.with({ fragment: 'mover' }).toString()}`,
@@ -14939,15 +14939,15 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost);
 			const source = setupMultiChatSession(provider, 'ending-source');
 			const target = setupMultiChatSession(provider, 'ending-target');
-			const sourceDefault = buildDefaultChatUri(AgentSession.uri('copilotcli', 'ending-source').toString());
-			const targetDefault = buildDefaultChatUri(AgentSession.uri('copilotcli', 'ending-target').toString());
-			agentHost.setSessionState('ending-source', 'copilotcli', makeState([makeChatSummary(sourceDefault, '')], { defaultChat: sourceDefault }));
-			agentHost.setSessionState('ending-target', 'copilotcli', makeState([makeChatSummary(targetDefault, '')], { defaultChat: targetDefault }));
+			const sourceDefault = buildDefaultChatUri(AgentSession.uri('teenva', 'ending-source').toString());
+			const targetDefault = buildDefaultChatUri(AgentSession.uri('teenva', 'ending-target').toString());
+			agentHost.setSessionState('ending-source', 'teenva', makeState([makeChatSummary(sourceDefault, '')], { defaultChat: sourceDefault }));
+			agentHost.setSessionState('ending-target', 'teenva', makeState([makeChatSummary(targetDefault, '')], { defaultChat: targetDefault }));
 			const moves: string[] = [];
 			disposables.add(provider.onDidMoveChat(({ from, to }) => moves.push(`${from.session.sessionId} -> ${to.session.sessionId} ${to.chat.toString()}`)));
 
 			// The host ends the source after its chat became a peer of the target; the target may list it first.
-			agentHost.setSessionState('ending-target', 'copilotcli', makeState([makeChatSummary(sourceDefault, ''), makeChatSummary(targetDefault, '')], { defaultChat: targetDefault }));
+			agentHost.setSessionState('ending-target', 'teenva', makeState([makeChatSummary(sourceDefault, ''), makeChatSummary(targetDefault, '')], { defaultChat: targetDefault }));
 			fireSessionRemoved(agentHost, 'ending-source');
 
 			assert.deepStrictEqual({ moves, sourceListed: provider.getSessions().some(session => session.sessionId === source.sessionId) }, {
@@ -14959,7 +14959,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('equivalent peer chat values do not notify observers', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-values');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-values').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-values').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			const makeCatalog = () => makeState([
@@ -14967,7 +14967,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				{ ...makeChatSummary(peerChat, 'Peer'), activity: 'Working' },
 			], { defaultChat });
 
-			agentHost.setSessionState('multi-values', 'copilotcli', makeCatalog());
+			agentHost.setSessionState('multi-values', 'teenva', makeCatalog());
 			const peer = session.chats.get()[1];
 			let updateCount = 0;
 			disposables.add(autorun(reader => {
@@ -14977,7 +14977,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				updateCount++;
 			}));
 
-			agentHost.setSessionState('multi-values', 'copilotcli', makeCatalog());
+			agentHost.setSessionState('multi-values', 'teenva', makeCatalog());
 
 			assert.strictEqual(updateCount, 1);
 		});
@@ -14985,12 +14985,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('peer chats map protocol interactivity to the provider-agnostic tri-state', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-ro');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-ro').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-ro').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const readOnlyPeer = buildChatUri(sessionUri, 'peer-ro');
 			const hiddenPeer = buildChatUri(sessionUri, 'peer-hidden');
 
-			agentHost.setSessionState('multi-ro', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-ro', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(readOnlyPeer, 'Worker'), interactivity: ProtocolChatInteractivity.ReadOnly },
 				{ ...makeChatSummary(hiddenPeer, 'Hidden Worker'), interactivity: ProtocolChatInteractivity.Hidden },
@@ -15007,11 +15007,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('subagent (tool-origin) chats surface as read-only peers', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-sub');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-sub').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-sub').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const subagentChat = buildSubagentChatUri(sessionUri, 'tc-1');
 
-			agentHost.setSessionState('multi-sub', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-sub', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(subagentChat, 'Code Reviewer'), origin: { kind: ProtocolChatOriginKind.Tool, chat: defaultChat, toolCallId: 'tc-1' }, interactivity: ProtocolChatInteractivity.ReadOnly },
 			], { defaultChat }));
@@ -15038,11 +15038,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('lightweight catalog updates preserve hydrated tool chats omitted from session lists', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-sub-catalog');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-sub-catalog').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-sub-catalog').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const subagentChat = buildSubagentChatUri(sessionUri, 'tc-1');
 
-			agentHost.setSessionState('multi-sub-catalog', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-sub-catalog', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(subagentChat, 'Code Reviewer'), origin: { kind: ProtocolChatOriginKind.Tool, chat: defaultChat, toolCallId: 'tc-1' } },
 			], { defaultChat }));
@@ -15066,11 +15066,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 			agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), protocolVersion: '0.8.0' }, undefined);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'main-caps');
-			const sessionUri = AgentSession.uri('copilotcli', 'main-caps').toString();
+			const sessionUri = AgentSession.uri('teenva', 'main-caps').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('main-caps', 'copilotcli', makeState([
+			agentHost.setSessionState('main-caps', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(peerChat, 'Peer'), origin: { kind: ProtocolChatOriginKind.User } },
 			], { defaultChat }));
@@ -15090,10 +15090,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('peer chat archive state is independent and protocol-version gated', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'chat-archive');
-			const sessionUri = AgentSession.uri('copilotcli', 'chat-archive').toString();
+			const sessionUri = AgentSession.uri('teenva', 'chat-archive').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
-			agentHost.setSessionState('chat-archive', 'copilotcli', makeState([
+			agentHost.setSessionState('chat-archive', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(peerChat, 'Peer'), origin: { kind: ProtocolChatOriginKind.User } },
 			], { defaultChat }));
@@ -15135,26 +15135,26 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('a subscribed session reorders its chats through its chats observable, also when its root summary stays the same (Block 5)', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'reorder-notify');
-			const sessionUri = AgentSession.uri('copilotcli', 'reorder-notify').toString();
+			const sessionUri = AgentSession.uri('teenva', 'reorder-notify').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			// Former default chats of other sessions, as after moving sessions under this one.
-			const [first, second] = ['first', 'second'].map(id => buildDefaultChatUri(AgentSession.uri('copilotcli', id).toString()));
+			const [first, second] = ['first', 'second'].map(id => buildDefaultChatUri(AgentSession.uri('teenva', id).toString()));
 			const peer = (resource: string, title: string): ChatSummary => ({ ...makeChatSummary(resource, title), origin: { kind: ProtocolChatOriginKind.User }, movable: true });
-			agentHost.setSessionState('reorder-notify', 'copilotcli', makeState([makeChatSummary(defaultChat, ''), peer(first, 'First'), peer(second, 'Second')], { defaultChat }));
+			agentHost.setSessionState('reorder-notify', 'teenva', makeState([makeChatSummary(defaultChat, ''), peer(first, 'First'), peer(second, 'Second')], { defaultChat }));
 			// Session lists read `chats` reactively, so a reorder reaches them without a session change event.
 			const observed: string[] = [];
 			disposables.add(autorun(reader => observed.push(session.chats.read(reader).map(chat => chat.title.read(reader)).join(','))));
 
-			agentHost.setSessionState('reorder-notify', 'copilotcli', makeState([makeChatSummary(defaultChat, ''), peer(second, 'Second'), peer(first, 'First')], { defaultChat }));
-			const third = buildDefaultChatUri(AgentSession.uri('copilotcli', 'third').toString());
-			agentHost.setSessionState('reorder-notify', 'copilotcli', makeState([makeChatSummary(defaultChat, ''), peer(second, 'Second'), peer(first, 'First'), peer(third, 'Third')], { defaultChat }));
+			agentHost.setSessionState('reorder-notify', 'teenva', makeState([makeChatSummary(defaultChat, ''), peer(second, 'Second'), peer(first, 'First')], { defaultChat }));
+			const third = buildDefaultChatUri(AgentSession.uri('teenva', 'third').toString());
+			agentHost.setSessionState('reorder-notify', 'teenva', makeState([makeChatSummary(defaultChat, ''), peer(second, 'Second'), peer(first, 'First'), peer(third, 'Third')], { defaultChat }));
 
 			assert.deepStrictEqual(observed, ['Session,First,Second', 'Session,Second,First', 'Session,Second,First,Third']);
 		});
 
 		test('observing chat details applies a cached chat reorder without telling session lists while they observe', async () => {
 			const rawId = 'observe-cached-reorder';
-			const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+			const sessionUri = AgentSession.uri('teenva', rawId).toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const [first, second] = ['first', 'second'].map(id => buildChatUri(sessionUri, id));
 			agentHost.addSession(createSession(rawId, {
@@ -15171,7 +15171,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const session = provider.getSessions().find(candidate => AgentSession.id(candidate.resource.toString()) === rawId);
 			assert.ok(session);
 			// Another client already holds the session's state, which orders its chats differently.
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([makeChatSummary(defaultChat, 'Default'), makeChatSummary(second, 'Second'), makeChatSummary(first, 'First')], { defaultChat }));
+			agentHost.setSessionState(rawId, 'teenva', makeState([makeChatSummary(defaultChat, 'Default'), makeChatSummary(second, 'Second'), makeChatSummary(first, 'First')], { defaultChat }));
 			const notified: string[] = [];
 			disposables.add(provider.onDidChangeSessions(e => notified.push(...e.changed.filter(candidate => candidate.sessionId === session.sessionId).map(candidate => candidate.sessionId))));
 
@@ -15187,11 +15187,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const shared = URI.file('/home/user/.copilot/chats/shared').toString();
 			const own = URI.file('/home/user/.copilot/chats/own').toString();
 			const source = setupMultiChatSession(provider, 'wl-refusal', [URI.parse(repo)]);
-			const sourceUri = AgentSession.uri('copilotcli', 'wl-refusal').toString();
+			const sourceUri = AgentSession.uri('teenva', 'wl-refusal').toString();
 			const sourceDefault = buildDefaultChatUri(sourceUri);
 			const peer = (id: string, folder: string): ChatSummary => ({ ...makeChatSummary(buildChatUri(sourceUri, id), id, ProtocolSessionStatus.Idle, [folder]), origin: { kind: ProtocolChatOriginKind.User }, movable: true });
 			const meta = withSessionScratchFolders(undefined, [shared, own]);
-			agentHost.setSessionState('wl-refusal', 'copilotcli', makeState([makeChatSummary(sourceDefault, ''), peer('sharer', shared), peer('partner', shared), peer('alone', own)], { defaultChat: sourceDefault, workingDirectories: [repo, shared, own], meta }));
+			agentHost.setSessionState('wl-refusal', 'teenva', makeState([makeChatSummary(sourceDefault, ''), peer('sharer', shared), peer('partner', shared), peer('alone', own)], { defaultChat: sourceDefault, workingDirectories: [repo, shared, own], meta }));
 			fireSessionSummaryChanged(agentHost, 'wl-refusal', { workingDirectories: [repo, shared, own], _meta: meta });
 			const [, sharer, , alone] = source.chats.get();
 			agentHost.moveChatError = new ProtocolError(JsonRpcErrorCodes.InvalidParams, 'Chat is workspace-less.', { reason: 'workspaceless' });
@@ -15204,19 +15204,19 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost);
 			const source = setupMultiChatSession(provider, 'move-chat-source');
 			const target = setupMultiChatSession(provider, 'move-chat-target');
-			const sourceUri = AgentSession.uri('copilotcli', 'move-chat-source').toString();
+			const sourceUri = AgentSession.uri('teenva', 'move-chat-source').toString();
 			const sourceDefault = buildDefaultChatUri(sourceUri);
 			const movablePeer = buildChatUri(sourceUri, 'movable');
 			const fixedPeer = buildChatUri(sourceUri, 'fixed');
-			agentHost.setSessionState('move-chat-source', 'copilotcli', makeState([
+			agentHost.setSessionState('move-chat-source', 'teenva', makeState([
 				makeChatSummary(sourceDefault, ''),
 				{ ...makeChatSummary(movablePeer, 'Movable'), origin: { kind: ProtocolChatOriginKind.User }, movable: true },
 				{ ...makeChatSummary(fixedPeer, 'Fixed'), origin: { kind: ProtocolChatOriginKind.User } },
 			], { defaultChat: sourceDefault }));
-			const targetUri = AgentSession.uri('copilotcli', 'move-chat-target').toString();
+			const targetUri = AgentSession.uri('teenva', 'move-chat-target').toString();
 			const targetDefault = buildDefaultChatUri(targetUri);
 			const targetPeer = buildChatUri(targetUri, 'peer');
-			agentHost.setSessionState('move-chat-target', 'copilotcli', makeState([
+			agentHost.setSessionState('move-chat-target', 'teenva', makeState([
 				makeChatSummary(targetDefault, ''),
 				{ ...makeChatSummary(targetPeer, 'Target Peer'), origin: { kind: ProtocolChatOriginKind.User } },
 			], { defaultChat: targetDefault }));
@@ -15245,10 +15245,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('peer chat archive dispatches to the host-supplied chat resource', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'chat-archive-resource');
-			const backendSessionUri = AgentSession.uri('copilotcli', 'backend-chat-archive').toString();
+			const backendSessionUri = AgentSession.uri('teenva', 'backend-chat-archive').toString();
 			const defaultChat = buildDefaultChatUri(backendSessionUri);
 			const peerChat = buildChatUri(backendSessionUri, 'peer-1');
-			agentHost.setSessionState('chat-archive-resource', 'copilotcli', makeState([
+			agentHost.setSessionState('chat-archive-resource', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(peerChat, 'Peer'), origin: { kind: ProtocolChatOriginKind.User } },
 			], { defaultChat }));
@@ -15264,10 +15264,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('peer chat read state updates optimistically and dispatches to the host-supplied chat resource', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'chat-read-resource');
-			const backendSessionUri = AgentSession.uri('copilotcli', 'backend-chat-read').toString();
+			const backendSessionUri = AgentSession.uri('teenva', 'backend-chat-read').toString();
 			const defaultChat = buildDefaultChatUri(backendSessionUri);
 			const peerChat = buildChatUri(backendSessionUri, 'peer-1');
-			agentHost.setSessionState('chat-read-resource', 'copilotcli', makeState([
+			agentHost.setSessionState('chat-read-resource', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 				{ ...makeChatSummary(peerChat, 'Peer'), origin: { kind: ProtocolChatOriginKind.User } },
 			], { defaultChat }));
@@ -15295,11 +15295,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('peer chat read states update atomically before dispatching to host-supplied resources', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'chat-read-batch');
-			const backendSessionUri = AgentSession.uri('copilotcli', 'backend-chat-read-batch').toString();
+			const backendSessionUri = AgentSession.uri('teenva', 'backend-chat-read-batch').toString();
 			const defaultChat = buildDefaultChatUri(backendSessionUri);
 			const firstPeerChat = buildChatUri(backendSessionUri, 'peer-1');
 			const secondPeerChat = buildChatUri(backendSessionUri, 'peer-2');
-			agentHost.setSessionState('chat-read-batch', 'copilotcli', makeState([
+			agentHost.setSessionState('chat-read-batch', 'teenva', makeState([
 				makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead),
 				{ ...makeChatSummary(firstPeerChat, 'First'), origin: { kind: ProtocolChatOriginKind.User } },
 				{ ...makeChatSummary(secondPeerChat, 'Second'), origin: { kind: ProtocolChatOriginKind.User } },
@@ -15327,7 +15327,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			});
 		});
 
-		for (const resource of ['copilotcli:/legacy-chat-read', 'ahp-session:/legacy-chat-read', 'session-store://tenant/legacy-chat-read?revision=2']) {
+		for (const resource of ['teenva:/legacy-chat-read', 'ahp-session:/legacy-chat-read', 'session-store://tenant/legacy-chat-read?revision=2']) {
 			test(`legacy read-state support preserves advertised identity ${resource}`, async () => {
 				agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), protocolVersion: '0.8.0' }, undefined);
 				const backendSession = URI.parse(resource);
@@ -15343,7 +15343,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 							{ chat: URI.parse(peerChat), kind: 'peer', summary: 'Peer' },
 							{ chat: URI.parse(hiddenChat), kind: 'peer', summary: 'Hidden', interactivity: ProtocolChatInteractivity.Hidden },
 						],
-					}), session: backendSession, provider: 'copilotcli'
+					}), session: backendSession, provider: 'teenva'
 				});
 				const provider = createProvider(disposables, agentHost);
 				provider.getSessions();
@@ -15407,9 +15407,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 			agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), protocolVersion: '0.8.0' }, undefined);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'chat-read-retry');
-			const sessionUri = AgentSession.uri('copilotcli', 'chat-read-retry').toString();
+			const sessionUri = AgentSession.uri('teenva', 'chat-read-retry').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('chat-read-retry', 'copilotcli', makeState([
+			agentHost.setSessionState('chat-read-retry', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 			const main = session.mainChat.get();
@@ -15437,10 +15437,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 			agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), protocolVersion: '0.8.0' }, undefined);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'legacy-peer-read');
-			const sessionUri = AgentSession.uri('copilotcli', 'legacy-peer-read').toString();
+			const sessionUri = AgentSession.uri('teenva', 'legacy-peer-read').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer');
-			agentHost.setSessionState('legacy-peer-read', 'copilotcli', makeState([
+			agentHost.setSessionState('legacy-peer-read', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(peerChat, 'Peer'), origin: { kind: ProtocolChatOriginKind.User } },
 			], { defaultChat }));
@@ -15472,9 +15472,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('single default chat read state updates optimistically and dispatches to the host', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'single-chat-read');
-			const sessionUri = AgentSession.uri('copilotcli', 'single-chat-read').toString();
+			const sessionUri = AgentSession.uri('teenva', 'single-chat-read').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('single-chat-read', 'copilotcli', makeState([
+			agentHost.setSessionState('single-chat-read', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 			const main = session.mainChat.get();
@@ -15507,7 +15507,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('default chat read state dispatches before session state hydrates', async () => {
 			const rawId = 'default-chat-read-before-hydration';
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 			agentHost.addSession(createSession(rawId, {
 				status: ProtocolSessionStatus.Idle,
@@ -15540,7 +15540,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('explicit session read works before the default chat is advertised', async () => {
 			const rawId = 'session-read-before-chat-catalog';
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			agentHost.addSession(createSession(rawId, { status: ProtocolSessionStatus.Idle }));
 			const provider = createProvider(disposables, agentHost);
 			await timeout(0);
@@ -15564,11 +15564,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('explicit session read marks every aggregate chat and the session read', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'default-chat-read');
-			const backendSessionUri = AgentSession.uri('copilotcli', 'default-chat-read').toString();
+			const backendSessionUri = AgentSession.uri('teenva', 'default-chat-read').toString();
 			const defaultChat = buildDefaultChatUri(backendSessionUri);
 			const peerChat = buildChatUri(backendSessionUri, 'peer-1');
 			const hiddenChat = buildChatUri(backendSessionUri, 'hidden');
-			agentHost.setSessionState('default-chat-read', 'copilotcli', makeState([
+			agentHost.setSessionState('default-chat-read', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsRead), origin: { kind: ProtocolChatOriginKind.User } },
 				{ ...makeChatSummary(hiddenChat, 'Hidden'), interactivity: ProtocolChatInteractivity.Hidden },
@@ -15613,11 +15613,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('side chats can be archived and restored without archiving their session or siblings', async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'side-chat-archive');
-			const sessionUri = AgentSession.uri('copilotcli', 'side-chat-archive').toString();
+			const sessionUri = AgentSession.uri('teenva', 'side-chat-archive').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer');
 			const sideChat = buildChatUri(sessionUri, 'side');
-			agentHost.setSessionState('side-chat-archive', 'copilotcli', makeState([
+			agentHost.setSessionState('side-chat-archive', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer', ProtocolSessionStatus.InProgress),
 				{
@@ -15665,9 +15665,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 			agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), protocolVersion: '0.8.0' }, undefined);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'side-chat-archive-version');
-			const sessionUri = AgentSession.uri('copilotcli', 'side-chat-archive-version').toString();
+			const sessionUri = AgentSession.uri('teenva', 'side-chat-archive-version').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('side-chat-archive-version', 'copilotcli', makeState([
+			agentHost.setSessionState('side-chat-archive-version', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{
 					...makeChatSummary(buildChatUri(sessionUri, 'side'), 'Side Chat'),
@@ -15688,7 +15688,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('subagent chats surface as read-only peers even without multi-chat support, but user peers do not', () => {
 			agentHost.setAgents([
-				{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+				{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 				{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo,
 			]);
 			const provider = createProvider(disposables, agentHost);
@@ -15732,12 +15732,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('a new peer chat is presented as Untitled until its first request is sent', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-new');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-new').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-new').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
 			(session as AgentHostSessionAdapter).markChatAsNew('peer-1');
-			agentHost.setSessionState('multi-new', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-new', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -15757,18 +15757,18 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('a new peer chat stops being Untitled when the host reports a turn sent by another client', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-new-remote');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-new-remote').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-new-remote').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 			(session as AgentHostSessionAdapter).markChatAsNew('peer-1');
 			const state = (status: ProtocolSessionStatus) => makeState([makeChatSummary(defaultChat, ''), makeChatSummary(peerChat, 'Peer', status)], { defaultChat });
 			const peer = () => session.chats.get().find(c => c.resource.fragment === 'peer-1')!.status.get();
 
-			agentHost.setSessionState('multi-new-remote', 'copilotcli', state(ProtocolSessionStatus.Idle));
+			agentHost.setSessionState('multi-new-remote', 'teenva', state(ProtocolSessionStatus.Idle));
 			const idle = peer();
-			agentHost.setSessionState('multi-new-remote', 'copilotcli', state(ProtocolSessionStatus.InProgress));
+			agentHost.setSessionState('multi-new-remote', 'teenva', state(ProtocolSessionStatus.InProgress));
 			const running = peer();
-			agentHost.setSessionState('multi-new-remote', 'copilotcli', state(ProtocolSessionStatus.Idle));
+			agentHost.setSessionState('multi-new-remote', 'teenva', state(ProtocolSessionStatus.Idle));
 
 			assert.deepStrictEqual({ idle, running, finished: peer() }, { idle: SessionStatus.Untitled, running: SessionStatus.InProgress, finished: SessionStatus.Completed });
 		});
@@ -15776,15 +15776,15 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('a peer catalog collapsed while capabilities were absent re-expands when they hydrate', () => {
 			// Simulate the race where a multi-chat SessionState is processed before
 			// the agent host's root state advertises `supportsMultipleChats`.
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: {} } as AgentInfo]);
 
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-late-caps');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-late-caps').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-late-caps').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('multi-late-caps', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-late-caps', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -15796,7 +15796,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 			// Capabilities hydrate late; the catalog must re-expand without another
 			// session-state update.
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
 
 			const hydrated = {
 				supportsMultipleChats: session.capabilities.get().supportsMultipleChats,
@@ -15811,7 +15811,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('session adapters observe capabilities only after receiving a chat catalog', () => {
 			let listenerCount = 0;
-			let agentCapabilities = new Map<string, AgentInfo['capabilities']>([['copilotcli', {}]]);
+			let agentCapabilities = new Map<string, AgentInfo['capabilities']>([['teenva', {}]]);
 			const capabilitiesChanged = disposables.add(new Emitter<void>({
 				onDidAddListener: () => listenerCount++,
 				onWillRemoveListener: () => listenerCount--,
@@ -15840,13 +15840,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 				AgentHostSessionAdapter,
 				createSession(`lazy-capabilities-${index}`),
 				'local-agent-host',
-				'agent-host-copilotcli',
-				'copilotcli',
+				'agent-host-teenva',
+				'teenva',
 				options,
 				constObservable(false),
 				() => toDisposable(() => { }),
 			)));
-			const sessionUri = AgentSession.uri('copilotcli', 'lazy-capabilities-0').toString();
+			const sessionUri = AgentSession.uri('teenva', 'lazy-capabilities-0').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
@@ -15856,7 +15856,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
 			const listenerCountAfterCatalog = listenerCount;
-			agentCapabilities = new Map([['copilotcli', { multipleChats: { fork: true } }]]);
+			agentCapabilities = new Map([['teenva', { multipleChats: { fork: true } }]]);
 			capabilitiesChanged.fire();
 
 			assert.deepStrictEqual({
@@ -15872,7 +15872,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		suite('chats backed by different agents', () => {
 			const otherAgent = { provider: 'otheragent', displayName: 'Other', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo;
-			const copilotAgent = { provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo;
+			const copilotAgent = { provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo;
 
 			function setHostGate(enabled: boolean): void {
 				agentHost.setRootState({
@@ -15890,8 +15890,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			}
 
 			function setupCatalog(rawId: string, chats: ChatSummary[]): string {
-				const defaultChat = buildDefaultChatUri(AgentSession.uri('copilotcli', rawId).toString());
-				agentHost.setSessionState(rawId, 'copilotcli', makeState([makeChatSummary(defaultChat, ''), ...chats], { defaultChat }));
+				const defaultChat = buildDefaultChatUri(AgentSession.uri('teenva', rawId).toString());
+				agentHost.setSessionState(rawId, 'teenva', makeState([makeChatSummary(defaultChat, ''), ...chats], { defaultChat }));
 				return defaultChat;
 			}
 
@@ -15904,7 +15904,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 					const activeSession = observableValue<ITestSessionWithChat | undefined>('activeSession', undefined);
 					const provider = createProvider(disposables, agentHost, undefined, { configurationService, visibleSessions, activeSession });
 					const session = setupMultiChatSession(provider, rawId);
-					const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+					const sessionUri = AgentSession.uri('teenva', rawId).toString();
 					// Unopened chats, half of them archived, one on another agent.
 					setupCatalog(rawId, Array.from({ length: 6 }, (_, i) => ({
 						...makeChatSummary(buildChatUri(sessionUri, `peer-${i}`), `Peer ${i}`, i % 2 ? ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsArchived : ProtocolSessionStatus.Idle),
@@ -15961,7 +15961,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			test('maps each chat\'s reported agent to its harness', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 				const provider = createProvider(disposables, agentHost, undefined, { configurationService: enableChatProviders() });
 				const session = setupMultiChatSession(provider, 'harness-mapping');
-				const sessionUri = AgentSession.uri('copilotcli', 'harness-mapping').toString();
+				const sessionUri = AgentSession.uri('teenva', 'harness-mapping').toString();
 				setupCatalog('harness-mapping', [
 					{ ...makeChatSummary(buildChatUri(sessionUri, 'same'), 'Same') },
 					{ ...makeChatSummary(buildChatUri(sessionUri, 'other'), 'Other'), provider: 'otheragent' },
@@ -16008,7 +16008,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			test('forks and side chats keep the source harness with or without source context', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 				const provider = createProvider(disposables, agentHost, undefined, { configurationService: enableChatProviders() });
 				const session = setupMultiChatSession(provider, 'harness-fork');
-				const sessionUri = AgentSession.uri('copilotcli', 'harness-fork').toString();
+				const sessionUri = AgentSession.uri('teenva', 'harness-fork').toString();
 				setupCatalog('harness-fork', [{ ...makeChatSummary(buildChatUri(sessionUri, 'other'), 'Other'), provider: 'otheragent' }]);
 				const source = session.chats.get().find(chat => chat.resource.fragment === 'other');
 				assert.ok(source);
@@ -16029,7 +16029,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			test('a chat whose reported agent changes (e.g. moved in from another session) is rebuilt with that harness', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 				const provider = createProvider(disposables, agentHost, undefined, { configurationService: enableChatProviders() });
 				const session = setupMultiChatSession(provider, 'harness-moved');
-				const peer = buildChatUri(AgentSession.uri('copilotcli', 'harness-moved').toString(), 'moved');
+				const peer = buildChatUri(AgentSession.uri('teenva', 'harness-moved').toString(), 'moved');
 				setupCatalog('harness-moved', [makeChatSummary(peer, 'Moved')]);
 				const before = session.chats.get().find(chat => chat.resource.fragment === 'moved')?.harness;
 				setupCatalog('harness-moved', [{ ...makeChatSummary(peer, 'Moved'), provider: 'otheragent' }]);
@@ -16051,13 +16051,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 
 		test('forkChat sends an optional title with only fork support and returns the host-published named peer chat', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-fork');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-fork').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-fork').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 
-			agentHost.setSessionState('multi-fork', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-fork', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
@@ -16082,7 +16082,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}));
 
 		test('forkChat routes a prompt-bearing fork through Chat Sessions with the exact frontend source turn', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
 			const calls: { resource: URI; requestId: string | undefined; text: string }[] = [];
 			const provider = createProvider(disposables, agentHost, undefined, {
 				chatSessionsService: {
@@ -16093,17 +16093,17 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'multi-fork-prompt');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-fork-prompt').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-fork-prompt').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const childChat = buildChatUri(sessionUri, 'prompt-child');
-			agentHost.setSessionState('multi-fork-prompt', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-fork-prompt', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(childChat, 'Prompt child'),
 			], { defaultChat }));
 
 			// This is an unsent source picker selection. The prompt branch must
 			// not copy it onto the host-created target.
-			provider.setModel(session.sessionId, session.resource, 'agent-host-copilotcli:unsent-picker', ChatModelSource.Chosen);
+			provider.setModel(session.sessionId, session.resource, 'agent-host-teenva:unsent-picker', ChatModelSource.Chosen);
 			const createCallsBefore = agentHost.createdChats.length;
 			const forked = await provider.forkChat(session.sessionId, session.resource, 'selected-turn', {
 				initialMessage: { text: 'Use the actual source turn' },
@@ -16121,7 +16121,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}));
 
 		test('forkChat requires the same fork capability for bare, named, and prompt forks', async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: false } } }]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: false } } }]);
 			let promptForks = 0;
 			const provider = createProvider(disposables, agentHost, undefined, {
 				chatSessionsService: {
@@ -16140,12 +16140,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		test('forkChat retains a prompt-bearing fork without overwriting its hydrated input state', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 			const rawId = 'multi-fork-prompt-input-state';
-			const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+			const sessionUri = AgentSession.uri('teenva', rawId).toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const childChat = buildChatUri(sessionUri, 'prompt-child');
 			const sourceTurnInputState: IChatModelInputState = {
 				mode: { id: 'agent://source-custom-agent', kind: ChatModeKind.Agent },
-				selectedModel: { identifier: 'agent-host-copilotcli:source-model', metadata: createTestLanguageModel('source-model') },
+				selectedModel: { identifier: 'agent-host-teenva:source-model', metadata: createTestLanguageModel('source-model') },
 				modelConfiguration: { reasoningEffort: 'high' },
 				inputText: 'Keep the target draft',
 				attachments: [{ kind: 'file', id: 'source-file', name: 'source.ts', value: URI.file('/workspace/source.ts') }],
@@ -16181,7 +16181,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 				chatSessionsService: {
 					forkChatSession: async resource => {
-						agentHost.setSessionState(rawId, 'copilotcli', makeState([
+						agentHost.setSessionState(rawId, 'teenva', makeState([
 							makeChatSummary(defaultChat, ''),
 							makeChatSummary(childChat, 'Prompt child'),
 						], { defaultChat }));
@@ -16190,10 +16190,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, rawId);
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
-			provider.setModel(session.sessionId, session.resource, 'agent-host-copilotcli:unsent-picker', ChatModelSource.Chosen);
+			provider.setModel(session.sessionId, session.resource, 'agent-host-teenva:unsent-picker', ChatModelSource.Chosen);
 			provider.setAgent(session.sessionId, { uri: 'agent://unsent-picker', name: 'Unsent picker' });
 
 			const createCallsBefore = agentHost.createdChats.length;
@@ -16217,7 +16217,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				retained: {
 					inputState: sourceTurnInputState,
 					inputUpdates: [],
-					sourceModel: 'agent-host-copilotcli:unsent-picker',
+					sourceModel: 'agent-host-teenva:unsent-picker',
 					sourceMode: { id: 'agent://unsent-picker', kind: ChatModeKind.Agent },
 					targetCatalogModel: undefined,
 					targetCatalogMode: undefined,
@@ -16230,7 +16230,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}));
 
 		test('forkChat preserves the built-in agent default for bare and named forks', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
 			const inputStates: Partial<IChatModelInputState>[] = [];
 			const provider = createProvider(disposables, agentHost, undefined, {
 				acquireOrLoadSession: async () => new ImmortalReference(new class extends mock<IChatModel>() {
@@ -16242,9 +16242,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 				}()),
 			});
 			const session = setupMultiChatSession(provider, 'multi-fork-default-agent');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-fork-default-agent').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-fork-default-agent').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('multi-fork-default-agent', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-fork-default-agent', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
@@ -16258,16 +16258,16 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}));
 
 		test('forkChat returns the host-generated peer title when an older host ignores the requested title', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo]);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-fork-no-title');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-fork-no-title').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-fork-no-title').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('multi-fork-no-title', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-fork-no-title', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 			agentHost.onCreateChat = (sessionUri, chatUri) => {
-				agentHost.setSessionState('multi-fork-no-title', 'copilotcli', makeState([
+				agentHost.setSessionState('multi-fork-no-title', 'teenva', makeState([
 					makeChatSummary(defaultChat, ''),
 					makeChatSummary(chatUri.toString(), 'Host-generated fork'),
 				], { defaultChat: buildDefaultChatUri(sessionUri) }));
@@ -16289,7 +16289,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			// A fork continues the chat it was taken from, so it starts on that chat's model rather
 			// than the session-level default it used to take, and records it as carried over rather
 			// than chosen here.
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			const activeSession = observableValue<ITestSessionWithChat | undefined>('test.activeSession', undefined);
 			const inputStates: { resource: string; state: Partial<IChatModelInputState> }[] = [];
 			const provider = createProvider(disposables, agentHost, undefined, {
@@ -16314,10 +16314,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'multi-fork-peer-selection');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-fork-peer-selection').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-fork-peer-selection').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
-			agentHost.setSessionState('multi-fork-peer-selection', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-fork-peer-selection', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -16325,8 +16325,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const peer = session.chats.get().find(c => c.resource.fragment === 'peer-1');
 			assert.ok(peer);
 			activeSession.set({ sessionId: session.sessionId, activeChat: constObservable(peer!) } as ITestSessionWithChat, undefined);
-			provider.setModel(session.sessionId, session.resource, 'agent-host-copilotcli:default-model', ChatModelSource.Chosen);
-			provider.setModel(session.sessionId, peer!.resource, 'agent-host-copilotcli:peer-model', ChatModelSource.Chosen);
+			provider.setModel(session.sessionId, session.resource, 'agent-host-teenva:default-model', ChatModelSource.Chosen);
+			provider.setModel(session.sessionId, peer!.resource, 'agent-host-teenva:peer-model', ChatModelSource.Chosen);
 			provider.setAgent?.(session.sessionId, { uri: 'agent://peer', name: 'peer' });
 
 			const forked = await provider.forkChat(session.sessionId, peer!.resource, 'turn-1');
@@ -16349,23 +16349,23 @@ suite('LocalAgentHostSessionsProvider', () => {
 					.filter((id): id is string => id !== undefined),
 			}, {
 				forkSource: peerChat,
-				defaultModelId: 'agent-host-copilotcli:default-model',
+				defaultModelId: 'agent-host-teenva:default-model',
 				createdModel: { id: 'peer-model' },
-				forkedModelId: 'agent-host-copilotcli:peer-model',
+				forkedModelId: 'agent-host-teenva:peer-model',
 				forkedModelSource: ChatModelSource.CarriedOver,
-				forkedInputSelectedModels: ['agent-host-copilotcli:peer-model'],
+				forkedInputSelectedModels: ['agent-host-teenva:peer-model'],
 				forkedInputModes: ['agent://peer'],
 			});
 		}));
 
 		test('createSideChat forwards the source chat and turn to the host and surfaces a new peer chat', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-side-chat');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-side-chat').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-side-chat').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 
-			agentHost.setSessionState('multi-side-chat', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-side-chat', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
@@ -16392,12 +16392,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		for (const opaque of [false, true]) {
 			test(`createSideChat retains side-chat identity while excluding source context on ${opaque ? 'opaque' : 'shaped'} hosts`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-				agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { sideChat: true } } } as AgentInfo]);
+				agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { sideChat: true } } } as AgentInfo]);
 				const provider = createProvider(disposables, agentHost);
 				const session = setupMultiChatSession(provider, 'fresh-side-chat');
-				const sessionUri = AgentSession.uri('copilotcli', 'fresh-side-chat').toString();
+				const sessionUri = AgentSession.uri('teenva', 'fresh-side-chat').toString();
 				const defaultChat = opaque ? 'ahp-chat:/11111111-1111-4111-8111-111111111111' : buildDefaultChatUri(sessionUri);
-				agentHost.setSessionState('fresh-side-chat', 'copilotcli', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
+				agentHost.setSessionState('fresh-side-chat', 'teenva', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
 
 				const sideChat = await provider.createSideChat(session.sessionId, session.resource, 'turn-1', { text: 'Source selection' }, false);
 				const call = agentHost.createdChats.at(-1);
@@ -16415,14 +16415,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}
 
 		test('createSideChat translates a subagent source to the canonical host chat URI', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-side-chat-subagent');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-side-chat-subagent').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-side-chat-subagent').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const subagentChat = buildSubagentChatUri(sessionUri, 'call-1');
 
-			agentHost.setSessionState('multi-side-chat-subagent', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-side-chat-subagent', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(subagentChat, 'Subagent'), origin: { kind: ProtocolChatOriginKind.Tool, chat: defaultChat, toolCallId: 'call-1' } },
 			], { defaultChat }));
@@ -16446,9 +16446,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 			test(`forkChat of an unknown peer source ${opaque ? 'fails on an opaque default session' : 'rebuilds the shaped peer URI on a shaped default session'}`, () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 				const provider = createProvider(disposables, agentHost);
 				const session = setupMultiChatSession(provider, 'multi-fork-unknown');
-				const sessionUri = AgentSession.uri('copilotcli', 'multi-fork-unknown').toString();
+				const sessionUri = AgentSession.uri('teenva', 'multi-fork-unknown').toString();
 				const defaultChat = opaque ? 'ahp-chat:/11111111-1111-4111-8111-111111111111' : buildDefaultChatUri(sessionUri);
-				agentHost.setSessionState('multi-fork-unknown', 'copilotcli', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
+				agentHost.setSessionState('multi-fork-unknown', 'teenva', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
 
 				const outcome = await provider.forkChat(session.sessionId, session.resource.with({ fragment: 'ghost' }), 'turn-1').then(() => 'forked', e => (e as Error).message);
 
@@ -16459,20 +16459,20 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}
 
 		test('createSideChat reconstructs a canonical subagent URI when its source is absent from the catalog', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-side-chat-subagent-fallback');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-side-chat-subagent-fallback').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-side-chat-subagent-fallback').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const subagentChat = buildSubagentChatUri(sessionUri, 'call-1');
 
-			agentHost.setSessionState('multi-side-chat-subagent-fallback', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-side-chat-subagent-fallback', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				{ ...makeChatSummary(subagentChat, 'Subagent'), origin: { kind: ProtocolChatOriginKind.Tool, chat: defaultChat, toolCallId: 'call-1' } },
 			], { defaultChat }));
 			const sourceChat = session.chats.get().find(chat => chat.resource.fragment === 'subagent/call-1');
 			assert.ok(sourceChat);
-			agentHost.setSessionState('multi-side-chat-subagent-fallback', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-side-chat-subagent-fallback', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
@@ -16482,7 +16482,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}));
 
 		test('createSideChat uses the backend session URI when reconstructing a missing subagent source', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			const provider = createProvider(disposables, agentHost, undefined, { providerCtor: BackendSchemeTestProvider });
 			const rawId = 'multi-side-chat-backend-source';
 			const backendSession = URI.parse(`ahp-session:/${rawId}`);
@@ -16517,7 +16517,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}));
 
 		test('createSideChat retains its model through the first request and releases it after the grace window', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			let activeModel: IChatModel | undefined;
 			let referenceCount = 0;
 			let modelWhenSent: IChatModel | undefined;
@@ -16551,9 +16551,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'model-retention');
-			const sessionUri = AgentSession.uri('copilotcli', 'model-retention').toString();
+			const sessionUri = AgentSession.uri('teenva', 'model-retention').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('model-retention', 'copilotcli', makeState([
+			agentHost.setSessionState('model-retention', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
@@ -16575,7 +16575,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}));
 
 		test('createSideChat inherits model and agent selection from the source peer chat', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			const activeSession = observableValue<ITestSessionWithChat | undefined>('test.activeSession', undefined);
 			const inputStates: { resource: string; state: Partial<IChatModelInputState> }[] = [];
 			const provider = createProvider(disposables, agentHost, undefined, {
@@ -16600,10 +16600,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'multi-side-chat-peer-selection');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-side-chat-peer-selection').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-side-chat-peer-selection').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
-			agentHost.setSessionState('multi-side-chat-peer-selection', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-side-chat-peer-selection', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -16611,7 +16611,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const peer = session.chats.get().find(c => c.resource.fragment === 'peer-1');
 			assert.ok(peer);
 			activeSession.set({ sessionId: session.sessionId, activeChat: constObservable(peer!) } as ITestSessionWithChat, undefined);
-			provider.setModel(session.sessionId, peer!.resource, 'agent-host-copilotcli:peer-model', ChatModelSource.Chosen);
+			provider.setModel(session.sessionId, peer!.resource, 'agent-host-teenva:peer-model', ChatModelSource.Chosen);
 			provider.setAgent?.(session.sessionId, { uri: 'agent://peer', name: 'peer' });
 
 			const sideChat = await provider.createSideChat(session.sessionId, peer!.resource, 'turn-1');
@@ -16635,13 +16635,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 				sideChatSource: peerChat,
 				createdModel: { id: 'peer-model' },
 				sourceOnPeer: ChatModelSource.Chosen,
-				peerInputSelectedModels: ['agent-host-copilotcli:peer-model'],
+				peerInputSelectedModels: ['agent-host-teenva:peer-model'],
 				peerInputModes: ['agent://peer'],
 			});
 		}));
 
 		test('createSideChat inherits the model the source chat last ran on when no model is recorded for it', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true, sideChat: true } } } as AgentInfo]);
 			let sent: { modelId: string | undefined; modelConfiguration: IChatSendRequestOptions['userSelectedModelConfiguration'] } | undefined;
 			const provider = createProvider(disposables, agentHost, undefined, {
 				lookupLanguageModel: createTestLanguageModel,
@@ -16663,9 +16663,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'side-chat-byok');
-			const sessionUri = AgentSession.uri('copilotcli', 'side-chat-byok').toString();
+			const sessionUri = AgentSession.uri('teenva', 'side-chat-byok').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('side-chat-byok', 'copilotcli', makeState([
+			agentHost.setSessionState('side-chat-byok', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 			// The main chat ran on a BYOK model; the host records it on the turn, but the
@@ -16696,7 +16696,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				adapterModelId: undefined,
 				createdModel: { id: 'byok-model', config: { reasoningEffort: 'high' } },
 				// The source turn's configuration travels with the model, not the global default.
-				sent: { modelId: 'agent-host-copilotcli:byok-model', modelConfiguration: { reasoningEffort: 'high' } },
+				sent: { modelId: 'agent-host-teenva:byok-model', modelConfiguration: { reasoningEffort: 'high' } },
 			});
 		}));
 
@@ -16730,13 +16730,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'multi-model');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-model').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-model').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('multi-model', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-model', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
-			provider.setModel(session.sessionId, session.resource, 'agent-host-copilotcli:selected-model', ChatModelSource.Chosen);
+			provider.setModel(session.sessionId, session.resource, 'agent-host-teenva:selected-model', ChatModelSource.Chosen);
 
 			const chat = await provider.createNewChat(session.sessionId);
 
@@ -16748,16 +16748,16 @@ suite('LocalAgentHostSessionsProvider', () => {
 					.filter((id): id is string => id !== undefined),
 			}, {
 				createdModel: { id: 'selected-model' },
-				peerInputSelectedModels: ['agent-host-copilotcli:selected-model'],
+				peerInputSelectedModels: ['agent-host-teenva:selected-model'],
 			});
 		});
 
 		test('createNewChat rethrows a host failure as is', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-create-fails');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-create-fails').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-create-fails').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('multi-create-fails', 'copilotcli', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
+			agentHost.setSessionState('multi-create-fails', 'teenva', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
 			const failure = new Error('host refused');
 			stub(agentHost, 'createChat').callsFake(async () => { throw failure; });
 
@@ -16769,9 +16769,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('createNewChat disposes the host chat when its session goes away before the chat surfaces', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-create-removed');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-create-removed').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-create-removed').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
-			agentHost.setSessionState('multi-create-removed', 'copilotcli', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
+			agentHost.setSessionState('multi-create-removed', 'teenva', makeState([makeChatSummary(defaultChat, '')], { defaultChat }));
 			let minted: URI | undefined;
 			stub(agentHost, 'createChat').callsFake(async (_session, chat) => {
 				// The host commits the chat, but the session is removed before the chat is published.
@@ -16797,17 +16797,17 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 			function enableCreateChatWorkspace(multipleWorkingDirectories: boolean): void {
 				agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), _meta: { ...agentHost.initializeResult.get()._meta, [AgentHostCreateChatWorkspaceCapabilityMetaKey]: true } }, undefined);
-				agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, ...(multipleWorkingDirectories ? { multipleWorkingDirectories: {} } : {}) } } as AgentInfo]);
+				agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, ...(multipleWorkingDirectories ? { multipleWorkingDirectories: {} } : {}) } } as AgentInfo]);
 			}
 
 			/** A workspace session in `repo` with a peer in `other`, a peer in a scratch folder, and a peer without folders of its own. */
 			function setupWorkspaceSession(provider: ReturnType<typeof createProvider>, rawId: string): ISession {
 				const session = setupMultiChatSession(provider, rawId, [repo]);
-				const sessionUri = AgentSession.uri('copilotcli', rawId).toString();
+				const sessionUri = AgentSession.uri('teenva', rawId).toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
 				const meta = withSessionScratchFolders(undefined, [scratch.toString()]);
 				const workingDirectories = [repo.toString(), other.toString(), scratch.toString()];
-				agentHost.setSessionState(rawId, 'copilotcli', makeState([
+				agentHost.setSessionState(rawId, 'teenva', makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [repo.toString()]),
 					makeChatSummary(buildChatUri(sessionUri, 'other'), 'Other', ProtocolSessionStatus.Idle, [other.toString(), repo.toString()]),
 					makeChatSummary(buildChatUri(sessionUri, 'scratch'), 'Scratch', ProtocolSessionStatus.Idle, [scratch.toString()]),
@@ -16858,9 +16858,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 				enableCreateChatWorkspace(false);
 				enableCreateChatWorkspace(true);
 				const added = URI.file('/work/added');
-				const sessionUri = AgentSession.uri('copilotcli', 'nested-reactive').toString();
+				const sessionUri = AgentSession.uri('teenva', 'nested-reactive').toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
-				agentHost.setSessionState('nested-reactive', 'copilotcli', makeState([
+				agentHost.setSessionState('nested-reactive', 'teenva', makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [added.toString()]),
 					makeChatSummary(buildChatUri(sessionUri, 'other'), 'Other', ProtocolSessionStatus.Idle, [other.toString()]),
 				], { defaultChat }));
@@ -16882,11 +16882,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 				fireSessionAdded(agentHost, 'nested-wl', { title: 'Quick', workingDirectories: [sessionScratch.toString()], workspaceless: true, listsMintedDefaultChat: false });
 				const quickSession = provider.getSessions().find(s => AgentSession.id(s.resource.toString()) === 'nested-wl')!;
 				provider.getSessionConfig(quickSession.sessionId, quickSession.mainChat.get().resource);
-				const quickUri = AgentSession.uri('copilotcli', 'nested-wl').toString();
+				const quickUri = AgentSession.uri('teenva', 'nested-wl').toString();
 				const quickDefault = buildDefaultChatUri(quickUri);
 				const quickMeta = withSessionScratchFolders(withSessionWorkspaceless(undefined, true), [sessionScratch.toString()]);
 				const quickDirectories = [sessionScratch.toString(), other.toString()];
-				agentHost.setSessionState('nested-wl', 'copilotcli', makeState([
+				agentHost.setSessionState('nested-wl', 'teenva', makeState([
 					makeChatSummary(quickDefault, '', ProtocolSessionStatus.Idle, [sessionScratch.toString()]),
 					makeChatSummary(buildChatUri(quickUri, 'foldered'), 'Foldered', ProtocolSessionStatus.Idle, [other.toString()]),
 				], { defaultChat: quickDefault, meta: quickMeta, workingDirectories: quickDirectories }));
@@ -16908,10 +16908,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 				const worktree = URI.file('/work/repo.worktrees/fix-it');
 				const worktreeSession = setupMultiChatSession(provider, 'nested-worktree', [repo]);
-				const sessionUri = AgentSession.uri('copilotcli', 'nested-worktree').toString();
+				const sessionUri = AgentSession.uri('teenva', 'nested-worktree').toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
 				const meta = withSessionGitState(undefined, { branchName: 'agents/fix-it', baseBranchName: 'main' });
-				agentHost.setSessionState('nested-worktree', 'copilotcli', makeState([
+				agentHost.setSessionState('nested-worktree', 'teenva', makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [worktree.toString()]),
 				], { defaultChat, meta, workingDirectories: [worktree.toString()] }));
 				fireSessionSummaryChanged(agentHost, 'nested-worktree', {
@@ -16935,10 +16935,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 				const provider = createProvider(disposables, agentHost);
 				const worktree = URI.file('/work/repo.worktrees/fix-it');
 				const session = setupMultiChatSession(provider, 'nested-aggregate', [repo]);
-				const sessionUri = AgentSession.uri('copilotcli', 'nested-aggregate').toString();
+				const sessionUri = AgentSession.uri('teenva', 'nested-aggregate').toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
 				const meta = withSessionGitState(undefined, { branchName: 'agents/fix-it', baseBranchName: 'main' });
-				agentHost.setSessionState('nested-aggregate', 'copilotcli', makeState([
+				agentHost.setSessionState('nested-aggregate', 'teenva', makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [worktree.toString()]),
 				], { defaultChat, meta, workingDirectories: [worktree.toString()] }));
 				fireSessionSummaryChanged(agentHost, 'nested-aggregate', {
@@ -16967,11 +16967,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 				fireSessionAdded(agentHost, 'nested-wl-primary', { title: 'Quick', workingDirectories: [sessionScratch.toString()], workspaceless: true, listsMintedDefaultChat: false });
 				const quickSession = provider.getSessions().find(s => AgentSession.id(s.resource.toString()) === 'nested-wl-primary')!;
 				provider.getSessionConfig(quickSession.sessionId, quickSession.mainChat.get().resource);
-				const quickUri = AgentSession.uri('copilotcli', 'nested-wl-primary').toString();
+				const quickUri = AgentSession.uri('teenva', 'nested-wl-primary').toString();
 				const quickDefault = buildDefaultChatUri(quickUri);
 				const quickMeta = withSessionWorkspaceless(undefined, true);
 				const quickDirectories = [sessionScratch.toString(), other.toString()];
-				agentHost.setSessionState('nested-wl-primary', 'copilotcli', makeState([
+				agentHost.setSessionState('nested-wl-primary', 'teenva', makeState([
 					makeChatSummary(quickDefault, '', ProtocolSessionStatus.Idle, [sessionScratch.toString()]),
 					makeChatSummary(buildChatUri(quickUri, 'sharing'), 'Sharing', ProtocolSessionStatus.Idle, [sessionScratch.toString()]),
 					makeChatSummary(buildChatUri(quickUri, 'foldered'), 'Foldered', ProtocolSessionStatus.Idle, [other.toString()]),
@@ -17121,16 +17121,16 @@ suite('LocalAgentHostSessionsProvider', () => {
 				agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), _meta: { ...agentHost.initializeResult.get()._meta, [AgentHostCreateChatWorkspaceCapabilityMetaKey]: true } }, undefined);
 				// The session's agent gives each chat its own folders; the other agent doesn't.
 				agentHost.setAgents([
-					{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, multipleWorkingDirectories: {} } } as AgentInfo,
+					{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, multipleWorkingDirectories: {} } } as AgentInfo,
 					{ provider: 'claude', displayName: 'Claude', description: '', models: [], capabilities: { multipleChats: {} } } as AgentInfo,
 				]);
 				const provider = createProvider(disposables, agentHost);
 				const session = setupWorkspaceSession(provider, 'nested-harness');
-				const sessionUri = AgentSession.uri('copilotcli', 'nested-harness').toString();
+				const sessionUri = AgentSession.uri('teenva', 'nested-harness').toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
 				const claudeDraft: ChatSummary = { ...makeChatSummary(buildChatUri(sessionUri, 'claude-draft'), '', ProtocolSessionStatus.Idle), provider: 'claude' };
 				const sameDraft = makeChatSummary(buildChatUri(sessionUri, 'same-draft'), '', ProtocolSessionStatus.Idle);
-				agentHost.setSessionState('nested-harness', 'copilotcli', makeState([
+				agentHost.setSessionState('nested-harness', 'teenva', makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [repo.toString()]), claudeDraft, sameDraft,
 				], { defaultChat, workingDirectories: [repo.toString()] }));
 				const claude = session.chats.get().find(chat => chat.resource.fragment === 'claude-draft')!.resource;
@@ -17154,15 +17154,15 @@ suite('LocalAgentHostSessionsProvider', () => {
 				}, {
 					multipleFolders: { claude: false, same: true },
 					info: { claude: { supportsWorktree: true, defaultBranch: 'develop' }, same: { supportsWorktree: true, defaultBranch: 'develop' } },
-					resolvedProviders: ['claude', 'claude', 'copilotcli', 'copilotcli'],
-					completionProviders: ['claude', 'copilotcli'],
+					resolvedProviders: ['claude', 'claude', 'teenva', 'teenva'],
+					completionProviders: ['claude', 'teenva'],
 				});
 			}));
 
 			test('a draft whose agent is disabled by policy is offered no workspace choices', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 				agentHost.initializeResult.set({ ...agentHost.initializeResult.get(), _meta: { ...agentHost.initializeResult.get()._meta, [AgentHostCreateChatWorkspaceCapabilityMetaKey]: true } }, undefined);
 				agentHost.setAgents([
-					{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, multipleWorkingDirectories: {} } } as AgentInfo,
+					{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, multipleWorkingDirectories: {} } } as AgentInfo,
 					{ provider: 'claude', displayName: 'Claude', description: '', models: [], capabilities: { multipleChats: {}, multipleWorkingDirectories: {} } } as AgentInfo,
 				]);
 				const setting = 'chat.agentHost.claudeAgent.enabled';
@@ -17174,9 +17174,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 				}({ [setting]: false });
 				const provider = createProvider(disposables, agentHost, undefined, { configurationService, isSessionsWindow: true });
 				const session = setupWorkspaceSession(provider, 'nested-policy');
-				const sessionUri = AgentSession.uri('copilotcli', 'nested-policy').toString();
+				const sessionUri = AgentSession.uri('teenva', 'nested-policy').toString();
 				const defaultChat = buildDefaultChatUri(sessionUri);
-				agentHost.setSessionState('nested-policy', 'copilotcli', makeState([
+				agentHost.setSessionState('nested-policy', 'teenva', makeState([
 					makeChatSummary(defaultChat, '', ProtocolSessionStatus.Idle, [repo.toString()]),
 					{ ...makeChatSummary(buildChatUri(sessionUri, 'claude-draft'), '', ProtocolSessionStatus.Idle), provider: 'claude' },
 				], { defaultChat, workingDirectories: [repo.toString()] }));
@@ -17221,10 +17221,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			});
 			const session = setupMultiChatSession(provider, 'multi-send-peer');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-send-peer').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-send-peer').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
-			agentHost.setSessionState('multi-send-peer', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-send-peer', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -17248,10 +17248,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const activeSession = observableValue<ITestSessionWithChat | undefined>('test.activeSession', undefined);
 			const provider = createProvider(disposables, agentHost, undefined, { activeSession });
 			const session = setupMultiChatSession(provider, 'multi-active-model');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-active-model').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-active-model').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
-			agentHost.setSessionState('multi-active-model', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-active-model', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -17260,25 +17260,25 @@ suite('LocalAgentHostSessionsProvider', () => {
 			assert.ok(peer);
 			activeSession.set({ sessionId: session.sessionId, activeChat: constObservable(peer!) } as ITestSessionWithChat, undefined);
 
-			provider.setModel(session.sessionId, peer!.resource, 'agent-host-copilotcli:peer-model', ChatModelSource.Chosen);
+			provider.setModel(session.sessionId, peer!.resource, 'agent-host-teenva:peer-model', ChatModelSource.Chosen);
 
 			assert.deepStrictEqual({
 				defaultModelId: session.mainChat.get().modelId.get(),
 				peerModelId: peer!.modelId.get(),
 			}, {
 				defaultModelId: undefined,
-				peerModelId: 'agent-host-copilotcli:peer-model',
+				peerModelId: 'agent-host-teenva:peer-model',
 			});
 		});
 
 		test('deleteChat prompts for confirmation and disposes the peer chat when confirmed', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 			const provider = createProvider(disposables, agentHost, undefined, { confirmDelete: true });
 			const session = setupMultiChatSession(provider, 'multi-del');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-del').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-del').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('multi-del', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-del', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -17293,11 +17293,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('deleteChat does not dispose the peer chat when the confirmation is cancelled', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 			const provider = createProvider(disposables, agentHost, undefined, { confirmDelete: false });
 			const session = setupMultiChatSession(provider, 'multi-del-cancel');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-del-cancel').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-del-cancel').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('multi-del-cancel', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-del-cancel', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
@@ -17312,10 +17312,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('single-chat catalog degrades to the default chat only', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-single');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-single').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-single').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 
-			agentHost.setSessionState('multi-single', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-single', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
@@ -17331,17 +17331,17 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('removing a peer from the catalog drops it back to the default chat', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-remove');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-remove').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-remove').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('multi-remove', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-remove', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 				makeChatSummary(peerChat, 'Peer'),
 			], { defaultChat }));
 			const afterAdd = session.chats.get().length;
 
-			agentHost.setSessionState('multi-remove', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-remove', 'teenva', makeState([
 				makeChatSummary(defaultChat, ''),
 			], { defaultChat }));
 
@@ -17374,7 +17374,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				});
 			}
 			const setCatalog = (defaultChat: URI, chats: readonly URI[]) => {
-				agentHost.setSessionState(rawId, 'copilotcli', makeState(
+				agentHost.setSessionState(rawId, 'teenva', makeState(
 					chats.map(chat => makeChatSummary(chat.toString(), chat.path)),
 					{ defaultChat: defaultChat.toString() },
 				));
@@ -17419,7 +17419,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, rawId);
 			assert.ok(session instanceof AgentHostSessionAdapter);
-			const sessionUri = AgentSession.uri('copilotcli', rawId);
+			const sessionUri = AgentSession.uri('teenva', rawId);
 			const defaultChat = URI.parse('ahp-chat:/primary');
 			const replacementChat = URI.parse('ahp-chat:/replacement');
 			const peerChat = URI.parse(buildChatUri(sessionUri, 'peer'));
@@ -17428,7 +17428,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const output = session['_sessionOutput'];
 			const releaseChat = spy(output, 'releaseChat');
 			disposables.add(toDisposable(() => releaseChat.restore()));
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(defaultChat.toString(), 'Default'),
 				makeChatSummary(peerChat.toString(), 'Peer'),
 				{
@@ -17447,7 +17447,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				changes: output.getLastTurnChanges(toolChat) === toolChanges,
 				customizations: output.getChatCustomizations(toolChat) === toolCustomizations,
 			};
-			agentHost.setSessionState(rawId, 'copilotcli', makeState([
+			agentHost.setSessionState(rawId, 'teenva', makeState([
 				makeChatSummary(replacementChat.toString(), 'Replacement'),
 			], { defaultChat: replacementChat.toString() }));
 
@@ -17465,11 +17465,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('default chat title diverges from the session title when renamed in the catalog', () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-title');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-title').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-title').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const peerChat = buildChatUri(sessionUri, 'peer-1');
 
-			agentHost.setSessionState('multi-title', 'copilotcli', makeState([
+			agentHost.setSessionState('multi-title', 'teenva', makeState([
 				makeChatSummary(defaultChat, 'Renamed Default'),
 				makeChatSummary(peerChat, 'Peer'),
 			], { sessionTitle: 'Session', defaultChat }));
@@ -17486,7 +17486,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		test('turn completion refreshes main chat status after the session-state subscription expires', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 			const provider = createProvider(disposables, agentHost);
 			const session = setupMultiChatSession(provider, 'multi-complete');
-			const sessionUri = AgentSession.uri('copilotcli', 'multi-complete').toString();
+			const sessionUri = AgentSession.uri('teenva', 'multi-complete').toString();
 			const defaultChat = buildDefaultChatUri(sessionUri);
 			const subagentChat = buildSubagentChatUri(sessionUri, 'tc-1');
 			const stateWithStatus = (status: ProtocolSessionStatus): SessionState => makeState([
@@ -17497,9 +17497,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 				},
 			], { defaultChat });
 
-			agentHost.setSessionState('multi-complete', 'copilotcli', stateWithStatus(ProtocolSessionStatus.InProgress));
+			agentHost.setSessionState('multi-complete', 'teenva', stateWithStatus(ProtocolSessionStatus.InProgress));
 			await timeout(31_000);
-			agentHost.setSessionState('multi-complete', 'copilotcli', stateWithStatus(ProtocolSessionStatus.Idle));
+			agentHost.setSessionState('multi-complete', 'teenva', stateWithStatus(ProtocolSessionStatus.Idle));
 			const staleStatus = session.mainChat.get().status.get();
 
 			agentHost.fireAction({
@@ -17540,7 +17540,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		disposables.add(provider.onDidChangeSessions(e => changes.push(e)));
 
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'echo-sess').toString(),
+			channel: AgentSession.uri('teenva', 'echo-sess').toString(),
 			action: {
 				type: ActionType.SessionTitleChanged,
 				title: 'Server Title',
@@ -17567,7 +17567,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		disposables.add(provider.onDidChangeSessions(e => changes.push(e)));
 
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'rejected-archive').toString(),
+			channel: AgentSession.uri('teenva', 'rejected-archive').toString(),
 			action: { type: ActionType.SessionIsArchivedChanged, isArchived: true },
 			serverSeq: 1,
 			origin: { clientId: 'test-client', clientSeq: 1 },
@@ -17589,13 +17589,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		const target = provider.getSessions().find(s => s.title.get() === 'Model Change');
 		assert.ok(target);
-		provider.setModel(target!.sessionId, target!.resource, 'agent-host-copilotcli:old-model', ChatModelSource.Chosen);
+		provider.setModel(target!.sessionId, target!.resource, 'agent-host-teenva:old-model', ChatModelSource.Chosen);
 
 		const changes: ISessionChangeEvent[] = [];
 		disposables.add(provider.onDidChangeSessions(e => changes.push(e)));
 
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'model-change').toString(),
+			channel: AgentSession.uri('teenva', 'model-change').toString(),
 			action: {
 				type: ActionType.ChatTurnStarted,
 				turnId: 'turn-1',
@@ -17606,7 +17606,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			origin: undefined,
 		} as ActionEnvelope);
 
-		assert.strictEqual(target!.modelId.get(), 'agent-host-copilotcli:old-model');
+		assert.strictEqual(target!.modelId.get(), 'agent-host-teenva:old-model');
 		assert.strictEqual(changes.length, 0);
 	});
 
@@ -17653,7 +17653,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			assert.ok(session);
 			activeSession.set(session as ITestSessionWithChat, undefined);
 
-			const firstChat = buildChatUri(AgentSession.uri('copilotcli', 'first-chat-changesets'), 'first');
+			const firstChat = buildChatUri(AgentSession.uri('teenva', 'first-chat-changesets'), 'first');
 			agentHost.setChatState(firstChat, {
 				resource: firstChat,
 				title: 'First',
@@ -17662,8 +17662,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				changesets: [{ label: 'Branch Changes', uriTemplate: `${firstChat}/changeset/branch`, changeKind: 'branch' }],
 				turns: [],
 			});
-			agentHost.setSessionState('first-chat-changesets', 'copilotcli', {
-				provider: 'copilotcli',
+			agentHost.setSessionState('first-chat-changesets', 'teenva', {
+				provider: 'teenva',
 				title: 'First Chat',
 				status: ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready,
@@ -17690,10 +17690,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 		activeSession.set(session as ITestSessionWithChat, undefined);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'live-turn-changes').toString();
+		const sessionUri = AgentSession.uri('teenva', 'live-turn-changes').toString();
 		const chatUri = buildDefaultChatUri(sessionUri);
-		agentHost.setSessionState('live-turn-changes', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('live-turn-changes', 'teenva', {
+			provider: 'teenva',
 			title: 'Live Turn Changes',
 			status: ProtocolSessionStatus.InProgress,
 			lifecycle: SessionLifecycle.Ready,
@@ -17819,10 +17819,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		activeSession.set(session as ITestSessionWithChat, undefined);
 		assert.ok(session instanceof AgentHostSessionAdapter);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'notice-turn-changes').toString();
+		const sessionUri = AgentSession.uri('teenva', 'notice-turn-changes').toString();
 		const chatUri = buildDefaultChatUri(sessionUri);
-		agentHost.setSessionState('notice-turn-changes', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('notice-turn-changes', 'teenva', {
+			provider: 'teenva',
 			title: 'Notice Turn Changes',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -17922,7 +17922,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		let formatterChanges = 0;
 		disposables.add(labelService.onDidChangeFormatters(() => formatterChanges++));
-		const copilotSession = AgentSession.uri('copilotcli', 'copilot-session').toString();
+		const copilotSession = AgentSession.uri('teenva', 'copilot-session').toString();
 		agentHost.fireAction({
 			channel: copilotSession,
 			action: { type: ActionType.SessionIsReadChanged, isRead: true },
@@ -18072,10 +18072,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
 		assert.strictEqual(session!.loading.get(), true);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'cached-auth-loading').toString();
+		const sessionUri = AgentSession.uri('teenva', 'cached-auth-loading').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
-		agentHost.setSessionState('cached-auth-loading', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('cached-auth-loading', 'teenva', {
+			provider: 'teenva',
 			title: 'Cached',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -18101,9 +18101,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		windowSessions.set([upcastPartial<ITestSessionWithChat>({ ...session, activeChat: session.mainChat, detachedChat: session.mainChat.get().resource })], undefined);
 		const whileLoading = session.loading.get();
-		const defaultChat = buildDefaultChatUri(AgentSession.uri('copilotcli', 'window-loading').toString());
-		agentHost.setSessionState('window-loading', 'copilotcli', {
-			provider: 'copilotcli', title: 'Windowed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat,
+		const defaultChat = buildDefaultChatUri(AgentSession.uri('teenva', 'window-loading').toString());
+		agentHost.setSessionState('window-loading', 'teenva', {
+			provider: 'teenva', title: 'Windowed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat,
 			chats: [{ resource: defaultChat, title: '', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() }],
 		});
 
@@ -18664,7 +18664,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const inputStates: Partial<IChatModelInputState>[] = [];
 		const languageModel = createTestLanguageModel('selected-model');
 		const provider = createProvider(disposables, agentHost, undefined, {
-			lookupLanguageModel: modelId => modelId === 'agent-host-copilotcli:selected-model' ? languageModel : undefined,
+			lookupLanguageModel: modelId => modelId === 'agent-host-teenva:selected-model' ? languageModel : undefined,
 			acquireOrLoadSession: async () => {
 				const inputModel = new class extends mock<IInputModel>() {
 					override readonly state = constObservable<IChatModelInputState | undefined>(undefined);
@@ -18686,7 +18686,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		fireSessionAdded(agentHost, 'send-draft', { title: 'Send Draft Session' });
 		const session = provider.getSessions().find(s => s.title.get() === 'Send Draft Session');
 		assert.ok(session);
-		provider.setModel(session!.sessionId, session!.resource, 'agent-host-copilotcli:selected-model', ChatModelSource.Chosen);
+		provider.setModel(session!.sessionId, session!.resource, 'agent-host-teenva:selected-model', ChatModelSource.Chosen);
 		provider.setAgent?.(session!.sessionId, { uri: 'agent://review', name: 'review' });
 		agentHost.dispatchedActions.length = 0;
 		inputStates.length = 0;
@@ -18695,7 +18695,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		assert.deepStrictEqual({
 			protocolDraftActions: agentHost.dispatchedActions.filter(d => d.action.type === ActionType.ChatDraftChanged).length,
-			hasSelectedModelUpdate: inputStates.some(state => state.selectedModel?.identifier === 'agent-host-copilotcli:selected-model'),
+			hasSelectedModelUpdate: inputStates.some(state => state.selectedModel?.identifier === 'agent-host-teenva:selected-model'),
 			lastInputState: inputStates.at(-1),
 		}, {
 			protocolDraftActions: 0,
@@ -18735,8 +18735,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		};
 		const chat = { resource: 'ahp-chat:/captured-main', title: 'Main', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
 		const model = { id: 'test-model', config: { reasoningEffort: 'high' } };
-		agentHost.setSessionState('capture-running', 'copilotcli', {
-			provider: 'copilotcli', title: 'Capture Running', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('capture-running', 'teenva', {
+			provider: 'teenva', title: 'Capture Running', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat: chat.resource, chats: [chat], config,
 		});
 		await timeout(0);
@@ -18748,7 +18748,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.deepStrictEqual({ resolvedBeforeChat, template: captured?.sessionTemplate }, {
 			resolvedBeforeChat: false,
 			template: {
-				modelId: 'agent-host-copilotcli:test-model', modelConfiguration: { reasoningEffort: 'high' },
+				modelId: 'agent-host-teenva:test-model', modelConfiguration: { reasoningEffort: 'high' },
 				config: { autoApprove: 'default', mode: 'plan' },
 			},
 		});
@@ -18779,13 +18779,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 			values: { autoApprove: 'default', isolation: 'worktree' },
 		};
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'Seeded Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Seeded Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
 			config,
 		};
-		agentHost.setSessionState('seed-1', 'copilotcli', fakeState);
+		agentHost.setSessionState('seed-1', 'teenva', fakeState);
 
 		await waitForSessionConfig(provider, session!, c => c?.values.autoApprove === 'default');
 
@@ -18811,7 +18811,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		const fullState: SessionState = {
-			provider: 'copilotcli', title: 'Schema Preserve Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Schema Preserve Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -18826,10 +18826,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 				values: { 'codex.sandboxMode': 'workspace-write', 'codex.networkAccessEnabled': false },
 			},
 		};
-		agentHost.setSessionState('seed-schema', 'copilotcli', fullState);
+		agentHost.setSessionState('seed-schema', 'teenva', fullState);
 		await waitForSessionConfig(provider, session!, c => c?.schema.properties['codex.networkAccessEnabled'] !== undefined);
 
-		agentHost.setSessionState('seed-schema', 'copilotcli', {
+		agentHost.setSessionState('seed-schema', 'teenva', {
 			...fullState,
 			config: {
 				schema: {
@@ -18861,7 +18861,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		// Trigger lazy subscription
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		const sessionUriStr = AgentSession.uri('copilotcli', 'seed-2').toString();
+		const sessionUriStr = AgentSession.uri('teenva', 'seed-2').toString();
 		assert.strictEqual(agentHost.sessionSubscribeCounts.get(sessionUriStr), 1);
 		assert.strictEqual(agentHost.sessionUnsubscribeCounts.get(sessionUriStr) ?? 0, 0);
 
@@ -18878,7 +18878,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'Idle Session');
 		assert.ok(session);
 
-		const sessionUriStr = AgentSession.uri('copilotcli', 'idle-1').toString();
+		const sessionUriStr = AgentSession.uri('teenva', 'idle-1').toString();
 
 		// Initial access subscribes.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
@@ -18902,7 +18902,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('session chat details lease holds the state subscription until released', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const rawId = 'chat-details-lease';
-		const sessionUri = AgentSession.uri('copilotcli', rawId);
+		const sessionUri = AgentSession.uri('teenva', rawId);
 		const defaultChat = URI.parse(buildDefaultChatUri(sessionUri));
 		const peerChat = URI.parse(buildChatUri(sessionUri, 'peer-1'));
 		agentHost.addSession(createSession(rawId, {
@@ -18983,8 +18983,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'PR Session');
 		assert.ok(session);
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		agentHost.setSessionState('github-stable', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('github-stable', 'teenva', {
+			provider: 'teenva',
 			title: 'PR Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -19038,8 +19038,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// Force a session-state subscription and push git coords so the session
 		// resolves owner/repo/branch and looks up its PR number.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		agentHost.setSessionState('pr-sticky', 'copilotcli', {
-			provider: 'copilotcli', title: 'PR Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-sticky', 'teenva', {
+			provider: 'teenva', title: 'PR Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -19094,8 +19094,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// Force a session-state subscription and push GitHub state carrying a PR URL so
 		// the session detects the pull request while its live model is still empty.
 		provider.getSessionConfig(session!.sessionId, session!.mainChat.get().resource);
-		agentHost.setSessionState('pr-default-icon', 'copilotcli', {
-			provider: 'copilotcli', title: 'PR Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-default-icon', 'teenva', {
+			provider: 'teenva', title: 'PR Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -19162,8 +19162,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			merge: { commit: 'merge-commit' },
 			latestOutcome: SessionSourceControlOutcome.Merge,
 		});
-		agentHost.setSessionState('completed-state-icon', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('completed-state-icon', 'teenva', {
+			provider: 'teenva',
 			title: 'Completed Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -19182,8 +19182,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			merge: { commit: 'merge-commit' },
 			latestOutcome: SessionSourceControlOutcome.PullRequest,
 		});
-		agentHost.setSessionState('completed-state-icon', 'copilotcli', {
-			provider: 'copilotcli',
+		agentHost.setSessionState('completed-state-icon', 'teenva', {
+			provider: 'teenva',
 			title: 'Completed Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -19219,8 +19219,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		agentHost.setSessionState('pr-baseline', 'copilotcli', {
-			provider: 'copilotcli', title: 'PR Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-baseline', 'teenva', {
+			provider: 'teenva', title: 'PR Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -19276,8 +19276,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			{ state: afterCreate, artifacts: [createdArtifact] },
 			{ state: afterSelection, artifacts: [createdArtifact, selectedArtifact] },
 		]) {
-			agentHost.setSessionState('pr-associations', 'copilotcli', {
-				provider: 'copilotcli', title: 'PR Associations', status: ProtocolSessionStatus.Idle,
+			agentHost.setSessionState('pr-associations', 'teenva', {
+				provider: 'teenva', title: 'PR Associations', status: ProtocolSessionStatus.Idle,
 				lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat,
 				chats: [{ resource: defaultChat, title: 'PR Associations', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString(), workingDirectories: ['file:///repo'] }],
 				_meta: withSessionArtifacts(withSessionGitHubState(undefined, 'file:///repo', { owner: 'owner', repo: 'repo', ...state }), artifacts),
@@ -19326,8 +19326,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			{ id: 'a8', type: SessionArtifactType.PullRequest, label: 'Discovered', isArtifact: false, link: 'https://github.com/owner/repo/pull/42', isGitHub: true },
 			{ id: 'a9', type: SessionArtifactType.PullRequest, label: 'Unrelated reference', isArtifact: false, link: 'https://github.com/owner/repo/pull/70', isGitHub: true },
 		]);
-		agentHost.setSessionState('pr-artifacts', 'copilotcli', {
-			provider: 'copilotcli', title: 'Artifact Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-artifacts', 'teenva', {
+			provider: 'teenva', title: 'Artifact Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -19361,12 +19361,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 	}));
 
 	test('offers a session the nest drop from list data alone: one unarchived chat besides its subagents, with the host able to move sessions (Block 4)', async () => {
-		const chatsOf = (rawId: string, kinds: readonly ('default' | 'peer')[]) => kinds.map((kind, index) => ({ chat: URI.parse(index === 0 ? buildDefaultChatUri(`copilotcli:/${rawId}`) : `${buildDefaultChatUri(`copilotcli:/${rawId}`)}-${index}`), kind }));
+		const chatsOf = (rawId: string, kinds: readonly ('default' | 'peer')[]) => kinds.map((kind, index) => ({ chat: URI.parse(index === 0 ? buildDefaultChatUri(`teenva:/${rawId}`) : `${buildDefaultChatUri(`teenva:/${rawId}`)}-${index}`), kind }));
 		agentHost.addSession(createSession('move-single', { chats: chatsOf('move-single', ['default']) }));
 		agentHost.addSession(createSession('move-target'));
 		agentHost.addSession(createSession('move-multi', { chats: chatsOf('move-multi', ['default', 'peer']) }));
 		agentHost.addSession(createSession('move-archived', { status: ProtocolSessionStatus.Idle | ProtocolSessionStatus.IsArchived }));
-		const subagentSessionUri = AgentSession.uri('copilotcli', 'move-subagent').toString();
+		const subagentSessionUri = AgentSession.uri('teenva', 'move-subagent').toString();
 		agentHost.addSession(createSession('move-subagent', {
 			chats: [
 				{ chat: URI.parse(buildDefaultChatUri(subagentSessionUri)), kind: 'default' },
@@ -19392,7 +19392,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			// Without `vscode.movable`: any single-chat, unarchived session. Subagent chats move with their default chat.
 			after: [true, true, false, false, true],
 			nothingLoadedToAnswer: true,
-			moved: [{ session: AgentSession.uri('copilotcli', 'move-single').toString(), destination: AgentSession.uri('copilotcli', 'move-target').toString(), after: undefined }],
+			moved: [{ session: AgentSession.uri('teenva', 'move-single').toString(), destination: AgentSession.uri('teenva', 'move-target').toString(), after: undefined }],
 		});
 	});
 
@@ -19424,7 +19424,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			harness: 'copilot',
 			environment: 'local',
 			application: { id: 'github/autopilot', label: 'Copilot App' },
-			imported: [AgentSession.uri('copilotcli', 'import-session').toString()],
+			imported: [AgentSession.uri('teenva', 'import-session').toString()],
 			turns: [],
 		});
 	});
@@ -19457,7 +19457,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			removed: agentHost.removedArtifacts.map(call => ({ session: call.session.toString(), artifactId: call.artifactId })),
 		}, {
 			supported: [false, true, false],
-			removed: [{ session: AgentSession.uri('copilotcli', 'remove-artifact').toString(), artifactId: 'artifact' }],
+			removed: [{ session: AgentSession.uri('teenva', 'remove-artifact').toString(), artifactId: 'artifact' }],
 		});
 	});
 
@@ -19482,8 +19482,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}), [
 			{ id: 'recorded-41', type: SessionArtifactType.PullRequest, label: 'Recorded', isArtifact: false, link: 'https://github.com/owner/repo/pull/41', isGitHub: true },
 		]);
-		agentHost.setSessionState('pr-reappear', 'copilotcli', {
-			provider: 'copilotcli', title: 'Reappear Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-reappear', 'teenva', {
+			provider: 'teenva', title: 'Reappear Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 			_meta: recordedAndDiscovered,
 		});
@@ -19494,8 +19494,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const afterRemoval = withSessionGitHubState(undefined, 'file:///repo', {
 			owner: 'owner', repo: 'repo', pullRequestUrls: ['https://github.com/owner/repo/pull/41'],
 		});
-		agentHost.setSessionState('pr-reappear', 'copilotcli', {
-			provider: 'copilotcli', title: 'Reappear Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-reappear', 'teenva', {
+			provider: 'teenva', title: 'Reappear Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [],
 			_meta: afterRemoval,
 		});
@@ -19525,8 +19525,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		provider.getSessionConfig(session.sessionId, session.mainChat.get().resource);
-		agentHost.setSessionState('pr-unsurfaced', 'copilotcli', {
-			provider: 'copilotcli', title: 'Unsurfaced Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-unsurfaced', 'teenva', {
+			provider: 'teenva', title: 'Unsurfaced Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -19536,8 +19536,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 		const withoutRepository = session.artifacts?.get().map(artifact => artifact.id);
 
-		agentHost.setSessionState('pr-unsurfaced', 'copilotcli', {
-			provider: 'copilotcli', title: 'Unsurfaced Session', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('pr-unsurfaced', 'teenva', {
+			provider: 'teenva', title: 'Unsurfaced Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -19586,13 +19586,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 			values: { autoApprove: 'default', isolation: 'worktree', branch: 'main', [SessionConfigKey.AgentMergeFolders]: agentMergeFolders, [agentModelConfigurationReportKey]: modelConfiguration },
 		};
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'Replace Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Replace Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
 			config,
 		};
-		agentHost.setSessionState('rep-1', 'copilotcli', fakeState);
+		agentHost.setSessionState('rep-1', 'teenva', fakeState);
 		await waitForSessionConfig(provider, session!, c => c?.values.autoApprove === 'default');
 
 		// Caller attempts to change everything — including non-mutable
@@ -19607,7 +19607,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			rogue: 'ignored',
 		});
 
-		const sessionUri = AgentSession.uri('copilotcli', 'rep-1').toString();
+		const sessionUri = AgentSession.uri('teenva', 'rep-1').toString();
 		const configChanged = agentHost.dispatchedActions.find(d => d.action.type === ActionType.SessionConfigChanged && d.channel === sessionUri);
 		assert.ok(configChanged, 'a SessionConfigChanged action should be dispatched');
 		assert.deepStrictEqual(configChanged.action, {
@@ -19640,17 +19640,17 @@ suite('LocalAgentHostSessionsProvider', () => {
 			values: { autoApprove: 'default', isolation: 'worktree' },
 		};
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'Policy Write Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Policy Write Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
 			config,
 		};
-		agentHost.setSessionState('policy-write', 'copilotcli', fakeState);
+		agentHost.setSessionState('policy-write', 'teenva', fakeState);
 		await waitForSessionConfig(provider, session!, c => c?.values.autoApprove === 'default');
 
 		await provider.setSessionConfigValue(session!.sessionId, session!.mainChat.get().resource, SessionConfigKey.AutoApprove, 'autopilot');
-		const sessionUri = AgentSession.uri('copilotcli', 'policy-write').toString();
+		const sessionUri = AgentSession.uri('teenva', 'policy-write').toString();
 		const setConfigChanged = agentHost.dispatchedActions.find(d => d.action.type === ActionType.SessionConfigChanged && d.channel === sessionUri);
 
 		agentHost.dispatchedActions.length = 0;
@@ -19701,11 +19701,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		// Metadata changes keep the session's config and chat catalog, as the host's reducer does.
 		const chats = [summary, peerSummary];
 		const state = (meta?: Record<string, unknown>): SessionState => ({
-			provider: 'copilotcli', title: rawId, status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
+			provider: 'teenva', title: rawId, status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready,
 			activeClients: [], chats, defaultChat: chat, config,
 			...(meta ? { _meta: meta } : {}),
 		});
-		agentHost.setSessionState(rawId, 'copilotcli', state());
+		agentHost.setSessionState(rawId, 'teenva', state());
 		const setChatState = () => {
 			// The chat's own values, including one its session's schema does not let it set.
 			agentHost.setChatState(chat, { ...summary, turns: [], config: { values: { autoApprove: 'autoApprove', isolation: 'folder' } } });
@@ -19717,7 +19717,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const show = (session: ISession, ...activeChats: URI[]) => visibleSessions.set(
 			(activeChats.length > 0 ? activeChats : [session.mainChat.get().resource]).map(resource => upcastPartial<ITestSessionWithChat>({ ...session, activeChat: constObservable(upcastPartial<IChat>({ resource })) })),
 			undefined);
-		return { provider, chat, peer, summary, peerSummary, state, setChatState, show, visibleSessions, sessionUri: AgentSession.uri('copilotcli', rawId).toString() };
+		return { provider, chat, peer, summary, peerSummary, state, setChatState, show, visibleSessions, sessionUri: AgentSession.uri('teenva', rawId).toString() };
 	}
 
 	test('comparison permissions use the nested caller values and wait for its own configuration', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
@@ -19727,10 +19727,10 @@ suite('LocalAgentHostSessionsProvider', () => {
 		await waitForSessionConfig(provider, session, config => !!config);
 		const peerResource = session.chats.get().find(chat => !isEqual(chat.resource, session.mainChat.get().resource))!.resource;
 		show(session, peerResource);
-		const before = provider.getComparisonPermissionOptionForSession(session.sessionId, 'copilotcli', peerResource);
+		const before = provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', peerResource);
 		agentHost.setChatState(peer, { ...peerSummary, turns: [], config: { values: { autoApprove: 'autoApprove' } } });
 		await timeout(0);
-		const permission = provider.getComparisonPermissionOptionForSession(session.sessionId, 'copilotcli', peerResource);
+		const permission = provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', peerResource);
 		const translated = provider.getComparisonPermissionOptionForSession(session.sessionId, 'claude', peerResource);
 		assert.deepStrictEqual({
 			before, permission: permission?.id, translated: translated?.id,
@@ -19750,7 +19750,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			return disposables.add(lease);
 		});
 		await timeout(0);
-		const beforeState = { ready, permission: provider.getComparisonPermissionOptionForSession(session.sessionId, 'copilotcli', peerResource)?.id };
+		const beforeState = { ready, permission: provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', peerResource)?.id };
 		agentHost.setChatState(peer, { ...peerSummary, turns: [], config: { values: { autoApprove: 'autoApprove' } } });
 		const first = await pending;
 		const second = disposables.add(await provider.acquireSessionConfig(session.sessionId, peerResource, CancellationToken.None));
@@ -19759,7 +19759,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		first.dispose();
 		await timeout(60_000);
 		const live = () => (agentHost.sessionSubscribeCounts.get(peer) ?? 0) - (agentHost.sessionUnsubscribeCounts.get(peer) ?? 0);
-		const retained = { live: live(), permission: provider.getComparisonPermissionOptionForSession(session.sessionId, 'copilotcli', peerResource)?.id };
+		const retained = { live: live(), permission: provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', peerResource)?.id };
 		second.dispose();
 		await timeout(60_000);
 		assert.deepStrictEqual({ beforeState, retained, released: live() }, {
@@ -19802,11 +19802,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		// The lease waits for the session's state, which arrives as the provider is disposed: in the same stack, before the
 		// lease's wait resumes
-		agentHost.clearSessionState('config-disposed-on-state', 'copilotcli');
+		agentHost.clearSessionState('config-disposed-on-state', 'teenva');
 		const before = chatSubscriptions();
 		const pending = provider.acquireSessionConfig(session.sessionId, peerResource, CancellationToken.None);
 		const rejected = assert.rejects(pending);
-		agentHost.setSessionState('config-disposed-on-state', 'copilotcli', state());
+		agentHost.setSessionState('config-disposed-on-state', 'teenva', state());
 		provider.dispose();
 		await rejected;
 		await timeout(60_000);
@@ -19850,12 +19850,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 			const live = (resource: string) => (agentHost.sessionSubscribeCounts.get(resource) ?? 0) - (agentHost.sessionUnsubscribeCounts.get(resource) ?? 0);
 
 			if (variant === 'session') {
-				agentHost.clearSessionState(rawId, 'copilotcli');
+				agentHost.clearSessionState(rawId, 'teenva');
 			}
 			const pending = provider.acquireSessionConfig(session.sessionId, peerResource, CancellationToken.None);
 			const rejected = assert.rejects(pending, /Cancel/);
 			if (variant === 'session') {
-				agentHost.setSessionState(rawId, 'copilotcli', state());
+				agentHost.setSessionState(rawId, 'teenva', state());
 			} else {
 				await timeout(0);
 				agentHost.setChatState(peer, { ...peerSummary, turns: [] });
@@ -19872,7 +19872,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 	test('resolves creation isolation for the selected harness and workspace without creating a draft', async () => {
 		agentHost.setAgents([
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo,
 			{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo,
 		]);
 		const provider = createProvider(disposables, agentHost);
@@ -19881,13 +19881,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 			schema: createVSCodeSessionConfigSchema({ isolation: { type: 'string', title: 'Isolation', enum: request.provider === 'claude' ? ['folder'] : ['folder', 'worktree'] } }),
 			values: {},
 		});
-		const results = await Promise.all(['copilotcli', 'claude'].map(type => provider.resolveSessionConfigForCreation(workspace, type, CancellationToken.None)));
+		const results = await Promise.all(['teenva', 'claude'].map(type => provider.resolveSessionConfigForCreation(workspace, type, CancellationToken.None)));
 		assert.deepStrictEqual({
 			requests: agentHost.resolveSessionConfigRequests.map(request => ({ provider: request.provider, workspace: request.workingDirectory?.toString(), config: request.config })),
 			isolation: results.map(result => result.schema.properties.isolation.enum),
 			created: agentHost.createSessionConfigs.length,
 		}, {
-			requests: ['copilotcli', 'claude'].map(provider => ({ provider, workspace: workspace.toString(), config: undefined })),
+			requests: ['teenva', 'claude'].map(provider => ({ provider, workspace: workspace.toString(), config: undefined })),
 			isolation: [['folder', 'worktree'], ['folder']],
 			created: 0,
 		});
@@ -19921,11 +19921,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const peerResource = session.chats.get().find(chat => !isEqual(chat.resource, session.mainChat.get().resource))!.resource;
 		const first = disposables.add(await provider.acquireSessionConfig(session.sessionId, peerResource, CancellationToken.None));
 		agentHost.fireSessionStateError(URI.parse(peer), new Error('Config unavailable'));
-		const failed = provider.getComparisonPermissionOptionForSession(session.sessionId, 'copilotcli', peerResource);
+		const failed = provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', peerResource);
 		first.dispose();
 		agentHost.setChatState(peer, { ...peerSummary, turns: [], config: { values: { autoApprove: 'autoApprove' } } });
 		const second = disposables.add(await provider.acquireSessionConfig(session.sessionId, peerResource, CancellationToken.None));
-		const restored = provider.getComparisonPermissionOptionForSession(session.sessionId, 'copilotcli', peerResource);
+		const restored = provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', peerResource);
 		second.dispose();
 		assert.deepStrictEqual({ failed, restored: restored?.id }, { failed: undefined, restored: 'autoApprove' });
 	}));
@@ -19934,7 +19934,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const { provider, peer, peerSummary, state, show } = perChatSession('own-schema', true, { withoutChatState: true });
 		const otherPeerSummary: ChatSummary = { ...peerSummary, provider: 'otheragent' };
 		const sessionState = state();
-		agentHost.setSessionState('own-schema', 'copilotcli', { ...sessionState, chats: sessionState.chats.map(summary => summary.resource === peer ? otherPeerSummary : summary) });
+		agentHost.setSessionState('own-schema', 'teenva', { ...sessionState, chats: sessionState.chats.map(summary => summary.resource === peer ? otherPeerSummary : summary) });
 		// The host publishes the chat agent's chat-settable schema on the chat.
 		const ownSchema: SessionConfigState['schema'] = {
 			type: 'object',
@@ -19980,7 +19980,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 	test('a chat on its session\'s agent has the session\'s session-wide values and its own values, or their defaults, for what it may set (chats with their own agents on)', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
 		const { provider, peer, peerSummary, show } = perChatSession('same-agent', true);
 		// A host publishes complete chat values while its chats may use their own agents.
-		agentHost.setRootState({ agents: [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo], config: { schema: { type: 'object', properties: { [ChatProvidersConfigKey.Enabled]: { type: 'boolean', title: 'Multiple Chat Providers' } } }, values: { [ChatProvidersConfigKey.Enabled]: true } } });
+		agentHost.setRootState({ agents: [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true } } } as AgentInfo], config: { schema: { type: 'object', properties: { [ChatProvidersConfigKey.Enabled]: { type: 'boolean', title: 'Multiple Chat Providers' } } }, values: { [ChatProvidersConfigKey.Enabled]: true } } });
 		await timeout(0);
 		const session = provider.getSessions().find(s => s.title.get() === 'same-agent')!;
 		await waitForSessionConfig(provider, session, c => !!c);
@@ -20013,8 +20013,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessions();
 		const chat = 'ahp-chat:/pinned';
 		const summary: ChatSummary = { resource: chat, title: 'Main', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
-		agentHost.setSessionState('pinned', 'copilotcli', {
-			provider: 'copilotcli', title: 'pinned', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: chat,
+		agentHost.setSessionState('pinned', 'teenva', {
+			provider: 'teenva', title: 'pinned', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: chat,
 			config: { schema: { type: 'object', properties: { autoApprove: { type: 'string', title: 'Approvals', enum: ['default', 'autoApprove'], sessionMutable: true, chatMutable: true } } }, values: { autoApprove: 'default' } },
 		});
 		agentHost.setChatState(chat, { ...summary, turns: [], config: { values: { autoApprove: 'autoApprove' } } });
@@ -20071,8 +20071,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessions();
 		const chat = 'ahp-chat:/windowed';
 		const summary: ChatSummary = { resource: chat, title: 'Main', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
-		agentHost.setSessionState('windowed', 'copilotcli', {
-			provider: 'copilotcli', title: 'windowed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: chat,
+		agentHost.setSessionState('windowed', 'teenva', {
+			provider: 'teenva', title: 'windowed', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: chat,
 			config: { schema: { type: 'object', properties: { autoApprove: { type: 'string', title: 'Approvals', enum: ['default', 'autoApprove'], sessionMutable: true, chatMutable: true } } }, values: { autoApprove: 'default' } },
 		});
 		agentHost.setChatState(chat, { ...summary, turns: [], config: { values: { autoApprove: 'autoApprove' } } });
@@ -20144,8 +20144,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 		provider.getSessions();
 		const chat = 'ahp-chat:/chat-only';
 		const summary: ChatSummary = { resource: chat, title: 'Main', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
-		agentHost.setSessionState('chat-only', 'copilotcli', {
-			provider: 'copilotcli', title: 'chat-only', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: chat,
+		agentHost.setSessionState('chat-only', 'teenva', {
+			provider: 'teenva', title: 'chat-only', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [summary], defaultChat: chat,
 			config: { schema: { type: 'object', properties: { autoApprove: { type: 'string', title: 'Approvals', enum: ['default', 'autoApprove'], chatMutable: true } } }, values: { autoApprove: 'default' } },
 		});
 		agentHost.setChatState(chat, { ...summary, turns: [] });
@@ -20231,12 +20231,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const session = provider.getSessions().find(s => s.title.get() === 'sandbox-state')!;
 		const chatResource = session.mainChat.get().resource;
 		await waitForSessionConfig(provider, session, c => !!c);
-		agentHost.setSessionState('sandbox-state', 'copilotcli', state(withSessionSandboxState(undefined, { enabled: true })));
+		agentHost.setSessionState('sandbox-state', 'teenva', state(withSessionSandboxState(undefined, { enabled: true })));
 		const sessionOnly = provider.getSessionSandboxEnabled(session.sessionId, chatResource);
 		let changes = 0;
 		disposables.add(provider.onDidChangeSessionConfig(() => changes++));
 		// Only the chat's applied state changes.
-		agentHost.setSessionState('sandbox-state', 'copilotcli', state(withChatSandboxState(withSessionSandboxState(undefined, { enabled: true }), chat, { enabled: false })));
+		agentHost.setSessionState('sandbox-state', 'teenva', state(withChatSandboxState(withSessionSandboxState(undefined, { enabled: true }), chat, { enabled: false })));
 		const chatOwn = provider.getSessionSandboxEnabled(session.sessionId, chatResource);
 
 		assert.deepStrictEqual({ sessionOnly, chatOwn, changes }, { sessionOnly: true, chatOwn: false, changes: 1 });
@@ -20258,8 +20258,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			summary(subagent, 'Subagent', { kind: ProtocolChatOriginKind.Tool, chat: peer, toolCallId: 't1' }),
 			summary(nested, 'Nested', { kind: ProtocolChatOriginKind.Tool, chat: subagent, toolCallId: 't2' }),
 		];
-		agentHost.setSessionState('spawned', 'copilotcli', {
-			provider: 'copilotcli', title: 'spawned', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats, defaultChat: chat,
+		agentHost.setSessionState('spawned', 'teenva', {
+			provider: 'teenva', title: 'spawned', status: ProtocolSessionStatus.Idle, lifecycle: SessionLifecycle.Ready, activeClients: [], chats, defaultChat: chat,
 			config: { schema: { type: 'object', properties: { autoApprove: { type: 'string', title: 'Approvals', enum: ['default', 'autoApprove'], sessionMutable: true, chatMutable: true } } }, values: { autoApprove: 'default' } },
 			// Only the peer's runtime reports a sandbox state, here a rejected change; its subagents run in it.
 			_meta: withChatSandboxState(withSessionSandboxState(undefined, { enabled: false }), peer, { enabled: true, rejectedSelection: true, error: { clientId: 'c', clientSeq: 1, message: 'rejected' } }),
@@ -20315,12 +20315,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 		agentHost.fireSessionStateError(URI.parse(peer), new Error('Resource not found'));
 		const failed = read();
 		// Neither re-reading nor an unrelated session change retries it.
-		agentHost.setSessionState('failing', 'copilotcli', state({ unrelated: true }));
+		agentHost.setSessionState('failing', 'teenva', state({ unrelated: true }));
 		await timeout(60_000);
 		const waiting = read();
 		// The session's catalog changes: the chat is subscribed again and shows its own values.
 		const base = state();
-		agentHost.setSessionState('failing', 'copilotcli', { ...base, chats: base.chats.map(chat => chat.resource === peer ? { ...chat, title: 'Restored' } : chat) });
+		agentHost.setSessionState('failing', 'teenva', { ...base, chats: base.chats.map(chat => chat.resource === peer ? { ...chat, title: 'Restored' } : chat) });
 		agentHost.setChatState(peer, { ...peerSummary, turns: [], config: { values: { autoApprove: 'autoApprove' } } });
 		const retried = read();
 
@@ -20338,7 +20338,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const subagent = 'ahp-chat:/unlisted-subagent';
 		const unlisted = 'ahp-chat:/unlisted-gone';
 		const base = state();
-		agentHost.setSessionState('unlisted', 'copilotcli', { ...base, chats: [...base.chats, { ...summary, resource: subagent, title: 'Subagent', origin: { kind: ProtocolChatOriginKind.Tool, chat: unlisted, toolCallId: 't' } }] });
+		agentHost.setSessionState('unlisted', 'teenva', { ...base, chats: [...base.chats, { ...summary, resource: subagent, title: 'Subagent', origin: { kind: ProtocolChatOriginKind.Tool, chat: unlisted, toolCallId: 't' } }] });
 		await timeout(0);
 		const session = provider.getSessions().find(s => s.title.get() === 'unlisted')!;
 		await waitForSessionConfig(provider, session, c => !!c);
@@ -20366,13 +20366,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 			values: { 'codex.sandboxMode': 'workspace-write', 'codex.networkAccessEnabled': false },
 		};
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'Schema Write Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Schema Write Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
 			config,
 		};
-		agentHost.setSessionState('schema-write', 'copilotcli', fakeState);
+		agentHost.setSessionState('schema-write', 'teenva', fakeState);
 		await waitForSessionConfig(provider, session!, c => c?.values['codex.sandboxMode'] === 'workspace-write');
 
 		agentHost.resolveSessionConfigResult = {
@@ -20398,7 +20398,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			values: { 'codex.sandboxMode': 'read-only' },
 		});
 
-		agentHost.setSessionState('schema-write', 'copilotcli', {
+		agentHost.setSessionState('schema-write', 'teenva', {
 			...fakeState,
 			config: {
 				...config,
@@ -20431,8 +20431,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 			},
 			values: { sandboxEnabled: 'on', mode: 'interactive' },
 		};
-		agentHost.setSessionState('sandbox-rollback', 'copilotcli', {
-			provider: 'copilotcli', title: 'Sandbox Rollback', status: ProtocolSessionStatus.Idle,
+		agentHost.setSessionState('sandbox-rollback', 'teenva', {
+			provider: 'teenva', title: 'Sandbox Rollback', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], chats: [], config,
 		});
 		await waitForSessionConfig(provider, session, value => value?.values.sandboxEnabled === 'on');
@@ -20444,7 +20444,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		agentHost.resolveSessionConfigResult = { ...config, values: { sandboxEnabled: 'off', mode: 'plan' } };
 		await provider.setSessionConfigValue(session.sessionId, session.mainChat.get().resource, SessionConfigKey.Mode, 'plan');
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'sandbox-rollback').toString(),
+			channel: AgentSession.uri('teenva', 'sandbox-rollback').toString(),
 			serverSeq: 1, origin: undefined,
 			action: { type: ActionType.SessionConfigChanged, config: { sandboxEnabled: 'on' } },
 		});
@@ -20474,13 +20474,13 @@ suite('LocalAgentHostSessionsProvider', () => {
 			values: { autoApprove: 'default', isolation: 'worktree' },
 		};
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'No-op Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'No-op Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
 			config,
 		};
-		agentHost.setSessionState('rep-2', 'copilotcli', fakeState);
+		agentHost.setSessionState('rep-2', 'teenva', fakeState);
 		await waitForSessionConfig(provider, session!, c => c?.values.autoApprove === 'default');
 
 		const before = agentHost.dispatchedActions.length;
@@ -20503,14 +20503,14 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		const observed: boolean[] = [];
 		const observer = disposables.add(autorun(reader => observed.push(agentMergeState.read(reader)?.enabled === true)));
-		const sessionUri = AgentSession.uri('copilotcli', 'agent-merge-enabled').toString();
+		const sessionUri = AgentSession.uri('teenva', 'agent-merge-enabled').toString();
 		const defaultChatUri = buildDefaultChatUri(sessionUri);
 		const subscriptionsWhileObserved = {
 			session: agentHost.sessionSubscribeCounts.get(sessionUri) ?? 0,
 			defaultChat: agentHost.sessionSubscribeCounts.get(defaultChatUri) ?? 0,
 		};
 		const state = (enabled: boolean, autoApprove: string): SessionState => ({
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Agent Merge Session',
 			status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
@@ -20530,9 +20530,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 			},
 		});
 
-		agentHost.setSessionState('agent-merge-enabled', 'copilotcli', state(true, 'default'));
-		agentHost.setSessionState('agent-merge-enabled', 'copilotcli', state(true, 'autoApprove'));
-		agentHost.setSessionState('agent-merge-enabled', 'copilotcli', state(false, 'autoApprove'));
+		agentHost.setSessionState('agent-merge-enabled', 'teenva', state(true, 'default'));
+		agentHost.setSessionState('agent-merge-enabled', 'teenva', state(true, 'autoApprove'));
+		agentHost.setSessionState('agent-merge-enabled', 'teenva', state(false, 'autoApprove'));
 		observer.dispose();
 		await timeout(10_000);
 		const replacementObserver = disposables.add(autorun(reader => observed.push(agentMergeState.read(reader)?.enabled === true)));
@@ -20567,7 +20567,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'Merge Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Merge Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -20582,11 +20582,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 				values: { autoApprove: 'default', isolation: 'worktree' },
 			},
 		};
-		agentHost.setSessionState('cfg-merge', 'copilotcli', fakeState);
+		agentHost.setSessionState('cfg-merge', 'teenva', fakeState);
 		await waitForSessionConfig(provider, session!, c => c?.values.autoApprove === 'default');
 
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'cfg-merge').toString(),
+			channel: AgentSession.uri('teenva', 'cfg-merge').toString(),
 			action: {
 				type: ActionType.SessionConfigChanged,
 				config: { autoApprove: 'autoApprove' },
@@ -20608,7 +20608,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		assert.ok(session);
 
 		const fakeState: SessionState = {
-			provider: 'copilotcli', title: 'Replace Session', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Replace Session', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready,
 			activeClients: [],
 			chats: [],
@@ -20624,11 +20624,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 				values: { autoApprove: 'default', mode: 'a', isolation: 'worktree' },
 			},
 		};
-		agentHost.setSessionState('cfg-replace', 'copilotcli', fakeState);
+		agentHost.setSessionState('cfg-replace', 'teenva', fakeState);
 		await waitForSessionConfig(provider, session!, c => c?.values.autoApprove === 'default');
 
 		agentHost.fireAction({
-			channel: AgentSession.uri('copilotcli', 'cfg-replace').toString(),
+			channel: AgentSession.uri('teenva', 'cfg-replace').toString(),
 			action: {
 				type: ActionType.SessionConfigChanged,
 				config: { autoApprove: 'autoApprove', isolation: 'worktree' },
@@ -20659,7 +20659,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 			override readonly resource = session.resource;
 		}()], undefined);
 
-		const sessionUri = AgentSession.uri('copilotcli', 'subagent-live').toString();
+		const sessionUri = AgentSession.uri('teenva', 'subagent-live').toString();
 		const defaultChat = buildDefaultChatUri(sessionUri);
 		const subagentOne = buildSubagentChatUri(sessionUri, 'tc-1');
 		const subagentTwo = buildSubagentChatUri(sessionUri, 'tc-2');
@@ -20668,12 +20668,12 @@ suite('LocalAgentHostSessionsProvider', () => {
 			origin: { kind: ProtocolChatOriginKind.Tool, chat: defaultChat, toolCallId },
 		});
 		const stateWith = (chats: ChatSummary[]): SessionState => ({
-			provider: 'copilotcli', title: 'Lead', status: ProtocolSessionStatus.Idle,
+			provider: 'teenva', title: 'Lead', status: ProtocolSessionStatus.Idle,
 			lifecycle: SessionLifecycle.Ready, activeClients: [], defaultChat, chats,
 		});
 		const defaultSummary: ChatSummary = { resource: defaultChat, title: '', status: ProtocolSessionStatus.Idle, modifiedAt: new Date(0).toISOString() };
 
-		agentHost.setSessionState('subagent-live', 'copilotcli', stateWith([defaultSummary, toolChat(subagentOne, 'tc-1', 'Add name to README')]));
+		agentHost.setSessionState('subagent-live', 'teenva', stateWith([defaultSummary, toolChat(subagentOne, 'tc-1', 'Add name to README')]));
 		assert.ok(session.chats.get().some(c => c.resource.fragment === 'subagent/tc-1'), 'first subagent should reach the catalog while visible');
 
 		// Advance well past the idle-release window; a passively-watched session
@@ -20682,7 +20682,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 
 		// A second subagent spawns later in the same run; it must still reach the
 		// catalog because the visible session stayed subscribed.
-		agentHost.setSessionState('subagent-live', 'copilotcli', stateWith([
+		agentHost.setSessionState('subagent-live', 'teenva', stateWith([
 			defaultSummary,
 			toolChat(subagentOne, 'tc-1', 'Add name to README'),
 			toolChat(subagentTwo, 'tc-2', 'Add description to package.json'),
@@ -20700,7 +20700,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		const projectFile = URI.file('/work/project.code-workspace');
 
 		function setAgentWorkingDirectories(multipleWorkingDirectories: boolean): void {
-			agentHost.setAgents([{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, ...(multipleWorkingDirectories ? { multipleWorkingDirectories: {} } : {}) } } as AgentInfo]);
+			agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], capabilities: { multipleChats: { fork: true }, ...(multipleWorkingDirectories ? { multipleWorkingDirectories: {} } : {}) } } as AgentInfo]);
 		}
 
 		setup(() => setAgentWorkingDirectories(true));
@@ -20885,7 +20885,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 
 		function addProject(rawId: string, sessionFolders: readonly URI[], chatFolders: readonly URI[]): void {
-			const backend = AgentSession.uri('copilotcli', rawId);
+			const backend = AgentSession.uri('teenva', rawId);
 			agentHost.addSession(createSession(rawId, {
 				workingDirectories: sessionFolders,
 				chats: [{ chat: URI.parse(buildDefaultChatUri(backend)), kind: 'default', workingDirectories: chatFolders.map(String) }],
@@ -21005,7 +21005,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 		});
 
 		test('keeps a session folder that another chat works in when removing it from a chat', async () => {
-			const backend = (rawId: string) => AgentSession.uri('copilotcli', rawId);
+			const backend = (rawId: string) => AgentSession.uri('teenva', rawId);
 			agentHost.addSession(createSession('own', {
 				workingDirectories: [api, web],
 				chats: [
@@ -21066,8 +21066,8 @@ suite('LocalAgentHostSessionsProvider', () => {
 				// As the host records two folders that are each a repository: the Git state of the second folder's scope, without repository records
 				fireSessionMetaChanged(agentHost, 'repositories', withFolderScopeGitState(undefined, getWorkingDirectoryScopeId([web.toString()]), { branchName: 'main' }, [web.toString()]));
 				const session = provider.getSessions()[0];
-				const owner = URI.parse(buildBranchChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('copilotcli', 'repositories').toString(), getWorkingDirectoryScopeId([web.toString()])))).toString();
-				const uncommittedOwner = URI.parse(buildUncommittedChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('copilotcli', 'repositories').toString(), getWorkingDirectoryScopeId([web.toString()])))).toString();
+				const owner = URI.parse(buildBranchChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('teenva', 'repositories').toString(), getWorkingDirectoryScopeId([web.toString()])))).toString();
+				const uncommittedOwner = URI.parse(buildUncommittedChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('teenva', 'repositories').toString(), getWorkingDirectoryScopeId([web.toString()])))).toString();
 				const changeset = session.getRepositoryChangeset?.(kind.toClient(web), BRANCH_CHANGES_CHANGESET_ID);
 				const uncommitted = session.getRepositoryChangeset?.(kind.toClient(web), UNCOMMITTED_CHANGES_CHANGESET_ID);
 				const subscriptions = () => agentHost.sessionSubscribeCounts.get(owner) ?? 0;
@@ -21106,7 +21106,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				[getWorkingDirectoryKey(web.toString())]: [{ root: web.toString(), kind: 'folder' }],
 			}));
 			const session = provider.getSessions()[0];
-			const ownerOf = (folder: URI) => URI.parse(buildBranchChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('copilotcli', 'subfolder').toString(), getWorkingDirectoryScopeId([folder.toString()])))).toString();
+			const ownerOf = (folder: URI) => URI.parse(buildBranchChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('teenva', 'subfolder').toString(), getWorkingDirectoryScopeId([folder.toString()])))).toString();
 			assert.deepStrictEqual({
 				repositories: session.workspace.get()?.repositories?.map(repository => repository.root.toString()),
 				api: session.getRepositoryChangeset?.(api, BRANCH_CHANGES_CHANGESET_ID)?.resource?.toString(),
@@ -21132,7 +21132,7 @@ suite('LocalAgentHostSessionsProvider', () => {
 				[getWorkingDirectoryKey(api.toString())]: [{ root: api.toString(), kind: 'folder' }],
 			}));
 			const session = provider.getSessions()[0];
-			const owner = URI.parse(buildBranchChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('copilotcli', 'mixed').toString(), getWorkingDirectoryScopeId([api.toString()])))).toString();
+			const owner = URI.parse(buildBranchChangesetUri(buildFolderChangesetOwnerUri(AgentSession.uri('teenva', 'mixed').toString(), getWorkingDirectoryScopeId([api.toString()])))).toString();
 			assert.deepStrictEqual({
 				repositories: session.workspace.get()?.repositories?.map(repository => repository.root.toString()),
 				api: session.getRepositoryChangeset?.(api, BRANCH_CHANGES_CHANGESET_ID)?.resource?.toString(),
@@ -21187,7 +21187,7 @@ suite.skip('LocalAgentHostSessionsProvider - active-session branch changeset sub
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	function makeActive(rawId: string, sessionType: string = 'copilotcli', status: SessionStatus = SessionStatus.Completed): ITestSessionWithChat {
+	function makeActive(rawId: string, sessionType: string = 'teenva', status: SessionStatus = SessionStatus.Completed): ITestSessionWithChat {
 		return {
 			// providerId: 'unused',
 			sessionType,
@@ -21196,7 +21196,7 @@ suite.skip('LocalAgentHostSessionsProvider - active-session branch changeset sub
 		} as unknown as ITestSessionWithChat;
 	}
 
-	function branchChangesKeyFor(rawId: string, sessionType: string = 'copilotcli'): string {
+	function branchChangesKeyFor(rawId: string, sessionType: string = 'teenva'): string {
 		return `${AgentSession.uri(sessionType, rawId).toString()}/changeset/branch`;
 	}
 
@@ -21273,7 +21273,7 @@ suite.skip('LocalAgentHostSessionsProvider - active-session branch changeset sub
 	test('does NOT subscribe to uncommitted changes for an untitled active session', () => {
 		createProvider(disposables, agentHost, undefined, { activeSession });
 
-		activeSession.set(makeActive('sess-new', 'copilotcli', SessionStatus.Untitled), undefined);
+		activeSession.set(makeActive('sess-new', 'teenva', SessionStatus.Untitled), undefined);
 
 		const subKeys = [...agentHost.sessionSubscribeCounts.keys()].filter(k => k.endsWith('/changeset/uncommitted'));
 		assert.deepStrictEqual(subKeys, [], 'new-session composer should not restore the backend session just to refresh changes');

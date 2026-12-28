@@ -173,3 +173,10 @@ export class FinishGuard {
 		return this.requirements(input) ?? this.openTodos(input) ?? await this.review(input) ?? await this.quality(input);
 	}
 }
+
+/** Without this the last message is about the check, and the user never gets one answer about their own request. */
+export const FINAL_ANSWER_NOTE = 'The user cannot see this note, so do not answer it. Your next closing message replaces the earlier one and is the only one they read: say what you did for their original request, where, and how it was checked. If this check changed something or left something open that matters to them, add it in one sentence.';
+
+export function withFinalAnswer<T extends string | undefined>(nudge: T): T {
+	return (nudge ? `${nudge}\n\n${FINAL_ANSWER_NOTE}` : nudge) as T;
+}

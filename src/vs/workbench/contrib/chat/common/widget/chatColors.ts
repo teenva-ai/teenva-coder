@@ -130,7 +130,7 @@ export const chatThinkingShimmer = registerColor(
 export const chatWorkingProgressStableIconForeground = registerColor(
 	'chat.workingProgressStableIconForeground',
 	{ dark: '#007ACC', light: '#007ACC', hcDark: activeContrastBorder, hcLight: activeContrastBorder },
-	localize('chat.workingProgressStableIconForeground', 'Foreground color of the Stable VS Code icon in the chat working progress indicator.'));
+	localize('chat.workingProgressStableIconForeground', 'Foreground color of the Stable Teenva Coder icon in the chat working progress indicator.'));
 
 export const chatWorkingProgressInsidersIconForeground = registerColor(
 	'chat.workingProgressInsidersIconForeground',

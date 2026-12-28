@@ -994,7 +994,7 @@ export class DeleteAgentSessionAction extends BaseAgentSessionAction {
 
 		// Notify extensions to clean up cloud data (best effort)
 		if (deletedSessionIds.length > 0) {
-			commandService.executeCommand('github.copilot.sessionSync.deleteSessionFromCloud', deletedSessionIds).catch(() => { /* best effort */ });
+			commandService.executeCommand('teenva.agent.sessionSync.deleteSessionFromCloud', deletedSessionIds).catch(() => { /* best effort */ });
 		}
 	}
 }

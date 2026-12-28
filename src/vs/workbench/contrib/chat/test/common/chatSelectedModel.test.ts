@@ -16,23 +16,23 @@ suite('ChatSelectedModel', () => {
 	test('stores shared and targeted selections in profile user storage', () => {
 		const storage = disposables.add(new InMemoryStorageService());
 		storeSelectedModel(storage, ChatAgentLocation.Chat, undefined, 'copilot/shared');
-		storeSelectedModel(storage, ChatAgentLocation.Chat, 'agent-host-copilotcli', 'copilot/targeted');
+		storeSelectedModel(storage, ChatAgentLocation.Chat, 'agent-host-teenva', 'copilot/targeted');
 
 		assert.deepStrictEqual({
 			sharedKey: getSelectedModelStorageKey(ChatAgentLocation.Chat),
-			targetedKey: getSelectedModelStorageKey(ChatAgentLocation.Chat, 'agent-host-copilotcli'),
+			targetedKey: getSelectedModelStorageKey(ChatAgentLocation.Chat, 'agent-host-teenva'),
 			shared: getStoredSelectedModel(storage, ChatAgentLocation.Chat),
-			targeted: getStoredSelectedModel(storage, ChatAgentLocation.Chat, 'agent-host-copilotcli'),
+			targeted: getStoredSelectedModel(storage, ChatAgentLocation.Chat, 'agent-host-teenva'),
 			profileUserKeys: storage.keys(SELECTED_MODEL_STORAGE_SCOPE, SELECTED_MODEL_STORAGE_TARGET).sort(),
 			profileMachineKeys: storage.keys(StorageScope.PROFILE, StorageTarget.MACHINE),
 		}, {
 			sharedKey: 'chat.currentLanguageModel.panel',
-			targetedKey: 'chat.currentLanguageModel.panel.agent-host-copilotcli',
+			targetedKey: 'chat.currentLanguageModel.panel.agent-host-teenva',
 			shared: 'copilot/shared',
 			targeted: 'copilot/targeted',
 			profileUserKeys: [
 				'chat.currentLanguageModel.panel',
-				'chat.currentLanguageModel.panel.agent-host-copilotcli',
+				'chat.currentLanguageModel.panel.agent-host-teenva',
 			],
 			profileMachineKeys: [],
 		});
@@ -40,13 +40,13 @@ suite('ChatSelectedModel', () => {
 
 	test('migrates the application-scoped selection to profile user storage', () => {
 		const storage = disposables.add(new InMemoryStorageService());
-		const key = getSelectedModelStorageKey(ChatAgentLocation.Chat, 'copilotcli');
+		const key = getSelectedModelStorageKey(ChatAgentLocation.Chat, 'teenva');
 		const isDefaultKey = `${key}.isDefault`;
 		storage.store(key, 'copilot/legacy', StorageScope.APPLICATION, StorageTarget.USER);
 		storage.store(isDefaultKey, false, StorageScope.APPLICATION, StorageTarget.USER);
 
 		assert.deepStrictEqual({
-			selection: getStoredSelectedModel(storage, ChatAgentLocation.Chat, 'copilotcli'),
+			selection: getStoredSelectedModel(storage, ChatAgentLocation.Chat, 'teenva'),
 			identifier: storage.get(key, StorageScope.PROFILE),
 			legacyIdentifier: storage.get(key, StorageScope.APPLICATION),
 			legacyIsDefault: storage.getBoolean(isDefaultKey, StorageScope.APPLICATION),

@@ -72,7 +72,7 @@ suite('Agents chat part actions', () => {
 			uri: URI.file(root), label: id, icon: undefined!, requiresWorkspaceTrust: false, isVirtualWorkspace: false,
 			folders: [{ root: URI.file(root), workingDirectory: URI.file(workingDirectory), name: id, description: undefined, gitRepository: undefined }],
 		};
-		return { ...buildTestSession({ id, title: id }).session, providerId: 'local-agent-host', sessionType: 'copilotcli', createdAt: new Date(createdAt), workspace: constObservable(workspace) };
+		return { ...buildTestSession({ id, title: id }).session, providerId: 'local-agent-host', sessionType: 'teenva', createdAt: new Date(createdAt), workspace: constObservable(workspace) };
 	}
 
 	/**
@@ -282,8 +282,8 @@ suite('Agents chat part actions', () => {
 			agentsModeWithoutSessions: { toolbar: ['workspace'], contextMenu: ['workspace'] },
 			agentsModeWithoutSessionsWorkspacesDisabled: { toolbar: [], contextMenu: [] },
 			editorMode: { toolbar: [], contextMenu: [] },
-			folder: [{ folder: '/work/app', providerId: 'local-agent-host', sessionTypeId: 'copilotcli', noWorkspace: false, newComposer: true }],
-			codeWorkspace: [{ folder: '/work/hello', providerId: 'local-agent-host', sessionTypeId: 'copilotcli', noWorkspace: false, newComposer: true }],
+			folder: [{ folder: '/work/app', providerId: 'local-agent-host', sessionTypeId: 'teenva', noWorkspace: false, newComposer: true }],
+			codeWorkspace: [{ folder: '/work/hello', providerId: 'local-agent-host', sessionTypeId: 'teenva', noWorkspace: false, newComposer: true }],
 			emptyWorkspace: [{ folder: '/work/hello', providerId: undefined, sessionTypeId: undefined, noWorkspace: false, newComposer: true }],
 		});
 	});
@@ -303,8 +303,8 @@ suite('Agents chat part actions', () => {
 			providerAlternate: await run(NEW_SESSION_FOR_WORKSPACE_ACTION_ID, section(cloud), undefined, true, window),
 			unavailableAgent: await run(NEW_SESSION_FOR_WORKSPACE_ACTION_ID, section(gone), undefined, true, window),
 		}, {
-			otherFolder: [{ folder: '/work/b', providerId: 'local-agent-host', sessionTypeId: 'copilotcli', noWorkspace: false, newComposer: true }],
-			otherFolderInChatView: [{ folder: '/work/b', providerId: 'local-agent-host', sessionTypeId: 'copilotcli', noWorkspace: false, newComposer: true }],
+			otherFolder: [{ folder: '/work/b', providerId: 'local-agent-host', sessionTypeId: 'teenva', noWorkspace: false, newComposer: true }],
+			otherFolderInChatView: [{ folder: '/work/b', providerId: 'local-agent-host', sessionTypeId: 'teenva', noWorkspace: false, newComposer: true }],
 			providerAlternate: [{ folder: '/sandbox/b', providerId: 'cloud-agent-host', sessionTypeId: 'cloud-agent-host-alternate', noWorkspace: false, newComposer: true }],
 			unavailableAgent: [{ folder: '/work/b', providerId: undefined, sessionTypeId: undefined, noWorkspace: false, newComposer: true }],
 		});
@@ -339,7 +339,7 @@ suite('Agents chat part actions', () => {
 			repositoryInCloud: await run(NEW_SESSION_IN_ENVIRONMENT_ACTION_ID, section, undefined, true, window('cloud')),
 		}, {
 			repository: [{ folder: '/sandbox/cloud', providerId: 'cloud-agent-host', sessionTypeId: 'cloud-agent-host-alternate', noWorkspace: false, newComposer: true }],
-			repositoryInLocal: [{ folder: '/work/app', providerId: 'local-agent-host', sessionTypeId: 'copilotcli', noWorkspace: false, newComposer: true }],
+			repositoryInLocal: [{ folder: '/work/app', providerId: 'local-agent-host', sessionTypeId: 'teenva', noWorkspace: false, newComposer: true }],
 			repositoryInCloud: [{ folder: '/sandbox/cloud', providerId: 'cloud-agent-host', sessionTypeId: 'cloud-agent-host-alternate', noWorkspace: false, newComposer: true }],
 		});
 	});

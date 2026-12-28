@@ -83,7 +83,7 @@ function copilotLaunchDirectories(values: Readonly<Record<string, string | undef
 /**
  * The directories a chat launches in when it has none of its own, exactly as resume resolves them: the Copilot launch
  * pin of the chat's own database, else of the session database (only Teenva AI writes those keys, and a session URI's
- * scheme, such as `copilotcli:` or `ahp-session:`, does not tell its provider), else the chat's visible folders, else the
+ * scheme, such as `teenva:` or `ahp-session:`, does not tell its provider), else the chat's visible folders, else the
  * session's.
  */
 function resolveLaunchDirectories(session: string, chat: IImportedChat, visible: readonly string[] | undefined, reads: MirrorReads, sessionDirectories: readonly string[] | undefined): readonly string[] | undefined {

@@ -59,18 +59,18 @@ suite('ChatModelConfigurationStore', () => {
 	test('the production input delegate supplies the active chat and resolved owner to the picker', () => {
 		const instantiationService = store.add(new TestInstantiationService());
 		instantiationService.stub(IAgentHostConnectionsService, {
-			resolveSessionResourceIdentity: () => ({ connectionAuthority: 'local', backendSession: URI.parse('copilotcli:/owner') }),
+			resolveSessionResourceIdentity: () => ({ connectionAuthority: 'local', backendSession: URI.parse('teenva:/owner') }),
 		});
-		const widget = { viewModel: { sessionResource: URI.parse('agent-host-copilotcli:/owner#peer-one') } };
+		const widget = { viewModel: { sessionResource: URI.parse('agent-host-teenva:/owner#peer-one') } };
 		const input: ChatInputPart = Object.assign(Object.create(ChatInputPart.prototype), {
 			agentHostConnectionsService: instantiationService.get(IAgentHostConnectionsService),
 			_widget: widget,
 		});
 		const delegate = input['_createModelPickerDelegate']();
-		assert.deepStrictEqual([delegate.getChatSessionId?.(), delegate.getAgentSessionId?.()], ['agent-host-copilotcli:/owner#peer-one', 'owner']);
-		widget.viewModel.sessionResource = URI.parse('agent-host-copilotcli:/owner#peer-two');
-		assert.deepStrictEqual([delegate.getChatSessionId?.(), delegate.getAgentSessionId?.()], ['agent-host-copilotcli:/owner#peer-two', 'owner']);
-		widget.viewModel.sessionResource = URI.parse('agent-host-copilotcli:/untitled-draft');
+		assert.deepStrictEqual([delegate.getChatSessionId?.(), delegate.getAgentSessionId?.()], ['agent-host-teenva:/owner#peer-one', 'owner']);
+		widget.viewModel.sessionResource = URI.parse('agent-host-teenva:/owner#peer-two');
+		assert.deepStrictEqual([delegate.getChatSessionId?.(), delegate.getAgentSessionId?.()], ['agent-host-teenva:/owner#peer-two', 'owner']);
+		widget.viewModel.sessionResource = URI.parse('agent-host-teenva:/untitled-draft');
 		assert.strictEqual(delegate.getAgentSessionId?.(), undefined);
 	});
 
@@ -222,7 +222,7 @@ suite('ChatModelConfigurationStore', () => {
 	test('inheriting an explicit Auto tier into an empty input does not claim it for the new chat', () => {
 		const storage = store.add(new InMemoryStorageService());
 		const control = createControllableService();
-		control.setAutoModel('agent-host-copilotcli');
+		control.setAutoModel('agent-host-teenva');
 		control.setSchema({ properties: { tier: { enum: ['efficiency', 'intelligence'], default: 'intelligence' } } }, ['tier'], ['tier']);
 		const editor = createStore(storage, control.service);
 		editor.restoreModelConfiguration(MODEL, inheritAutoTierConfiguration({
@@ -756,7 +756,7 @@ suite('ChatModelConfigurationStore', () => {
 		});
 	});
 
-	for (const vendor of ['copilot', 'agent-host-copilotcli']) {
+	for (const vendor of ['copilot', 'agent-host-teenva']) {
 		test(`${vendor} scalar default reaches request configuration and updates only untouched drafts`, async () => {
 			const storage = store.add(new InMemoryStorageService());
 			const control = createControllableService();
@@ -802,9 +802,9 @@ suite('ChatModelConfigurationStore', () => {
 	}
 
 	for (const [vendor, sameMachine, expected] of [
-		['agent-host-copilotcli', true, 'intelligence'],
-		['agent-host-copilotcli', false, 'balance'],
-		['remote-server-copilotcli', true, 'balance'],
+		['agent-host-teenva', true, 'intelligence'],
+		['agent-host-teenva', false, 'balance'],
+		['remote-server-teenva', true, 'balance'],
 		['agent-host-claude', true, 'balance'],
 		['other-provider', true, 'balance'],
 	] as const) {
@@ -836,7 +836,7 @@ suite('ChatModelConfigurationStore', () => {
 			_serviceBrand: undefined, onDidChangeManagedSettings: Event.None, getManagedSettingValue: key => settings[key],
 			getManagedSettings: () => settings,
 		};
-		const configurations = ['agent-host-copilotcli', 'copilot'].map(vendor => {
+		const configurations = ['agent-host-teenva', 'copilot'].map(vendor => {
 			control.setAutoModel(vendor);
 			return JSON.parse(JSON.stringify(createStore(storage, control.service, () => true, managed, true).getModelConfiguration(MODEL)));
 		});
@@ -849,7 +849,7 @@ suite('ChatModelConfigurationStore', () => {
 	test('invalid and unsupported managed values clear the old default and log without persisting it', () => {
 		const storage = store.add(new InMemoryStorageService());
 		const control = createControllableService();
-		control.setAutoModel('agent-host-copilotcli');
+		control.setAutoModel('agent-host-teenva');
 		const changed = store.add(new Emitter<void>());
 		let value: string | boolean | undefined = '"intelligence"';
 		const managed: IManagedSettingsService = {
@@ -880,7 +880,7 @@ suite('ChatModelConfigurationStore', () => {
 	test('late account verification and scope withdrawal only update inherited new chats', async () => {
 		const storage = store.add(new InMemoryStorageService());
 		const control = createControllableService();
-		control.setAutoModel('agent-host-copilotcli');
+		control.setAutoModel('agent-host-teenva');
 		const scope = observableValue('test.managedScope', false);
 		const changed = store.add(new Emitter<void>());
 		let value: string | undefined = 'intelligence';
@@ -917,7 +917,7 @@ suite('ChatModelConfigurationStore', () => {
 	test('committed runtime defaults remain session state and never become saved user preferences', () => {
 		const storage = store.add(new InMemoryStorageService());
 		const control = createControllableService();
-		control.setAutoModel('agent-host-copilotcli');
+		control.setAutoModel('agent-host-teenva');
 		const editor = createStore(storage, control.service, () => false);
 		editor.restoreModelConfiguration(MODEL, { tier: 'intelligence', tierSource: 'session' });
 		control.fireModelsChanged();
@@ -1114,7 +1114,7 @@ suite('ChatModelConfigurationStore', () => {
 		});
 	}
 
-	for (const [name, policy, expected, vendor] of ['copilot', 'agent-host-copilotcli'].flatMap(vendor => [
+	for (const [name, policy, expected, vendor] of ['copilot', 'agent-host-teenva'].flatMap(vendor => [
 		['scalar', 'intelligence', 'intelligence', vendor],
 		['unsupported runtime wrapper', '{"overridable":"intelligence"}', 'balance', vendor],
 		['unmanaged', undefined, 'balance', vendor],

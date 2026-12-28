@@ -137,7 +137,7 @@ suite('Automation dialog creation', () => {
 		instantiationService.stub(IGitService, upcastPartial<IGitService>({ openRepository: async () => repository }));
 		const types = [{
 			providerId: 'host',
-			sessionType: { id: 'copilotcli', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.None },
+			sessionType: { id: 'teenva', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.None },
 		}];
 		const cloudTypes = [{ providerId: 'cloud', sessionType: { ...types[0].sessionType, id: 'cloud-agent', label: 'Cloud' } }];
 		const getSessionTypesForFolder = sessionOverrides?.getSessionTypesForFolder
@@ -1482,7 +1482,7 @@ suite('Automation dialog creation', () => {
 	for (const eligibility of ['cached', 'pending'] as const) {
 		test(`turning cloud on selects the repository of a ${eligibility} private checkout that cannot run Cloud itself`, async () => {
 			const target = observableValue<IAutomationWorkspaceTarget>('target', eligibility === 'cached' ? { workspace: REPOSITORY } : { pending: true, disabledReason: 'Checking repository access...' });
-			const types = [{ providerId: 'host', sessionType: { id: 'copilotcli', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.None } }];
+			const types = [{ providerId: 'host', sessionType: { id: 'teenva', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.None } }];
 			const cloudTypes = [{ providerId: 'cloud', sessionType: { ...types[0].sessionType, id: 'cloud-agent', label: 'Cloud' } }];
 			// Without the unified workspace picker, only the GitHub repository offers Cloud, not its local checkout.
 			const dialog = openDialog({}, cloudConfiguration(target), { getSessionTypesForFolder: uri => uri.scheme === GITHUB_REMOTE_FILE_SCHEME ? cloudTypes : types });
@@ -1689,7 +1689,7 @@ suite('Automation dialog creation', () => {
 		test(`${edit ? 'edit' : 'create'} Weekdays uses the time picker without a day picker`, async () => {
 			const automation: IAutomationDescriptor = {
 				id: 'weekdays', name: 'Weekday review', prompt: 'Review changes', enabled: false, createdAt: '', updatedAt: '',
-				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 				schedule: { interval: 'weekdays', scheduleHour: 17, scheduleMinute: 45, scheduleDay: 0 },
 			};
 			const dialog = openDialog(edit ? { existing: automation } : { initialValues: automation });
@@ -1710,7 +1710,7 @@ suite('Automation dialog creation', () => {
 		test(`${edit ? 'edit' : 'create'} Cron preserves its expression and foreign time zone in the dialog result`, async () => {
 			const automation: IAutomationDescriptor = {
 				id: 'cron', name: 'Cron review', prompt: 'Review changes', enabled: false, createdAt: '', updatedAt: '',
-				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 				schedule: {
 					interval: 'cron', cronExpression: edit ? '  */2  * * * MON-FRI  ' : '*/2 * * * MON-FRI',
 					cronTimeZone: 'Europe/Berlin', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0,
@@ -1726,7 +1726,7 @@ suite('Automation dialog creation', () => {
 		const dialog = openDialog({
 			initialValues: {
 				name: 'Cron review', prompt: 'Review changes',
-				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'copilotcli', isolation: { kind: 'folder' } },
+				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'teenva', isolation: { kind: 'folder' } },
 				schedule: { interval: 'cron', cronExpression: '*/2 * * * *', cronTimeZone: 'UTC', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
 			},
 		}, cloudConfiguration());
@@ -1745,7 +1745,7 @@ suite('Automation dialog creation', () => {
 	test('one-time definitions cannot lose their captured request or timestamp through the recurring editor', async () => {
 		const existing: IAutomationDescriptor = {
 			id: 'once', name: 'Captured request', prompt: 'Review changes', enabled: true, createdAt: '', updatedAt: '',
-			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 			schedule: { interval: 'once', runAt: '2027-01-01T10:00:00.000Z', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
 		};
 		let commits = 0;
@@ -1775,9 +1775,9 @@ suite('Automation dialog creation', () => {
 	test('duplicating foreign-time-zone Weekdays requires choosing a supported schedule', async () => {
 		const automation: IAutomationDescriptor = {
 			id: 'foreign-weekdays', name: 'Weekday review', prompt: 'Review changes', enabled: true, createdAt: '', updatedAt: '',
-			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 			schedule: { interval: 'custom', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			readOnlyReason: 'This automation uses a schedule that cannot be edited in VS Code.',
+			readOnlyReason: 'This automation uses a schedule that cannot be edited in Teenva Coder.',
 		};
 		let commits = 0;
 		const dialog = openDialog({ initialValues: automation, commit: async () => { commits++; } });
@@ -1817,7 +1817,7 @@ suite('Automation dialog creation', () => {
 		const dialog = openDialog({
 			initialValues: {
 				name: 'Weekday review', prompt: 'Review changes',
-				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'copilotcli', isolation: { kind: 'folder' } },
+				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'teenva', isolation: { kind: 'folder' } },
 				schedule: { interval: 'weekdays', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
 			},
 		}, cloudConfiguration());
@@ -1849,7 +1849,7 @@ suite('Automation dialog creation', () => {
 	test('preserves exact saved minutes and validates a local off-grid time when switching to Cloud', async () => {
 		const automation: IAutomationDescriptor = {
 			id: 'local-time', name: 'Time review', prompt: 'Review changes', enabled: false, createdAt: '', updatedAt: '',
-			target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'copilotcli', isolation: { kind: 'folder' } },
+			target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'teenva', isolation: { kind: 'folder' } },
 			schedule: { interval: 'weekly', scheduleHour: 23, scheduleMinute: 7, scheduleDay: 6 },
 		};
 		const dialog = openDialog({ initialValues: automation }, cloudConfiguration());
@@ -1890,7 +1890,7 @@ suite('Automation dialog creation', () => {
 		const dialog = openDialog({
 			initialValues: {
 				name: 'Time review', prompt: 'Review changes', enabled: false,
-				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'copilotcli', isolation: { kind: 'folder' } },
+				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'teenva', isolation: { kind: 'folder' } },
 				schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 7, scheduleDay: 1 },
 			},
 		}, cloudConfiguration());
@@ -2252,7 +2252,7 @@ suite('Automation dialog creation', () => {
 		assert.ok(result?.kind === 'create');
 		assert.deepStrictEqual({
 			toolsHidden, target: result.value.target, timeZone: result.value.schedule.timeZone, template: result.value.sessionTemplate,
-		}, { toolsHidden: 'none', target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' }, timeZone: undefined, template: undefined });
+		}, { toolsHidden: 'none', target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' }, timeZone: undefined, template: undefined });
 	});
 
 	test('turning cloud off in a duplicated cloud automation selects No workspace and Copilot', async () => {
@@ -2268,7 +2268,7 @@ suite('Automation dialog creation', () => {
 		dialog.saveButton.click();
 		const result = await dialog.result;
 		assert.deepStrictEqual({ startedInCloud, target: result?.value.target }, {
-			startedInCloud: 'true', target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			startedInCloud: 'true', target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 		});
 	});
 
@@ -2591,11 +2591,11 @@ suite('Automation dialog creation', () => {
 			initialValues: {
 				name: 'Review', prompt: 'Review changes', enabled: true,
 				schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
-				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'copilotcli', isolation: { kind: 'worktree', branch: 'release' } },
+				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'teenva', isolation: { kind: 'worktree', branch: 'release' } },
 			},
 		}, cloudConfiguration(), {
 			getSessionTypesForFolder: () => [
-				{ providerId: 'host', sessionType: { id: 'copilotcli', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.None, supportsWorktreeConfiguration: true } },
+				{ providerId: 'host', sessionType: { id: 'teenva', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.None, supportsWorktreeConfiguration: true } },
 				{ providerId: 'cloud', sessionType: { id: 'cloud-agent', label: 'Cloud', icon: Codicon.cloud, authRequirement: SessionTypeAuthRequirement.None } },
 			],
 			createAutomationSession: (_uri, options) => {
@@ -3111,7 +3111,7 @@ suite('Automation dialog creation', () => {
 	test('preserves the collapsed customization summary when duration controls are present', async () => {
 		const existing: IAutomationDescriptor = {
 			id: 'existing', name: 'Review', prompt: 'Review changes',
-			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 			schedule: { interval: 'manual', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 }, enabled: true, createdAt: '', updatedAt: '',
 		};
 		let existingId: string | undefined;
@@ -3239,7 +3239,7 @@ suite('Automation dialog creation', () => {
 	test('a failed customization load describes whether an edit keeps the saved selection', async () => {
 		const existing: IAutomationDescriptor = {
 			id: 'existing', name: 'Review', prompt: 'Review changes',
-			target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'copilotcli', isolation: { kind: 'folder' } },
+			target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'teenva', isolation: { kind: 'folder' } },
 			schedule: { interval: 'manual', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 }, enabled: true, createdAt: '', updatedAt: '',
 		};
 		const requests: DeferredPromise<readonly IAutomationCustomizationChoice[] | undefined>[] = [];
@@ -3288,7 +3288,7 @@ suite('Automation dialog creation', () => {
 			assert.ok(result?.kind === 'create');
 			assert.deepStrictEqual(result.value, {
 				name, prompt,
-				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 				schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 				enabled: true,
 			});
@@ -3421,7 +3421,7 @@ suite('Automation dialog creation', () => {
 	test('preserves a supplied quick-chat target and custom name', async () => {
 		const initialValues = {
 			name: ' Custom title ', prompt: 'Review changes',
-			target: { kind: 'quickChat' as const, providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat' as const, providerId: 'host', sessionTypeId: 'teenva' },
 			schedule: { interval: 'daily' as const, scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 			enabled: true,
 		};
@@ -3435,7 +3435,7 @@ suite('Automation dialog creation', () => {
 		test(`preserves a supplied title and workspace when ${editing ? 'editing' : 'creating'}`, async () => {
 			const existing: IAutomationDescriptor = {
 				id: 'existing', name: 'My custom title', prompt: 'Review changes',
-				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'copilotcli', isolation: { kind: 'folder' } },
+				target: { kind: 'workspace', folderUri: FOLDER, providerId: 'host', sessionTypeId: 'teenva', isolation: { kind: 'folder' } },
 				schedule: { interval: 'manual', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 				enabled: false, createdAt: '', updatedAt: '',
 			};
@@ -3507,7 +3507,7 @@ suite('Automation dialog creation', () => {
 	test('clears only the end date of a disabled automation without changing enablement or schedule', async () => {
 		const existing: IAutomationDescriptor = {
 			id: 'existing', name: 'Expired automation', prompt: 'Review changes',
-			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 			schedule: { interval: 'manual', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 			enabled: false, createdAt: '', updatedAt: '',
 			disableConditions: buildAutomationDisableConditions('2000-01-21T17:24:37.123Z'),
@@ -3526,7 +3526,7 @@ suite('Automation dialog creation', () => {
 		const dialog = openDialog({
 			initialValues: {
 				name: 'Calendar review', prompt: 'Review changes',
-				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 				schedule: { interval: 'manual', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 				disableConditions: buildAutomationDisableConditions(date), enabled: false,
 			}
@@ -3623,7 +3623,7 @@ suite('Automation dialog creation', () => {
 			const dialog = openDialog({
 				initialValues: {
 					name: 'Capped automation', prompt: 'Review changes',
-					target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+					target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 					schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 					enabled: true, disableConditions: [cap, ...buildAutomationDisableConditions(date)],
 				}
@@ -3649,7 +3649,7 @@ suite('Automation dialog creation', () => {
 		test(`preserves agent-configured end dates until explicitly changed when ${editing ? 'editing' : 'duplicating'}`, async () => {
 			const existing: IAutomationDescriptor = {
 				id: 'dated', name: 'Nightly review', prompt: 'Review changes',
-				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 				schedule: { interval: 'hourly', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
 				enabled: true, createdAt: '', updatedAt: '',
 				disableConditions: [{ kind: AutomationDisableConditionKind.AfterDate, date: '2099-01-01T08:00:00Z' }],
@@ -3882,7 +3882,7 @@ suite('Automation dialog layout', () => {
 		handle.showTargetValidationError(validation.sessionTypeError);
 		const unavailable = validationPresentation();
 		state.providerId = 'remote';
-		state.sessionTypeId = 'copilotcli';
+		state.sessionTypeId = 'teenva';
 		updateSaveButtonState(undefined, state, validation, form, handle.getPrompt, handle.getBranch, sessionsManagementService, true, 'local');
 		handle.showTargetValidationError(validation.sessionTypeError);
 		const crossHost = validationPresentation();
@@ -3990,7 +3990,7 @@ suite('Automation dialog layout', () => {
 			id: 'host:ahp-automation:/existing',
 			name: 'Review',
 			prompt: 'Review changes',
-			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
 			enabled: true,
 			createdAt: '2026-01-01T00:00:00Z',
@@ -4214,7 +4214,7 @@ function createFormState(overrides?: Partial<IFormState>): IFormState {
 		isQuickChat: false,
 		folderUri: FOLDER,
 		providerId: 'default-copilot',
-		sessionTypeId: 'copilotcli',
+		sessionTypeId: 'teenva',
 		isolationMode: 'worktree',
 		branch: undefined,
 		enabled: true,
@@ -4842,8 +4842,8 @@ suite('Automation dialog target validation', () => {
 		test(`validates the retained host, workspace, and session type before ${editing ? 'saving' : 'creating'}`, () => {
 			const remoteFolder = URI.parse('vscode-remote://ssh-remote+host/workspace');
 			const sessionsManagementService = upcastPartial<ISessionsManagementService>({
-				isNewSessionTargetAvailable: (folder, options) => isEqual(folder, remoteFolder) && options?.providerId === 'remote' && options.sessionTypeId === 'copilotcli',
-				isQuickChatTargetAvailable: options => options?.providerId === 'remote' && options.sessionTypeId === 'copilotcli',
+				isNewSessionTargetAvailable: (folder, options) => isEqual(folder, remoteFolder) && options?.providerId === 'remote' && options.sessionTypeId === 'teenva',
+				isQuickChatTargetAvailable: options => options?.providerId === 'remote' && options.sessionTypeId === 'teenva',
 			});
 			const state = createFormState({ providerId: 'remote', isQuickChat: true, folderUri: undefined, isolationMode: undefined });
 			const validation: IValidationState = { nameError: undefined, promptError: undefined, folderError: undefined, sessionTypeError: undefined, branchError: undefined };
@@ -4865,7 +4865,7 @@ suite('Automation dialog target validation', () => {
 			state.isQuickChat = true;
 			state.folderUri = undefined;
 			const unavailableQuickChatType = validate();
-			state.sessionTypeId = 'copilotcli';
+			state.sessionTypeId = 'teenva';
 
 			const workspaceError = 'The selected Agent Host and session type cannot use this workspace. Choose another workspace or session type.';
 			assert.deepStrictEqual({
@@ -4949,10 +4949,10 @@ suite('Automation branch picker', () => {
 			getSessionTypesForFolder: () => providerAvailable ? [{
 				providerId: state.providerId ?? 'default-copilot',
 				sessionType: {
-					id: state.sessionTypeId ?? 'copilotcli',
+					id: state.sessionTypeId ?? 'teenva',
 					label: 'Copilot',
 					icon: Codicon.copilot,
-					supportsWorktreeConfiguration: state.sessionTypeId === 'copilotcli',
+					supportsWorktreeConfiguration: state.sessionTypeId === 'teenva',
 					authRequirement: SessionTypeAuthRequirement.GitHub,
 				},
 			}] : [],
@@ -5205,7 +5205,7 @@ suite('Automation branch picker', () => {
 
 	test('enables Worktree branches for agent-host Copilot CLI', async () => {
 		const { container } = createItem({
-			state: createFormState({ providerId: 'local-agent-host', sessionTypeId: 'copilotcli' }),
+			state: createFormState({ providerId: 'local-agent-host', sessionTypeId: 'teenva' }),
 		});
 		await timeout(0);
 		const trigger = container.querySelector<HTMLElement>('.automation-form-branch-slot');

@@ -50,7 +50,7 @@ suite('OpenSubagentChatActionViewItemContribution', () => {
 			onDidChangeLanguageModels: Event.None,
 			lookupLanguageModel: () => undefined,
 		});
-		const resource = URI.parse('agent-host-copilotcli:/session');
+		const resource = URI.parse('agent-host-teenva:/session');
 		const chats = observableValue<readonly IChat[]>('chats', Array.from({ length: 173 }, (_, index) =>
 			upcastPartial<IChat>({ resource: resource.with({ fragment: `worker-${index}` }) })));
 		const session = upcastPartial<ITestSessionWithChat>({
@@ -103,10 +103,10 @@ suite('OpenSubagentChatActionViewItemContribution', () => {
 	});
 
 	for (const toSide of [undefined, true]) {
-		for (const parentSessionResource of [undefined, 'agent-host-copilotcli:/session#peer']) {
+		for (const parentSessionResource of [undefined, 'agent-host-teenva:/session#peer']) {
 			test(`opens subagents beside their parent through the sessions service (toSide=${toSide}, parent=${parentSessionResource})`, async () => {
 				const instantiationService = workbenchInstantiationService(undefined, store);
-				const resource = URI.parse('agent-host-copilotcli:/session');
+				const resource = URI.parse('agent-host-teenva:/session');
 				const chat = upcastPartial<IChat>({ resource: resource.with({ fragment: 'subagent/launch' }) });
 				const session = upcastPartial<ITestSessionWithChat>({
 					sessionId: 'session',
@@ -163,7 +163,7 @@ suite('OpenSubagentChatActionViewItemContribution', () => {
 	}
 
 	test('looks a subagent up in the sessions of the grid\'s slots in their order, skipping the new-session slot', async () => {
-		const resource = URI.parse('agent-host-copilotcli:/first');
+		const resource = URI.parse('agent-host-teenva:/first');
 		const sessionOf = (id: string) => upcastPartial<ITestSessionWithChat>({
 			sessionId: id, providerId: LOCAL_AGENT_HOST_PROVIDER_ID, resource: resource.with({ path: `/${id}` }),
 			chats: constObservable([upcastPartial<IChat>({ resource: resource.with({ path: `/${id}`, fragment: 'shared' }) })]),
@@ -205,7 +205,7 @@ suite('OpenSubagentChatActionViewItemContribution', () => {
 
 	test('opens a subagent from a chat window that is not the active session through the session its host shows', async () => {
 		const instantiationService = workbenchInstantiationService(undefined, store);
-		const resource = URI.parse('agent-host-copilotcli:/session');
+		const resource = URI.parse('agent-host-teenva:/session');
 		const parent = upcastPartial<IChat>({ resource: resource.with({ fragment: 'main' }) });
 		const subagent = upcastPartial<IChat>({ resource: resource.with({ fragment: 'subagent/launch' }) });
 		const windowSession = upcastPartial<ITestSessionWithChat>({ sessionId: 'session', resource, chats: constObservable([parent, subagent]), detachedChat: parent.resource });
@@ -233,7 +233,7 @@ suite('OpenSubagentChatActionViewItemContribution', () => {
 			onDidChangeLanguageModels: Event.None,
 			lookupLanguageModel: () => undefined,
 		});
-		const resource = URI.parse('agent-host-copilotcli:/session');
+		const resource = URI.parse('agent-host-teenva:/session');
 		const parent = upcastPartial<IChat>({ resource: URI.parse('vendor-chat:/workers/parent') });
 		const nested = upcastPartial<IChat>({ resource: URI.parse('vendor-chat:/workers/nested?revision=2') });
 		const session = upcastPartial<ITestSessionWithChat>({
@@ -310,11 +310,11 @@ suite('OpenSubagentChatActionViewItem', () => {
 
 	test('shows the subagent model unless it matches the parent model', () => {
 		assert.deepStrictEqual([
-			shouldShowSubagentModel(undefined, 'agent-host-copilotcli:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
+			shouldShowSubagentModel(undefined, 'agent-host-teenva:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
 			shouldShowSubagentModel('GPT-5.6 Sol', undefined, undefined, undefined),
-			shouldShowSubagentModel('gpt-5.6-sol', 'agent-host-copilotcli:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
-			shouldShowSubagentModel('GPT-5.6 Sol', 'agent-host-copilotcli:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
-			shouldShowSubagentModel('Claude Opus 4.8', 'agent-host-copilotcli:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
+			shouldShowSubagentModel('gpt-5.6-sol', 'agent-host-teenva:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
+			shouldShowSubagentModel('GPT-5.6 Sol', 'agent-host-teenva:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
+			shouldShowSubagentModel('Claude Opus 4.8', 'agent-host-teenva:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
 		], [
 			false,
 			true,
@@ -327,16 +327,16 @@ suite('OpenSubagentChatActionViewItem', () => {
 	test('shows a concrete model under an Auto parent but never shows Auto itself', () => {
 		assert.deepStrictEqual([
 			// Auto names no real model, so it is never worth showing.
-			shouldShowSubagentModel('Auto', 'agent-host-copilotcli:auto', 'Auto', 'auto'),
-			shouldShowSubagentModel('Auto', 'agent-host-copilotcli:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
+			shouldShowSubagentModel('Auto', 'agent-host-teenva:auto', 'Auto', 'auto'),
+			shouldShowSubagentModel('Auto', 'agent-host-teenva:gpt-5.6-sol', 'GPT-5.6 Sol', 'gpt-5.6-sol'),
 			// Under Auto the routed model is new information, even when it is what Auto picked.
-			shouldShowSubagentModel('GPT-5.6 Sol', 'agent-host-copilotcli:auto', 'Auto', 'auto'),
-			shouldShowSubagentModel('Claude Opus 4.8', 'agent-host-copilotcli:auto', 'Auto', 'auto'),
+			shouldShowSubagentModel('GPT-5.6 Sol', 'agent-host-teenva:auto', 'Auto', 'auto'),
+			shouldShowSubagentModel('Claude Opus 4.8', 'agent-host-teenva:auto', 'Auto', 'auto'),
 			// The parent resolved to this very model, yet its chip still only says "Auto".
-			shouldShowSubagentModel('gpt-5.6-sol', 'agent-host-copilotcli:auto', 'Auto', 'gpt-5.6-sol'),
+			shouldShowSubagentModel('gpt-5.6-sol', 'agent-host-teenva:auto', 'Auto', 'gpt-5.6-sol'),
 			// The picker moved to Auto after the request started, but the request itself
 			// ran on a concrete model, so a matching subagent model is still redundant.
-			shouldShowSubagentModel('gpt-5.6-sol', 'agent-host-copilotcli:gpt-5.6-sol', 'Auto', 'auto'),
+			shouldShowSubagentModel('gpt-5.6-sol', 'agent-host-teenva:gpt-5.6-sol', 'Auto', 'auto'),
 		], [
 			false,
 			false,

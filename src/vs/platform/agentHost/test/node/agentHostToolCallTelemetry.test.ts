@@ -352,7 +352,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-1', 'bash');
+		toolStart('turn-1', 'tc-1', 'run_terminal');
 		fire(chatToolCallReady('turn-1', 'tc-1', 'run', { confirmed: ToolCallConfirmationReason.NotNeeded }));
 		toolComplete('turn-1', 'tc-1', { success: true, pastTenseMessage: 'ran' });
 		completeTurn('turn-1');
@@ -362,7 +362,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 			data: {
 				result: 'success',
 				chatSessionId: sessionKey,
-				toolId: 'bash',
+				toolId: 'run_terminal',
 				toolExtensionId: undefined,
 				toolSourceKind: 'agentHost',
 				toolCallId: 'tc-1',
@@ -380,7 +380,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 				agentSessionId: 'session-1',
 				chatSessionId: getTelemetryChatSessionId(defaultChatUri),
 				isSubagentSession: false,
-				toolId: 'bash',
+				toolId: 'run_terminal',
 				toolExtensionId: undefined,
 				toolSourceKind: 'agentHost',
 				toolCallId: 'tc-1',
@@ -404,7 +404,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 			agent.fireProgress({ kind: 'subagent_started', chat: URI.parse(defaultChatUri), toolCallId, agentName: 'agent', agentDisplayName: 'Agent', ...phase });
 			const turnId = stateManager.getActiveTurnId(chatUri) ?? 'missing-subagent-turn';
 			const fireOnChat = (action: ChatAction) => agent.fireProgress({ kind: 'action', resource: URI.parse(chatUri), action });
-			fireOnChat(chatToolCallStart(turnId, `${toolCallId}-view`, 'view', 'view'));
+			fireOnChat(chatToolCallStart(turnId, `${toolCallId}-view`, 'read_files', 'read_files'));
 			fireOnChat(chatToolCallComplete(turnId, `${toolCallId}-view`, { success: true, pastTenseMessage: 'viewed' }));
 			agent.fireProgress({ kind: 'subagent_completed', chat: URI.parse(defaultChatUri), toolCallId });
 		};
@@ -429,7 +429,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 			devDeviceId: 'client-dev-device-id',
 		};
 		startTurn('turn-client', 'hello', 'model-a', clientContext);
-		toolStart('turn-client', 'tool-client', 'grep');
+		toolStart('turn-client', 'tool-client', 'search');
 		toolComplete('turn-client', 'tool-client', { success: true, pastTenseMessage: 'searched' });
 		completeTurn('turn-client');
 
@@ -586,7 +586,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-client', 'run_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
+		toolStart('turn-1', 'tc-client', 'client_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
 		fire(chatToolCallReady('turn-1', 'tc-client', 'run tests', { confirmed: ToolCallConfirmationReason.NotNeeded }));
 		toolComplete('turn-1', 'tc-client', { success: true, pastTenseMessage: 'ran tests' });
 		completeTurn('turn-1');
@@ -596,7 +596,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 			data: {
 				result: 'success',
 				chatSessionId: sessionKey,
-				toolId: `sha256:${createHash('sha256').update('run_tests').digest('hex')}`,
+				toolId: `sha256:${createHash('sha256').update('client_tests').digest('hex')}`,
 				toolExtensionId: undefined,
 				toolSourceKind: 'client',
 				toolCallId: 'tc-client',
@@ -615,7 +615,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 
 		toolStart('turn-1', 'tc-invented', 'view_range');
 		toolComplete('turn-1', 'tc-invented', { success: false, pastTenseMessage: 'failed', error: { message: 'Tool \'view_range\' does not exist.', code: 'toolNotFound' } });
-		toolStart('turn-1', 'tc-builtin', 'view');
+		toolStart('turn-1', 'tc-builtin', 'read_files');
 		toolComplete('turn-1', 'tc-builtin', { success: false, pastTenseMessage: 'failed', error: { message: 'Tool \'view\' does not exist.', code: 'failure' } });
 		completeTurn('turn-1');
 
@@ -625,11 +625,11 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		}, {
 			agentHost: [
 				{ toolId: 'sha256:b1b0f926bc4dc5674c68deada71063cce11c72f399077f1252ae347f1939c1e0', toolSourceKind: 'unknown', result: 'error', errorCode: 'toolNotFound' },
-				{ toolId: 'view', toolSourceKind: 'agentHost', result: 'error', errorCode: 'failure' },
+				{ toolId: 'read_files', toolSourceKind: 'agentHost', result: 'error', errorCode: 'failure' },
 			],
 			legacy: [
 				{ toolId: 'sha256:b1b0f926bc4dc5674c68deada71063cce11c72f399077f1252ae347f1939c1e0', toolSourceKind: 'unknown' },
-				{ toolId: 'view', toolSourceKind: 'agentHost' },
+				{ toolId: 'read_files', toolSourceKind: 'agentHost' },
 			],
 		});
 	});
@@ -642,14 +642,14 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		]);
 		startTurn('turn-1', 'hello', 'auto');
 
-		toolStart('turn-1', 'tc-model', 'read_file');
+		toolStart('turn-1', 'tc-model', 'client_read');
 		fire({ type: ActionType.ChatUsage, turnId: 'turn-1', usage: { model: 'gpt-5.5' } });
 		toolComplete('turn-1', 'tc-model', { success: true, pastTenseMessage: 'read file' });
 
 		assert.deepStrictEqual(toolEvents()[0].data, {
 			result: 'success',
 			chatSessionId: sessionKey,
-			toolId: `sha256:${createHash('sha256').update('read_file').digest('hex')}`,
+			toolId: `sha256:${createHash('sha256').update('client_read').digest('hex')}`,
 			toolExtensionId: undefined,
 			toolSourceKind: 'agentHost',
 			toolCallId: 'tc-model',
@@ -667,7 +667,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		startTurn('turn-1');
 
 		fire({ type: ActionType.ChatUsage, turnId: 'turn-1', usage: { model: 'gpt-5.5' } });
-		toolStart('turn-1', 'tc-model', 'read_file');
+		toolStart('turn-1', 'tc-model', 'client_read');
 		toolComplete('turn-1', 'tc-model', { success: true, pastTenseMessage: 'read file' });
 
 		assert.deepStrictEqual(toolEvents()[0].data.model, { trusted: true, value: 'gpt-5.5' });
@@ -678,7 +678,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		agent.setModels([{ provider: 'mock', id: 'claude-sonnet', name: 'Claude Sonnet', supportsVision: false }]);
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-model', 'read_file');
+		toolStart('turn-1', 'tc-model', 'client_read');
 		toolComplete('turn-1', 'tc-model', { success: true, pastTenseMessage: 'read file' });
 		assert.strictEqual(toolEvents().length, 0);
 		fire({ type: ActionType.ChatUsage, turnId: 'turn-1', usage: { model: 'claude-sonnet' } });
@@ -690,7 +690,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-read', 'read_file');
+		toolStart('turn-1', 'tc-read', 'client_read');
 		toolComplete('turn-1', 'tc-read', {
 			success: true,
 			pastTenseMessage: 'read files',
@@ -719,14 +719,14 @@ suite('AgentSideEffects — tool call telemetry', () => {
 				toolInput: '{}',
 			},
 		});
-		toolStart('turn-1', 'tc-late-client', 'run_tests');
+		toolStart('turn-1', 'tc-late-client', 'client_tests');
 		agent.fireProgress({
 			kind: 'pending_confirmation',
 			chat: URI.parse(defaultChatUri),
 			state: {
 				status: ToolCallStatus.PendingConfirmation,
 				toolCallId: 'tc-late-client',
-				toolName: 'run_tests',
+				toolName: 'client_tests',
 				displayName: 'Run Tests',
 				contributor: { kind: ToolCallContributorKind.Client, clientId: 'client-1' },
 				invocationMessage: 'Running tests',
@@ -776,7 +776,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-err', 'bash');
+		toolStart('turn-1', 'tc-err', 'run_terminal');
 		toolComplete('turn-1', 'tc-err', { success: false, pastTenseMessage: 'boom', error: { message: 'bridge call \'session_effect\' failed to schedule: GenericFailure', code: 'failure' } });
 		completeTurn('turn-1');
 
@@ -788,7 +788,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 			legacy: {
 				result: 'error',
 				chatSessionId: sessionKey,
-				toolId: 'bash',
+				toolId: 'run_terminal',
 				toolExtensionId: undefined,
 				toolSourceKind: 'agentHost',
 				toolCallId: 'tc-err',
@@ -803,7 +803,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 				agentSessionId: 'session-1',
 				chatSessionId: getTelemetryChatSessionId(defaultChatUri),
 				isSubagentSession: false,
-				toolId: 'bash',
+				toolId: 'run_terminal',
 				toolExtensionId: undefined,
 				toolSourceKind: 'agentHost',
 				toolCallId: 'tc-err',
@@ -822,7 +822,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-dup', 'bash');
+		toolStart('turn-1', 'tc-dup', 'run_terminal');
 		toolComplete('turn-1', 'tc-dup', { success: true, pastTenseMessage: 'ran' });
 		toolComplete('turn-1', 'tc-dup', { success: true, pastTenseMessage: 'ran' });
 		completeTurn('turn-1');
@@ -840,7 +840,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-inflight', 'bash');
+		toolStart('turn-1', 'tc-inflight', 'run_terminal');
 		fire({ type: ActionType.ChatTurnCancelled, turnId: 'turn-1', duration: 1000 });
 		// A late completion after the turn ended must not emit: the start entry
 		// was cleared, so there is no timing to report.
@@ -879,7 +879,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-client-stall', 'run_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
+		toolStart('turn-1', 'tc-client-stall', 'client_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
 		fire(chatToolCallReady('turn-1', 'tc-client-stall', 'Run tests', { confirmationTitle: 'Run tests' }));
 		fire({
 			type: ActionType.ChatToolCallConfirmed,
@@ -899,7 +899,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 				isSubagentSession: false,
 				blockerKind: SessionInputRequestKind.ToolClientExecution,
 				toolCallId: 'tc-client-stall',
-				toolId: `sha256:${createHash('sha256').update('run_tests').digest('hex')}`,
+				toolId: `sha256:${createHash('sha256').update('client_tests').digest('hex')}`,
 				toolSourceKind: 'client',
 				executorClientConnectionState: 'unknown',
 				stalledTimeMs: true,
@@ -913,7 +913,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-disconnected', 'run_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
+		toolStart('turn-1', 'tc-disconnected', 'client_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
 		fire(chatToolCallReady('turn-1', 'tc-disconnected', 'Run tests', { confirmed: ToolCallConfirmationReason.NotNeeded }));
 
 		await timeout(5 * 60 * 1000);
@@ -925,7 +925,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-complete', 'run_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
+		toolStart('turn-1', 'tc-complete', 'client_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
 		fire(chatToolCallReady('turn-1', 'tc-complete', 'Run tests', { confirmed: ToolCallConfirmationReason.NotNeeded }));
 		toolComplete('turn-1', 'tc-complete', { success: true, pastTenseMessage: 'ran tests' });
 
@@ -945,7 +945,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		setupSession();
 		startTurn('turn-1');
 
-		toolStart('turn-1', 'tc-recovered', 'run_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
+		toolStart('turn-1', 'tc-recovered', 'client_tests', { kind: ToolCallContributorKind.Client, clientId: 'client-1' });
 		fire(chatToolCallReady('turn-1', 'tc-recovered', 'Run tests', { confirmed: ToolCallConfirmationReason.NotNeeded }));
 
 		await timeout(5 * 60 * 1000);
@@ -960,7 +960,7 @@ suite('AgentSideEffects — tool call telemetry', () => {
 				isSubagentSession: false,
 				blockerKind: SessionInputRequestKind.ToolClientExecution,
 				toolCallId: 'tc-recovered',
-				toolId: `sha256:${createHash('sha256').update('run_tests').digest('hex')}`,
+				toolId: `sha256:${createHash('sha256').update('client_tests').digest('hex')}`,
 				toolSourceKind: 'client',
 				executorClientConnectionState: 'connected',
 				result: 'success',

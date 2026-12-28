@@ -1523,7 +1523,7 @@ interface ICreateChatRequest {
 
 /**
  * Resolves a session identifier — accepting either a backend session URI
- * (`copilotcli:/…` from `list_sessions`) or an `agent-host-session://…` open
+ * (`teenva:/…` from `list_sessions`) or an `agent-host-session://…` open
  * link (as returned by `create_session`/`get_current_session`) — against the
  * set of known sessions. Returns `undefined` when it matches no known session.
  */

@@ -141,6 +141,12 @@ class SessionsSetUpWidget extends Disposable {
 			return;
 		}
 
+		if (!isWeb) {
+			// The Teenva agent brings its own model, so the window never waits for a GitHub account.
+			void this._proceedWithoutGitHub().finally(() => this._initialSetupFlow = false);
+			return;
+		}
+
 		// Learn when the default account resolves so the conditional-auth reaction
 		// can tell "signed out" from "not resolved yet". On first load the account
 		// is populated silently (no change event fires), so awaiting it once is the
@@ -153,19 +159,8 @@ class SessionsSetUpWidget extends Disposable {
 			this._onProviderAvailabilityChanged();
 		});
 
-		if (isWeb) {
-			void this._checkWebAuth().finally(() => this._initialSetupFlow = false);
-			this._watchWebAuth();
-			return;
-		}
-
-		const isFirstLaunch = !this.storageService.getBoolean(WELCOME_COMPLETE_KEY, StorageScope.APPLICATION, false);
-
-		if (isFirstLaunch) {
-			void this._showWelcome(true).finally(() => this._initialSetupFlow = false);
-		} else {
-			void this._watchSignInState().finally(() => this._initialSetupFlow = false);
-		}
+		void this._checkWebAuth().finally(() => this._initialSetupFlow = false);
+		this._watchWebAuth();
 	}
 
 	private async _checkWebAuth(): Promise<void> {

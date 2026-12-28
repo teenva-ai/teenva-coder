@@ -51,7 +51,7 @@ class AgentHostSettingsContribution extends Disposable implements IWorkbenchCont
 
 registerWorkbenchContribution2(AgentHostSettingsContribution.ID, AgentHostSettingsContribution, WorkbenchPhase.AfterRestored);
 
-/** Matches local agent-host session types (e.g. `agent-host-copilotcli`), excluding `remote-*` targets which this ambient-only command does not support. */
+/** Matches local agent-host session types (e.g. `agent-host-teenva`), excluding `remote-*` targets which this ambient-only command does not support. */
 const LOCAL_AGENT_HOST_SESSION_TYPE_RE = /^agent-host-/;
 
 const agentHostSettingsPrecondition = ContextKeyExpr.and(

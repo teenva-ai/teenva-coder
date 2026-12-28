@@ -38,7 +38,7 @@ suite('AgentHostOpenSessionLinkOpenerContribution', () => {
 				let opener: IOpener | undefined;
 				const opened: Parameters<IChatWidgetService['openSession']>[] = [];
 				const backend = URI.parse('ahp-session:/session');
-				const client = URI.parse('agent-host-copilotcli:/session');
+				const client = URI.parse('agent-host-teenva:/session');
 				store.add(new AgentHostOpenSessionLinkOpenerContribution(
 					new class extends mock<IOpenerService>() {
 						override registerOpener(value: IOpener): IDisposable { opener = value; return Disposable.None; }
@@ -92,7 +92,7 @@ suite('AgentHostOpenSessionLinkOpenerContribution', () => {
 
 	test('opens session links in an editor when chat.viewSessions.openChatIn is editorArea, revealing an existing editor like a file', async () => {
 		const backend = URI.parse('ahp-session:/session');
-		const client = URI.parse('agent-host-copilotcli:/session');
+		const client = URI.parse('agent-host-teenva:/session');
 		const results: Record<string, unknown> = {};
 		for (const [name, existingViewContext, openToSide] of [
 			// No widget: the session is not open, or only as an inactive tab; the editor service looks for that tab.
@@ -410,7 +410,7 @@ suite('AgentHostOpenSessionLinkOpenerContribution', () => {
 			}
 		};
 
-		const sessionResource = URI.parse('agent-host-copilotcli:/session');
+		const sessionResource = URI.parse('agent-host-teenva:/session');
 		const timing = { created: 1, lastRequestStarted: 1, lastRequestEnded: 1 };
 		const peerChat: IChatSessionItem = {
 			resource: sessionResource.with({ fragment: 'peer-chat' }),
@@ -462,7 +462,7 @@ suite('AgentHostOpenSessionLinkOpenerContribution', () => {
 		));
 
 		assert.ok(registeredOpener);
-		const link = URI.parse(buildOpenSessionLinkUri('copilotcli:/session', 'peer-chat'));
+		const link = URI.parse(buildOpenSessionLinkUri('teenva:/session', 'peer-chat'));
 		const opened = await registeredOpener.open(link);
 		const watcher = store.add(providers.get('workbench.agentChatLinkPresentation')!.createLinkPresentationWatcher(link));
 		const presentation = await waitForState(watcher.presentation, value => value?.title === peerChat.label);
@@ -473,7 +473,7 @@ suite('AgentHostOpenSessionLinkOpenerContribution', () => {
 			presentation: presentation && { kind: presentation.kind, title: presentation.title, status: presentation.status?.kind },
 		}, {
 			opened: true,
-			openedResource: 'agent-host-copilotcli:/session#peer-chat',
+			openedResource: 'agent-host-teenva:/session#peer-chat',
 			presentation: { kind: 'chat', title: 'Hi', status: 'warning' },
 		});
 	});

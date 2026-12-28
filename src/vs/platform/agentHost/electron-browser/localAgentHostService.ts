@@ -651,9 +651,9 @@ export class LocalAgentHostServiceClient extends Disposable implements IAgentHos
 	}
 
 	createSession(config?: IAgentCreateSessionConfig): Promise<URI> {
-		if (config?.provider === 'copilotcli' && !config.workingDirectories?.length) {
+		if (config?.provider === 'teenva' && !config.workingDirectories?.length) {
 			config = { ...config, sessionSyncWorkspace: { kind: 'workspaceless' } };
-		} else if (config?.provider === 'copilotcli' && config.workingDirectories?.length === 1 && config.workingDirectories[0].scheme === Schemas.file) {
+		} else if (config?.provider === 'teenva' && config.workingDirectories?.length === 1 && config.workingDirectories[0].scheme === Schemas.file) {
 			const directory = config.workingDirectories[0];
 			const explicitWorkspace = readSessionMultiRootMetadata(config._meta);
 			const editorFolder = getAgentHostClientType(this._clientInfo) === AgentHostClientType.EditorWindow

@@ -134,7 +134,7 @@ suite('OpenAgentsWindowSystemWideKeybindingTip', () => {
 			unsupported: createTip(false).provider.provideTip(),
 		}, {
 			tipId: 'sessions.openAgentsWindowSystemWideKeybinding',
-			content: '**Tip:** [Enable ⌃⌘A](command:sessions.action.enableOpenAgentsWindowSystemWideKeybinding) to open the Agents Window from any app while VS Code is running.',
+			content: '**Tip:** [Enable ⌃⌘A](command:sessions.action.enableOpenAgentsWindowSystemWideKeybinding) to open the Agents Window from any app while Teenva Coder is running.',
 			enabledCommands: [ENABLE_OPEN_AGENTS_WINDOW_SYSTEM_WIDE_KEYBINDING_COMMAND_ID],
 			afterBinding: undefined,
 			unsupported: undefined,

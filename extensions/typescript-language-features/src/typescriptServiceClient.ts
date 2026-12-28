@@ -101,7 +101,7 @@ export const emptyAuthority = 'ts-nul-authority';
 
 export const inMemoryResourcePrefix = '^';
 
-export const copilotChatExtensionId = 'github.copilot-chat';
+export const copilotChatExtensionId = 'teenva.agent-chat';
 
 interface WatchEvent {
 	updated?: Set<string>;

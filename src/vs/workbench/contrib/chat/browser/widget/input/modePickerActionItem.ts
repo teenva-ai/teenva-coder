@@ -40,7 +40,7 @@ import { IOpenerService } from '../../../../../../platform/opener/common/opener.
 import { IWorkbenchAssignmentService } from '../../../../../services/assignment/common/assignmentService.js';
 
 /** Agent Host execution mode (Cursor-style Plan / Autopilot), orthogonal to Ask vs Agent. */
-export type AgentHostExecutionMode = 'interactive' | 'plan' | 'autopilot';
+export type AgentHostExecutionMode = 'interactive' | 'plan' | 'ask' | 'autopilot';
 
 /** Visible mode chip color. Cursor uses gray Agent, blue Ask, and yellow Plan. */
 export type ModePickerTone = 'agent' | 'ask' | 'plan' | 'autopilot' | 'default';
@@ -52,7 +52,7 @@ const MODE_PICKER_TONE_CLASSES = ['chat-mode-agent', 'chat-mode-ask', 'chat-mode
  * Ask wins over a leftover Plan/Autopilot execution mode, matching the request path.
  */
 export function getModePickerTone(mode: IChatMode, executionMode: AgentHostExecutionMode | undefined): ModePickerTone {
-	if (mode.kind === ChatModeKind.Ask) {
+	if (mode.kind === ChatModeKind.Ask || executionMode === 'ask') {
 		return 'ask';
 	}
 	if (executionMode === 'plan' && mode.kind === ChatModeKind.Agent) {
@@ -376,11 +376,11 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 					const askAction = askBuiltin ? makeAction(askBuiltin, currentMode) : undefined;
 					if (askAction) {
 						const executionMode = delegate.agentHostExecutionMode?.get() ?? 'interactive';
-						askAction.checked = currentMode.kind === ChatModeKind.Ask && executionMode === 'interactive';
+						askAction.checked = executionMode === 'ask' || (currentMode.kind === ChatModeKind.Ask && executionMode === 'interactive');
 						const selectAsk = askAction.run;
 						askAction.run = async () => {
 							await selectAsk();
-							await delegate.setAgentHostExecutionMode?.('interactive');
+							await delegate.setAgentHostExecutionMode?.('ask');
 							if (this.element) {
 								this.renderLabel(this.element);
 							}
@@ -487,7 +487,10 @@ export class ModePickerActionItem extends ChatInputPickerActionViewItem {
 			: undefined;
 		let state = currentMode.label.get();
 		let icon = currentMode.icon.get();
-		if (executionMode === 'plan' && currentMode.kind === ChatModeKind.Agent) {
+		if (executionMode === 'ask' && currentMode.kind !== ChatModeKind.Ask) {
+			state = localize('chat.unifiedMode.ask', "Ask");
+			icon = Codicon.question;
+		} else if (executionMode === 'plan' && currentMode.kind === ChatModeKind.Agent) {
 			state = localize('chat.unifiedMode.plan', "Plan");
 			icon = Codicon.checklist;
 		} else if (executionMode === 'autopilot' && currentMode.kind === ChatModeKind.Agent) {

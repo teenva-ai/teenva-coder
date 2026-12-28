@@ -176,10 +176,10 @@ suite('PluginUrlHandler', () => {
 			override readonly onDidChange = Event.None;
 			override readonly onDidChangeMarketplaces = marketplaceChanges.event;
 			override async list(session: URI) {
-				return instantiationService.get(IAgentHostService).listPluginMarketplaces!('copilotcli', session);
+				return instantiationService.get(IAgentHostService).listPluginMarketplaces!('teenva', session);
 			}
 			override async add(session: URI | undefined, source: string) {
-				const marketplace = await instantiationService.get(IAgentHostService).addPluginMarketplace!('copilotcli', session, source);
+				const marketplace = await instantiationService.get(IAgentHostService).addPluginMarketplace!('teenva', session, source);
 				marketplaceChanges.fire();
 				return marketplace;
 			}
@@ -278,7 +278,7 @@ suite('PluginUrlHandler', () => {
 			dialogs: 0,
 			calls: [],
 			commands: [],
-			errors: ['Unable to complete the plugin link: Open this plugin link in a local VS Code desktop window. Plugin links do not install into a remote workspace or web environment.'],
+			errors: ['Unable to complete the plugin link: Open this plugin link in a local Teenva Coder desktop window. Plugin links do not install into a remote workspace or web environment.'],
 		});
 	});
 
@@ -343,7 +343,7 @@ suite('PluginUrlHandler', () => {
 					commands: fixture.commands,
 				}, {
 					calls: harness === 'copilot'
-						? [['list', 'copilotcli', undefined, undefined], ['add', 'copilotcli', undefined, expectedSource, undefined]]
+						? [['list', 'teenva', undefined, undefined], ['add', 'teenva', undefined, expectedSource, undefined]]
 						: [['trustMarketplace', expectedSource]],
 					marketplaces: harness === 'copilot' ? [] : [expectedSource],
 					errors: [],
@@ -362,10 +362,10 @@ suite('PluginUrlHandler', () => {
 			await fixture.handler.handleURL(uri('/install', 'source=acme%2Fplugins%23feature%2Fbeta&plugin=my-plugin&harness=copilot'));
 			assert.deepStrictEqual({ calls: fixture.calls, dialogs: fixture.dialogs.length, errors: fixture.errors }, {
 				calls: [
-					['list', 'copilotcli', undefined, undefined],
-					['add', 'copilotcli', undefined, 'acme/plugins#feature/beta', undefined],
-					['browse', 'copilotcli', undefined, 'catalog', undefined],
-					['install', 'copilotcli', { source: 'my-plugin@catalog' }, undefined, undefined],
+					['list', 'teenva', undefined, undefined],
+					['add', 'teenva', undefined, 'acme/plugins#feature/beta', undefined],
+					['browse', 'teenva', undefined, 'catalog', undefined],
+					['install', 'teenva', { source: 'my-plugin@catalog' }, undefined, undefined],
 				],
 				dialogs: 1,
 				errors: [],
@@ -389,8 +389,8 @@ suite('PluginUrlHandler', () => {
 			const fixture = createHandler({ existingMarketplaceSource: source });
 			await fixture.handler.handleURL(uri('/add-marketplace', 'ref=acme%2Fplugins%23feature%2Fbeta'));
 			assert.deepStrictEqual(fixture.calls, [
-				['list', 'copilotcli', undefined, undefined],
-				['add', 'copilotcli', undefined, 'acme/plugins#feature/beta', undefined],
+				['list', 'teenva', undefined, undefined],
+				['add', 'teenva', undefined, 'acme/plugins#feature/beta', undefined],
 			]);
 		});
 	}
@@ -400,9 +400,9 @@ suite('PluginUrlHandler', () => {
 			const fixture = createHandler({ existingMarketplaceSource: source });
 			await fixture.handler.handleURL(uri('/install', 'source=acme%2Fplugins%23feature%2Fbeta&plugin=my-plugin'));
 			assert.deepStrictEqual(fixture.calls, [
-				['list', 'copilotcli', undefined, undefined],
-				['browse', 'copilotcli', undefined, 'catalog', undefined],
-				['install', 'copilotcli', { source: 'my-plugin@catalog' }, undefined, undefined],
+				['list', 'teenva', undefined, undefined],
+				['browse', 'teenva', undefined, 'catalog', undefined],
+				['install', 'teenva', { source: 'my-plugin@catalog' }, undefined, undefined],
 			]);
 		});
 	}
@@ -449,8 +449,8 @@ suite('PluginUrlHandler', () => {
 		await fixture.handler.handleURL(uri('/add-marketplace', 'ref=github%2Fawesome-copilot&harness=copilot'));
 		assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors }, {
 			calls: [
-				['list', 'copilotcli', undefined, undefined],
-				['add', 'copilotcli', undefined, 'github/awesome-copilot', undefined],
+				['list', 'teenva', undefined, undefined],
+				['add', 'teenva', undefined, 'github/awesome-copilot', undefined],
 			],
 			errors: [],
 		});
@@ -503,10 +503,10 @@ suite('PluginUrlHandler', () => {
 			await fixture.handler.handleURL(uri('/install', 'source=github%2Fawesome-copilot&plugin=my-plugin'));
 			assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors }, {
 				calls: [
-					['list', 'copilotcli', undefined, undefined],
-					['add', 'copilotcli', undefined, 'github/awesome-copilot', undefined],
-					['browse', 'copilotcli', undefined, 'catalog', undefined],
-					['install', 'copilotcli', { source: 'my-plugin@catalog' }, undefined, undefined],
+					['list', 'teenva', undefined, undefined],
+					['add', 'teenva', undefined, 'github/awesome-copilot', undefined],
+					['browse', 'teenva', undefined, 'catalog', undefined],
+					['install', 'teenva', { source: 'my-plugin@catalog' }, undefined, undefined],
 				],
 				errors: [],
 			});
@@ -651,10 +651,10 @@ suite('PluginUrlHandler', () => {
 		await fixture.handler.handleURL(uri('/install', 'source=github%2Fawesome-copilot%23v1.2.3&plugin=my-plugin'));
 		assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors }, {
 			calls: [
-				['list', 'copilotcli', undefined, undefined],
-				['add', 'copilotcli', undefined, 'github/awesome-copilot#v1.2.3', undefined],
-				['browse', 'copilotcli', undefined, 'catalog', undefined],
-				['install', 'copilotcli', { source: 'my-plugin@catalog' }, undefined, undefined],
+				['list', 'teenva', undefined, undefined],
+				['add', 'teenva', undefined, 'github/awesome-copilot#v1.2.3', undefined],
+				['browse', 'teenva', undefined, 'catalog', undefined],
+				['install', 'teenva', { source: 'my-plugin@catalog' }, undefined, undefined],
 			],
 			errors: [],
 		});
@@ -672,10 +672,10 @@ suite('PluginUrlHandler', () => {
 				await fixture.handler.handleURL(uri(path, 'source=github%2Fawesome-copilot%23marketplace&ref=github%2Fawesome-copilot%23marketplace&plugin=my-plugin&harness=copilot'));
 				assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors }, {
 					calls: [
-						['list', 'copilotcli', undefined, undefined],
+						['list', 'teenva', undefined, undefined],
 						...(path === '/install' ? [
-							['browse', 'copilotcli', undefined, 'catalog', undefined],
-							['install', 'copilotcli', { source: 'my-plugin@catalog' }, undefined, undefined],
+							['browse', 'teenva', undefined, 'catalog', undefined],
+							['install', 'teenva', { source: 'my-plugin@catalog' }, undefined, undefined],
 						] : []),
 					],
 					errors: [],
@@ -695,8 +695,8 @@ suite('PluginUrlHandler', () => {
 			await fixture.handler.handleURL(uri('/install', `source=${encodeURIComponent(`github/awesome-copilot#${revision}`)}&plugin=my-plugin&harness=copilot`));
 			assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors.length }, {
 				calls: [
-					['list', 'copilotcli', undefined, undefined],
-					['add', 'copilotcli', undefined, `github/awesome-copilot#${revision}`, undefined],
+					['list', 'teenva', undefined, undefined],
+					['add', 'teenva', undefined, `github/awesome-copilot#${revision}`, undefined],
 				],
 				errors: 1,
 			});
@@ -797,7 +797,7 @@ suite('PluginUrlHandler', () => {
 		const fixture = createHandler();
 		await fixture.handler.handleURL(uri('/install', 'source=acme/plugins&plugin=missing'));
 		assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors.length, commands: fixture.commands }, {
-			calls: [['list', 'copilotcli', undefined, undefined], ['add', 'copilotcli', undefined, 'acme/plugins', undefined], ['browse', 'copilotcli', undefined, 'catalog', undefined]],
+			calls: [['list', 'teenva', undefined, undefined], ['add', 'teenva', undefined, 'acme/plugins', undefined], ['browse', 'teenva', undefined, 'catalog', undefined]],
 			errors: 1,
 			commands: [],
 		});

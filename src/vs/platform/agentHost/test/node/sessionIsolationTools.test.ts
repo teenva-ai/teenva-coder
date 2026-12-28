@@ -26,11 +26,11 @@ suite('Session isolation tool', () => {
 
 	function createHarness() {
 		const stateManager = disposables.add(new AgentHostStateManager(new NullLogService()));
-		const session = 'copilotcli:/session';
+		const session = 'teenva:/session';
 		const main = buildDefaultChatUri(session);
 		const peer = buildChatUri(session, 'peer');
 		stateManager.createSession({
-			resource: session, provider: 'copilotcli', title: 'Project', status: SessionStatus.Idle,
+			resource: session, provider: 'teenva', title: 'Project', status: SessionStatus.Idle,
 			createdAt: new Date(0).toISOString(), modifiedAt: new Date(0).toISOString(),
 			defaultChat: buildDefaultChatUri(session),
 		});
@@ -72,7 +72,7 @@ suite('Session isolation tool', () => {
 		const childSession = buildSubagentSessionUri(URI.parse(session), 'worker').toString();
 		const child = buildDefaultChatUri(childSession);
 		stateManager.createSession({
-			resource: childSession, provider: 'copilotcli', title: 'Worker', status: SessionStatus.Idle,
+			resource: childSession, provider: 'teenva', title: 'Worker', status: SessionStatus.Idle,
 			createdAt: new Date(0).toISOString(), modifiedAt: new Date(0).toISOString(),
 			defaultChat: buildDefaultChatUri(childSession),
 		});

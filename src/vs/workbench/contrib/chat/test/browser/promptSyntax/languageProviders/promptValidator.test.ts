@@ -784,7 +784,7 @@ suite('PromptValidator', () => {
 				'  - gemini/Google/models/gemini-flash',
 				'  - gemini/Google/models/gemini-flash:defaultReasoningEffort=high',
 				'  - Private Model',
-				'  - Copilot Model (agent-host-copilotcli)',
+				'  - Copilot Model (agent-host-teenva)',
 				'---',
 			].join('\n');
 
@@ -792,7 +792,7 @@ suite('PromptValidator', () => {
 
 			assert.deepStrictEqual(markers.map(marker => marker.message), [
 				`Model 'Private Model' is not available for the GitHub Copilot harness.`,
-				`Model 'Copilot Model (agent-host-copilotcli)' is not available for the GitHub Copilot harness.`,
+				`Model 'Copilot Model (agent-host-teenva)' is not available for the GitHub Copilot harness.`,
 			]);
 		});
 

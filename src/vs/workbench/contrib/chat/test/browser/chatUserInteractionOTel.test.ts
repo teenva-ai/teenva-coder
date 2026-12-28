@@ -43,13 +43,13 @@ suite('ChatUserInteractionOTel', () => {
 		const connection = upcastPartial<IAgentConnection>({
 			reportUserInteraction: async () => { await wait; calls.push('host'); },
 		});
-		const resource = URI.parse('agent-host-copilotcli:/session');
+		const resource = URI.parse('agent-host-teenva:/session');
 		const service = new ChatUserInteractionOTelService(
 			upcastPartial<IAgentHostConnectionsService>({
 				ambientConnection: connection,
 				resolveSessionResource: candidate => {
 					assert.strictEqual(candidate, resource);
-					return { connection, backendSession: URI.parse('copilotcli:/session'), connectionAuthority: 'local' };
+					return { connection, backendSession: URI.parse('teenva:/session'), connectionAuthority: 'local' };
 				},
 			}),
 			upcastPartial<ICommandService>({
@@ -80,7 +80,7 @@ suite('ChatUserInteractionOTel', () => {
 				override warn(message: string, ...args: unknown[]) { warnings.push(message, ...args); }
 			}(),
 		);
-		service.report({ ...timing, ...service.begin() }, undefined, 'agent-host-copilotcli');
+		service.report({ ...timing, ...service.begin() }, undefined, 'agent-host-teenva');
 		assert.strictEqual((await service.flush()).failed, 1);
 		assert.strictEqual(warnings[0], '[ChatTTFP] OTel export failed');
 	});

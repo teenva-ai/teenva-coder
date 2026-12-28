@@ -78,7 +78,7 @@ suite('SessionChangesEditorInput', () => {
 			return undefined;
 		}
 		override getSessionResource(): URI | undefined {
-			return URI.parse('agent-host-copilotcli:/session');
+			return URI.parse('agent-host-teenva:/session');
 		}
 	};
 
@@ -105,7 +105,7 @@ suite('SessionChangesEditorInput', () => {
 
 		const input = disposables.add(instantiationService.createInstance(
 			SessionChangesEditorInput,
-			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-copilotcli:/session"}'),
+			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-teenva:/session"}'),
 		));
 		await input.getViewModel();
 		input.clear();
@@ -160,7 +160,7 @@ suite('SessionChangesEditorInput', () => {
 		const editor = disposables.add(instantiationService.createInstance(TestSessionChangesEditor, new TestEditorGroupView(1)));
 		const input = disposables.add(instantiationService.createInstance(
 			TestSessionChangesEditorInput,
-			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-copilotcli:/session"}'),
+			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-teenva:/session"}'),
 		));
 		editor.setCurrentInput(input);
 
@@ -250,7 +250,7 @@ suite('SessionChangesEditorInput', () => {
 		const editor = disposables.add(instantiationService.createInstance(SessionChangesEditor, new TestEditorGroupView(1)));
 		const input = disposables.add(instantiationService.createInstance(
 			TestSessionChangesEditorInput,
-			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-copilotcli:/session"}'),
+			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-teenva:/session"}'),
 		));
 		const operation = disposables.add(new CancellationTokenSource());
 		operation.cancel();
@@ -288,7 +288,7 @@ suite('SessionChangesEditorInput', () => {
 		const editor = disposables.add(instantiationService.createInstance(SessionChangesEditor, new TestEditorGroupView(1)));
 		const input = disposables.add(instantiationService.createInstance(
 			TestSessionChangesEditorInput,
-			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-copilotcli:/session"}'),
+			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-teenva:/session"}'),
 		));
 		const operation = disposables.add(new CancellationTokenSource());
 
@@ -336,7 +336,7 @@ suite('SessionChangesEditorInput', () => {
 		const editor = disposables.add(instantiationService.createInstance(SessionChangesEditor, new TestEditorGroupView(1)));
 		const input = disposables.add(instantiationService.createInstance(
 			TestSessionChangesEditorInput,
-			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-copilotcli:/session"}'),
+			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-teenva:/session"}'),
 		));
 
 		await editor.setInput(input, undefined, {}, CancellationToken.None);
@@ -378,7 +378,7 @@ suite('SessionChangesEditorInput', () => {
 		editor.create(parent);
 		const input = disposables.add(instantiationService.createInstance(
 			TestSessionChangesEditorInput,
-			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-copilotcli:/session"}'),
+			URI.parse('changes-multi-diff-source:?{"sessionResource":"agent-host-teenva:/session"}'),
 		));
 
 		await editor.setInput(input, undefined, {}, CancellationToken.None);
@@ -524,8 +524,8 @@ suite('SessionChangesEditorInput', () => {
 	});
 
 	test('the Changes tab of a chat is described and titled by the chat, also once it is renamed; the tab of a session is described as the session', () => {
-		const sessionResource = URI.parse('agent-host-copilotcli:/session');
-		const chatResource = URI.parse('agent-host-copilotcli:/session#nested');
+		const sessionResource = URI.parse('agent-host-teenva:/session');
+		const chatResource = URI.parse('agent-host-teenva:/session#nested');
 		const chatTitle = observableValue('chatTitle', 'Fix the tests');
 		const chat = new class extends mock<IChat>() {
 			override readonly resource = chatResource;
@@ -572,7 +572,7 @@ suite('SessionChangesEditorInput', () => {
 	 * editor, whose inputs resolve their diffs only when the test lets them, as resolving the documents of the diffs does.
 	 */
 	function createSwitchingEditor() {
-		const activeSession = observableValue<URI | undefined>('activeSession', URI.parse('agent-host-copilotcli:/outgoing'));
+		const activeSession = observableValue<URI | undefined>('activeSession', URI.parse('agent-host-teenva:/outgoing'));
 		const changesLoading = observableValue('changesLoading', false);
 		// Whether the session still initializes: the service's loading covers it as well as its changes loading.
 		const sessionLoading = observableValue('sessionLoading', false);
@@ -652,7 +652,7 @@ suite('SessionChangesEditorInput', () => {
 				override readonly items = items;
 				override toString() { return name; }
 			}();
-			const input = disposables.add(instantiationService.createInstance(SessionChangesEditorInput, URI.parse(`changes-multi-diff-source:?{"sessionResource":"agent-host-copilotcli:/${name}"}`)));
+			const input = disposables.add(instantiationService.createInstance(SessionChangesEditorInput, URI.parse(`changes-multi-diff-source:?{"sessionResource":"agent-host-teenva:/${name}"}`)));
 			input.getViewModel = () => {
 				const request = new DeferredPromise<MultiDiffEditorViewModel>();
 				viewModelRequests.set(name, [...viewModelRequests.get(name) ?? [], request]);
@@ -728,7 +728,7 @@ suite('SessionChangesEditorInput', () => {
 			await opened;
 			const beforeSwitch = await presentation();
 			const incoming = createInput('incoming', false);
-			activeSession.set(URI.parse('agent-host-copilotcli:/incoming'), undefined);
+			activeSession.set(URI.parse('agent-host-teenva:/incoming'), undefined);
 			changesLoading.set(true, undefined);
 			editor.clearInput();
 			const switched = editor.setInput(incoming, undefined, {}, CancellationToken.None);
@@ -829,7 +829,7 @@ suite('SessionChangesEditorInput', () => {
 	for (const outcome of ['resolve', 'fail'] as const) {
 		test(`while the documents of its changes resolve after its view model, it shows its progress rather than that there are none, and its header no stats, until they settle (${outcome})`, async () => {
 			const { editor, activeSession, summary, changes, createInput, settleViewModel, resolveDocuments, presentation } = createSwitchingEditor();
-			activeSession.set(URI.parse('agent-host-copilotcli:/many'), undefined);
+			activeSession.set(URI.parse('agent-host-teenva:/many'), undefined);
 			summary.set({ files: 1, additions: 1, deletions: 0 }, undefined);
 			changes.set([createFileChange(1)], undefined);
 			const input = createInput('many', false);
@@ -855,7 +855,7 @@ suite('SessionChangesEditorInput', () => {
 
 	test('while the documents of other changes resolve, such as of another changeset or base branch, it keeps its diffs and its header stats, with its progress until they settle', async () => {
 		const { editor, activeSession, summary, changes, createInput, settleViewModel, resolveDocuments, presentation } = createSwitchingEditor();
-		activeSession.set(URI.parse('agent-host-copilotcli:/switching'), undefined);
+		activeSession.set(URI.parse('agent-host-teenva:/switching'), undefined);
 		summary.set({ files: 1, additions: 1, deletions: 0 }, undefined);
 		changes.set([createFileChange(1)], undefined);
 		const input = createInput('switching', true);
@@ -878,7 +878,7 @@ suite('SessionChangesEditorInput', () => {
 
 	test('while the session of its input initializes, with its changes not loading, it shows its progress and its header no stats, also once it shows what it resolved meanwhile', async () => {
 		const { editor, activeSession, sessionLoading, summary, createInput, settleViewModel, presentation } = createSwitchingEditor();
-		activeSession.set(URI.parse('agent-host-copilotcli:/initializing'), undefined);
+		activeSession.set(URI.parse('agent-host-teenva:/initializing'), undefined);
 		sessionLoading.set(true, undefined);
 		const input = createInput('initializing', false);
 		const opened = editor.setInput(input, undefined, {}, CancellationToken.None);

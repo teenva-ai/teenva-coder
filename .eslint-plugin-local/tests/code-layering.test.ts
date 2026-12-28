@@ -14,20 +14,20 @@ RuleTester.it = test;
 
 const layers = { 'common': [], 'node': ['common'], 'vscode': ['common'], 'vscode-node': ['common', 'vscode', 'node'] };
 const options = [layers];
-const commonFile = resolve(import.meta.dirname, '../../extensions/copilot/src/util/common/types.ts');
+const commonFile = resolve(import.meta.dirname, '../../extensions/teenva-agent/src/util/common/types.ts');
 const error = (from: string) => ({ messageId: 'layerbreaker', data: { from, allowed: 'common' } });
 
 suite('createLayeringChecker', () => {
 	test('ignores the folders of the checkout', () => {
 		const results = ['/work/vscode/vscode', '/work/other/checkout'].map(root => {
-			const check = createLayeringChecker(root, `${root}/extensions/copilot/src/util/common/types.ts`, layers);
+			const check = createLayeringChecker(root, `${root}/extensions/teenva-agent/src/util/common/types.ts`, layers);
 			return ['../../vscodeTypes', '../node/a', '../vscode/b'].map(specifier => check?.(specifier)?.from);
 		});
 		assert.deepStrictEqual(results, [[undefined, 'node', 'vscode'], [undefined, 'node', 'vscode']]);
 	});
 
 	test('a file in no layer below the root is not checked', () => {
-		assert.strictEqual(createLayeringChecker('/work/vscode/vscode', '/work/vscode/vscode/extensions/copilot/src/vscodeTypes.ts', layers), undefined);
+		assert.strictEqual(createLayeringChecker('/work/vscode/vscode', '/work/vscode/vscode/extensions/teenva-agent/src/vscodeTypes.ts', layers), undefined);
 	});
 });
 

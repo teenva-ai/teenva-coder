@@ -75,7 +75,7 @@ suite('LocalAgentHostServiceClient events', () => {
 		serverSeq: 1,
 		origin: undefined,
 	};
-	const notification: INotification = { type: NotificationType.SessionRemoved, channel: ROOT_STATE_URI, session: 'copilotcli:/test' };
+	const notification: INotification = { type: NotificationType.SessionRemoved, channel: ROOT_STATE_URI, session: 'teenva:/test' };
 	const mcpNotification: IMcpNotification = { channel: 'mcp:/test', method: 'notifications/tools/list_changed' };
 	const otlpLogs: OtlpExportLogsParams = { channel: 'other-logs://server/debug', payload: {} };
 	const expected = [action, notification, mcpNotification, otlpLogs];
@@ -198,8 +198,8 @@ suite('LocalAgentHostServiceClient events', () => {
 		sinon.stub(Object.getPrototypeOf(service), '_getManagementService').returns(managementService);
 		service.startAgentHost();
 
-		const created = await service.createSession({ provider: 'copilotcli', workingDirectories: [URI.file('/workspace/source/subdirectory')] });
-		const quickChat = await service.createSession({ provider: 'copilotcli' });
+		const created = await service.createSession({ provider: 'teenva', workingDirectories: [URI.file('/workspace/source/subdirectory')] });
+		const quickChat = await service.createSession({ provider: 'teenva' });
 
 		assert.deepStrictEqual({
 			schemes: [created.scheme, quickChat.scheme],
@@ -235,30 +235,30 @@ suite('LocalAgentHostServiceClient events', () => {
 		sinon.stub(Object.getPrototypeOf(service), '_getManagementService').throws(new Error('Plugin operations must not use management IPC'));
 		const session = URI.parse('ahp-session:/opaque');
 		const chat = URI.parse('ahp-chat:/peer');
-		const installing = service.installPlugin('copilotcli', { source: 'sample@test' }, session, chat);
+		const installing = service.installPlugin('teenva', { source: 'sample@test' }, session, chat);
 		const beforeConnected = [...calls];
 		setConnectionState(AgentHostClientState.Connected);
 		await installing;
-		await service.listPluginInstallations('copilotcli', session, chat);
-		await service.uninstallPlugin('copilotcli', { name: 'sample', marketplace: 'test' }, session, chat);
-		await service.setPluginEnabled('copilotcli', 'sample@test', null, 'repository', session, chat);
-		await service.listPluginMarketplaces('copilotcli', session, chat);
-		await service.addPluginMarketplace('copilotcli', session, 'repo', chat);
-		await service.browsePluginMarketplace('copilotcli', session, 'test', chat);
-		await service.removePluginMarketplace('copilotcli', session, 'test', true, chat);
-		await service.refreshPluginMarketplaces('copilotcli', session, 'test', chat);
+		await service.listPluginInstallations('teenva', session, chat);
+		await service.uninstallPlugin('teenva', { name: 'sample', marketplace: 'test' }, session, chat);
+		await service.setPluginEnabled('teenva', 'sample@test', null, 'repository', session, chat);
+		await service.listPluginMarketplaces('teenva', session, chat);
+		await service.addPluginMarketplace('teenva', session, 'repo', chat);
+		await service.browsePluginMarketplace('teenva', session, 'test', chat);
+		await service.removePluginMarketplace('teenva', session, 'test', true, chat);
+		await service.refreshPluginMarketplaces('teenva', session, 'test', chat);
 		assert.deepStrictEqual({ beforeConnected, connects: connectCount(), calls }, {
 			beforeConnected: [], connects: 1,
 			calls: [
-				['install', 'copilotcli', { source: 'sample@test' }, session, chat],
-				['inventory', 'copilotcli', session, chat],
-				['uninstall', 'copilotcli', { name: 'sample', marketplace: 'test' }, session, chat],
-				['enable', 'copilotcli', 'sample@test', null, 'repository', session, chat],
-				['list', 'copilotcli', session, chat],
-				['add', 'copilotcli', session, 'repo', chat],
-				['browse', 'copilotcli', session, 'test', chat],
-				['remove', 'copilotcli', session, 'test', true, chat],
-				['refresh', 'copilotcli', session, 'test', chat],
+				['install', 'teenva', { source: 'sample@test' }, session, chat],
+				['inventory', 'teenva', session, chat],
+				['uninstall', 'teenva', { name: 'sample', marketplace: 'test' }, session, chat],
+				['enable', 'teenva', 'sample@test', null, 'repository', session, chat],
+				['list', 'teenva', session, chat],
+				['add', 'teenva', session, 'repo', chat],
+				['browse', 'teenva', session, 'test', chat],
+				['remove', 'teenva', session, 'test', true, chat],
+				['refresh', 'teenva', session, 'test', chat],
 			],
 		});
 	});
@@ -282,19 +282,19 @@ suite('LocalAgentHostServiceClient events', () => {
 		const search = { query: '', limit: 30 };
 		const handle = { hostGeneration: 'generation', ownershipToken: 'token', operationId: 'operation' };
 		const config = { type: McpServerType.REMOTE, url: 'https://example.com' } as const;
-		const pending = service.searchCustomizationMarketplace('copilotcli', session, search);
+		const pending = service.searchCustomizationMarketplace('teenva', session, search);
 		assert.deepStrictEqual(calls, []);
 		setConnectionState(AgentHostClientState.Connected);
 		await pending;
-		await service.listCustomizationInstallations('copilotcli', session);
-		await assert.rejects(service.prepareCustomizationInstallation('copilotcli', session, { installationId: 'receipt' }), /Review refused/);
-		await service.applyCustomizationInstallation('copilotcli', handle);
-		await service.recoverCustomizationInstallations('copilotcli', session);
-		await service.addMcpServerConfiguration('copilotcli', 'docs', config);
+		await service.listCustomizationInstallations('teenva', session);
+		await assert.rejects(service.prepareCustomizationInstallation('teenva', session, { installationId: 'receipt' }), /Review refused/);
+		await service.applyCustomizationInstallation('teenva', handle);
+		await service.recoverCustomizationInstallations('teenva', session);
+		await service.addMcpServerConfiguration('teenva', 'docs', config);
 		assert.deepStrictEqual(calls, [
-			['search', 'copilotcli', session, search], ['list', 'copilotcli', session],
-			['prepare', 'copilotcli', session, { installationId: 'receipt' }], ['apply', 'copilotcli', handle],
-			['recover', 'copilotcli', session], ['mcp', 'copilotcli', 'docs', config],
+			['search', 'teenva', session, search], ['list', 'teenva', session],
+			['prepare', 'teenva', session, { installationId: 'receipt' }], ['apply', 'teenva', handle],
+			['recover', 'teenva', session], ['mcp', 'teenva', 'docs', config],
 		]);
 	});
 
@@ -305,7 +305,7 @@ suite('LocalAgentHostServiceClient events', () => {
 			initializeResult: constObservable({ protocolVersion: '1.0.0', serverSeq: 0, snapshots: [], _meta: { [AgentHostPluginManagementCapability]: true } }),
 			installPlugin: async () => { installations++; },
 		});
-		const installing = service.installPlugin('copilotcli', { source: 'sample@test' });
+		const installing = service.installPlugin('teenva', { source: 'sample@test' });
 		await Promise.resolve();
 		setConnectionState(AgentHostClientState.Reconnecting);
 		setConnectionState(AgentHostClientState.Connected);
@@ -319,7 +319,7 @@ suite('LocalAgentHostServiceClient events', () => {
 				initializeResult: constObservable({ protocolVersion: '1.0.0', serverSeq: 0, snapshots: [] }),
 				installPlugin: async () => assert.fail('Unsupported operation must not run'),
 			});
-			const installing = service.installPlugin('copilotcli', { source: 'sample@test' });
+			const installing = service.installPlugin('teenva', { source: 'sample@test' });
 			setConnectionState(state);
 			await assert.rejects(installing, /does not support plugin management|connection is closed or incompatible/);
 		});
@@ -533,7 +533,7 @@ suite('LocalAgentHostServiceClient events', () => {
 		disposables.add({ dispose: () => managementClient.restore() });
 		const chat = 'conversation://host/a%2Fb?revision%3D2#entry';
 		for (const operation of ['install', 'rotate', 'remove'] as const) {
-			await service.manageHostSandboxCertificate('copilotcli', operation);
+			await service.manageHostSandboxCertificate('teenva', operation);
 		}
 		await service.installSandboxCertificate(chat, 'runtime');
 		await service.rotateSandboxCertificate(chat, 'runtime');
@@ -542,7 +542,7 @@ suite('LocalAgentHostServiceClient events', () => {
 		assert.deepStrictEqual({ supported: [service.sandboxCertificateInstallationSupported.get(), service.sandboxCertificateRotationSupported.get(), service.sandboxCertificateRemovalSupported.get(), service.sandboxCertificateRefreshSupported.get()], channels, calls, hostOperations }, {
 			supported: [true, true, true, true], channels: Array(7).fill('agentHostManagement'),
 			calls: [['install', chat, 'runtime'], ['rotate', chat, 'runtime'], ['remove', chat, 'runtime'], ['refresh', chat, 'runtime']],
-			hostOperations: [['copilotcli', 'install'], ['copilotcli', 'rotate'], ['copilotcli', 'remove']],
+			hostOperations: [['teenva', 'install'], ['teenva', 'rotate'], ['teenva', 'remove']],
 		});
 	});
 

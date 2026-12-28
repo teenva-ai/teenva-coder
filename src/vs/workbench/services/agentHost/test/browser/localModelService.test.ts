@@ -210,10 +210,10 @@ suite('LocalModelService', () => {
 		await service.setUseInAuto(false);
 
 		assert.deepStrictEqual({
-			inactive: await service.checkBeforeSend(local, URI.parse('agent-host-copilotcli:/s1'), family.install!.modelId),
-			active: await service.checkBeforeSend(local, URI.parse('agent-host-copilotcli:/s1'), otherFamily.install!.modelId),
-			cloud: await service.checkBeforeSend(local, URI.parse('agent-host-copilotcli:/s1'), 'gpt-5.5'),
-			remote: await service.checkBeforeSend(remote, URI.parse('remote-x-copilotcli:/s1'), family.install!.modelId),
+			inactive: await service.checkBeforeSend(local, URI.parse('agent-host-teenva:/s1'), family.install!.modelId),
+			active: await service.checkBeforeSend(local, URI.parse('agent-host-teenva:/s1'), otherFamily.install!.modelId),
+			cloud: await service.checkBeforeSend(local, URI.parse('agent-host-teenva:/s1'), 'gpt-5.5'),
+			remote: await service.checkBeforeSend(remote, URI.parse('remote-x-teenva:/s1'), family.install!.modelId),
 			useInAuto: configurationService.updates,
 		}, {
 			inactive: { kind: 'block', reason: 'modelNotActive', familyId: family.familyId, activeFamilyId: otherFamily.familyId },

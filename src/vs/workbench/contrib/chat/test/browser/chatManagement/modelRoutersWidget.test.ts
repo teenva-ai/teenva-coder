@@ -35,7 +35,7 @@ import { ILanguageModelChatMetadata, ILanguageModelsService } from '../../../com
 
 suite('ModelRoutersWidget', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const harnessId = 'agent-host-copilotcli';
+	const harnessId = 'agent-host-teenva';
 
 	function model(id: string, name: string, overrides: Partial<ILanguageModelChatMetadata> = {}): ILanguageModelChatMetadata {
 		return {

@@ -24,7 +24,7 @@ import { ComponentFixtureContext, createEditorServices, defineComponentFixture, 
 
 import '../../../../contrib/chat/browser/widget/media/chat.css';
 
-const sessionResource = URI.parse('agent-host-copilotcli:/fixture-session');
+const sessionResource = URI.parse('agent-host-teenva:/fixture-session');
 
 const fix = JSON.stringify({
 	kind: 'fix',

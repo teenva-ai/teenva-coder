@@ -284,7 +284,7 @@ suite('ModelPickerTelemetry', () => {
 					}
 				}
 				if (name !== 'chat.modelPickerInteraction' && name !== 'experimentTrigger') {
-					assert.strictEqual(normalized.provider, 'copilotcli');
+					assert.strictEqual(normalized.provider, 'teenva');
 					delete normalized.provider;
 				}
 				if (typeof normalized.pickerSessionId === 'string') {
@@ -347,7 +347,7 @@ suite('ModelPickerTelemetry', () => {
 			getModels: () => models,
 			getChatSessionId: () => 'session-1',
 			getAgentSessionId: () => 'owner-1',
-			getProvider: () => 'copilotcli',
+			getProvider: () => 'teenva',
 			getSessionType: addModelsSessionType ? () => addModelsSessionType : undefined,
 			getPresentationOptions: () => ({
 				showManageModelsAction: !!addModelsSessionType, showUnavailableFeatured: true,
@@ -406,7 +406,7 @@ suite('ModelPickerTelemetry', () => {
 
 	for (const entitlement of [ChatEntitlement.Free, ChatEntitlement.EDU]) {
 		test(`${ChatEntitlement[entitlement]} entitlement replaces a persisted HydraFusion selection when the picker is constructed`, () => {
-			const hydraFusion = createModel('hydrafusion', { modelGroup: { id: 'copilotcli' } });
+			const hydraFusion = createModel('hydrafusion', { modelGroup: { id: 'teenva' } });
 			const result = createPicker(hydraFusion, undefined, [autoModel, hydraFusion, model], entitlement);
 			assert.deepStrictEqual({
 				selected: result.picker.selectedModel?.identifier,
@@ -421,7 +421,7 @@ suite('ModelPickerTelemetry', () => {
 	}
 
 	test('Free entitlement falls back to setModel when the delegate has no programmatic selection', () => {
-		const hydraFusion = createModel('hydrafusion', { modelGroup: { id: 'copilotcli' } });
+		const hydraFusion = createModel('hydrafusion', { modelGroup: { id: 'teenva' } });
 		const result = createPicker(hydraFusion, undefined, [autoModel, hydraFusion, model], ChatEntitlement.Free, false);
 		assert.deepStrictEqual({
 			selected: result.picker.selectedModel?.identifier,
@@ -500,8 +500,8 @@ suite('ModelPickerTelemetry', () => {
 
 	test('the input shows a HydraFusion tier as Fusion with that tier, or as HydraFusion with its own tier', () => {
 		const fusion: ILanguageModelChatMetadataAndIdentifier = { ...autoModel, metadata: { ...autoModel.metadata, name: 'Copilot Fusion', autoModelFusion: true, autoModelProviderTiers: true, configurationSchema: { properties: { tier: { type: 'string', group: 'navigation', title: 'Effort Level', enum: ['balance', 'hydrafusion', 'hydrafusion-max'], enumItemLabels: ['Standard', 'High', 'Max'], default: 'balance' } } } } };
-		const hydraFusion = createModel('hydrafusion', { name: 'HydraFusion', modelGroup: { id: 'copilotcli' }, configurationSchema: undefined });
-		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'copilotcli' }, configurationSchema: undefined });
+		const hydraFusion = createModel('hydrafusion', { name: 'HydraFusion', modelGroup: { id: 'teenva' }, configurationSchema: undefined });
+		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'teenva' }, configurationSchema: undefined });
 		const input = (picker: ReturnType<typeof createPicker>) => {
 			picker.picker.render(picker.container);
 			return Array.from(picker.container.querySelectorAll('.chat-input-picker-label'), label => label.textContent);
@@ -542,8 +542,8 @@ suite('ModelPickerTelemetry', () => {
 	});
 
 	test('a chat on Auto at a HydraFusion tier Auto no longer offers moves to that HydraFusion model, unless it is not published', async () => {
-		const hydraFusion = createModel('hydrafusion', { name: 'HydraFusion', modelGroup: { id: 'copilotcli' } });
-		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'copilotcli' } });
+		const hydraFusion = createModel('hydrafusion', { name: 'HydraFusion', modelGroup: { id: 'teenva' } });
+		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'teenva' } });
 		const open = async (savedTier: string, models: ILanguageModelChatMetadataAndIdentifier[]) => {
 			const result = createPicker(model, undefined, models);
 			result.configurations.set(autoModel.identifier, { tier: savedTier });
@@ -565,7 +565,7 @@ suite('ModelPickerTelemetry', () => {
 	});
 
 	test('a chat on a HydraFusion model moves to Fusion\'s matching provider tier, unless that tier is unavailable', async () => {
-		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'copilotcli' } });
+		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'teenva' } });
 		const open = async (disabled: boolean) => {
 			const fusion = {
 				...autoModel,
@@ -599,7 +599,7 @@ suite('ModelPickerTelemetry', () => {
 	});
 
 	test('in inline chat, where the host pins Fusion\'s tier, a chat on a HydraFusion level moves to Fusion without one', async () => {
-		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'copilotcli' } });
+		const max = createModel('hydrafusion-max', { name: 'HydraFusion Max', modelGroup: { id: 'teenva' } });
 		const fusion = {
 			...autoModel,
 			metadata: {
@@ -908,7 +908,7 @@ suite('ModelPickerTelemetry', () => {
 		test('a Copilot chat on a remote agent host offers to write a model router once this window registers the user\'s routers with that host, in the editor of this machine\'s routers', () => {
 			const localCopilotModel = createModel('local', { targetChatSessionType: SessionType.AgentHostCopilot });
 			const models = [model, localCopilotModel];
-			const result = createPicker(undefined, undefined, models, undefined, undefined, undefined, undefined, undefined, undefined, 'remote-host-copilotcli');
+			const result = createPicker(undefined, undefined, models, undefined, undefined, undefined, undefined, undefined, undefined, 'remote-host-teenva');
 			result.configurationService.setUserConfiguration(ModelRouterEnabledSettingId, true);
 			const offers = () => {
 				result.hide();
@@ -947,7 +947,7 @@ suite('ModelPickerTelemetry', () => {
 		});
 
 		test('closes when models can now be added, so reopening enables Add Models', () => {
-			const result = createPicker(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'remote-host-copilotcli');
+			const result = createPicker(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'remote-host-teenva');
 			const whenOpened = { visible: result.visible, disabledReason: result.addModelsDisabledReason };
 			// Another host starting to call BYOK models directly changes nothing for this session.
 			result.setServable('other-host');
@@ -1089,7 +1089,7 @@ suite('ModelPickerTelemetry', () => {
 		const context = { chatSessionId: 'chat-original', agentSessionId: 'owner-original' };
 		const session = new ModelPickerTelemetrySession(upcastPartial<ITelemetryService>({
 			publicLog2: (name: string, data?: IStringDictionary<unknown>) => events.push({ name, data }),
-		}), new NullLanguageModelsService(), { entryPoint: 'configuration', inputMethod: 'mouse' }, model, context, 'copilotcli');
+		}), new NullLanguageModelsService(), { entryPoint: 'configuration', inputMethod: 'mouse' }, model, context, 'teenva');
 		context.chatSessionId = 'chat-new';
 		context.agentSessionId = 'owner-new';
 		session.logModelChange(model, otherModel);
@@ -1178,7 +1178,7 @@ suite('ModelPickerTelemetry', () => {
 		// Copies of the built-in models an agent host relays name another vendor but keep
 		// the built-in provider's group, as in the Copilot CLI session reported in #338061.
 		const relayed = (target: ILanguageModelChatMetadataAndIdentifier) => createModel(target.metadata.id, {
-			vendor: 'agent-host-copilotcli', isBYOK: true, modelGroup: { id: 'copilot' }, configurationSchema: target.metadata.configurationSchema,
+			vendor: 'agent-host-teenva', isBYOK: true, modelGroup: { id: 'copilot' }, configurationSchema: target.metadata.configurationSchema,
 		});
 		const relayedAuto = relayed(autoModel);
 		const relayedModel = relayed(model);
@@ -1187,8 +1187,8 @@ suite('ModelPickerTelemetry', () => {
 		assert.deepStrictEqual(result.events, [{
 			name: 'chat.modelChange',
 			data: {
-				fromModel: new TelemetryTrustedValue('agent-host-copilotcli/auto'),
-				toModel: new TelemetryTrustedValue('agent-host-copilotcli/test-model'),
+				fromModel: new TelemetryTrustedValue('agent-host-teenva/auto'),
+				toModel: new TelemetryTrustedValue('agent-host-teenva/test-model'),
 				chatSessionId: 'session-1', searched: false, otherModelsExpanded: false, pickerSessionId: 0,
 			},
 		}]);

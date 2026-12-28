@@ -822,7 +822,7 @@ suite('toActiveAgentHostSession', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('recognizes agent-host providers without accepting extension-owned sessions', () => {
-		const schemes = ['agent-host-claude', 'remote-cloudsandbox__env-1-copilot', 'remote-host-my-agent', 'copilotcli', 'copilot', 'untitled'];
+		const schemes = ['agent-host-claude', 'remote-cloudsandbox__env-1-copilot', 'remote-host-my-agent', 'teenva', 'copilot', 'untitled'];
 		assert.deepStrictEqual(schemes.map(scheme => {
 			const context = toActiveAgentHostSession(URI.from({ scheme, path: '/session-1', fragment: 'side-chat' }), 'Chat', 'Session');
 			return context ? { scheme: context.resource.scheme, isLocal: context.isLocal, chatId: context.chatId, fragment: context.resource.fragment } : undefined;
@@ -835,15 +835,15 @@ suite('toActiveAgentHostSession', () => {
 	});
 
 	test('separates the selected chat from its owning session', () => {
-		const local = toActiveAgentHostSession(URI.parse('agent-host-copilotcli:/session-1#side-chat'), 'Side chat', 'Session one');
-		const remote = toActiveAgentHostSession(URI.parse('remote-test-copilotcli:/session-2'), 'Main chat', 'Session two');
+		const local = toActiveAgentHostSession(URI.parse('agent-host-teenva:/session-1#side-chat'), 'Side chat', 'Session one');
+		const remote = toActiveAgentHostSession(URI.parse('remote-test-teenva:/session-2'), 'Main chat', 'Session two');
 
 		assert.deepStrictEqual({
 			local: local && { resource: local.resource.toString(), sessionTitle: local.sessionTitle, chatTitle: local.chatTitle, chatId: local.chatId, backendChatResource: local.backendChatResource, isLocal: local.isLocal },
 			remote: remote && { resource: remote.resource.toString(), sessionTitle: remote.sessionTitle, chatTitle: remote.chatTitle, chatId: remote.chatId, backendChatResource: remote.backendChatResource, isLocal: remote.isLocal },
 		}, {
-			local: { resource: 'agent-host-copilotcli:/session-1', sessionTitle: 'Session one', chatTitle: 'Side chat', chatId: 'side-chat', backendChatResource: undefined, isLocal: true },
-			remote: { resource: 'remote-test-copilotcli:/session-2', sessionTitle: 'Session two', chatTitle: 'Main chat', chatId: 'default', backendChatResource: undefined, isLocal: false },
+			local: { resource: 'agent-host-teenva:/session-1', sessionTitle: 'Session one', chatTitle: 'Side chat', chatId: 'side-chat', backendChatResource: undefined, isLocal: true },
+			remote: { resource: 'remote-test-teenva:/session-2', sessionTitle: 'Session two', chatTitle: 'Main chat', chatId: 'default', backendChatResource: undefined, isLocal: false },
 		});
 	});
 
@@ -862,7 +862,7 @@ suite('toActiveAgentHostSession', () => {
 	});
 
 	test('selects exact host-published backend chat URIs', () => {
-		const session = URI.parse('copilotcli:/session-1');
+		const session = URI.parse('teenva:/session-1');
 		const defaultChat = URI.parse(buildDefaultChatUri(session)).with({ query: 'host=default' }).toString();
 		const sideChat = URI.parse(buildChatUri(session, 'side-chat')).with({ query: 'host=side' }).toString();
 		const state = {
@@ -885,7 +885,7 @@ suite('toActiveAgentHostSession', () => {
 	});
 
 	test('continues without an active chat when session state is unavailable', () => {
-		const activeSession = toActiveAgentHostSession(URI.parse('remote-test-copilotcli:/session-1#side-chat'), 'Side chat', 'Session one');
+		const activeSession = toActiveAgentHostSession(URI.parse('remote-test-teenva:/session-1#side-chat'), 'Side chat', 'Session one');
 		assert.ok(activeSession);
 
 		assert.deepStrictEqual({
@@ -947,12 +947,12 @@ suite('collectAgentHostDebugLogs', () => {
 		instantiationService.stub(IAgentHostConnectionsService, {
 			ambientConnection: connection,
 			resolveSessionResourceIdentity: () => missionControlConnection ? {
-				connectionAddress: 'native-host', connectionAuthority: 'native', backendSession: URI.parse('copilotcli:/session-1'),
+				connectionAddress: 'native-host', connectionAuthority: 'native', backendSession: URI.parse('teenva:/session-1'),
 			} : undefined,
 			resolveSessionResource: () => ({
 				connection,
 				connectionAuthority: 'local',
-				backendSession: URI.parse('copilotcli:/session-1'),
+				backendSession: URI.parse('teenva:/session-1'),
 			}),
 		});
 		instantiationService.stub(IAgentHostService, { clientId: 'local-client' });
@@ -986,10 +986,10 @@ suite('collectAgentHostDebugLogs', () => {
 		});
 		instantiationService.stub(IAgentHostDebugLogsExportService, { hostArtifactKind });
 
-		const activeSession = sessionScoped ? toActiveAgentHostSession(URI.parse(missionControlConnection ? 'remote-native-copilotcli:/session-1' : 'agent-host-copilotcli:/session-1'), 'Chat', 'Session') : undefined;
+		const activeSession = sessionScoped ? toActiveAgentHostSession(URI.parse(missionControlConnection ? 'remote-native-teenva:/session-1' : 'agent-host-teenva:/session-1'), 'Chat', 'Session') : undefined;
 		const result = await instantiationService.invokeFunction(accessor => collectAgentHostDebugLogs(accessor, activeSession ? {
 			...activeSession,
-			backendChatResource: URI.parse('copilotcli:/session-1/chat/default'),
+			backendChatResource: URI.parse('teenva:/session-1/chat/default'),
 		} : undefined, () => { }));
 		return { result, warnings, instantiationService, resolvedResources };
 	}
@@ -1257,7 +1257,7 @@ suite('collectAgentHostDebugLogs', () => {
 		});
 	});
 
-	for (const provider of ['copilot', 'copilotcli']) {
+	for (const provider of ['copilot', 'teenva']) {
 		for (const status of ['connected', 'disconnected', 'removed']) {
 			test(`exports only ${provider} host traffic when the connection is ${status}`, async () => {
 				const connected = status === 'connected';
@@ -1287,7 +1287,7 @@ suite('collectAgentHostDebugLogs', () => {
 				const resource = URI.from({ scheme: remoteAgentHostSessionTypeId(agentHostAuthority(address), provider), path: '/session-1' });
 				const activeSession = toActiveAgentHostSession(resource, 'Chat', 'Session');
 				assert.ok(activeSession);
-				const backendSession = URI.parse(`${provider === 'copilot' ? 'ahp-session' : 'copilotcli'}:/session-1`);
+				const backendSession = URI.parse(`${provider === 'copilot' ? 'ahp-session' : 'teenva'}:/session-1`);
 				const requests: (string | undefined)[] = [];
 				const connection = upcastPartial<IAgentConnection>({
 					getSubscriptionUnmanaged: () => undefined,

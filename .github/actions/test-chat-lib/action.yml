@@ -12,13 +12,13 @@ runs:
     - name: Setup Node.js
       uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
       with:
-        node-version-file: extensions/copilot/.nvmrc
+        node-version-file: extensions/teenva-agent/.nvmrc
 
     - name: Setup pnpm
       uses: ./.github/actions/setup-pnpm
 
     # Reuse a pnpm store that .github/workflows/pr-pnpm-store.yml keeps warm on `main`: the Copilot
-    # store on Linux and Windows, and the full store (which includes extensions/copilot) on macOS.
+    # store on Linux and Windows, and the full store (which includes extensions/teenva-agent) on macOS.
     # Never save: PR-scoped caches are not shared with other PRs and only evict the shared ones.
     - name: Restore pnpm store cache
       if: inputs.restore-pnpm-store == 'true'
@@ -43,23 +43,23 @@ runs:
       run: |
         pnpm install --frozen-lockfile --ignore-scripts --filter copilot-chat --filter @vscode/chat-lib
         pnpm --ignore-pnpmfile --filter copilot-chat --filter @vscode/chat-lib rebuild
-        pnpm --dir extensions/copilot run postinstall
+        pnpm --dir extensions/teenva-agent run postinstall
 
     # The extraction sets chat-lib's dependencies to Copilot's versions, in its package.json and in
     # the root pnpm-lock.yaml.
     - name: Extract chat-lib
       shell: bash
-      working-directory: extensions/copilot
+      working-directory: extensions/teenva-agent
       run: pnpm run extract-chat-lib
 
     # Installs chat-lib's dependencies for the versions that the extraction set, without the root
     # install scripts, then runs chat-lib's postinstall, which copies static files next to the
     # extracted sources. Then removes the packages in the node_modules folders above
-    # extensions/copilot (every install adds the root project's), so that chat-lib only resolves its
+    # extensions/teenva-agent (every install adds the root project's), so that chat-lib only resolves its
     # own dependencies and Copilot's.
     - name: Install chat-lib dependencies
       shell: bash
-      working-directory: extensions/copilot
+      working-directory: extensions/teenva-agent
       run: |
         pnpm install --frozen-lockfile --ignore-scripts --filter @vscode/chat-lib
         pnpm --dir chat-lib run postinstall
@@ -67,10 +67,10 @@ runs:
 
     - name: Build chat-lib
       shell: bash
-      working-directory: extensions/copilot/chat-lib
+      working-directory: extensions/teenva-agent/chat-lib
       run: pnpm run build
 
     - name: Test chat-lib
       shell: bash
-      working-directory: extensions/copilot/chat-lib
+      working-directory: extensions/teenva-agent/chat-lib
       run: pnpm test

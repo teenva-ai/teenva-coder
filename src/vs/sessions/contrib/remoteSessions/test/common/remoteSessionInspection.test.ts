@@ -14,7 +14,7 @@ suite('RemoteSessionInspection', () => {
 	function chat(overrides: Partial<ChatState> = {}): ChatState {
 		return {
 			...createChatState({
-				resource: buildDefaultChatUri('copilotcli:/test'),
+				resource: buildDefaultChatUri('teenva:/test'),
 				title: 'Check repository',
 				status: SessionStatus.Idle,
 				modifiedAt: '2026-01-01T00:00:00.000Z',
@@ -36,8 +36,8 @@ suite('RemoteSessionInspection', () => {
 	}
 
 	test('accepts only a non-empty session reference', () => {
-		assert.deepStrictEqual(parseGetRemoteSessionOptions({ session: ' remote-host-copilotcli:/test#peer ' }), {
-			session: 'remote-host-copilotcli:/test#peer',
+		assert.deepStrictEqual(parseGetRemoteSessionOptions({ session: ' remote-host-teenva:/test#peer ' }), {
+			session: 'remote-host-teenva:/test#peer',
 		});
 		for (const input of [undefined, null, [], {}, { session: '' }, { session: '  ' }, { session: 1 }, { session: 'ref', detail: 'full' }]) {
 			assert.throws(() => parseGetRemoteSessionOptions(input));

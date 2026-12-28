@@ -64,7 +64,7 @@ suite('AgentHostLogSources', () => {
 
 	test('resolves the longest known host authority independently of the provider', () => {
 		const connections = ['host', 'host-name'].map(address => ({ address, name: address, status: RemoteAgentHostConnectionStatus.connected }));
-		assert.deepStrictEqual(['copilot', 'copilotcli', 'my-agent'].map(provider => getRemoteConnectionForSession(
+		assert.deepStrictEqual(['copilot', 'teenva', 'my-agent'].map(provider => getRemoteConnectionForSession(
 			URI.from({ scheme: remoteAgentHostSessionTypeId('host-name', provider), path: '/session-1' }),
 			connections,
 		)?.address), ['host-name', 'host-name', 'host-name']);

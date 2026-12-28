@@ -82,12 +82,12 @@ suite('AgentHostCustomizationRecorder', () => {
 
 		// Ignored: a non-customization action, and a customization action on a
 		// non-Copilot-CLI channel — neither should produce a sidecar file.
-		actions.fire({ channel: 'copilotcli:/wrongtype', action: { type: ActionType.ChatUsage, turnId: '0', usage: {} }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
+		actions.fire({ channel: 'teenva:/wrongtype', action: { type: ActionType.ChatUsage, turnId: '0', usage: {} }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
 		actions.fire({ channel: 'ahp-root://', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 2, origin: undefined } as unknown as ActionEnvelope);
 
 		// Captured: a full-replacement customizations change on the session's
-		// `copilotcli:/<rawId>` channel is persisted under that raw id.
-		actions.fire({ channel: 'copilotcli:/good', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 3, origin: undefined } as unknown as ActionEnvelope);
+		// `teenva:/<rawId>` channel is persisted under that raw id.
+		actions.fire({ channel: 'teenva:/good', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 3, origin: undefined } as unknown as ActionEnvelope);
 
 		assert.deepStrictEqual(await snapshot('good'), skills);
 		// The ignored actions left no sidecar behind.
@@ -99,12 +99,12 @@ suite('AgentHostCustomizationRecorder', () => {
 		let enabled = false;
 		const { actions, snapshot } = makeRecorder(() => enabled);
 
-		actions.fire({ channel: 'copilotcli:/gated', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
+		actions.fire({ channel: 'teenva:/gated', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
 		assert.strictEqual(await snapshot('gated'), undefined);
 
 		// Once enabled, a subsequent action is captured.
 		enabled = true;
-		actions.fire({ channel: 'copilotcli:/gated', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 2, origin: undefined } as unknown as ActionEnvelope);
+		actions.fire({ channel: 'teenva:/gated', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 2, origin: undefined } as unknown as ActionEnvelope);
 		assert.deepStrictEqual(await snapshot('gated'), skills);
 	});
 
@@ -115,12 +115,12 @@ suite('AgentHostCustomizationRecorder', () => {
 		let enabled = true;
 		const { fileService, recorder, actions, notifications, snapshot } = makeRecorder(() => enabled);
 
-		actions.fire({ channel: 'copilotcli:/doomed', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
+		actions.fire({ channel: 'teenva:/doomed', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
 		assert.deepStrictEqual(await snapshot('doomed'), skills);
 
 		// Turning capture off must not strand the file already written.
 		enabled = false;
-		notifications.fire({ type: NotificationType.SessionRemoved, channel: 'ahp-root://', session: 'copilotcli:/doomed' } as unknown as INotification);
+		notifications.fire({ type: NotificationType.SessionRemoved, channel: 'ahp-root://', session: 'teenva:/doomed' } as unknown as INotification);
 
 		const uri = buildAgentHostCustomizationsUri(baseDir, 'doomed');
 		await recorder.flush('doomed');
@@ -130,15 +130,15 @@ suite('AgentHostCustomizationRecorder', () => {
 	test('ignores unrelated notifications and sessions with no sidecar', async () => {
 		const { recorder, actions, notifications, snapshot } = makeRecorder();
 
-		actions.fire({ channel: 'copilotcli:/keep', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
+		actions.fire({ channel: 'teenva:/keep', action: { type: ActionType.SessionCustomizationsChanged, customizations: skills }, serverSeq: 1, origin: undefined } as unknown as ActionEnvelope);
 		assert.deepStrictEqual(await snapshot('keep'), skills);
 
 		// A different session's removal, a non-CLI session, and a removal for a
 		// session that never had a sidecar must all leave `keep` untouched and
 		// must not throw.
-		notifications.fire({ type: NotificationType.SessionRemoved, channel: 'ahp-root://', session: 'copilotcli:/never-recorded' } as unknown as INotification);
+		notifications.fire({ type: NotificationType.SessionRemoved, channel: 'ahp-root://', session: 'teenva:/never-recorded' } as unknown as INotification);
 		notifications.fire({ type: NotificationType.SessionRemoved, channel: 'ahp-root://', session: 'claude:/other' } as unknown as INotification);
-		notifications.fire({ type: NotificationType.SessionAdded, channel: 'ahp-root://', session: 'copilotcli:/keep' } as unknown as INotification);
+		notifications.fire({ type: NotificationType.SessionAdded, channel: 'ahp-root://', session: 'teenva:/keep' } as unknown as INotification);
 		await recorder.flush('never-recorded');
 
 		assert.deepStrictEqual(await snapshot('keep'), skills);

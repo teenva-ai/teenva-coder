@@ -7074,7 +7074,7 @@ suite('SessionsManagementService', () => {
 			}
 		}(session);
 		const { service } = createSessionsManagementService(session, disposables, provider);
-		const attachment = { kind: 'sessionReference' as const, id: 'target', name: 'Target', value: URI.parse('agent-host-copilotcli:/target') };
+		const attachment = { kind: 'sessionReference' as const, id: 'target', name: 'Target', value: URI.parse('agent-host-teenva:/target') };
 		const requests: ISendRequestOptions[] = ['/troubleshoot', 'Compare #session:Target', '/troubleshoot-flaky-tests build'].map(query => ({ query, attachedContext: [attachment] }));
 		for (const options of requests) {
 			await service.sendRequest(session, chat, options);
@@ -8528,7 +8528,7 @@ suite('SessionsManagementService', () => {
 		const folderUri = URI.parse('test:///folder');
 		// The provider still resolves the folder (its existing sessions stay
 		// usable) but no longer advertises the type they were created with.
-		const hiddenHarnessSession = stubSession({ sessionId: 's1', providerId: 'test', sessionType: 'copilotcli' });
+		const hiddenHarnessSession = stubSession({ sessionId: 's1', providerId: 'test', sessionType: 'teenva' });
 		const provider = new class extends TestSessionsProvider {
 			override resolveWorkspace(_folderUri: URI): ISessionWorkspace {
 				return { folderUri: _folderUri } as unknown as ISessionWorkspace;
@@ -8600,7 +8600,7 @@ suite('SessionsManagementService', () => {
 		// user presses New. The gesture spreads `inheritableSessionTarget` into
 		// the options, so this also covers the empty-target path at a call site.
 		const folderUri = URI.parse('test:///folder');
-		const extHostSession = stubSession({ sessionId: 'exthost-1', providerId: 'copilot', sessionType: 'copilotcli' });
+		const extHostSession = stubSession({ sessionId: 'exthost-1', providerId: 'copilot', sessionType: 'teenva' });
 		const created: { providerId: string; sessionTypeId: string }[] = [];
 
 		// Still resolves the folder (its existing sessions stay usable) but
@@ -8615,13 +8615,13 @@ suite('SessionsManagementService', () => {
 		}(extHostSession);
 
 		// The agent host sorts first.
-		const agentHostSession = stubSession({ sessionId: 'ah-draft', providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: 'copilotcli' });
+		const agentHostSession = stubSession({ sessionId: 'ah-draft', providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: 'teenva' });
 		const agentHost = new class extends TestSessionsProvider {
 			override readonly id = LOCAL_AGENT_HOST_PROVIDER_ID;
 			override readonly order = -1;
-			override readonly sessionTypes: readonly ISessionType[] = [{ authRequirement: SessionTypeAuthRequirement.GitHub, id: 'copilotcli', label: 'Copilot', icon: Codicon.vm }];
+			override readonly sessionTypes: readonly ISessionType[] = [{ authRequirement: SessionTypeAuthRequirement.GitHub, id: 'teenva', label: 'Copilot', icon: Codicon.vm }];
 			override resolveWorkspace(_folderUri: URI): ISessionWorkspace { return { folderUri: _folderUri } as unknown as ISessionWorkspace; }
-			override getSessionTypes(): ISessionType[] { return [{ authRequirement: SessionTypeAuthRequirement.GitHub, id: 'copilotcli', label: 'Copilot', icon: Codicon.vm }]; }
+			override getSessionTypes(): ISessionType[] { return [{ authRequirement: SessionTypeAuthRequirement.GitHub, id: 'teenva', label: 'Copilot', icon: Codicon.vm }]; }
 			override getSessions(): ISession[] { return []; }
 			override createNewSession(_folderUri: URI, sessionTypeId: string): ISession {
 				created.push({ providerId: this.id, sessionTypeId });
@@ -8657,7 +8657,7 @@ suite('SessionsManagementService', () => {
 			resultProviderId: result.session?.providerId,
 			trustDeclined: result.trustDeclined,
 		}, {
-			created: [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'copilotcli' }],
+			created: [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'teenva' }],
 			resultProviderId: LOCAL_AGENT_HOST_PROVIDER_ID,
 			trustDeclined: false,
 		});

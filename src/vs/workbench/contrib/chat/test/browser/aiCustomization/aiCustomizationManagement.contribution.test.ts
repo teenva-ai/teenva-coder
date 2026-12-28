@@ -155,11 +155,11 @@ suite('AI customization management contribution', () => {
 			},
 		});
 		const command = CommandsRegistry.getCommand(AICustomizationManagementCommands.OpenEditor)!;
-		const explicit = URI.parse('remote-host-copilotcli:/stale');
+		const explicit = URI.parse('remote-host-teenva:/stale');
 		for (const target of [undefined, { sessionResource: explicit }]) {
 			await instantiationService.invokeFunction(accessor => command.handler(accessor, target));
 		}
-		const draft = URI.parse('remote-host-copilotcli:/draft');
+		const draft = URI.parse('remote-host-teenva:/draft');
 		activeContext.set({ sessionResource: draft }, undefined);
 		await instantiationService.invokeFunction(accessor => command.handler(accessor));
 		assert.deepStrictEqual({ effects, rejectedTargets }, { effects: [], rejectedTargets: [undefined, explicit, draft] });

@@ -155,7 +155,7 @@ suite('GitHubEnvironmentDevTunnelContribution', () => {
 		await handler.requestSignIn('account');
 
 		const request = `Info (sticky): VS Code on another computer asked to share this computer through a Dev Tunnel, so that its editor windows can open folders on this computer. Sign in to Dev Tunnels with the GitHub account 'octocat', which this computer is shared with? [Sign In]`;
-		const requestNoAccount = `Info (sticky): VS Code on another computer asked to share this computer through a Dev Tunnel, so that its editor windows can open folders on this computer. Sign in to Dev Tunnels with the GitHub account that this computer is shared with? [Sign In]`;
+		const requestNoAccount = `Info (sticky): Teenva Coder on another computer asked to share this computer through a Dev Tunnel, so that its editor windows can open folders on this computer. Sign in to Dev Tunnels with the GitHub account that this computer is shared with? [Sign In]`;
 		const signIn = 'sign in to github as octocat for ["read:user"]';
 		assert.deepStrictEqual(shown, [
 			request,

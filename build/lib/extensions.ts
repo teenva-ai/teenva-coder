@@ -70,7 +70,7 @@ const esbuildScriptsByExtension: Record<string, { readonly script: string; reado
 	// the extension tests too. The source maps go to `dist-sourcemaps`, which the product build uploads
 	// (see `build/azure-pipelines/copilot/upload-sourcemaps-steps.yml`). The script ends with Copilot's
 	// postinstall.
-	'copilot': { script: '.esbuild.mts', args: ['--sourcemaps', '--shipped-bundles-only'], typeCheckAfterBuild: true },
+	'teenva-agent': { script: '.esbuild.mts', args: ['--sourcemaps', '--shipped-bundles-only'], typeCheckAfterBuild: true },
 };
 
 function fromLocal(extensionPath: string, forWeb: boolean): Stream {
@@ -211,7 +211,7 @@ function fromLocalEsbuild(extensionPath: string, esbuildConfigFileName: string, 
 	const packagedDependenciesByExtension: Record<string, string[]> = {
 		'git': ['@vscode/fs-copyfile'],
 		// playwright + playwright-core: BrowserSession dynamic-imports these at runtime (headless browser tools).
-		'copilot': ['@vscode/copilot-typescript-server-plugin', 'playwright', 'playwright-core'],
+		'teenva-agent': ['@vscode/copilot-typescript-server-plugin', 'playwright', 'playwright-core'],
 	};
 	const packagedDependencies = packagedDependenciesByExtension[extensionName] ?? [];
 
@@ -381,7 +381,7 @@ const nativeExtensions = [
 ];
 
 const excludedExtensions = [
-	'copilot',
+	'teenva-agent',
 	'vscode-api-tests',
 	'vscode-colorize-tests',
 	'vscode-colorize-perf-tests',
@@ -605,14 +605,14 @@ export function getSharedExtensionDependencyStream(folder: string, destination: 
  * dependencies hold the parts of `node_modules` that Copilot loads at runtime.
  */
 export function packageCopilotExtensionStream(): Stream {
-	const extensionPath = path.join(root, 'extensions', 'copilot');
+	const extensionPath = path.join(root, 'extensions', 'teenva-agent');
 	if (!fs.existsSync(extensionPath)) {
 		return Readable.from([]);
 	}
 
 	return minifyExtensionResources(
 		fromLocal(extensionPath, false)
-			.pipe(rename(p => p.dirname = `extensions/copilot/${p.dirname}`))
+			.pipe(rename(p => p.dirname = `extensions/teenva-agent/${p.dirname}`))
 	).pipe(util2.setExecutableBit(['**/*.sh']));
 }
 

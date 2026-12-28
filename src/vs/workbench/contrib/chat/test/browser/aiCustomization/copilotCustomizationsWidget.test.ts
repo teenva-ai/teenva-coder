@@ -90,7 +90,7 @@ suite('CopilotCanvasesWidget', () => {
 		container.style.height = '900px';
 		store.add({ dispose: () => container.remove() });
 		const ownerSuffix = options?.ownerSuffix ?? 'owner';
-		const frontendSessionResource = URI.parse(`agent-host-copilotcli:/frontend-${ownerSuffix}`);
+		const frontendSessionResource = URI.parse(`agent-host-teenva:/frontend-${ownerSuffix}`);
 		const customizationSessionResource = options?.customizationSessionResource ?? frontendSessionResource;
 		let definitions = options?.definitions ?? [definition()];
 		let extensionInventory = options?.extensionInventory ?? inventory(definitions);
@@ -99,7 +99,7 @@ suite('CopilotCanvasesWidget', () => {
 		let openCalls = 0;
 		const context: ICanvasContext = {
 			owner: {
-				providerId: 'remote/copilotcli',
+				providerId: 'remote/teenva',
 				session: URI.parse(`vendor-session:/opaque-${ownerSuffix}`),
 				chat: URI.parse(`vendor-chat:/opaque-${ownerSuffix}`),
 			},
@@ -428,7 +428,7 @@ suite('CopilotCanvasesWidget', () => {
 	});
 
 	test('opens Canvas discovery from the header when available', async () => {
-		const customizationSessionResource = URI.parse('agent-host-copilotcli:/customization-session');
+		const customizationSessionResource = URI.parse('agent-host-teenva:/customization-session');
 		const available = createHarness({ contextAvailable: false, customizationSessionResource });
 		const unavailable = createHarness({ contextAvailable: false, discoveryAvailable: false });
 		const create = available.container.querySelector<HTMLElement>('[aria-label="Create a Canvas"]');

@@ -838,7 +838,7 @@ function toGitHubInfo(meta: SessionMeta | undefined, workingDirectory: URI | und
 
 /** Copilot CLI session type */
 export const CopilotCLISessionType: ISessionType = {
-	id: 'copilotcli',
+	id: 'teenva',
 	label: localize('copilotCLI', "Teenva AI"),
 	icon: Codicon.copilot,
 	supportsWorktreeConfiguration: true,
@@ -2106,7 +2106,7 @@ export class AgentHostSessionAdapter extends Disposable implements ISession {
 	 * chat channel.
 	 *
 	 * A non-default chat surfaces as a peer tab when the session supports
-	 * multiple chats (the `copilotcli` case) OR when it is a subagent
+	 * multiple chats (the `teenva` case) OR when it is a subagent
 	 * (tool-origin) chat. Subagent chats are always surfaced as read-only peers
 	 * — independent of multi-chat support — so the user can review a worker's
 	 * transcript (the agent-team pattern). Sessions with no surfaced peers
@@ -5739,7 +5739,7 @@ export abstract class BaseAgentHostSessionsProvider extends Disposable implement
 	 *
 	 * The resource scheme is host-specific and exists purely for content
 	 * provider routing. The logical {@link ISession.sessionType} is the
-	 * agent provider name itself, so the same agent (e.g. `copilotcli`)
+	 * agent provider name itself, so the same agent (e.g. `teenva`)
 	 * appears under one shared session type across hosts.
 	 */
 	protected abstract resourceSchemeForProvider(provider: string): string;

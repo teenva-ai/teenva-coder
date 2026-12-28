@@ -831,7 +831,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: extensions/copilot/.nvmrc
+          node-version-file: extensions/teenva-agent/.nvmrc
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
@@ -850,16 +850,16 @@ jobs:
         run: pnpm --filter copilot-chat --filter @vscode/chat-lib rebuild
 
       - name: Run copilot postinstall
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run postinstall
 
       - name: Ensure no duplicate cache keys
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm exec tsx test/base/cache-cli check
 
       - name: Ensure no untrusted cache changes
         if: github.event_name == 'pull_request'
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm exec tsx build/pr-check-cache-files.ts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -881,13 +881,13 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: extensions/copilot/.nvmrc
+          node-version-file: extensions/teenva-agent/.nvmrc
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
 
       - name: Validate telemetry events
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: |
           version=$(pnpm -C ../.. list --lockfile-only --json --depth 0 --filter . @vscode/telemetry-extractor | node -p "const [root] = JSON.parse(require('fs').readFileSync(0, 'utf8')); ({ ...root.dependencies, ...root.devDependencies })['@vscode/telemetry-extractor'].version")
           npx --package="@vscode/telemetry-extractor@$version" --yes vscode-telemetry-extractor -s . > /dev/null
@@ -917,7 +917,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: extensions/copilot/.nvmrc
+          node-version-file: extensions/teenva-agent/.nvmrc
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
@@ -955,44 +955,44 @@ jobs:
         run: pnpm --filter copilot-chat --filter @vscode/chat-lib rebuild
 
       - name: Run copilot postinstall
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run postinstall
 
       - name: TypeScript type checking
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run typecheck
 
       - name: Lint
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run lint
 
       - name: Compile
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run compile
 
       - name: Run extension host tests
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: xvfb-run -a pnpm run test:extension
 
       - name: Run vitest unit tests
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run test:unit
 
       - name: Run simulation tests with cache
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run simulate-ci
 
       - name: Run Completions Core prompt tests
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run test:prompt
 
       - name: Run Completions Core lib tests using VS Code
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: xvfb-run -a pnpm run test:completions-core
 
       - name: Archive simulation output
         if: always()
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: |
           set -e
           mkdir -p .simulation-archive
@@ -1003,7 +1003,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: copilot-simulation-output-linux-${{ github.run_attempt }}
-          path: extensions/copilot/.simulation-archive/simulation.tgz
+          path: extensions/teenva-agent/.simulation-archive/simulation.tgz
 
   copilot-windows-tests:
     name: Copilot - Test (Windows)
@@ -1035,7 +1035,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: extensions/copilot/.nvmrc
+          node-version-file: extensions/teenva-agent/.nvmrc
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
@@ -1062,31 +1062,31 @@ jobs:
         run: pnpm --filter copilot-chat --filter @vscode/chat-lib rebuild
 
       - name: Run copilot postinstall
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run postinstall
 
       - name: Compile
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run compile
 
       - name: Run extension host tests
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run test:extension
 
       - name: Run vitest unit tests
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run test:unit
 
       - name: Run simulation tests with cache
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run simulate-ci
 
       - name: Run Completions Core prompt tests
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run test:prompt
 
       - name: Run Completions Core lib tests using VS Code
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run test:completions-core
 
   # GitHub neither expands the matrix of a job that its if: skips nor evaluates the expressions in

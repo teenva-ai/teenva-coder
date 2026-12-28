@@ -32,7 +32,7 @@ class TestCustomizationsPanelWidget extends CustomizationsPanelWidget {
 }
 
 const input: ICustomizationsPanelInput = {
-	sessionResource: 'agent-host-copilotcli:/session',
+	sessionResource: 'agent-host-teenva:/session',
 	mcpServers: [
 		{ id: 'mcp:azure', name: 'Azure Resources', source: 'Azure Toolkit', state: 'running', enabled: true },
 		{ id: 'mcp:docs', name: 'Docs Search', source: 'docs helper', state: 'stopped', enabled: false, readOnlyReason: 'Disabled because the docs helper plugin is off' },

@@ -18,8 +18,8 @@ suite('CopilotExtensionsService', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('routes inventory globally and reconciles the selected exact chat after enablement changes', async () => {
-		const frontendSession = URI.parse('agent-host-copilotcli:/session-1');
-		const backendSession = URI.parse('copilotcli:/session-1');
+		const frontendSession = URI.parse('agent-host-teenva:/session-1');
+		const backendSession = URI.parse('teenva:/session-1');
 		const backendChat = URI.parse('vendor-chat://opaque.example/threads/chat-1');
 		const calls: string[] = [];
 		const inventory: IAgentExtensionInventory = {
@@ -70,8 +70,8 @@ suite('CopilotExtensionsService', () => {
 		}, {
 			listed: inventory,
 			calls: [
-				'listExtensions:copilotcli:/session-1:vendor-chat://opaque.example/threads/chat-1',
-				'setExtension:user:preview:false:copilotcli:/session-1:vendor-chat://opaque.example/threads/chat-1',
+				'listExtensions:teenva:/session-1:vendor-chat://opaque.example/threads/chat-1',
+				'setExtension:user:preview:false:teenva:/session-1:vendor-chat://opaque.example/threads/chat-1',
 			],
 		});
 	});
@@ -91,7 +91,7 @@ suite('CopilotExtensionsService', () => {
 		const service = new CopilotExtensionsService(connections, new class extends mock<IAgentHostCustomizationService>() { }());
 
 		assert.deepStrictEqual(
-			await service.listExtensions(URI.parse('agent-host-copilotcli:/untitled'), CancellationToken.None),
+			await service.listExtensions(URI.parse('agent-host-teenva:/untitled'), CancellationToken.None),
 			{ mode: 'disabled', extensions: [] },
 		);
 	});

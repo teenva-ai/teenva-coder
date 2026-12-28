@@ -90,7 +90,7 @@ export function readSelectorList(raw: unknown, path: string): string[] | string 
  * Identifiers are qualified differently across harnesses. The language model service uses
  * `<vendor>/<group>/<id>` while agent host sessions use `<sessionType>:<id>`, so a selector is
  * compared against each segment as well as the whole id. That lets `auto` match both
- * `copilot/auto` and `agent-host-copilotcli:auto`.
+ * `copilot/auto` and `agent-host-teenva:auto`.
  */
 export function expandModelMatchCandidates(modelId: string | undefined, aliases?: readonly string[]): Set<string> {
 	const candidates = new Set<string>();

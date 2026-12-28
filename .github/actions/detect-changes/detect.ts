@@ -96,7 +96,7 @@ const rules: readonly IChangeRule[] = [
 		// neither uses the core sources in the pull request.
 		output: 'copilot',
 		paths: [
-			'extensions/copilot/',
+			'extensions/teenva-agent/',
 			'.github/actions/test-chat-lib/',
 			// Type checking includes the VS Code API typings.
 			'src/vscode-dts/',
@@ -223,7 +223,7 @@ const coreTestRules: readonly ICoreTestRule[] = [
 	{
 		// The browser integration and smoke tests do not load the Copilot extension.
 		output: 'browser-integration',
-		canSkip: path => isDocumentation(path) || isRustCrate(path) || shouldSkipTestJobs(path) || path.startsWith('extensions/copilot/'),
+		canSkip: path => isDocumentation(path) || isRustCrate(path) || shouldSkipTestJobs(path) || path.startsWith('extensions/teenva-agent/'),
 	},
 	{
 		// The Electron integration, Electron smoke and remote tests exercise the built-in extensions.

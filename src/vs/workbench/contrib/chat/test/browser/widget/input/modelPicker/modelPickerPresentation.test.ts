@@ -50,11 +50,11 @@ suite('ModelPickerPresentation', () => {
 			return isHydraFusionModel({ ...base, metadata: { ...base.metadata, ...(group && { modelGroup: { id: group } }) } });
 		};
 		assert.deepStrictEqual({
-			hydraFusion: inGroup('hydrafusion', 'copilotcli'),
-			max: inGroup('hydrafusion-max', 'copilotcli'),
+			hydraFusion: inGroup('hydrafusion', 'teenva'),
+			max: inGroup('hydrafusion-max', 'teenva'),
 			otherProvider: inGroup('hydrafusion-max', 'claude'),
 			ungrouped: inGroup('hydrafusion', undefined),
-			ordinary: inGroup('gpt-5', 'copilotcli'),
+			ordinary: inGroup('gpt-5', 'teenva'),
 		}, { hydraFusion: true, max: true, otherProvider: false, ungrouped: false, ordinary: false });
 	});
 

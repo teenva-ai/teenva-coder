@@ -21,7 +21,7 @@ import { RemoteSessionChatService } from '../../browser/remoteSessionChatService
 
 suite('RemoteSessionChatService', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const resource = URI.parse('remote-host-copilotcli:/session#peer');
+	const resource = URI.parse('remote-host-teenva:/session#peer');
 
 	function setup() {
 		const pendingChanged = store.add(new Emitter<void>());
@@ -38,7 +38,7 @@ suite('RemoteSessionChatService', () => {
 		const resolution: IAgentHostSessionResolution = {
 			connection,
 			connectionAuthority: 'host',
-			backendSession: URI.parse('copilotcli:/session'),
+			backendSession: URI.parse('teenva:/session'),
 		};
 		const state = {
 			references: 0,
@@ -290,7 +290,7 @@ suite('RemoteSessionChatService', () => {
 		active.set(true, undefined);
 		waitingForApproval.set(true, undefined);
 		reference.releaseWhenIdle();
-		state.resolution = { ...state.resolution, backendSession: URI.parse('copilotcli:/session') };
+		state.resolution = { ...state.resolution, backendSession: URI.parse('teenva:/session') };
 		connectionsChanged.fire();
 		resolutionChanged.fire();
 		const retainedAfterEvents = state.references;

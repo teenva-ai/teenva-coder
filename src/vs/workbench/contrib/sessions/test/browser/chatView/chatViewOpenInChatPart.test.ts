@@ -274,7 +274,7 @@ suite('ChatViewOpenInChatPartContribution', () => {
 					handovers.push(`part declines new chat${newChatOptions?.ownChat ? ', the Chat view takes it' : ''}`);
 					return false;
 				}
-				const resource = URI.parse(`agent-host-copilotcli:/untitled-new-in-${host}`);
+				const resource = URI.parse(`agent-host-teenva:/untitled-new-in-${host}`);
 				handovers.push(`${host} new chat`);
 				widgets.set(resource.toString(), host === 'part' && partComposer ? partComposer : new FakeChatWidget());
 				shown[host].set(resource, undefined);
@@ -1045,15 +1045,15 @@ suite('ChatViewOpenInChatPartContribution', () => {
 	});
 	suite('while the window runs, it moves the chat shown to the other host as it turns on or off', () => {
 
-		const session = URI.parse('agent-host-copilotcli:/session-a');
-		const draft = URI.parse('agent-host-copilotcli:/untitled-draft');
+		const session = URI.parse('agent-host-teenva:/session-a');
+		const draft = URI.parse('agent-host-teenva:/untitled-draft');
 		const attachment = upcastPartial<IChatRequestVariableEntry>({ id: 'file-a' });
 
 		test('a session moves from the Chat view to the chat part as it turns on, and the chat part\'s active one back as it turns off, which the chat part then no longer keeps', async () => {
 			const { setSetting, handovers, shown } = setup({ chatViewShows: session });
 			await setSetting(true);
 			const onPart = shown.part.get()?.path;
-			shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await setSetting(false);
 
 			assert.deepStrictEqual({ handovers, onPart, onView: shown.view.get()?.path }, {
@@ -1186,13 +1186,13 @@ suite('ChatViewOpenInChatPartContribution', () => {
 		test('leaving Agents mode, the chat stays in the chat part, so that the Chat view does not open the secondary side bar the mode hides; changing the setting in the mode still moves it', async () => {
 			const leaving = setup({ chatViewShows: session });
 			await leaving.setAgentsMode(true, { setting: true });
-			leaving.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			leaving.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await leaving.setAgentsMode(false, { setting: false });
 			await timeout(0);
 
 			const inMode = setup({ chatViewShows: session, agentsMode: true });
 			await inMode.setSetting(true);
-			inMode.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			inMode.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await inMode.setSetting(false);
 
 			assert.deepStrictEqual({ leaving: leaving.handovers, inMode: inMode.handovers }, {
@@ -1211,7 +1211,7 @@ suite('ChatViewOpenInChatPartContribution', () => {
 			// Configured to the chat part before the mode; stacked in the mode, which turns it off there as outside the mode
 			const stackedInMode = setup({ setting: true, chatViewShows: session });
 			await stackedInMode.setAgentsMode(true);
-			stackedInMode.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			stackedInMode.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await setOrientation(stackedInMode, 'stacked');
 			await stackedInMode.setAgentsMode(false);
 			await timeout(0);
@@ -1220,7 +1220,7 @@ suite('ChatViewOpenInChatPartContribution', () => {
 			const configuredInMode = setup({ chatViewShows: session });
 			await configuredInMode.setAgentsMode(true, { setting: true });
 			await configuredInMode.setAgentsMode(false);
-			configuredInMode.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			configuredInMode.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await configuredInMode.setSetting(false);
 
 			assert.deepStrictEqual({ stackedInMode: stackedInMode.handovers, configuredInMode: configuredInMode.handovers }, {
@@ -1233,7 +1233,7 @@ suite('ChatViewOpenInChatPartContribution', () => {
 			const lateChatArea = setup({ chatViewShows: session, orientation: 'stacked' });
 			await lateChatArea.setSetting(true);
 			await lateChatArea.setAgentsMode(true);
-			lateChatArea.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			lateChatArea.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await lateChatArea.setAgentsMode(false);
 			await timeout(0);
 
@@ -1257,7 +1257,7 @@ suite('ChatViewOpenInChatPartContribution', () => {
 			let stayedReveals = 0;
 			const stayed = setup({ chatViewShows: session, duringReveal: () => stayedReveals++ });
 			await stayed.setAgentsMode(true, { setting: true });
-			stayed.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			stayed.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await stayed.setAgentsMode(false, { setting: false });
 			await stayed.setAgentsMode(true, { setting: true });
 			await timeout(0);
@@ -1267,25 +1267,25 @@ suite('ChatViewOpenInChatPartContribution', () => {
 			let returningReveals = 0;
 			const returning = setup({ chatViewShows: session, duringReveal: () => returningReveals++ });
 			await returning.setAgentsMode(true, { setting: true });
-			returning.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			returning.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await returning.setAgentsMode(false, { setting: false });
-			returning.shown.view.set(URI.parse('agent-host-copilotcli:/session-c'), undefined);
+			returning.shown.view.set(URI.parse('agent-host-teenva:/session-c'), undefined);
 			await returning.setAgentsMode(true, { setting: true });
 			await timeout(0);
 
 			// The user picked again the chat that the Chat view shows already: the mode returns with it. Not with one it restored
 			const repicked = setup({ chatViewShows: session });
 			await repicked.setAgentsMode(true, { setting: true });
-			repicked.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			repicked.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await repicked.setAgentsMode(false, { setting: false });
 			repicked.reportView('restore');
-			repicked.shown.view.set(URI.parse('agent-host-copilotcli:/session-c'), undefined);
+			repicked.shown.view.set(URI.parse('agent-host-teenva:/session-c'), undefined);
 			repicked.reportView('open');
 			await repicked.setAgentsMode(true, { setting: true });
 			await timeout(0);
 			const restored = setup({ chatViewShows: session });
 			await restored.setAgentsMode(true, { setting: true });
-			restored.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			restored.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await restored.setAgentsMode(false, { setting: false });
 			restored.reportView('restore');
 			await restored.setAgentsMode(true, { setting: true });
@@ -1295,10 +1295,10 @@ suite('ChatViewOpenInChatPartContribution', () => {
 			let emptiedReveals = 0;
 			const emptied = setup({ chatViewShows: session, duringReveal: () => emptiedReveals++ });
 			await emptied.setAgentsMode(true, { setting: true });
-			emptied.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+			emptied.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 			await emptied.setAgentsMode(false, { setting: false });
 			emptied.shown.part.set(undefined, undefined);
-			emptied.shown.view.set(URI.parse('agent-host-copilotcli:/session-c'), undefined);
+			emptied.shown.view.set(URI.parse('agent-host-teenva:/session-c'), undefined);
 			await emptied.setAgentsMode(true, { setting: true });
 			await timeout(0);
 
@@ -1322,12 +1322,12 @@ suite('ChatViewOpenInChatPartContribution', () => {
 		test('as it turns off, the chat part keeps the chat that moves until the Chat view shows it: not when opening it failed or another chat shows', async () => {
 			const run = async (viewOpenShows: URI | null) => {
 				const fixture = setup({ setting: true, viewOpenShows });
-				fixture.shown.part.set(URI.parse('agent-host-copilotcli:/session-b'), undefined);
+				fixture.shown.part.set(URI.parse('agent-host-teenva:/session-b'), undefined);
 				await fixture.setSetting(false);
 				return fixture.handovers;
 			};
 
-			assert.deepStrictEqual({ failed: await run(null), other: await run(URI.parse('agent-host-copilotcli:/session-c')) }, {
+			assert.deepStrictEqual({ failed: await run(null), other: await run(URI.parse('agent-host-teenva:/session-c')) }, {
 				failed: ['view opens /session-b'],
 				other: ['view opens /session-b'],
 			});

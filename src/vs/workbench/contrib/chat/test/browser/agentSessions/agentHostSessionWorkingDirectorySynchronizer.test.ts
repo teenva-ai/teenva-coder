@@ -689,8 +689,8 @@ suite('AgentHostSessionWorkingDirectorySynchronizer', () => {
 	test('reconciles Copilot sessions through the provider-neutral capability', async () => {
 		const synchronizer = createSynchronizer();
 		const subscription = createSubscription();
-		const connection = new TestConnection(subscription, 'copilotcli');
-		disposables.add(synchronizer.register({ session, provider: 'copilotcli', connection, subscription }));
+		const connection = new TestConnection(subscription, 'teenva');
+		disposables.add(synchronizer.register({ session, provider: 'teenva', connection, subscription }));
 		editWorkspace([added], [stale]);
 
 		await synchronizer.reconcile(session, CancellationToken.None);

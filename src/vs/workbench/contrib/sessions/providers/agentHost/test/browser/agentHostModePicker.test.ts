@@ -77,7 +77,7 @@ suite('AgentHostModePicker', () => {
 		// A chat's own values apply over the session's for that chat.
 		const chatValues = new Map<string, Record<string, unknown>>();
 		const chatWrites: { chat: string; property: string; value: unknown }[] = [];
-		const activeChat = observableValue<IChat>('activeChat', upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/test-session') }));
+		const activeChat = observableValue<IChat>('activeChat', upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/test-session') }));
 		const devContainer = observableValue('devContainer', false);
 		store.add(autorun(reader => {
 			devContainer.read(reader);
@@ -107,8 +107,8 @@ suite('AgentHostModePicker', () => {
 		const session = observableValue<ITestSessionWithChat | undefined>('session', new class extends mock<ITestSessionWithChat>() {
 			override readonly providerId = provider.id;
 			override readonly sessionId = 'test-session';
-			override readonly sessionType = 'copilotcli';
-			override readonly resource = URI.parse('agent-host-copilotcli:/test-session');
+			override readonly sessionType = 'teenva';
+			override readonly resource = URI.parse('agent-host-teenva:/test-session');
 			override readonly activeChat = activeChat;
 		}());
 		const phone = observableValue('phone', false);
@@ -615,8 +615,8 @@ suite('AgentHostModePicker', () => {
 		session.set(new class extends mock<ITestSessionWithChat>() {
 			override readonly providerId = 'local-agent-host';
 			override readonly sessionId = 'another-session';
-			override readonly sessionType = 'copilotcli';
-			override readonly activeChat = constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/another-session') }));
+			override readonly sessionType = 'teenva';
+			override readonly activeChat = constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/another-session') }));
 		}(), undefined);
 		await selection;
 		assert.deepStrictEqual(writes, []);
@@ -822,7 +822,7 @@ suite('AgentHostModePicker', () => {
 
 	test('shows and sets the mode of the session\'s active chat', async () => {
 		const { trigger, actionWidget, chatValues, chatWrites, activeChat } = setup();
-		const peer = upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/test-session#peer') });
+		const peer = upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/test-session#peer') });
 		chatValues.set(peer.resource.toString(), { mode: 'plan' });
 		const label = () => trigger.querySelector('.sessions-chat-dropdown-label')?.textContent;
 		const defaultChatLabel = label();

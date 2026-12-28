@@ -68,18 +68,18 @@ steps:
   # through the root lint configuration, and of Copilot and chat-lib. pnpm runs the root install
   # scripts, which install the whole repository, on every install that runs scripts, filtered or not:
   # the install skips the scripts, then builds Copilot's dependencies and runs its postinstall.
-  - script: pnpm install --frozen-lockfile --ignore-scripts --filter . --filter vscode-eslint-plugin-local --filter copilot-chat --filter @vscode/chat-lib
+  - script: pnpm install --frozen-lockfile --ignore-scripts --filter . --filter vscode-eslint-plugin-local --filter agent-chat --filter @vscode/chat-lib
     workingDirectory: $(Build.SourcesDirectory)
     displayName: Install vscode and copilot dependencies
     retryCountOnTaskFailure: 3
 
-  - script: pnpm --filter copilot-chat --filter @vscode/chat-lib rebuild
+  - script: pnpm --filter agent-chat --filter @vscode/chat-lib rebuild
     workingDirectory: $(Build.SourcesDirectory)
     displayName: Build copilot dependencies
     retryCountOnTaskFailure: 3
 
   - script: pnpm run postinstall
-    workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+    workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
     displayName: Run copilot postinstall
 
   # microsoft/vscode-capi is a separate repository that installs with npm.

@@ -399,7 +399,7 @@ export class WorkspaceContextContribution extends Disposable implements IAgentHo
 		}
 		const state = this._stateManager.getSessionState(chat);
 		const chatState = this._stateManager.getChatState(chat);
-		if (state?.provider !== 'copilotcli' || !chatState || this._context.memento(providerTurnSeenMemento, chat).get()) {
+		if (state?.provider !== 'teenva' || !chatState || this._context.memento(providerTurnSeenMemento, chat).get()) {
 			return undefined;
 		}
 		const undispatched = this._context.memento(undispatchedTurnsMemento, chat).get();

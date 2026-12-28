@@ -489,7 +489,7 @@ export class MissionControlHost extends Disposable {
 	}
 
 	private _readRemoteControlPolicy(credential: string): Promise<Record<string, unknown> | undefined> {
-		const provider = this._providerService.getProvider('copilotcli');
+		const provider = this._providerService.getProvider('teenva');
 		if (!provider?.getRemoteControlManagedSettings) {
 			throw new Error('Teenva AI runtime cannot read remote-control policy');
 		}
@@ -532,7 +532,7 @@ export class MissionControlHost extends Disposable {
 		if (!token) {
 			return;
 		}
-		const provider = this._providerService.getProvider?.('copilotcli');
+		const provider = this._providerService.getProvider?.('teenva');
 		if (!provider?.getRemoteControlManagedSettings) {
 			this._publishPolicy(undefined);
 			return;
@@ -611,7 +611,7 @@ export class MissionControlHost extends Disposable {
 				relayRoots: relay.rootMeta ? undefined : roots,
 				relayRootMeta: relay.rootMeta,
 				ahpLogDirectory: this._ahpLogDirectory,
-				advertisedModelProviders: ['copilotcli'],
+				advertisedModelProviders: ['teenva'],
 				relayModelSources: true,
 				sessionConfigAdapter: missionControlSessionConfigAdapter,
 				sessionSummaryFilter: summary => !readSessionExternal(summary._meta),

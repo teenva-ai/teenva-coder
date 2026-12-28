@@ -108,10 +108,10 @@ suite('Session state compatibility fixtures', () => {
 					'other-folder-turn-1': 'refs/agents/fixture/checkpoints/turn/4',
 				},
 				agentHost: {
-					provider: 'copilotcli',
+					provider: 'teenva',
 					chatCatalog: { revision: 1, legacyMirroredRevision: 1, chats: [sameFolder.uri, otherFolder.uri] },
 					catalogPayload: [[defaultChat.uri, 'default'], [sameFolder.uri, 'peer'], [otherFolder.uri, 'peer']],
-					sessionStorageIdentities: [{ key: 'sessionStorageIdentity:ahp-session:/fixture', value: JSON.stringify({ runtime: 'ahp-session:/fixture', storage: 'copilotcli:/fixture', provider: 'copilotcli' }) }],
+					sessionStorageIdentities: [{ key: 'sessionStorageIdentity:ahp-session:/fixture', value: JSON.stringify({ runtime: 'ahp-session:/fixture', storage: 'teenva:/fixture', provider: 'teenva' }) }],
 					chatStorageIdentities: build === '2b' ? [
 						{ runtime: sameFolder.runtimeUri, storage: sameFolder.uri },
 						{ runtime: otherFolder.runtimeUri, storage: otherFolder.uri },
@@ -250,9 +250,9 @@ suite('Session state compatibility fixtures', () => {
 			const createStore = () => new AgentHostPeerChatStore(today, service, new NullLogService(), createLiveChatOwnership(() => undefined, () => undefined), createTestSessionStateStore(today, service), noOlderBuildCopyParticipant);
 			const session = URI.parse(fixture.runtimeSession);
 			// Another session records a chat the old build also lists in this one.
-			const elsewhere = 'copilotcli:/elsewhere';
+			const elsewhere = 'teenva:/elsewhere';
 			const owned = buildChatUri(elsewhere, 'owned');
-			await today.raw.registerRuntimeSession(elsewhere, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await today.raw.registerRuntimeSession(elsewhere, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await today.raw.registerChatCatalogV2(elsewhere, { defaultChat: { chat: buildDefaultChatUri(elsewhere), order: 0 }, peers: [{ chat: owned, order: 1 }], privateDescendants: [] });
 			// What a move or promotion runs first: the older-build copy is current when the build is downgraded.
 			const published = createStore();
@@ -306,7 +306,7 @@ suite('Session state compatibility fixtures', () => {
 				privateChatKept: true,
 				// A chat an old build created is stored where it put it, its own URI, recorded once at import.
 				created: { storage: runtime(created), origin: JSON.stringify({ kind: ChatOriginKind.User }), metadata: { interactivity: ChatInteractivity.Full } },
-				createdFolder: 'created-by-old-build-Y29waWxvdGNsaTovZml4dHVyZQ',
+				createdFolder: 'created-by-old-build-dGVlbnZhOi9maXh0dXJl',
 				deleted: { tombstoned: true, storageReopened: false },
 				sessionMovedStorage: extra.sessionMovedPeer.storage,
 				ownedBy: elsewhere,
@@ -939,8 +939,8 @@ suite('Session state compatibility fixtures', () => {
 	test('a peer deleted, or moved away, leaves no title keys older builds read in the session it left; a moved chat keeps its own', async () => {
 		const { fixture, sessionData, today, createStore, session } = await publishedNormalizedSession();
 		const [, deleted, moved] = fixture.chats;
-		const destination = 'copilotcli:/destination';
-		await today.raw.registerRuntimeSession(destination, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		const destination = 'teenva:/destination';
+		await today.raw.registerRuntimeSession(destination, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await today.raw.registerChatCatalogV2(destination, { defaultChat: { chat: buildDefaultChatUri(destination), order: 0 }, peers: [], privateDescendants: [] });
 		const store = createStore();
 		await store.persistMetadata(session, URI.parse(deleted.runtimeUri), { [SESSION_CUSTOM_TITLE_KEY]: 'Deleted later', [SESSION_CUSTOM_TITLE_SOURCE_KEY]: 'user' });
@@ -978,8 +978,8 @@ suite('Session state compatibility fixtures', () => {
 		async function movedChat() {
 			const published = await publishedNormalizedSession();
 			const { fixture, today, createStore, session } = published;
-			const destination = 'copilotcli:/destination';
-			await today.raw.registerRuntimeSession(destination, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			const destination = 'teenva:/destination';
+			await today.raw.registerRuntimeSession(destination, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await today.raw.registerChatCatalogV2(destination, { defaultChat: { chat: buildDefaultChatUri(destination), order: 0 }, peers: [], privateDescendants: [] });
 			const [, moved] = fixture.chats;
 			await moveChatAsBlock4(today.raw, moved.uri, fixture.session, destination);

@@ -34,7 +34,7 @@ import { ILanguageModelToolsService } from '../../../common/tools/languageModelT
 suite('Editor Agent Host policy continuation presenter', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 	const sourceResource = URI.parse('agent-host-claude:/source');
-	const target = URI.parse('agent-host-copilotcli:/copy');
+	const target = URI.parse('agent-host-teenva:/copy');
 
 	function setup(sidebar: boolean) {
 		const services = store.add(new TestInstantiationService());

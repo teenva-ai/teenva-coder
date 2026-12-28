@@ -91,7 +91,7 @@ const extensions = [
 	},
 	{
 		label: 'copilot',
-		files: 'extensions/copilot/dist/test-extension.js',
+		files: 'extensions/teenva-agent/dist/test-extension.js',
 		mocha: { ui: 'tdd', timeout: 60_000 }
 	}
 ];

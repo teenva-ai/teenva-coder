@@ -22,7 +22,7 @@ import { ILanguageModelToolsService } from '../../../common/tools/languageModelT
 
 suite('AgentHostMcpAppToolsService lifetime', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const sessionResource = URI.parse('agent-host-copilotcli://remote-host/session');
+	const sessionResource = URI.parse('agent-host-teenva://remote-host/session');
 	const tool: MCP.Tool = { name: 'app_tool', inputSchema: { type: 'object' } };
 
 	function createFixture(initialRequests: readonly (readonly string[])[] = [['call']], chatExists = true) {

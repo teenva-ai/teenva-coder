@@ -5319,8 +5319,8 @@ suite('AgentHostChangesetService - multi-root and recomputation', () => {
 			return event.data;
 		}
 
-		for (const provider of ['copilotcli', 'copilot', 'claude', 'codex', 'custom-provider']) {
-			for (const scheme of [provider, 'ahp-session', ...(provider === 'copilotcli' ? ['copilot'] : [])]) {
+		for (const provider of ['teenva', 'copilot', 'claude', 'codex', 'custom-provider']) {
+			for (const scheme of [provider, 'ahp-session', ...(provider === 'teenva' ? ['copilot'] : [])]) {
 				test(`changesetComputed preserves exact baseline provider per scope for ${provider}/${scheme}`, async () => {
 					const resource = AgentSession.uri(scheme, 'telemetry-session').toString();
 					const peer = buildChatUri(resource, 'peer');
@@ -5601,7 +5601,7 @@ suite('AgentHostChangesetService - multi-root and recomputation', () => {
 				return result.p;
 			};
 			const { svc, stateManager } = build({
-				session: { resource, provider: 'copilotcli' },
+				session: { resource, provider: 'teenva' },
 				workingDirectories: ['file:///repo'],
 				git,
 				checkpoint: NULL_CHECKPOINT_SERVICE,
@@ -5616,17 +5616,17 @@ suite('AgentHostChangesetService - multi-root and recomputation', () => {
 			const data = await waitForTelemetry(telemetry, 'agentHost.changesetComputed', data => data.kind === 'uncommitted');
 
 			assert.deepStrictEqual({ provider: data.provider, agentSessionId: data.agentSessionId }, {
-				provider: 'copilotcli',
+				provider: 'teenva',
 				agentSessionId: 'removed-session',
 			});
 		});
 
-		for (const scheme of ['copilotcli', 'ahp-session']) {
+		for (const scheme of ['teenva', 'ahp-session']) {
 			test(`changesetComputed retains ${scheme} provider while waiting in the compute queue`, async () => {
 				const resource = AgentSession.uri(scheme, 'queued-session').toString();
 				const telemetry = new CapturingTelemetryService();
 				const { svc, stateManager } = build({
-					session: { resource, provider: 'copilotcli' },
+					session: { resource, provider: 'teenva' },
 					workingDirectories: ['file:///repo'],
 					git: createNoopGitService(),
 					checkpoint: NULL_CHECKPOINT_SERVICE,
@@ -5644,7 +5644,7 @@ suite('AgentHostChangesetService - multi-root and recomputation', () => {
 					telemetry.events.filter(event => event.data.kind === 'turn' || event.data.kind === 'session')
 						.map(event => ({ kind: event.data.kind, provider: event.data.provider }))
 						.sort((a, b) => String(a.kind).localeCompare(String(b.kind))),
-					[{ kind: 'session', provider: 'copilotcli' }, { kind: 'turn', provider: 'copilotcli' }],
+					[{ kind: 'session', provider: 'teenva' }, { kind: 'turn', provider: 'teenva' }],
 				);
 			});
 		}

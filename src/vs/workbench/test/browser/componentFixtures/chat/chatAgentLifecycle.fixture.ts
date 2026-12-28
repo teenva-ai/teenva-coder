@@ -140,12 +140,12 @@ async function renderLifecycle(context: ComponentFixtureContext, name: string, s
 
 	const parentRawModel = scenario.model === 'autoParent' ? 'auto' : scenario.model === 'byokSame' ? 'openrouter/amazon/nova-micro-v1' : 'gpt-6-astra';
 	const parentModelName = scenario.model === 'autoParent' ? 'Auto' : scenario.model === 'byokSame' ? 'Amazon: Nova Micro 1.0' : 'GPT-6 Astra';
-	const parentModelId = `agent-host-copilotcli:${parentRawModel}`;
+	const parentModelId = `agent-host-teenva:${parentRawModel}`;
 	const parentMetadata: ILanguageModelChatMetadata = {
 		extension: new ExtensionIdentifier('fixture.agent-host'),
 		id: parentRawModel,
 		name: parentModelName,
-		vendor: 'agent-host-copilotcli',
+		vendor: 'agent-host-teenva',
 		version: '1',
 		family: parentRawModel,
 		maxInputTokens: 128000,
@@ -310,7 +310,7 @@ async function renderLifecycle(context: ComponentFixtureContext, name: string, s
 		return child;
 	};
 	const setChildModel = (child: Child) => {
-		child.data.modelId = scenario.model === 'same' || scenario.model === 'byokSame' ? parentModelId : 'agent-host-copilotcli:gpt-5.6-sol';
+		child.data.modelId = scenario.model === 'same' || scenario.model === 'byokSame' ? parentModelId : 'agent-host-teenva:gpt-5.6-sol';
 		child.data.modelName = scenario.model === 'byokSame' ? 'OpenRouter/Amazon: Nova Micro 1.0' : scenario.model === 'same' ? parentModelName : 'GPT-5.6 Sol';
 	};
 	const notifyChild = (child: Child) => {
@@ -404,7 +404,7 @@ async function renderLifecycle(context: ComponentFixtureContext, name: string, s
 			toolSpecificData: {
 				kind: 'sessionCreated', isChat: peer,
 				label: peer ? 'Fixture review chat' : 'Fixture validation session',
-				openLink: peer ? 'agent-host-session://copilotcli/session?chat=fixture-review' : 'agent-host-session://copilotcli/fixture-session',
+				openLink: peer ? 'agent-host-session://teenva/session?chat=fixture-review' : 'agent-host-session://teenva/fixture-session',
 			},
 		}, { id: 'create_session', displayName: 'Create Session', modelDescription: 'Create delegated work', source: ToolDataSource.Internal }, 'create-work', undefined, { relationship: peer ? 'currentSession' : 'independent' });
 		publish(root, [invocation]);

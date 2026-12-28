@@ -982,7 +982,7 @@ export class ChatSessionsService extends Disposable implements IChatSessionsServ
 		// Programmatically-registered contributions are always considered
 		// available; mark them as such so the autorun in the constructor
 		// registers the in-place "New {0} Session" action for them. Without
-		// this, types like `agent-host-copilotcli` (registered by the local
+		// this, types like `agent-host-teenva` (registered by the local
 		// agent host) have no `openNewChatSessionInPlace.<type>` command.
 		const disposables = new DisposableStore();
 		this._contributionDisposables.set(contribution.type, disposables);

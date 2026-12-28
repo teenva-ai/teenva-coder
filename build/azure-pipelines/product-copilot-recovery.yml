@@ -44,8 +44,8 @@ variables:
 extends:
   template: azure-pipelines/extension/stable.yml@templates
   parameters:
-    workingDirectory: ./extensions/copilot
-    l10nSourcePaths: ./extensions/copilot/src
+    workingDirectory: ./extensions/teenva-agent
+    l10nSourcePaths: ./extensions/teenva-agent/src
     nodeVersion: 24.x
     # The copilot extension is bundled with esbuild and vendors prebuilt native
     # modules (e.g. @os-theme, @picovoice/pvrecorder-node) that depend on a
@@ -66,7 +66,7 @@ extends:
     # because build-steps.yml checks out microsoft/vscode-capi.
     l10nShouldProcess: false
 
-    cgIgnoreDirectories: $(Build.SourcesDirectory)/extensions/copilot/script
+    cgIgnoreDirectories: $(Build.SourcesDirectory)/extensions/teenva-agent/script
 
     # Suppress false positive strings SG.default.* that show up in
     # dist/extension.js after the build. The original strings come from ora.

@@ -66,7 +66,7 @@ export async function findProjectChecks(changedFiles: readonly string[], fs: Pro
 				checks.test = /\bvitest\b/.test(script('test')) && !/\brun\b/.test(script('test')) ? 'npx vitest run' : `${manager} ${manager === 'bun' ? 'run ' : ''}test`;
 			}
 			const typecheck = TYPECHECK_SCRIPTS.find(name => script(name) && !/--watch|\s-w\b/.test(script(name)));
-			checks.typecheck = typecheck ? `${manager} run ${typecheck}` : await fs.exists(at(dir, 'tsconfig.json')) ? 'npx tsc --noEmit' : undefined;
+			checks.typecheck = typecheck ? `${manager} run ${typecheck}` : await fs.exists(at(dir, 'tsconfig.json')) && await exists('node_modules/.bin/tsc') ? 'npx tsc --noEmit' : undefined;
 			checks.build = script('build') && !/--watch|\s-w\b/.test(script('build')) ? `${manager} run build` : undefined;
 			if (checks.test || checks.typecheck || checks.build) {
 				break;

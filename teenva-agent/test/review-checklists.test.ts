@@ -207,7 +207,7 @@ describe('profile prompts', () => {
 	});
 });
 
-const skillsRoot = path.resolve(import.meta.dirname, '../../extensions/copilot/assets/prompts/skills');
+const skillsRoot = path.resolve(import.meta.dirname, '../../extensions/teenva-agent/assets/prompts/skills');
 const NEW_SKILLS = ['architecture-review', 'design-patterns', 'solid-review', 'refactor', 'security-review', 'perf'];
 const BODY_LINE_CAP = 60;
 /** These two name tools the editor always offers, so they need no fallback. */

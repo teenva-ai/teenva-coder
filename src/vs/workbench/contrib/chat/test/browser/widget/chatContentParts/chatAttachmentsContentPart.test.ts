@@ -790,11 +790,11 @@ suite('ChatAttachmentsContentPart', () => {
 
 		test('should not show a stale omission for Copilot Fusion when editing', () => {
 			const fusionModel = {
-				identifier: 'agent-host-copilotcli/auto',
+				identifier: 'agent-host-teenva/auto',
 				metadata: {
 					extension: new ExtensionIdentifier('test.extension'),
 					id: 'auto',
-					vendor: 'agent-host-copilotcli',
+					vendor: 'agent-host-teenva',
 					name: 'Copilot Fusion',
 					version: '1',
 					family: 'auto',

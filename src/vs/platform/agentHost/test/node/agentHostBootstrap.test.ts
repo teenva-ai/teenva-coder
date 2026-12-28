@@ -30,7 +30,6 @@ import { IAgentHostDatabase } from '../../node/agentHostDatabase.js';
 import { AgentHostGitHubService } from '../../node/agentHostGitHubService.js';
 import { AgentHostManagedSettingsService, IAgentHostManagedSettingsService } from '../../node/agentHostManagedSettingsService.js';
 import { IAgentHostStartupPerformance } from '../../node/agentHostStartupPerformance.js';
-import { IAgentSdkDownloader } from '../../node/agentSdkDownloader.js';
 import { createAgentServiceFoundation } from '../../node/agentServiceFoundation.js';
 import { NullByokLmBridgeRegistry } from '../../node/byokLmBridgeRegistry.js';
 
@@ -77,7 +76,6 @@ suite('agentHostBootstrap', () => {
 			const startupPerformance = runtime.instantiationService.invokeFunction(accessor => accessor.get(IAgentHostStartupPerformance));
 			assert.deepStrictEqual({
 				services: runtime.instantiationService.invokeFunction(accessor => [
-					accessor.get(IAgentSdkDownloader) !== undefined,
 					accessor.get(IAgentHostCheckpointService) !== undefined,
 					accessor.get(IAgentHostReviewService) !== undefined,
 				]),
@@ -86,7 +84,7 @@ suite('agentHostBootstrap', () => {
 				validTimings: timings.every(timing => typeof timing.timestampMs === 'number' && timing.timestampMs >= 0
 					&& (timing.since === undefined ? timing.durationMs === undefined : typeof timing.durationMs === 'number' && timing.durationMs >= 0)),
 			}, {
-				services: [true, true, true],
+				services: [true, true],
 				markers: [
 					['processStart', undefined, undefined],
 					['bootstrapStart', undefined, undefined],

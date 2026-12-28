@@ -504,16 +504,16 @@ function preseedSettings(userDataDir: string | undefined, mockServerUrl: string)
 	const settingsPath = path.join(userDataDir, 'User', 'settings.json');
 	fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
 	fs.writeFileSync(settingsPath, JSON.stringify({
-		'github.copilot.advanced.debug.overrideProxyUrl': mockServerUrl,
-		'github.copilot.advanced.debug.overrideCapiUrl': mockServerUrl,
-		'github.copilot.advanced.debug.overrideAuthType': 'token',
+		'teenva.agent.advanced.debug.overrideProxyUrl': mockServerUrl,
+		'teenva.agent.advanced.debug.overrideCapiUrl': mockServerUrl,
+		'teenva.agent.advanced.debug.overrideAuthType': 'token',
 		'chat.allowAnonymousAccess': true,
-		'github.copilot.chat.githubMcpServer.enabled': false,
+		'teenva.agent.chat.githubMcpServer.enabled': false,
 		'chat.mcp.discovery.enabled': false,
 		'chat.mcp.enabled': false,
 		'chat.disableAIFeatures': false,
 		'chat.tools.riskAssessment.enabled': false,
-		'github.copilot.chat.backgroundAgent.enabled': true,
+		'teenva.agent.chat.backgroundAgent.enabled': true,
 		'window.menuStyle': 'custom',
 		'workbench.browser.experimentalUserTools.enabled': true,
 		'workbench.editorAssociations': {

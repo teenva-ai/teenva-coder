@@ -513,7 +513,7 @@ suite('SessionTypePickerActionItem', () => {
 					fromHarness: 'copilot',
 					toHarness: 'claude',
 					surface: 'sidebar',
-					chatSessionId: 'agent-host-copilotcli:/untitled-draft',
+					chatSessionId: 'agent-host-teenva:/untitled-draft',
 					sessionType: SessionType.AgentHostCopilot,
 					harness: undefined,
 				},
@@ -557,7 +557,7 @@ suite('SessionTypePickerActionItem', () => {
 			context: {
 				mode: CopilotHarnessIntroductionMode.AfterRequest,
 				surface: 'editor',
-				chatSessionId: 'agent-host-copilotcli:/untitled-draft',
+				chatSessionId: 'agent-host-teenva:/untitled-draft',
 				sessionType: SessionType.AgentHostCopilot,
 				harness: undefined,
 			},

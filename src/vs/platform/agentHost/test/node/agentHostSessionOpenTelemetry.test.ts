@@ -27,9 +27,9 @@ import { TestDataTelemetryService } from '../../../telemetry/test/common/testTel
 
 suite('AgentHostSessionOpenTelemetry', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
-	const session = AgentSession.uri('copilotcli', 'session');
+	const session = AgentSession.uri('teenva', 'session');
 	const defaultChat = URI.parse(buildDefaultChatUri(session));
-	const createService = (telemetryService: TestDataTelemetryService, providers: readonly string[] = ['copilotcli'], associations: ReadonlyMap<string, string> = new Map(), chatOwners: ReadonlyMap<string, string> = new Map([[defaultChat.toString(), session.toString()]])) => {
+	const createService = (telemetryService: TestDataTelemetryService, providers: readonly string[] = ['teenva'], associations: ReadonlyMap<string, string> = new Map(), chatOwners: ReadonlyMap<string, string> = new Map([[defaultChat.toString(), session.toString()]])) => {
 		const instantiationService = disposables.add(new TestInstantiationService());
 		instantiationService.stub(ITelemetryService, telemetryService);
 		instantiationService.stub(IAgentHostStateManager, {
@@ -72,7 +72,7 @@ suite('AgentHostSessionOpenTelemetry', () => {
 			assert.deepStrictEqual(telemetryService.events, [{
 				name: 'agentHost.sessionSubscribe',
 				data: {
-					provider: 'copilotcli',
+					provider: 'teenva',
 					channel: 'defaultChat',
 					outcome: 'success',
 					servedFromMemory: false,
@@ -97,7 +97,7 @@ suite('AgentHostSessionOpenTelemetry', () => {
 			await service.withSubscription(session, async telemetry => telemetry.setServedFromMemory(true));
 
 			assert.deepStrictEqual(telemetryService.events.map(event => event.data), [{
-				provider: 'copilotcli',
+				provider: 'teenva',
 				channel: 'session',
 				outcome: 'success',
 				servedFromMemory: true,
@@ -133,7 +133,7 @@ suite('AgentHostSessionOpenTelemetry', () => {
 			reconnects: telemetry.events.map(event => event.data.isReconnect),
 			sameSession: telemetry.events[0].data.sessionIdHash === telemetry.events[1].data.sessionIdHash,
 			hasHash: /^[a-f0-9]{40}$/.test(String(telemetry.events[0].data.sessionIdHash)),
-			hasPrivateData: /private-machine|copilotcli:|ahp-chat:/.test(JSON.stringify(telemetry.events)),
+			hasPrivateData: /private-machine|teenva:|ahp-chat:/.test(JSON.stringify(telemetry.events)),
 		}, {
 			count: 2, channels: ['session', 'defaultChat'], clients: ['opaque-client', 'opaque-client'],
 			routes: ['mission_control', 'mission_control'], reconnects: [true, true], sameSession: true, hasHash: true, hasPrivateData: false,
@@ -274,7 +274,7 @@ suite('AgentHostSessionOpenTelemetry', () => {
 		});
 	});
 
-	for (const provider of ['copilotcli', 'copilot', 'claude', 'codex', 'future']) {
+	for (const provider of ['teenva', 'copilot', 'claude', 'codex', 'future']) {
 		test(`subscription telemetry preserves ${provider} across legacy and standard session URIs`, async () => {
 			await runWithFakedTimers({ useFakeTimers: true }, async () => {
 				const events = [];
@@ -299,8 +299,8 @@ suite('AgentHostSessionOpenTelemetry', () => {
 					provider,
 					channel,
 					outcome: 'success',
-					sdkResumeOutcome: provider === 'copilotcli' ? 'notStarted' : undefined,
-					sdkResumeAttemptCount: provider === 'copilotcli' ? 0 : undefined,
+					sdkResumeOutcome: provider === 'teenva' ? 'notStarted' : undefined,
+					sdkResumeAttemptCount: provider === 'teenva' ? 0 : undefined,
 				}));
 				assert.deepStrictEqual(events, [expected, expected]);
 			});
@@ -311,7 +311,7 @@ suite('AgentHostSessionOpenTelemetry', () => {
 		await runWithFakedTimers({ useFakeTimers: true }, async () => {
 			const telemetryService = new TestDataTelemetryService();
 			// No chat is registered when the subscription starts.
-			const service = createService(telemetryService, ['copilotcli'], new Map(), new Map());
+			const service = createService(telemetryService, ['teenva'], new Map(), new Map());
 			const peer = URI.parse(buildChatUri(session, 'cold-peer'));
 			await service.withSubscription(peer, async telemetry => {
 				telemetry.setServedFromMemory(false);
@@ -326,7 +326,7 @@ suite('AgentHostSessionOpenTelemetry', () => {
 				outcome: event.data.outcome,
 				servedFromMemory: event.data.servedFromMemory,
 				restored: event.data.timeToRestoreCompleteMs !== undefined,
-			})), [{ provider: 'copilotcli', channel: 'chat', outcome: 'success', servedFromMemory: false, restored: true }]);
+			})), [{ provider: 'teenva', channel: 'chat', outcome: 'success', servedFromMemory: false, restored: true }]);
 		});
 	});
 
@@ -348,7 +348,7 @@ suite('AgentHostSessionOpenTelemetry', () => {
 			assert.deepStrictEqual(telemetryService.events, [{
 				name: 'agentHost.sessionSubscribe',
 				data: {
-					provider: 'copilotcli',
+					provider: 'teenva',
 					channel: 'session',
 					outcome: 'timeout',
 					servedFromMemory: false,

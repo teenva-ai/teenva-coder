@@ -52,7 +52,7 @@ CommandsRegistry.registerCommand(CHAT_DELEGATE_TO_AGENT_HOST_SESSION_COMMAND_ID,
 
 	// The chat session contribution type is `agent-host-<provider>`, whereas the
 	// Agents window sessions provider advertises the bare provider id (e.g.
-	// `copilotcli`) as its session type id.
+	// `teenva`) as its session type id.
 	const isLocalAgentHostTarget = request.type.startsWith('agent-host-');
 	const sessionTypeId = isLocalAgentHostTarget
 		? request.type.slice('agent-host-'.length)

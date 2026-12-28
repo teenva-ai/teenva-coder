@@ -112,7 +112,7 @@ export class ChatDebugHomeView extends Disposable {
 	}
 
 	private _getFilteredSessionResources(resources: readonly URI[]): URI[] {
-		const cliSessionTypes = new Set(['copilotcli']);
+		const cliSessionTypes = new Set(['teenva']);
 		return [...resources]
 			.filter(r => !cliSessionTypes.has(getChatSessionType(r)) || !isUntitledChatSession(r));
 	}
@@ -186,7 +186,7 @@ export class ChatDebugHomeView extends Disposable {
 					sessionTitle = localize('chatDebug.importedSession', "Imported: {0}", importedTitle);
 				} else if (LocalChatSessionUri.isLocalSession(sessionResource)) {
 					sessionTitle = localize('chatDebug.newSession', "New Chat");
-				} else if (getChatSessionType(sessionResource) === 'copilotcli') {
+				} else if (getChatSessionType(sessionResource) === 'teenva') {
 					const pathId = sessionResource.path.replace(/^\//, '').split('-')[0];
 					const shortId = pathId || sessionResource.authority || sessionResource.toString();
 					sessionTitle = localize('chatDebug.copilotCliSessionWithId', "Teenva AI CLI: {0}", shortId);

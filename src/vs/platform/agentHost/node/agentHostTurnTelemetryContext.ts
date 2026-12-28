@@ -12,7 +12,6 @@ import { SessionConfigKey } from '../common/sessionConfigKeys.js';
 import type { SessionConfigState, URI as ProtocolURI, ModelSelection } from '../common/state/sessionState.js';
 import { URI } from '../../../base/common/uri.js';
 import { refineModelSelectionKindForLocalModels, type AgentHostModelSelectionKind, type AgentHostModelTelemetryKind } from './agentHostTelemetryReporter.js';
-import { getCodexAccountTelemetryData } from './codex/codexAccountTelemetry.js';
 
 export interface IAgentHostTurnTelemetryContext {
 	readonly model: string | undefined;
@@ -24,15 +23,15 @@ export interface IAgentHostTurnTelemetryContext {
 	readonly interactionMode: SessionMode | undefined;
 }
 
-export function captureProviderTurnTelemetryContext(agent: IAgent): IAgentProviderTurnTelemetryContext | undefined {
-	const codex = agent.id === 'codex' ? getCodexAccountTelemetryData(agent.captureTurnTelemetryContext?.().codex) : undefined;
-	return codex ? Object.freeze({ codex: Object.freeze(codex) }) : undefined;
+export function captureProviderTurnTelemetryContext(_agent: IAgent): IAgentProviderTurnTelemetryContext | undefined {
+	return undefined;
 }
 
 export function getConfiguredSessionMode(config: SessionConfigState | undefined): SessionMode | undefined {
 	const value = config?.values[SessionConfigKey.Mode] ?? config?.schema.properties[SessionConfigKey.Mode]?.default;
 	switch (value) {
 		case 'interactive':
+		case 'ask':
 		case 'plan':
 		case 'autopilot':
 			return value;

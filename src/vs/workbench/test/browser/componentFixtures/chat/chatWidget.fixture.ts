@@ -432,7 +432,7 @@ export async function renderChatWidget(context: ComponentFixtureContext, options
 	// Build a real ChatModel populated with hand-crafted requests/responses, then drive a
 	// real ChatViewModel + ChatListWidget — the same components used in production.
 	// The turn changes summary only renders for agent host sessions, whose frontend
-	// resource uses the session type as the scheme (e.g. `agent-host-copilotcli:/…`),
+	// resource uses the session type as the scheme (e.g. `agent-host-teenva:/…`),
 	// which is what `getChatSessionType` / `toAgentHostBackendSessionUri` recognize.
 	const sessionResource = isAgentHostSession
 		? URI.from({ scheme: SessionType.AgentHostCopilot, path: '/turn-pills-session' })
@@ -557,7 +557,7 @@ export async function renderChatWidget(context: ComponentFixtureContext, options
 						hasStarted: true,
 						isActive: !part.complete,
 						isChatAvailable: true,
-						chatResource: `ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/${part.id}`,
+						chatResource: `ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/${part.id}`,
 						startedAt: Date.now() - 5000,
 						duration: part.complete ? 5000 : undefined,
 						result: part.complete ? '2' : undefined,

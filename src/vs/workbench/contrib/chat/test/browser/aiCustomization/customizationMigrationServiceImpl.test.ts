@@ -74,7 +74,7 @@ class TestMigrationToolsService extends mock<ILanguageModelToolsService>() {
 
 const migrationProductService = new class extends mock<IProductService>() {
 	override readonly defaultChatAgent = new class extends mock<NonNullable<IProductService['defaultChatAgent']>>() {
-		override readonly chatExtensionId = 'GitHub.copilot-chat';
+		override readonly chatExtensionId = 'Teenva.agent-chat';
 	}();
 }();
 
@@ -454,7 +454,7 @@ suite('CustomizationMigrationService', () => {
 			participant('core', { isCore: true }),
 			participant('default', { isDefault: true }),
 			participant('dynamic', { isDynamic: true }),
-			participant('copilot', { extensionId: new ExtensionIdentifier('github.Copilot-Chat') }),
+			participant('copilot', { extensionId: new ExtensionIdentifier('teenva.Agent-Chat') }),
 		];
 		const tools = new TestMigrationToolsService();
 		const toolSet = (id: string, source: ToolDataSource, options: Partial<Pick<IToolSet, 'deprecated' | 'hiddenInToolsPicker'>> = {}): IToolSet => ({
@@ -468,7 +468,7 @@ suite('CustomizationMigrationService', () => {
 			toolSet('synthetic', extensionSource, { hiddenInToolsPicker: true }),
 			toolSet('builtin', ToolDataSource.Internal),
 			toolSet('external', ToolDataSource.External),
-			toolSet('copilot', { ...extensionSource, extensionId: new ExtensionIdentifier('github.Copilot-Chat') }),
+			toolSet('copilot', { ...extensionSource, extensionId: new ExtensionIdentifier('teenva.Agent-Chat') }),
 			toolSet('mcp', { type: 'mcp', label: 'MCP', serverLabel: undefined, instructions: undefined, collectionId: 'collection', definitionId: 'server' }),
 		], undefined);
 		const harness = new TestCustomizationHarnessService();
@@ -1468,13 +1468,13 @@ suite('CustomizationMigrationService', () => {
 				['local', [['MCP_COMMAND', 'npx'], ['MCP_PORT', '8080']], [
 					'Inputs will become environment variables. Configure them in the MCP server details after migrating.',
 					'Configs will become environment variables. Later changes won\'t apply.',
-					'VS Code will ask you to trust this server again after migration.',
+					'Teenva Coder will ask you to trust this server again after migration.',
 				]],
-				['remote', [['MCP_HOST', 'localhost']], ['Configs will become environment variables. Later changes won\'t apply.', 'VS Code will ask you to trust this server again after migration.']],
-				['changed', [['MCP_TIMEOUT', '30']], ['Configs will become environment variables. Later changes won\'t apply.', 'VS Code will ask you to trust this server again after migration.']],
-				['unset', [['MCP_MISSING', '']], ['Configs will become environment variables. Later changes won\'t apply.', 'VS Code will ask you to trust this server again after migration.']],
-				['structured', [['MCP_OPTIONS', '']], ['Configs will become environment variables. Later changes won\'t apply.', 'VS Code will ask you to trust this server again after migration.']],
-				['brace', [['MCP_BRACE', 'a}b']], ['Configs will become environment variables. Later changes won\'t apply.', 'VS Code will ask you to trust this server again after migration.']],
+				['remote', [['MCP_HOST', 'localhost']], ['Configs will become environment variables. Later changes won\'t apply.', 'Teenva Coder will ask you to trust this server again after migration.']],
+				['changed', [['MCP_TIMEOUT', '30']], ['Configs will become environment variables. Later changes won\'t apply.', 'Teenva Coder will ask you to trust this server again after migration.']],
+				['unset', [['MCP_MISSING', '']], ['Configs will become environment variables. Later changes won\'t apply.', 'Teenva Coder will ask you to trust this server again after migration.']],
+				['structured', [['MCP_OPTIONS', '']], ['Configs will become environment variables. Later changes won\'t apply.', 'Teenva Coder will ask you to trust this server again after migration.']],
+				['brace', [['MCP_BRACE', 'a}b']], ['Configs will become environment variables. Later changes won\'t apply.', 'Teenva Coder will ask you to trust this server again after migration.']],
 			],
 			exclusions: [
 				['collision', 'variableNameCollision', ['Inputs and settings are migrated to environment variables named after their IDs or keys, and an input or setting of this server would use the same environment variable as a different input, setting or environment variable reference (\'${env:...}\') in the same file, or as an entry of its \'env\'. Rename the input or use a different setting to migrate this server.']],

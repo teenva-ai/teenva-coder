@@ -125,8 +125,6 @@ export type {
 	IgnoreSet,
 	RetrievalLatencySample,
 } from './code-index/index.ts';
-export { buildTabPrompt, parseTabCompletion, recentEditSummary, requestTabCompletion } from './tab.ts';
-export type { TabEdit, TabPrompt } from './tab.ts';
 export { CHECKLIST_RENDER_CAP, REVIEW_CHECKLIST, REVIEW_DEFS, SECURITY_CHECKLIST, SECURITY_DEFS, SOLID_CHECKLIST, SOLID_DEFS, UI_CONSISTENCY_CHECKLIST, UI_CONSISTENCY_DEFS, checklistFromService, formatSecuritySkillChecks, formatSolidSkillChecks, renderChecklist, renderReviewChecklist, renderSecurityChecklist, renderSolidChecklist, renderUiConsistencyChecklist } from './review-checklists.ts';
 export type { ChecklistDef, ChecklistItem, ChecklistRuleSource, SecurityChecklistDef, SecurityChecklistItem } from './review-checklists.ts';
 export { filesToRestore } from './checkpoint.ts';

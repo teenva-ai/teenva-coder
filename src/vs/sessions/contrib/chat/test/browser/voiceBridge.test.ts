@@ -336,7 +336,7 @@ suite('SessionsVoiceActiveSessionContribution', () => {
 		const complete = (options: ISendRequestOptions) => didSend.fire({
 			options,
 			session: upcastPartial<ISession>({ sessionId: 'replacement-session' }),
-			chat: upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/created-chat') }),
+			chat: upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/created-chat') }),
 			isNewSession: true,
 			isNewChat: true,
 		});
@@ -352,7 +352,7 @@ suite('SessionsVoiceActiveSessionContribution', () => {
 		owner.complete(options);
 		owner.complete(options);
 		assert.deepStrictEqual({ beforeOwnedSend, promoted: owner.promoted }, {
-			beforeOwnedSend: [], promoted: ['agent-host-copilotcli:/created-chat'],
+			beforeOwnedSend: [], promoted: ['agent-host-teenva:/created-chat'],
 		});
 	});
 
@@ -388,7 +388,7 @@ suite('SessionsVoiceActiveSessionContribution', () => {
 		const created = observableValue('isCreated', false);
 		owner.activeSession.set(upcastPartial<ITestSessionWithChat>({
 			...withCreatedStatus(created),
-			activeChat: constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/untitled') })),
+			activeChat: constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/untitled') })),
 		}), undefined);
 		const options: ISendRequestOptions = { query: 'Voice request' };
 		owner.willSend.fire({ options, selection: undefined });
@@ -396,7 +396,7 @@ suite('SessionsVoiceActiveSessionContribution', () => {
 		const beforeSendResult = [...owner.promoted];
 		owner.complete(options);
 		assert.deepStrictEqual({ beforeSendResult, promoted: owner.promoted }, {
-			beforeSendResult: [], promoted: ['agent-host-copilotcli:/created-chat'],
+			beforeSendResult: [], promoted: ['agent-host-teenva:/created-chat'],
 		});
 	});
 });

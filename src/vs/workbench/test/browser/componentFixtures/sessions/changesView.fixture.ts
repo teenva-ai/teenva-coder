@@ -326,7 +326,7 @@ function createChangeset(changes: readonly ISessionFileChange[], failedRepositor
 }
 
 const DOCS_URI = URI.file('/workspace/vscode-docs');
-const COPILOT_URI = URI.file('/workspace/vscode/extensions/copilot');
+const COPILOT_URI = URI.file('/workspace/vscode/extensions/teenva-agent');
 
 function createRepositoriesWorkspace(): ISessionWorkspace {
 	const workspace = createWorkspace();
@@ -745,7 +745,7 @@ export default defineThemedFixtureGroup({ path: 'sessions/changes/' }, {
 
 	Repositories_List: defineComponentFixture({
 		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['The changed files are grouped under three root rows, vscode, extensions/copilot and vscode-docs, each with its files listed below it with paths relative to that repository.'],
+		expectedVisualDescriptions: ['The changed files are grouped under three root rows, vscode, extensions/teenva-agent and vscode-docs, each with its files listed below it with paths relative to that repository.'],
 		render: ctx => renderChangesView(ctx, {
 			viewMode: ChangesViewMode.List,
 			changes: REPOSITORY_CHANGES,

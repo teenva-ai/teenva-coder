@@ -181,7 +181,7 @@ suite('DocumentEditSourceTracker', () => {
 		const document = disposables.add(new TestAnnotatedDocument('initial'));
 		const correlation = new TestExternalEditCorrelation();
 		const tracker = disposables.add(new DocumentEditSourceTracker(document, undefined, correlation, 'reattribute'));
-		const agentHost = agentHostEditSource('gpt-5', 'turn-1', 'copilotcli');
+		const agentHost = agentHostEditSource('gpt-5', 'turn-1', 'teenva');
 
 		document.apply(StringEdit.replace(OffsetRange.ofLength(7), 'external'), EditSources.reloadFromDisk());
 		tracker.applyPendingExternalEdits();
@@ -195,7 +195,7 @@ suite('DocumentEditSourceTracker', () => {
 			retained: tracker.getTrackedRanges().filter(range => range.sourceKey === externalKey).reduce((sum, range) => sum + range.range.length, 0),
 			category: tracker.getTrackedRanges().find(range => range.sourceKey === externalKey)?.source.category,
 		}, {
-			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:copilotcli-$origin:agentHost',
+			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:teenva-$origin:agentHost',
 			delta: 8,
 			retained: 5,
 			category: 'agentHost',
@@ -209,7 +209,7 @@ suite('DocumentEditSourceTracker', () => {
 
 		document.apply(StringEdit.replace(OffsetRange.ofLength(7), 'external'), EditSources.reloadFromDisk());
 		tracker.applyPendingExternalEdits();
-		correlation.resolve(correlation.lastObservationId!, agentHostEditSource('gpt-5', 'turn-1', 'copilotcli'));
+		correlation.resolve(correlation.lastObservationId!, agentHostEditSource('gpt-5', 'turn-1', 'teenva'));
 		correlation.invalidate(correlation.lastObservationId!);
 
 		assert.deepStrictEqual(snapshot(tracker), [{
@@ -226,7 +226,7 @@ suite('DocumentEditSourceTracker', () => {
 			const correlation = new TestExternalEditCorrelation();
 			const tracker = disposables.add(new DocumentEditSourceTracker(document, undefined, correlation, 'reattribute'));
 			const sources = [
-				agentHostEditSource('model-a', 'turn-a', 'copilotcli'),
+				agentHostEditSource('model-a', 'turn-a', 'teenva'),
 				agentHostEditSource('model-b', 'turn-b', 'claude'),
 			];
 			const ids: string[] = [];

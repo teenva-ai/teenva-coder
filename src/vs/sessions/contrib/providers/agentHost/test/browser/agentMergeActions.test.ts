@@ -193,8 +193,8 @@ suite('Agent Merge Actions', () => {
 	test('enables Agent Merge for the repository the Changes of the target chat show, whichever window runs it', async () => {
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
 		instantiationService.stub(IConfigurationService, new TestConfigurationService());
-		const chat = (session: string, name: string) => upcastPartial<IChat>({ resource: URI.parse(`agent-host-copilotcli:/${session}#${name}`), title: constObservable(name) });
-		const sessionOf = (id: string, mainChat: IChat) => upcastPartial<ISession>({ sessionId: id, resource: URI.parse(`agent-host-copilotcli:/${id}`), providerId: LOCAL_AGENT_HOST_PROVIDER_ID, mainChat: constObservable(mainChat) });
+		const chat = (session: string, name: string) => upcastPartial<IChat>({ resource: URI.parse(`agent-host-teenva:/${session}#${name}`), title: constObservable(name) });
+		const sessionOf = (id: string, mainChat: IChat) => upcastPartial<ISession>({ sessionId: id, resource: URI.parse(`agent-host-teenva:/${id}`), providerId: LOCAL_AGENT_HOST_PROVIDER_ID, mainChat: constObservable(mainChat) });
 		const first = chat('a', 'first');
 		const second = chat('a', 'second');
 		const other = chat('b', 'main');
@@ -239,9 +239,9 @@ suite('Agent Merge Actions', () => {
 	test('acts on the chat of the Changes header it runs from, and refuses a repository without Agent Merge of its own', async () => {
 		const instantiationService = workbenchInstantiationService(undefined, disposables);
 		instantiationService.stub(IConfigurationService, new TestConfigurationService());
-		const mainChat = upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/a#main'), title: constObservable('main') });
-		const headerChat = upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/a#header'), title: constObservable('header') });
-		const session = upcastPartial<ISession>({ sessionId: 'a', resource: URI.parse('agent-host-copilotcli:/a'), providerId: LOCAL_AGENT_HOST_PROVIDER_ID, mainChat: constObservable(mainChat) });
+		const mainChat = upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/a#main'), title: constObservable('main') });
+		const headerChat = upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/a#header'), title: constObservable('header') });
+		const session = upcastPartial<ISession>({ sessionId: 'a', resource: URI.parse('agent-host-teenva:/a'), providerId: LOCAL_AGENT_HOST_PROVIDER_ID, mainChat: constObservable(mainChat) });
 		const supported = URI.file('/work/api');
 		const unsupported = URI.file('/work/remote');
 		let picked: URI | undefined;

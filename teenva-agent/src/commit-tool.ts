@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { proposeCommitMessage, validateConventionalCommit } from './commit-message.ts';
+import { refusedText } from './refusals.ts';
 import { safeRelativePath } from './test-tool.ts';
 
 /**
@@ -103,7 +104,7 @@ export async function gitCommitTool(input: Record<string, unknown>, deps: Commit
 	const header = message.split('\n')[0]!;
 	const approved = deps.approve ? await deps.approve(`commit ${files.length} file(s) with message "${header}": ${files.slice(0, 5).join(', ')}${files.length > 5 ? ', ...' : ''}`) : false;
 	if (!approved) {
-		return { success: false, output: 'git_commit was not approved' };
+		return { success: false, output: refusedText('git_commit', !!deps.approve) };
 	}
 	const add = await deps.runArgv('git', ['add', '--', ...files], deps.root);
 	if (add.exitCode !== 0) {

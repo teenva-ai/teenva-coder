@@ -63,7 +63,7 @@ suite('Agents Window workspace handoff telemetry', () => {
 			upcastPartial<INativeHostService>({ updateAgentHostEditorState: async update => { updates.push(update); } }),
 			disposables.add(new TestLifecycleService()), new NullLogService(),
 		));
-		const resource = URI.parse('agent-host-copilotcli:/session');
+		const resource = URI.parse('agent-host-teenva:/session');
 		accepted.fire({ chatSessionResource: resource, isNewSession: false });
 		accepted.fire({ chatSessionResource: URI.parse('vscode-local-chat:/session'), isNewSession: true });
 		await timeout(0);
@@ -293,21 +293,21 @@ suite('Agents Window workspace handoff telemetry', () => {
 		const tunnelFolder = URI.from({ scheme: Schemas.vscodeRemote, authority: 'tunnel+box', path: '/project' });
 		const sshFolder = URI.from({ scheme: Schemas.vscodeRemote, authority: 'ssh-remote+host', path: '/project' });
 		for (const [workspace, session, remoteAuthority] of [
-			[tunnelFolder, 'agent-host-copilotcli:/session', 'tunnel+box'],
-			[URI.file('/project'), 'agent-host-copilotcli:/session', undefined],
-			[tunnelFolder, 'copilotcli:/session', 'tunnel+box'],
-			[sshFolder, 'agent-host-copilotcli:/session', 'ssh-remote+host'],
-			[undefined, 'agent-host-copilotcli:/session', 'ssh-remote+host'],
+			[tunnelFolder, 'agent-host-teenva:/session', 'tunnel+box'],
+			[URI.file('/project'), 'agent-host-teenva:/session', undefined],
+			[tunnelFolder, 'teenva:/session', 'tunnel+box'],
+			[sshFolder, 'agent-host-teenva:/session', 'ssh-remote+host'],
+			[undefined, 'agent-host-teenva:/session', 'ssh-remote+host'],
 		] as const) {
 			opened.push((await handleOpenIntent.call(harness, workspace, URI.parse(session), false, CancellationToken.None, undefined, undefined, false, false, remoteAuthority))?.toString());
 		}
 		assert.deepStrictEqual({ sessions, folders, opened }, {
 			sessions: [
-				{ resource: 'agent-host-copilotcli:/session', remoteAuthority: 'tunnel+box' },
-				{ resource: 'agent-host-copilotcli:/session', remoteAuthority: undefined },
-				{ resource: 'copilotcli:/session', remoteAuthority: undefined },
-				{ resource: 'agent-host-copilotcli:/session', remoteAuthority: 'ssh-remote+host' },
-				{ resource: 'agent-host-copilotcli:/session', remoteAuthority: 'ssh-remote+host' },
+				{ resource: 'agent-host-teenva:/session', remoteAuthority: 'tunnel+box' },
+				{ resource: 'agent-host-teenva:/session', remoteAuthority: undefined },
+				{ resource: 'teenva:/session', remoteAuthority: undefined },
+				{ resource: 'agent-host-teenva:/session', remoteAuthority: 'ssh-remote+host' },
+				{ resource: 'agent-host-teenva:/session', remoteAuthority: 'ssh-remote+host' },
 			],
 			folders: [{ kind: 'ssh', folder: { remoteAuthority: 'ssh-remote+host', path: '/project' } }],
 			opened: ['remote-session:/session', undefined, undefined, undefined, undefined],
@@ -315,10 +315,10 @@ suite('Agents Window workspace handoff telemetry', () => {
 	});
 
 	test('opens shared SSH, WSL and tunnel sessions and silently falls back for unsupported remotes', async () => {
-		const sessionType = remoteAgentHostSessionTypeId('tunnel-box', 'copilotcli');
+		const sessionType = remoteAgentHostSessionTypeId('tunnel-box', 'teenva');
 		const known = URI.parse(`${sessionType}:/known#chat`);
-		const ssh = URI.parse(`${remoteAgentHostSessionTypeId('ssh-host', 'copilotcli')}:/known#chat`);
-		const wsl = URI.parse(`${remoteAgentHostSessionTypeId('wsl-Ubuntu', 'copilotcli')}:/known#chat`);
+		const ssh = URI.parse(`${remoteAgentHostSessionTypeId('ssh-host', 'teenva')}:/known#chat`);
+		const wsl = URI.parse(`${remoteAgentHostSessionTypeId('wsl-Ubuntu', 'teenva')}:/known#chat`);
 		const knownResources = [known, ssh, wsl];
 		const hosts: Record<string, RemoteAgentHostHandoffResult> = {
 			'ssh-remote+host': { connectionAuthority: 'ssh-host', connected: Promise.resolve(true), sharesEditorWindowAgentHost: () => true },
@@ -346,16 +346,16 @@ suite('Agents Window workspace handoff telemetry', () => {
 			sessionsService: { openChat: async (_session: ISession, chatResource: URI) => { opened.push(chatResource.toString()); } },
 		};
 		for (const [remoteAuthority, resource] of [
-			['tunnel+box', 'agent-host-copilotcli:/known#chat'],
-			['tunnel+box', 'agent-host-copilotcli:/known#focused'],
-			['tunnel+box', 'agent-host-copilotcli:/missing'],
-			['tunnel+editor', 'agent-host-copilotcli:/known#chat'],
-			['tunnel+offline', 'agent-host-copilotcli:/known#chat'],
-			['tunnel+unknown', 'agent-host-copilotcli:/known#chat'],
-			['ssh-remote+host', 'agent-host-copilotcli:/known#chat'],
-			['ssh-remote+editor', 'agent-host-copilotcli:/known#chat'],
-			['wsl+Ubuntu', 'agent-host-copilotcli:/known#chat'],
-			['codespaces+host', 'agent-host-copilotcli:/known#chat'],
+			['tunnel+box', 'agent-host-teenva:/known#chat'],
+			['tunnel+box', 'agent-host-teenva:/known#focused'],
+			['tunnel+box', 'agent-host-teenva:/missing'],
+			['tunnel+editor', 'agent-host-teenva:/known#chat'],
+			['tunnel+offline', 'agent-host-teenva:/known#chat'],
+			['tunnel+unknown', 'agent-host-teenva:/known#chat'],
+			['ssh-remote+host', 'agent-host-teenva:/known#chat'],
+			['ssh-remote+editor', 'agent-host-teenva:/known#chat'],
+			['wsl+Ubuntu', 'agent-host-teenva:/known#chat'],
+			['codespaces+host', 'agent-host-teenva:/known#chat'],
 		]) {
 			const result = await harness.resolveAndOpenRemoteSession(URI.parse(resource), remoteAuthority, CancellationToken.None);
 			results.push(URI.isUri(result) ? result.toString() : result);
@@ -378,7 +378,7 @@ suite('Agents Window workspace handoff telemetry', () => {
 		disposables.add(configurationService.onDidChangeConfigurationEmitter);
 		const source = URI.file('/source');
 		const containerAuthority = agentHostAuthority('devcontainer:source');
-		const known = URI.parse(`${remoteAgentHostSessionTypeId(containerAuthority, 'copilotcli')}:/known#chat`);
+		const known = URI.parse(`${remoteAgentHostSessionTypeId(containerAuthority, 'teenva')}:/known#chat`);
 		const connects: { readonly folder: string; readonly requireRunning: boolean | undefined }[] = [];
 		const released: string[] = [];
 		const opened: string[] = [];
@@ -427,7 +427,7 @@ suite('Agents Window workspace handoff telemetry', () => {
 		};
 		const devContainerAuthority = (config: string) => `dev-container+${encodeHex(VSBuffer.fromString(config))}`;
 		const open = async (remoteAuthority: string, chat = 'known') => {
-			const result = await harness.resolveAndOpenRemoteSession(URI.parse(`agent-host-copilotcli:/${chat}#chat`), remoteAuthority, CancellationToken.None);
+			const result = await harness.resolveAndOpenRemoteSession(URI.parse(`agent-host-teenva:/${chat}#chat`), remoteAuthority, CancellationToken.None);
 			return URI.isUri(result) ? result.toString() : result;
 		};
 		const results = [await open(devContainerAuthority(JSON.stringify({ hostPath: source.fsPath })))];
@@ -560,12 +560,12 @@ suite('Agents Window workspace handoff telemetry', () => {
 		lifecycleService.usePhases = true;
 		const configurationService = new TestConfigurationService();
 		disposables.add(configurationService.onDidChangeConfigurationEmitter);
-		const sessionResource = URI.parse('agent-host-copilotcli:/session-1');
+		const sessionResource = URI.parse('agent-host-teenva:/session-1');
 		const chatResource = sessionResource.with({ fragment: 'chat-2' });
 		const mainChat = upcastPartial<IChat>({ resource: sessionResource, isArchived: observableValue('archived', false) });
 		const chat = upcastPartial<IChat>({ resource: chatResource, isArchived: observableValue('archived', false) });
 		const session = upcastPartial<ISession>({ resource: sessionResource, mainChat: observableValue('mainChat', mainChat), chats: observableValue('chats', [mainChat, chat]), loading: observableValue('loading', false) });
-		const activatedChat = URI.parse('agent-host-copilotcli:/session-0');
+		const activatedChat = URI.parse('agent-host-teenva:/session-0');
 		const activeChat = observableValue('activeChat', activatedChat);
 		const chatWindow = upcastPartial<IChatWindow>({ windowId: 42, chat: activeChat });
 		let activeWindow: IChatWindow | undefined;
@@ -592,13 +592,13 @@ suite('Agents Window workspace handoff telemetry', () => {
 			sessionsService: { openChat: async (_session: ISession, resource: URI) => { log.push(`main:${resource}`); } },
 		};
 		const openExistingSession = Reflect.get(SelectAgentsFolderContribution.prototype, 'openExistingSession') as (this: typeof harness, resource: URI, token: CancellationToken) => Promise<'unsupported' | undefined>;
-		const link = URI.parse(buildOpenSessionLinkUri(URI.parse('copilotcli:/session-1'), 'chat-2'));
+		const link = URI.parse(buildOpenSessionLinkUri(URI.parse('teenva:/session-1'), 'chat-2'));
 
 		// Focus and the active chat of the window change while the window restores: the link opens where it arrived.
 		activeWindow = chatWindow;
 		const restoring = openExistingSession.call(harness, link, CancellationToken.None);
 		activeWindow = undefined;
-		activeChat.set(URI.parse('agent-host-copilotcli:/session-9'), undefined);
+		activeChat.set(URI.parse('agent-host-teenva:/session-9'), undefined);
 		lifecycleService.phase = LifecyclePhase.Restored;
 		await restoring;
 		activeChat.set(activatedChat, undefined);
@@ -610,7 +610,7 @@ suite('Agents Window workspace handoff telemetry', () => {
 		await openExistingSession.call(harness, link, CancellationToken.None);
 		resolvesInWindow = true;
 		// A chat id that names the session's advertised default chat opens its main chat, as a click on the link does
-		const backendSession = URI.parse('copilotcli:/session-1');
+		const backendSession = URI.parse('teenva:/session-1');
 		resolution = upcastPartial<IAgentHostSessionResolution>({
 			backendSession,
 			connection: upcastPartial<IAgentConnection>({

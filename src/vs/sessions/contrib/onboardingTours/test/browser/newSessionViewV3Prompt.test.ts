@@ -913,7 +913,7 @@ suite('NewSessionViewV3Prompt', () => {
 		const workspace = observableValue('workspace', createWorkspace(URI.file('C:\\repo'), 'r', false));
 		const activeSession = new class extends mock<ITestSessionWithChat>() {
 			override readonly providerId = 'local-agent-host';
-			override readonly sessionType = 'copilotcli';
+			override readonly sessionType = 'teenva';
 			override readonly isCreated = constObservable(false);
 			override readonly status = this.isCreated.map(created => created ? SessionStatus.Completed : SessionStatus.Untitled);
 			override readonly workspace = workspace;

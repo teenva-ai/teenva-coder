@@ -537,7 +537,7 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 	if (ignoreMigrations) {
 		storeIgnoredCustomizationMigrationGroupKeys(storageService, new Set([
 			getCustomizationMigrationGroupIgnoreKey(
-				'agent-host-copilotcli',
+				'agent-host-teenva',
 				CustomizationMigrationCategoryId.PromptFiles,
 				PromptsStorage.local,
 				projectRoot,
@@ -2031,7 +2031,7 @@ function createFixtureWorkspace(remote: boolean): ISessionWorkspace {
 function createFixtureSessionTypes(): readonly ISessionType[] {
 	return [
 		{
-			id: 'copilotcli',
+			id: 'teenva',
 			label: 'Copilot',
 			icon: Codicon.terminal,
 			authRequirement: SessionTypeAuthRequirement.None,
@@ -2133,7 +2133,7 @@ function createFixtureProvider(workspace: ISessionWorkspace, sessionTypes: reado
 			return {
 				models,
 				desiredModelResolution: { kind: 'notRequested' as const },
-				modelTarget: 'agent-host-copilotcli',
+				modelTarget: 'agent-host-teenva',
 			};
 		}
 
@@ -2157,7 +2157,7 @@ function createFixtureAutoModel(): ILanguageModelChatMetadataAndIdentifier {
 	return {
 		identifier: 'copilot/auto',
 		metadata: {
-			extension: new ExtensionIdentifier('github.copilot-chat'),
+			extension: new ExtensionIdentifier('teenva.agent-chat'),
 			id: 'auto',
 			name: 'Auto',
 			vendor: 'copilot',
@@ -2174,7 +2174,7 @@ function createFixtureConfiguredModel(): ILanguageModelChatMetadataAndIdentifier
 	return {
 		identifier: 'copilot/gpt-5.6-sol-fast',
 		metadata: {
-			extension: new ExtensionIdentifier('github.copilot-chat'),
+			extension: new ExtensionIdentifier('teenva.agent-chat'),
 			id: 'gpt-5.6-sol-fast',
 			name: 'GPT-5.6 Sol Fast (Internal only)',
 			vendor: 'copilot',
@@ -2275,7 +2275,7 @@ function createFixtureActiveSession(workspace: ISessionWorkspace, sessionType: I
 		override readonly changesets = constObservable(undefined);
 	}();
 	return new class extends mock<ITestSessionWithChat>() {
-		override readonly resource = URI.from({ scheme: withMigrations ? 'agent-host-copilotcli' : 'fixture-session', path: '/fixture-session' });
+		override readonly resource = URI.from({ scheme: withMigrations ? 'agent-host-teenva' : 'fixture-session', path: '/fixture-session' });
 		override readonly sessionId = 'fixture-session';
 		override readonly providerId = providerId;
 		override readonly sessionType = sessionType.id;

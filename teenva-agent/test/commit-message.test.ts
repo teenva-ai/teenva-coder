@@ -60,7 +60,7 @@ describe('type and scope', () => {
 	it('takes the scope from the shared package or directory', () => {
 		assert.equal(commitScope(['teenva-agent/src/a.ts', 'teenva-agent/test/b.ts']), 'teenva-agent');
 		assert.equal(commitScope(['packages/api/src/a.ts', 'packages/api/b.ts']), 'api');
-		assert.equal(commitScope(['extensions/copilot/x.ts']), 'copilot');
+		assert.equal(commitScope(['extensions/teenva-agent/x.ts']), 'teenva-agent');
 		assert.equal(commitScope(['a/x.ts', 'b/y.ts']), undefined);
 		assert.equal(commitScope(['README.md']), undefined);
 		assert.equal(commitScope(['src/a.ts', 'src/b.ts']), undefined);

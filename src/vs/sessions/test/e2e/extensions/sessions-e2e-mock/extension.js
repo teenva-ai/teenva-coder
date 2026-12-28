@@ -104,7 +104,7 @@ function registerMockCommands(vscode) {
 
 	// Mock create PR — simulates successful PR creation
 	disposables.push(vscode.commands.registerCommand(
-		'github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR',
+		'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR',
 		() => {
 			console.log('[sessions-e2e-mock] Mock Create PR invoked');
 			vscode.window.showInformationMessage('Mock: Pull request created successfully');
@@ -113,7 +113,7 @@ function registerMockCommands(vscode) {
 
 	// Mock open PR — simulates opening a PR URL
 	disposables.push(vscode.commands.registerCommand(
-		'github.copilot.chat.openPullRequestCopilotCLIAgentSession.openPR',
+		'teenva.agent.chat.openPullRequestCopilotCLIAgentSession.openPR',
 		() => {
 			console.log('[sessions-e2e-mock] Mock Open PR invoked');
 			vscode.window.showInformationMessage('Mock: Opening pull request');
@@ -122,7 +122,7 @@ function registerMockCommands(vscode) {
 
 	// Mock merge — simulates merging changes
 	disposables.push(vscode.commands.registerCommand(
-		'github.copilot.chat.mergeCopilotCLIAgentSessionChanges.merge',
+		'teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.merge',
 		() => {
 			console.log('[sessions-e2e-mock] Mock Merge invoked');
 			vscode.window.showInformationMessage('Mock: Changes merged successfully');
@@ -131,7 +131,7 @@ function registerMockCommands(vscode) {
 
 	// Mock merge and sync — simulates merging and syncing
 	disposables.push(vscode.commands.registerCommand(
-		'github.copilot.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync',
+		'teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync',
 		() => {
 			console.log('[sessions-e2e-mock] Mock Merge and Sync invoked');
 			vscode.window.showInformationMessage('Mock: Changes merged and synced successfully');
@@ -140,7 +140,7 @@ function registerMockCommands(vscode) {
 
 	// Mock apply changes — simulates applying session changes
 	disposables.push(vscode.commands.registerCommand(
-		'github.copilot.chat.applyCopilotCLIAgentSessionChanges.apply',
+		'teenva.agent.chat.applyCopilotCLIAgentSessionChanges.apply',
 		() => {
 			console.log('[sessions-e2e-mock] Mock Apply Changes invoked');
 			vscode.window.showInformationMessage('Mock: Changes applied successfully');
@@ -149,7 +149,7 @@ function registerMockCommands(vscode) {
 
 	// Mock checkout PR reroute — simulates checkout PR flow
 	disposables.push(vscode.commands.registerCommand(
-		'github.copilot.chat.checkoutPullRequestReroute',
+		'teenva.agent.chat.checkoutPullRequestReroute',
 		() => {
 			console.log('[sessions-e2e-mock] Mock Checkout PR Reroute invoked');
 			vscode.window.showInformationMessage('Mock: Checking out pull request');
@@ -158,7 +158,7 @@ function registerMockCommands(vscode) {
 
 	// Mock update changes — simulates updating session changes
 	disposables.push(vscode.commands.registerCommand(
-		'github.copilot.chat.updateCopilotCLIAgentSessionChanges.update',
+		'teenva.agent.chat.updateCopilotCLIAgentSessionChanges.update',
 		() => {
 			console.log('[sessions-e2e-mock] Mock Update Changes invoked');
 			vscode.window.showInformationMessage('Mock: Changes updated successfully',);

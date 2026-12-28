@@ -67,7 +67,7 @@ suite('agentHostAgentPicker', () => {
 		const configuration = new TestConfigurationService();
 		disposables.add(configuration.onDidChangeConfigurationEmitter);
 		const context = disposables.add(new ContextKeyService(configuration));
-		const resource = URI.parse('agent-host-copilotcli:/draft');
+		const resource = URI.parse('agent-host-teenva:/draft');
 		const mode = observableValue<ReturnType<IChat['mode']['get']>>('agent', undefined);
 		const chat = upcastPartial<IChat>({ resource, mode, harness: 'copilot' });
 		const session = upcastPartial<ITestSessionWithChat>({
@@ -357,7 +357,7 @@ suite('agentHostAgentPicker', () => {
 	});
 
 	for (const kind of agentHostConnectionKinds) {
-		for (const [scheme, clientId, rememberedSource] of ([['agent-host-copilotcli', undefined], ['custom-host', undefined], ['custom-host', 'vscode'], ['custom-host', 'foreign']] as const).flatMap(([scheme, clientId]) => [[scheme, clientId, false], [scheme, clientId, true]] as const)) {
+		for (const [scheme, clientId, rememberedSource] of ([['agent-host-teenva', undefined], ['custom-host', undefined], ['custom-host', 'vscode'], ['custom-host', 'foreign']] as const).flatMap(([scheme, clientId]) => [[scheme, clientId, false], [scheme, clientId, true]] as const)) {
 			test(`keeps the selection while the agent is unavailable (${scheme}, ${clientId ?? 'host'}, ${kind.name}, draft source: ${rememberedSource})`, async () => {
 				const storage = disposables.add(new TestStorageService());
 				const fromHost = (uri: URI) => kind.resourceUris.fromAgentHost(uri);
@@ -468,8 +468,8 @@ suite('agentHostAgentPicker', () => {
 	suite('agentHostAgentPickerStorageKey', () => {
 		test('builds a per-scheme storage key', () => {
 			assert.strictEqual(
-				agentHostAgentPickerStorageKey('agent-host-copilotcli'),
-				'workbench.agentsession.agentHostAgentPicker.agent-host-copilotcli.selectedAgentUri',
+				agentHostAgentPickerStorageKey('agent-host-teenva'),
+				'workbench.agentsession.agentHostAgentPicker.agent-host-teenva.selectedAgentUri',
 			);
 		});
 	});

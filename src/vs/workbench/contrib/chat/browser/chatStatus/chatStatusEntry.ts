@@ -361,7 +361,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 		let kind: StatusbarEntryKind | undefined;
 		let tooltip = this.dashboardTooltip;
 
-		if (isNewUser(this.chatEntitlementService)) {
+		if (isNewUser(this.chatEntitlementService) && !this.chatEntitlementService.hasByokModels) {
 			const entitlement = this.chatEntitlementService.entitlement;
 
 			// Sign In

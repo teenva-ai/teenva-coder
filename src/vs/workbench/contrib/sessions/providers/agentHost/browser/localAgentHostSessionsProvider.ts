@@ -109,7 +109,7 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 	 * session that is not ours to adopt fails that subscribe, and the caller falls
 	 * back to the legacy resource, so an external session is never worse off.
 	 *
-	 * Local-only by definition: `copilotcli:` and `agent-host-copilotcli:` name
+	 * Local-only by definition: `teenva:` and `agent-host-teenva:` name
 	 * sessions on this machine, so a remote host must never claim or probe them.
 	 */
 	async resolveSessionResource(resource: URI, reason?: SessionResourceResolveReason): Promise<URI | undefined> {
@@ -122,7 +122,7 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 		// An un-adopted legacy chat still carries the adoptable marker and must take
 		// the migration probe; only a surfaced external / already-adopted session
 		// short-circuits, since opening its twin is a plain (non-migrating) open.
-		const sessionKey = rawId ? AgentSession.uri('copilotcli', rawId).toString() : undefined;
+		const sessionKey = rawId ? AgentSession.uri('teenva', rawId).toString() : undefined;
 		const adoptable = sessionKey ? readSessionEhcliAdoptable(this._getSessionMetadataByKey(sessionKey)) : false;
 		if (sessionKey && this._sessionCache.has(sessionKey) && !adoptable) {
 			return twin; // already surfaced and not an un-adopted legacy chat; no round-trip
@@ -140,8 +140,8 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 			if (rawId && sessionKey && !this._sessionCache.has(sessionKey)) {
 				const now = Date.now();
 				this._ensureSessionInCache({
-					session: AgentSession.uri('copilotcli', rawId),
-					provider: 'copilotcli',
+					session: AgentSession.uri('teenva', rawId),
+					provider: 'teenva',
 					startTime: now,
 					modifiedTime: now,
 				});
@@ -165,8 +165,8 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 			}
 			const now = Date.now();
 			this._ensureSessionInCache({
-				session: AgentSession.uri('copilotcli', rawId),
-				provider: 'copilotcli',
+				session: AgentSession.uri('teenva', rawId),
+				provider: 'teenva',
 				startTime: now,
 				modifiedTime: now,
 			});
@@ -246,11 +246,11 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 			for (const session of this.getKnownSessions()) {
 				const rawId = AgentSession.id(session.resource);
 				const label = this.getResourceLabelHomeLabel(session);
-				if (session.isQuickChat?.get() && (session.sessionType === 'copilotcli' || session.sessionType === 'claude')) {
+				if (session.isQuickChat?.get() && (session.sessionType === 'teenva' || session.sessionType === 'claude')) {
 					homes.push({ uri: workspacelessScratchDir(userHome, rawId), label });
 				}
 
-				if (session.sessionType === 'copilotcli') {
+				if (session.sessionType === 'teenva') {
 					homes.push({ uri: joinPath(sessionStateRoot, rawId), label });
 					for (const artifact of session.artifacts?.get() ?? []) {
 						if (!artifact.uri || !isEqualOrParent(artifact.uri, sessionStateRoot)) {
@@ -388,7 +388,7 @@ export class LocalAgentHostSessionsProvider extends DevContainerAgentHostSession
 	 * Local resource scheme: `agent-host-${provider}`. Must match the type
 	 * string registered by AgentHostContribution. Distinct from the logical
 	 * {@link ISession.sessionType}, which is the agent provider name itself
-	 * (e.g. `copilotcli`) so the same agent shares one session type across
+	 * (e.g. `teenva`) so the same agent shares one session type across
 	 * local and remote hosts.
 	 */
 	protected resourceSchemeForProvider(provider: string): string {

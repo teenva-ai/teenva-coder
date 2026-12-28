@@ -68,6 +68,8 @@ export const OUTPUT_CAP_OVERLAY = `This model has a short output cap. Put code i
 
 export const OUTPUT_LIMIT_NUDGE = `Your previous response was cut off because it reached the model's output-token limit before finishing. Keep responses concise: take one small step at a time, avoid long explanations, and write large files or command output in smaller chunks across multiple tool calls.`;
 
+export const BROKEN_REPLY_NUDGE = `Your last reply broke off in the middle, so nothing in it was used and no tool ran. Take that step again. Make one tool call, and close the call and all its parameters completely before you end the reply.`;
+
 export const EMPTY_AGENT_NUDGE = `Call finish when the task is done, or call a tool if it is not.`;
 
 /**

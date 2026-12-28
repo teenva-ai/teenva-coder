@@ -24,7 +24,7 @@ suite('Voice live session bridge', () => {
 		}();
 		instantiationService.stub(IExtensionService, extensionService);
 		const service = store.add(instantiationService.createInstance(SpeechService));
-		const extension = new ExtensionIdentifier('GitHub.Copilot');
+		const extension = new ExtensionIdentifier('Teenva.Agent');
 		const source = store.add(new CancellationTokenSource());
 		const offers: (string | undefined)[] = [];
 		const registration = store.add(service.registerVoiceLiveSessionProvider('live', {
@@ -37,7 +37,7 @@ suite('Voice live session bridge', () => {
 		}));
 
 		const rejected = await service.createVoiceLiveSession('live', new ExtensionIdentifier('untrusted.extension'), 'offer', source.token);
-		const accepted = await service.createVoiceLiveSession('live', new ExtensionIdentifier('github.copilot'), 'offer\r\n', source.token);
+		const accepted = await service.createVoiceLiveSession('live', new ExtensionIdentifier('teenva.agent'), 'offer\r\n', source.token);
 
 		const activation = new DeferredPromise<void>();
 		extensionService.activation = activation.p;

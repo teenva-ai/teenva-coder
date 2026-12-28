@@ -267,25 +267,6 @@ export const AgentHostByokModelsEnabledSettingId = 'chat.agentHost.byokModels.en
 export const AgentHostByokDirectEndpointsSettingId = 'chat.agentHost.byokModels.directEndpoints.enabled';
 
 /**
- * Optional override that points at an **SDK root directory** containing a
- * `node_modules/@anthropic-ai/claude-agent-sdk` subtree. When set, the agent
- * host loads the Claude SDK from that path instead of the bare import (which
- * resolves via this repo's `node_modules` in dev) or the on-demand download
- * from `product.agentSdks.claude` (built products). Mainly exists for the
- * remote server's `--claude-sdk-root` CLI flag and for one-off developer
- * overrides pointing at an out-of-tree SDK build.
- */
-export const AgentHostClaudeSdkRootEnvVar = 'VSCODE_AGENT_HOST_CLAUDE_SDK_ROOT';
-
-/**
- * Environment variable form of {@link AgentHostClaudeAgentEnabledSettingId}.
- * Set by the agent host starters from the setting. Accepts `'true'` /
- * `'false'`; absent uses the agent host's Claude fallback (`true`). The
- * starters normally forward the resolved setting explicitly.
- */
-export const AgentHostClaudeAgentEnabledEnvVar = 'VSCODE_AGENT_HOST_CLAUDE_AGENT_ENABLED';
-
-/**
  * Environment variable form of `chat.agentHost.multipleChatProviders.enabled`, set by the local agent host starters
  * only when the setting is on (`'true'`). The host seeds its root `multipleChatProviders.enabled` from it before its
  * first handshake, so the first `initialize` can already advertise `multipleChatProviders`. The renderer's mirror of
@@ -293,23 +274,11 @@ export const AgentHostClaudeAgentEnabledEnvVar = 'VSCODE_AGENT_HOST_CLAUDE_AGENT
  */
 export const AgentHostMultipleChatProvidersEnabledEnvVar = 'VSCODE_AGENT_HOST_MULTIPLE_CHAT_PROVIDERS_ENABLED';
 
-/**
- * Environment variable form of {@link AgentHostCodexAgentEnabledSettingId}.
- * Set by the agent host starters from the setting. Accepts `'true'` /
- * `'false'`; absent uses the host-level fallback (`false`), independently of
- * the product-quality-specific setting default. The starters normally forward
- * the resolved setting explicitly.
- */
-export const AgentHostCodexAgentEnabledEnvVar = 'VSCODE_AGENT_HOST_CODEX_AGENT_ENABLED';
-
 /** Overrides the soft cap on resident session roots. Primarily used by integration tests. */
 export const AgentHostSessionResidencyLimitEnvVar = 'VSCODE_AGENT_HOST_SESSION_RESIDENCY_LIMIT';
 
 /** Overrides the retry delay after a provider temporarily vetoes session release. Primarily used by integration tests. */
 export const AgentHostSessionReleaseRetryMsEnvVar = 'VSCODE_AGENT_HOST_SESSION_RELEASE_RETRY_MS';
-
-/** Overrides how long a changeset read waits for the file snapshots of a running Codex turn. Primarily used by integration tests. */
-export const AgentHostCodexTurnEditsWaitMsEnvVar = 'VSCODE_AGENT_HOST_CODEX_TURN_EDITS_WAIT_MS';
 
 /**
  * Set to `1` to have the agent host forward what clients advertising `vscode.clientForwarding` offer to the processes
@@ -380,55 +349,10 @@ export function getPolicyUnavailableLocalAgentHostProviders(configurationService
 		&& (provider !== CODEX_AGENT_PROVIDER_ID || isSessionsWindow || configurationService.getValue<boolean>(CodexPreferAgentHostEditorSettingId) === true));
 }
 
-// -- Codex agent settings --------------------------------------------------------
-//
-// Codex is opt-in via `chat.agentHost.codexAgent.sdkRoot`. The setting points
-// at an absolute path to a directory containing a `node_modules/@openai/codex`
-// subtree (the same shape `npm install @openai/codex` produces, and the same
-// shape the agent host downloads on demand from `product.agentSdks.codex`).
-// The agent host spawns the native codex binary from inside that tree as a
-// long-lived child process and speaks JSON-RPC over stdio. The binary is not
-// bundled with VS Code; users either install codex themselves (typically via
-// `npm install -g @openai/codex` or a platform package manager) or rely on
-// the on-demand download.
-
-/**
- * Absolute path to the **SDK root directory** containing a
- * `node_modules/@openai/codex` subtree. When non-empty, the agent host treats
- * it as a dev override and skips the on-demand download from
- * `product.agentSdks.codex`. Empty (the default) falls through to product
- * config; if neither is present, the provider is not registered.
- */
-export const AgentHostCodexAgentSdkRootSettingId = 'chat.agentHost.codexAgent.sdkRoot';
-
-/**
- * Optional override for `$CODEX_HOME`. When set, the codex app-server child
- * process inherits this value, controlling where rollouts and config live.
- */
-export const AgentHostCodexAgentCodexHomeSettingId = 'chat.agentHost.codexAgent.codexHome';
-
-/**
- * Additional command-line arguments passed to `codex app-server`. Mainly for
- * debugging (e.g. `--log-level=debug`).
- */
-export const AgentHostCodexAgentBinaryArgsSettingId = 'chat.agentHost.codexAgent.binaryArgs';
-
-/**
- * Environment variable form of {@link AgentHostCodexAgentSdkRootSettingId}.
- * Forwarded by the starters from the setting.
- */
-export const AgentHostCodexAgentSdkRootEnvVar = 'VSCODE_AGENT_HOST_CODEX_SDK_ROOT';
-
-/** Forwarded `$CODEX_HOME`. */
-export const AgentHostCodexAgentCodexHomeEnvVar = 'CODEX_HOME';
-
-/** Forwarded extra args for `codex app-server` (JSON-encoded string[]). */
-export const AgentHostCodexAgentBinaryArgsEnvVar = 'VSCODE_AGENT_HOST_CODEX_APP_SERVER_ARGS';
-
 // -- OpenTelemetry settings ------------------------------------------------------
 //
 // The `chat.agentHost.otel.*` namespace surfaces the same exporter knobs the CLI
-// runtime documents in `extensions/copilot/docs/monitoring/agent_monitoring.md`,
+// runtime documents in `extensions/teenva-agent/docs/monitoring/agent_monitoring.md`,
 // but routes them through the agent host process so the user's settings stay in
 // VS Code instead of leaking via shell env.
 //
@@ -477,7 +401,7 @@ export const AgentHostOTelSpansDbSubPath = 'agent-host/otel/agent-host-traces.db
  * any value already present on the parent process's env wins (developer override).
  *
  * These names match the conventions documented in
- * `extensions/copilot/docs/monitoring/agent_monitoring.md` so the same external
+ * `extensions/teenva-agent/docs/monitoring/agent_monitoring.md` so the same external
  * tooling and `OTEL_EXPORTER_OTLP_*` config recipes work unchanged.
  */
 export const AgentHostOTelEnvVars = Object.freeze({
@@ -766,53 +690,20 @@ export function buildAgentHostOTelEnv(
 	return out;
 }
 
-/**
- * Settings -> env-var fan-out for the Claude/Codex SDK overrides that the
- * agent host process consumes. Shared by both starters
- * (`nodeAgentHostStarter.ts`, `electronAgentHostStarter.ts`) so they don't
- * drift the next time someone adds a setting.
- *
- * The shape mirrors {@link buildAgentHostOTelEnv}: only set a key when the
- * underlying setting has a non-empty value AND the inherited env doesn't
- * already define it (developer override wins). Returns a partial env map
- * the caller spreads into the spawned child's environment.
- */
-export interface IAgentSdkStarterSettings {
-	readonly codexSdkRoot?: string;
-	readonly codexHome?: string;
-	readonly codexBinaryArgs?: readonly string[];
-	readonly claudeAgentEnabled?: boolean;
-	readonly codexAgentEnabled?: boolean;
+export interface IAgentStarterSettings {
 	/** `chat.agentHost.multipleChatProviders.enabled`; forwarded only when on, so with it off the env is unchanged. */
 	readonly multipleChatProvidersEnabled?: boolean;
 }
 
-export function buildAgentSdkEnv(
-	settings: IAgentSdkStarterSettings,
+/** Settings that the agent host process reads from its environment. A value that a developer already set wins. */
+export function buildAgentStarterEnv(
+	settings: IAgentStarterSettings,
 	inheritedEnv: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
-	const out: Record<string, string> = {};
-	const setIfMissing = (key: string, value: string | undefined): void => {
-		if (value === undefined || value === '' || inheritedEnv[key] !== undefined) {
-			return;
-		}
-		out[key] = value;
-	};
-	setIfMissing(AgentHostCodexAgentSdkRootEnvVar, settings.codexSdkRoot);
-	setIfMissing(AgentHostCodexAgentCodexHomeEnvVar, settings.codexHome);
-	if (Array.isArray(settings.codexBinaryArgs) && settings.codexBinaryArgs.length > 0) {
-		setIfMissing(AgentHostCodexAgentBinaryArgsEnvVar, JSON.stringify(settings.codexBinaryArgs));
+	if (settings.multipleChatProvidersEnabled === true && inheritedEnv[AgentHostMultipleChatProvidersEnabledEnvVar] === undefined) {
+		return { [AgentHostMultipleChatProvidersEnabledEnvVar]: 'true' };
 	}
-	if (settings.claudeAgentEnabled !== undefined) {
-		setIfMissing(AgentHostClaudeAgentEnabledEnvVar, settings.claudeAgentEnabled ? 'true' : 'false');
-	}
-	if (settings.codexAgentEnabled !== undefined) {
-		setIfMissing(AgentHostCodexAgentEnabledEnvVar, settings.codexAgentEnabled ? 'true' : 'false');
-	}
-	if (settings.multipleChatProvidersEnabled === true) {
-		setIfMissing(AgentHostMultipleChatProvidersEnabledEnvVar, 'true');
-	}
-	return out;
+	return {};
 }
 
 /** Result of starting the agent host WebSocket server on-demand. */

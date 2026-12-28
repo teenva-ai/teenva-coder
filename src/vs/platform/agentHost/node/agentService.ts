@@ -441,7 +441,7 @@ type AgentHostLegacyMigrationEvent = IAgentHostCopilotSkuTelemetry & {
 };
 
 type AgentHostLegacyMigrationClassification = IAgentHostCopilotSkuClassification & {
-	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The agent provider id whose legacy session was migrated (e.g. copilotcli).' };
+	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The agent provider id whose legacy session was migrated (e.g. teenva).' };
 	outcome: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Migration outcome: migrated, skipped (eligible but not adopted), declined (unregistered and not adoptable), or failed (adoption or restore threw).' };
 	migrationSessionId: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'SHA-1 of the backend session URI, shared with client probe/open diagnostics; identifies a session, not an individual retry.' };
 	stage: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'The migration stage reached: adoption, eligibility, registration, restore, annotations, or complete.' };
@@ -1821,7 +1821,7 @@ export class AgentService extends Disposable implements IAgentService {
 	private _getStartupContext(): IAgentHostStartupMetrics {
 		return {
 			externalSessionsMode: this._getExternalSessionsMode(),
-			copilotRegistered: this._providerService.getProvider('copilotcli') !== undefined,
+			copilotRegistered: this._providerService.getProvider('teenva') !== undefined,
 			claudeRegistered: this._providerService.getProvider('claude') !== undefined,
 			codexRegistered: this._providerService.getProvider('codex') !== undefined,
 		};
@@ -6474,7 +6474,7 @@ export class AgentService extends Disposable implements IAgentService {
 		const counts = { copilotSessionCount: 0, claudeSessionCount: 0, codexSessionCount: 0, otherSessionCount: 0 };
 		for (const entry of registered) {
 			switch (entry.provider) {
-				case 'copilotcli': counts.copilotSessionCount++; break;
+				case 'teenva': counts.copilotSessionCount++; break;
 				case 'claude': counts.claudeSessionCount++; break;
 				case 'codex': counts.codexSessionCount++; break;
 				default: counts.otherSessionCount++; break;
@@ -11948,7 +11948,7 @@ export class AgentService extends Disposable implements IAgentService {
 	}
 
 	private async _resolveCreatedSessionConfig(provider: IAgent, config: IAgentCreateSessionConfig | undefined, restoring = false): Promise<SessionConfigState | undefined> {
-		if (provider.id !== 'copilotcli' && !config?.config && config?.workingDirectories === undefined) {
+		if (provider.id !== 'teenva' && !config?.config && config?.workingDirectories === undefined) {
 			return undefined;
 		}
 		const params: IAgentResolveSessionConfigParams = {
@@ -11963,7 +11963,7 @@ export class AgentService extends Disposable implements IAgentService {
 			return { schema: resolved.schema, values: resolved.values };
 		} catch (err) {
 			this._logService.error(`[AgentService] Failed to resolve created session config for provider ${provider.id}`, err);
-			if (provider.id === 'copilotcli' && !restoring) {
+			if (provider.id === 'teenva' && !restoring) {
 				throw err;
 			}
 			return config?.config ? { schema: { type: 'object', properties: {} }, values: config.config } : undefined;

@@ -7,7 +7,7 @@
  * The request URL and auth rules of the Custom Endpoint and Azure BYOK
  * providers. The Copilot extension's providers and the agent host both route
  * these models, so this module is their single source of truth. The extension
- * uses a copy made by `extensions/copilot/script/setup/copySources.ts`, so this
+ * uses a copy made by `extensions/teenva-agent/script/setup/copySources.ts`, so this
  * file must not import anything.
  */
 

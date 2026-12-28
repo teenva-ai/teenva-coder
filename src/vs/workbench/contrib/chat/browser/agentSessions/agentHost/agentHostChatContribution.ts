@@ -381,7 +381,7 @@ export class AgentHostContribution extends Disposable implements IWorkbenchContr
 			description: agent.description,
 			when: onDidChangeAvailability ? WorkspaceHasVirtualContentContext.negate().serialize() : undefined,
 			onDidChangeAvailability,
-			locations: agent.provider === 'copilotcli' ? [ChatAgentLocation.Chat, ChatAgentLocation.Terminal, ChatAgentLocation.EditorInline] : undefined,
+			locations: agent.provider === 'teenva' ? [ChatAgentLocation.Chat, ChatAgentLocation.Terminal, ChatAgentLocation.EditorInline] : undefined,
 			customAgentTarget: this._isSessionsWindow ? undefined : Target.GitHubCopilot,
 			canDelegate: true,
 			requiresCustomModels: true,
@@ -423,14 +423,14 @@ export class AgentHostContribution extends Disposable implements IWorkbenchContr
 			syncedUri => this._activeClientService.getOrigin(syncedUri)));
 		itemProvider.setDraftCustomAgents(ambientScope.customAgents);
 		// Only the Copilot runtime runs the hooks declared in custom agent files.
-		itemProvider.setListsCustomAgentHooks(agent.provider === 'copilotcli');
+		itemProvider.setListsCustomAgentHooks(agent.provider === 'teenva');
 		// Only the local agent host shares the client's file system, and only Copilot reads hooks from the same kind of files.
-		if (this._isLocalAgentHost && agent.provider === 'copilotcli') {
+		if (this._isLocalAgentHost && agent.provider === 'teenva') {
 			itemProvider.listHooksNotRunning(() => this._workspaceContextService.getWorkspace().folders.map(folder => folder.uri));
 		}
 		itemProvider.setDraftCustomizations(ambientScope.customizations);
 		itemProvider.setClientPluginEnablement(pluginUri => this._clientCustomizations.getPluginEnablement(pluginUri));
-		const marketplaceInstallProvider = agent.provider === 'copilotcli'
+		const marketplaceInstallProvider = agent.provider === 'teenva'
 			? store.add(this._instantiationService.createInstance(
 				AgentHostCustomizationMarketplaceInstallProvider,
 				agent.provider,
@@ -462,23 +462,23 @@ export class AgentHostContribution extends Disposable implements IWorkbenchContr
 			id: sessionType,
 			label: agent.displayName,
 			icon: ThemeIcon.fromId(Codicon.server.id),
-			customAgentTarget: agent.provider === 'copilotcli' ? Target.GitHubCopilot : undefined,
+			customAgentTarget: agent.provider === 'teenva' ? Target.GitHubCopilot : undefined,
 			modelCatalogueStatus,
 			// The Tools section is surfaced for the Copilot CLI agent host only.
-			hiddenSections: agent.provider === 'copilotcli' ? [AICustomizationManagementSection.Prompts] : [AICustomizationManagementSection.Tools, AICustomizationManagementSection.Prompts],
+			hiddenSections: agent.provider === 'teenva' ? [AICustomizationManagementSection.Prompts] : [AICustomizationManagementSection.Tools, AICustomizationManagementSection.Prompts],
 			hideGenerateButton: true,
-			showGenerateButtonFor: agent.provider === 'copilotcli' ? [PromptsType.hook] : undefined,
+			showGenerateButtonFor: agent.provider === 'teenva' ? [PromptsType.hook] : undefined,
 			syncProvider,
 			itemProvider,
 			hiddenMcpServerCollectionIds: agentHostProviderHasBuiltInGitHubMcpServer(agent.provider) ? [COPILOT_CHAT_GITHUB_MCP_COLLECTION_ID] : undefined,
-			mcpServerCompatibilityProvider: agent.provider === 'copilotcli' ? {
+			mcpServerCompatibilityProvider: agent.provider === 'teenva' ? {
 				acquire: sessionResource => createCustomizationMcpServerCompatibilityScope(
 					this._agentHostCustomizationService.onDidChangeCustomizations,
 					() => this._agentHostCustomizationService.getClientWorkingDirectoryUris(sessionResource),
 					roots => this._activeClientService.acquireMcpServerSupportScope(sessionType, roots),
 				),
 			} : undefined,
-			mcpServerMigrationProvider: agent.provider === 'copilotcli'
+			mcpServerMigrationProvider: agent.provider === 'teenva'
 				? store.add(this._instantiationService.createInstance(AgentHostMcpServerMigrationProvider))
 				: undefined,
 			mcpConfigurationProvider: marketplaceInstallProvider && this._agentHostService.addMcpServerConfiguration
@@ -508,9 +508,9 @@ export class AgentHostContribution extends Disposable implements IWorkbenchContr
 			connection: this._agentHostService,
 			connectionAuthority: this._connectionAuthority,
 			mirrorsPermissionGrants: this._isLocalAgentHost,
-			supportsCanvasPresentation: !isWeb && agent.provider === 'copilotcli' ? this._canvasPresentationAvailable : undefined,
-			supportsManagedPluginRetry: this._isLocalAgentHost && agent.provider === 'copilotcli' && !!this._agentHostService.retryManagedPlugins,
-			supportsComputerUseSetup: this._isLocalAgentHost && agent.provider === 'copilotcli' && isComputerUseSetupPlatform(),
+			supportsCanvasPresentation: !isWeb && agent.provider === 'teenva' ? this._canvasPresentationAvailable : undefined,
+			supportsManagedPluginRetry: this._isLocalAgentHost && agent.provider === 'teenva' && !!this._agentHostService.retryManagedPlugins,
+			supportsComputerUseSetup: this._isLocalAgentHost && agent.provider === 'teenva' && isComputerUseSetupPlatform(),
 			onSessionMaterialized: resource => this._chatSessionsService.notifySessionMaterialized?.(resource),
 			resolveAuthentication: (resources) => this._resolveAuthenticationInteractively(resources),
 			promptCacheNotification: this._promptCacheNotification,

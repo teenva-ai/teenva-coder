@@ -55,7 +55,7 @@ suite('SessionDataService', () => {
 	});
 
 	test('getSessionDataDir gives each peer chat of a session its own directory', () => {
-		const session = AgentSession.uri('copilotcli', 'session-1');
+		const session = AgentSession.uri('teenva', 'session-1');
 		const chatA = URI.parse(buildChatUri(session, 'chat-a'));
 		const chatB = URI.parse(buildChatUri(session, 'chat-b'));
 		const dirA = service.getSessionDataDir(chatA);
@@ -81,7 +81,7 @@ suite('SessionDataService', () => {
 		const files = disposables.add(new FileService(new NullLogService()));
 		disposables.add(files.registerProvider(Schemas.file, disposables.add(new DiskFileSystemProvider(new NullLogService()))));
 		const data = new SessionDataService(URI.file(directory), files, new NullLogService());
-		const owner = AgentSession.uri('copilotcli', 'output-owner');
+		const owner = AgentSession.uri('teenva', 'output-owner');
 		const chat = URI.parse(buildChatUri(owner, 'output-peer'));
 		try {
 			const ref = data.openDatabase(chat);

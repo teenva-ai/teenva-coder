@@ -84,7 +84,7 @@ suite('EditorChatUsage', () => {
 	test('normalizes remote authorities and unknown providers, and clamps clock skew', () => {
 		const storage = disposables.add(new InMemoryStorageService());
 		const usage = new EditorChatUsage(storage);
-		for (const provider of ['remote-private-host-copilotcli', 'remote-cloudsandbox_private-environment-copilot', 'remote-private-host-claude', 'remote-private-host-codex', 'private-extension']) {
+		for (const provider of ['remote-private-host-teenva', 'remote-cloudsandbox_private-environment-copilot', 'remote-private-host-claude', 'remote-private-host-codex', 'private-extension']) {
 			usage.recordSubmission(provider, true, false, false, 5000);
 		}
 		assert.deepStrictEqual(usage.getTelemetry(4000), {
@@ -100,7 +100,7 @@ suite('EditorChatUsage', () => {
 		const usage = new EditorChatUsage(disposables.add(new InMemoryStorageService()));
 		for (const provider of [
 			SessionType.AgentHostCopilot, SessionType.AgentHostClaude, SessionType.AgentHostCodex,
-			'remote-host-copilotcli', 'remote-host-claude', 'remote-host-codex',
+			'remote-host-teenva', 'remote-host-claude', 'remote-host-codex',
 			SessionType.Local, SessionType.CopilotCLI, SessionType.CopilotCloud, SessionType.Codex, 'private-extension',
 		]) {
 			usage.recordSubmission(provider, true, false, false, 1000);

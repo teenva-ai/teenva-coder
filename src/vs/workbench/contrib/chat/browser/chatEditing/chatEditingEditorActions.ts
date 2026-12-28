@@ -467,7 +467,7 @@ abstract class MultiDiffAcceptDiscardAction extends Action2 {
 }
 
 
-const explainMultiDiffSchemes = [CHAT_EDITING_MULTI_DIFF_SOURCE_RESOLVER_SCHEME, 'copilotcli-worktree-changes', 'copilotcloud-pr-changes'];
+const explainMultiDiffSchemes = [CHAT_EDITING_MULTI_DIFF_SOURCE_RESOLVER_SCHEME, 'teenva-worktree-changes', 'copilotcloud-pr-changes'];
 
 class ExplainMultiDiffAction extends Action2 {
 

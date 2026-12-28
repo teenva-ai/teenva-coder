@@ -44,7 +44,7 @@ import '../../../../../../platform/hover/browser/hover.css';
 
 suite('Chat customizations hover', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const sessionResource = URI.parse('agent-host-copilotcli:/session');
+	const sessionResource = URI.parse('agent-host-teenva:/session');
 
 	test('section and settings links use the hover link color when customized', () => {
 		const fixture = append(mainWindow.document.body, $('.monaco-workbench'));
@@ -536,7 +536,7 @@ suite('Chat customizations hover', () => {
 	});
 
 	test('server-name links support keyboard sign-in for the originating, unfocused session', async () => {
-		const resource = URI.parse('agent-host-copilotcli://remote-host/other-session');
+		const resource = URI.parse('agent-host-teenva://remote-host/other-session');
 		const serverId = 'plugin/server?&"]';
 		const { hover } = createHover([], Promise.resolve(), [], true, {
 			servers: [upcastPartial<AgentHostMcpServer>({

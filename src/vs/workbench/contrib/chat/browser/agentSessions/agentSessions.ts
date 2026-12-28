@@ -21,7 +21,7 @@ export const AgentSessionChatToolbar = new MenuId('AgentSessionChatToolbar');
 
 /** Notifies compatible, already-active Cloud extensions without activating or resolving a task for telemetry. */
 export async function markCloudTaskOpen(commands: ICommandService, resource: URI, source: 'automationHistory' | 'sessionsList' | 'other'): Promise<void> {
-	const command = 'github.copilot.chat.cloudSessions.markTaskOpen';
+	const command = 'teenva.agent.chat.cloudSessions.markTaskOpen';
 	if (resource.scheme === SessionType.CopilotCloud && CommandsRegistry.getCommand(command)) {
 		await commands.executeCommand(command, resource, source);
 	}
@@ -159,7 +159,7 @@ export const CHAT_DELEGATE_TO_AGENT_HOST_SESSION_COMMAND_ID = 'workbench.action.
  * such as the attached context entries survive the command invocation.
  */
 export interface IAgentHostDelegationRequest {
-	/** The target agent host session type, e.g. `agent-host-copilotcli`. */
+	/** The target agent host session type, e.g. `agent-host-teenva`. */
 	readonly type: string;
 	/** Human readable name of the target session type. */
 	readonly displayName: string;
@@ -188,7 +188,7 @@ export function getAgentCanContinueIn(provider: AgentSessionTarget): boolean {
 export function getAgentSessionProviderDescription(provider: AgentSessionTarget): string {
 	switch (provider) {
 		case AgentSessionProviders.Local:
-			return localize('chat.session.providerDescription.local', "Run tasks within VS Code's long-standing proprietary agent harness. The agent works in VS Code's extension host, iterates via chat, and works interactively to implement changes on your main workspace.");
+			return localize('chat.session.providerDescription.local', "Run tasks within Teenva Coder's long-standing proprietary agent harness. The agent works in Teenva Coder's extension host, iterates via chat, and works interactively to implement changes on your main workspace.");
 		case AgentSessionProviders.Background:
 			return localize('chat.session.providerDescription.background', "Delegate tasks to a background agent running locally on your machine. The agent iterates via chat and works asynchronously in a Git worktree to implement changes isolated from your main workspace using the Teenva AI CLI.");
 		case AgentSessionProviders.Cloud:

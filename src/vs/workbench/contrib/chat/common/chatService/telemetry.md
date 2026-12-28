@@ -16,7 +16,7 @@ constructed, before invoking the provider:
 
 Explicit BYOK metadata, including a present Agent Host BYOK bridge identifier (even an empty string), takes
 precedence over the catalog's vendor. A resolved Copilot catalog model or model
-targeting a registered `copilotcli` host provider is `copilot`. A resolved model
+targeting a registered `teenva` host provider is `copilot`. A resolved model
 from another non-host catalog or a known non-Copilot host provider is `other`.
 Missing selection, unresolved metadata, and unresolved session providers are
 `unknown`. Neither `other` nor `unknown` proves non-BYOK credentials; use `copilot`

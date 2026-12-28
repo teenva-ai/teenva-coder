@@ -205,9 +205,9 @@ suite('AgentHostConnectionsService', () => {
 	test('peer chat selections resolve to the parent session without a fragment', () => {
 		const { service } = createService([info('myhost', 'Remote')], new Map([['myhost', fakeConnection('remote')]]));
 		assert.deepStrictEqual([
-			service.resolveSessionResourceIdentity(URI.parse('agent-host-copilotcli:/parent#peer'))?.backendSession.toString(),
-			service.resolveSessionResourceIdentity(URI.parse('remote-myhost-copilotcli:/parent#peer'))?.backendSession.toString(),
-		], ['copilotcli:/parent', 'copilotcli:/parent']);
+			service.resolveSessionResourceIdentity(URI.parse('agent-host-teenva:/parent#peer'))?.backendSession.toString(),
+			service.resolveSessionResourceIdentity(URI.parse('remote-myhost-teenva:/parent#peer'))?.backendSession.toString(),
+		], ['teenva:/parent', 'teenva:/parent']);
 	});
 
 	test('resolveSessionResource maps local and remote schemes to connections', () => {
@@ -215,19 +215,19 @@ suite('AgentHostConnectionsService', () => {
 		const byAddress = new Map<string, IAgentConnection>([['myhost', remoteConn]]);
 		const { service, ambient } = createService([info('myhost', 'My Remote')], byAddress);
 
-		const local = service.resolveSessionResource(URI.parse('agent-host-copilotcli:/abc123'));
+		const local = service.resolveSessionResource(URI.parse('agent-host-teenva:/abc123'));
 		assert.strictEqual(local?.connection, ambient);
 		assert.strictEqual(local?.connectionAuthority, AMBIENT_AGENT_HOST_AUTHORITY);
-		assert.strictEqual(local?.backendSession.toString(), 'copilotcli:/abc123');
+		assert.strictEqual(local?.backendSession.toString(), 'teenva:/abc123');
 
-		const remote = service.resolveSessionResource(URI.parse('remote-myhost-copilotcli:/xyz789'));
+		const remote = service.resolveSessionResource(URI.parse('remote-myhost-teenva:/xyz789'));
 		assert.strictEqual(remote?.connection, remoteConn);
 		assert.strictEqual(remote?.connectionAuthority, 'myhost');
-		assert.strictEqual(remote?.backendSession.toString(), 'copilotcli:/xyz789');
+		assert.strictEqual(remote?.backendSession.toString(), 'teenva:/xyz789');
 
 		// Non-agent-host scheme and unknown remote authority resolve to undefined.
 		assert.strictEqual(service.resolveSessionResource(URI.parse('vscode-chat-editor:/foo')), undefined);
-		assert.strictEqual(service.resolveSessionResource(URI.parse('remote-unknown-copilotcli:/foo')), undefined);
+		assert.strictEqual(service.resolveSessionResource(URI.parse('remote-unknown-teenva:/foo')), undefined);
 	});
 
 	test('maps backend resources back through local and remote connection policy', () => {
@@ -406,8 +406,8 @@ suite('AgentHostConnectionsService', () => {
 	test('resolves mixed legacy and standard identities by provider on the owning connection', () => {
 		const { service } = createService([], new Map());
 		const resources = [
-			[URI.parse('copilotcli:/old'), 'copilotcli'],
-			[URI.parse('ahp-session:/new-copilot'), 'copilotcli'],
+			[URI.parse('teenva:/old'), 'teenva'],
+			[URI.parse('ahp-session:/new-copilot'), 'teenva'],
 			[URI.parse('ahp-session:/new-codex'), 'codex'],
 			[URI.parse('claude:/same-id'), 'claude'],
 			[URI.parse('codex:/same-id'), 'codex'],
@@ -638,20 +638,20 @@ suite('AgentHostConnectionsService', () => {
 		let fired = 0;
 		store.add(service.onDidChangeSessionResolution(() => fired++));
 
-		service.registerSessionResource(URI.parse('copilotcli:/single'), undefined, 'copilotcli');
+		service.registerSessionResource(URI.parse('teenva:/single'), undefined, 'teenva');
 		const afterSingle = fired;
 		const seenInside: (URI | undefined)[] = [];
 		service.batchSessionResolutionChanges(() => {
 			for (let i = 0; i < 100; i++) {
-				service.registerSessionResource(URI.parse(`copilotcli:/s${i}`), undefined, 'copilotcli');
+				service.registerSessionResource(URI.parse(`teenva:/s${i}`), undefined, 'teenva');
 			}
-			service.batchSessionResolutionChanges(() => service.registerSessionResource(URI.parse('copilotcli:/nested'), 'myhost', 'copilotcli'));
-			seenInside.push(service.findSessionResource(URI.parse('copilotcli:/s99')));
+			service.batchSessionResolutionChanges(() => service.registerSessionResource(URI.parse('teenva:/nested'), 'myhost', 'teenva'));
+			seenInside.push(service.findSessionResource(URI.parse('teenva:/s99')));
 			assert.strictEqual(fired, afterSingle);
 		});
-		service.batchSessionResolutionChanges(() => service.registerSessionResource(URI.parse('copilotcli:/s1'), undefined, 'copilotcli'));
+		service.batchSessionResolutionChanges(() => service.registerSessionResource(URI.parse('teenva:/s1'), undefined, 'teenva'));
 
-		assert.deepStrictEqual({ afterSingle, fired, seenInside: seenInside.map(String) }, { afterSingle: 1, fired: 2, seenInside: ['agent-host-copilotcli:/s99'] });
+		assert.deepStrictEqual({ afterSingle, fired, seenInside: seenInside.map(String) }, { afterSingle: 1, fired: 2, seenInside: ['agent-host-teenva:/s99'] });
 	});
 
 	test('batch resets and still fires once when the batched function throws', () => {
@@ -662,21 +662,21 @@ suite('AgentHostConnectionsService', () => {
 		let error: unknown;
 		try {
 			service.batchSessionResolutionChanges(() => {
-				service.registerSessionResource(URI.parse('copilotcli:/before-throw'), undefined, 'copilotcli');
+				service.registerSessionResource(URI.parse('teenva:/before-throw'), undefined, 'teenva');
 				throw new Error('boom');
 			});
 		} catch (e) {
 			error = e;
 		}
 		const afterBatch = fired;
-		service.registerSessionResource(URI.parse('copilotcli:/after'), undefined, 'copilotcli');
+		service.registerSessionResource(URI.parse('teenva:/after'), undefined, 'teenva');
 
 		assert.deepStrictEqual({ error: (error as Error).message, afterBatch, fired }, { error: 'boom', afterBatch: 1, fired: 2 });
 	});
 
 	test('findSessionResource matches the exact backend identity and authority', () => {
 		const { service } = createService([info('myhost', 'Remote')], new Map([['myhost', fakeConnection('remote')]]));
-		const backends = ['copilotcli:/Abc', 'copilotcli:/abc', 'claude:/Abc', 'copilotcli:/frag#peer', 'copilotcli:/q?x=1'].map(value => URI.parse(value));
+		const backends = ['teenva:/Abc', 'teenva:/abc', 'claude:/Abc', 'teenva:/frag#peer', 'teenva:/q?x=1'].map(value => URI.parse(value));
 		const registered: { backend: URI; authority: string; resource: URI }[] = [];
 		for (const backend of backends) {
 			for (const authority of [AMBIENT_AGENT_HOST_AUTHORITY, 'myhost']) {
@@ -684,7 +684,7 @@ suite('AgentHostConnectionsService', () => {
 			}
 		}
 		const referenceFind = (backend: URI, authority: string) => registered.find(entry => entry.authority === authority && isEqual(entry.backend, backend))?.resource.with({ fragment: '' }).toString();
-		const probes = [...backends, URI.parse('copilotcli:/ABC'), URI.parse('copilotcli:/missing'), URI.parse('copilotcli:/frag'), URI.parse('copilotcli:/frag#other')];
+		const probes = [...backends, URI.parse('teenva:/ABC'), URI.parse('teenva:/missing'), URI.parse('teenva:/frag'), URI.parse('teenva:/frag#other')];
 		const actual: (string | undefined)[] = [];
 		const expected: (string | undefined)[] = [];
 		for (const probe of probes) {

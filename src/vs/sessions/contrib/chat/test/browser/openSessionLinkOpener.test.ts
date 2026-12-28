@@ -58,24 +58,24 @@ suite('OpenSessionLinkOpenerContribution', () => {
 	});
 
 	test('chat chips open the session on the host of the chat that shows them when local and remote list the same chat URIs', async () => {
-		const shared = 'copilotcli:/shared';
+		const shared = 'teenva:/shared';
 		const sharedDefault = buildDefaultChatUri(shared);
 		const remoteAddress = 'remote.example:1';
 		const remoteAuthority = agentHostAuthority(remoteAddress);
 		const host = upcastPartial<IAgentConnection>({
 			getActiveSubscriptions: () => [],
-			listSessions: async (): Promise<IAgentSessionMetadata[]> => [{ session: URI.parse(shared), provider: 'copilotcli', startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(sharedDefault), kind: 'default' }] }],
+			listSessions: async (): Promise<IAgentSessionMetadata[]> => [{ session: URI.parse(shared), provider: 'teenva', startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(sharedDefault), kind: 'default' }] }],
 		});
 		// The remote session is listed first, so a link that does not name its host resolves to it.
-		const remote = upcastPartial<ISession>({ resource: URI.parse(`remote-${remoteAuthority}-copilotcli:/shared`) });
-		const local = upcastPartial<ISession>({ resource: URI.parse('agent-host-copilotcli:/shared') });
+		const remote = upcastPartial<ISession>({ resource: URI.parse(`remote-${remoteAuthority}-teenva:/shared`) });
+		const local = upcastPartial<ISession>({ resource: URI.parse('agent-host-teenva:/shared') });
 		const sessions = new class extends mock<ISessionsManagementService>() {
 			override getSessions(): ISession[] { return [remote, local]; }
 		}();
 		const connections = new class extends mock<IAgentHostConnectionsService>() {
 			override resolveSessionResourceIdentity(resource: URI): IAgentHostSessionIdentity | undefined {
 				const connectionAuthority = resource.scheme.startsWith('agent-host-') ? 'local' : resource.scheme.startsWith(`remote-${remoteAuthority}-`) ? remoteAuthority : undefined;
-				return connectionAuthority === undefined ? undefined : { backendSession: resource.with({ scheme: 'copilotcli', fragment: '' }), backendSessionIsAdvertised: true, connectionAuthority };
+				return connectionAuthority === undefined ? undefined : { backendSession: resource.with({ scheme: 'teenva', fragment: '' }), backendSessionIsAdvertised: true, connectionAuthority };
 			}
 			override getConnectionByAuthority(authority: string): IAgentConnection | undefined {
 				return authority === 'local' || authority === remoteAuthority ? host : undefined;
@@ -93,7 +93,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 			},
 		}));
 		const labels = store.add(instantiationService.createInstance(ResourceLabels, DEFAULT_LABELS_CONTAINER));
-		for (const containingSession of [URI.parse('agent-host-copilotcli:/containing'), URI.parse(`remote-${remoteAuthority}-copilotcli:/containing`)]) {
+		for (const containingSession of [URI.parse('agent-host-teenva:/containing'), URI.parse(`remote-${remoteAuthority}-teenva:/containing`)]) {
 			const widget = store.add(instantiationService.createInstance(ChatReferenceAttachmentWidget, createChatReferenceVariableEntry(URI.parse(sharedDefault), 'turn-1', 'Chat'), containingSession, undefined, { shouldFocusClearButton: false, supportsDeletion: false }, document.createElement('div'), labels));
 			widget.element.click();
 			await timeout(0);
@@ -130,7 +130,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 				return Disposable.None;
 			}
 		};
-		const sessionResource = URI.parse('copilotcli:/session-1');
+		const sessionResource = URI.parse('teenva:/session-1');
 		const chatResource = sessionResource.with({ fragment: 'chat-2' });
 		const mainChat = upcastPartial<IChat>({ resource: sessionResource });
 		const chat = upcastPartial<IChat>({ resource: chatResource });
@@ -197,11 +197,11 @@ suite('OpenSessionLinkOpenerContribution', () => {
 		}, {
 			results: [true, true, true, true, true],
 			opened: [
-				'chat:copilotcli:/session-1',
-				'chat:copilotcli:/session-1#chat-2',
+				'chat:teenva:/session-1',
+				'chat:teenva:/session-1#chat-2',
 				'sessionSide:true:undefined',
-				'chatSide:copilotcli:/session-1#chat-2',
-				'chat:copilotcli:/session-1',
+				'chatSide:teenva:/session-1#chat-2',
+				'chat:teenva:/session-1',
 			],
 		});
 	});
@@ -214,9 +214,9 @@ suite('OpenSessionLinkOpenerContribution', () => {
 				return Disposable.None;
 			}
 		};
-		const sessionResource = URI.parse('copilotcli:/session-1');
+		const sessionResource = URI.parse('teenva:/session-1');
 		const chatResource = sessionResource.with({ fragment: 'chat-2' });
-		const clickedChat = URI.parse('copilotcli:/session-0');
+		const clickedChat = URI.parse('teenva:/session-0');
 		const mainArchived = observableValue('mainArchived', false);
 		const mainChat = upcastPartial<IChat>({ resource: sessionResource, isArchived: mainArchived });
 		const chatArchived = observableValue('chatArchived', false);
@@ -307,27 +307,27 @@ suite('OpenSessionLinkOpenerContribution', () => {
 		unresolved = false;
 
 		assert.deepStrictEqual(log, [
-			`window:copilotcli:/session-1#chat-2:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
-			`window:copilotcli:/session-1#chat-2:tabOf=undefined:beside=${clickedChat}:in=true:exact=true`,
-			`window:copilotcli:/session-1:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
-			'main:copilotcli:/session-1#chat-2',
-			'main:copilotcli:/session-1#chat-2',
-			'main:copilotcli:/session-1#chat-2',
-			'main:copilotcli:/session-1#chat-2',
-			'main:copilotcli:/session-1',
-			`window:copilotcli:/session-1:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
-			`window:copilotcli:/session-1#chat-2:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
-			'main:copilotcli:/session-1#chat-2',
+			`window:teenva:/session-1#chat-2:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
+			`window:teenva:/session-1#chat-2:tabOf=undefined:beside=${clickedChat}:in=true:exact=true`,
+			`window:teenva:/session-1:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
+			'main:teenva:/session-1#chat-2',
+			'main:teenva:/session-1#chat-2',
+			'main:teenva:/session-1#chat-2',
+			'main:teenva:/session-1#chat-2',
+			'main:teenva:/session-1',
+			`window:teenva:/session-1:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
+			`window:teenva:/session-1#chat-2:tabOf=${clickedChat}:beside=undefined:in=true:exact=true`,
+			'main:teenva:/session-1#chat-2',
 		]);
 	});
 
 	test('a link resolving its chat while the active chat of the window changes opens relative to the chat it was activated in', async () => {
 		let registeredOpener: IOpener | undefined;
-		const sessionResource = URI.parse('copilotcli:/session-1');
+		const sessionResource = URI.parse('teenva:/session-1');
 		const defaultChat = 'ahp-chat://default/c2Vzc2lvbi0x';
 		const peerChat = 'ahp-chat://peer-1/c2Vzc2lvbi0x';
-		const activatedChat = URI.parse('copilotcli:/session-0');
-		const otherChat = URI.parse('copilotcli:/session-9');
+		const activatedChat = URI.parse('teenva:/session-0');
+		const otherChat = URI.parse('teenva:/session-9');
 		const mainChat = upcastPartial<IChat>({ resource: sessionResource, isArchived: observableValue('archived', false) });
 		const peer = upcastPartial<IChat>({ resource: sessionResource.with({ fragment: 'peer-1' }), isArchived: observableValue('archived', false) });
 		const session = upcastPartial<ISession>({ resource: sessionResource, mainChat: observableValue('mainChat', mainChat), chats: observableValue('chats', [mainChat, peer]), loading: observableValue('loading', false) });
@@ -393,7 +393,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 				return Disposable.None;
 			}
 		};
-		const sessionResource = URI.parse('copilotcli:/session-1');
+		const sessionResource = URI.parse('teenva:/session-1');
 		const mainChat = upcastPartial<IChat>({ resource: sessionResource });
 		const session = upcastPartial<ISession>({ resource: sessionResource, mainChat: observableValue('mainChat', mainChat), chats: observableValue('chats', [mainChat]) });
 		const sessionsManagementService = new class extends mock<ISessionsManagementService>() {
@@ -445,7 +445,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 		// Mirrors messageToRequestOrigin's output for a default-chat delegation source.
 		const result = await registeredOpener.open(buildOpenSessionLinkUri(sessionResource, undefined, 'turn-1'));
 
-		assert.deepStrictEqual({ result, opened }, { result: true, opened: ['chat:copilotcli:/session-1'] });
+		assert.deepStrictEqual({ result, opened }, { result: true, opened: ['chat:teenva:/session-1'] });
 	});
 
 	for (const [name, defaultChat, peerChat, defaultId, peerId, cached] of ([
@@ -454,7 +454,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 	] as const).flatMap(row => [true, false].map(cached => [...row, cached] as const))) {
 		test(`a link whose chat id resolves to the ${name} default chat (${cached ? 'cached state' : 'session listing'}) selects the main chat, a peer link is unchanged`, async () => {
 			let registeredOpener: IOpener | undefined;
-			const sessionResource = URI.parse('copilotcli:/session-1');
+			const sessionResource = URI.parse('teenva:/session-1');
 			const mainChat = upcastPartial<IChat>({ resource: sessionResource });
 			const peer = upcastPartial<IChat>({ resource: sessionResource.with({ fragment: peerId }) });
 			const session = upcastPartial<ISession>({ resource: sessionResource, mainChat: observableValue('mainChat', mainChat), chats: observableValue('chats', [mainChat, peer]) });
@@ -490,14 +490,14 @@ suite('OpenSessionLinkOpenerContribution', () => {
 			];
 			assert.deepStrictEqual({ results, opened }, {
 				results: [true, true, true],
-				opened: ['copilotcli:/session-1', 'copilotcli:/session-1', `copilotcli:/session-1#${peerId}`],
+				opened: ['teenva:/session-1', 'teenva:/session-1', `teenva:/session-1#${peerId}`],
 			});
 		});
 	}
 
 	test('finds a client session from its backend link resource', () => {
-		const backendSession = URI.parse('copilotcli:/session-1');
-		const session = upcastPartial<ISession>({ resource: URI.parse('agent-host-copilotcli:/session-1') });
+		const backendSession = URI.parse('teenva:/session-1');
+		const session = upcastPartial<ISession>({ resource: URI.parse('agent-host-teenva:/session-1') });
 		const sessionsManagementService = new class extends mock<ISessionsManagementService>() {
 			override getSessions(): ISession[] {
 				return [session];
@@ -513,7 +513,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 	});
 
 	test('uses a contextual placeholder without opening the linked chat', () => {
-		const sessionResource = URI.parse('copilotcli:/session-1');
+		const sessionResource = URI.parse('teenva:/session-1');
 		const chatResource = sessionResource.with({ fragment: 'chat-2' });
 		const chat = upcastPartial<IChat>({
 			resource: chatResource,
@@ -589,7 +589,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 	});
 
 	test('resolves session hover data for a session link, and nothing for an unknown one', async () => {
-		const sessionResource = URI.parse('copilotcli:/session-1');
+		const sessionResource = URI.parse('teenva:/session-1');
 		const session = upcastPartial<ISession>({
 			resource: sessionResource,
 			sessionType: 'claude',
@@ -630,7 +630,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 
 		assert.deepStrictEqual({
 			known: await provider.provideSessionSummaryHoverData(URI.parse(buildOpenSessionLinkUri(sessionResource)), CancellationToken.None),
-			unknown: await provider.provideSessionSummaryHoverData(URI.parse(buildOpenSessionLinkUri(URI.parse('copilotcli:/session-2'))), CancellationToken.None),
+			unknown: await provider.provideSessionSummaryHoverData(URI.parse(buildOpenSessionLinkUri(URI.parse('teenva:/session-2'))), CancellationToken.None),
 		}, {
 			known: {
 				title: 'Fix authentication redirect loop',
@@ -647,7 +647,7 @@ suite('OpenSessionLinkOpenerContribution', () => {
 	test('reactively reads the targeted chat state', () => {
 		const chatStatus = observableValue('chatStatus', SessionStatus.Completed);
 		const chat: ISessionLinkChatState = {
-			resource: URI.parse('agent-host-copilotcli:/session?unused=true#peer'),
+			resource: URI.parse('agent-host-teenva:/session?unused=true#peer'),
 			title: observableValue('chatTitle', 'Peer chat'),
 			status: chatStatus,
 		};

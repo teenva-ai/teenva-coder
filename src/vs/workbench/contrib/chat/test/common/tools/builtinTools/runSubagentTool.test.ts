@@ -424,7 +424,7 @@ suite('RunSubagentTool', () => {
 	});
 
 	suite('model fallback behavior', () => {
-		const BUILTIN_CHAT_EXTENSION_ID = 'github.copilot-chat';
+		const BUILTIN_CHAT_EXTENSION_ID = 'teenva.agent-chat';
 		const builtinProductService = { defaultChatAgent: { chatExtensionId: BUILTIN_CHAT_EXTENSION_ID } } as IProductService;
 
 		function createTool(opts: {

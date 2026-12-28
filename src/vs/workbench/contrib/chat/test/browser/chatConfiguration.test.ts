@@ -358,11 +358,10 @@ suite('Chat configuration', () => {
 		});
 	}
 
-	test('Marketplace and Copilot connectors are default-on previews while preserving experiment controls', () => {
+	test('Marketplace is a default-on preview with experiment controls, and connectors are off', () => {
 		assert.deepStrictEqual({
 			settings: [
 				customizationMarketplaceConfigurationProperties[CustomizationMarketplaceConfiguration.MarketplaceEnabled],
-				customizationMarketplaceConfigurationProperties[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled],
 			].map(setting => ({
 				type: setting.type,
 				default: setting.default,
@@ -373,9 +372,10 @@ suite('Chat configuration', () => {
 				unmanaged: setting.policy.value({}),
 			})),
 			connectorsScope: customizationMarketplaceConfigurationProperties[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled].scope,
+			connectors: customizationMarketplaceConfigurationProperties[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled].default,
 			publicFeed: customizationMarketplaceConfigurationProperties[CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled].default,
 		}, {
-			settings: [0, 1].map(() => ({
+			settings: [0].map(() => ({
 				type: 'boolean',
 				default: true,
 				tags: ['preview'],
@@ -385,6 +385,7 @@ suite('Chat configuration', () => {
 				unmanaged: undefined,
 			})),
 			connectorsScope: ConfigurationScope.APPLICATION,
+			connectors: false,
 			publicFeed: true,
 		});
 	});

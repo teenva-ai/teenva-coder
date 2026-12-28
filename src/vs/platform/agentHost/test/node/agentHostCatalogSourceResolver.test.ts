@@ -360,8 +360,8 @@ suite('AgentHostCatalogSourceResolver', () => {
 	});
 
 	test('projects remote origins from live and persisted state without losing exact chat or depth', async () => {
-		const live = { session: 'remote-host-copilotcli:/parent', chat: 'remote-host-copilotcli:/parent#peer', depth: 2 };
-		const persisted = { session: 'agent-host-copilotcli:/origin', chat: 'agent-host-copilotcli:/origin#original', depth: 3 };
+		const live = { session: 'remote-host-teenva:/parent', chat: 'remote-host-teenva:/parent#peer', depth: 2 };
+		const persisted = { session: 'agent-host-teenva:/origin', chat: 'agent-host-teenva:/origin#original', depth: 3 };
 		const state = sourceState();
 		const resolver = createResolver({ [REMOTE_SESSION_ORIGIN_METADATA_KEY]: JSON.stringify(persisted) });
 		const results = await Promise.all([false, true].map(preferPersisted => resolver.buildCatalogSyncRequest(

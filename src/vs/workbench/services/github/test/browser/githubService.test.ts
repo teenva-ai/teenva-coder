@@ -75,7 +75,7 @@ suite('Workbench GitHub service', () => {
 			new class extends mock<IProductService>() {
 				override readonly applicationName = 'code-insiders';
 				override readonly version = '1.141.0';
-				override readonly defaultChatAgent = { chatExtensionId: 'GitHub.copilot-chat', extensionId: 'GitHub.copilot' } as IProductService['defaultChatAgent'];
+				override readonly defaultChatAgent = { chatExtensionId: 'Teenva.agent-chat', extensionId: 'Teenva.agent' } as IProductService['defaultChatAgent'];
 			}(),
 			configuration,
 			new class extends mock<IAuthenticationExtensionsService>() {
@@ -291,11 +291,11 @@ suite('Workbench GitHub service', () => {
 	const rows: { name: string; account: IDefaultAccount | null; sessions: AuthenticationSession[]; preferences?: { [extensionId: string]: string }; expected: object }[] = [
 		{ name: 'no GitHub account', account: microsoftAccount, sessions: [], expected: authenticationRequired },
 		{ name: 'one GitHub account without a preference', account: microsoftAccount, sessions: [session('alice-session', 'alice')], expected: { sessionId: 'alice-session' } },
-		{ name: 'two GitHub accounts and a preference', account: microsoftAccount, sessions: [session('alice-session', 'alice'), session('bob-session', 'bob')], preferences: { 'github.copilot': 'bob' }, expected: { sessionId: 'bob-session' } },
-		{ name: 'two GitHub accounts and the first extension preference winning', account: microsoftAccount, sessions: [session('alice-session', 'alice'), session('bob-session', 'bob')], preferences: { 'github.copilot-chat': 'bob', 'github.copilot': 'alice' }, expected: { sessionId: 'bob-session' } },
+		{ name: 'two GitHub accounts and a preference', account: microsoftAccount, sessions: [session('alice-session', 'alice'), session('bob-session', 'bob')], preferences: { 'teenva.agent': 'bob' }, expected: { sessionId: 'bob-session' } },
+		{ name: 'two GitHub accounts and the first extension preference winning', account: microsoftAccount, sessions: [session('alice-session', 'alice'), session('bob-session', 'bob')], preferences: { 'teenva.agent-chat': 'bob', 'teenva.agent': 'alice' }, expected: { sessionId: 'bob-session' } },
 		{ name: 'two GitHub accounts and no preference', account: microsoftAccount, sessions: [session('alice-session', 'alice'), session('bob-session', 'bob')], expected: authenticationRequired },
-		{ name: 'one GitHub account and a preference for an account that is not signed in', account: microsoftAccount, sessions: [session('alice-session', 'alice')], preferences: { 'github.copilot': 'carol' }, expected: { sessionId: 'alice-session' } },
-		{ name: 'two GitHub accounts and a preference for an account that is not signed in', account: microsoftAccount, sessions: [session('alice-session', 'alice'), session('bob-session', 'bob')], preferences: { 'github.copilot': 'carol' }, expected: authenticationRequired },
+		{ name: 'one GitHub account and a preference for an account that is not signed in', account: microsoftAccount, sessions: [session('alice-session', 'alice')], preferences: { 'teenva.agent': 'carol' }, expected: { sessionId: 'alice-session' } },
+		{ name: 'two GitHub accounts and a preference for an account that is not signed in', account: microsoftAccount, sessions: [session('alice-session', 'alice'), session('bob-session', 'bob')], preferences: { 'teenva.agent': 'carol' }, expected: authenticationRequired },
 		{ name: 'no default account and a GitHub repository session', account: null, sessions: [session('alice-session', 'alice')], expected: authenticationRequired },
 	];
 	for (const row of rows) {
@@ -313,7 +313,7 @@ suite('Workbench GitHub service', () => {
 	test('a Microsoft default account linked to a GitHub account uses the linked session while another GitHub account is signed in', async () => {
 		const { service, state } = setup([session('bob-session', 'bob'), session('alice-session', 'alice')]);
 		state.account = { ...microsoftAccount, linkedGitHubAccount: { authenticationProvider: provider, accountName: 'alice', sessionId: 'alice-session', enterprise: false } };
-		state.preferences = { 'github.copilot': 'bob' };
+		state.preferences = { 'teenva.agent': 'bob' };
 		const client = store.add(await service.acquireDefaultAccountClient(cancellationToken()));
 		assert.deepStrictEqual(client.object.authorization.sessionId, 'alice-session');
 	});
@@ -374,20 +374,20 @@ suite('Workbench GitHub service', () => {
 		const ignored = () => fired.splice(0);
 
 		state.account = null;
-		preferenceChange('github', 'github.copilot');
+		preferenceChange('github', 'teenva.agent');
 		const noDefaultAccount = ignored();
 		state.account = { authenticationProvider: provider, accountName: 'account', sessionId: 'session', enterprise: false };
-		preferenceChange('github', 'github.copilot');
+		preferenceChange('github', 'teenva.agent');
 		const githubDefaultAccount = ignored();
 
 		state.account = microsoftAccount;
 		sessionsChange('github', { added: [session('added', 'unrelated')], changed: [], removed: [] });
 		sessionsChange('github', { added: [], changed: [], removed: [session('removed', 'unrelated')] });
-		preferenceChange('github', 'github.copilot');
-		preferenceChange('github', 'github.copilot-chat');
+		preferenceChange('github', 'teenva.agent');
+		preferenceChange('github', 'teenva.agent-chat');
 		const fires = ignored();
 		sessionsChange('microsoft', { added: [session('added', 'unrelated')], changed: [], removed: [] });
-		preferenceChange('microsoft', 'github.copilot');
+		preferenceChange('microsoft', 'teenva.agent');
 		preferenceChange('github', 'another.extension');
 		const nonFires = ignored();
 
@@ -439,15 +439,15 @@ suite('Workbench GitHub service', () => {
 			client => store.add(client).object.authorization.sessionId,
 			(error: Error & { kind?: string }) => `${error.kind}: ${error.message}`);
 		const results = [await acquire()];
-		state.preferences = { 'github.copilot': 'alice' };
-		preferenceChanged.fire({ providerId: 'github', extensionIds: ['github.copilot'] });
+		state.preferences = { 'teenva.agent': 'alice' };
+		preferenceChanged.fire({ providerId: 'github', extensionIds: ['teenva.agent'] });
 		results.push(await acquire());
 		const releaseGate = new DeferredPromise<void>();
 		gate = releaseGate.p;
 		const inFlight = acquire();
 		await timeout(0);
-		state.preferences = { 'github.copilot': 'bob' };
-		preferenceChanged.fire({ providerId: 'github', extensionIds: ['github.copilot'] });
+		state.preferences = { 'teenva.agent': 'bob' };
+		preferenceChanged.fire({ providerId: 'github', extensionIds: ['teenva.agent'] });
 		await releaseGate.complete();
 		results.push(await inFlight);
 		gate = undefined;

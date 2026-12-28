@@ -19,7 +19,6 @@ import type { AgentHostSessionModelOptions } from '../../common/agentHostSchema.
 import { modelConfigurationSourceKey } from '../../common/agentModelConfiguration.js';
 import { modelRouterModelId } from '../../common/modelRouter.js';
 import { PolicyState } from '../../common/state/protocol/channels-root/state.js';
-import { getCopilotContextTier, getCopilotReasoningEffort } from '../../node/copilot/copilotSessionLauncher.js';
 import { SessionStatus } from '../../common/state/protocol/channels-session/state.js';
 import { ActionType } from '../../common/state/sessionActions.js';
 import { chatTurnComplete, chatTurnStarted } from '../common/chatActionBuilders.js';
@@ -2744,21 +2743,6 @@ suite('SessionServerTools', () => {
 			assert.deepStrictEqual(models, [{ id: 'claude-opus', config: { thinkingLevel: 'max', ...explicit('thinkingLevel') } }, undefined]);
 		});
 
-		test('an explicit option replaces its legacy alias, so the provider applies it', async () => {
-			const results: { tier: string | undefined; effort: string | undefined; config: ModelSelection['config'] }[] = [];
-			for (const [legacy, contextTier] of [['long_context', 'default'], ['default', 'long_context']] as const) {
-				const { accessor, models } = recordingAccessor({
-					getCreationDefaults: () => ({ provider: 'copilot', model: { id: 'gpt-configured', config: { contextTier: legacy, reasoningEffort: 'low', other: 'kept' } } }),
-				});
-				await applyCreateSessionTool(accessor, { relationship: 'independent', contextTier, reasoningEffort: 'xhigh', prompt: 'p', title: 'T' }, source);
-				results.push({ tier: getCopilotContextTier(models[0], 1_000_000), effort: getCopilotReasoningEffort(models[0]), config: models[0]?.config });
-			}
-			assert.deepStrictEqual(results, [
-				{ tier: 'default', effort: 'xhigh', config: { other: 'kept', contextSize: 200_000, ...explicit('contextSize'), thinkingLevel: 'xhigh', ...explicit('thinkingLevel') } },
-				{ tier: 'long_context', effort: 'xhigh', config: { other: 'kept', contextSize: 1_000_000, ...explicit('contextSize'), thinkingLevel: 'xhigh', ...explicit('thinkingLevel') } },
-			]);
-		});
-
 		test('a caller with credentials resolves and checks models in its own catalog, read only when needed', async () => {
 			const credentials: IAgentHostCredentialSource = { getCredential: () => undefined };
 			const sharedOnly: IAgentModelInfo = { ...other, id: 'gpt-shared-only', name: 'GPT Shared Only' };
@@ -2883,7 +2867,7 @@ suite('SessionServerTools', () => {
 			const session = 'copilot:/s1';
 			stateManager.createSession({ resource: session, provider: 'copilot', title: 'Session', status: SessionStatus.Idle, createdAt: new Date(0).toISOString(), modifiedAt: new Date(0).toISOString(), defaultChat: buildDefaultChatUri(session) });
 			let modelOptions: AgentHostSessionModelOptions = 'off';
-			const host = new AgentServerToolHost(stateManager, [createSessionServerToolGroup(createAccessor({ getSessionModelOptions: () => modelOptions, getChatHarnesses: () => ['copilotcli', 'claude'] }))]);
+			const host = new AgentServerToolHost(stateManager, [createSessionServerToolGroup(createAccessor({ getSessionModelOptions: () => modelOptions, getChatHarnesses: () => ['teenva', 'claude'] }))]);
 			const offered = () => {
 				const properties = host.getDefinitionsForSession(session).find(tool => tool.name === SessionServerToolName.CreateSession)?.inputSchema?.properties ?? {};
 				const description = (name: string) => (properties[name] as { description?: string } | undefined)?.description;
@@ -3034,7 +3018,7 @@ suite('SessionServerTools', () => {
 			const host = new AgentServerToolHost(stateManager, [createSessionServerToolGroup(createAccessor({ getChatHarnesses: () => gate.harnesses }))]);
 			const definition = () => host.getDefinitionsForSession(session).find(tool => tool.name === SessionServerToolName.CreateSession)!;
 			const off = definition();
-			gate.harnesses = ['copilotcli', 'claude'];
+			gate.harnesses = ['teenva', 'claude'];
 			const on = definition();
 			const { harness, model: onModel, ...otherProperties } = on.inputSchema?.properties ?? {};
 			const { model: offModel, ...offProperties } = off.inputSchema?.properties ?? {};
@@ -3076,7 +3060,7 @@ suite('SessionServerTools', () => {
 				};
 			};
 			const off = read();
-			gate.harnesses = ['copilotcli', 'claude'];
+			gate.harnesses = ['teenva', 'claude'];
 			const on = read();
 			// The strings of origin/main before chats could use their own agents (5893cd55828).
 			assert.deepStrictEqual({ off, onMentionsHarness: on.mentionsHarness, onListSessions: on.listSessions, onMoveSession: on.moveSession?.includes('it can move into a session of another agent when that agent supports multiple chats.') }, {
@@ -3109,10 +3093,10 @@ suite('SessionServerTools', () => {
 		test('lists the harness of a nested session only when it differs from its session\'s', async () => {
 			const session: IAgentSessionMetadata = {
 				...sessionMeta('s1', SessionStatus.Idle, workspace),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				chats: [
 					{ chat: URI.parse(buildDefaultChatUri('copilot:/s1')), kind: 'default' },
-					{ chat: URI.parse(buildChatUri('copilot:/s1', 'same')), kind: 'peer', provider: 'copilotcli' },
+					{ chat: URI.parse(buildChatUri('copilot:/s1', 'same')), kind: 'peer', provider: 'teenva' },
 					{ chat: URI.parse(buildChatUri('copilot:/s1', 'other')), kind: 'peer', provider: 'claude' },
 				],
 			};

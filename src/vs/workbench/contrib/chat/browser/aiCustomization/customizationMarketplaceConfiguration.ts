@@ -10,7 +10,6 @@ import { IConfigurationChangeEvent, IConfigurationService } from '../../../../..
 import { ConfigurationScope, IConfigurationPropertySchema } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { ICustomizationMarketplaceService } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceService.js';
 import { affectsCustomizationMarketplaceSources, CustomizationMarketplaceConfiguration, getVisibleCustomizationMarketplaceSources } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
-import product from '../../../../../platform/product/common/product.js';
 import { IPluginMarketplaceService } from '../../common/plugins/pluginMarketplaceService.js';
 
 export const customizationMarketplaceConfigurationProperties = {
@@ -37,9 +36,8 @@ export const customizationMarketplaceConfigurationProperties = {
 		type: 'boolean',
 		tags: ['preview'],
 		description: localize('chat.customizations.copilotConnectors.enabled', "Enables Teenva AI connectors in the unified marketplace and exposes connected connector MCP servers in Chat Customizations and Teenva AI agent sessions."),
-		default: true,
+		default: false,
 		scope: ConfigurationScope.APPLICATION,
-		experiment: { mode: 'auto' },
 		agentHost: { key: AgentHostMcpConnectorsEnabledConfigKey },
 		policy: {
 			name: 'ChatCopilotConnectors',
@@ -58,9 +56,8 @@ export const customizationMarketplaceConfigurationProperties = {
 		type: 'boolean',
 		tags: ['experimental'],
 		markdownDescription: localize('chat.customizations.copilotConnectors.suggestions.enabled', "Lets the agent in Teenva AI sessions list Teenva AI connectors and suggest connecting one when a request needs a service it has no tools for. Requires `#chat.customizations.copilotConnectors.enabled#`."),
-		default: product.quality !== 'stable',
+		default: false,
 		scope: ConfigurationScope.APPLICATION,
-		experiment: { mode: 'auto' },
 	},
 	[CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled]: {
 		type: 'boolean',

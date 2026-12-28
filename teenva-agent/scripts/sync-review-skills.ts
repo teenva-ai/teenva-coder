@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { formatSecuritySkillChecks, formatSolidSkillChecks } from '../src/review-checklists.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const skillsRoot = path.resolve(here, '../../extensions/copilot/assets/prompts/skills');
+const skillsRoot = path.resolve(here, '../../extensions/teenva-agent/assets/prompts/skills');
 
 function replaceChecksSection(skillPath: string, section: string): void {
 	const text = readFileSync(skillPath, 'utf8');

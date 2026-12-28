@@ -246,7 +246,7 @@ suite('Changes View Actions', () => {
 			'create-pr-auto-squash',
 			'create-pr-auto-rebase',
 			'create-pr-agent-merge',
-			'github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR',
+			'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR',
 			'workbench.action.agentSessions.runSkill.createPR',
 			'create-draft-pr',
 			'workbench.action.agentSessions.runSkill.createDraftPR',

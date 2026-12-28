@@ -191,7 +191,7 @@ suite('AgentFeedbackPRReviewSeederContribution', () => {
 	});
 
 	test('does not seed for non-agent-host sessions', () => {
-		activeSession.set(makeActiveSession('copilot-chat'), undefined);
+		activeSession.set(makeActiveSession('agent-chat'), undefined);
 		setComments([prComment('thread-1', 5, 'Fix this')]);
 
 		assert.deepStrictEqual(mirrors(), []);

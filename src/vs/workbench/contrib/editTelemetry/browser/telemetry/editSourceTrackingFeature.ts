@@ -61,8 +61,8 @@ export class EditTrackingFeature extends Disposable {
 			return derived(reader => extensionIds.read(reader).has(extIdLowerCase));
 		}
 
-		const copilotInstalled = getExtensionInfoObs('GitHub.copilot');
-		const copilotChatInstalled = getExtensionInfoObs('GitHub.copilot-chat');
+		const copilotInstalled = getExtensionInfoObs('Teenva.agent');
+		const copilotChatInstalled = getExtensionInfoObs('Teenva.agent-chat');
 
 		const shouldSendDetails = derived(reader => editSourceDetailsEnabled.read(reader) || !!copilotInstalled.read(reader) || !!copilotChatInstalled.read(reader));
 

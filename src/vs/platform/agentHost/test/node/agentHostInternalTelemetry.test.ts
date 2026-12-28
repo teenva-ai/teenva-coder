@@ -42,10 +42,10 @@ suite('AgentHostInternalTelemetrySender', () => {
 					},
 				}, {
 					actualRequestService: requestService,
-					eventPrefix: 'GitHub.copilot-chat',
+					eventPrefix: 'Teenva.agent-chat',
 					commonProperties: {
 						version: '1.130.0',
-						extensionName: 'GitHub.copilot-chat',
+						extensionName: 'Teenva.agent-chat',
 						extensionVersion: '0.58.0',
 						vscodeMachineId: 'machine-id',
 						vscodeVersion: '1.130.0',

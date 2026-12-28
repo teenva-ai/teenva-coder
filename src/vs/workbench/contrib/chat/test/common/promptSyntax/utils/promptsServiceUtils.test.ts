@@ -15,7 +15,7 @@ suite('promptsServiceUtils', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	suite('isOrganizationPromptFile', () => {
-		const CHAT_EXTENSION_ID = 'github.copilot-chat';
+		const CHAT_EXTENSION_ID = 'teenva.agent-chat';
 
 		function createProductService(chatExtensionId: string | undefined): IProductService {
 			return mockService<IProductService>({
@@ -60,7 +60,7 @@ suite('promptsServiceUtils', () => {
 		});
 
 		test('returns true for the default chat extension organization cache', () => {
-			const uri = URI.file('/home/dev/.config/Code/User/globalStorage/github.copilot-chat/github/contoso/prompts/prompt.md');
+			const uri = URI.file('/home/dev/.config/Code/User/globalStorage/teenva.agent-chat/github/contoso/prompts/prompt.md');
 			const extensionId = new ExtensionIdentifier(CHAT_EXTENSION_ID);
 			const productService = createProductService(CHAT_EXTENSION_ID);
 
@@ -72,9 +72,9 @@ suite('promptsServiceUtils', () => {
 		});
 
 		test('extension ID comparison is case-insensitive', () => {
-			const uri = URI.file('/home/dev/.config/Code/User/globalStorage/github.copilot-chat/github/contoso/prompt.md');
-			const extensionId = new ExtensionIdentifier('GITHUB.COPILOT-CHAT');
-			const productService = createProductService('github.copilot-chat');
+			const uri = URI.file('/home/dev/.config/Code/User/globalStorage/teenva.agent-chat/github/contoso/prompt.md');
+			const extensionId = new ExtensionIdentifier('TEENVA.AGENT-CHAT');
+			const productService = createProductService('teenva.agent-chat');
 
 			assert.strictEqual(
 				isOrganizationPromptFile(uri, extensionId, productService),
@@ -84,7 +84,7 @@ suite('promptsServiceUtils', () => {
 		});
 
 		test('returns false when defaultChatAgent exists but chatExtensionId is empty', () => {
-			const uri = URI.file('/home/dev/.config/Code/User/globalStorage/github.copilot-chat/github/contoso/prompt.md');
+			const uri = URI.file('/home/dev/.config/Code/User/globalStorage/teenva.agent-chat/github/contoso/prompt.md');
 			const extensionId = new ExtensionIdentifier(CHAT_EXTENSION_ID);
 			const productService = mockService<IProductService>({
 				defaultChatAgent: { chatExtensionId: '' },
@@ -102,10 +102,10 @@ suite('promptsServiceUtils', () => {
 			const productService = createProductService(CHAT_EXTENSION_ID);
 
 			const invalidPaths = [
-				'/home/dev/github/vscode/extensions/copilot-chat/assets/prompts/prompt.md',
+				'/home/dev/github/vscode/extensions/teenva-agent-chat/assets/prompts/prompt.md',
 				'/home/dev/.config/Code/User/globalStorage/other.extension/github/contoso/prompt.md',
-				'/home/dev/.config/Code/User/globalStorage/github.copilot-chat/githubs/contoso/prompt.md',
-				'/home/dev/.config/Code/User/globalStorage/github.copilot-chat/github-org/contoso/prompt.md',
+				'/home/dev/.config/Code/User/globalStorage/teenva.agent-chat/githubs/contoso/prompt.md',
+				'/home/dev/.config/Code/User/globalStorage/teenva.agent-chat/github-org/contoso/prompt.md',
 			];
 
 			for (const path of invalidPaths) {

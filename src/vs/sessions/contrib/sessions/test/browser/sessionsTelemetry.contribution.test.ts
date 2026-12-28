@@ -862,13 +862,13 @@ suite('SessionsTelemetryContribution', () => {
 		const { telemetryService, onDidExecuteCommand, onDidArchiveSession } = setup([session]);
 
 		for (const commandId of [
-			'github.copilot.sessions.commit',
-			'github.copilot.sessions.commitAndSync',
-			'github.copilot.sessions.sync',
-			'github.copilot.chat.mergeCopilotCLIAgentSessionChanges.merge',
-			'github.copilot.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync',
-			'github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR',
-			'github.copilot.chat.createDraftPullRequestCopilotCLIAgentSession.createDraftPR',
+			'teenva.agent.sessions.commit',
+			'teenva.agent.sessions.commitAndSync',
+			'teenva.agent.sessions.sync',
+			'teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.merge',
+			'teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync',
+			'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR',
+			'teenva.agent.chat.createDraftPullRequestCopilotCLIAgentSession.createDraftPR',
 			'workbench.action.agentSessions.runSkill.createPR',
 			'workbench.action.agentSessions.runSkill.createDraftPR',
 			'workbench.action.agentSessions.runSkill.updatePR',
@@ -926,7 +926,7 @@ suite('SessionsTelemetryContribution', () => {
 
 		onDidInvokeChangesetOperation.fire({ session: agentHostSession, operationId: 'commit', isRepositoryChangeset: true });
 		onDidInvokeChangesetOperation.fire({ session: agentHostSession, operationId: 'sync' });
-		onDidExecuteCommand.fire({ commandId: 'github.copilot.sessions.commit', args: [cliSession.resource] });
+		onDidExecuteCommand.fire({ commandId: 'teenva.agent.sessions.commit', args: [cliSession.resource] });
 		onDidSendRequest.fire({ session: agentHostSession, chat, isNewSession: false, isNewChat: false, options: { query: 'Create a pull request', metadata: createPullRequestChatMeta({ draft: false, agentMerge: false }) } });
 		await timeout(0);
 

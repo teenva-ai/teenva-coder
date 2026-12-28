@@ -23,7 +23,7 @@ export const LOCAL_AGENT_HOST_SCHEME_PREFIX = 'agent-host-';
 
 /**
  * The id of the sessions provider of the window's local agent host. Its session types are the provider parts of its
- * chat-session types: `copilotcli` for `agent-host-copilotcli` ({@link LOCAL_AGENT_HOST_SCHEME_PREFIX}).
+ * chat-session types: `teenva` for `agent-host-teenva` ({@link LOCAL_AGENT_HOST_SCHEME_PREFIX}).
  */
 export const LOCAL_AGENT_HOST_PROVIDER_ID = 'local-agent-host';
 

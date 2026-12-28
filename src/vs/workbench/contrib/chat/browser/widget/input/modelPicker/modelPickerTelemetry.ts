@@ -34,7 +34,7 @@ export interface IModelPickerOpenTrigger {
 }
 
 type ChatModelPickerOpenedClassification = ChatSessionIdsClassification & {
-	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as copilotcli, claude, or codex.' };
+	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as teenva, claude, or codex.' };
 	owner: 'lramos15';
 	comment: 'Reporting when a model picker surface is opened, to measure picker interactions from open to close';
 	pickerSessionId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'A random id for this picker open, used to correlate the open, change, and close events of one interaction' };
@@ -52,7 +52,7 @@ type ChatModelPickerOpenedEvent = ChatSessionIds & {
 };
 
 type ChatModelPickerClosedClassification = {
-	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as copilotcli, claude, or codex.' };
+	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as teenva, claude, or codex.' };
 	owner: 'lramos15';
 	comment: 'Reporting when a model picker surface is closed, to measure how long picker interactions take. Changes made while it was open are reported by their own events with the same pickerSessionId.';
 	pickerSessionId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The id of the picker open this close belongs to' };
@@ -68,7 +68,7 @@ type ChatModelPickerClosedEvent = {
 };
 
 type ChatModelChangeClassification = ChatSessionIdsClassification & {
-	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as copilotcli, claude, or codex.' };
+	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as teenva, claude, or codex.' };
 	owner: 'lramos15';
 	comment: 'Reporting when the model picker is switched';
 	fromModel?: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The previous chat model' };
@@ -90,7 +90,7 @@ type ChatModelChangeEvent = ChatSessionIds & {
 };
 
 type ChatThinkingEffortChangeClassification = ChatSessionIdsClassification & {
-	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as copilotcli, claude, or codex.' };
+	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as teenva, claude, or codex.' };
 	owner: 'lramos15';
 	comment: 'Reporting when a model configuration value (e.g. thinking effort, or the Auto routing tier) is changed';
 	model: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The model the configuration was changed for' };
@@ -112,7 +112,7 @@ type ChatThinkingEffortChangeEvent = ChatSessionIds & {
 };
 
 type ChatContextSizeChangeClassification = {
-	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as copilotcli, claude, or codex.' };
+	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session at picker open, such as teenva, claude, or codex.' };
 	owner: 'lramos15';
 	comment: 'Reporting when the context window size is changed';
 	model: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The model the context size was changed for' };

@@ -28,8 +28,8 @@ suite('AgentHostToolSetEnablementService', () => {
 		assert.deepStrictEqual(
 			[
 				AGENT_HOST_COPILOT_CLI_SESSION_TYPE,
-				'remote-devbox-copilotcli',
-				'remote-my-dash-box-copilotcli',
+				'remote-devbox-teenva',
+				'remote-my-dash-box-teenva',
 				'remote-devbox-claude',
 				'agent-host-claude',
 			].map(isCopilotCliSessionType),

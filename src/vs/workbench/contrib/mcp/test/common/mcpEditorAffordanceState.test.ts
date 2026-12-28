@@ -13,7 +13,7 @@ suite('MCP Editor Affordance State', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('tracks session switching across agent host sessions', () => {
-		const first = URI.parse('agent-host-copilotcli:/session-1');
+		const first = URI.parse('agent-host-teenva:/session-1');
 		const second = URI.parse('agent-host-claude:/session-2');
 
 		assert.deepStrictEqual([
@@ -26,7 +26,7 @@ suite('MCP Editor Affordance State', () => {
 	});
 
 	test('treats provisional agent host sessions as active MCP sessions', () => {
-		const provisional = URI.parse('agent-host-copilotcli:/untitled-123');
+		const provisional = URI.parse('agent-host-teenva:/untitled-123');
 
 		assert.strictEqual(getActiveAgentHostMcpSessionResource(provisional)?.toString(), provisional.toString());
 	});
@@ -44,7 +44,7 @@ suite('MCP Editor Affordance State', () => {
 	});
 
 	test('counts running servers in other sessions', () => {
-		const current = URI.parse('agent-host-copilotcli:/current');
+		const current = URI.parse('agent-host-teenva:/current');
 		const sessions: IMcpEditorAgentHostSessionServers[] = [
 			{
 				resource: current,
@@ -54,7 +54,7 @@ suite('MCP Editor Affordance State', () => {
 				],
 			},
 			{
-				resource: URI.parse('agent-host-copilotcli:/other-1'),
+				resource: URI.parse('agent-host-teenva:/other-1'),
 				servers: [
 					{ name: 'db', enabled: true, status: McpServerStatus.Ready },
 					{ name: 'db', enabled: true, status: McpServerStatus.Ready },

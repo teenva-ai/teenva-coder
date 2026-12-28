@@ -30,7 +30,7 @@ import { getChatWindowLinkSource, IChatWindowLinkSource, openLinkedChatInChatWin
  * `create_chat` server tools) by resolving them to the matching Agents-window
  * session and opening it through {@link ISessionsService}. The link carries the
  * backend session URI; the owning session in the window uses a client scheme
- * (e.g. `agent-host-copilotcli`), so matching goes through
+ * (e.g. `agent-host-teenva`), so matching goes through
  * {@link IAgentHostConnectionsService.resolveSessionResourceIdentity}. When the link
  * carries a chat id (from `create_chat`), that specific peer chat is opened;
  * otherwise the session's main/default chat is opened, via

@@ -46,7 +46,7 @@ suite('HostWorktreeDiskUsage', () => {
 
 	function setStatus(session: URI, status: SessionStatus, modifiedAt = 'before'): void {
 		summaries.set(session.toString(), {
-			resource: session.toString(), provider: 'copilotcli', title: 'Test', status, createdAt: 'before', modifiedAt,
+			resource: session.toString(), provider: 'teenva', title: 'Test', status, createdAt: 'before', modifiedAt,
 		});
 	}
 
@@ -55,7 +55,7 @@ suite('HostWorktreeDiskUsage', () => {
 		const database = disposables.add(new AgentHostDatabase(path));
 		databases.push(database);
 		for (const owner of owners) {
-			await database.registerSessionV2(owner.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+			await database.registerSessionV2(owner.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 		}
 		const sqlite3 = await import('@vscode/sqlite3');
 		const raw = await new Promise<Database>((resolve, reject) => {
@@ -86,7 +86,7 @@ suite('HostWorktreeDiskUsage', () => {
 		};
 		try {
 			for (const resource of [session, other]) {
-				await database.registerSessionV2(resource.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+				await database.registerSessionV2(resource.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 			}
 			const service = disposables.add(new AgentHostWorktreeDiskUsageService(fileSystem, database, stateManager));
 			const [initial] = await Promise.all([
@@ -161,7 +161,7 @@ suite('HostWorktreeDiskUsage', () => {
 	test('does not reuse a cached size after deletion and recreation even when the inode is reused', async () => {
 		const database = disposables.add(new AgentHostDatabase(':memory:'));
 		const session = URI.parse('ahp-session:/recreated');
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 		const worktree = URI.file(join(root, 'worktree'));
 		await mkdir(worktree.fsPath);
 		let scans = 0;
@@ -290,7 +290,7 @@ suite('HostWorktreeDiskUsage', () => {
 		databases.push(database);
 		for (let i = 0; i < owners.length; i++) {
 			await mkdir(worktrees[i].fsPath);
-			await database.registerSessionV2(owners[i].toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+			await database.registerSessionV2(owners[i].toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 			setStatus(owners[i], SessionStatus.Idle);
 		}
 		const scans = [0, 0];

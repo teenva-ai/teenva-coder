@@ -439,8 +439,8 @@ export class SessionsManagementService extends Disposable implements ISessionsMa
 
 	/**
 	 * A legacy Copilot CLI session migrated in place to the agent host is briefly
-	 * listed by BOTH the extension-host provider (`copilotcli:/<id>`) and the
-	 * agent-host provider (`agent-host-copilotcli:/<id>`) for the same underlying
+	 * listed by BOTH the extension-host provider (`teenva:/<id>`) and the
+	 * agent-host provider (`agent-host-teenva:/<id>`) for the same underlying
 	 * SDK session id — the workbench agent-session model caches the stale legacy
 	 * entry even after the extension stops reporting it. Drop the legacy entry so
 	 * exactly one row shows per session.

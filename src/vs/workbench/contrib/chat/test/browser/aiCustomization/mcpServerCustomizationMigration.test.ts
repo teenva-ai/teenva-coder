@@ -389,7 +389,7 @@ suite('McpServerCustomizationMigration', () => {
 				mcpServers,
 				new TestConfigurationResolverService([], undefined, configurationService),
 				allowedMcpServersService,
-				'agent-host-copilotcli',
+				'agent-host-teenva',
 				[],
 				LazyCollectionState.AllKnown,
 				remoteAuthority,

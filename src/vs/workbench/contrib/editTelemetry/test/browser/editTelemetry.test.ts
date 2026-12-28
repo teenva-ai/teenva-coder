@@ -61,7 +61,7 @@ suite('Edit Telemetry', () => {
 		};
 
 		aiEditTelemetryService.createSuggestionId({ ...baseData, isAgentHostSession: true });
-		aiEditTelemetryService.handleCodeAccepted({ ...baseData, acceptanceMethod: 'copyButton', presentation: 'codeBlock', feature: 'sideBarChat', isAgentHostSession: true, provider: 'copilotcli', sourceRequestId: 'request-origin', chatSessionId: 'agent-host-copilotcli:/session#chat' });
+		aiEditTelemetryService.handleCodeAccepted({ ...baseData, acceptanceMethod: 'copyButton', presentation: 'codeBlock', feature: 'sideBarChat', isAgentHostSession: true, provider: 'teenva', sourceRequestId: 'request-origin', chatSessionId: 'agent-host-teenva:/session#chat' });
 		aiEditTelemetryService.handleCodeRejected({ ...baseData, rejectionMethod: 'reject', isAgentHostSession: false });
 
 		assert.deepStrictEqual(sentTelemetry.map(event => ({
@@ -72,10 +72,10 @@ suite('Edit Telemetry', () => {
 			provider: event.data?.provider,
 		})), [
 			{ eventName: 'editTelemetry.codeSuggested', isAgentHostSession: true, sourceRequestId: undefined, chatSessionId: undefined, provider: 'unknown' },
-			{ eventName: 'editTelemetry.codeAccepted', isAgentHostSession: true, sourceRequestId: 'request-origin', chatSessionId: 'agent-host-copilotcli:/session#chat', provider: 'copilotcli' },
+			{ eventName: 'editTelemetry.codeAccepted', isAgentHostSession: true, sourceRequestId: 'request-origin', chatSessionId: 'agent-host-teenva:/session#chat', provider: 'teenva' },
 			{ eventName: 'editTelemetry.codeRejected', isAgentHostSession: false, sourceRequestId: undefined, chatSessionId: undefined, provider: undefined },
 		]);
-		const ids = { agentSessionId: 'owner', chatSessionId: 'agent-host-copilotcli:/owner#peer', sourceRequestId: 'source-turn' };
+		const ids = { agentSessionId: 'owner', chatSessionId: 'agent-host-teenva:/owner#peer', sourceRequestId: 'source-turn' };
 		aiEditTelemetryService.handleCodeAccepted({ ...baseData, ...ids, acceptanceMethod: 'accept', isAgentHostSession: true });
 		aiEditTelemetryService.handleCodeRejected({ ...baseData, ...ids, rejectionMethod: 'reject', isAgentHostSession: true });
 		assert.deepStrictEqual(sentTelemetry.slice(-2).map(event => ({

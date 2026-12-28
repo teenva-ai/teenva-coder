@@ -930,7 +930,7 @@ suite('ChatInlineAttachments', () => {
 	});
 
 	test('a session link becomes a pill that shows the session where a widget can, while the prompt keeps the link', async () => {
-		const link = 'code-oss://agents/agent-host-session/copilotcli/session-1';
+		const link = 'code-oss://agents/agent-host-session/teenva/session-1';
 		const text = `continue ${link} please`;
 		const shown = createInput(text, true, false, true);
 		const hidden = createInput(text);
@@ -950,14 +950,14 @@ suite('ChatInlineAttachments', () => {
 				prompt: text,
 				attachments: [],
 				forModel: text,
-				rendered: [{ kind: 'sessionLink', name: 'Session', value: 'agent-host-session://copilotcli/session-1' }],
+				rendered: [{ kind: 'sessionLink', name: 'Session', value: 'agent-host-session://teenva/session-1' }],
 			},
 			hidden: { input: text, rendered: 0 },
 		});
 	});
 
 	test('a session link within other text becomes a pill too, which the prompt says exactly where it is', async () => {
-		const link = 'agent-host-session://copilotcli/session-1';
+		const link = 'agent-host-session://teenva/session-1';
 		const collapse = async (text: string) => {
 			const input = createInput(text, true, false, true);
 			await settle();
@@ -973,7 +973,7 @@ suite('ChatInlineAttachments', () => {
 	});
 
 	test('a session link pill dragged into parentheses keeps the link exactly where it is, during and after the move', async () => {
-		const link = 'agent-host-session://copilotcli/session-1';
+		const link = 'agent-host-session://teenva/session-1';
 		const input = createInput(`see () ${link}`, true, true, true);
 		await settle();
 		const container = input.editor.getContainerDomNode();

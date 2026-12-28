@@ -62,22 +62,22 @@ suite('Chat code-block action telemetry', () => {
 		instantiationService = store.add(new TestInstantiationService());
 		const chatSessionsService = new MockChatSessionsService();
 		chatSessionsService.setContributions([
-			['agent-host-copilotcli', 'copilotcli'],
+			['agent-host-teenva', 'teenva'],
 			['agent-host-claude', 'claude'],
 			['agent-host-codex', 'codex'],
-			['remote-test-copilotcli', 'copilotcli'],
+			['remote-test-teenva', 'teenva'],
 			['remote-private-machine-codex-openai', 'codex-openai'],
 			['custom-agent-session', 'custom-provider'],
 		].map(([type, agentHostProviderId]) => ({ type, agentHostProviderId, name: type, displayName: type, description: '' })));
 		instantiationService.stub(IChatSessionsService, chatSessionsService);
 		instantiationService.stub(IAgentHostConnectionsService, {
-			resolveSessionResourceIdentity: () => ({ connectionAuthority: 'private-host', backendSession: URI.parse('copilotcli:/backend-session') }),
+			resolveSessionResourceIdentity: () => ({ connectionAuthority: 'private-host', backendSession: URI.parse('teenva:/backend-session') }),
 		});
 		accepted = [];
 		userActions = [];
 		clipboardWrites = [];
 		selection = new Selection(1, 1, 1, 1);
-		context = createContext(URI.parse('agent-host-copilotcli:/session#chat'));
+		context = createContext(URI.parse('agent-host-teenva:/session#chat'));
 		const model = store.add(createTextModel('const value = 1;'));
 		editor = new class extends mock<IActiveCodeEditor>() {
 			override getEditorType() { return EditorType.ICodeEditor; }
@@ -147,10 +147,10 @@ suite('Chat code-block action telemetry', () => {
 
 	for (const [name, resource, sessionId, isAgentHostSession, provider] of [
 		['local', LocalChatSessionUri.forSession('local-session'), 'local-session', false, undefined],
-		['Copilot', URI.parse('agent-host-copilotcli:/session#chat'), 'agent-host-copilotcli:/session#chat', true, 'copilotcli'],
+		['Copilot', URI.parse('agent-host-teenva:/session#chat'), 'agent-host-teenva:/session#chat', true, 'teenva'],
 		['Claude', URI.parse('agent-host-claude:/session#chat'), 'agent-host-claude:/session#chat', true, 'claude'],
 		['Codex', URI.parse('agent-host-codex:/session#chat'), 'agent-host-codex:/session#chat', true, 'codex'],
-		['remote', URI.parse('remote-test-copilotcli:/session#chat'), 'session#chat', true, 'copilotcli'],
+		['remote', URI.parse('remote-test-teenva:/session#chat'), 'session#chat', true, 'teenva'],
 		['hyphenated remote provider', URI.parse('remote-private-machine-codex-openai:/session#chat'), 'session#chat', true, 'codex-openai'],
 		['custom contribution', URI.parse('custom-agent-session:/session#chat'), 'custom-agent-session:/session#chat', false, 'custom-provider'],
 		['missing contribution', URI.parse('agent-host-unregistered:/session#chat'), 'agent-host-unregistered:/session#chat', true, 'unknown'],
@@ -206,7 +206,7 @@ suite('Chat code-block action telemetry', () => {
 			clipboardWrites: [],
 			copiedCharacters: 5,
 			requestId: 'request-origin',
-			sessionId: 'agent-host-copilotcli:/session#chat',
+			sessionId: 'agent-host-teenva:/session#chat',
 		});
 	});
 

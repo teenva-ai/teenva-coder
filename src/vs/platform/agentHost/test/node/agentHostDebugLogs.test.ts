@@ -185,7 +185,7 @@ suite('AgentHostDebugLogsCollector', () => {
 			const collector = disposables.add(new AgentHostDebugLogsCollector({
 				logsHome, tmpDir: URI.file(join(testRoot, 'tmp')),
 			}, log));
-			const artifact = await collector.collect([emptyProvider], URI.parse('copilotcli:/shared-session'), kind);
+			const artifact = await collector.collect([emptyProvider], URI.parse('teenva:/shared-session'), kind);
 			const names = artifact.entries.map(entry => entry.path).sort();
 			const contents = await Promise.all(names.map(async name => kind === 'archive'
 				? (await buffer(artifact.resource.fsPath, name)).toString()
@@ -269,7 +269,7 @@ suite('AgentHostDebugLogsCollector', () => {
 						writeFile(join(nested, `${index}.log`), 'provider')));
 					return true;
 				},
-			}], URI.parse('copilotcli:/shared-session'), 'directory');
+			}], URI.parse('teenva:/shared-session'), 'directory');
 			const included = 1000 - entryCount;
 			assert.deepStrictEqual({
 				count: artifact.entries.length,

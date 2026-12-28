@@ -134,6 +134,8 @@ export interface BrowserResult {
 
 export interface TeenvaHost {
 	workspaceRoot: string;
+	/** Folders outside the workspace that the user allowed. Checkpoints do not cover them. */
+	extraRoots?: readonly string[];
 	readFile(path: string): Promise<string>;
 	/** Raw file bytes. Image reads use this instead of UTF-8 text. */
 	readBytes?(path: string): Promise<Uint8Array>;
@@ -214,6 +216,8 @@ export interface RunOptions {
 	profile: ModelProfile;
 	mode?: AgentMode;
 	userMessage?: string;
+	/** Images attached to `userMessage`. */
+	userImages?: MessageImage[];
 	initialMessages?: Message[];
 	skills?: Skill[];
 	invokedSkills?: string[];
@@ -237,6 +241,8 @@ export interface RunOptions {
 	 * The editor renders this in the chat approval UI. The runtime decides when to ask.
 	 */
 	approve?: (action: string) => Promise<boolean>;
+	/** Shows the questions of `ask_user` and returns the answers. Without it `approve` shows the first question as yes or no. */
+	askUser?: (questions: UserQuestion[]) => Promise<string>;
 	/** Team policy. The runtime calls this around tools, reads, edits, and subagents. */
 	hook?: HookHandler;
 	/** Tool names whose `tool_call` hook fails closed when the hook throws. */
@@ -276,6 +282,12 @@ export interface RunOptions {
 		/** Overrides the service registered with `setKnowledgeService` / `setKnowledgeServiceFactory`. Tests pass a fake. */
 		service?: import('./knowledge/api.ts').KnowledgeService;
 	};
+}
+
+export interface UserQuestion {
+	id: string;
+	prompt: string;
+	options: string[];
 }
 
 export interface ToolEvent {

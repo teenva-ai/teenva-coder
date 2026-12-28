@@ -314,7 +314,7 @@ jobs:
 
       - name: Compile Copilot Chat extension for smoke tests
         if: ${{ env.SMOKE_TESTS == 'true' && env.BROWSER_TESTS != 'true' }}
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
         run: pnpm run compile
 
       - name: Diagnostics before smoke test run

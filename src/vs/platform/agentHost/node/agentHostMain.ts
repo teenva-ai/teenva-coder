@@ -8,7 +8,7 @@ import { ProxyChannel } from '../../../base/parts/ipc/common/ipc.js';
 import { Server as ChildProcessServer } from '../../../base/parts/ipc/node/ipc.cp.js';
 import { Server as UtilityProcessServer } from '../../../base/parts/ipc/node/ipc.mp.js';
 import { isUtilityProcess } from '../../../base/parts/sandbox/node/electronTypes.js';
-import { Emitter, type Event } from '../../../base/common/event.js';
+import { Emitter } from '../../../base/common/event.js';
 import { DisposableStore, IDisposable, MutableDisposable, toDisposable } from '../../../base/common/lifecycle.js';
 import { autorun } from '../../../base/common/observable.js';
 import { isWindows } from '../../../base/common/platform.js';
@@ -18,8 +18,7 @@ import * as os from 'os';
 import { writeSync } from 'fs';
 import { getHeapStatistics } from 'node:v8';
 import * as inspector from 'inspector';
-import { AgentHostClaudeAgentEnabledEnvVar, AgentHostCodexAgentCodexHomeEnvVar, AgentHostCodexAgentEnabledEnvVar, AgentHostIpcChannels, AgentHostMainProcessConnectionContext, IAgentHostInspectInfo, IAgentHostSocketInfo, IConnectionTrackerService, isAgentEnabled } from '../common/agentService.js';
-import { AgentHostCodexEnabledConfigKey, platformRootSchema } from '../common/agentHostSchema.js';
+import { AgentHostIpcChannels, AgentHostMainProcessConnectionContext, IAgentHostInspectInfo, IAgentHostSocketInfo, IConnectionTrackerService } from '../common/agentService.js';
 import { AGENT_HOST_ENDPOINT_REGISTRY_SCHEMA_VERSION, IAgentHostEndpointMetadata } from '../common/agentHostEndpointRegistry.js';
 import { PROTOCOL_VERSION } from '../common/state/protocol/version/registry.js';
 import { AgentModelRefreshScheduler, MODEL_REFRESH_INTERVAL_MS } from './agentModelRefreshScheduler.js';
@@ -28,17 +27,12 @@ import { AgentHostStateManager, IAgentHostStateManager } from './agentHostStateM
 import { IAgentConfigurationService, seedMultipleChatProvidersFromEnvironment } from './agentConfigurationService.js';
 import { IAgentHostCompletions } from './agentHostCompletions.js';
 import { IAgentHostClientConnectionService } from './agentHostClientConnectionService.js';
-import { CopilotAgent } from './copilot/copilotAgent.js';
-import { ClaudeAgent } from './claude/claudeAgent.js';
-import { ClaudeSdkPackage } from './claude/claudeAgentSdkService.js';
-import { CodexAgent } from './codex/codexAgent.js';
-import { CodexSdkPackage } from './codex/codexSdk.js';
-import { createCodexProviderConfiguration } from './codex/codexProviderConfiguration.js';
+import { TeenvaAgent } from './teenva/teenvaAgent.js';
+import { TeenvaRuntimeLoader } from './teenva/teenvaRuntime.js';
 import { ByokLmBridgeRegistry } from './byokLmBridgeRegistry.js';
 import { AgentHostClientCommandsRegistry } from './agentHostClientCommandsRegistry.js';
 import { AGENT_HOST_CLIENT_COMMANDS_CHANNEL, createAgentHostClientCommandsConnection } from '../common/agentHostClientCommandsChannel.js';
 import { IAgentHostProxyResolver } from './agentHostProxyResolver.js';
-import { IAgentSdkDownloader, type IAgentSdkDownloadProgress } from './agentSdkDownloader.js';
 import { IAgentHostProviderService } from './agentHostProviderService.js';
 import { ProtocolServerHandler, type IProtocolServerGitHubEnvironment } from './protocolServerHandler.js';
 import { formatMissionControlEnvironmentName, getMissionControlEnvironmentName, MissionControlHost } from './missionControl/missionControlHost.js';
@@ -178,9 +172,6 @@ async function startAgentHost(): Promise<void> {
 	let fileService!: IFileService;
 	let stateManager!: AgentHostStateManager;
 	let completionTriggerCharacters!: readonly string[];
-	// Hoisted out of the `try` below so the protocol handlers (constructed
-	// after the block) can forward agent-SDK download progress to clients.
-	let sdkDownloadProgress: Event<IAgentSdkDownloadProgress> | undefined;
 	let byokLmBridgeRegistry: ByokLmBridgeRegistry;
 	const clientCommandsRegistry = new AgentHostClientCommandsRegistry(!!utilityProcessServer);
 	let proxyResolver!: IAgentHostProxyResolver;
@@ -194,11 +185,8 @@ async function startAgentHost(): Promise<void> {
 			loggerService,
 			transientProxyConfiguration: true,
 			hostLaunchKind,
-			providerConfigurations: [createCodexProviderConfiguration(environmentService.userHome, process.env[AgentHostCodexAgentCodexHomeEnvVar])],
 			byok: { kind: 'renderer', bridgeRegistry: byokLmBridgeRegistry },
 			clientCommandsRegistry,
-			// On-device models run only in this local utility-process host, never in agentHostServerMain.
-			localModel: { kind: 'localUtilityProcess' },
 			onStartupPhase: markStartupPhase,
 		});
 		disposables.add(runtime);
@@ -216,7 +204,6 @@ async function startAgentHost(): Promise<void> {
 			fileService: accessor.get(IFileService),
 			proxyResolver: accessor.get(IAgentHostProxyResolver),
 			telemetryService: accessor.get(ITelemetryService),
-			agentSdkDownloader: accessor.get(IAgentSdkDownloader),
 			providerService: accessor.get(IAgentHostProviderService),
 			stateManager: accessor.get(IAgentHostStateManager),
 			completions: accessor.get(IAgentHostCompletions),
@@ -231,9 +218,7 @@ async function startAgentHost(): Promise<void> {
 		proxyResolver = runtimeServices.proxyResolver;
 		stateManager = runtimeServices.stateManager;
 		errorTelemetry.value = new ErrorTelemetry(runtimeServices.telemetryService);
-		const agentSdkDownloader = runtimeServices.agentSdkDownloader;
 		const providerService = runtimeServices.providerService;
-		sdkDownloadProgress = runtime.sdkDownloadProgress;
 		if (diagnosticsParentPort) {
 			const parentPort = diagnosticsParentPort;
 			const clientConnections = runtimeServices.clientConnections;
@@ -246,43 +231,7 @@ async function startAgentHost(): Promise<void> {
 			}, heartbeat => parentPort.postMessage(toAgentHostHeartbeatMessage(heartbeat)), { heapLimitBytes: getHeapStatistics().heap_size_limit }));
 		}
 		markStartupPhase('providers');
-		providerService.registerProvider(instantiationService.createInstance(CopilotAgent, hostLaunchKind === AgentHostLaunchKind.VSCodeMainProcess));
-		// Claude and Codex providers are gated on two things:
-		//  1. The user-facing enable toggle (`chat.agentHost.<x>Agent.enabled`,
-		//     forwarded as an env var by the starters). Claude defaults to on.
-		//     Codex defaults to on outside Stable and off in Stable; if a starter
-		//     does not forward its resolved value, the host fallback is off.
-		//  2. The SDK being reachable. Claude is a devDependency of this repo
-		//     so the bare-import path in `ClaudeAgentSdkService._loadSdk`
-		//     always succeeds in dev; in built products the SDK ships via
-		//     `product.agentSdks.claude` and the downloader handles it. Codex
-		//     is likewise a devDependency, so `CodexAgent._resolveSdkRoot`
-		//     resolves it from `node_modules` in dev; built products use the
-		//     env-var override or a `product.agentSdks.codex` entry.
-		// If either gate fails, the provider is not registered and never appears
-		// in the agent picker (matches the pre-CDN UX exactly).
-		if (isAgentEnabled(process.env[AgentHostClaudeAgentEnabledEnvVar], true) && (!environmentService.isBuilt || agentSdkDownloader.isAvailable(ClaudeSdkPackage))) {
-			providerService.registerProvider(instantiationService.createInstance(ClaudeAgent));
-		}
-		// Codex registration is one-way (register-on-enable): the env-var toggle
-		// or the renderer-forwarded `codexAgentEnabled` root config enables it.
-		// Disabling requires an agent host restart.
-		if (!environmentService.isBuilt || agentSdkDownloader.isAvailable(CodexSdkPackage)) {
-			let codexRegistered = false;
-			const registerCodexIfEnabled = () => {
-				if (codexRegistered) {
-					return;
-				}
-				const enabledByEnv = isAgentEnabled(process.env[AgentHostCodexAgentEnabledEnvVar], false);
-				const enabledByRootConfig = agentConfigurationService.getRootValue(platformRootSchema, AgentHostCodexEnabledConfigKey) === true;
-				if (enabledByEnv || enabledByRootConfig) {
-					codexRegistered = true;
-					providerService.registerProvider(instantiationService.createInstance(CodexAgent));
-				}
-			};
-			registerCodexIfEnabled();
-			disposables.add(agentConfigurationService.onDidRootConfigChange(registerCodexIfEnabled));
-		}
+		providerService.registerProvider(instantiationService.createInstance(TeenvaAgent, instantiationService.createInstance(TeenvaRuntimeLoader)));
 		completionTriggerCharacters = runtimeServices.completions.triggerCharacters;
 	} catch (err) {
 		logService.error('Failed to create AgentService', err);
@@ -298,23 +247,6 @@ async function startAgentHost(): Promise<void> {
 	// recurring timer in its constructor is one that no faked-timer unit test
 	// can ever drain.
 	disposables.add(instantiationService.createInstance(AgentModelRefreshScheduler, runtime.agents, runtime.onDidStartTurn, MODEL_REFRESH_INTERVAL_MS));
-
-	// Surface agent-SDK download progress to clients as generic `progress`
-	// notifications. The downloader fires process-global frames keyed by package
-	// id; the agent service surfaces frames requested by a waiting session or
-	// another user-initiated flow, routed through the state manager so both the
-	// local (IPC) and any external (WebSocket) renderer receive them via the same
-	// path as session updates.
-	if (sdkDownloadProgress) {
-		disposables.add(sdkDownloadProgress(p => agentService.emitDownloadProgress(
-			p.packageId,
-			p.displayName,
-			p.receivedBytes,
-			p.totalBytes,
-			p.phase === 'completed' || p.phase === 'failed',
-			p.explicitlyRequested,
-		)));
-	}
 
 	// The child-process IPC handshake must wait until runtime initialization can no longer delay channel registration.
 	markStartupPhase('ipc');

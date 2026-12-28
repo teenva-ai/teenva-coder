@@ -44,7 +44,6 @@ if defined SHOW_HELP (
 	echo.
 	echo Runs integration tests. When no filters are given, all integration tests
 	echo ^(node.js integration tests + extension host tests^) are run.
-	echo Agent Host E2E suites are not included; run them with scripts\test-agent-host-e2e.bat.
 	echo.
 	echo --run and --runGlob select which node.js integration test files to load, and
 	echo --runList runs only the files that a list names. Extension host tests are
@@ -162,8 +161,7 @@ if defined RUN_GLOB (
 ) else if defined RUN_FILE (
 	call .\scripts\test.bat %*
 ) else (
-	rem Agent Host E2E runs separately, in parallel isolated processes: scripts\test-agent-host-e2e.bat
-	call .\scripts\test.bat --runGlob **\*.integrationTest.js --excludeRunGlob "**/agentHost/test/node/e2e/{providers/*AgentHostE2E,conformance/*}.integrationTest.js" %*
+	call .\scripts\test.bat --runGlob **\*.integrationTest.js %*
 )
 if %errorlevel% neq 0 exit /b %errorlevel%
 :skip_nodejs_tests

@@ -118,7 +118,7 @@ suite('WorkspaceContextContribution', () => {
 		const roots = options.roots ?? [URI.file('/workspace').toString()];
 		state.createSession({
 			resource: session,
-			provider: options.provider ?? 'copilotcli',
+			provider: options.provider ?? 'teenva',
 			title: 'Workspace context',
 			status: SessionStatus.Idle,
 			createdAt: new Date(0).toISOString(),

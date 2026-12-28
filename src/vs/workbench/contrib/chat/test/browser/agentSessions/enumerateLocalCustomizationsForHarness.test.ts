@@ -114,7 +114,7 @@ suite('enumerateLocalCustomizationsForHarness', () => {
 		const sessionTypes = [
 			SessionType.CopilotCLI,
 			SessionType.AgentHostCopilot,
-			'remote-devbox-copilotcli',
+			'remote-devbox-teenva',
 			'agent-host-claude',
 			'remote-devbox-claude',
 		];
@@ -220,7 +220,7 @@ suite('enumerateLocalCustomizationsForHarness', () => {
 		]);
 	});
 
-	for (const sessionType of [SessionType.AgentHostCopilot, 'agent-host-claude', 'agent-host-codex', 'remote-devbox-copilotcli']) {
+	for (const sessionType of [SessionType.AgentHostCopilot, 'agent-host-claude', 'agent-host-codex', 'remote-devbox-teenva']) {
 		test(`adapts only non-default configured locations for ${sessionType}`, async () => {
 			const files = new Map<string, readonly IPromptPath[]>();
 			const expected: { uri: URI; type: PromptsType; source: PromptsStorage }[] = [];

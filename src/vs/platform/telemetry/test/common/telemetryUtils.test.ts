@@ -203,7 +203,7 @@ suite('TelemetryUtils', () => {
 		test('model routers report as modelRouter, since their names are written by users', () => {
 			assert.deepStrictEqual([
 				normalizeModelRouterTelemetryId('model-router:secret'),
-				normalizeModelRouterTelemetryId('copilotcli:model-router:secret'),
+				normalizeModelRouterTelemetryId('teenva:model-router:secret'),
 				normalizeModelRouterTelemetryId('claude-opus-5'),
 				normalizeModelRouterTelemetryId(undefined),
 				escapeModelIdForTelemetry('copilot/model-router:secret'),

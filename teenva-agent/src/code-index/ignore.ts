@@ -4,38 +4,20 @@
  * Nested ignore files are scoped to their directory (git semantics).
  */
 
-import { isGeneratedPath } from './generated.ts';
+import { GENERATED_DIRS, isGeneratedPath } from './generated.ts';
 
 export const DEFAULT_SKIP_DIRS = new Set([
-	'node_modules',
-	'.git',
+	...GENERATED_DIRS,
 	'.teenva',
 	'out',
-	'dist',
 	'build',
 	'coverage',
-	'.next',
-	'.nuxt',
-	'.turbo',
-	'.cache',
-	'.venv',
-	'venv',
-	'__pycache__',
 	'target',
 	'vendor',
-	'.pnpm-store',
-	'.svelte-kit',
 	'.idea',
 	'.vscode',
 	'Pods',
-	'.gradle',
-	'.tox',
-	'.mypy_cache',
-	'.pytest_cache',
-	'.ruff_cache',
-	'.parcel-cache',
 	'.yarn',
-	'bower_components',
 ]);
 
 const BINARY_EXT = new Set([
@@ -154,6 +136,11 @@ export function vscodeExcludeGlob(extra: string[] = []): string {
 	return `{${parts.join(',')}}`;
 }
 
+/** True when `.gitignore` rules cover a path. A later rule wins, as in git. */
+export function isIgnoredByRules(filePath: string, rules: readonly IgnoreRule[]): boolean {
+	return matchesIgnore(normalize(filePath), { rules: [...rules] });
+}
+
 function matchesIgnore(filePath: string, ignore: IgnoreSet): boolean {
 	let excluded = false;
 	for (const rule of ignore.rules) {
@@ -186,11 +173,14 @@ function matchRule(filePath: string, rule: IgnoreRule): boolean {
 	const target = relative || filePath;
 
 	if (rule.dirOnly) {
-		const asDir = `${pattern.replace(/\/$/, '')}/`;
-		if (rule.anchored || baseDir) {
-			return target === pattern || target.startsWith(asDir) || target.split('/')[0] === pattern;
+		// A name without a slash matches a folder at any depth. A pattern with a slash starts at the folder of the ignore file.
+		const parts = target.split('/');
+		if (!rule.anchored && !pattern.includes('/')) {
+			const name = globToRegExp(pattern, true);
+			return parts.some(part => name.test(part));
 		}
-		return target.split('/').includes(pattern) || target.includes(`/${asDir}`) || target.endsWith(`/${pattern}`);
+		const folder = globToRegExp(pattern, true);
+		return parts.some((_, index) => folder.test(parts.slice(0, index + 1).join('/')));
 	}
 
 	// Nested ignore: patterns are relative to baseDir (git behavior).
@@ -225,6 +215,13 @@ function globToRegExp(pattern: string, anchored: boolean): RegExp {
 		}
 		if (char === '?') {
 			source += '[^/]';
+			continue;
+		}
+		// A character class, as in `[Bb]in/`.
+		const set = char === '[' ? /^\[([!^]?)([^\]\\/]+)\]/.exec(pattern.slice(index)) : null;
+		if (set) {
+			source += `[${set[1] ? '^' : ''}${set[2]!.replace(/[[^]/g, '\\$&')}]`;
+			index += set[0].length - 1;
 			continue;
 		}
 		source += char.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');

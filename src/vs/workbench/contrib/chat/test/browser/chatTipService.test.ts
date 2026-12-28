@@ -117,7 +117,7 @@ suite('ChatTipService', () => {
 	function createProductService(hasCopilot: boolean): IProductService {
 		return {
 			_serviceBrand: undefined,
-			defaultChatAgent: hasCopilot ? { chatExtensionId: 'github.copilot-chat' } : undefined,
+			defaultChatAgent: hasCopilot ? { chatExtensionId: 'teenva.agent-chat' } : undefined,
 		} as IProductService;
 	}
 
@@ -745,7 +745,7 @@ suite('ChatTipService', () => {
 			eligibility[`availability '${state}'`] = contextKeyService.contextMatchesRules(when);
 		}
 		availability.set('off');
-		for (const type of ['remote-myhost-copilotcli', 'copilotcli', localChatSessionType, 'agent-host-claude', '']) {
+		for (const type of ['remote-myhost-teenva', 'teenva', localChatSessionType, 'agent-host-claude', '']) {
 			sessionType.set(type);
 			eligibility[`session '${type}'`] = contextKeyService.contextMatchesRules(when);
 		}
@@ -763,8 +763,8 @@ suite('ChatTipService', () => {
 				[`availability 'blocked'`]: false,
 				[`availability 'notInstalled'`]: false,
 				[`availability ''`]: false,
-				[`session 'remote-myhost-copilotcli'`]: false,
-				[`session 'copilotcli'`]: false,
+				[`session 'remote-myhost-teenva'`]: false,
+				[`session 'teenva'`]: false,
 				[`session 'local'`]: false,
 				[`session 'agent-host-claude'`]: false,
 				[`session ''`]: false,

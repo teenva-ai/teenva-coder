@@ -80,7 +80,7 @@ function validRequestBody(): IOtlpExportTraceServiceRequest {
 				spans: [{
 					traceId,
 					spanId,
-					name: 'invoke_agent copilotcli',
+					name: 'invoke_agent teenva',
 					kind: OtlpSpanKind.INTERNAL,
 					startTimeUnixNano: ns,
 					endTimeUnixNano: ns,
@@ -111,7 +111,7 @@ suite('platform/otel - localOtlpHttpReceiver', () => {
 		strictEqual(received.length, 1);
 		strictEqual(received[0].rejected, 0);
 		strictEqual(received[0].spans.length, 1);
-		strictEqual(received[0].spans[0].name, 'invoke_agent copilotcli');
+		strictEqual(received[0].spans[0].name, 'invoke_agent teenva');
 	});
 
 	test('returns partial_success when some spans are rejected', async () => {
@@ -160,7 +160,7 @@ suite('platform/otel - localOtlpHttpReceiver', () => {
 		let decoded: IDecodeResult | undefined;
 		const receiver = store.add(await startLocalOtlpHttpReceiver(
 			{
-				transformBody: body => Buffer.from(body.toString('utf8').replace('invoke_agent copilotcli', 'transformed span')),
+				transformBody: body => Buffer.from(body.toString('utf8').replace('invoke_agent teenva', 'transformed span')),
 				onSpans: result => { decoded = result; },
 				onForward: body => { forwarded = body; },
 			},

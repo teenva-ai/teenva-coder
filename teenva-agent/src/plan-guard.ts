@@ -4,13 +4,26 @@ const BLOCKED = new Set([
 ]);
 
 const GIT_READONLY = new Set(['status', 'diff', 'log', 'show']);
-const READONLY = new Set(['ls', 'rg', 'grep', 'find', 'cat', 'pwd']);
+const READONLY = new Set(['ls', 'grep', 'cat', 'pwd']);
 const WRAPPERS = new Set(['bash', 'sh', 'zsh', 'dash']);
 const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+/** Options before the git command that take no value and change nothing. */
+const GIT_PLAIN_OPTIONS = new Set(['--no-pager', '-P', '-p', '--paginate', '--no-optional-locks', '--literal-pathspecs']);
+const FIND_RUNS = new Set(['-exec', '-execdir', '-ok', '-okdir']);
+const FIND_WRITES = new Set(['-delete', '-fprint', '-fprint0', '-fprintf', '-fls']);
+/** The shell still changes the name of this option (`--out$x`, `{-a,-b}`), so it cannot be checked. */
+const HIDDEN_OPTION = /^-(?:-[^=]*)?[$\{]|^\{.*(?:,|\.\.)|^\$(?:.*-|\n)/s;
 
 export function planModeBlockReason(command: string): string | undefined {
-	for (const segment of splitSegments(command)) {
+	const { text, inner } = pullOutSubstitutions(command);
+	for (const segment of splitSegments(text)) {
 		const reason = segmentReason(segment.trim());
+		if (reason) {
+			return reason;
+		}
+	}
+	for (const script of inner) {
+		const reason = planModeBlockReason(script);
 		if (reason) {
 			return reason;
 		}
@@ -25,17 +38,20 @@ function segmentReason(segment: string): string | undefined {
 	if (hasRedirect(segment)) {
 		return 'output redirection can modify files, and file modifications are blocked in plan mode';
 	}
-	const tokens = tokenize(segment);
+	return tokensReason(tokenize(segment));
+}
+
+function tokensReason(tokens: string[]): string | undefined {
 	const command = tokens[0];
 	if (!command) {
 		return 'empty command';
 	}
 	if (WRAPPERS.has(command)) {
-		const flag = tokens.indexOf('-c');
-		if (flag === -1) {
+		// Only right after the shell name: in `bash run.sh -c ls` the `-c` belongs to the script.
+		if (tokens[1] !== '-c') {
 			return `${command} is not a read-only plan-mode command`;
 		}
-		const script = tokens[flag + 1];
+		const script = tokens[2];
 		if (!script) {
 			return `${command} -c is missing a script`;
 		}
@@ -45,9 +61,9 @@ function segmentReason(segment: string): string | undefined {
 		return `${command} can modify files, and file modifications are blocked in plan mode`;
 	}
 	if (command === 'git') {
-		const sub = tokens.slice(1).find(token => !token.startsWith('-'));
+		const sub = gitSubcommand(tokens);
 		if (sub && GIT_READONLY.has(sub)) {
-			return undefined;
+			return gitWriteReason(tokens);
 		}
 		return `git ${sub ?? ''} is not a read-only plan-mode command`.replace('  ', ' ');
 	}
@@ -58,40 +74,163 @@ function segmentReason(segment: string): string | undefined {
 		}
 		return `${command} ${sub ?? ''} is not a read-only plan-mode command`.trim();
 	}
+	if (command === 'find') {
+		return findReason(tokens);
+	}
+	if (command === 'rg') {
+		const option = tokens.find(token => /^--(?:pre|hostname-bin)(?:=|$)/.test(token) || HIDDEN_OPTION.test(token));
+		return option && `rg ${option} can run another program, which is blocked in plan mode`;
+	}
 	if (READONLY.has(command)) {
 		return undefined;
 	}
 	return `${command} is not a read-only plan-mode command`;
 }
 
+/** `-C <folder>` and other options with a value are returned as they are, so the value is never taken for the command. */
+function gitSubcommand(tokens: string[]): string | undefined {
+	return tokens.slice(1).find(token => !GIT_PLAIN_OPTIONS.has(token));
+}
+
+/** `log`, `diff` and `show` write a file with `--output`, which git also accepts shortened. */
+function gitWriteReason(tokens: string[]): string | undefined {
+	const option = tokens.find(token => /^--ou(?!tput-indicator)/.test(token) || HIDDEN_OPTION.test(token));
+	return option && `git ${option} can write a file, and file modifications are blocked in plan mode`;
+}
+
+/** `find` may run a command with `-exec` when that command is read-only too, such as `grep`. */
+function findReason(tokens: string[]): string | undefined {
+	for (let i = 1; i < tokens.length; i++) {
+		const token = tokens[i]!;
+		if (FIND_WRITES.has(token) || HIDDEN_OPTION.test(token) || /^-.*[${]/s.test(token)) {
+			return `find ${token} can modify files, and file modifications are blocked in plan mode`;
+		}
+		if (FIND_RUNS.has(token)) {
+			const start = i + 1;
+			do {
+				i++;
+			} while (i < tokens.length && tokens[i] !== ';' && !(tokens[i] === '+' && tokens[i - 1] === '{}'));
+			const reason = tokensReason(tokens.slice(start, i));
+			if (reason) {
+				return `find ${token}: ${reason}`;
+			}
+		}
+	}
+	return undefined;
+}
+
+/** In PowerShell and cmd a backslash is part of a path and hides nothing. */
+const BACKSLASH_ESCAPES = process.platform !== 'win32';
+
+/** The end of a quote, `$(...)` or backtick part that starts before `from`: the index of `close`, or the end of the text. */
+function closingIndex(text: string, from: number, close: string, escapes = close !== '\''): number {
+	for (let i = from; i < text.length; i++) {
+		const ch = text[i]!;
+		if (ch === '\\' && escapes && BACKSLASH_ESCAPES) {
+			i++;
+		} else if (ch === close) {
+			return i;
+		} else if (close === '\'' || close === '`') {
+			continue;
+		} else if (ch === '`') {
+			i = closingIndex(text, i + 1, '`');
+		} else if (text.startsWith('$(', i)) {
+			i = closingIndex(text, i + 2, ')');
+		} else if (close === ')' && ch === '(') {
+			i = closingIndex(text, i + 1, ')');
+		} else if (close === ')' && (ch === '"' || ch === '\'')) {
+			i = closingIndex(text, i + 1, ch, ch === '"' || text[i - 1] === '$');
+		}
+	}
+	return text.length;
+}
+
+/**
+ * Takes out the commands that run inside another one: `$(...)`, backticks and `<(...)`, also between double quotes.
+ * Joins continued lines, and drops quote marks from comments, so an apostrophe there cannot hide the next line.
+ */
+function pullOutSubstitutions(command: string): { text: string; inner: string[] } {
+	const inner: string[] = [];
+	let text = '';
+	let quote: string | undefined;
+	let ansi = false;
+	let comment = false;
+	for (let i = 0; i < command.length; i++) {
+		const ch = command[i]!;
+		if (ch === '\\' && BACKSLASH_ESCAPES && !comment && (quote !== '\'' || ansi)) {
+			const next = command[++i] ?? '';
+			// `$'a\nb'` can hold a line break in many spellings, so every escape in it counts as one.
+			text += ansi ? '\n' : next === '\n' ? '' : ch + next;
+			continue;
+		}
+		if (quote !== '\'') {
+			const opener = command.startsWith('$(', i) || (!quote && command.startsWith('<(', i)) ? 2 : ch === '`' ? 1 : 0;
+			if (opener > 0) {
+				const end = closingIndex(command, i + opener, opener === 2 ? ')' : '`');
+				const script = command.slice(i + opener, end);
+				inner.push(opener === 2 ? script : script.replace(/\\([`$\\])/g, '$1'));
+				text += '$()';
+				i = end;
+				continue;
+			}
+		}
+		if (quote) {
+			if (ch === quote) {
+				quote = undefined;
+				ansi = false;
+			}
+		} else if (ch === '\n') {
+			comment = false;
+		} else if (ch === '#' && (i === 0 || /[\s;&|(]/.test(command[i - 1]!))) {
+			comment = true;
+		} else if (ch === '"' || ch === '\'') {
+			if (comment) {
+				continue;
+			}
+			quote = ch;
+			ansi = ch === '\'' && command[i - 1] === '$';
+		}
+		text += ch;
+	}
+	return { text, inner };
+}
+
+interface ShellChar {
+	raw: string;
+	/** What the program gets. Empty for a quote mark. */
+	value: string;
+	/** Not quoted and not escaped, so the shell gives it a meaning. */
+	open: boolean;
+}
+
+function* shellChars(text: string): Generator<ShellChar> {
+	let quote: string | undefined;
+	for (let i = 0; i < text.length; i++) {
+		const ch = text[i]!;
+		const next = text[i + 1];
+		if (ch === '\\' && BACKSLASH_ESCAPES && quote !== '\'' && next !== undefined) {
+			yield { raw: ch + next, value: quote && !'"$`\\'.includes(next) ? ch + next : next, open: false };
+			i++;
+		} else if (quote ? ch === quote : ch === '"' || ch === '\'') {
+			quote = quote ? undefined : ch;
+			yield { raw: ch, value: '', open: false };
+		} else {
+			yield { raw: ch, value: ch, open: !quote };
+		}
+	}
+}
+
+/** The commands of a line. `;`, `|`, `&` and a line break all start a new one. `&&` and `||` leave an empty part between. */
 function splitSegments(command: string): string[] {
 	const parts: string[] = [];
 	let current = '';
-	let quote: string | undefined;
-	for (let i = 0; i < command.length; i++) {
-		const ch = command[i];
-		if (quote) {
-			current += ch;
-			if (ch === quote) {
-				quote = undefined;
-			}
-			continue;
-		}
-		if (ch === '"' || ch === '\'') {
-			quote = ch;
-			current += ch;
-			continue;
-		}
-		const next = command[i + 1];
-		if (ch === ';' || (ch === '&' && next === '&') || (ch === '|' && next === '|') || ch === '|') {
+	for (const char of shellChars(command)) {
+		if (char.open && ';|&\n'.includes(char.raw)) {
 			parts.push(current);
 			current = '';
-			if (ch !== ';') {
-				i++;
-			}
-			continue;
+		} else {
+			current += char.raw;
 		}
-		current += ch;
 	}
 	parts.push(current);
 	return parts;
@@ -100,28 +239,13 @@ function splitSegments(command: string): string[] {
 function tokenize(input: string): string[] {
 	const tokens: string[] = [];
 	let current = '';
-	let quote: string | undefined;
-	for (const ch of input) {
-		if (quote) {
-			if (ch === quote) {
-				quote = undefined;
-			} else {
-				current += ch;
-			}
-			continue;
+	for (const char of shellChars(input)) {
+		if (!char.open || !/\s/.test(char.raw)) {
+			current += char.value;
+		} else if (current) {
+			tokens.push(current);
+			current = '';
 		}
-		if (ch === '"' || ch === '\'') {
-			quote = ch;
-			continue;
-		}
-		if (/\s/.test(ch)) {
-			if (current) {
-				tokens.push(current);
-				current = '';
-			}
-			continue;
-		}
-		current += ch;
 	}
 	if (current) {
 		tokens.push(current);
@@ -134,11 +258,12 @@ const AUTO_NPM_SCRIPTS = new Set(['test', 'lint', 'typecheck']);
 
 /** Allowlisted commands run without a card. Everything else waits for approval. */
 export function terminalNeedsApproval(command: string): boolean {
-	const segments = splitSegments(command).map(segment => segment.trim()).filter(segment => segment.length > 0);
+	const { text, inner } = pullOutSubstitutions(command);
+	const segments = splitSegments(text).map(segment => segment.trim()).filter(segment => segment.length > 0);
 	if (segments.length === 0) {
 		return true;
 	}
-	return segments.some(segment => !segmentIsAllowlisted(segment));
+	return segments.some(segment => !segmentIsAllowlisted(segment)) || inner.some(terminalNeedsApproval);
 }
 
 function segmentIsAllowlisted(segment: string): boolean {
@@ -151,8 +276,8 @@ function segmentIsAllowlisted(segment: string): boolean {
 		return false;
 	}
 	if (command === 'git') {
-		const sub = tokens.slice(1).find(token => !token.startsWith('-'));
-		return sub !== undefined && AUTO_GIT.has(sub);
+		const sub = gitSubcommand(tokens);
+		return sub !== undefined && AUTO_GIT.has(sub) && !gitWriteReason(tokens);
 	}
 	if (PACKAGE_MANAGERS.has(command)) {
 		const sub = tokens[1];
@@ -161,7 +286,8 @@ function segmentIsAllowlisted(segment: string): boolean {
 		}
 		return sub === 'run' && AUTO_NPM_SCRIPTS.has(tokens[2] ?? '');
 	}
-	if (command === 'npx' && tokens[1] === 'tsc') {
+	// `npx tsc` without TypeScript in the project is stopped before this, see `npxTscBlockReason`.
+	if (command === 'npx' && tokens[/^--no(?:-install)?$/.test(tokens[1] ?? '') ? 2 : 1] === 'tsc') {
 		return true;
 	}
 	if (command === 'tsc' || command === 'pytest') {
@@ -174,24 +300,7 @@ function segmentIsAllowlisted(segment: string): boolean {
 }
 
 function hasRedirect(segment: string): boolean {
-	let quote: string | undefined;
-	for (let i = 0; i < segment.length; i++) {
-		const ch = segment[i];
-		if (quote) {
-			if (ch === quote) {
-				quote = undefined;
-			}
-			continue;
-		}
-		if (ch === '"' || ch === '\'') {
-			quote = ch;
-			continue;
-		}
-		if (ch === '>') {
-			return true;
-		}
-	}
-	return false;
+	return [...shellChars(segment)].some(char => char.open && char.raw === '>');
 }
 
 // ---------------------------------------------------------------------------------------------

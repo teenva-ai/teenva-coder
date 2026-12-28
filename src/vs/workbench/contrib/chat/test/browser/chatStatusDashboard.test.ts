@@ -4,11 +4,12 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
+import { stub } from 'sinon';
 import { mainWindow } from '../../../../../base/browser/window.js';
 import { DeferredPromise, timeout } from '../../../../../base/common/async.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { Emitter, Event } from '../../../../../base/common/event.js';
-import { DisposableStore } from '../../../../../base/common/lifecycle.js';
+import { DisposableStore, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { observableValue } from '../../../../../base/common/observable.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
@@ -49,6 +50,8 @@ function createEntitlementService(opts: {
 	entitlement?: ChatEntitlement;
 	resetDate?: string;
 	resetDateHasTime?: boolean;
+	hasByokModels?: boolean;
+	completed?: boolean;
 }): IChatEntitlementService {
 	return {
 		_serviceBrand: undefined,
@@ -72,7 +75,7 @@ function createEntitlementService(opts: {
 		update: (_token: CancellationToken) => Promise.resolve(),
 		onDidChangeSentiment: Event.None,
 		sentimentObs: observableValue({}, {}),
-		sentiment: { completed: true },
+		sentiment: { completed: opts.completed ?? true },
 		onDidChangeEntitlement: Event.None,
 		entitlement: opts.entitlement ?? ChatEntitlement.Free,
 		entitlementObs: observableValue({}, opts.entitlement ?? ChatEntitlement.Free),
@@ -85,7 +88,7 @@ function createEntitlementService(opts: {
 		markSetupCompleted: () => { },
 		setForceHidden: () => { },
 		clientByokEnabled: false,
-		hasByokModels: false,
+		hasByokModels: opts.hasByokModels ?? false,
 	} as IChatEntitlementService;
 }
 
@@ -334,7 +337,7 @@ suite('ChatStatusDashboard', () => {
 				}(),
 			});
 
-			dashboard.element.querySelector<HTMLElement>('[aria-label="Manage Copilot Settings"]')?.click();
+			dashboard.element.querySelector<HTMLElement>('[aria-label="Teenva AI Settings"]')?.click();
 			dashboard.element.querySelector<HTMLElement>('.header-cta-button')?.click();
 
 			assert.deepStrictEqual({ opened, errors }, available ? {
@@ -462,6 +465,37 @@ suite('ChatStatusDashboard', () => {
 				overriddenHint: '(overridden)',
 				configuredValue: { '*': true, markdown: false },
 			},
+		});
+	});
+
+	test('suggestion switches work with an own model and no sign-in', () => {
+		const completionsEnablementSetting = 'teenva.agent.enable';
+		const productStub = stub(product, 'defaultChatAgent').value({ ...product.defaultChatAgent, completionsEnablementSetting });
+		store.add(toDisposable(() => productStub.restore()));
+
+		const render = (hasByokModels: boolean) => {
+			const dashboard = createDashboard(createEntitlementService({
+				entitlement: ChatEntitlement.Unknown,
+				completed: false,
+				hasByokModels,
+				completions: { percentRemaining: 0, unlimited: false },
+			}), {
+				dashboardOptions: { ...dashboardOptions, disableInlineSuggestionsSettings: false, disableCompletionsSnooze: false },
+				configurationService: new TestCompletionsConfigurationService(completionsEnablementSetting, { '*': true }, {}),
+				activeTextEditorLanguageId: 'typescript',
+			});
+			return {
+				switches: Array.from(dashboard.element.querySelectorAll('.settings .setting'), setting => !setting.classList.contains('disabled')),
+				status: dashboard.element.querySelector('.collapsible-status')?.textContent,
+				snooze: !!dashboard.element.querySelector('.snooze-completions'),
+				quotas: getQuotaLabels(dashboard.element),
+				setup: !!dashboard.element.querySelector('hr'),
+			};
+		};
+
+		assert.deepStrictEqual({ ownModel: render(true), noModel: render(false) }, {
+			ownModel: { switches: [true, true, true], status: 'Enabled', snooze: true, quotas: [], setup: false },
+			noModel: { switches: [false, false, false], status: 'Disabled', snooze: false, quotas: ['Inline Suggestions'], setup: true },
 		});
 	});
 
@@ -760,7 +794,7 @@ suite('ChatStatusDashboard', () => {
 		const indicator = dashboard.element.querySelector('.quota-indicator.credits-used');
 		const credits = getCreditsUsed(dashboard.element);
 		assert.ok(indicator?.classList.contains('compact'));
-		assert.strictEqual(indicator?.querySelector('.quota-title')?.textContent, 'Copilot Business');
+		assert.strictEqual(indicator?.querySelector('.quota-title')?.textContent, 'Teenva AI Business');
 		assert.strictEqual(credits?.value, '1,284');
 		assert.strictEqual(credits?.suffix, 'Credits used');
 		assert.ok(credits?.reset.startsWith('Resets May 31 at '));
@@ -795,7 +829,7 @@ suite('ChatStatusDashboard', () => {
 
 		assert.deepStrictEqual(getIncludedLabels(dashboard.element), ['Premium Requests']);
 		assert.deepStrictEqual(getIncludedDescriptions(dashboard.element), ['Organization limit reached.']);
-		assert.strictEqual(getCalloutText(dashboard.element), 'Your organization or enterprise has exceeded its Copilot budget. Contact your admin to resume usage.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Your organization or enterprise has exceeded its AI budget. Contact your admin to resume usage.');
 	});
 
 	test('Enterprise — pooled exhausted (no overages): shows exhausted indicator and enterprise callout', () => {
@@ -808,7 +842,7 @@ suite('ChatStatusDashboard', () => {
 
 		assert.deepStrictEqual(getIncludedLabels(dashboard.element), ['Premium Requests']);
 		assert.deepStrictEqual(getIncludedDescriptions(dashboard.element), ['Organization limit reached.']);
-		assert.strictEqual(getCalloutText(dashboard.element), 'Your organization or enterprise has exceeded its Copilot budget. Contact your admin to resume usage.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Your organization or enterprise has exceeded its AI budget. Contact your admin to resume usage.');
 	});
 
 	test('Enterprise — pooled exhausted TBB (no overages): shows Credits exhausted', () => {
@@ -833,7 +867,7 @@ suite('ChatStatusDashboard', () => {
 
 		assert.deepStrictEqual(getIncludedLabels(dashboard.element), ['Premium Requests']);
 		assert.deepStrictEqual(getIncludedDescriptions(dashboard.element), ['Organization limit reached.']);
-		assert.strictEqual(getCalloutText(dashboard.element), 'Your organization or enterprise has exceeded its Copilot budget. Contact your admin to resume usage.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Your organization or enterprise has exceeded its AI budget. Contact your admin to resume usage.');
 	});
 
 	test('Enterprise — TBB (multi-quota): shows only Credits, not Chat messages or Inline Suggestions', () => {
@@ -985,7 +1019,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Pro,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot is paused until the limit resets.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI is paused until the limit resets.');
 	});
 
 	test('Callout: Free — no paused message when only inline suggestions limit is reached', () => {
@@ -1007,7 +1041,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Free,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot is paused until the limit resets.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI is paused until the limit resets.');
 	});
 
 	test('Callout: shows budget active when quota exhausted and overage permitted but no overage used yet', () => {
@@ -1054,7 +1088,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Pro,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot will pause when the limit is reached.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI will pause when the limit is reached.');
 	});
 
 	test('Callout: shows paused for enterprise when quota exhausted', () => {
@@ -1064,7 +1098,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Enterprise,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot is paused until the limit resets. Contact your administrator for more information.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI is paused until the limit resets. Contact your administrator for more information.');
 	});
 
 	test('Callout: TBB — shows additional budget active when exhausted with overage permitted but no usage yet', () => {
@@ -1097,7 +1131,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Enterprise,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot will pause when your limits are reached. Please contact your admin to increase your limits.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI will pause when your limits are reached. Please contact your admin to increase your limits.');
 	});
 
 	test('Callout: Business — shows org-specific wording when approaching limit with additional usage', () => {
@@ -1108,7 +1142,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Business,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot will pause when your limits are reached. Please contact your admin to increase your limits.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI will pause when your limits are reached. Please contact your admin to increase your limits.');
 	});
 
 	test('Callout: Enterprise — shows org-specific wording when quota exhausted with additional usage', () => {
@@ -1120,7 +1154,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Enterprise,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot has paused because your limits are reached. Please contact your admin to increase your limits.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI has paused because your limits are reached. Please contact your admin to increase your limits.');
 	});
 
 	test('Callout: Business — shows org-specific wording when quota exhausted with additional usage', () => {
@@ -1132,7 +1166,7 @@ suite('ChatStatusDashboard', () => {
 			entitlement: ChatEntitlement.Business,
 		}));
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot has paused because your limits are reached. Please contact your admin to increase your limits.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI has paused because your limits are reached. Please contact your admin to increase your limits.');
 	});
 
 	// --- LIVE UPDATES ---
@@ -1197,7 +1231,7 @@ suite('ChatStatusDashboard', () => {
 		};
 		svc.fireQuotaExceeded();
 
-		assert.strictEqual(getCalloutText(dashboard.element), 'Copilot is paused until the limit resets.');
+		assert.strictEqual(getCalloutText(dashboard.element), 'Teenva AI is paused until the limit resets.');
 	});
 
 	test('Live update: header button visibility updates when quota changes', () => {

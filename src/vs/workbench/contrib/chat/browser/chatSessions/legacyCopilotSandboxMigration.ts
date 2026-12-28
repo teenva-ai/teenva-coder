@@ -41,7 +41,7 @@ export class LegacyCopilotSandboxMigration {
 		if (this.storage.getBoolean(LegacyCopilotSandboxMigration.decisionKey, StorageScope.PROFILE, false)) {
 			return false;
 		}
-		const legacy = this.configuration.inspect<string>('github.copilot.chat.cli.sandbox.enabled');
+		const legacy = this.configuration.inspect<string>('teenva.agent.chat.cli.sandbox.enabled');
 		if (!isConfigured(legacy) || (legacy.value !== 'on' && legacy.value !== 'allowNetwork')) {
 			return false;
 		}

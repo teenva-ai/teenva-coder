@@ -653,8 +653,8 @@ export class AgentSessionsModel extends Disposable implements IAgentSessionsMode
 	}
 
 	/**
-	 * Lists each legacy Copilot CLI session once. The extension-host `copilotcli:`
-	 * row is hidden once its agent-host `agent-host-copilotcli:` twin has been
+	 * Lists each legacy Copilot CLI session once. The extension-host `teenva:`
+	 * row is hidden once its agent-host `agent-host-teenva:` twin has been
 	 * adopted; while the twin is still un-opened, the twin is hidden instead (see
 	 * {@link dedupeMigratedCopilotCliSessions}).
 	 *
@@ -845,7 +845,7 @@ export class AgentSessionsModel extends Disposable implements IAgentSessionsMode
 		// so concurrent updateItems calls for other providers don't lose data)
 
 		// Providers that register their session items dynamically (notably the
-		// agent host, e.g. `agent-host-copilotcli` and remote `remote-<auth>-…`)
+		// agent host, e.g. `agent-host-teenva` and remote `remote-<auth>-…`)
 		// are neither built-in nor static contributions, so they are preserved
 		// via the live registration signal — otherwise a sibling provider's
 		// partial refresh would drop their rows (sessions vanishing mid-migration).
@@ -938,7 +938,7 @@ export class AgentSessionsModel extends Disposable implements IAgentSessionsMode
 	 * the current resource key and removes the legacy entry). Returns undefined if
 	 * neither a current nor a legacy entry exists.
 	 *
-	 * A migrated Copilot CLI session (`copilotcli:` → `agent-host-copilotcli:`)
+	 * A migrated Copilot CLI session (`teenva:` → `agent-host-teenva:`)
 	 * changes scheme, so it inherits the pin and the stored read date: the local
 	 * store owns the pin, and the read date feeds the one-time hand-off of read
 	 * state to the agent host. Archived state is owned by the agent host. The

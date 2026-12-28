@@ -283,7 +283,7 @@ task.task(compileNativeExtensionsBuildTask);
  * extensions.
  */
 export const compileCopilotExtensionBuildTask = task.define('compile-copilot-extension-build', task.series(
-	util.rimraf('.build/extensions/copilot'),
+	util.rimraf('.build/extensions/teenva-agent'),
 	task.define('bundle-copilot-extension-build', () => ext.packageCopilotExtensionStream().pipe(gulp.dest('.build')))
 ));
 task.task(compileCopilotExtensionBuildTask);

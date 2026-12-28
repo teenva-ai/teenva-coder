@@ -116,7 +116,7 @@ suite('Dev Container environments', () => {
 			},
 			devcontainer: async () => ({ stdout: JSON.stringify({ outcome: 'success', containerId: 'container', remoteUser: 'vscode', remoteWorkspaceFolder: '/workspaces/ubuntu-3' }), stderr: '', code: 0 }),
 		});
-		// Open in VS Code reads the volume and folder from the workspace folder; they match the container's labels.
+		// Open in Teenva Coder reads the volume and folder from the workspace folder; they match the container's labels.
 		const labels = prepared.cliArgs.filter((_, index) => prepared.cliArgs[index - 1] === '--id-label');
 		assert.deepStrictEqual({ created, workspace: prepared.remoteWorkspaceFolder, volume: parseDevContainerEnvironmentWorkspaceFolder(prepared.remoteWorkspaceFolder), labels }, {
 			created: ['ubuntu-2', 'ubuntu-3'],

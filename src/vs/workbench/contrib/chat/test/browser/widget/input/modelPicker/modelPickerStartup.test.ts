@@ -37,13 +37,13 @@ import { ILanguageModelChatMetadataAndIdentifier, ILanguageModelsService } from 
 
 function autoModel(fusion = false): ILanguageModelChatMetadataAndIdentifier {
 	return {
-		identifier: 'agent-host-copilotcli:auto',
+		identifier: 'agent-host-teenva:auto',
 		metadata: {
 			extension: new ExtensionIdentifier('test.extension'),
 			id: 'auto',
 			name: fusion ? 'Copilot Fusion' : 'Auto',
-			vendor: 'agent-host-copilotcli',
-			modelGroup: { id: 'copilotcli' },
+			vendor: 'agent-host-teenva',
+			modelGroup: { id: 'teenva' },
 			version: '1',
 			family: 'auto',
 			maxInputTokens: 0,

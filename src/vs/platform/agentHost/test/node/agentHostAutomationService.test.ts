@@ -155,10 +155,10 @@ suite('AgentHostAutomationService', () => {
 
 	function createService(execution?: Partial<IAgentHostAutomationExecution>): AgentHostAutomationService {
 		const models: IAgentModelInfo[] = [
-			{ provider: 'copilotcli', id: 'catalog-model', name: 'Catalog model', supportsVision: false },
-			{ provider: 'copilotcli', id: 'private-byok-model', name: 'Private model', supportsVision: false, _meta: createAgentModelByokMeta('private/vendor/model') },
+			{ provider: 'teenva', id: 'catalog-model', name: 'Catalog model', supportsVision: false },
+			{ provider: 'teenva', id: 'private-byok-model', name: 'Private model', supportsVision: false, _meta: createAgentModelByokMeta('private/vendor/model') },
 		];
-		const agent = upcastPartial<IAgent>({ id: 'copilotcli', models: constObservable(models) });
+		const agent = upcastPartial<IAgent>({ id: 'teenva', models: constObservable(models) });
 		const providers = new class extends mock<IAgentHostProviderService>() {
 			override resolveProvider(provider?: string): IAgent | undefined {
 				return provider === undefined || provider === agent.id ? agent : undefined;
@@ -169,7 +169,7 @@ suite('AgentHostAutomationService', () => {
 			supportsExistingConversation: execution?.supportsExistingConversation,
 			prepareConversation: execution?.prepareConversation,
 			isSessionTemplateAvailable: execution?.isSessionTemplateAvailable ?? (() => true),
-			allocateSession: execution?.allocateSession ?? (async template => ({ session: URI.parse(`mock:/${generateUuid()}`), provider: template.provider ?? 'copilotcli' })),
+			allocateSession: execution?.allocateSession ?? (async template => ({ session: URI.parse(`mock:/${generateUuid()}`), provider: template.provider ?? 'teenva' })),
 			createSession: execution?.createSession ?? (async () => { throw new Error('Unexpected session creation'); }),
 			getRecoverableSessionProvider: execution?.getRecoverableSessionProvider ?? (async session => stateManager.getSessionSummary(session.toString())?.provider),
 			deleteSession: execution?.deleteSession ?? (async () => { }),
@@ -409,7 +409,7 @@ suite('AgentHostAutomationService', () => {
 					intents: storageService.get<{ sessionCreations: object[] }>('automations')?.sessionCreations,
 					origin: service.getLegacySessionOrigin(allocated.toString(), 'codex'),
 				});
-				assert.strictEqual(service.getLegacySessionOrigin(allocated.toString(), 'copilotcli'), undefined);
+				assert.strictEqual(service.getLegacySessionOrigin(allocated.toString(), 'teenva'), undefined);
 				return allocated;
 			},
 			startSession: async () => {
@@ -788,7 +788,7 @@ suite('AgentHostAutomationService', () => {
 		const deletionStarted = new DeferredPromise<void>();
 		const release = new DeferredPromise<void>();
 		const creating = createService({
-			allocateSession: async () => ({ session, provider: 'copilotcli' }),
+			allocateSession: async () => ({ session, provider: 'teenva' }),
 			createSession: async () => session,
 			startSession: async (createdSession, message) => {
 				stateManager.dispatchServerAction(buildDefaultChatUri(createdSession), {
@@ -982,7 +982,7 @@ suite('AgentHostAutomationService', () => {
 				...definition(),
 				title: 'Private title',
 				session: {
-					provider: 'copilotcli',
+					provider: 'teenva',
 					model: { id: 'catalog-model' },
 					agent: { uri: 'file:///private/custom-agent.md' },
 					workingDirectories: ['file:///private/repository'],
@@ -1000,7 +1000,7 @@ suite('AgentHostAutomationService', () => {
 			name: 'automation.created',
 			data: {
 				automationId: hashAutomationTelemetryId('ahp-automation:/review-changes'),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				model: new TelemetryTrustedValue('catalog-model'),
 				modelSelectionKind: 'explicit',
 				mode: 'plan',
@@ -1029,7 +1029,7 @@ suite('AgentHostAutomationService', () => {
 		const reconfigure = {
 			type: ActionType.AutomationUpdateRequested,
 			resource,
-			changes: { session: { provider: 'copilotcli', model: { id: 'catalog-model' }, config: { mode: 'plan', autoApprove: 'assisted' } } },
+			changes: { session: { provider: 'teenva', model: { id: 'catalog-model' }, config: { mode: 'plan', autoApprove: 'assisted' } } },
 		} as const;
 		writeFailures = 1;
 		await assert.rejects(service.handleUpdate(reconfigure), /storage unavailable/);
@@ -1144,7 +1144,7 @@ suite('AgentHostAutomationService', () => {
 		});
 		await service.handleCreate({
 			...createAction(),
-			definition: { ...definition(), session: { provider: 'copilotcli', config: { mode: 'plan' } } },
+			definition: { ...definition(), session: { provider: 'teenva', config: { mode: 'plan' } } },
 		});
 		const request: RunAutomationParams = { channel: 'ahp-automations://', automation: 'ahp-automation:/review-changes', requestId: 'claim' };
 		const run = await service.runAutomation(request);
@@ -1157,7 +1157,7 @@ suite('AgentHostAutomationService', () => {
 			trigger: 'manual',
 			scheduleKind: 'manual',
 			runCreatedAt: stateManager.getAutomationRunState(run.resource)?.lifecycle.createdAt,
-			provider: 'copilotcli',
+			provider: 'teenva',
 			agentSessionId: undefined,
 			sessionCreated: false,
 			model: undefined,
@@ -1169,20 +1169,20 @@ suite('AgentHostAutomationService', () => {
 			folderCount: 0,
 			hasCustomAgent: false,
 		}]);
-		await release.complete(URI.parse('copilotcli:/claimed-session'));
+		await release.complete(URI.parse('teenva:/claimed-session'));
 		await started.p;
 		assert.deepStrictEqual(telemetry.events.map(event => event.name), ['automation.created', 'automation.runCreated', 'automation.runStarted']);
 	});
 
 	test('joins runs to existing Agent Host session telemetry without changing or duplicating it', async () => {
-		const session = URI.parse('copilotcli:/business-session');
+		const session = URI.parse('teenva:/business-session');
 		const started = new DeferredPromise<void>();
 		const reporter = new AgentHostTelemetryReporter(telemetry);
 		const service = createService({
 			createSession: async () => session,
 			startSession: async (_, message) => {
 				reporter.userMessageSent(
-					'copilotcli', undefined, createUnknownAgentHostClientTelemetryContext(AgentHostClientType.Unknown),
+					'teenva', undefined, createUnknownAgentHostClientTelemetryContext(AgentHostClientType.Unknown),
 					session.toString(), session.toString(), 'first-turn', undefined, 'direct', message, false, false,
 				);
 				await started.complete();
@@ -1204,15 +1204,15 @@ suite('AgentHostAutomationService', () => {
 		}, {
 			events: ['automation.created', 'automation.runCreated', 'automation.runStarted', 'agentHost.userMessageSent'],
 			savedProviders: ['default', 'default'],
-			runSession: [{ provider: 'copilotcli', agentSessionId: 'business-session' }],
-			messageSession: [{ provider: 'copilotcli', agentSessionId: 'business-session' }],
+			runSession: [{ provider: 'teenva', agentSessionId: 'business-session' }],
+			messageSession: [{ provider: 'teenva', agentSessionId: 'business-session' }],
 			origins: ['automation'],
 			legacyFields: [],
 		});
 	});
 
 	for (const { provider, telemetryProvider, scheme } of [
-		['copilotcli', 'copilotcli'], ['copilot', 'copilot'], ['claude', 'claude'], ['codex', 'codex'],
+		['teenva', 'teenva'], ['copilot', 'copilot'], ['claude', 'claude'], ['codex', 'codex'],
 		['copilot-cloud-agent', 'copilot-cloud'], ['openai-codex', 'codex'], ['custom-provider', 'other'],
 	].flatMap(([provider, telemetryProvider]) => [provider, 'ahp-session'].map(scheme => ({ provider, telemetryProvider, scheme })))) {
 		test(`run telemetry preserves ${provider} after ${scheme} primary session is removed`, async () => {
@@ -1414,7 +1414,7 @@ suite('AgentHostAutomationService', () => {
 						definition: {
 							...definition(),
 							session: {
-								provider: 'copilotcli',
+								provider: 'teenva',
 								config: { [SessionConfigKey.AutoApprove]: 'autopilot' },
 							},
 						},
@@ -2179,7 +2179,7 @@ suite('AgentHostAutomationService', () => {
 	});
 
 	test('logs the saved run configuration despite an edit while the session is being created', async () => {
-		const session = URI.parse('copilotcli:/configured-session');
+		const session = URI.parse('teenva:/configured-session');
 		const started = new DeferredPromise<void>();
 		const createStarted = new DeferredPromise<void>();
 		const release = new DeferredPromise<void>();
@@ -2193,7 +2193,7 @@ suite('AgentHostAutomationService', () => {
 		});
 		await service.handleCreate({
 			...createAction(),
-			definition: { ...definition(), session: { provider: 'copilotcli', model: { id: 'catalog-model' }, config: { mode: 'plan', autoApprove: 'assisted' } } },
+			definition: { ...definition(), session: { provider: 'teenva', model: { id: 'catalog-model' }, config: { mode: 'plan', autoApprove: 'assisted' } } },
 		});
 		await service.runAutomation({ channel: 'ahp-automations://', automation: 'ahp-automation:/review-changes', requestId: 'config-snapshot' });
 		await createStarted.p;
@@ -2216,7 +2216,7 @@ suite('AgentHostAutomationService', () => {
 			isolationMode: event.data.isolationMode,
 			agentSessionId: event.data.agentSessionId,
 		})), [{
-			provider: 'copilotcli',
+			provider: 'teenva',
 			model: new TelemetryTrustedValue('catalog-model'),
 			modelSelectionKind: 'explicit',
 			mode: 'plan',
@@ -2229,18 +2229,18 @@ suite('AgentHostAutomationService', () => {
 	});
 
 	for (const { scheme, hasSnapshot } of [
-		{ scheme: 'copilotcli', hasSnapshot: true },
+		{ scheme: 'teenva', hasSnapshot: true },
 		{ scheme: 'ahp-session', hasSnapshot: true },
-		{ scheme: 'copilotcli', hasSnapshot: false },
+		{ scheme: 'teenva', hasSnapshot: false },
 	]) {
 		test(`logs interruption once on restart with the previously linked ${scheme} session (${hasSnapshot ? 'snapshot' : 'legacy storage'})`, async () => {
 			const session = AgentSession.uri(scheme, 'interrupted-session');
 			const started = new DeferredPromise<void>();
 			const service = createService({
-				allocateSession: async () => ({ session, provider: 'copilotcli' }),
+				allocateSession: async () => ({ session, provider: 'teenva' }),
 				createSession: async () => {
 					stateManager.createSession({
-						resource: session.toString(), provider: 'copilotcli', title: '',
+						resource: session.toString(), provider: 'teenva', title: '',
 						status: SessionStatus.Idle, createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
 						defaultChat: buildDefaultChatUri(session.toString()),
 					});
@@ -2263,7 +2263,7 @@ suite('AgentHostAutomationService', () => {
 				type: ActionType.RootConfigChanged,
 				config: { [AGENT_HOST_AUTOMATIONS_ENABLED_CONFIG_KEY]: true },
 			});
-			createService({ getRecoverableSessionProvider: async resource => resource.toString() === session.toString() ? 'copilotcli' : undefined });
+			createService({ getRecoverableSessionProvider: async resource => resource.toString() === session.toString() ? 'teenva' : undefined });
 			await terminalRun(run.resource);
 			createService();
 			await storageService.whenIdle();
@@ -2273,22 +2273,22 @@ suite('AgentHostAutomationService', () => {
 			})), [
 				{ name: 'automation.created', outcome: undefined, session: undefined, provider: 'other' },
 				{ name: 'automation.runCreated', outcome: undefined, session: undefined, provider: 'other' },
-				{ name: 'automation.runStarted', outcome: undefined, session: 'interrupted-session', provider: 'copilotcli' },
-				{ name: 'automation.runCompleted', outcome: 'interrupted', session: 'interrupted-session', provider: 'copilotcli' },
+				{ name: 'automation.runStarted', outcome: undefined, session: 'interrupted-session', provider: 'teenva' },
+				{ name: 'automation.runCompleted', outcome: 'interrupted', session: 'interrupted-session', provider: 'teenva' },
 			]);
 		});
 	}
 
-	for (const { scheme, outcome } of ['copilotcli', 'ahp-session'].flatMap(scheme =>
+	for (const { scheme, outcome } of ['teenva', 'ahp-session'].flatMap(scheme =>
 		(['success', 'error', 'cancelled'] as const).map(outcome => ({ scheme, outcome })))) {
 		test(`records ${scheme} linked-session ${outcome} after session removal without error content`, () => runWithFakedTimers({ useFakeTimers: true, startTime: Date.UTC(2026, 0, 1), maxTaskCount: 100 }, async () => {
 			const session = AgentSession.uri(scheme, `${outcome}-session`);
 			const started = new DeferredPromise<void>();
 			const service = createService({
-				allocateSession: async () => ({ session, provider: 'copilotcli' }),
+				allocateSession: async () => ({ session, provider: 'teenva' }),
 				createSession: async () => {
 					stateManager.createSession({
-						resource: session.toString(), provider: 'copilotcli', title: '', status: SessionStatus.Idle,
+						resource: session.toString(), provider: 'teenva', title: '', status: SessionStatus.Idle,
 						createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
 						defaultChat: buildDefaultChatUri(session.toString()),
 					});
@@ -2331,7 +2331,7 @@ suite('AgentHostAutomationService', () => {
 				trigger: 'manual',
 				scheduleKind: 'manual',
 				runCreatedAt: new Date(Date.UTC(2026, 0, 1)).toISOString(),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				agentSessionId: `${outcome}-session`,
 				sessionCreated: true,
 				outcome,
@@ -2343,11 +2343,11 @@ suite('AgentHostAutomationService', () => {
 	test('failed session-link persistence recovers durable identity without sending or run-start telemetry', async () => {
 		let startCalls = 0;
 		const service = createService({
-			allocateSession: async () => ({ session: URI.parse('ahp-session:/failed-link'), provider: 'copilotcli' }),
+			allocateSession: async () => ({ session: URI.parse('ahp-session:/failed-link'), provider: 'teenva' }),
 			createSession: async () => {
 				const session = 'ahp-session:/failed-link';
 				stateManager.createSession({
-					resource: session, provider: 'copilotcli', title: '', status: SessionStatus.Idle,
+					resource: session, provider: 'teenva', title: '', status: SessionStatus.Idle,
 					createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
 					defaultChat: buildDefaultChatUri(session),
 				});
@@ -2371,9 +2371,9 @@ suite('AgentHostAutomationService', () => {
 			})),
 		}, {
 			startCalls: 0,
-			providers: { [run.resource]: 'copilotcli' },
+			providers: { [run.resource]: 'teenva' },
 			started: [],
-			completed: [{ provider: 'copilotcli', sessionCreated: true, outcome: 'error' }],
+			completed: [{ provider: 'teenva', sessionCreated: true, outcome: 'error' }],
 		});
 	});
 
@@ -3511,7 +3511,7 @@ suite('AgentHostAutomationService', () => {
 	test('records an on-time scheduled run with schedule provenance', () => runWithFakedTimers({ useFakeTimers: true, startTime: Date.UTC(2026, 0, 1), maxTaskCount: 100 }, async () => {
 		const started = new DeferredPromise<void>();
 		const service = createService({
-			createSession: async () => URI.parse('copilotcli:/scheduled-session'),
+			createSession: async () => URI.parse('teenva:/scheduled-session'),
 			startSession: async () => { await started.complete(); },
 		});
 		await service.handleCreate({
@@ -3570,7 +3570,7 @@ suite('AgentHostAutomationService', () => {
 	test('reports a one-time scheduled chat and its run as a scheduledChat schedule kind', () => runWithFakedTimers({ useFakeTimers: true, startTime: Date.UTC(2026, 0, 1), maxTaskCount: 100 }, async () => {
 		const started = new DeferredPromise<void>();
 		const service = createService({
-			createSession: async () => URI.parse('copilotcli:/scheduled-chat-session'),
+			createSession: async () => URI.parse('teenva:/scheduled-chat-session'),
 			startSession: async () => { await started.complete(); },
 		});
 		await service.handleCreate({
@@ -3795,7 +3795,7 @@ suite('AgentHostAutomationService', () => {
 		systemWake.setFullyAwake(false);
 		const started = new DeferredPromise<void>();
 		const service = createService({
-			createSession: async () => URI.parse('copilotcli:/after-wake'),
+			createSession: async () => URI.parse('teenva:/after-wake'),
 			startSession: async () => { await started.complete(); },
 		});
 		await service.handleCreate({
@@ -3828,7 +3828,7 @@ suite('AgentHostAutomationService', () => {
 		systemWake.setFullyAwake(false);
 		const started = new DeferredPromise<void>();
 		const service = createService({
-			createSession: async () => URI.parse('copilotcli:/manual-while-asleep'),
+			createSession: async () => URI.parse('teenva:/manual-while-asleep'),
 			startSession: async () => { await started.complete(); },
 		});
 		await enableAndCreate(service);
@@ -3869,7 +3869,7 @@ suite('AgentHostAutomationService', () => {
 			return {
 				started,
 				execution: {
-					createSession: async () => URI.parse(`copilotcli:/${name}`),
+					createSession: async () => URI.parse(`teenva:/${name}`),
 					startSession: async () => { await started.complete(); },
 				} satisfies Partial<IAgentHostAutomationExecution>,
 			};
@@ -3966,7 +3966,7 @@ suite('AgentHostAutomationService', () => {
 			const starts = [new DeferredPromise<void>(), new DeferredPromise<void>()];
 			const [manualStarted, scheduledStarted] = starts;
 			const service = await sleepThroughHourlySchedule({
-				createSession: async () => URI.parse(`copilotcli:/run-now-${starts.length}`),
+				createSession: async () => URI.parse(`teenva:/run-now-${starts.length}`),
 				startSession: async () => { await starts.shift()?.complete(); },
 			});
 

@@ -14,7 +14,7 @@ suite('AgentHostSandboxToggle', () => {
 	test('returns the permitted asynchronous write so presentations can await the saved state', async () => {
 		const pending = new DeferredPromise<void>();
 		const toggle = createAgentHostSandboxToggle(
-			() => ({ provider: 'copilotcli', sessionEnabled: false, globalEnabled: false, managedEnabled: false, allowsBypass: false }),
+			() => ({ provider: 'teenva', sessionEnabled: false, globalEnabled: false, managedEnabled: false, allowsBypass: false }),
 			() => pending.p,
 		)!;
 		const operation = toggle.onChange(true);
@@ -76,12 +76,12 @@ suite('AgentHostSandboxToggle', () => {
 		},
 	]) {
 		test(scenario.name, () => {
-			assert.deepStrictEqual(getAgentHostSandboxToggleState({ provider: 'copilotcli', ...scenario.state }), scenario.expected);
+			assert.deepStrictEqual(getAgentHostSandboxToggleState({ provider: 'teenva', ...scenario.state }), scenario.expected);
 		});
 	}
 
 	test('collapsed controls prefer the confirmed state while a session change is pending', () => {
-		const baseState = { provider: 'copilotcli', globalEnabled: true, managedEnabled: true, allowsBypass: true };
+		const baseState = { provider: 'teenva', globalEnabled: true, managedEnabled: true, allowsBypass: true };
 		const offRequest = getAgentHostSandboxCollapsedState({ ...baseState, sessionEnabled: false, confirmedEnabled: true, applyFailed: true });
 		const onRequest = getAgentHostSandboxCollapsedState({ ...baseState, sessionEnabled: true, confirmedEnabled: false, applyFailed: true });
 		const unconfirmed = getAgentHostSandboxCollapsedState({ ...baseState, sessionEnabled: false });
@@ -96,7 +96,7 @@ suite('AgentHostSandboxToggle', () => {
 			{ sessionEnabled: false, globalEnabled: false, managedEnabled: true, allowsBypass: false },
 		];
 		const toggles = states.map(state => {
-			const { label, title, checked, disabled, showInfoIcon } = createAgentHostSandboxToggle(() => ({ provider: 'copilotcli', ...state }), enabled => { writes.push(enabled); })!;
+			const { label, title, checked, disabled, showInfoIcon } = createAgentHostSandboxToggle(() => ({ provider: 'teenva', ...state }), enabled => { writes.push(enabled); })!;
 			assert.strictEqual(showInfoIcon, undefined);
 			return { label, title, checked, disabled };
 		});
@@ -128,7 +128,7 @@ suite('AgentHostSandboxToggle', () => {
 	test('preserves a requested On choice for unsupported containers and allows only an explicit opt-out', () => {
 		const writes: boolean[] = [];
 		const state = {
-			provider: 'copilotcli', sessionEnabled: undefined, globalEnabled: true, managedEnabled: false, allowsBypass: false,
+			provider: 'teenva', sessionEnabled: undefined, globalEnabled: true, managedEnabled: false, allowsBypass: false,
 			devContainerSandboxSupported: false,
 		};
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => { writes.push(enabled); })!;
@@ -145,7 +145,7 @@ suite('AgentHostSandboxToggle', () => {
 	for (const checked of [false, true]) {
 		test(`unsupported container guidance reflects sandboxing ${checked ? 'on' : 'off'}`, () => {
 			const toggle = createAgentHostSandboxToggle(() => ({
-				provider: 'copilotcli', sessionEnabled: checked, globalEnabled: true, managedEnabled: false, allowsBypass: false,
+				provider: 'teenva', sessionEnabled: checked, globalEnabled: true, managedEnabled: false, allowsBypass: false,
 				devContainerSandboxSupported: false,
 			}), () => { })!;
 			assert.deepStrictEqual({ checked: toggle.checked, disabled: toggle.disabled, title: toggle.title }, {
@@ -160,7 +160,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('refreshes unsupported container guidance after turning sandboxing off', () => {
 		const state = {
-			provider: 'copilotcli', sessionEnabled: true, globalEnabled: true, managedEnabled: false, allowsBypass: false,
+			provider: 'teenva', sessionEnabled: true, globalEnabled: true, managedEnabled: false, allowsBypass: false,
 			devContainerSandboxSupported: false,
 		};
 		const previous = createAgentHostSandboxToggle(() => state, enabled => { state.sessionEnabled = enabled; })!;
@@ -173,7 +173,7 @@ suite('AgentHostSandboxToggle', () => {
 	test('an unsupported container does not permit opting out of a managed requirement', () => {
 		const writes: boolean[] = [];
 		const toggle = createAgentHostSandboxToggle(() => ({
-			provider: 'copilotcli', sessionEnabled: true, globalEnabled: true, managedEnabled: true, allowsBypass: false,
+			provider: 'teenva', sessionEnabled: true, globalEnabled: true, managedEnabled: true, allowsBypass: false,
 			devContainerSandboxSupported: false,
 		}), enabled => { writes.push(enabled); })!;
 		toggle.onChange(false);
@@ -182,7 +182,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('explains relaxed Docker isolation before starting a sandboxed Dev Container', () => {
 		const toggle = createAgentHostSandboxToggle(() => ({
-			provider: 'copilotcli', sessionEnabled: true, globalEnabled: false, managedEnabled: false, allowsBypass: false,
+			provider: 'teenva', sessionEnabled: true, globalEnabled: false, managedEnabled: false, allowsBypass: false,
 			devContainer: true,
 		}), () => { })!;
 		assert.deepStrictEqual({
@@ -197,7 +197,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('change callback rechecks policy and forwards only permitted choices', () => {
 		const writes: boolean[] = [];
-		const state = { provider: 'copilotcli', sessionEnabled: undefined, globalEnabled: false, managedEnabled: false, allowsBypass: false };
+		const state = { provider: 'teenva', sessionEnabled: undefined, globalEnabled: false, managedEnabled: false, allowsBypass: false };
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => { writes.push(enabled); })!;
 		toggle.onChange(true);
 		state.managedEnabled = true;
@@ -210,7 +210,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('managed bypass permits repeated session toggle changes', () => {
 		const writes: boolean[] = [];
-		const state = { provider: 'copilotcli', sessionEnabled: false, confirmedEnabled: false, globalEnabled: true, managedEnabled: true, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: false, confirmedEnabled: false, globalEnabled: true, managedEnabled: true, allowsBypass: true };
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => { writes.push(enabled); })!;
 		const before = { checked: toggle.checked, disabled: toggle.disabled, title: toggle.title };
 		toggle.onChange(true);
@@ -222,7 +222,7 @@ suite('AgentHostSandboxToggle', () => {
 	});
 
 	test('recreated managed toggles retain the latest request before runtime confirmation', () => {
-		const state = { provider: 'copilotcli', sessionEnabled: true, confirmedEnabled: true, globalEnabled: true, managedEnabled: true, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: true, confirmedEnabled: true, globalEnabled: true, managedEnabled: true, allowsBypass: true };
 		const writes: boolean[] = [];
 		const snapshots = [false, true, false].map(enabled => {
 			const toggle = createAgentHostSandboxToggle(() => state, value => {
@@ -241,7 +241,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('same-value changes do not write or materialize a session choice', () => {
 		const writes: boolean[] = [];
-		const state = { provider: 'copilotcli', sessionEnabled: undefined as boolean | undefined, globalEnabled: false, managedEnabled: false, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: undefined as boolean | undefined, globalEnabled: false, managedEnabled: false, allowsBypass: true };
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => {
 			writes.push(enabled);
 			state.sessionEnabled = enabled;
@@ -257,7 +257,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	for (const confirmedEnabled of [false, true]) {
 		test(`rejection preserves the open toggle but reopening restores confirmed ${confirmedEnabled}`, () => {
-			const state = { provider: 'copilotcli', sessionEnabled: confirmedEnabled, confirmedEnabled, globalEnabled: true, managedEnabled: true, allowsBypass: true };
+			const state = { provider: 'teenva', sessionEnabled: confirmedEnabled, confirmedEnabled, globalEnabled: true, managedEnabled: true, allowsBypass: true };
 			const writes: boolean[] = [];
 			const createToggle = () => createAgentHostSandboxToggle(() => state, enabled => {
 				state.sessionEnabled = enabled;
@@ -286,7 +286,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('preserves a rejected choice after rollback sync, then follows the next host change', () => {
 		const state = {
-			provider: 'copilotcli',
+			provider: 'teenva',
 			sessionEnabled: true,
 			confirmedEnabled: true,
 			globalEnabled: true,
@@ -325,7 +325,7 @@ suite('AgentHostSandboxToggle', () => {
 	});
 
 	test('an untouched open toggle follows host updates', () => {
-		const state = { provider: 'copilotcli', sessionEnabled: false, globalEnabled: true, managedEnabled: false, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: false, globalEnabled: true, managedEnabled: false, allowsBypass: true };
 		const previous = createAgentHostSandboxToggle(() => state, () => { })!;
 		state.sessionEnabled = true;
 		const current = createAgentHostSandboxToggle(() => state, () => { })!;
@@ -336,7 +336,7 @@ suite('AgentHostSandboxToggle', () => {
 	});
 
 	test('policy enforcement overrides the local choice of an open toggle', () => {
-		const state = { provider: 'copilotcli', sessionEnabled: true, globalEnabled: true, managedEnabled: true, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: true, globalEnabled: true, managedEnabled: true, allowsBypass: true };
 		const previous = createAgentHostSandboxToggle(() => state, enabled => { state.sessionEnabled = enabled; })!;
 		previous.onChange(false);
 		state.allowsBypass = false;
@@ -346,7 +346,7 @@ suite('AgentHostSandboxToggle', () => {
 	});
 
 	test('matching session updates do not change the clicked toggle presentation', () => {
-		const state = { provider: 'copilotcli', sessionEnabled: undefined as boolean | undefined, globalEnabled: true, managedEnabled: false, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: undefined as boolean | undefined, globalEnabled: true, managedEnabled: false, allowsBypass: true };
 		const updates: { enabled: boolean; unchanged: boolean }[] = [];
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => {
 			state.sessionEnabled = enabled;
@@ -363,7 +363,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('consecutive clicks track the displayed value before session updates arrive', () => {
 		const writes: boolean[] = [];
-		const state = { provider: 'copilotcli', sessionEnabled: undefined, globalEnabled: true, managedEnabled: false, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: undefined, globalEnabled: true, managedEnabled: false, allowsBypass: true };
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => { writes.push(enabled); })!;
 		toggle.onChange(false);
 		toggle.onChange(false);
@@ -372,7 +372,7 @@ suite('AgentHostSandboxToggle', () => {
 	});
 
 	test('external session and policy changes still change the clicked toggle presentation', () => {
-		const state = { provider: 'copilotcli', sessionEnabled: undefined as boolean | undefined, globalEnabled: true, managedEnabled: false, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: undefined as boolean | undefined, globalEnabled: true, managedEnabled: false, allowsBypass: true };
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => { state.sessionEnabled = enabled; })!;
 		toggle.onChange(false);
 		state.sessionEnabled = true;
@@ -404,7 +404,7 @@ suite('AgentHostSandboxToggle', () => {
 
 	test('change callback rejects a switch to another harness', () => {
 		const writes: boolean[] = [];
-		const state = { provider: 'copilotcli', sessionEnabled: undefined, globalEnabled: false, managedEnabled: false, allowsBypass: true };
+		const state = { provider: 'teenva', sessionEnabled: undefined, globalEnabled: false, managedEnabled: false, allowsBypass: true };
 		const toggle = createAgentHostSandboxToggle(() => state, enabled => { writes.push(enabled); })!;
 		state.provider = 'claude';
 		toggle.onChange(true);

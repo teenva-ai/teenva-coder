@@ -39,9 +39,9 @@ export type EditTelemetryCategory = 'nes' | 'inlineCompletionsCopilot' | 'inline
 export function getEditTelemetryCategory(source: EditSource): EditTelemetryCategory {
 	if (source.category === 'ai' && source.kind === 'nes') { return 'nes'; }
 
-	if (source.category === 'ai' && source.kind === 'completion' && source.extensionId === 'github.copilot') { return 'inlineCompletionsCopilot'; }
-	if (source.category === 'ai' && source.kind === 'completion' && source.extensionId === 'github.copilot-chat' && source.providerId === 'nes') { return 'inlineCompletionsNES'; }
-	if (source.category === 'ai' && source.kind === 'completion' && source.extensionId === 'github.copilot-chat' && source.providerId === 'completions') { return 'inlineCompletionsCopilot'; }
+	if (source.category === 'ai' && source.kind === 'completion' && source.extensionId === 'teenva.agent') { return 'inlineCompletionsCopilot'; }
+	if (source.category === 'ai' && source.kind === 'completion' && source.extensionId === 'teenva.agent-chat' && source.providerId === 'nes') { return 'inlineCompletionsNES'; }
+	if (source.category === 'ai' && source.kind === 'completion' && source.extensionId === 'teenva.agent-chat' && source.providerId === 'completions') { return 'inlineCompletionsCopilot'; }
 	if (source.category === 'ai' && source.kind === 'completion') { return 'inlineCompletionsOther'; }
 
 	if (source.category === 'ai') { return 'otherAI'; }

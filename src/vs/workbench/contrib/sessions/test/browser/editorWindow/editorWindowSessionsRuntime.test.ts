@@ -141,11 +141,11 @@ suite('EditorWindowSessionsPresenterService', () => {
 		));
 
 		await service.presenter.get().openComposer(undefined, { preserveFocus: true });
-		await service.presenter.get().openComposer({ folderUri: URI.file('/repo.worktrees/a'), providerId: 'local-agent-host', sessionTypeId: 'copilotcli', modelId: 'model', modeId: 'mode', requireDevContainer: true });
+		await service.presenter.get().openComposer({ folderUri: URI.file('/repo.worktrees/a'), providerId: 'local-agent-host', sessionTypeId: 'teenva', modelId: 'model', modeId: 'mode', requireDevContainer: true });
 
 		assert.deepStrictEqual(calls, [
 			'newChat undefined provider=undefined type=undefined model=undefined mode=undefined devContainer=undefined ownChat=true preserveFocus=true',
-			'newChat /repo.worktrees/a provider=local-agent-host type=copilotcli model=model mode=mode devContainer=true ownChat=true preserveFocus=undefined',
+			'newChat /repo.worktrees/a provider=local-agent-host type=teenva model=model mode=mode devContainer=true ownChat=true preserveFocus=undefined',
 		]);
 	});
 

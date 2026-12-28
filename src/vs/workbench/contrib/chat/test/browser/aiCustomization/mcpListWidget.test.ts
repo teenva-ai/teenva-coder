@@ -286,7 +286,7 @@ suite('mcpListWidget', () => {
 		const message = DOM.$('p', { role: 'status' });
 		const widget = Object.assign(Object.create(McpListWidget.prototype), {
 			discoveryMessage: message,
-			customizationHarnessService: { activeSessionResource: constObservable(URI.parse('copilotcli:/session')) },
+			customizationHarnessService: { activeSessionResource: constObservable(URI.parse('teenva:/session')) },
 			agentHostCustomizationService: { getCustomizations: () => customizations },
 		}) as { updateDiscoveryMessage(): void };
 		widget.updateDiscoveryMessage();
@@ -749,7 +749,7 @@ suite('mcpListWidget', () => {
 			getMcpEntryGroup({ type: 'builtin-item', id: 'plugin', label: 'Plugin', description: '', collectionId: `${MCP_PLUGIN_COLLECTION_ID_PREFIX}plugin` }),
 			getMcpEntryGroup({ type: 'connector-item', id: 'connector', label: 'kusto', description: '', connector: { id: 'kusto:kusto', connector, serverName: 'kusto' } }),
 			getMcpEntryGroup({ type: 'builtin-item', id: 'extension', label: 'Extension', description: '', extensionId: new ExtensionIdentifier('publisher.extension') }),
-			getMcpEntryGroup({ type: 'builtin-item', id: 'copilot', label: 'GitHub', description: '', extensionId: new ExtensionIdentifier('GitHub.copilot-chat') }),
+			getMcpEntryGroup({ type: 'builtin-item', id: 'copilot', label: 'GitHub', description: '', extensionId: new ExtensionIdentifier('Teenva.agent-chat') }),
 			getMcpEntryGroup(createBuiltinActiveSessionMcpEntries([createAgentHostServer()])[0]),
 		], [
 			'user',
@@ -966,7 +966,7 @@ suite('mcpListWidget', () => {
 			getMcpEntryGroup(entry(ConfigurationTarget.USER_REMOTE, URI.parse('vscode-remote://ssh-remote+host/home/test/.copilot/mcp-config.json'))),
 			getMcpEntryGroup(entry(ConfigurationTarget.WORKSPACE, URI.file('/workspace/project.code-workspace'))),
 			getMcpEntryGroup(entry(ConfigurationTarget.WORKSPACE_FOLDER, URI.file('/workspace/.cursor/mcp.json'))),
-			getMcpEntryGroup(entry(ConfigurationTarget.USER, URI.file('/extensions/copilot/mcp.json'), McpCollectionProvenance.Extension)),
+			getMcpEntryGroup(entry(ConfigurationTarget.USER, URI.file('/extensions/teenva-agent/mcp.json'), McpCollectionProvenance.Extension)),
 		], [
 			'user',
 			'user',
@@ -2716,7 +2716,7 @@ suite('mcpListWidget', () => {
 					identifier: { id: 'publisher.extension' },
 					displayName: 'Example Extension',
 				}, {
-					identifier: { id: 'GitHub.copilot-chat' },
+					identifier: { id: 'Teenva.agent-chat' },
 					displayName: 'GitHub Copilot Chat',
 				}],
 				open: async (extensionId: string) => { openedExtensions.push(extensionId); },
@@ -3168,7 +3168,7 @@ suite('mcpListWidget', () => {
 				id: 'github',
 				label: 'GitHub',
 				description: '',
-				extensionId: new ExtensionIdentifier('GitHub.copilot-chat'),
+				extensionId: new ExtensionIdentifier('Teenva.agent-chat'),
 				localServer: builtinLocalServer(),
 			};
 			ctx.render(entry);
@@ -3193,7 +3193,7 @@ suite('mcpListWidget', () => {
 				},
 				ariaLabel: 'GitHub, configured in Built-in: GitHub Copilot Chat',
 				detail: { source: undefined, label: 'Built-in: GitHub Copilot Chat', ariaLabel: 'Open extension details for GitHub Copilot Chat' },
-				openedExtensions: ['GitHub.copilot-chat', 'GitHub.copilot-chat'],
+				openedExtensions: ['Teenva.agent-chat', 'Teenva.agent-chat'],
 			});
 		});
 
@@ -3254,7 +3254,7 @@ suite('mcpListWidget', () => {
 			disposables.add(ctx.store);
 			const sourceActions = (entry: Extract<Entry, { type: 'builtin-item' }>) => ctx.menu(entry, entry.localServer)
 				.filter(action => action.id === 'mcpServer.showExtension' || action.id === 'mcpServer.showConfiguration');
-			const extension = sourceActions({ type: 'builtin-item', id: 'github', label: 'GitHub', description: '', extensionId: new ExtensionIdentifier('GitHub.copilot-chat'), localServer: builtinLocalServer() });
+			const extension = sourceActions({ type: 'builtin-item', id: 'github', label: 'GitHub', description: '', extensionId: new ExtensionIdentifier('Teenva.agent-chat'), localServer: builtinLocalServer() });
 			const file = sourceActions({ type: 'builtin-item', id: 'claude', label: 'Claude', description: '', localServer: builtinLocalServer(URI.file('/Users/test/Library/Application Support/Claude/claude_desktop_config.json')) });
 			const none = sourceActions({ type: 'builtin-item', id: 'other', label: 'Other', description: '', localServer: builtinLocalServer() });
 			[...extension, ...file].forEach(runAction);
@@ -3265,7 +3265,7 @@ suite('mcpListWidget', () => {
 				executedCommands: ctx.executedCommands,
 			}, {
 				labels: [['Show Extension'], ['Show Configuration'], []],
-				openedExtensions: ['GitHub.copilot-chat'],
+				openedExtensions: ['Teenva.agent-chat'],
 				executedCommands: [[McpCommandIds.ShowConfiguration, 'collection-1', 'server-1']],
 			});
 		});

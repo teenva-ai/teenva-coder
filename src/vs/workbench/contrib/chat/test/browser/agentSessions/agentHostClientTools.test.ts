@@ -122,7 +122,7 @@ import { testIWorkspace } from '../../../../../../platform/workspace/test/common
 suite('AgentHostClientTools', () => {
 
 	/** A remote agent host running the same Copilot CLI harness (`remote-{authority}-{provider}`). */
-	const REMOTE_COPILOT_CLI_SESSION_TYPE = 'remote-devbox-copilotcli';
+	const REMOTE_COPILOT_CLI_SESSION_TYPE = 'remote-devbox-teenva';
 	const CLOUD_SANDBOX_SESSION_TYPE = 'remote-cloudsandbox_environment-one-copilot';
 
 	const disposables = new DisposableStore();

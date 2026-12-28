@@ -70,9 +70,9 @@ export namespace ChatEntitlementContextKeys {
 
 	export const chatAnonymous = new RawContextKey<boolean>('chatAnonymous', false, true);
 
-	export const clientByokEnabled = new RawContextKey<boolean>('github.copilot.clientByokEnabled', true, true);
+	export const clientByokEnabled = new RawContextKey<boolean>('teenva.agent.clientByokEnabled', true, true);
 
-	export const hasByokModels = new RawContextKey<boolean>('github.copilot.hasByokModels', false, true);
+	export const hasByokModels = new RawContextKey<boolean>('teenva.agent.hasByokModels', false, true);
 }
 
 export const IChatEntitlementService = createDecorator<IChatEntitlementService>('chatEntitlementService');
@@ -519,11 +519,11 @@ export class ChatEntitlementService extends Disposable implements IChatEntitleme
 	}
 
 	get clientByokEnabled(): boolean {
-		return this.contextKeyService.getContextKeyValue<boolean>('github.copilot.clientByokEnabled') === true;
+		return this.contextKeyService.getContextKeyValue<boolean>('teenva.agent.clientByokEnabled') === true;
 	}
 
 	get hasByokModels(): boolean {
-		return this.contextKeyService.getContextKeyValue<boolean>('github.copilot.hasByokModels') === true;
+		return this.contextKeyService.getContextKeyValue<boolean>('teenva.agent.hasByokModels') === true;
 	}
 
 	//#endregion

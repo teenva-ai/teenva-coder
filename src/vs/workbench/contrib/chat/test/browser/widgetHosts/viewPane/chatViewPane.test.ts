@@ -655,7 +655,7 @@ suite('ChatViewPane session transitions', () => {
 			provisionalSessionService: { prepareSessionConfig: () => preparing },
 			chatSessionsService: {
 				canResolveChatSession: async () => { await resolving; return true; },
-				getChatSessionContribution: () => ({ name: 'copilot', displayName: 'Copilot', agentHostProviderId: 'copilotcli' }),
+				getChatSessionContribution: () => ({ name: 'copilot', displayName: 'Copilot', agentHostProviderId: 'teenva' }),
 			},
 			agentSessionsService: { model: { getSession: () => undefined } },
 			updateActions: () => { },
@@ -1174,7 +1174,7 @@ suite('ChatViewPane persisted session restore', () => {
 
 	function createPane(error: Error): { acquireTransferredOrPersistedSession(token: CancellationToken, debugOwner: string): Promise<{ modelRef?: IChatModelReference }> } {
 		return Object.assign(Object.create(ChatViewPane.prototype), {
-			viewState: { sessionResource: URI.parse('agent-host-copilotcli:/missing') },
+			viewState: { sessionResource: URI.parse('agent-host-teenva:/missing') },
 			logService: new NullLogService(),
 			chatService: { acquireOrLoadSession: async () => { throw error; } },
 		});

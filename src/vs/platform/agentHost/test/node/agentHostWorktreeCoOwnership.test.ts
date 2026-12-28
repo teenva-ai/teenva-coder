@@ -16,7 +16,7 @@ import { parseSessionWorktreeFolders, sessionWorktreeFolderRepositoryRoot, withS
 import { IReadWorktreeForRemovalOptions, IRecordedWorktree, NullAgentHostWorktreeIsolation } from '../../node/shared/worktreeIsolation.js';
 import { ADDITIONAL_WORKTREES_METADATA_KEY } from '../../node/shared/sessionAdditionalWorktrees.js';
 
-const source = 'copilotcli:/source';
+const source = 'teenva:/source';
 const chat = 'ahp-chat://moved';
 const staying = 'ahp-chat://staying';
 const primary = { worktreePath: 'file:///repo.worktrees/source', repositoryRoot: 'file:///repo', branch: 'agents/source' };
@@ -130,7 +130,7 @@ suite('AgentHostWorktreeCoOwnership', () => {
 		const database = new AgentHostDatabase(':memory:');
 		try {
 			const coOwnership = new AgentHostWorktreeCoOwnership(database, store, isolation, new NullLogService());
-			const target = URI.parse('copilotcli:/target');
+			const target = URI.parse('teenva:/target');
 			await coOwnership.completeTransfers(URI.parse(source), target, [own], undefined, false);
 			const chatMove = events.splice(0);
 			await coOwnership.completeTransfers(URI.parse(source), target, [sessionLevel], { handle: own.handle, workingDirectory: primary.worktreePath, repositoryRoot: primary.repositoryRoot, dispose: () => { } }, true);

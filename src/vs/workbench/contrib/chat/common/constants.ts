@@ -216,7 +216,6 @@ export enum ChatConfiguration {
 	AutomateTipEnabled = 'chat.automateTip.enabled',
 	SendInBackgroundTipEnabled = 'chat.sendInBackgroundTip.enabled',
 	ComputerUseTipEnabled = 'chat.computerUseTip.enabled',
-	CopilotCliCommandEnabled = 'chat.copilotCliCommand.enabled',
 
 	IncrementalRendering = 'chat.experimental.incrementalRendering.enabled',
 	IncrementalRenderingStyle = 'chat.experimental.incrementalRendering.animationStyle',
@@ -392,7 +391,7 @@ export function isChatPermissionLevel(level: unknown | undefined): level is Chat
  * sessions (such as Copilot CLI). All properties are optional — a missing property
  * falls back to the per-axis default.
  */
-export type AgentSessionMode = 'interactive' | 'plan' | 'autopilot';
+export type AgentSessionMode = 'interactive' | 'plan' | 'ask' | 'autopilot';
 
 /** Approval values exposed by the `chat.defaultConfiguration` setting. */
 export enum ChatDefaultPermissionLevel {

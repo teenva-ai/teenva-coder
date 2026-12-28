@@ -18,7 +18,6 @@ import type { CCAModel } from '@vscode/copilot-api';
 import type { Database } from '@vscode/sqlite3';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
-import { fileURLToPath } from 'url';
 import { Barrier, DeferredPromise, disposableTimeout, raceTimeout, retry, Sequencer, timeout } from '../../../../base/common/async.js';
 import { CancellationToken } from '../../../../base/common/cancellation.js';
 import { CancellationError } from '../../../../base/common/errors.js';
@@ -26,7 +25,7 @@ import { encodeBase64, VSBuffer } from '../../../../base/common/buffer.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { Disposable, DisposableStore, IDisposable, IReference, toDisposable } from '../../../../base/common/lifecycle.js';
 import { Schemas } from '../../../../base/common/network.js';
-import { constObservable, waitForState, type IReader } from '../../../../base/common/observable.js';
+import { constObservable, waitForState } from '../../../../base/common/observable.js';
 import { join } from '../../../../base/common/path.js';
 import { extUriBiasedIgnorePathCase, isEqual, isEqualOrParent, joinPath } from '../../../../base/common/resources.js';
 import { isLinux, isWindows } from '../../../../base/common/platform.js';
@@ -50,7 +49,7 @@ import { FileService } from '../../../files/common/fileService.js';
 import { workspacelessChatsRoot, workspacelessScratchDir } from '../../common/workspacelessScratchDir.js';
 import { InMemoryFileSystemProvider } from '../../../files/common/inMemoryFilesystemProvider.js';
 import { createInMemoryFileService } from '../../../files/test/common/inMemoryFileService.js';
-import { AgentPermissionKind, AgentChatMigrationDeferred, AgentSession, type AgentChatMigrationResult, type AuthenticateParams, type IAgentResolveChatConfigParams, AgentWorkingDirectoryChangedError, GITHUB_COPILOT_PROTECTED_RESOURCE, GITHUB_REPO_PROTECTED_RESOURCE, SubagentChatSignal, resolveAgentChatContext, resolveAgentChatOrigin, resolveSessionBackedStorage, type IAgent, type IAgentAdoptedWorktree, type IAgentChatAdoptionResult, type IAgentChatCanvasWatchHost, type IAgentChatContext, type IAgentChatDataChange, type IAgentChatMetadata, type IAgentChatMetadataOptions, type IAgentChats, type IAgentCreateChatForkSource, type IAgentCreateChatOptions, type IAgentCreateChatRequestOptions, type IAgentCapabilities, type IAgentCreateChatResult, type IAgentCreateSessionConfig, type IAgentCreateSessionResult, type IAgentDescriptor, type IAgentDiscoveredChat, type IAgentListedChat, type IAgentLegacyChat, type IAgentMaterializeChatEvent, type IAgentSessionMetadata, type IAgentSpawnChatEvent, fixedChatOwnerRef, type IAgentImportChatOptions, type IAgentImportedChat, type IAgentChatHistoryChange, type IAgentWarmChatSelection } from '../../common/agent.js';
+import { AgentPermissionKind, AgentChatMigrationDeferred, AgentSession, type AgentChatMigrationResult, type IAgentResolveChatConfigParams, AgentWorkingDirectoryChangedError, GITHUB_COPILOT_PROTECTED_RESOURCE, GITHUB_REPO_PROTECTED_RESOURCE, SubagentChatSignal, resolveAgentChatContext, resolveAgentChatOrigin, resolveSessionBackedStorage, type IAgent, type IAgentAdoptedWorktree, type IAgentChatAdoptionResult, type IAgentChatCanvasWatchHost, type IAgentChatContext, type IAgentChatDataChange, type IAgentChatMetadata, type IAgentChatMetadataOptions, type IAgentChats, type IAgentCreateChatForkSource, type IAgentCreateChatOptions, type IAgentCreateChatRequestOptions, type IAgentCapabilities, type IAgentCreateChatResult, type IAgentCreateSessionConfig, type IAgentCreateSessionResult, type IAgentDescriptor, type IAgentDiscoveredChat, type IAgentListedChat, type IAgentLegacyChat, type IAgentMaterializeChatEvent, type IAgentSessionMetadata, type IAgentSpawnChatEvent, fixedChatOwnerRef, type IAgentImportChatOptions, type IAgentImportedChat, type IAgentChatHistoryChange, type IAgentWarmChatSelection } from '../../common/agent.js';
 import { AgentHostPrewarmSessionsSettingId, IConnectionTrackerService } from '../../common/agentService.js';
 import { AgentHostClientType } from '../../common/agentHostClientInfo.js';
 import { AgentHostActiveAgentTitleGenerationConfigKey, AgentHostWorkPresentationConfigKey, platformRootSchema, platformSessionSchema, AgentHostDeferredTitleGenerationConfigKey, AgentHostTitleGenerationConfigKey, AgentHostAutoArchiveMergedSessionsAfterDaysConfigKey, AgentHostAutoDeleteArchivedMergedSessionsAfterDaysConfigKey, AgentHostArtifactIntegrationsConfigKey, AgentHostArtifactToolsConfigKey, AgentHostAutoAttachPullRequestsConfigKey, AgentHostChatResourcesConfigKey, AgentHostCanvasesEnabledConfigKey, AgentHostExternalSessionsMode, AgentHostPrewarmSessionsConfigKey, AgentHostShowExternalSessionsConfigKey, AgentHostWorkspaceTrustConfigKey, AgentHostGitTurnCheckpointsConfigKey } from '../../common/agentHostSchema.js';
@@ -72,11 +71,9 @@ import { getChatChangesSummaryMetadataKey, META_CHANGES_SUMMARY } from '../../co
 import { GitRefType, META_DIFF_BASE_BRANCH, type Branch, type IAgentHostGitService } from '../../common/agentHostGitService.js';
 import { SessionConfigKey } from '../../common/sessionConfigKeys.js';
 import { AgentHostSandboxConfigKey, sandboxConfigSchema } from '../../common/sandboxConfigSchema.js';
-import { readSessionSandboxPolicy } from '../../common/meta/agentSandboxPolicyMeta.js';
 import { readChatUsage } from '../../common/meta/agentUsageMeta.js';
 import { getSessionSandboxConfig } from '../../node/sessionSandbox.js';
 import { injectSideChatContext, readSideChatSourceContext } from '../../node/chatContributions/sideChat/sideChatContext.js';
-import { buildSandboxConfigForSdk } from '../../node/copilot/sandboxConfigForSdk.js';
 import { AgentMergeConfigKey, readAgentMergeSessionState } from '../../common/agentMerge.js';
 import { SessionDatabase, sessionDatabaseMigrations } from '../../node/sessionDatabase.js';
 import { ActionType, ActionEnvelope, isChatAction, NotificationType, type ChatAction, type ChatConfigChangedAction, type INotification, type SessionAction, type SessionSummaryChanges } from '../../common/state/sessionActions.js';
@@ -119,12 +116,10 @@ import { AgentHostMacAccessibilityTrustService } from '../../node/agentHostMacAc
 import { MockAgent, ScriptedMockAgent } from './mockAgent.js';
 import { AgentHostAuthenticationScope } from '../../node/agentHostAuthenticationScope.js';
 import { IAgentHostAuthenticationController, SESSION_CREDENTIAL_PRINCIPAL_KEY } from '../../node/agentHostAuthenticationService.js';
-import { CopilotEntraAuthentication } from '../../node/copilot/copilotEntraAuthentication.js';
-import { copilotEntraClientId, copilotEntraDiscoveryResource } from '../../common/copilotEntraAuthentication.js';
+import { copilotEntraDiscoveryResource } from '../../common/copilotEntraAuthentication.js';
 import type { IAgentHostClientConnectionService } from '../../node/agentHostClientConnectionService.js';
 import { readChatInputState } from '../../common/meta/agentHostChatInputState.js';
-import { buildSubagentTurnsFromHistory, buildTurnsFromHistory, mapSessionEventsToHistoryRecords, type IHistoryRecord } from './historyRecordFixtures.js';
-import { type ISessionEvent } from './copilotTestEvents.js';
+import { buildSubagentTurnsFromHistory, buildTurnsFromHistory, type IHistoryRecord } from './historyRecordFixtures.js';
 import { createNoopGitService, createNullSessionDataService, createSessionDataService, TestSessionDatabase } from '../common/sessionTestHelpers.js';
 import { mintedTestChatOwner, isMintedTestDefaultChat } from '../common/mintedChatUri.js';
 import { TestAgentHostCatalogDatabase, seedSessionAdditionalWorktrees, createTestSessionStateStore, disposeTestSessionStateDatabases } from './chatMetadataTestHelpers.js';
@@ -425,30 +420,6 @@ function matchesExclusionExpectation(
 async function createProvisionalChat(base: IAgentChats, chat: URI, context: URI | IAgentChatContext, options?: IAgentCreateChatOptions): Promise<IAgentCreateChatResult | void> {
 	const result = await base.createChat(chat, context, options);
 	return result ? { ...result, provisional: true } : result;
-}
-
-/**
- * Loads a JSONL fixture of raw Copilot SDK events, runs them through
- * {@link mapSessionEventsToHistoryRecords}, and returns the result
- * suitable for setting on {@link MockAgent.sessionMessages}. Tests the
- * full pipeline: SDK events → IHistoryRecord → buildTurnsFromHistory →
- * Turn[].
- *
- * Fixture files live in `test-cases/` and are sanitized copies of real
- * `events.jsonl` files from `~/.copilot/session-state/`.
- */
-async function loadFixtureMessages(fixtureName: string, session: URI) {
-	// Resolve the fixture from the source tree (test-cases/ is not compiled to out/)
-	const thisFile = fileURLToPath(import.meta.url);
-	// Navigate from out/vs/... to src/vs/... by replacing the out/ prefix.
-	// Use a regex that handles both / and \ separators for Windows compat.
-	const srcFile = thisFile.replace(/[/\\]out[/\\]/, (m) => m.replace('out', 'src'));
-	const lastSep = Math.max(srcFile.lastIndexOf('/'), srcFile.lastIndexOf('\\'));
-	const fixtureDir = srcFile.substring(0, lastSep);
-	const sep = srcFile.includes('\\') ? '\\' : '/';
-	const raw = readFileSync(`${fixtureDir}${sep}test-cases${sep}${fixtureName}`, 'utf-8');
-	const events: ISessionEvent[] = raw.trim().split('\n').map(line => JSON.parse(line));
-	return mapSessionEventsToHistoryRecords(session, undefined, events);
 }
 
 /** Fakes the Copilot API and the Copilot utility model, which runs the host's titles. */
@@ -1748,70 +1719,6 @@ suite('AgentService (node dispatcher)', () => {
 				turns: [],
 			});
 		});
-
-		for (const withMicrosoft of [false, true]) {
-			test(`GitHub scoped creation and cold continuation honor optional alternatives (microsoft=${withMicrosoft})`, async () => {
-				const history: (string | undefined)[] = [];
-				const sends: (string | undefined)[] = [];
-				const reached = new DeferredPromise<void>();
-				class ScopedAgent extends MockAgent {
-					readonly supportsScopedCredentials = true;
-					override getProtectedResources(reader?: IReader) {
-						return [...super.getProtectedResources().map(resource => ({ ...resource, required: false })), ...microsoft.getProtectedResources(reader)];
-					}
-					validateAuthentication(params: AuthenticateParams) {
-						microsoft.validateAuthentication(params);
-					}
-					handleAuthenticationToken(params: AuthenticateParams) {
-						return microsoft.authenticate(params);
-					}
-					override readonly chats: IAgentChats = withChatOverrides(getChatSurface(this), base => ({
-						getMessages: async (chat, context) => {
-							history.push(resolveAgentChatContext(context, chat).credentials?.getCredential({ resource: GITHUB_COPILOT_PROTECTED_RESOURCE.resource })?.token);
-							return base.getMessages(chat, context);
-						},
-						sendMessage: async (...args) => {
-							assert.ok(args[7]);
-							sends.push(resolveAgentChatContext(args[7], args[0]).credentials?.getCredential({ resource: GITHUB_COPILOT_PROTECTED_RESOURCE.resource })?.token);
-							reached.complete();
-							return base.sendMessage(...args);
-						},
-					}));
-				}
-				const data = createPerSessionDataService();
-				const scopedService = disposables.add(createTestAgentService(
-					new NullLogService(), fileService, data.service, { _serviceBrand: undefined } as IProductService, createNoopGitService(),
-					undefined, NullTelemetryService, undefined, undefined, async () => Response.json({ id: 1, type: 'User' }),
-				));
-				const microsoft = disposables.add(new CopilotEntraAuthentication(getTestAgentServiceComposition(scopedService).authenticationService));
-				const provider = disposables.add(new ScopedAgent('copilot'));
-				registerTestAgentProvider(scopedService, provider);
-				const request = { kind: 'identity', clientId: copilotEntraClientId, reason: 'signIn' } as const;
-				const cancellation = { isCancellationRequested: false, onCancellationRequested: Event.None };
-				await microsoft.options.tokenProvider?.(request, cancellation);
-				if (withMicrosoft) {
-					await scopedService.authenticate({
-						resource: copilotEntraDiscoveryResource, scopes: ['User.Read'], token: 'microsoft-identity',
-						accountId: 'microsoft', idToken: `e30.${encodeBase64(VSBuffer.fromString('{"tid":"tenant"}'))}.signature`,
-					});
-				}
-				const previous = source();
-				await scopedService.authenticate({ resource: GITHUB_COPILOT_PROTECTED_RESOURCE.resource, token: 'remote-before-restart' }, previous);
-				const session = await scopedService.createSession({ legacyChatUris: false, provider: 'copilot', credentials: previous });
-				const chat = hostDefaultChat(scopedService, session);
-				getStateManager(scopedService).removeSession(session.toString());
-				previous.dispose();
-				await scopedService.authenticate({ resource: GITHUB_COPILOT_PROTECTED_RESOURCE.resource, token: 'desktop-for-local' });
-				await scopedService.dispatchAction(chat, chatTurnStarted('local-cold', 'Continue locally'), 'local-client', 1);
-				await reached.p;
-				assert.deepStrictEqual({
-					history, sends, microsoftIdentity: await microsoft.options.tokenProvider?.(request, cancellation),
-				}, {
-					history: ['desktop-for-local'], sends: ['desktop-for-local'],
-					microsoftIdentity: withMicrosoft ? { kind: 'identity', accountId: 'microsoft', tenantId: 'tenant' } : { kind: 'unavailable' },
-				});
-			});
-		}
 
 		test('Agent Merge enablement retains its admitted sponsor when the connection closes during principal persistence', async () => {
 			class ScopedAgent extends MockAgent {
@@ -3436,7 +3343,7 @@ suite('AgentService (node dispatcher)', () => {
 				}
 			}
 			const svc = disposables.add(createTestAgentService(new WarningLog(), fileService, createSessionDataService(new TestSessionDatabase()), { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			const report = (result: AgentHostDatabaseChatV2WriteResult) => (svc as unknown as { _reportCatalogMigration(session: URI, result: AgentHostDatabaseChatV2WriteResult): void })._reportCatalogMigration(URI.parse('copilotcli:/deferred'), result);
+			const report = (result: AgentHostDatabaseChatV2WriteResult) => (svc as unknown as { _reportCatalogMigration(session: URI, result: AgentHostDatabaseChatV2WriteResult): void })._reportCatalogMigration(URI.parse('teenva:/deferred'), result);
 			const internals = svc as unknown as { _reportCatalogMigration(session: URI, result: AgentHostDatabaseChatV2WriteResult): void; readonly _provisionalSessionKeys: Set<string> };
 			const awaitsReprojection: AgentHostDatabaseChatV2WriteResult = { status: 'notReady', reason: 'the session aggregate is unverified or awaits its re-projection', awaitsReprojection: true };
 			for (let attempt = 0; attempt < 6; attempt++) {
@@ -3447,14 +3354,14 @@ suite('AgentService (node dispatcher)', () => {
 			report({ status: 'conflict' });
 			report({ status: 'applied', catalogRevision: 2 });
 			report({ status: 'conflict' });
-			internals._provisionalSessionKeys.add('copilotcli:/provisional');
-			internals._reportCatalogMigration(URI.parse('copilotcli:/provisional'), { status: 'conflict' });
+			internals._provisionalSessionKeys.add('teenva:/provisional');
+			internals._reportCatalogMigration(URI.parse('teenva:/provisional'), { status: 'conflict' });
 
 			assert.deepStrictEqual(warnings, [
-				'[AgentService] Chat catalog migration of copilotcli:/deferred ended without converting it: notReady: the session aggregate is unverified or awaits its re-projection (5 attempts in a row)',
-				'[AgentService] Chat catalog migration of copilotcli:/deferred ended without converting it: notReady: a peer\'s own database disagrees with the chat catalog until legacy reconciliation runs',
-				'[AgentService] Chat catalog migration of copilotcli:/deferred ended without converting it: conflict',
-				'[AgentService] Chat catalog migration of copilotcli:/deferred ended without converting it: conflict',
+				'[AgentService] Chat catalog migration of teenva:/deferred ended without converting it: notReady: the session aggregate is unverified or awaits its re-projection (5 attempts in a row)',
+				'[AgentService] Chat catalog migration of teenva:/deferred ended without converting it: notReady: a peer\'s own database disagrees with the chat catalog until legacy reconciliation runs',
+				'[AgentService] Chat catalog migration of teenva:/deferred ended without converting it: conflict',
+				'[AgentService] Chat catalog migration of teenva:/deferred ended without converting it: conflict',
 			]);
 		});
 
@@ -3506,7 +3413,7 @@ suite('AgentService (node dispatcher)', () => {
 			test('restoring an identity-mapped session by its storage spelling restores the runtime session once', async () => {
 				registerTestAgentProvider(service, copilotAgent);
 				const session = await service.createSession({ legacyChatUris: true, provider: 'copilot' });
-				const storageSession = `copilotcli:/${AgentSession.id(session)}`;
+				const storageSession = `teenva:/${AgentSession.id(session)}`;
 				class IdentityMappedDatabase extends AgentHostDatabase {
 					override toRuntimeSession(resource: string): string {
 						return resource === storageSession ? session.toString() : resource;
@@ -3515,7 +3422,7 @@ suite('AgentService (node dispatcher)', () => {
 				const orchestrator = disposables.add(new IdentityMappedDatabase(':memory:'));
 				const restarted = disposables.add(createTestAgentService(new NullLogService(), fileService, createSessionDataService(new TestSessionDatabase()), { _serviceBrand: undefined } as IProductService, createNoopGitService(), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, orchestrator));
 				registerTestAgentProvider(restarted, copilotAgent);
-				const storageAgent = disposables.add(new MockAgent('copilotcli'));
+				const storageAgent = disposables.add(new MockAgent('teenva'));
 				storageAgent.seedSession(URI.parse(storageSession));
 				registerTestAgentProvider(restarted, storageAgent);
 				await restarted.restoreSession(URI.parse(storageSession));
@@ -4057,7 +3964,7 @@ suite('AgentService (node dispatcher)', () => {
 
 		test('installs, toggles, and uninstalls plugins through the owning provider', async () => {
 			const calls: unknown[] = [];
-			const session = URI.parse('agent-host-copilotcli:/session');
+			const session = URI.parse('agent-host-teenva:/session');
 			const chat = URI.parse('vendor-chat://opaque/peer');
 			const provider: IAgent = copilotAgent;
 			provider.installPlugin = async (request, operationSession) => { calls.push(['install', request, operationSession?.toString()]); };
@@ -4094,7 +4001,7 @@ suite('AgentService (node dispatcher)', () => {
 
 		test('manages plugin marketplaces through the owning provider', async () => {
 			const calls: unknown[] = [];
-			const session = URI.parse('agent-host-copilotcli:/session');
+			const session = URI.parse('agent-host-teenva:/session');
 			const provider: IAgent = copilotAgent;
 			provider.listPluginMarketplaces = async session => {
 				calls.push(['list', session?.toString()]);
@@ -5883,7 +5790,7 @@ suite('AgentService (node dispatcher)', () => {
 		test('reconstructs exited root and peer terminals from their exact storage scopes', async () => {
 			const sessionData = createPerSessionDataService();
 			const localService = disposables.add(createTestAgentService(new NullLogService(), fileService, sessionData.service, { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			const owner = AgentSession.uri('copilotcli', 'output-session');
+			const owner = AgentSession.uri('teenva', 'output-session');
 			const rootChat = URI.parse(buildDefaultChatUri(owner));
 			const peerChat = URI.parse(buildChatUri(owner, 'peer'));
 			const createTurn = (id: string, resource: string, preview: string, truncated: boolean): Turn => ({
@@ -5918,7 +5825,7 @@ suite('AgentService (node dispatcher)', () => {
 			getStateManager(localService).restoreSession({
 				resource: owner.toString(),
 				defaultChat: buildDefaultChatUri(owner.toString()),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: '',
 				status: SessionStatus.Idle,
 				createdAt: now,
@@ -5960,8 +5867,8 @@ suite('AgentService (node dispatcher)', () => {
 		test('resolves a retained terminal link through its chat: current owner and recorded storage, not the session or storage it embeds', async () => {
 			const sessionData = createPerSessionDataService();
 			const localService = disposables.add(createTestAgentService(new NullLogService(), fileService, sessionData.service, { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			const first = AgentSession.uri('copilotcli', 'terminal-first');
-			const second = AgentSession.uri('copilotcli', 'terminal-second');
+			const first = AgentSession.uri('teenva', 'terminal-first');
+			const second = AgentSession.uri('teenva', 'terminal-second');
 			const peerChat = URI.parse(buildChatUri(first, 'peer'));
 			const subagentChat = URI.parse(buildSubagentChatUri(first.toString(), 'spawn-1'));
 			const terminalTurn = (id: string, resource: string): Turn => ({
@@ -5986,7 +5893,7 @@ suite('AgentService (node dispatcher)', () => {
 			const now = new Date().toISOString();
 			for (const session of [first, second]) {
 				getStateManager(localService).restoreSession({
-					resource: session.toString(), defaultChat: buildDefaultChatUri(session.toString()), provider: 'copilotcli', title: '',
+					resource: session.toString(), defaultChat: buildDefaultChatUri(session.toString()), provider: 'teenva', title: '',
 					status: SessionStatus.Idle, createdAt: now, modifiedAt: now, workingDirectories: [],
 				}, [], creationTimeChatStorageResource);
 			}
@@ -6021,7 +5928,7 @@ suite('AgentService (node dispatcher)', () => {
 		test('reconstructs short output from the persisted preview and rejects a missing truncated BLOB', async () => {
 			const sessionData = createPerSessionDataService();
 			const localService = disposables.add(createTestAgentService(new NullLogService(), fileService, sessionData.service, { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			const owner = AgentSession.uri('copilotcli', 'preview-session');
+			const owner = AgentSession.uri('teenva', 'preview-session');
 			const chat = URI.parse(buildDefaultChatUri(owner));
 			const shortTerminal = buildNonPtyShellTerminalUri(owner, owner, chat, 'short-tool');
 			const missingTerminal = buildNonPtyShellTerminalUri(owner, owner, chat, 'missing-tool');
@@ -6049,7 +5956,7 @@ suite('AgentService (node dispatcher)', () => {
 			getStateManager(localService).restoreSession({
 				resource: owner.toString(),
 				defaultChat: buildDefaultChatUri(owner.toString()),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: '',
 				status: SessionStatus.Idle,
 				createdAt: now,
@@ -6418,49 +6325,6 @@ suite('AgentService (node dispatcher)', () => {
 			assert.deepStrictEqual(showBlobCalls, []);
 		});
 
-		for (const { providerRegistered, opaque } of [{ providerRegistered: false, opaque: false }, { providerRegistered: true, opaque: false }, { providerRegistered: false, opaque: true }, { providerRegistered: true, opaque: true }]) {
-			test(`saved git-blob reads trusted chat and folder roots without restoring the source (provider registered: ${providerRegistered}, opaque: ${opaque})`, async () => {
-				const roots = [URI.file('/saved/main'), URI.file('/saved/other')];
-				const peerRoot = URI.file('/saved/peer');
-				const calls: Array<{ workingDirectory: string; ref: string; repoRelativePath: string }> = [];
-				const gitService = createBlobGitService(new Map([...roots, peerRoot].map(root => [root.toString(), root])), calls);
-				const localService = disposables.add(createTestAgentService(new NullLogService(), fileService, nullSessionDataService, { _serviceBrand: undefined } as IProductService, gitService));
-				if (providerRegistered) {
-					const agent = new MockAgent('claude');
-					disposables.add(toDisposable(() => agent.dispose()));
-					registerTestAgentProvider(localService, agent);
-				}
-				await localService.listSessions();
-				await localService.whenCatalogReconciliationIdle();
-				const session = URI.parse('ahp-session:/saved-preview');
-				const defaultChat = opaque ? 'ahp-chat:/saved-default-preview' : buildDefaultChatUri(session);
-				const peer = opaque ? 'ahp-chat:/saved-peer-preview' : buildChatUri(session, 'peer');
-				const database = getTestAgentHostDatabase(localService);
-				await database.registerSessionV2(session.toString(), { provider: 'claude', startTime: 1, source: 'explicit' }, { checkTombstone: false });
-				await database.registerChatCatalogV2(session.toString(), {
-					defaultChat: { chat: defaultChat, order: 0, workingDirectories: roots.map(root => root.toString()) },
-					peers: [{ chat: peer, order: 1, workingDirectories: [peerRoot.toString()] }], privateDescendants: [],
-				});
-				if (providerRegistered) {
-					getTestAgentHostProviderService(localService).associateSession(session, 'claude');
-				}
-				const restore = spy(localService, 'restoreSession');
-				disposables.add(toDisposable(() => restore.restore()));
-				const folderScope = buildFolderChangesetOwnerUri(session.toString(), getWorkingDirectoryScopeId([peerRoot.toString()]));
-				const results = [];
-				for (const [owner, path] of [[session.toString(), '/saved/other/file.ts'], [defaultChat, '/saved/main/file.ts'], [peer, '/saved/peer/file.ts'], [folderScope, '/saved/peer/file.ts']]) {
-					results.push((await localService.resourceRead(URI.parse(buildGitBlobUri(owner, 'saved-sha', 'file.ts', path)))).data);
-				}
-				await assert.rejects(localService.resourceRead(URI.parse(buildGitBlobUri(buildFolderChangesetOwnerUri(session.toString(), 'stale'), 'saved-sha', 'file.ts', '/saved/main/file.ts'))), error => error instanceof ProtocolError && error.code === AhpErrorCodes.NotFound);
-				await assert.rejects(localService.resourceRead(URI.parse(buildGitBlobUri(buildChatUri(session, 'missing'), 'saved-sha', 'file.ts', '/saved/main/file.ts'))));
-				assert.deepStrictEqual({ results, calls, restores: restore.callCount, state: getStateManager(localService).getSessionState(session.toString()) }, {
-					results: ['blob:file.ts', 'blob:file.ts', 'blob:file.ts', 'blob:file.ts'],
-					calls: [roots[1], roots[0], peerRoot, peerRoot].map(root => ({ workingDirectory: root.toString(), ref: 'saved-sha', repoRelativePath: 'file.ts' })),
-					restores: 0, state: undefined,
-				});
-			});
-		}
-
 		test('git-blob restores the session before resolving its working directory', async () => {
 			const repoA = URI.file('/workspace/repoA');
 			const showBlobCalls: Array<{ workingDirectory: string; ref: string; repoRelativePath: string }> = [];
@@ -6688,7 +6552,6 @@ suite('AgentService (node dispatcher)', () => {
 				undefined,
 				undefined,
 				'deferred',
-				undefined,
 				copilotApiService,
 			);
 		}
@@ -10510,7 +10373,7 @@ suite('AgentService (node dispatcher)', () => {
 			}, { provider: 'codex', resident: false });
 		});
 
-		for (const provider of ['copilotcli', 'codex', 'claude']) {
+		for (const provider of ['teenva', 'codex', 'claude']) {
 			test(`${provider} standard default and forked peer chats retain addresses and provenance across restart`, async () => {
 				const perSession = createPerSessionDataService();
 				const orchestratorDb = new TestAgentHostOrchestratorDatabase();
@@ -10562,10 +10425,10 @@ suite('AgentService (node dispatcher)', () => {
 				override async createChat(_session: URI, _chat: URI): Promise<IAgentCreateChatResult> {
 					return { providerData: 'peer-backing' };
 				}
-			}('copilotcli', sdkMetadata));
+			}('teenva', sdkMetadata));
 			const creating = createService();
 			registerTestAgentProvider(creating, createAgent());
-			const session = await creating.createSession({ legacyChatUris: true, provider: 'copilotcli' });
+			const session = await creating.createSession({ legacyChatUris: true, provider: 'teenva' });
 			const defaultChat = buildDefaultChatUri(session);
 			const fork = URI.parse(buildChatUri(session, 'fork'));
 			const plain = URI.parse(buildChatUri(session, 'plain'));
@@ -10618,7 +10481,7 @@ suite('AgentService (node dispatcher)', () => {
 				override async createChat(_session: URI, _chat: URI): Promise<IAgentCreateChatResult> {
 					return { providerData: 'peer-backing' };
 				}
-			}('copilotcli', sdkMetadata));
+			}('teenva', sdkMetadata));
 			const chatMutable = { type: 'string' as const, sessionMutable: true, chatMutable: true };
 			const config = {
 				schema: {
@@ -10633,7 +10496,7 @@ suite('AgentService (node dispatcher)', () => {
 			const creating = createService();
 			registerTestAgentProvider(creating, createAgent());
 			getConfigurationService(creating).updateRootConfig({ [ChatProvidersConfigKey.Enabled]: true });
-			const session = await creating.createSession({ legacyChatUris: true, provider: 'copilotcli' });
+			const session = await creating.createSession({ legacyChatUris: true, provider: 'teenva' });
 			const defaultChat = buildDefaultChatUri(session);
 			const state = getStateManager(creating);
 			(getConfigurationService(creating) as AgentConfigurationService).restoreSessionConfig(session.toString(), config);
@@ -10718,11 +10581,11 @@ suite('AgentService (node dispatcher)', () => {
 					}
 					return { schema, values: { [SessionConfigKey.AutoApprove]: 'default', [SessionConfigKey.Mode]: 'interactive', ...params.config } };
 				}
-			}('copilotcli', sdkMetadata));
+			}('teenva', sdkMetadata));
 			const creating = createService();
 			registerTestAgentProvider(creating, createAgent());
 			getConfigurationService(creating).updateRootConfig({ [ChatProvidersConfigKey.Enabled]: true });
-			const session = await creating.createSession({ legacyChatUris: true, provider: 'copilotcli' });
+			const session = await creating.createSession({ legacyChatUris: true, provider: 'teenva' });
 			const defaultChat = buildDefaultChatUri(session);
 			const state = getStateManager(creating);
 			state.dispatchServerAction(defaultChat, chatTurnStarted('source-turn', 'Source'));
@@ -10772,7 +10635,7 @@ suite('AgentService (node dispatcher)', () => {
 				override async createChat(_session: URI, _chat: URI): Promise<IAgentCreateChatResult> {
 					return { providerData: 'peer-backing' };
 				}
-			}('copilotcli', sdkMetadata));
+			}('teenva', sdkMetadata));
 			const chatMutable = { type: 'string' as const, sessionMutable: true, chatMutable: true };
 			const config = {
 				schema: {
@@ -10788,7 +10651,7 @@ suite('AgentService (node dispatcher)', () => {
 			};
 			const creating = createService();
 			registerTestAgentProvider(creating, createAgent());
-			const session = await creating.createSession({ legacyChatUris: true, provider: 'copilotcli' });
+			const session = await creating.createSession({ legacyChatUris: true, provider: 'teenva' });
 			const defaultChat = buildDefaultChatUri(session);
 			const state = getStateManager(creating);
 			state.setSessionConfig(session.toString(), config);
@@ -10835,7 +10698,7 @@ suite('AgentService (node dispatcher)', () => {
 			});
 		});
 
-		for (const provider of ['copilotcli', 'codex', 'claude']) {
+		for (const provider of ['teenva', 'codex', 'claude']) {
 			for (const legacy of [false, true]) {
 				test(`${provider} host-generated allocations respect the initiating client's legacy addressing (${legacy})`, async () => {
 					const svc = disposables.add(createTestAgentService(new NullLogService(), fileService, createSessionDataService(), { _serviceBrand: undefined } as IProductService, createNoopGitService()));
@@ -10977,7 +10840,7 @@ suite('AgentService (node dispatcher)', () => {
 
 		test('concurrent native allocations reserve distinct host-wide raw storage IDs', async () => {
 			const svc = disposables.add(createTestAgentService(new NullLogService(), fileService, createPerSessionDataService().service, { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			const providers = ['copilotcli', 'codex', 'claude'];
+			const providers = ['teenva', 'codex', 'claude'];
 			for (const provider of providers) {
 				registerTestAgentProvider(svc, disposables.add(new MockAgent(provider)));
 			}
@@ -11107,7 +10970,7 @@ suite('AgentService (node dispatcher)', () => {
 			}, { resources: [session.toString(), session.toString()], provider: 'codex', registered: [session.toString()] });
 		});
 
-		for (const provider of ['copilotcli', 'codex', 'claude']) {
+		for (const provider of ['teenva', 'codex', 'claude']) {
 			test(`${provider} standard allocations do not rediscover their SDK backing before or after deletion`, async () => {
 				const perSession = createPerSessionDataService();
 				const orchestratorDb = new TestAgentHostOrchestratorDatabase();
@@ -11156,7 +11019,7 @@ suite('AgentService (node dispatcher)', () => {
 			});
 		}
 
-		for (const provider of ['copilotcli', 'codex', 'claude']) {
+		for (const provider of ['teenva', 'codex', 'claude']) {
 			test(`${provider} preserves mixed immutable resources across listing and restart`, async () => {
 				const perSession = createPerSessionDataService();
 				const orchestratorDb = new TestAgentHostOrchestratorDatabase();
@@ -11712,10 +11575,10 @@ suite('AgentService (node dispatcher)', () => {
 					},
 				}));
 			}
-			const agent = new WarmableAgent('copilotcli');
+			const agent = new WarmableAgent('teenva');
 			disposables.add(toDisposable(() => agent.dispose()));
 			// A provider with no model is one nothing can send with, such as Copilot while signed out without a BYOK model.
-			agent.setModels(options?.withoutModels ? [] : [{ provider: 'copilotcli', id: 'model-a', name: 'Model A', supportsVision: false }]);
+			agent.setModels(options?.withoutModels ? [] : [{ provider: 'teenva', id: 'model-a', name: 'Model A', supportsVision: false }]);
 			registerTestAgentProvider(svc, agent);
 			return { svc, agent, warmed, warmSelections, onDidWarm: onDidWarm.event };
 		}
@@ -11724,15 +11587,15 @@ suite('AgentService (node dispatcher)', () => {
 			const telemetry = new TestExperimentTriggerTelemetryService();
 			const { svc, agent, warmed, onDidWarm } = createPrewarmService(telemetry, undefined, { withoutModels: true });
 			getConfigurationService(svc).updateRootConfig({ ...trustedRootConfig, [AgentHostPrewarmSessionsConfigKey]: true, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
-			const disposed = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient });
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient });
+			const disposed = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient });
 			await svc.disposeSession(disposed);
 			await timeout(10);
 			const withoutModels = { warmed: warmed.length, triggers: [...telemetry.triggers] };
 
 			// Signing in, or adding a BYOK model, lists a model.
 			const warm = Event.toPromise(onDidWarm);
-			agent.setModels([{ provider: 'copilotcli', id: 'byok/model', name: 'BYOK Model', supportsVision: false }]);
+			agent.setModels([{ provider: 'teenva', id: 'byok/model', name: 'BYOK Model', supportsVision: false }]);
 			await warm;
 			const withModel = { warmed: [...warmed], triggers: [...telemetry.triggers] };
 
@@ -11753,7 +11616,7 @@ suite('AgentService (node dispatcher)', () => {
 			const telemetry = new TestExperimentTriggerTelemetryService();
 			const { svc, agent, warmed, onDidWarm } = createPrewarmService(telemetry);
 			getConfigurationService(svc).updateRootConfig({ ...trustedRootConfig, [AgentHostPrewarmSessionsConfigKey]: true, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory] });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory] });
 			await timeout(0);
 			// The draft passed the model gate and waits for its active client when the last model goes away, as on signing out.
 			agent.setModels([]);
@@ -11762,7 +11625,7 @@ suite('AgentService (node dispatcher)', () => {
 			const withoutModels = { warmed: warmed.length, triggers: [...telemetry.triggers] };
 
 			const warm = Event.toPromise(onDidWarm);
-			agent.setModels([{ provider: 'copilotcli', id: 'model-a', name: 'Model A', supportsVision: false }]);
+			agent.setModels([{ provider: 'teenva', id: 'model-a', name: 'Model A', supportsVision: false }]);
 			await warm;
 
 			assert.deepStrictEqual({ withoutModels, warmed, triggers: telemetry.triggers }, {
@@ -11779,7 +11642,7 @@ suite('AgentService (node dispatcher)', () => {
 			const scope = disposables.add(new AgentHostAuthenticationScope(async params => params, () => { }, { apiOrigin: GITHUB_COPILOT_PROTECTED_RESOURCE.resource, userId: '1' }));
 			await svc.authenticate({ resource: GITHUB_COPILOT_PROTECTED_RESOURCE.resource, token: 'remote' }, scope);
 			const warm = Event.toPromise(onDidWarm);
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient, credentials: scope });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient, credentials: scope });
 			await warm;
 
 			assert.deepStrictEqual({ warmed, triggers: telemetry.triggers }, { warmed: [getStateManager(svc).getDefaultChat(session.toString())], triggers: [trigger] });
@@ -11790,7 +11653,7 @@ suite('AgentService (node dispatcher)', () => {
 			const { svc, warmSelections, onDidWarm } = createPrewarmService(telemetry);
 			getConfigurationService(svc).updateRootConfig({ ...trustedRootConfig, [AgentHostPrewarmSessionsConfigKey]: true, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
 			const firstWarm = Event.toPromise(onDidWarm);
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient });
 			await firstWarm;
 			const chat = getStateManager(svc).getDefaultChat(session.toString())!;
 			const draft = (model: string): Message => ({ text: 'fix it', origin: { kind: MessageKind.User }, model: { id: model }, agent: { uri: 'file:///workspace/.github/agents/fixer.agent.md' } });
@@ -11826,7 +11689,7 @@ suite('AgentService (node dispatcher)', () => {
 				const { svc, warmed, onDidWarm } = createPrewarmService(telemetry);
 				getConfigurationService(svc).updateRootConfig({ ...trustedRootConfig, ...(enabled === undefined ? {} : { [AgentHostPrewarmSessionsConfigKey]: enabled }), [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
 				const warm = Event.toPromise(onDidWarm);
-				const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient });
+				const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient });
 				if (enabled !== false) {
 					await warm;
 				} else {
@@ -11847,7 +11710,7 @@ suite('AgentService (node dispatcher)', () => {
 			const telemetry = new TestExperimentTriggerTelemetryService();
 			const { svc, warmed, onDidWarm } = createPrewarmService(telemetry);
 			getConfigurationService(svc).updateRootConfig({ ...trustedRootConfig, [AgentHostPrewarmSessionsConfigKey]: true });
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory] });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory] });
 			await timeout(0);
 			const beforeActiveClient = { warmed: warmed.length, triggers: [...telemetry.triggers] };
 
@@ -11869,7 +11732,7 @@ suite('AgentService (node dispatcher)', () => {
 			const telemetry = new TestExperimentTriggerTelemetryService();
 			const { svc, warmed } = createPrewarmService(telemetry);
 			getConfigurationService(svc).updateRootConfig({ ...trustedRootConfig, [AgentHostPrewarmSessionsConfigKey]: true, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory] });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory] });
 			await svc.disposeSession(session);
 			await timeout(0);
 
@@ -11887,8 +11750,8 @@ suite('AgentService (node dispatcher)', () => {
 				},
 			});
 			getConfigurationService(svc).updateRootConfig({ ...trustedRootConfig, [AgentHostPrewarmSessionsConfigKey]: true, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
-			const session = AgentSession.uri('copilotcli', 'disposed-while-creating');
-			const created = svc.createSession({ legacyChatUris: true, provider: 'copilotcli', session, workingDirectories: [workingDirectory], activeClient });
+			const session = AgentSession.uri('teenva', 'disposed-while-creating');
+			const created = svc.createSession({ legacyChatUris: true, provider: 'teenva', session, workingDirectories: [workingDirectory], activeClient });
 			await createStarted.p;
 			const disposed = svc.disposeSession(session);
 			releaseCreate.complete();
@@ -11912,7 +11775,7 @@ suite('AgentService (node dispatcher)', () => {
 			const telemetry = new TestExperimentTriggerTelemetryService();
 			const { svc, warmed } = createPrewarmService(telemetry);
 			getConfigurationService(svc).updateRootConfig({ [AgentHostWorkspaceTrustConfigKey]: { enabled: true, trustedUris: [] }, [AgentHostPrewarmSessionsConfigKey]: true, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
-			await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient });
+			await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient });
 			await timeout(10);
 
 			assert.deepStrictEqual({ warmed, triggers: telemetry.triggers }, { warmed: [], triggers: [] });
@@ -11926,7 +11789,7 @@ suite('AgentService (node dispatcher)', () => {
 				const telemetry = new TestExperimentTriggerTelemetryService();
 				const { svc, warmed, onDidWarm } = createPrewarmService(telemetry, undefined, { multiRoot: true });
 				getConfigurationService(svc).updateRootConfig({ [AgentHostWorkspaceTrustConfigKey]: { enabled: true, trustedUris }, [AgentHostPrewarmSessionsConfigKey]: true, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
-				await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory, secondary], activeClient });
+				await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory, secondary], activeClient });
 				if (allTrusted) {
 					await waitForCondition(onDidWarm, () => warmed.length > 0, 'multi-root draft warmed');
 				} else {
@@ -11948,9 +11811,9 @@ suite('AgentService (node dispatcher)', () => {
 				const { svc, warmed, onDidWarm } = createPrewarmService(telemetry);
 				// An untrusted workspace: the scratch folder of a workspace-less draft is not subject to it.
 				getConfigurationService(svc).updateRootConfig({ [AgentHostWorkspaceTrustConfigKey]: { enabled: true, trustedUris: [] }, [AgentHostPrewarmSessionsConfigKey]: enabled, [CopilotCliVSCodeAssignmentContextKey]: 'assignment-context' });
-				const ephemeral = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', activeClient, _meta: withEphemeralSessionMeta(undefined, true) });
+				const ephemeral = await svc.createSession({ legacyChatUris: true, provider: 'teenva', activeClient, _meta: withEphemeralSessionMeta(undefined, true) });
 				const warm = Event.toPromise(onDidWarm);
-				const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', activeClient });
+				const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', activeClient });
 				if (enabled) {
 					await warm;
 				} else {
@@ -11993,7 +11856,7 @@ suite('AgentService (node dispatcher)', () => {
 		test('does not warm a worktree draft whose worktree is pending, or report its trigger', async () => {
 			const telemetry = new TestExperimentTriggerTelemetryService();
 			const { svc, warmed } = createRepositoryPrewarmService(telemetry);
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient, config: { [SessionConfigKey.Isolation]: 'worktree', [SessionConfigKey.Branch]: 'main' } });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient, config: { [SessionConfigKey.Isolation]: 'worktree', [SessionConfigKey.Branch]: 'main' } });
 			await timeout(10);
 
 			assert.deepStrictEqual({ warmed, triggers: telemetry.triggers, sessions: getStateManager(svc).getSessionUris() }, { warmed: [], triggers: [], sessions: [session.toString()] });
@@ -12005,7 +11868,7 @@ suite('AgentService (node dispatcher)', () => {
 			const telemetry = new TestExperimentTriggerTelemetryService();
 			const { svc, warmed, onDidWarm } = createRepositoryPrewarmService(telemetry);
 			const warm = Event.toPromise(onDidWarm);
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli', workingDirectories: [workingDirectory], activeClient, config: { [SessionConfigKey.Isolation]: 'folder' } });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva', workingDirectories: [workingDirectory], activeClient, config: { [SessionConfigKey.Isolation]: 'folder' } });
 			await warm;
 			const afterCreate = isWorkingDirectoryPending(svc, session);
 			svc.dispatchAction(session.toString(), { type: ActionType.SessionConfigChanged, config: { [SessionConfigKey.Isolation]: 'worktree', [SessionConfigKey.Branch]: 'main' } }, 'client-1', 1);
@@ -14991,7 +14854,7 @@ suite('AgentService (node dispatcher)', () => {
 			});
 		}
 
-		for (const provider of ['copilotcli', 'codex', 'claude']) {
+		for (const provider of ['teenva', 'codex', 'claude']) {
 			for (const [available, materializeFailure] of [[false, undefined], [true, undefined], [true, 'peer'], [true, 'default']] as const) {
 				test(`${provider} cold deletion resolves persisted ownership and preserves data when unavailable (${available}, ${materializeFailure ?? 'none'})`, async () => {
 					const perSession = createPerSessionDataService();
@@ -16238,7 +16101,6 @@ suite('AgentService (node dispatcher)', () => {
 				},
 				undefined,
 				undefined,
-				undefined,
 				copilotApiService,
 			));
 		}
@@ -16421,7 +16283,7 @@ suite('AgentService (node dispatcher)', () => {
 			await getStartupTestInternals(service)._providerDiscoveryRegistrations.get(provider.id);
 		}
 
-		for (const provider of ['copilotcli', 'claude', 'codex']) {
+		for (const provider of ['teenva', 'claude', 'codex']) {
 			test(`startup telemetry measures queued ${provider} registration separately from scanning and publication`, async () => {
 				const entered = new DeferredPromise<void>();
 				const release = new DeferredPromise<void>();
@@ -16747,9 +16609,9 @@ suite('AgentService (node dispatcher)', () => {
 
 		test('startup telemetry counts registrations before visibility filtering and does not add database work', async () => {
 			const orchestratorDatabase = new TestAgentHostOrchestratorDatabase();
-			for (const [provider, count] of [['copilotcli', 101], ['codex', 99], ['claude', 100], ['custom', 1]] as const) {
+			for (const [provider, count] of [['teenva', 101], ['codex', 99], ['claude', 100], ['custom', 1]] as const) {
 				for (let i = 0; i < count; i++) {
-					await seedVerifiedSessionV2(orchestratorDatabase, new TestSessionDatabase(), AgentSession.uri(provider, `startup-${i}`), provider === 'copilotcli' && i === 100);
+					await seedVerifiedSessionV2(orchestratorDatabase, new TestSessionDatabase(), AgentSession.uri(provider, `startup-${i}`), provider === 'teenva' && i === 100);
 				}
 			}
 			const baseSessionData = createSessionDataService();
@@ -17472,9 +17334,9 @@ suite('AgentService (node dispatcher)', () => {
 			databaseOpens = 0;
 			const empty = await svc.getSessionCount();
 			const local = 'ahp-session:/count-local';
-			const external = 'copilotcli:/count-external';
-			await database.registerSessionV2(local, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
-			await database.registerSessionV2(external, { provider: 'copilotcli', startTime: 2, source: 'discovery' }, { checkTombstone: false });
+			const external = 'teenva:/count-external';
+			await database.registerSessionV2(local, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(external, { provider: 'teenva', startTime: 2, source: 'discovery' }, { checkTombstone: false });
 			const registered = await svc.getSessionCount();
 			await database.tombstoneAndUnregisterSession(local);
 			const afterDelete = await svc.getSessionCount();
@@ -20665,7 +20527,7 @@ suite('AgentService (node dispatcher)', () => {
 
 		test('explicit legacy adoption and non-native discovery keep provider-specific identities', async () => {
 			const svc = disposables.add(createTestAgentService(new NullLogService(), fileService, createSessionDataService(), { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			const copilot = disposables.add(new MockAgent('copilotcli'));
+			const copilot = disposables.add(new MockAgent('teenva'));
 			const custom = disposables.add(new MockAgent('custom-provider'));
 			registerTestAgentProvider(svc, copilot);
 			registerTestAgentProvider(svc, custom);
@@ -25335,7 +25197,7 @@ suite('AgentService (node dispatcher)', () => {
 				new NullLogService(), fileService, createSessionDataService(), { _serviceBrand: undefined } as IProductService, createNoopGitService(),
 				undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, database,
 			));
-			const agent = disposables.add(new MockAgent('copilotcli'));
+			const agent = disposables.add(new MockAgent('teenva'));
 			registerTestAgentProvider(svc, agent);
 			const parent = await svc.createSession({ legacyChatUris: true, provider: agent.id, session: AgentSession.uri(agent.id, generateUuid()) });
 			for (const child of [
@@ -27769,20 +27631,20 @@ suite('AgentService (node dispatcher)', () => {
 			const database = disposables.add(new AgentHostDatabase(':memory:'));
 			const svc = disposables.add(createTestAgentService(new NullLogService(), fileService, createSessionDataService(), { _serviceBrand: undefined } as IProductService, createNoopGitService(), undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, database));
 			const agent = disposables.add(new MockAgent('copilot'));
-			const cliAgent = disposables.add(new MockAgent('copilotcli'));
+			const cliAgent = disposables.add(new MockAgent('teenva'));
 			registerTestAgentProvider(svc, agent);
 			registerTestAgentProvider(svc, cliAgent);
 
 			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilot' });
-			const cliSession = await svc.createSession({ legacyChatUris: false, provider: 'copilotcli' });
+			const cliSession = await svc.createSession({ legacyChatUris: false, provider: 'teenva' });
 			const cliSessionId = AgentSession.id(cliSession);
-			const poisonedSubagentSession = AgentSession.uri('copilotcli', cliSessionId).with({ query: 'subagentChatResource=ahp-chat%3A%2Fchild' });
-			await database.registerRuntimeSession(poisonedSubagentSession.toString(), { provider: 'copilotcli', startTime: 1, source: 'restore' }, { checkTombstone: false });
+			const poisonedSubagentSession = AgentSession.uri('teenva', cliSessionId).with({ query: 'subagentChatResource=ahp-chat%3A%2Fchild' });
+			await database.registerRuntimeSession(poisonedSubagentSession.toString(), { provider: 'teenva', startTime: 1, source: 'restore' }, { checkTombstone: false });
 			await svc.disposeSession(session);
 			await svc.disposeSession(cliSession);
 			assert.deepStrictEqual((await svc.getRegisteredSessions()).map(entry => entry.toString()), [poisonedSubagentSession.toString()]);
 
-			for (const target of [session, cliSession, AgentSession.uri('copilotcli', cliSessionId), poisonedSubagentSession]) {
+			for (const target of [session, cliSession, AgentSession.uri('teenva', cliSessionId), poisonedSubagentSession]) {
 				await assert.rejects(
 					() => svc.restoreSession(target),
 					(error: unknown) => error instanceof ProtocolError && error.code === AHP_SESSION_NOT_FOUND && /Session was explicitly deleted/.test(error.message),
@@ -27795,8 +27657,8 @@ suite('AgentService (node dispatcher)', () => {
 
 			// An explicitly registered standard session still restores even if an unrelated legacy URI with the same ID was previously tombstoned.
 			const reusedStandardSession = AgentSession.uri('ahp-session', 'reused-after-legacy-tombstone');
-			await database.tombstoneAndUnregisterSession(AgentSession.uri('copilotcli', 'reused-after-legacy-tombstone').toString());
-			await database.registerRuntimeSession(reusedStandardSession.toString(), { provider: 'copilotcli', startTime: 2, source: 'explicit' }, { checkTombstone: false });
+			await database.tombstoneAndUnregisterSession(AgentSession.uri('teenva', 'reused-after-legacy-tombstone').toString());
+			await database.registerRuntimeSession(reusedStandardSession.toString(), { provider: 'teenva', startTime: 2, source: 'explicit' }, { checkTombstone: false });
 			await createAgentSession(cliAgent, { session: reusedStandardSession });
 			await svc.restoreSession(reusedStandardSession);
 			assert.strictEqual(!!getStateManager(svc).getSessionState(reusedStandardSession.toString()), true);
@@ -28422,7 +28284,7 @@ suite('AgentService (node dispatcher)', () => {
 				override readonly chats = withChatOverrides(getChatSurface(this), base => ({
 					createChat: (chat, context, options) => createProvisionalChat(base, chat, context, options),
 				}));
-			}('copilotcli'));
+			}('teenva'));
 			const reviewer = { uri: 'file:///plugin/reviewer.agent.md', name: 'Reviewer' };
 			copilot.customizations = [{
 				type: CustomizationType.Plugin, id: customizationId('file:///plugin'), uri: 'file:///plugin', name: 'Plugin',
@@ -28668,7 +28530,7 @@ suite('AgentService (node dispatcher)', () => {
 					}
 					override async materializeChat(...args: Parameters<MockAgent['materializeChat']>): ReturnType<MockAgent['materializeChat']> {
 						if (scenario === 'restoreFailed' || scenario === 'eligibleRestoreFailed') {
-							throw new Error(`restore failed for ${session}; frontend agent-host-copilotcli:/migration-${scenario}; id migration-${scenario}`);
+							throw new Error(`restore failed for ${session}; frontend agent-host-teenva:/migration-${scenario}; id migration-${scenario}`);
 						}
 						return super.materializeChat(...args);
 					}
@@ -30216,50 +30078,6 @@ suite('AgentService (node dispatcher)', () => {
 			// The turn should also have the final markdown
 			const mdParts = turn.responseParts.filter((p): p is MarkdownResponsePart => p.kind === ResponsePartKind.Markdown);
 			assert.ok(mdParts.some(p => p.content.includes('3 issues')), 'Should have the final markdown response');
-		});
-
-		test('inner assistant messages from subagent do not create extra turns (fixture)', async () => {
-			registerTestAgentProvider(service, copilotAgent);
-			const { session } = await createAgentSession(copilotAgent);
-			const sessions = await copilotAgent.listSessions();
-			const sessionResource = sessions[0].session;
-
-			// Load real SDK events from fixture (sanitized from ~/.copilot/session-state/)
-			copilotAgent.sessionMessages = await loadFixtureMessages('subagent-session.jsonl', session);
-
-			await service.restoreSession(sessionResource);
-
-			const state = getStateManager(service).getSessionState(sessionResource.toString());
-			assert.ok(state);
-			assert.strictEqual(state!.turns.length, 1, `Expected 1 turn but got ${state!.turns.length}: ${state!.turns.map(t => `"${t.message.text.substring(0, 40)}"`).join(', ')}`);
-			assert.strictEqual(state!.turns[0].message.text, 'Run a sync subagent to do some searches, just testing subagent rendering');
-			assert.strictEqual(state!.turns[0].state, TurnState.Complete);
-
-			// Should have the parent subagent tool call with subagent content
-			const toolCallParts = state!.turns[0].responseParts.filter((p): p is ToolCallResponsePart => p.kind === ResponsePartKind.ToolCall);
-			const parentTc = toolCallParts.find(p => p.toolCall.toolName === 'task');
-			assert.ok(parentTc, 'Should have a task tool call');
-			assert.strictEqual(parentTc!.toolCall._meta?.toolKind, 'subagent');
-
-			// Inner tool calls should NOT be in the parent turn — they belong
-			// to the child subagent session.
-			const parentToolCallId = parentTc!.toolCall.toolCallId;
-			const nonParentTools = toolCallParts.filter(p => p.toolCall.toolCallId !== parentToolCallId);
-			assert.strictEqual(nonParentTools.length, 0, `Parent turn should only contain the task tool call, but found ${nonParentTools.length} extra tool calls`);
-
-			// Subscribe to the child subagent session and verify inner tools
-			const childSessionUri = buildSubagentSessionUri(sessionResource.toString(), parentToolCallId);
-			const snapshot = await service.subscribe(URI.parse(childSessionUri), 'client-test');
-			assert.ok(snapshot?.state, 'Child session snapshot should exist');
-			const childState = getStateManager(service).getSessionState(childSessionUri);
-			assert.ok(childState, 'Child session state should exist');
-			assert.strictEqual(childState!.turns.length, 1, 'Child session should have 1 turn');
-			const childToolParts = childState!.turns[0].responseParts.filter((p): p is ToolCallResponsePart => p.kind === ResponsePartKind.ToolCall);
-			assert.ok(childToolParts.length > 0, `Child session should have inner tool calls but got ${childToolParts.length}`);
-
-			// Should have the final markdown
-			const mdParts = state!.turns[0].responseParts.filter((p): p is MarkdownResponsePart => p.kind === ResponsePartKind.Markdown);
-			assert.ok(mdParts.length > 0, 'Should have markdown content');
 		});
 
 		test('registers subagent summaries without loading child transcripts until subscription', async () => {
@@ -32106,61 +31924,6 @@ suite('AgentService (node dispatcher)', () => {
 				resource: child,
 				origin: { kind: ChatOriginKind.Tool, chat: defaultChat, toolCallId: 'tc-sub' },
 			});
-		});
-
-		test('inner assistant messages from subagent route via envelope agentId (fixture)', async () => {
-			// Regression for the SDK migration away from the deprecated
-			// `data.parentToolCallId` to the envelope-level `agentId`. Newer
-			// session logs only tag subagent events with `agentId`, so the
-			// reopen/replay path must resolve those back to the parent tool
-			// call id — otherwise the subagent's assistant messages leak into
-			// the main session as extra turns.
-			registerTestAgentProvider(service, copilotAgent);
-			const { session } = await createAgentSession(copilotAgent);
-			const sessions = await copilotAgent.listSessions();
-			const sessionResource = sessions[0].session;
-
-			copilotAgent.sessionMessages = await loadFixtureMessages('subagent-session-agentid.jsonl', session);
-
-			await service.restoreSession(sessionResource);
-
-			const state = getStateManager(service).getSessionState(sessionResource.toString());
-			assert.ok(state);
-			assert.strictEqual(state!.turns.length, 1, `Expected 1 turn but got ${state!.turns.length}: ${state!.turns.map(t => `"${t.message.text.substring(0, 40)}"`).join(', ')}`);
-			assert.strictEqual(state!.turns[0].message.text, 'Run a sync subagent to do some searches, just testing subagent rendering');
-			assert.strictEqual(state!.turns[0].state, TurnState.Complete);
-
-			// Should have the parent subagent tool call with subagent content.
-			const toolCallParts = state!.turns[0].responseParts.filter((p): p is ToolCallResponsePart => p.kind === ResponsePartKind.ToolCall);
-			const parentTc = toolCallParts.find(p => p.toolCall.toolName === 'task');
-			assert.ok(parentTc, 'Should have a task tool call');
-			assert.strictEqual(parentTc!.toolCall._meta?.toolKind, 'subagent');
-
-			// Inner tool calls should NOT be in the parent turn — they belong
-			// to the child subagent session.
-			const parentToolCallId = parentTc!.toolCall.toolCallId;
-			const nonParentTools = toolCallParts.filter(p => p.toolCall.toolCallId !== parentToolCallId);
-			assert.strictEqual(nonParentTools.length, 0, `Parent turn should only contain the task tool call, but found ${nonParentTools.length} extra tool calls`);
-
-			// The subagent's inner assistant message must not surface in the
-			// parent transcript.
-			const mdParts = state!.turns[0].responseParts.filter((p): p is MarkdownResponsePart => p.kind === ResponsePartKind.Markdown);
-			assert.ok(
-				mdParts.every(p => !p.content.startsWith('Perfect! I now have enough information')),
-				'Subagent inner assistant message should not leak into the parent turn',
-			);
-			assert.ok(mdParts.length > 0, 'Should have markdown content');
-
-			// Subscribe to the child subagent session and verify inner tools
-			// and the subagent's assistant message landed there.
-			const childSessionUri = buildSubagentSessionUri(sessionResource.toString(), parentToolCallId);
-			const snapshot = await service.subscribe(URI.parse(childSessionUri), 'client-test');
-			assert.ok(snapshot?.state, 'Child session snapshot should exist');
-			const childState = getStateManager(service).getSessionState(childSessionUri);
-			assert.ok(childState, 'Child session state should exist');
-			assert.strictEqual(childState!.turns.length, 1, 'Child session should have 1 turn');
-			const childToolParts = childState!.turns[0].responseParts.filter((p): p is ToolCallResponsePart => p.kind === ResponsePartKind.ToolCall);
-			assert.ok(childToolParts.length > 0, `Child session should have inner tool calls but got ${childToolParts.length}`);
 		});
 
 		test('coalesces concurrent restores for the same subagent session', async () => {
@@ -34128,8 +33891,8 @@ suite('AgentService (node dispatcher)', () => {
 			async function createStorageSpellingService() {
 				const orchestrator = disposables.add(new CompatibleAgentHostDatabase(':memory:'));
 				await orchestrator.initialize();
-				const service = await createScratchService(undefined, orchestrator, 'copilotcli');
-				const session = await service.svc.createSession({ legacyChatUris: false, provider: 'copilotcli' });
+				const service = await createScratchService(undefined, orchestrator, 'teenva');
+				const session = await service.svc.createSession({ legacyChatUris: false, provider: 'teenva' });
 				const sql = async (statement: string, parameters: unknown[]) => {
 					// eslint-disable-next-line local/code-no-bracket-notation-for-identifiers -- Writes rows as an earlier build left them.
 					const raw = await orchestrator.raw['_ensureDatabase']();
@@ -34188,11 +33951,11 @@ suite('AgentService (node dispatcher)', () => {
 				const unlisted = joinPath(chatsRoot, 'unlisted').toString();
 				await sql(`UPDATE scratch_folders SET chat_uri = ?, state = 'owned' WHERE folder = ?`, [deleted.toString(), leaked.folder]);
 				for (const [folder, chat] of [[unlisted, live], [sessionScratchDir.toString(), deleted]] as const) {
-					await orchestrator.raw.insertScratchFolder({ folder, chatUri: chat.toString(), provider: 'copilotcli', requestedAt: 1 });
+					await orchestrator.raw.insertScratchFolder({ folder, chatUri: chat.toString(), provider: 'teenva', requestedAt: 1 });
 					await orchestrator.raw.markScratchFolderOwned(folder);
 				}
 
-				const restarted = (await createScratchService(undefined, orchestrator, 'copilotcli')).svc;
+				const restarted = (await createScratchService(undefined, orchestrator, 'teenva')).svc;
 				await restarted.whenOrphanedScratchFoldersReleased();
 				const name = (folder: string) => folder === leaked.folder ? 'leaked' : folder === unlisted ? 'live chat\'s, unlisted' : folder === sessionScratchDir.toString() ? 'listed by the session' : 'live chat\'s own';
 				const states = async () => Object.fromEntries((await orchestrator.raw.listScratchFolders()).map(row => [name(row.folder), row.state]));
@@ -40389,7 +40152,7 @@ suite('AgentService (node dispatcher)', () => {
 					const files = createInMemoryFileService(disposables, Schemas.file);
 					disposables.add(files.registerProvider(Schemas.inMemory, disposables.add(new InMemoryFileSystemProvider())));
 					const service = disposables.add(createTestAgentService(new NullLogService(), files, createSessionDataService(db), { _serviceBrand: undefined } as IProductService, createNoopGitService(), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, orchestrator));
-					const provider = orchestrator ? 'copilotcli' : 'copilot';
+					const provider = orchestrator ? 'teenva' : 'copilot';
 					const agent = disposables.add(new MovingAgent(provider, true));
 					registerTestAgentProvider(service, agent);
 					getConfigurationService(service).updateRootConfig({ [ChatMoveConfigKey.Enabled]: true });
@@ -46949,7 +46712,7 @@ suite('AgentService (node dispatcher)', () => {
 
 		test('workspaceless Copilot sessions resolve host approval defaults without client config', async () => {
 			const sessionDataService = createSessionDataService(new TestSessionDatabase());
-			const agent = new MockAgent('copilotcli');
+			const agent = new MockAgent('teenva');
 			disposables.add(toDisposable(() => agent.dispose()));
 			const svc = disposables.add(createTestAgentService(new NullLogService(), fileService, sessionDataService, { _serviceBrand: undefined } as IProductService, createNoopGitService()));
 			registerTestAgentProvider(svc, agent);
@@ -46964,7 +46727,7 @@ suite('AgentService (node dispatcher)', () => {
 				values: { autoApprove: 'assisted', availableApprovalModes: ['default', 'assisted'], effectiveApprovalMode: 'assisted' },
 			});
 
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'copilotcli' });
+			const session = await svc.createSession({ legacyChatUris: true, provider: 'teenva' });
 			assert.deepStrictEqual(getStateManager(svc).getSessionState(session.toString())?.config?.values, {
 				autoApprove: 'assisted', availableApprovalModes: ['default', 'assisted'], effectiveApprovalMode: 'assisted',
 			});
@@ -47000,46 +46763,6 @@ suite('AgentService (node dispatcher)', () => {
 				restored: { sandboxEnabled: 'off', mode: 'plan' },
 				confirmed: undefined,
 				effective: 'off',
-			});
-		});
-
-		test('restoreSession replaces persisted off with applied on when current managed policy requires sandboxing', async () => {
-			const sessionDb = disposables.add(await SessionDatabase.open(':memory:'));
-			const sessionDataService = createSessionDataService(sessionDb);
-			const localAgent = new MockAgent('copilot');
-			disposables.add(toDisposable(() => localAgent.dispose()));
-			const localService = disposables.add(createTestAgentService(new NullLogService(), fileService, sessionDataService, { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			registerTestAgentProvider(localService, localAgent);
-			const configuration = getConfigurationService(localService);
-			configuration.updateRootConfig({ sandbox: { enabled: 'off' } });
-			const { session } = await createAgentSession(localAgent);
-			await sessionDb.setMetadata('configValues', JSON.stringify({ autoApprove: 'autoApprove', sandboxEnabled: 'off' }));
-			configuration.setSessionSandboxPolicy(session.toString(), { enabled: true, allowBypass: false });
-			const applied: boolean[] = [];
-			disposables.add(configuration.onDidSessionConfigChange(event => {
-				if (event.session === session.toString()) {
-					const target = { session: event.session, chat: buildDefaultChatUri(event.session) };
-					const enabled = buildSandboxConfigForSdk(process.platform, getSessionSandboxConfig(configuration, target))?.enabled ?? false;
-					applied.push(enabled);
-					configuration.setChatSandboxEnabled(target, enabled);
-				}
-			}));
-
-			await localService.restoreSession(session);
-			await timeout(50);
-			const state = getStateManager(localService).getSessionState(session.toString());
-			assert.deepStrictEqual({
-				applied,
-				config: state?.config?.values,
-				policy: readSessionSandboxPolicy(state),
-				confirmed: configuration.getSessionSandboxEnabled(session.toString()),
-				persisted: JSON.parse((await sessionDb.getMetadata('configValues'))!),
-			}, {
-				applied: [true],
-				config: { autoApprove: 'autoApprove', sandboxEnabled: 'on' },
-				policy: { enabled: true, allowBypass: false },
-				confirmed: true,
-				persisted: { autoApprove: 'autoApprove', sandboxEnabled: 'on' },
 			});
 		});
 

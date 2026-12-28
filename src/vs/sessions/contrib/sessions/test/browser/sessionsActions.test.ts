@@ -2555,7 +2555,7 @@ suite('Sessions - Actions', () => {
 				const activeSession = observableValue('activeSession', upcastPartial<ITestSessionWithChat>({
 					...session,
 					providerId: `agenthost-${agentHostAuthority(containerAddress)}`,
-					sessionType: 'copilotcli',
+					sessionType: 'teenva',
 					workspace: constObservable(workspace),
 					isQuickChat: constObservable(false),
 				}));
@@ -2582,7 +2582,7 @@ suite('Sessions - Actions', () => {
 							...session,
 							sessionId: `draft-${requests.length}`,
 							providerId: sourceProviderId,
-							sessionType: 'copilotcli',
+							sessionType: 'teenva',
 							workspace: constObservable({
 								...workspace,
 								uri: sourceFolder,

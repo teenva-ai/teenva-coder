@@ -70,11 +70,11 @@ suite('openSessionLink', () => {
 	});
 
 	test('builds a link from a backend session URI', () => {
-		assert.strictEqual(buildOpenSessionLinkUri('copilotcli:/abc-123'), 'agent-host-session://copilotcli/abc-123');
+		assert.strictEqual(buildOpenSessionLinkUri('teenva:/abc-123'), 'agent-host-session://teenva/abc-123');
 	});
 
 	test('round-trips backend session URI', () => {
-		const backend = 'copilotcli:/abc-123';
+		const backend = 'teenva:/abc-123';
 		const parsed = parseOpenSessionLinkUri(buildOpenSessionLinkUri(backend));
 		assert.strictEqual(parsed?.toString(), URI.parse(backend).toString());
 	});
@@ -88,7 +88,7 @@ suite('openSessionLink', () => {
 	});
 
 	test('preserves advertised session schemes rather than applying native provider aliases', () => {
-		const sessions = ['copilotcli:/same-id', 'ahp-session:/same-id', 'custom-provider:/same-id'];
+		const sessions = ['teenva:/same-id', 'ahp-session:/same-id', 'custom-provider:/same-id'];
 		assert.deepStrictEqual(sessions.map(session => ({
 			link: buildOpenSessionLinkUri(session),
 			restored: parseOpenSessionLinkUri(buildOpenSessionLinkUri(session))?.toString(),
@@ -99,31 +99,31 @@ suite('openSessionLink', () => {
 	});
 
 	test('builds and parses an external Agents window session link', () => {
-		const external = buildExternalOpenSessionLinkUri('vscode-insiders', 'copilotcli:/abc-123', 'chat-9', 'turn-7');
+		const external = buildExternalOpenSessionLinkUri('vscode-insiders', 'teenva:/abc-123', 'chat-9', 'turn-7');
 		assert.deepStrictEqual({
 			external,
 			internal: parseExternalOpenSessionLinkUri(external, 'vscode-insiders')?.toString(true),
 		}, {
-			external: 'vscode-insiders://agents/agent-host-session/copilotcli/abc-123/chat/chat-9?turn=turn-7',
-			internal: 'agent-host-session://copilotcli/abc-123?chat=chat-9&turn=turn-7',
+			external: 'vscode-insiders://agents/agent-host-session/teenva/abc-123/chat/chat-9?turn=turn-7',
+			internal: 'agent-host-session://teenva/abc-123?chat=chat-9&turn=turn-7',
 		});
 	});
 
 	test('encodes chat ids as path segments in external links', () => {
-		const external = buildExternalOpenSessionLinkUri('vscode-insiders', 'copilotcli:/abc-123', 'chat/9');
+		const external = buildExternalOpenSessionLinkUri('vscode-insiders', 'teenva:/abc-123', 'chat/9');
 		const internal = parseExternalOpenSessionLinkUri(external, 'vscode-insiders');
 
 		assert.deepStrictEqual({
 			external,
 			chatId: internal && parseOpenSessionLinkChatId(internal),
 		}, {
-			external: 'vscode-insiders://agents/agent-host-session/copilotcli/abc-123/chat/chat%252F9',
+			external: 'vscode-insiders://agents/agent-host-session/teenva/abc-123/chat/chat%252F9',
 			chatId: 'chat/9',
 		});
 	});
 
 	test('preserves percent escapes in opaque session ids', () => {
-		const backend = URI.from({ scheme: 'copilotcli', path: '/abc%2Fdef' });
+		const backend = URI.from({ scheme: 'teenva', path: '/abc%2Fdef' });
 		const external = buildExternalOpenSessionLinkUri('vscode-insiders', backend);
 		const internal = parseExternalOpenSessionLinkUri(external, 'vscode-insiders');
 
@@ -131,35 +131,35 @@ suite('openSessionLink', () => {
 			external,
 			backend: internal && parseOpenSessionLinkUri(internal)?.toString(),
 		}, {
-			external: 'vscode-insiders://agents/agent-host-session/copilotcli/abc%252Fdef',
-			backend: 'copilotcli:/abc%252Fdef',
+			external: 'vscode-insiders://agents/agent-host-session/teenva/abc%252Fdef',
+			backend: 'teenva:/abc%252Fdef',
 		});
 	});
 
 	test('rejects invalid external Agents window session links', () => {
 		assert.deepStrictEqual([
-			parseExternalOpenSessionLinkUri('vscode://agents/agent-host-session/copilotcli/abc-123', 'vscode-insiders'),
-			parseExternalOpenSessionLinkUri('vscode-insiders://extensions/agent-host-session/copilotcli/abc-123', 'vscode-insiders'),
-			parseExternalOpenSessionLinkUri('vscode-insiders://agents/session/copilotcli/abc-123', 'vscode-insiders'),
-			parseExternalOpenSessionLinkUri('vscode-insiders://agents/agent-host-session/copilotcli', 'vscode-insiders'),
+			parseExternalOpenSessionLinkUri('vscode://agents/agent-host-session/teenva/abc-123', 'vscode-insiders'),
+			parseExternalOpenSessionLinkUri('vscode-insiders://extensions/agent-host-session/teenva/abc-123', 'vscode-insiders'),
+			parseExternalOpenSessionLinkUri('vscode-insiders://agents/session/teenva/abc-123', 'vscode-insiders'),
+			parseExternalOpenSessionLinkUri('vscode-insiders://agents/agent-host-session/teenva', 'vscode-insiders'),
 			parseExternalOpenSessionLinkUri('vscode-insiders://agents/agent-host-session//abc-123', 'vscode-insiders'),
-			parseExternalOpenSessionLinkUri('vscode-insiders://agents/agent-host-session/copilotcli/abc-123/chat/', 'vscode-insiders'),
+			parseExternalOpenSessionLinkUri('vscode-insiders://agents/agent-host-session/teenva/abc-123/chat/', 'vscode-insiders'),
 		], [undefined, undefined, undefined, undefined, undefined, undefined]);
 	});
 
 	test('carries an optional chat id', () => {
-		const link = buildOpenSessionLinkUri('copilotcli:/abc-123', 'chat-9');
-		assert.strictEqual(link, 'agent-host-session://copilotcli/abc-123?chat=chat-9');
-		assert.strictEqual(parseOpenSessionLinkUri(link)?.toString(), URI.parse('copilotcli:/abc-123').toString());
+		const link = buildOpenSessionLinkUri('teenva:/abc-123', 'chat-9');
+		assert.strictEqual(link, 'agent-host-session://teenva/abc-123?chat=chat-9');
+		assert.strictEqual(parseOpenSessionLinkUri(link)?.toString(), URI.parse('teenva:/abc-123').toString());
 		assert.strictEqual(parseOpenSessionLinkChatId(link), 'chat-9');
-		assert.strictEqual(parseOpenSessionLinkChatId(buildOpenSessionLinkUri('copilotcli:/abc-123')), undefined);
+		assert.strictEqual(parseOpenSessionLinkChatId(buildOpenSessionLinkUri('teenva:/abc-123')), undefined);
 	});
 
 	test('preserves reserved characters in chat ids through URI parsing', () => {
 		const chatIds = ['other-chat://example/peer?scope=one&view=two#thread', 'other-chat:/peer?scope%3Done'];
 		assert.deepStrictEqual(chatIds.map(chatId => {
-			const link = buildOpenSessionLinkUri('copilotcli:/abc-123', chatId, undefined, 'remote');
-			const external = buildExternalOpenSessionLinkUri('vscode-insiders', 'copilotcli:/abc-123', chatId, undefined, 'remote');
+			const link = buildOpenSessionLinkUri('teenva:/abc-123', chatId, undefined, 'remote');
+			const external = buildExternalOpenSessionLinkUri('vscode-insiders', 'teenva:/abc-123', chatId, undefined, 'remote');
 			const restored = parseExternalOpenSessionLinkUri(external, 'vscode-insiders');
 			return [
 				parseOpenSessionLinkChatId(link),
@@ -170,28 +170,28 @@ suite('openSessionLink', () => {
 	});
 
 	test('carries an optional chat and turn id', () => {
-		const link = buildOpenSessionLinkUri('copilotcli:/abc-123', 'chat-9', 'turn-7');
-		assert.strictEqual(link, 'agent-host-session://copilotcli/abc-123?chat=chat-9&turn=turn-7');
+		const link = buildOpenSessionLinkUri('teenva:/abc-123', 'chat-9', 'turn-7');
+		assert.strictEqual(link, 'agent-host-session://teenva/abc-123?chat=chat-9&turn=turn-7');
 		assert.strictEqual(parseOpenSessionLinkChatId(link), 'chat-9');
 		assert.strictEqual(parseOpenSessionLinkTurnId(link), 'turn-7');
 	});
 
 	test('normalizes the default chat id to a session-only link', () => {
-		assert.strictEqual(buildOpenSessionLinkUri('copilotcli:/abc-123', 'default'), 'agent-host-session://copilotcli/abc-123');
+		assert.strictEqual(buildOpenSessionLinkUri('teenva:/abc-123', 'default'), 'agent-host-session://teenva/abc-123');
 	});
 
 	test('parseOpenSessionLinkChatId treats chat=default as absent', () => {
-		assert.strictEqual(parseOpenSessionLinkChatId('agent-host-session://copilotcli/abc-123?chat=default'), undefined);
-		assert.strictEqual(parseOpenSessionLinkChatId('agent-host-session://copilotcli/abc-123?chat=peer1'), 'peer1');
-		assert.strictEqual(parseOpenSessionLinkChatId('agent-host-session://copilotcli/abc-123?chat=%ZZ'), undefined);
+		assert.strictEqual(parseOpenSessionLinkChatId('agent-host-session://teenva/abc-123?chat=default'), undefined);
+		assert.strictEqual(parseOpenSessionLinkChatId('agent-host-session://teenva/abc-123?chat=peer1'), 'peer1');
+		assert.strictEqual(parseOpenSessionLinkChatId('agent-host-session://teenva/abc-123?chat=%ZZ'), undefined);
 	});
 
 	test('classifies session and chat links with stable kinds', () => {
 		assert.deepStrictEqual({
-			session: AGENT_HOST_SESSION_ONLY_LINK_PATTERN.test('agent-host-session://copilotcli/abc-123'),
-			sessionAsChat: AGENT_HOST_CHAT_LINK_PATTERN.test('agent-host-session://copilotcli/abc-123'),
-			chatAsSession: AGENT_HOST_SESSION_ONLY_LINK_PATTERN.test('agent-host-session://copilotcli/abc-123?chat=peer1'),
-			chat: AGENT_HOST_CHAT_LINK_PATTERN.test('agent-host-session://copilotcli/abc-123?chat=peer1'),
+			session: AGENT_HOST_SESSION_ONLY_LINK_PATTERN.test('agent-host-session://teenva/abc-123'),
+			sessionAsChat: AGENT_HOST_CHAT_LINK_PATTERN.test('agent-host-session://teenva/abc-123'),
+			chatAsSession: AGENT_HOST_SESSION_ONLY_LINK_PATTERN.test('agent-host-session://teenva/abc-123?chat=peer1'),
+			chat: AGENT_HOST_CHAT_LINK_PATTERN.test('agent-host-session://teenva/abc-123?chat=peer1'),
 		}, {
 			session: true,
 			sessionAsChat: false,
@@ -201,22 +201,22 @@ suite('openSessionLink', () => {
 	});
 
 	test('buildOpenSessionLinkForChat links chats into their recorded owner, not the session their URIs encode', () => {
-		const owner = 'copilotcli:/abc-123';
-		const encoded = 'copilotcli:/encoded';
+		const owner = 'teenva:/abc-123';
+		const encoded = 'teenva:/encoded';
 		const defaultChat = buildDefaultChatUri(encoded);
 		assert.deepStrictEqual({
 			defaultChat: buildOpenSessionLinkForChat(owner, defaultChat, defaultChat, undefined),
 			peerChat: buildOpenSessionLinkForChat(owner, buildChatUri(encoded, 'peer1'), defaultChat, undefined),
 			bareSession: buildOpenSessionLinkForChat(owner, owner, defaultChat, undefined),
 		}, {
-			defaultChat: 'agent-host-session://copilotcli/abc-123',
-			peerChat: 'agent-host-session://copilotcli/abc-123?chat=peer1',
-			bareSession: 'agent-host-session://copilotcli/abc-123',
+			defaultChat: 'agent-host-session://teenva/abc-123',
+			peerChat: 'agent-host-session://teenva/abc-123?chat=peer1',
+			bareSession: 'agent-host-session://teenva/abc-123',
 		});
 	});
 
 	test('buildOpenSessionLinkForChat decides the default chat from the recorded default, not the URI shape', () => {
-		const owner = 'copilotcli:/abc-123';
+		const owner = 'teenva:/abc-123';
 		const nonShapedDefault = buildChatUri(owner, 'main');
 		const recreatedDefault = URI.parse(buildDefaultChatUri(owner)).with({ query: 'generation=1' }).toString();
 		const defaultIdPeer = buildDefaultChatUri(owner);
@@ -227,15 +227,15 @@ suite('openSessionLink', () => {
 			defaultIdPeer: buildOpenSessionLinkForChat(owner, defaultIdPeer, recreatedDefault, undefined),
 			peer: buildOpenSessionLinkForChat(owner, buildChatUri(owner, 'peer1'), nonShapedDefault, undefined),
 		}, {
-			nonShapedDefault: 'agent-host-session://copilotcli/abc-123',
-			recreatedDefault: 'agent-host-session://copilotcli/abc-123',
-			defaultIdPeer: `agent-host-session://copilotcli/abc-123?chat=${encodeURIComponent(defaultIdPeer)}`,
-			peer: 'agent-host-session://copilotcli/abc-123?chat=peer1',
+			nonShapedDefault: 'agent-host-session://teenva/abc-123',
+			recreatedDefault: 'agent-host-session://teenva/abc-123',
+			defaultIdPeer: `agent-host-session://teenva/abc-123?chat=${encodeURIComponent(defaultIdPeer)}`,
+			peer: 'agent-host-session://teenva/abc-123?chat=peer1',
 		});
 	});
 
 	test('buildOpenSessionLinkForChat qualifies the link with the owning connection', () => {
-		const owner = 'copilotcli:/abc-123';
+		const owner = 'teenva:/abc-123';
 		const defaultChat = buildChatUri(owner, 'main');
 		const connectionAuthority = 'remote.example__1';
 		const links = {
@@ -248,9 +248,9 @@ suite('openSessionLink', () => {
 			parsed: Object.values(links).map(link => link && { session: parseOpenSessionLinkUri(link)?.toString(), chat: parseOpenSessionLinkChatId(link), connectionAuthority: parseOpenSessionLinkConnectionAuthority(link) }),
 		}, {
 			links: {
-				defaultChat: 'agent-host-session://copilotcli/abc-123?connectionAuthority=remote.example__1',
-				peer: 'agent-host-session://copilotcli/abc-123?connectionAuthority=remote.example__1&chat=peer1',
-				bareSession: 'agent-host-session://copilotcli/abc-123?connectionAuthority=remote.example__1',
+				defaultChat: 'agent-host-session://teenva/abc-123?connectionAuthority=remote.example__1',
+				peer: 'agent-host-session://teenva/abc-123?connectionAuthority=remote.example__1&chat=peer1',
+				bareSession: 'agent-host-session://teenva/abc-123?connectionAuthority=remote.example__1',
 			},
 			parsed: [
 				{ session: owner, chat: undefined, connectionAuthority },
@@ -262,8 +262,8 @@ suite('openSessionLink', () => {
 
 	test('returns undefined for non-session-link URIs', () => {
 		assert.strictEqual(parseOpenSessionLinkUri('https://example.com/x'), undefined);
-		assert.strictEqual(parseOpenSessionLinkUri('copilotcli:/abc'), undefined);
-		assert.strictEqual(parseOpenSessionLinkUri('agent-host-session://copilotcli/'), undefined);
+		assert.strictEqual(parseOpenSessionLinkUri('teenva:/abc'), undefined);
+		assert.strictEqual(parseOpenSessionLinkUri('agent-host-session://teenva/'), undefined);
 	});
 
 	test('creates generic link presentations for agent sessions', () => {

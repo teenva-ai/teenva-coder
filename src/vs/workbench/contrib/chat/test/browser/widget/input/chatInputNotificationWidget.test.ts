@@ -213,8 +213,8 @@ suite('ChatInputNotificationWidget', () => {
 	});
 
 	test('reactively applies session resource filter when the session changes', () => {
-		const firstSession = URI.parse('vscode-chat-session://agent-host-copilotcli/session-1');
-		const secondSession = URI.parse('vscode-chat-session://agent-host-copilotcli/session-2');
+		const firstSession = URI.parse('vscode-chat-session://agent-host-teenva/session-1');
+		const secondSession = URI.parse('vscode-chat-session://agent-host-teenva/session-2');
 		const currentSessionType = observableValue<string | undefined>('currentSessionType', SessionType.AgentHostCopilot);
 		const currentSessionResource = observableValue<URI | undefined>('currentSessionResource', firstSession);
 		const notificationService = createNotificationService();
@@ -351,9 +351,9 @@ suite('ChatInputNotificationWidget', () => {
 			this: typeof harness,
 			event?: { previousSessionResource: URI | undefined; currentSessionResource: URI | undefined },
 		) => void;
-		const untitled = URI.parse('agent-host-copilotcli:/untitled-1');
-		const materialized = URI.parse('agent-host-copilotcli:/session-1');
-		const second = URI.parse('agent-host-copilotcli:/session-2');
+		const untitled = URI.parse('agent-host-teenva:/untitled-1');
+		const materialized = URI.parse('agent-host-teenva:/session-1');
+		const second = URI.parse('agent-host-teenva:/session-2');
 
 		update.call(harness);
 		const firstSession = deferredNotificationsEnabled.get();
@@ -486,8 +486,8 @@ suite('ChatInputNotificationWidget', () => {
 	});
 
 	test('auto-dismiss on message only applies to the sending session', () => {
-		const firstSession = URI.parse('vscode-chat-session://agent-host-copilotcli/session-1');
-		const secondSession = URI.parse('vscode-chat-session://agent-host-copilotcli/session-2');
+		const firstSession = URI.parse('vscode-chat-session://agent-host-teenva/session-1');
+		const secondSession = URI.parse('vscode-chat-session://agent-host-teenva/session-2');
 		const notificationService = createNotificationService();
 
 		for (const [id, sessionResource] of [['first', firstSession], ['second', secondSession]] as const) {
@@ -1291,7 +1291,7 @@ suite('ChatInputNotificationWidget', () => {
 	});
 
 	test('matches Agent Host notifications against the resource scheme', () => {
-		const sessionResource = URI.from({ scheme: 'agent-host-copilotcli', path: '/untitled-session' });
+		const sessionResource = URI.from({ scheme: 'agent-host-teenva', path: '/untitled-session' });
 		const { notificationService, widget } = createWidget({
 			delegate: { modelTargetChatSessionType: constObservable(getChatSessionType(sessionResource)) },
 		});
@@ -1300,7 +1300,7 @@ suite('ChatInputNotificationWidget', () => {
 			id: 'agent-host-promo',
 			message: 'Agent Host promo',
 			actions: [],
-			sessionTypes: ['agent-host-copilotcli'],
+			sessionTypes: ['agent-host-teenva'],
 		});
 
 		assert.strictEqual(widget.domNode.querySelector('.chat-input-notification-header')?.textContent, 'Agent Host promo');

@@ -2626,7 +2626,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		}
 		if (error.errorType === 'CodexThreadInUse') {
 			return {
-				message: localize('agentHost.codexThreadInUse', "{0} Then send your message again in VS Code. Your message has not been sent.", codexWriterLockMessage()),
+				message: localize('agentHost.codexThreadInUse', "{0} Then send your message again in Teenva Coder. Your message has not been sent.", codexWriterLockMessage()),
 				isExpectedError: true,
 			};
 		}
@@ -4766,7 +4766,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		// surface the per-subagent total on its tool hover.
 		//
 		// NOTE: this depends on the agent host reporting usage on the subagent's
-		// own child turns. Some hosts (e.g. copilotcli) instead bundle a
+		// own child turns. Some hosts (e.g. teenva) instead bundle a
 		// subagent's model-call cost into the *parent* turn's usage and leave the
 		// child turn's usage empty; for those this observer stays inert and the
 		// subagent's cost is still reflected in the overall session cost via the

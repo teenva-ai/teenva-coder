@@ -74,7 +74,7 @@ export interface ILegacyChatFixture {
 /** A Copilot session as an older build left it on disk. */
 export interface ILegacySessionFixture {
 	readonly build: LegacyBuild;
-	readonly provider: 'copilotcli';
+	readonly provider: 'teenva';
 	/** Spelling the build used at runtime: `ahp-session:` unless {@link historical}. */
 	readonly runtimeSession: string;
 	/** Session URI stored on disk, which is also where the session's `session.db` lives. */
@@ -115,7 +115,7 @@ const PEER_UUIDS: Readonly<Record<string, string>> = {
 export function createLegacySessionFixture(build: LegacyBuild, options: ILegacySessionFixtureOptions = {}): ILegacySessionFixture {
 	const id = options.id ?? 'fixture';
 	const historical = options.historical ?? false;
-	const session = `copilotcli:/${id}`;
+	const session = `teenva:/${id}`;
 	const runtimeSession = historical ? session : `ahp-session:/${id}`;
 	const folder = 'file:///workspace/app';
 	const otherFolder = 'file:///workspace/lib';
@@ -131,7 +131,7 @@ export function createLegacySessionFixture(build: LegacyBuild, options: ILegacyS
 	};
 	return {
 		build,
-		provider: 'copilotcli',
+		provider: 'teenva',
 		runtimeSession,
 		session,
 		historical,
@@ -381,11 +381,11 @@ export async function normalizeLegacySessionFixture(agentHost: AgentHostDatabase
 		throw new Error('The fixture has no catalog to normalize');
 	}
 	const id = URI.parse(fixture.session).path.slice(1);
-	const donor = `copilotcli:/${id}-donor`;
+	const donor = `teenva:/${id}-donor`;
 	const extra: INormalizedSessionFixtureChats = {
 		privateChat: buildSubagentChatUri(fixture.session, 'tool-call-1'),
 		movedInPeer: buildChatUri(donor, 'moved-in'),
-		sessionMovedPeer: { chat: buildDefaultChatUri(`copilotcli:/${id}-moved`), storage: `copilotcli:/${id}-moved` },
+		sessionMovedPeer: { chat: buildDefaultChatUri(`teenva:/${id}-moved`), storage: `teenva:/${id}-moved` },
 	};
 	const data = legacyCatalogData(fixture);
 	const privateOrigin: ChatOrigin = { kind: ChatOriginKind.Tool, chat: peersOf(fixture)[0].uri, toolCallId: 'tool-call-1' };

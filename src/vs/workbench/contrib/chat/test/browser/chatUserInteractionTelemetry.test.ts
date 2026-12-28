@@ -115,10 +115,10 @@ suite('ChatUserInteractionTelemetry', () => {
 		const data = {
 			timeToFirstProgress: 250, timeToTermination: undefined, result: 'success', interactionKind: 'turn',
 			requestPhase: 'first', firstProgressKind: 'text',
-			requestId: 'request-id', chatSessionId: 'agent-host-copilotcli:/session',
+			requestId: 'request-id', chatSessionId: 'agent-host-teenva:/session',
 			agent: 'agent-id', agentExtensionId: 'publisher.extension', location: ChatAgentLocation.Chat,
 			model: new TelemetryTrustedValue('model-id'), permissionLevel: ChatPermissionLevel.AutoApprove, chatMode: 'agent',
-			sessionType: 'agent-host-copilotcli', harness: undefined, windowVisible: true, windowFocused: false,
+			sessionType: 'agent-host-teenva', harness: undefined, windowVisible: true, windowFocused: false,
 		};
 		assert.deepStrictEqual({ events: h.events, logs: h.logs, finished, observing: response.hasListeners() }, {
 			events: [{ name: 'chat.userPerceivedTimeToFirstProgress', data }],
@@ -235,7 +235,7 @@ suite('ChatUserInteractionTelemetry', () => {
 		instantiation.stub(IAgentHostConnectionsService, {
 			resolveSessionResourceIdentity: () => ({
 				connectionAuthority: 'private-host',
-				backendSession: URI.parse('copilotcli:/backend-session'),
+				backendSession: URI.parse('teenva:/backend-session'),
 			}),
 		});
 		for (const scheme of ['agent-host-copilot', 'remote-private-host-copilot']) {
@@ -260,7 +260,7 @@ suite('ChatUserInteractionTelemetry', () => {
 		});
 	});
 
-	for (const scheme of ['agent-host-copilotcli', 'remote-private-host-copilotcli']) {
+	for (const scheme of ['agent-host-teenva', 'remote-private-host-teenva']) {
 		for (const [frontendPath, backendPath, advertised, owner] of [
 			['/untitled-host-session', '/untitled-host-session', true, 'untitled-host-session'],
 			['/frontend-session', '/untitled-backend-session', true, 'untitled-backend-session'],

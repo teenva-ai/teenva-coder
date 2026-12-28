@@ -278,7 +278,7 @@ suite('ChatCustomizationMigrationNotice', () => {
 		await timeout(0);
 		const ignored = env.notice.element.style.display !== 'none';
 		env.context.set({
-			sessionResource: URI.parse('agent-host-copilotcli:/chat'),
+			sessionResource: URI.parse('agent-host-teenva:/chat'),
 			workspace: env.context.get()!.workspace,
 			projectRoot: env.context.get()!.projectRoot,
 		}, undefined);

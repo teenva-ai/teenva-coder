@@ -83,7 +83,7 @@ export namespace PromptsConfig {
 	/**
 	 * Configuration key for use of the copilot instructions file.
 	 */
-	export const USE_COPILOT_INSTRUCTION_FILES = 'github.copilot.chat.codeGeneration.useInstructionFiles';
+	export const USE_COPILOT_INSTRUCTION_FILES = 'teenva.agent.chat.codeGeneration.useInstructionFiles';
 
 	/**
 	 * Configuration key for the AGENTS.md.

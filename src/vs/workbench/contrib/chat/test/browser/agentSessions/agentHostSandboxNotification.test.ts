@@ -317,7 +317,7 @@ suite('AgentHostSandboxNotification', () => {
 		const subscription = store.add(new TestSubscription());
 		subscription.setValue();
 		const service = new NotificationService();
-		createNotification(URI.parse('agent-host-copilotcli:///session-a'), subscription, service);
+		createNotification(URI.parse('agent-host-teenva:///session-a'), subscription, service);
 		const server = { type: CustomizationType.McpServer, id: 'server', uri: 'custom://source', name: 'example' } as const;
 		for (const message of ['Package not found', 'Package not found on retry']) {
 			subscription.setCustomizations([{ ...server, state: { kind: McpServerStatus.Starting } }]);
@@ -499,7 +499,7 @@ suite('AgentHostSandboxNotification', () => {
 						errors: installationErrors,
 						dispatched,
 					}, {
-						calls: [['copilotcli', operation.operation]],
+						calls: [['teenva', operation.operation]],
 						confirmation: [operation.confirmation],
 						sandbox: 'off',
 						information: [operation.success],
@@ -514,7 +514,7 @@ suite('AgentHostSandboxNotification', () => {
 				remoteAuthority = 'ssh-remote+host';
 				await instantiationService.invokeFunction(accessor => new operation.Action().run(accessor));
 				assert.deepStrictEqual({ information: installationInformation, confirmations, errors: installationErrors }, {
-					information: ['Local sandbox certificate management is unavailable in this window. Open a local desktop window of VS Code on the computer whose certificate you want to manage.'],
+					information: ['Local sandbox certificate management is unavailable in this window. Open a local desktop window of Teenva Coder on the computer whose certificate you want to manage.'],
 					confirmations: [],
 					errors: [],
 				});
@@ -541,7 +541,7 @@ suite('AgentHostSandboxNotification', () => {
 		test('local installation reports an unavailable management method instead of creating a chat', async () => {
 			await runDeveloperCommand(new NotificationService());
 			assert.deepStrictEqual({ information: installationInformation, confirmations, dispatched }, {
-				information: ['Local sandbox certificate management is unavailable in this window. Open a local desktop window of VS Code on the computer whose certificate you want to manage.'],
+				information: ['Local sandbox certificate management is unavailable in this window. Open a local desktop window of Teenva Coder on the computer whose certificate you want to manage.'],
 				confirmations: [],
 				dispatched: [],
 			});
@@ -682,7 +682,7 @@ suite('AgentHostSandboxNotification', () => {
 					confirmations: confirmations.length, errors: installationErrors,
 				}, {
 					title: 'Manage Trusted CA', labels: ['Install', 'Rotate', 'Remove'],
-					calls: selected ? [['copilotcli', selected.toLowerCase()]] : [],
+					calls: selected ? [['teenva', selected.toLowerCase()]] : [],
 					confirmations: selected ? 1 : 0, errors: [],
 				});
 			});
@@ -711,7 +711,7 @@ suite('AgentHostSandboxNotification', () => {
 				instantiationService.stub(IQuickInputService, picker);
 				await instantiationService.invokeFunction(accessor => new ManageTrustedCAAction().run(accessor));
 				assert.deepStrictEqual({ calls, information: installationInformation, confirmations: confirmations.map(value => value.message), errors: installationErrors }, {
-					calls: [['copilotcli', 'rotate']],
+					calls: [['teenva', 'rotate']],
 					information: ['The sandbox certificate was rotated and trusted on this computer. Running tools may need to restart.'],
 					confirmations: ['Rotate the sandbox certificate?'], errors: [],
 				});
@@ -1334,7 +1334,7 @@ suite('AgentHostSandboxNotification', () => {
 					actions: service.notifications.get(id)?.actions,
 				}, {
 					confirmations: timing === 'during confirmation' ? 1 : 0,
-					errors: ['Could not install the sandbox certificate: Install the sandbox certificate on the remote agent host. Open a local desktop window of VS Code on that computer and run Sandbox: Manage Trusted CA from the Command Palette.'],
+					errors: ['Could not install the sandbox certificate: Install the sandbox certificate on the remote agent host. Open a local desktop window of Teenva Coder on that computer and run Sandbox: Manage Trusted CA from the Command Palette.'],
 					actions: [],
 				});
 			});
@@ -1444,7 +1444,7 @@ suite('AgentHostSandboxNotification', () => {
 			assert.ok(command);
 			await instantiationService.invokeFunction(command.handler);
 			assert.deepStrictEqual({ calls, progress, confirmations: confirmations.length, remaining: service.notifications.size }, {
-				calls: [['copilotcli', 'install']], progress: undefined, confirmations: 1, remaining: 0,
+				calls: [['teenva', 'install']], progress: undefined, confirmations: 1, remaining: 0,
 			});
 			assert.deepStrictEqual(installationInformation, ['The sandbox certificate is trusted on this computer. Running tools may need to restart.']);
 		});
@@ -1606,7 +1606,7 @@ suite('AgentHostSandboxNotification', () => {
 					instantiationService.stub(IChatInputNotificationService, service);
 					await instantiationService.invokeFunction(accessor => new Action().run(accessor));
 					assert.deepStrictEqual({ information: installationInformation, errors: installationErrors, confirmations, dispatched }, {
-						information: ['Local sandbox certificate management is unavailable in this window. Open a local desktop window of VS Code on the computer whose certificate you want to manage.'], errors: [], confirmations: [], dispatched: [],
+						information: ['Local sandbox certificate management is unavailable in this window. Open a local desktop window of Teenva Coder on the computer whose certificate you want to manage.'], errors: [], confirmations: [], dispatched: [],
 					});
 				});
 			}

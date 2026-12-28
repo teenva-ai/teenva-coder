@@ -94,7 +94,7 @@ export function createCloudSandboxConnectionCustomization(
 			return resolveAuthentication(resource.resource, resource.scopes_supported, true);
 		},
 		backendSessionScheme: (provider: string): string | undefined =>
-			provider === CLOUD_SANDBOX_AGENT_PROVIDER || (userLocal && provider === 'copilotcli') ? CLOUD_SANDBOX_SESSION_SCHEME : undefined,
+			provider === CLOUD_SANDBOX_AGENT_PROVIDER || (userLocal && provider === 'teenva') ? CLOUD_SANDBOX_SESSION_SCHEME : undefined,
 		retainConsumedSteeringMessages: provider => !userLocal && provider === CLOUD_SANDBOX_AGENT_PROVIDER,
 		createSessionPreparation: userLocal ? undefined : (connection, owner) => {
 			if (!(connection instanceof AgentHostProtocolClient)) {

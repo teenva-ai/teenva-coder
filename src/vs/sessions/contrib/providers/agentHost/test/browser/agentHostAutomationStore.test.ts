@@ -439,7 +439,7 @@ suite('AgentHostAutomationStore', () => {
 			id: 'automation',
 			name: 'Review',
 			prompt: 'Review changes',
-			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
 			enabled: true,
 			createdAt: '2026-01-01T00:00:00Z',
@@ -680,9 +680,9 @@ suite('AgentHostAutomationStore', () => {
 			choices: [
 				{ id: enabled.id, label: 'Test Plugin', description: 'Version 1.2.3', selected: true, outdated: false },
 				{ id: unnamed.id, label: 'unnamed', description: undefined, selected: true, outdated: false },
-				{ id: bundle.id, label: 'VS Code Customizations', description: 'Customizations synced from VS Code.', selected: true, outdated: false },
+				{ id: bundle.id, label: 'Teenva Coder Customizations', description: 'Customizations synced from Teenva Coder.', selected: true, outdated: false },
 			],
-			scopes: [{ sessionType: 'copilotcli', roots: [], disposed: true }],
+			scopes: [{ sessionType: 'teenva', roots: [], disposed: true }],
 		});
 	});
 
@@ -748,7 +748,7 @@ suite('AgentHostAutomationStore', () => {
 		const { store } = reconnectable(true, activeClient);
 		store.setConnection(customizationConnection());
 		const target = {
-			kind: 'workspace', providerId: 'host', sessionTypeId: 'copilotcli',
+			kind: 'workspace', providerId: 'host', sessionTypeId: 'teenva',
 			folderUri: URI.file('/workspace'), isolation: { kind: 'default' },
 		} as const;
 		const automation = await store.createAutomation({ ...createOptions(), target });
@@ -772,7 +772,7 @@ suite('AgentHostAutomationStore', () => {
 				tokenSource.cancel();
 			}
 			await assert.rejects(pending, failure === 'resolution' ? /Resolution failed/ : /Canceled/);
-			assert.deepStrictEqual(activeClient.scopes, [{ sessionType: 'copilotcli', roots: [], disposed: true }]);
+			assert.deepStrictEqual(activeClient.scopes, [{ sessionType: 'teenva', roots: [], disposed: true }]);
 			await resolution.complete();
 		}
 	});
@@ -816,8 +816,8 @@ suite('AgentHostAutomationStore', () => {
 			customizations: [refreshed, missing],
 			savedRefReused: true,
 			scopes: [
-				{ sessionType: 'copilotcli', roots: [], disposed: true },
-				{ sessionType: 'copilotcli', roots: [], disposed: true },
+				{ sessionType: 'teenva', roots: [], disposed: true },
+				{ sessionType: 'teenva', roots: [], disposed: true },
 			],
 		});
 	});
@@ -973,7 +973,7 @@ suite('AgentHostAutomationStore', () => {
 				hasCustomizations: advertised,
 				customizations: advertised ? [enabled, inherited] : undefined,
 				agent: { uri: 'file:///agents/not-bundled.agent.md' },
-				scopes: advertised ? [{ sessionType: 'copilotcli', roots: [], disposed: true }] : [],
+				scopes: advertised ? [{ sessionType: 'teenva', roots: [], disposed: true }] : [],
 				updateHasCustomizations: false,
 			});
 		}
@@ -987,7 +987,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = customizationConnection();
 		store.setConnection(connection);
 		const target = {
-			kind: 'workspace', providerId: 'host', sessionTypeId: 'copilotcli',
+			kind: 'workspace', providerId: 'host', sessionTypeId: 'teenva',
 			folderUri: URI.file('/workspace'), isolation: { kind: 'default' },
 		} as const;
 		const automation = await store.createAutomation({ ...createOptions(), target });
@@ -1010,7 +1010,7 @@ suite('AgentHostAutomationStore', () => {
 		});
 		assert.deepStrictEqual({ updates, scopes: activeClient.scopes }, {
 			updates: [{ customizations: saved, sameEntries: true }, { customizations: saved, sameEntries: true }],
-			scopes: [{ sessionType: 'copilotcli', roots: ['file:///workspace'], disposed: true }],
+			scopes: [{ sessionType: 'teenva', roots: ['file:///workspace'], disposed: true }],
 		});
 	});
 
@@ -1033,18 +1033,18 @@ suite('AgentHostAutomationStore', () => {
 				kind: 'workspace', providerId: 'host',
 				folderUri: URI.parse('vscode-remote://test-host/workspace/one'), isolation: { kind: 'default' },
 			},
-			modelId: 'remote-copilotcli:model',
+			modelId: 'remote-teenva:model',
 		});
 		activeClient.customizations.set([second], undefined);
 		automation = await store.updateAutomation(automation.id, {
 			target: {
-				kind: 'workspace', providerId: 'host', sessionTypeId: 'copilotcli',
+				kind: 'workspace', providerId: 'host', sessionTypeId: 'teenva',
 				folderUri: URI.parse('vscode-remote://test-host/workspace/two'), isolation: { kind: 'default' },
 			},
 		});
 		activeClient.customizations.set([], undefined);
 		automation = await store.updateAutomation(automation.id, {
-			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' },
 		});
 		activeClient.customizations.set([first], undefined);
 		await store.updateAutomation(automation.id, {
@@ -1063,9 +1063,9 @@ suite('AgentHostAutomationStore', () => {
 				{ customizations: [first], workingDirectories: undefined },
 			],
 			scopes: [
-				{ sessionType: 'remote-copilotcli', roots: ['vscode-remote://test-host/workspace/one'], disposed: true },
-				{ sessionType: 'remote-copilotcli', roots: ['vscode-remote://test-host/workspace/two'], disposed: true },
-				{ sessionType: 'remote-copilotcli', roots: [], disposed: true },
+				{ sessionType: 'remote-teenva', roots: ['vscode-remote://test-host/workspace/one'], disposed: true },
+				{ sessionType: 'remote-teenva', roots: ['vscode-remote://test-host/workspace/two'], disposed: true },
+				{ sessionType: 'remote-teenva', roots: [], disposed: true },
 				{ sessionType: 'remote-claude', roots: [], disposed: true },
 			],
 		});
@@ -1134,7 +1134,7 @@ suite('AgentHostAutomationStore', () => {
 		activeClient.customizations.set([second], undefined);
 		activeClient.syncedUris.set(source, URI.joinPath(URI.parse(second.uri), 'agents', 'review.agent.md'));
 		await store.updateAutomation(automation.id, {
-			target: { kind: 'workspace', providerId: 'host', sessionTypeId: 'copilotcli', folderUri: URI.file('/workspace'), isolation: { kind: 'default' } },
+			target: { kind: 'workspace', providerId: 'host', sessionTypeId: 'teenva', folderUri: URI.file('/workspace'), isolation: { kind: 'default' } },
 		});
 		const update = connection.dispatched[1].action;
 		assert.ok(update.type === ActionType.AutomationUpdateRequested);
@@ -1444,7 +1444,7 @@ suite('AgentHostAutomationStore', () => {
 		const run: IAutomationRun = {
 			id: 'old-run', automationId: 'automation', status: 'completed', trigger: 'manual',
 			startedAt: '2026-01-01T00:00:00Z', completedAt: '2026-01-01T00:01:00Z',
-			sessionResource: URI.parse('agent-host-copilotcli:/old-session'),
+			sessionResource: URI.parse('agent-host-teenva:/old-session'),
 		};
 		const archive = JSON.stringify({ version: 1, runs: [{ ...run, sessionResource: run.sessionResource?.toString(), leaderWindowId: 42 }] });
 		storage.store('agentHostAutomation.legacyRunArchive.host', archive, StorageScope.APPLICATION, StorageTarget.MACHINE);
@@ -1473,7 +1473,7 @@ suite('AgentHostAutomationStore', () => {
 		const connection = disposables.add(new TestAutomationConnection());
 		store.setConnection(connection);
 		const automation = await store.createAutomation(createOptions());
-		const target = { kind: 'quickChat', providerId: 'another-host', sessionTypeId: 'copilotcli' } as const;
+		const target = { kind: 'quickChat', providerId: 'another-host', sessionTypeId: 'teenva' } as const;
 		const actionsBefore = connection.dispatched.length;
 		await assert.rejects(store.createAutomation({ ...createOptions(), target }), /must belong/);
 		await assert.rejects(store.updateAutomation(automation.id, { target }), /must belong/);
@@ -1487,7 +1487,7 @@ suite('AgentHostAutomationStore', () => {
 			version: 1,
 			runs: [{
 				id: 'interrupted', automationId: 'automation', status: 'running', trigger: 'manual',
-				startedAt: '2026-01-01T00:00:00Z', sessionResource: 'agent-host-copilotcli:/old-session', errorMessage: 'Lost tracking',
+				startedAt: '2026-01-01T00:00:00Z', sessionResource: 'agent-host-teenva:/old-session', errorMessage: 'Lost tracking',
 			}],
 		});
 		storage.store('agentHostAutomation.legacyRunArchive.host', archive, StorageScope.APPLICATION, StorageTarget.MACHINE);
@@ -1503,7 +1503,7 @@ suite('AgentHostAutomationStore', () => {
 			run: {
 				id: 'host:legacy-automation-run:/interrupted', automationId: 'host:ahp-automation:/automation', status: 'failed', trigger: 'manual',
 				startedAt: '2026-01-01T00:00:00Z', completedAt: '2026-01-01T00:00:00Z',
-				sessionResource: 'agent-host-copilotcli:/old-session', errorMessage: 'Lost tracking',
+				sessionResource: 'agent-host-teenva:/old-session', errorMessage: 'Lost tracking',
 			},
 			active: undefined, archive, actions: [], requests: [],
 		});
@@ -1932,7 +1932,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Review changes',
 			prompt: 'Review the current changes.',
 			schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 			mode: 'agent',
 			permissionLevel: 'autopilot',
 		});
@@ -1964,7 +1964,7 @@ suite('AgentHostAutomationStore', () => {
 				name: 'Review changes',
 				prompt: 'Review the current changes.',
 				schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
-				target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 				enabled: true,
 			},
 		});
@@ -2195,7 +2195,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Review changes',
 			prompt: 'Review the current changes.',
 			schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 			mode: 'agent',
 			permissionLevel: 'default',
 		});
@@ -2242,7 +2242,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Review changes',
 			prompt: 'Review the current changes.',
 			schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 			mode: 'autopilot',
 			permissionLevel: 'assisted',
 		});
@@ -2296,7 +2296,7 @@ suite('AgentHostAutomationStore', () => {
 				name: 'Sandbox selection',
 				prompt: 'Review changes.',
 				schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-				target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 				sessionTemplate: { config: { sandboxEnabled: selection } },
 			});
 			const create = connection.dispatched[0].action;
@@ -2326,7 +2326,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Sandbox reset',
 			prompt: 'Review changes.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 		});
 		const permissions = { allow: ['Shell(echo *)'], deny: [] };
 		connection.setFirstAutomationSessionConfig({ sandboxEnabled: 'off', permissions });
@@ -2350,7 +2350,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Host sandbox preference',
 			prompt: 'Review changes.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 		});
 		const hostConfig = {
 			sandboxEnabled: 'off',
@@ -2386,7 +2386,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Review changes',
 			prompt: 'Review the current changes.',
 			schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 			sessionTemplate: {
 				config: {
 					mode: 'plan',
@@ -2453,7 +2453,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Review changes',
 			prompt: 'Review the current changes.',
 			schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 			mode: 'autopilot',
 			permissionLevel: 'assisted',
 		});
@@ -2484,7 +2484,7 @@ suite('AgentHostAutomationStore', () => {
 			resourceSchemeForProvider: provider => `agent-host-${provider}`,
 		}, new NullLogService(), storage, activeClientService));
 		const sessionTemplate = {
-			modelId: 'agent-host-copilotcli:auto',
+			modelId: 'agent-host-teenva:auto',
 			modelConfiguration: { thinkingLevel: 'low', futureOption: 'preserved' },
 			agent: { uri: 'file:///agents/reviewer.agent.md' },
 			config: {
@@ -2502,7 +2502,7 @@ suite('AgentHostAutomationStore', () => {
 				kind: 'workspace',
 				folderUri: URI.file('/workspace'),
 				providerId: 'local-agent-host',
-				sessionTypeId: 'copilotcli',
+				sessionTypeId: 'teenva',
 				isolation: { kind: 'folder' },
 			},
 			sessionTemplate,
@@ -2513,7 +2513,7 @@ suite('AgentHostAutomationStore', () => {
 		);
 		const updatedTemplate = {
 			...sessionTemplate,
-			modelId: 'agent-host-copilotcli:gpt-5',
+			modelId: 'agent-host-teenva:gpt-5',
 			config: {
 				...sessionTemplate.config,
 				mode: 'interactive',
@@ -2532,7 +2532,7 @@ suite('AgentHostAutomationStore', () => {
 		}, {
 			projected: updatedTemplate,
 			updatedSession: {
-				provider: 'copilotcli',
+				provider: 'teenva',
 				model: { id: 'gpt-5', config: sessionTemplate.modelConfiguration },
 				agent: { uri: 'file:///agents/reviewer.agent.md' },
 				workingDirectories: ['file:///workspace'],
@@ -2554,7 +2554,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Model configuration',
 			prompt: 'Review changes.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 		} as const;
 		await assert.rejects(store.createAutomation({
 			...options,
@@ -2584,7 +2584,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Reset model configuration',
 			prompt: 'Review changes.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 			sessionTemplate: { modelId: 'model', modelConfiguration: { thinkingLevel: 'low', futureOption: true } },
 		});
 		const empty = await store.updateAutomation(automation.id, { sessionTemplate: { modelId: 'model', modelConfiguration: {} } });
@@ -2613,7 +2613,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Review changes',
 			prompt: 'Review the current changes.',
 			schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 30, scheduleDay: 0 },
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 		});
 
 		await store.updateAutomation(automation.id, { permissionLevel: 'autoApprove' });
@@ -2926,8 +2926,8 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Local',
 			prompt: 'Say hi.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			modelId: 'agent-host-copilotcli:auto',
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			modelId: 'agent-host-teenva:auto',
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 		});
 		const create = connection.dispatched[0].action;
 
@@ -2936,7 +2936,7 @@ suite('AgentHostAutomationStore', () => {
 			clientModel: automation.sessionTemplate?.modelId,
 		}, {
 			hostModel: 'auto',
-			clientModel: 'agent-host-copilotcli:auto',
+			clientModel: 'agent-host-teenva:auto',
 		});
 	});
 
@@ -2954,8 +2954,8 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Retargeted',
 			prompt: 'Say hi.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			modelId: 'agent-host-copilotcli:auto',
-			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+			modelId: 'agent-host-teenva:auto',
+			target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 		});
 
 		const updated = await store.updateAutomation(automation.id, {
@@ -2988,7 +2988,7 @@ suite('AgentHostAutomationStore', () => {
 			name: 'Default provider',
 			prompt: 'Say hi.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-			modelId: 'agent-host-copilotcli:auto',
+			modelId: 'agent-host-teenva:auto',
 			target: { kind: 'workspace', folderUri, providerId: 'local-agent-host', isolation: { kind: 'default' } },
 		});
 		const nativeColon = await store.createAutomation({
@@ -2996,7 +2996,7 @@ suite('AgentHostAutomationStore', () => {
 			prompt: 'Say hi.',
 			schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
 			modelId: 'openai/gpt-5:high',
-			target: { kind: 'workspace', folderUri, providerId: 'local-agent-host', sessionTypeId: 'copilotcli', isolation: { kind: 'default' } },
+			target: { kind: 'workspace', folderUri, providerId: 'local-agent-host', sessionTypeId: 'teenva', isolation: { kind: 'default' } },
 		});
 		const createActions = connection.dispatched
 			.map(entry => entry.action)
@@ -3007,9 +3007,9 @@ suite('AgentHostAutomationStore', () => {
 			hostModels: createActions.map(action => action.definition.session.model?.id),
 			clientModels: [defaultProvider.sessionTemplate?.modelId, nativeColon.sessionTemplate?.modelId],
 		}, {
-			hostProviders: ['copilotcli', 'copilotcli'],
+			hostProviders: ['teenva', 'teenva'],
 			hostModels: ['auto', 'openai/gpt-5:high'],
-			clientModels: ['agent-host-copilotcli:auto', 'agent-host-copilotcli:openai/gpt-5:high'],
+			clientModels: ['agent-host-teenva:auto', 'agent-host-teenva:openai/gpt-5:high'],
 		});
 	});
 
@@ -3055,7 +3055,7 @@ suite('AgentHostAutomationStore', () => {
 					startedAt: timestamp,
 					completedAt: timestamp,
 				},
-				primarySession: 'copilotcli:/host-authored-session',
+				primarySession: 'teenva:/host-authored-session',
 				sessionCount: 1,
 			}],
 			operations: [AutomationOperation.Update, AutomationOperation.Remove, AutomationOperation.Run],
@@ -3076,7 +3076,7 @@ suite('AgentHostAutomationStore', () => {
 				modelId: 'agent-host-codex:auto',
 				config: { mode: 'plan' },
 			},
-			sessionResource: 'agent-host-copilotcli:/host-authored-session',
+			sessionResource: 'agent-host-teenva:/host-authored-session',
 			updatedConfig: {
 				mode: 'plan',
 				[SessionConfigKey.Permissions]: { allow: ['Shell(echo *)'], deny: [] },
@@ -3119,7 +3119,7 @@ suite('AgentHostAutomationStore', () => {
 		disposables.add(autorun(reader => observed.push(store.runs.read(reader)[0]?.sessionResource?.toString())));
 		resources.set(backend, URI.parse('agent-host-codex:/historical-run'));
 		changed.fire();
-		connection.setAutomation({ ...definition, definition: { ...definition.definition, session: { provider: 'copilotcli' } } });
+		connection.setAutomation({ ...definition, definition: { ...definition.definition, session: { provider: 'teenva' } } });
 		assert.deepStrictEqual(observed, [undefined, 'agent-host-codex:/historical-run', 'agent-host-codex:/historical-run']);
 	});
 
@@ -3177,7 +3177,7 @@ suite('AgentHostAutomationStore', () => {
 					await timeout(0);
 				}
 				const settledBeforeResolution = settled;
-				const sessionResource = URI.parse('agent-host-copilotcli:/advertised-session');
+				const sessionResource = URI.parse('agent-host-teenva:/advertised-session');
 				resources.set(URI.parse(backend), sessionResource);
 				changed.fire();
 				const result = await dispatched;
@@ -3252,7 +3252,7 @@ suite('AgentHostAutomationStore', () => {
 			definition: {
 				title: 'Existing',
 				message: { text: 'Review.', origin: { kind: MessageKind.Automation } },
-				session: { provider: 'copilotcli' },
+				session: { provider: 'teenva' },
 				enabled: false,
 				triggers: [],
 			},
@@ -3379,7 +3379,7 @@ suite('AgentHostAutomationStore', () => {
 			definition: {
 				title: 'Local review',
 				message: { text: 'Review local changes.', origin: { kind: MessageKind.Automation } },
-				session: { provider: 'copilotcli' },
+				session: { provider: 'teenva' },
 				enabled: true,
 				triggers: [],
 			},

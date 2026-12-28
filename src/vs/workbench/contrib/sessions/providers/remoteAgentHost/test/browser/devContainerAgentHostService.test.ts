@@ -484,7 +484,7 @@ suite('Dev Container Agent Host Service', () => {
 			hostsWhileDisconnected: [],
 			environment: { sourceAddress: 'ssh:build', providerId: provider.id, workspaceUri: agentHostUri(agentHostAuthority(environment.address), '/workspaces/ubuntu-2').toString() },
 			providerConfig: { name: 'Dev Container', host: 'ssh:build', canRemove: false, sourceWorkspace: undefined },
-			// Open in VS Code identifies the container by the volume and folder of its workspace.
+			// Open in Teenva Coder identifies the container by the volume and folder of its workspace.
 			stagedEntry: { type: RemoteAgentHostEntryType.DevContainer, address: environment.address, environmentId: findDevContainerEnvironment(createdUris[0])?.environmentId, volume: { volumeName: 'ubuntu-2', folder: 'ubuntu-2' }, hostAuthority: 'ssh-remote+build' },
 			sources: [agentHostAuthority('ssh:build'), agentHostAuthority('ssh:build'), agentHostAuthority('ssh:build')],
 			created: { status: 'connected', connected: true, defaultDirectory: '/workspaces/ubuntu-2' },

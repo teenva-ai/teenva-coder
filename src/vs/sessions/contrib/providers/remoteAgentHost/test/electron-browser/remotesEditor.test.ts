@@ -316,8 +316,8 @@ suite('RemotesEditor', () => {
 				before: {
 					selected: 'off', status: invitation, failure: undefined, name: 'my-workstation',
 					label: 'Share with other devices', labelsOptions: true,
-					options: [['Off', 'Only this computer'], ['GitHub Environment', 'Preview', 'VS Code, browser, and Copilot apps'], ['Dev Tunnel', 'VS Code and browser']],
-					optionNames: ['Off: Only this computer', 'GitHub Environment, Preview: VS Code, browser, and Copilot apps', 'Dev Tunnel: VS Code and browser'],
+					options: [['Off', 'Only this computer'], ['GitHub Environment', 'Preview', 'VS Code, browser, and Copilot apps'], ['Dev Tunnel', 'Teenva Coder and browser']],
+					optionNames: ['Off: Only this computer', 'GitHub Environment, Preview: VS Code, browser, and Copilot apps', 'Dev Tunnel: Teenva Coder and browser'],
 					arrowKeyFocus: 'githubEnvironment',
 					commands: 0,
 				},
@@ -331,7 +331,7 @@ suite('RemotesEditor', () => {
 					'Share with other devices',
 					'Off: Only this computer',
 					'GitHub Environment, Preview: VS Code, browser, and Copilot apps',
-					'Dev Tunnel: VS Code and browser (selected)',
+					'Dev Tunnel: Teenva Coder and browser (selected)',
 					'Sharing as my-workstation. On another device, sign in with the same account and choose my-workstation.',
 				].join('\n'),
 			});
@@ -730,7 +730,7 @@ suite('RemotesEditor', () => {
 				optionNames: [
 					'Off: Sharing through this app is off. Agent tasks keep running on this computer.',
 					'GitHub Environments (Preview): Connect from VS Code, the browser-based Agents window, or supported Copilot clients. Make this computer discoverable through your GitHub account.',
-					'Dev Tunnels: Connect from VS Code or the browser-based Agents window.',
+					'Dev Tunnels: Connect from Teenva Coder or the browser-based Agents window.',
 				],
 			});
 		});

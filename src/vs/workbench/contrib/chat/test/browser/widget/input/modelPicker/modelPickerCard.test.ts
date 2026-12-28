@@ -346,8 +346,8 @@ suite('ModelCard', () => {
 	});
 
 	test('Auto details end with routing alternatives that are selected and described rather than saved', async () => {
-		const hydraFusion = { ...createModel({ id: 'hydrafusion', name: 'HydraFusion', modelGroup: { id: 'copilotcli' }, detail: 'Research preview', configurationSchema: undefined }), identifier: 'copilot/hydrafusion' };
-		const hydraFusionMax = { ...createModel({ id: 'hydrafusion-max', name: 'HydraFusion Max', modelGroup: { id: 'copilotcli' }, detail: 'Research preview', configurationSchema: undefined }), identifier: 'copilot/hydrafusion-max' };
+		const hydraFusion = { ...createModel({ id: 'hydrafusion', name: 'HydraFusion', modelGroup: { id: 'teenva' }, detail: 'Research preview', configurationSchema: undefined }), identifier: 'copilot/hydrafusion' };
+		const hydraFusionMax = { ...createModel({ id: 'hydrafusion-max', name: 'HydraFusion Max', modelGroup: { id: 'teenva' }, detail: 'Research preview', configurationSchema: undefined }), identifier: 'copilot/hydrafusion-max' };
 		const alternatives = (selected?: ILanguageModelChatMetadataAndIdentifier): IModelCardOptions['routingAlternatives'] => [hydraFusion, hydraFusionMax].map(model => ({
 			model,
 			description: `${model.metadata.name} is a research preview.`,
@@ -406,7 +406,7 @@ suite('ModelCard', () => {
 	});
 
 	test('a tier saved before an alternative took its place describes that tier until the alternative is chosen', () => {
-		const hydraFusion = { ...createModel({ id: 'hydrafusion', name: 'HydraFusion', modelGroup: { id: 'copilotcli' }, configurationSchema: undefined }), identifier: 'copilot/hydrafusion' };
+		const hydraFusion = { ...createModel({ id: 'hydrafusion', name: 'HydraFusion', modelGroup: { id: 'teenva' }, configurationSchema: undefined }), identifier: 'copilot/hydrafusion' };
 		const alternative = (selected: boolean): IModelCardOptions['routingAlternatives'] => [{
 			model: hydraFusion, label: 'Intelligence', replacesTier: 'intelligence',
 			description: 'Intelligence uses HydraFusion, a research preview.', tooltip: 'It picks a workflow per task.', selected,
@@ -1165,7 +1165,7 @@ suite('ModelCard', () => {
 		const deprecation = 'This model has a planned deprecation date of 2026-12-14.';
 		const results = [
 			{ id: 'gemini-3.8-flash', modelGroup: undefined },
-			{ id: 'hydrafusion', modelGroup: { id: 'copilotcli' } },
+			{ id: 'hydrafusion', modelGroup: { id: 'teenva' } },
 		].map(({ id, modelGroup }) => {
 			const { card } = createCard({}, { model: createModel({ id, modelGroup, configurationSchema: undefined, tooltip: deprecation, warningText: { model_pending_deprecation: deprecation } }) });
 			return {
@@ -1183,7 +1183,7 @@ suite('ModelCard', () => {
 	test('routing models retain their descriptive badge without advertising a fixed context window', () => {
 		const result = createCard({}, {
 			model: createModel({
-				id: 'hydrafusion', name: 'HydraFusion', modelGroup: { id: 'copilotcli' }, detail: 'Research preview',
+				id: 'hydrafusion', name: 'HydraFusion', modelGroup: { id: 'teenva' }, detail: 'Research preview',
 				configurationSchema: undefined, maxContextWindowTokens: 200000,
 			})
 		});

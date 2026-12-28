@@ -33,13 +33,13 @@ suite('SessionReferenceCompletions', () => {
 		return upcastPartial<ISession>({ resource: URI.parse(resource), title: constObservable(title), updatedAt: constObservable(new Date(updated)) });
 	}
 
-	const current = session('agent-host-copilotcli:/current', 'Current', 3);
+	const current = session('agent-host-teenva:/current', 'Current', 3);
 	const sessions = [
-		session('agent-host-copilotcli:/older', 'Fix\n  the bug', 1),
+		session('agent-host-teenva:/older', 'Fix\n  the bug', 1),
 		current,
-		session('agent-host-copilotcli:/newer', '', 2),
+		session('agent-host-teenva:/newer', '', 2),
 		// Another host's session, whose event log the skill cannot read.
-		session('remote-host-copilotcli:/remote', 'Remote', 4),
+		session('remote-host-teenva:/remote', 'Remote', 4),
 		session('copilot-cloud-agent:/cloud', 'Cloud', 5),
 	];
 
@@ -129,10 +129,10 @@ suite('SessionReferenceCompletions', () => {
 			resolved: URI.isUri(entry.value) ? entry.value.toString() : undefined,
 		}, {
 			range: new Range(1, 9, 1, 9 + referenceText.length),
-			id: 'agent-host-copilotcli:/older',
+			id: 'agent-host-teenva:/older',
 			kind: 'sessionReference',
 			name: 'Fix the bug',
-			resolved: 'agent-host-copilotcli:/older',
+			resolved: 'agent-host-teenva:/older',
 		});
 	});
 });

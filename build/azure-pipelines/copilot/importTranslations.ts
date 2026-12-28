@@ -18,7 +18,7 @@ import { getPnpmCommand } from '../../lib/pnpm.ts';
  * Usage: node build/azure-pipelines/copilot/importTranslations.ts <vscode-extensions-loc folder>
  */
 
-const extensionPath = path.join(import.meta.dirname, '..', '..', '..', 'extensions', 'copilot');
+const extensionPath = path.join(import.meta.dirname, '..', '..', '..', 'extensions', 'teenva-agent');
 
 function main(locPath: string): void {
 	const packageJson = JSON.parse(fs.readFileSync(path.join(extensionPath, 'package.json'), 'utf8')) as { publisher: string; name: string; l10n?: string };

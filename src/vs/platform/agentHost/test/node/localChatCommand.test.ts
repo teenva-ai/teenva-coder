@@ -121,7 +121,7 @@ suite('AgentHostLocalCommands', () => {
 		}
 
 		test('selects a named agent in the addressed chat\'s draft, keeping the rest of it, and replies', async () => {
-			const { stateManager, chat, persisted, send } = setup('copilotcli');
+			const { stateManager, chat, persisted, send } = setup('teenva');
 			const draft: Message = { text: 'keep this', origin: { kind: MessageKind.User }, model: { id: 'model' } };
 			stateManager.dispatchServerAction(chat, { type: ActionType.ChatDraftChanged, draft });
 
@@ -161,10 +161,10 @@ suite('AgentHostLocalCommands', () => {
 			};
 
 			assert.deepStrictEqual({
-				command: await complete('copilotcli', '/ag'),
-				names: (await complete('copilotcli', '/agent ')).map(item => item.insertText),
-				filtered: await complete('copilotcli', '/agent tw'),
-				otherCommand: await complete('copilotcli', '/ren'),
+				command: await complete('teenva', '/ag'),
+				names: (await complete('teenva', '/agent ')).map(item => item.insertText),
+				filtered: await complete('teenva', '/agent tw'),
+				otherCommand: await complete('teenva', '/ren'),
 				otherHarness: await complete('claude', '/ag'),
 			}, {
 				command: [{ insertText: '/agent ', range: [0, 3], meta: { command: 'agent', description: 'Select the agent for the next request', retriggerSuggestions: true } }],

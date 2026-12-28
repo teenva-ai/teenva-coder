@@ -9,6 +9,8 @@ const COMPACT_RATIO = 0.7;
 /** Verbatim tail kept beside a summary. Whole tool groups only. */
 export const TAIL_TOKENS = 12_000;
 export const SMALL_TAIL_TOKENS = 4_000;
+/** Newest tool results stay beside a summary up to this size, even above the tail: the model has not seen them yet. */
+const FRESH_RESULT_TOKENS = 20_000;
 const SUMMARIZER_PROMPT_CHARS = 80_000;
 /** A dozen sections need room. The published tuned-prompt baseline is about 5,000 tokens. */
 export const SUMMARY_OUTPUT_TOKENS = 5_000;
@@ -131,7 +133,8 @@ function groupMessages(messages: Message[]): Group[] {
 
 /**
  * Head is summarized. Tail is a verbatim suffix of whole tool groups, about `tailTokens` long.
- * The latest real user message stays even when it sits outside that suffix.
+ * The latest real user message stays even when it sits outside that suffix. With a full tail so do the newest tool
+ * results: dropped before the model read them, they are only asked for again.
  */
 export function partitionTranscript(messages: Message[], tailTokens: number): { head: Message[]; tail: Message[] } {
 	const groups = groupMessages(messages);
@@ -150,6 +153,15 @@ export function partitionTranscript(messages: Message[], tailTokens: number): { 
 		}
 		used += next.tokens;
 		start -= 1;
+	}
+	if (tailTokens >= TAIL_TOKENS) {
+		let fresh = groups.length - 1;
+		while (fresh >= 0 && groups[fresh].messages[0].role === 'user') {
+			fresh--;
+		}
+		if (fresh >= 0 && fresh < start && groups[fresh].messages.length > 1 && groups[fresh].tokens <= FRESH_RESULT_TOKENS) {
+			start = fresh;
+		}
 	}
 	let latestUser = -1;
 	for (let index = groups.length - 1; index >= 0; index--) {

@@ -42,12 +42,12 @@ suite('Continue on', () => {
 
 	const taskResource = cloudSandboxTaskResource('task-1');
 
-	const localResource = URI.parse('agent-host-copilotcli:/session-1');
+	const localResource = URI.parse('agent-host-teenva:/session-1');
 	// The addresses this computer connects to other computers through.
 	const remoteAddresses: Record<string, string> = {
-		'remote-cloudsandbox__env-2-copilotcli': 'cloudsandbox:env-2',
-		'remote-tunnel__tunnel-2-copilotcli': 'tunnel:tunnel-2',
-		'remote-my-host-copilotcli': 'my-host:8080',
+		'remote-cloudsandbox__env-2-teenva': 'cloudsandbox:env-2',
+		'remote-tunnel__tunnel-2-teenva': 'tunnel:tunnel-2',
+		'remote-my-host-teenva': 'my-host:8080',
 	};
 	const connectionsService = upcastPartial<IAgentHostConnectionsService>({
 		connections: [{ authority: agentHostAuthority('my-host:8080'), address: 'my-host:8080', name: 'My Host', isAmbient: false, connection: undefined }],
@@ -118,7 +118,7 @@ suite('Continue on', () => {
 		const elsewhere: Record<string, ContextKeyValue> = { sessionIsCreated: false, agentSessionHasMultipleSelected: true, activeEditor: 'other', chatItemId: 'response-1' };
 		const session = (providerId: string, scheme: string, more?: Record<string, ContextKeyValue>) => shown({ ...available, sessionProviderId: providerId, chatSessionType: scheme, resourceScheme: scheme, ...more });
 		const cloud = (more?: Record<string, ContextKeyValue>) => session('agenthost-cloud-tasks', 'cloud-sandbox-task', { sessionHasWebUrl: true, ...more });
-		const tunnel = (more?: Record<string, ContextKeyValue>) => session('agenthost-tunnel__my-desktop', 'remote-tunnel__my-desktop-copilotcli', more);
+		const tunnel = (more?: Record<string, ContextKeyValue>) => session('agenthost-tunnel__my-desktop', 'remote-tunnel__my-desktop-teenva', more);
 		// Remotes this window shares, or can share, as GitHub environments.
 		const continuable = (providerId: string, scheme: string) => ({ 'sessions.continuableRemoteProviderIds': [providerId], 'sessions.continuableRemoteSessionTypes': [scheme] });
 
@@ -144,13 +144,13 @@ suite('Continue on', () => {
 		];
 		assert.deepStrictEqual({
 			cloud: cloud(),
-			local: session('local-agent-host', 'agent-host-copilotcli'),
-			localNotShareable: session('local-agent-host', 'agent-host-copilotcli', { githubEnvironmentsAvailable: false }),
-			environment: session('agenthost-cloudsandbox__env-1', 'remote-cloudsandbox__env-1-copilotcli'),
+			local: session('local-agent-host', 'agent-host-teenva'),
+			localNotShareable: session('local-agent-host', 'agent-host-teenva', { githubEnvironmentsAvailable: false }),
+			environment: session('agenthost-cloudsandbox__env-1', 'remote-cloudsandbox__env-1-teenva'),
 			tunnel: tunnel(),
-			continuableTunnel: tunnel(continuable('agenthost-tunnel__my-desktop', 'remote-tunnel__my-desktop-copilotcli')),
-			otherComputer: session('agenthost-my-host', 'remote-my-host-copilotcli'),
-			continuableOtherComputer: session('agenthost-my-host', 'remote-my-host-copilotcli', continuable('agenthost-my-host', 'remote-my-host-copilotcli')),
+			continuableTunnel: tunnel(continuable('agenthost-tunnel__my-desktop', 'remote-tunnel__my-desktop-teenva')),
+			otherComputer: session('agenthost-my-host', 'remote-my-host-teenva'),
+			continuableOtherComputer: session('agenthost-my-host', 'remote-my-host-teenva', continuable('agenthost-my-host', 'remote-my-host-teenva')),
 			cloudElsewhere: cloud(elsewhere),
 			tunnelElsewhere: tunnel(elsewhere),
 			cloudSettingOff: cloud({ 'config.chat.agentHost.openOnWebAndMobile.enabled': false }),
@@ -191,7 +191,7 @@ suite('Continue on', () => {
 		}));
 		instantiationService.stub(IChatSessionsService, upcastPartial<IChatSessionsService>({
 			// `my-host` sessions don't belong to the `my` remote, whose session types they start with.
-			getAllChatSessionContributions: () => ['agent-host-copilotcli', 'remote-my-copilotcli', 'remote-my-host-copilotcli', 'remote-tunnel__tunnel-2-copilotcli', 'remote-other-host-copilotcli']
+			getAllChatSessionContributions: () => ['agent-host-teenva', 'remote-my-teenva', 'remote-my-host-teenva', 'remote-tunnel__tunnel-2-teenva', 'remote-other-host-teenva']
 				.map(type => upcastPartial<ResolvedChatSessionsExtensionPoint>({ type })),
 			onDidChangeAvailability: Event.None,
 		}));
@@ -213,11 +213,11 @@ suite('Continue on', () => {
 		assert.deepStrictEqual({ initial, shared: continuable() }, {
 			initial: {
 				providerIds: ['agenthost-gone', 'agenthost-my', 'agenthost-tunnel__tunnel-2'],
-				sessionTypes: ['remote-my-copilotcli', 'remote-tunnel__tunnel-2-copilotcli'],
+				sessionTypes: ['remote-my-teenva', 'remote-tunnel__tunnel-2-teenva'],
 			},
 			shared: {
 				providerIds: ['agenthost-gone', 'agenthost-my', 'agenthost-my-host', 'agenthost-tunnel__tunnel-2'],
-				sessionTypes: ['remote-my-copilotcli', 'remote-my-host-copilotcli', 'remote-tunnel__tunnel-2-copilotcli'],
+				sessionTypes: ['remote-my-teenva', 'remote-my-host-teenva', 'remote-tunnel__tunnel-2-teenva'],
 			},
 		});
 	});
@@ -231,7 +231,7 @@ suite('Continue on', () => {
 			onDidChangeConnections: onDidChangeConnections.event,
 		}));
 		instantiationService.stub(IChatSessionsService, upcastPartial<IChatSessionsService>({
-			getAllChatSessionContributions: () => ['remote-cloudsandbox__env-3-copilotcli', 'remote-tunnel__tunnel-2-copilotcli']
+			getAllChatSessionContributions: () => ['remote-cloudsandbox__env-3-teenva', 'remote-tunnel__tunnel-2-teenva']
 				.map(type => upcastPartial<ResolvedChatSessionsExtensionPoint>({ type })),
 			onDidChangeAvailability: Event.None,
 		}));
@@ -251,7 +251,7 @@ suite('Continue on', () => {
 		connections = [{ authority: agentHostAuthority('cloudsandbox:env-3'), address: 'cloudsandbox:env-3', name: 'env-3', isAmbient: false, connection: undefined }];
 		onDidChangeConnections.fire();
 
-		const expected = { providerIds: ['agenthost-tunnel__tunnel-2'], sessionTypes: ['remote-tunnel__tunnel-2-copilotcli'] };
+		const expected = { providerIds: ['agenthost-tunnel__tunnel-2'], sessionTypes: ['remote-tunnel__tunnel-2-teenva'] };
 		assert.deepStrictEqual({ noRemotes, gitHubEnvironment: continuable() }, { noRemotes: expected, gitHubEnvironment: expected });
 	});
 
@@ -283,10 +283,10 @@ suite('Continue on', () => {
 
 	test('targets the session that each menu passes, if it can be continued elsewhere', () => {
 		const webUrl = cloudSandboxTaskWebUrl('task-1');
-		const localResource = URI.parse('agent-host-copilotcli:/local');
-		const environmentResource = URI.parse('remote-cloudsandbox__env-1-copilotcli:/environment');
-		const tunnelResource = URI.parse('remote-tunnel__my-desktop-copilotcli:/tunnel');
-		const otherComputerResource = URI.parse('remote-my-host-copilotcli:/other');
+		const localResource = URI.parse('agent-host-teenva:/local');
+		const environmentResource = URI.parse('remote-cloudsandbox__env-1-teenva:/environment');
+		const tunnelResource = URI.parse('remote-tunnel__my-desktop-teenva:/tunnel');
+		const otherComputerResource = URI.parse('remote-my-host-teenva:/other');
 		const session = upcastPartial<ISession>({ sessionId: 'cloud', resource: taskResource, webUrl: constObservable(webUrl) });
 		const localSession = upcastPartial<ISession>({ sessionId: 'local', providerId: LOCAL_AGENT_HOST_PROVIDER_ID, resource: localResource });
 		const environmentSession = upcastPartial<ISession>({ sessionId: 'environment', providerId: 'agenthost-cloudsandbox__env-1', resource: environmentResource });
@@ -330,15 +330,15 @@ suite('Continue on', () => {
 			chatEditor: expected,
 			chatLink: expected,
 			multiSelection: undefined,
-			localSession: 'local agent-host-copilotcli:/local',
-			localResponse: 'local agent-host-copilotcli:/local',
-			localChatEditor: 'local agent-host-copilotcli:/local',
-			environmentSession: 'remote remote-cloudsandbox__env-1-copilotcli:/environment',
-			environmentResponse: 'remote remote-cloudsandbox__env-1-copilotcli:/environment',
-			tunnelSession: 'remote remote-tunnel__my-desktop-copilotcli:/tunnel',
-			tunnelChatEditor: 'remote remote-tunnel__my-desktop-copilotcli:/tunnel',
-			otherComputerSession: 'remote remote-my-host-copilotcli:/other',
-			otherComputerResponse: 'remote remote-my-host-copilotcli:/other',
+			localSession: 'local agent-host-teenva:/local',
+			localResponse: 'local agent-host-teenva:/local',
+			localChatEditor: 'local agent-host-teenva:/local',
+			environmentSession: 'remote remote-cloudsandbox__env-1-teenva:/environment',
+			environmentResponse: 'remote remote-cloudsandbox__env-1-teenva:/environment',
+			tunnelSession: 'remote remote-tunnel__my-desktop-teenva:/tunnel',
+			tunnelChatEditor: 'remote remote-tunnel__my-desktop-teenva:/tunnel',
+			otherComputerSession: 'remote remote-my-host-teenva:/other',
+			otherComputerResponse: 'remote remote-my-host-teenva:/other',
 			otherProviderSession: undefined,
 			otherResponse: undefined,
 			otherResource: undefined,
@@ -426,15 +426,15 @@ suite('Continue on', () => {
 			tunnelWithoutId: await link('disabled', hostedTunnel),
 			notShared: await link('disabled', TunnelStates.disconnected()),
 			// Sessions of other computers don't depend on how this computer is shared.
-			environmentSession: await link('disabled', TunnelStates.disconnected(), URI.parse('remote-cloudsandbox__env-2-copilotcli:/session-2')),
-			tunnelSession: await link('disabled', TunnelStates.disconnected(), URI.parse('remote-tunnel__tunnel-2-copilotcli:/session-2')),
+			environmentSession: await link('disabled', TunnelStates.disconnected(), URI.parse('remote-cloudsandbox__env-2-teenva:/session-2')),
+			tunnelSession: await link('disabled', TunnelStates.disconnected(), URI.parse('remote-tunnel__tunnel-2-teenva:/session-2')),
 			// A dev tunnel links without sharing it.
-			shareableTunnelSession: await link('disabled', TunnelStates.disconnected(), URI.parse('remote-tunnel__tunnel-2-copilotcli:/session-2'), { shareable: ['tunnel:tunnel-2'] }),
-			otherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-copilotcli:/session-2')),
-			sharedOtherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-copilotcli:/session-2'), { shares: { 'my-host:8080': { state: 'enabled', environmentId: 'env-3' } } }),
-			shareableOtherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-copilotcli:/session-2'), { shareable: ['my-host:8080'] }),
-			declinedOtherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-copilotcli:/session-2'), { shareable: ['my-host:8080'], confirmed: false }),
-			disconnectedSession: await link('enabled', hostedTunnel, URI.parse('remote-host-copilotcli:/session-1')),
+			shareableTunnelSession: await link('disabled', TunnelStates.disconnected(), URI.parse('remote-tunnel__tunnel-2-teenva:/session-2'), { shareable: ['tunnel:tunnel-2'] }),
+			otherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-teenva:/session-2')),
+			sharedOtherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-teenva:/session-2'), { shares: { 'my-host:8080': { state: 'enabled', environmentId: 'env-3' } } }),
+			shareableOtherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-teenva:/session-2'), { shareable: ['my-host:8080'] }),
+			declinedOtherComputerSession: await link('enabled', hostedTunnel, URI.parse('remote-my-host-teenva:/session-2'), { shareable: ['my-host:8080'], confirmed: false }),
+			disconnectedSession: await link('enabled', hostedTunnel, URI.parse('remote-host-teenva:/session-1')),
 		}, {
 			environment: ['https://vscode.dev/agents/env/env-1/session-1'],
 			tunnel: ['https://vscode.dev/agents/tunnel/tunnel-1/session-1'],
@@ -482,15 +482,15 @@ suite('Continue on', () => {
 			environment: await findTask('enabled', localResource),
 			notShared: await findTask('disabled', localResource),
 			// Sessions of other computers don't depend on how this computer is shared.
-			environmentSession: await findTask('disabled', URI.parse('remote-cloudsandbox__env-2-copilotcli:/session-2')),
-			environmentSessionNotOnGitHub: await findTask('enabled', URI.parse('remote-cloudsandbox__env-2-copilotcli:/session-2'), false),
-			tunnelSession: await findTask('enabled', URI.parse('remote-tunnel__tunnel-2-copilotcli:/session-2')),
-			sharedTunnelSession: await findTask('enabled', URI.parse('remote-tunnel__tunnel-2-copilotcli:/session-2'), true, { shares: { 'tunnel:tunnel-2': { state: 'enabled', environmentId: 'env-3' } } }),
-			otherComputerSession: await findTask('enabled', URI.parse('remote-my-host-copilotcli:/session-2')),
-			shareableOtherComputerSession: await findTask('enabled', URI.parse('remote-my-host-copilotcli:/session-2'), true, { shareable: ['my-host:8080'] }),
+			environmentSession: await findTask('disabled', URI.parse('remote-cloudsandbox__env-2-teenva:/session-2')),
+			environmentSessionNotOnGitHub: await findTask('enabled', URI.parse('remote-cloudsandbox__env-2-teenva:/session-2'), false),
+			tunnelSession: await findTask('enabled', URI.parse('remote-tunnel__tunnel-2-teenva:/session-2')),
+			sharedTunnelSession: await findTask('enabled', URI.parse('remote-tunnel__tunnel-2-teenva:/session-2'), true, { shares: { 'tunnel:tunnel-2': { state: 'enabled', environmentId: 'env-3' } } }),
+			otherComputerSession: await findTask('enabled', URI.parse('remote-my-host-teenva:/session-2')),
+			shareableOtherComputerSession: await findTask('enabled', URI.parse('remote-my-host-teenva:/session-2'), true, { shareable: ['my-host:8080'] }),
 			// The user already chose to share it.
-			failedOtherComputerSession: await findTask('enabled', URI.parse('remote-my-host-copilotcli:/session-2'), true, { shares: { 'my-host:8080': { state: 'error', error: 'Failed' } }, shareable: ['my-host:8080'] }),
-			unavailableOtherComputerSession: await findTask('enabled', URI.parse('remote-my-host-copilotcli:/session-2'), true, { shares: { 'my-host:8080': { state: 'unavailable', unavailableReason: 'account' } }, shareable: ['my-host:8080'] }),
+			failedOtherComputerSession: await findTask('enabled', URI.parse('remote-my-host-teenva:/session-2'), true, { shares: { 'my-host:8080': { state: 'error', error: 'Failed' } }, shareable: ['my-host:8080'] }),
+			unavailableOtherComputerSession: await findTask('enabled', URI.parse('remote-my-host-teenva:/session-2'), true, { shares: { 'my-host:8080': { state: 'unavailable', unavailableReason: 'account' } }, shareable: ['my-host:8080'] }),
 		}, {
 			environment: ['find ahp-session:/session-1 in env-1', taskWebUrl],
 			notShared: ['run sessions.shareThisComputerAsGitHubEnvironment', undefined],

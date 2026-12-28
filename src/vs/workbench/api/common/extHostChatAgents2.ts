@@ -1598,5 +1598,5 @@ class CachedPromise<T> {
 }
 
 function isBuiltinParticipant(agentId: string): boolean {
-	return agentId.startsWith('github.copilot');
+	return agentId.startsWith('teenva.agent');
 }

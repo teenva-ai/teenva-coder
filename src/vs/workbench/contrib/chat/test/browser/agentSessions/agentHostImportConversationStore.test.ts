@@ -13,8 +13,8 @@ suite('AgentHostImportConversationStore', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	const untitled = URI.parse('agent-host-copilotcli:/untitled-1');
-	const real = URI.parse('agent-host-copilotcli:/real-1');
+	const untitled = URI.parse('agent-host-teenva:/untitled-1');
+	const real = URI.parse('agent-host-teenva:/real-1');
 
 	function turn(text: string): Turn {
 		return { id: text, message: { text, origin: { kind: MessageKind.User } }, responseParts: [], usage: undefined, state: TurnState.Complete };

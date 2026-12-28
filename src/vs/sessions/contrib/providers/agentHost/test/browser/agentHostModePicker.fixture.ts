@@ -135,9 +135,9 @@ async function render(context: ComponentFixtureContext, mode: string, permission
 	const session = constObservable<ITestSessionWithChat | undefined>(new class extends mock<ITestSessionWithChat>() {
 		override readonly providerId = provider.id;
 		override readonly sessionId = 'fixture';
-		override readonly sessionType = 'copilotcli';
-		override readonly resource = URI.parse('agent-host-copilotcli:/fixture');
-		override readonly activeChat = constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-copilotcli:/fixture') }));
+		override readonly sessionType = 'teenva';
+		override readonly resource = URI.parse('agent-host-teenva:/fixture');
+		override readonly activeChat = constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-teenva:/fixture') }));
 	}());
 	const instantiationService = createEditorServices(disposableStore, { colorTheme: theme, additionalServices: registerWorkbenchServices });
 	stubSessionHosts(instantiationService, disposableStore, { session });
@@ -197,7 +197,7 @@ async function render(context: ComponentFixtureContext, mode: string, permission
 	if (editor) {
 		const state = new class extends mock<SessionState>() {
 			override readonly config = config;
-			override readonly provider = 'copilotcli';
+			override readonly provider = 'teenva';
 		}();
 		const changed = disposableStore.add(new Emitter<SessionState>());
 		const subscriptions: { [K in StateComponents]?: IAgentSubscription<ComponentToState[K]> } = {

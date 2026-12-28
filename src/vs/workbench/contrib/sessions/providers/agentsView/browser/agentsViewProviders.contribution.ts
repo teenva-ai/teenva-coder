@@ -11,13 +11,12 @@ import { registerEditorWindowSessionsSingleton } from '../../../browser/editorWi
 import { IInstantiationService, ServicesAccessor } from '../../../../../../platform/instantiation/common/instantiation.js';
 import { IAgentsViewProvidersReleaseParticipant, IAgentsViewProvidersService } from '../../../browser/agentsView/agentsViewProviders.js';
 import { registerLocalAgentHostSessionsProvider } from '../../agentHost/browser/localAgentHostSessionsProviderRegistration.js';
-import { registerCopilotChatSessionsProviders } from '../../copilotChatSessions/browser/copilotChatSessionsProvidersRegistration.js';
 import { registerAgentsViewComposerControls } from './agentsViewComposerControls.js';
 import '../../remoteAgentHost/browser/devContainerAgentHostService.contribution.js';
 
 /**
  * Registers the sessions providers whose sessions an editor window shows, such as in a sessions list or the chat part: those of the local agent
- * host, on desktop, and those of Copilot Cloud. As every provider of the window, they list only the sessions of its
+ * host, on desktop. As every provider of the window, they list only the sessions of its
  * folders (see `EditorWindowSessionsProvidersService`). The pickers of the chat part's composers and session chats,
  * which act on the sessions of these providers, come and go with them.
  */
@@ -28,7 +27,6 @@ function registerAgentsViewProviders(accessor: ServicesAccessor): IDisposable {
 	if (!isWeb) {
 		disposables.add(instantiationService.invokeFunction(registerLocalAgentHostSessionsProvider));
 	}
-	disposables.add(instantiationService.invokeFunction(registerCopilotChatSessionsProviders));
 	return disposables;
 }
 

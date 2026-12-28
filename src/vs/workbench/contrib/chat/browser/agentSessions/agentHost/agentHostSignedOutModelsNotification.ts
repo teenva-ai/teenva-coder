@@ -28,7 +28,7 @@ import { getAgentHostSignInOptions, resolveProtectedResourceAuthenticationState 
 import { IAgentHostProtectedResourcesService } from './agentHostProtectedResourcesService.js';
 
 const SIGNED_OUT_MODELS_NOTIFICATION_ID = 'agentHost.signedOutModels.copilot';
-const COPILOT_AGENT_HOST_PROVIDER_ID = 'copilotcli';
+const COPILOT_AGENT_HOST_PROVIDER_ID = 'teenva';
 type CopilotAuthenticationState = Awaited<ReturnType<typeof resolveProtectedResourceAuthenticationState>>;
 const NOTIFICATION_CONTEXT_KEYS = new Set([
 	ChatEntitlementContextKeys.clientByokEnabled.key,

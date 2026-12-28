@@ -150,7 +150,7 @@ describe('harness knowledge option', () => {
 		assert.equal(card.knowledge?.runs, 1);
 		assert.deepEqual(card.knowledge?.modes, ['on']);
 		assert.equal(card.knowledge?.detectorFindings, run.knowledge!.detectorFindings);
-		assert.equal(card.knowledge?.checklistShown, 1);
+		assert.equal(card.knowledge?.checklistShown, 0, 'the list is only for a refused finish');
 
 		const markdown = reportMarkdown(card);
 		assert.match(markdown, /\| Knowledge mode \| on \|/);

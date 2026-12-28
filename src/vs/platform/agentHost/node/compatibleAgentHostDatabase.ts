@@ -100,7 +100,7 @@ export class CompatibleAgentHostDatabase extends Disposable implements IAgentHos
 			}
 			return;
 		}
-		if (!this._writeCompatibility || !['copilotcli', 'claude', 'codex'].includes(provider)) {
+		if (!this._writeCompatibility || !['teenva', 'claude', 'codex'].includes(provider)) {
 			return;
 		}
 		if (!isEqual(resource, AgentSession.uri('ahp-session', AgentSession.id(resource))) || await this.raw.getSessionV2Registration(session) || await this.raw.getSession(session)) {

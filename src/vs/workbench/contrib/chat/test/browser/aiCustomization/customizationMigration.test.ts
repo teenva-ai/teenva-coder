@@ -184,7 +184,7 @@ suite('customizationMigration', () => {
 
 	test('builds an agent prompt from discovered sources, harness-reported targets and backed-up hook scripts', () => {
 		const prompt = createCustomizationMigrationAgentPrompt(
-			{ id: 'agent-host-copilotcli', label: 'Copilot' },
+			{ id: 'agent-host-teenva', label: 'Copilot' },
 			'migration-flow-id',
 			[
 				{
@@ -228,7 +228,7 @@ suite('customizationMigration', () => {
 		assert.strictEqual(prompt.replace(/\\/g, '/'), [
 			'/migrate-customizations',
 			'',
-			'Selected harness: Copilot (agent-host-copilotcli)',
+			'Selected harness: Copilot (agent-host-teenva)',
 			'Migration telemetry flow: migration-flow-id',
 			'',
 			'Customizations that need migration:',
@@ -268,8 +268,8 @@ suite('customizationMigration', () => {
 				PromptsConfig.INSTRUCTIONS_LOCATION_KEY,
 			],
 			card: 'Found 1 customization in a location observed only by the Local agent harness. Copilot picks it up when running in VS Code. Move it to a supported location for use outside VS Code.',
-			actionAriaLabel: 'Migrate customizations from VS Code-configured locations',
-			confirmationDetail: 'This moves 1 customization out of a VS Code-configured location. If all customizations that use the affected location setting migrate successfully, that setting is cleared.',
+			actionAriaLabel: 'Migrate customizations from Teenva Coder-configured locations',
+			confirmationDetail: 'This moves 1 customization out of a Teenva Coder-configured location. If all customizations that use the affected location setting migrate successfully, that setting is cleared.',
 		});
 	});
 
@@ -345,7 +345,7 @@ suite('customizationMigration', () => {
 			oauthClient: ['You may need to sign in again after migration.'],
 			userOAuthClient: [
 				'You may need to sign in again after migration.',
-				'VS Code will ask you to trust this server again after migration.',
+				'Teenva Coder will ask you to trust this server again after migration.',
 				'Migrating will stop auto-updates from the MCP registry.',
 			],
 		});

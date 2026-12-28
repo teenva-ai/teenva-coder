@@ -83,7 +83,7 @@ export const CHAT_CATEGORY = localize2('chat.category', 'Chat');
 /** Opens host-wide tool approvals for an agent host session; resolves false when the host is unavailable. */
 export const MANAGE_AGENT_HOST_TOOL_APPROVALS_COMMAND_ID = '_chat.agentHost.manageToolApprovals';
 
-const COPILOT_CLI_AGENT_HOST_PROVIDER_ID = 'copilotcli';
+const COPILOT_CLI_AGENT_HOST_PROVIDER_ID = 'teenva';
 
 export const ACTION_ID_NEW_CHAT = `workbench.action.chat.newChat`;
 export const ACTION_ID_NEW_EDIT_SESSION = `workbench.action.chat.newEditSession`;
@@ -1423,7 +1423,7 @@ export function registerChatActions() {
 				id: 'workbench.action.chat.configureCodeCompletions',
 				title: localize2('configureCompletions', "Configure Inline Suggestions..."),
 				precondition: ContextKeyExpr.and(
-					ChatContextKeys.Setup.installed,
+					ContextKeyExpr.has('teenva.agent.activated'), // set while the suggestion engines run
 					ChatContextKeys.Setup.disabled.negate(),
 					ChatContextKeys.Setup.untrusted.negate()
 				),

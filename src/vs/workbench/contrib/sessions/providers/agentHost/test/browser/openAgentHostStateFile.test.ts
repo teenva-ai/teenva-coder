@@ -82,17 +82,17 @@ suite('Open Agent Host State File', () => {
 		});
 	});
 
-	test('local AH copilotcli session resolves to ~/.copilot/session-state/<id>/events.jsonl', () => {
-		const result = resolveEventsUri(URI.parse('agent-host-copilotcli:/abc'), copilotHome, () => undefined);
+	test('local AH teenva session resolves to ~/.copilot/session-state/<id>/events.jsonl', () => {
+		const result = resolveEventsUri(URI.parse('agent-host-teenva:/abc'), copilotHome, () => undefined);
 		assert.deepStrictEqual(
 			{ kind: result.kind, resource: result.kind === 'ok' ? result.resource.toString() : undefined },
 			{ kind: 'ok', resource: 'file:///home/me/.copilot/session-state/abc/events.jsonl' },
 		);
 	});
 
-	test('local AH copilotcli session resolves from a configured Copilot home', () => {
+	test('local AH teenva session resolves from a configured Copilot home', () => {
 		const result = resolveEventsUri(
-			URI.parse('agent-host-copilotcli:/abc'),
+			URI.parse('agent-host-teenva:/abc'),
 			URI.file('/custom/copilot'),
 			() => undefined,
 		);
@@ -106,7 +106,7 @@ suite('Open Agent Host State File', () => {
 		const conn = makeRemoteConn('localhost:4321', '/home/remote');
 		const remoteLogs = buildRemoteCopilotLogsUri(conn);
 		assert.deepStrictEqual({
-			rawId: getCopilotCliSessionRawId(URI.parse('agent-host-copilotcli:/abc')),
+			rawId: getCopilotCliSessionRawId(URI.parse('agent-host-teenva:/abc')),
 			nonCopilotRawId: getCopilotCliSessionRawId(URI.parse('agent-host-copilot:/abc')),
 			localLogs: buildLocalCopilotLogsUri(copilotHome).toString(),
 			remoteLogs: remoteLogs ? {
@@ -133,18 +133,18 @@ suite('Open Agent Host State File', () => {
 		);
 	});
 
-	test('EH CLI copilotcli session resolves to ~/.copilot/session-state/<id>/events.jsonl', () => {
-		const result = resolveEventsUri(URI.parse('copilotcli:/abc'), copilotHome, () => undefined);
+	test('EH CLI teenva session resolves to ~/.copilot/session-state/<id>/events.jsonl', () => {
+		const result = resolveEventsUri(URI.parse('teenva:/abc'), copilotHome, () => undefined);
 		assert.deepStrictEqual(
 			{ kind: result.kind, resource: result.kind === 'ok' ? result.resource.toString() : undefined },
 			{ kind: 'ok', resource: 'file:///home/me/.copilot/session-state/abc/events.jsonl' },
 		);
 	});
 
-	test('remote copilotcli session wraps host events.jsonl in vscode-agent-host URI', () => {
+	test('remote teenva session wraps host events.jsonl in vscode-agent-host URI', () => {
 		const conn = makeRemoteConn('localhost:4321', '/home/remote');
 		const result = resolveEventsUri(
-			URI.parse('remote-localhost__4321-copilotcli:/xyz'),
+			URI.parse('remote-localhost__4321-teenva:/xyz'),
 			copilotHome,
 			authority => authority === 'localhost__4321' ? conn : undefined,
 		);
@@ -156,7 +156,7 @@ suite('Open Agent Host State File', () => {
 
 	test('remote scheme without an active connection returns remote-not-connected', () => {
 		const result = resolveEventsUri(
-			URI.parse('remote-myhost-copilotcli:/abc'),
+			URI.parse('remote-myhost-teenva:/abc'),
 			copilotHome,
 			() => undefined,
 		);
@@ -166,7 +166,7 @@ suite('Open Agent Host State File', () => {
 	test('remote scheme without a defaultDirectory returns remote-no-home', () => {
 		const conn = makeRemoteConn('myhost', undefined);
 		const result = resolveEventsUri(
-			URI.parse('remote-myhost-copilotcli:/abc'),
+			URI.parse('remote-myhost-teenva:/abc'),
 			copilotHome,
 			authority => authority === 'myhost' ? conn : undefined,
 		);
@@ -184,8 +184,8 @@ suite('Open Agent Host State File', () => {
 	});
 
 	test('opens the active peer chat state file returned by the owning Agent Host connection', async () => {
-		const clientSession = URI.parse('agent-host-copilotcli:/client-session-id');
-		const backendSession = URI.parse('copilotcli:/backend-session-id');
+		const clientSession = URI.parse('agent-host-teenva:/client-session-id');
+		const backendSession = URI.parse('teenva:/backend-session-id');
 		const clientPeerChat = clientSession.with({ fragment: 'peer-1' });
 		let backendPeerChat: URI | undefined = URI.parse('ahp-chat://peer-1/backend-session');
 		const stateFile = URI.file('/state/sdk-conversation-id/events.jsonl');
@@ -283,21 +283,21 @@ suite('Open Agent Host State File', () => {
 		// A session that is gone: the command does nothing.
 		instantiationService.stub(ISessionsManagementService, upcastPartial<ISessionsManagementService>({ getSession: () => undefined, getSessionForChatResource: () => undefined }));
 		instantiationService.stub(ILogService, new NullLogService());
-		await new OpenAgentHostStateFileAction().run(instantiationService, URI.parse('agent-host-copilotcli:/gone'));
+		await new OpenAgentHostStateFileAction().run(instantiationService, URI.parse('agent-host-teenva:/gone'));
 
 		assert.deepStrictEqual({ resolved, unresolved, stale: calls }, {
 			resolved: {
-				mapped: ['agent-host-copilotcli:/client-session-id#peer-1'],
-				resolved: ['agent-host-copilotcli:/client-session-id'],
+				mapped: ['agent-host-teenva:/client-session-id#peer-1'],
+				resolved: ['agent-host-teenva:/client-session-id'],
 				requested: [{
-					session: 'copilotcli:/backend-session-id',
+					session: 'teenva:/backend-session-id',
 					chat: 'ahp-chat://peer-1/backend-session',
 				}],
 				opened: ['file:///state/sdk-conversation-id/events.jsonl'],
 				notifications: [],
 			},
 			unresolved: {
-				mapped: ['agent-host-copilotcli:/client-session-id#peer-1'],
+				mapped: ['agent-host-teenva:/client-session-id#peer-1'],
 				resolved: [],
 				requested: [],
 				opened: [],

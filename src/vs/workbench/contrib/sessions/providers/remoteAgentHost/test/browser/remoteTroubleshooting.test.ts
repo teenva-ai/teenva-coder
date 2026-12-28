@@ -218,7 +218,7 @@ suite('getRemoteTroubleshootingGuide', () => {
 				primary: 'retry', actions: [], guidance: ['The tunnel relay didn\'t respond in time'],
 				facts: { 'Found in last discovery': 'Yes', 'Computers sharing it': '1' },
 			},
-			incompatible: ['Update VS Code or the VS Code CLI on the computer that shares this tunnel, then retry.'],
+			incompatible: ['Update Teenva Coder or the VS Code CLI on the computer that shares this tunnel, then retry.'],
 		});
 	});
 

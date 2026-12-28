@@ -28,7 +28,7 @@ interface IHoverState {
 	readonly serverNames?: readonly string[];
 }
 
-const sessionResource = URI.parse('agent-host-copilotcli:/fixture-session');
+const sessionResource = URI.parse('agent-host-teenva:/fixture-session');
 const descriptor: IHarnessDescriptor = { id: sessionResource.scheme, label: 'Copilot', icon: Codicon.copilot };
 const sectionCounts: Record<ItemsModelSection, number> = { agents: 4, skills: 77, instructions: 41, prompts: 0, hooks: 2 };
 const serverNames = ['GitHub', 'Figma', 'Azure DevOps', 'Documentation', 'PostgreSQL', 'Workspace Tools'];

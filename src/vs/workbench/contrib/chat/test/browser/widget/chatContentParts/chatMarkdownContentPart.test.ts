@@ -491,7 +491,7 @@ suite('ChatMarkdownContentPart', () => {
 			resolveChatResponseUri: (_resource, href) => rewriteAgentHostLinkTarget(href, 'my-host'),
 		}));
 
-		const part = createMarkdownPart('`[foo.ts](/code.ts)` [a[b].ts](/remote/a.ts "/remote/a.ts"), [a\\*b.ts](/remote/b.ts), [line.ts](/remote/line.ts:42), [column.ts](/remote/column.ts:42:7), [windows.ts](C:/remote/windows.ts:42), [unc.ts](//server/share/unc.ts:42), [skill](/remote/skill/SKILL.md), [file-uri.ts](file:///remote/file-uri.ts:42), [session](agent-host-session://copilotcli/session-1), and [chat](agent-host-session://copilotcli/session-1?chat=chat-2). ![image](/remote/image.png)');
+		const part = createMarkdownPart('`[foo.ts](/code.ts)` [a[b].ts](/remote/a.ts "/remote/a.ts"), [a\\*b.ts](/remote/b.ts), [line.ts](/remote/line.ts:42), [column.ts](/remote/column.ts:42:7), [windows.ts](C:/remote/windows.ts:42), [unc.ts](//server/share/unc.ts:42), [skill](/remote/skill/SKILL.md), [file-uri.ts](file:///remote/file-uri.ts:42), [session](agent-host-session://teenva/session-1), and [chat](agent-host-session://teenva/session-1?chat=chat-2). ![image](/remote/image.png)');
 		const links = Array.from(part.domNode.querySelectorAll('a'));
 		const skillUri = toAgentHostUri(URI.file('/remote/skill/SKILL.md'), 'my-host');
 		assert.deepStrictEqual(
@@ -509,8 +509,8 @@ suite('ChatMarkdownContentPart', () => {
 					{ text: 'unc.ts', href: toAgentHostUri(URI.file('//server/share/unc.ts').with({ fragment: 'L42' }), 'my-host').toString() },
 					{ text: 'skill', href: skillUri.with({ query: `${skillUri.query}&vscodeLinkType=skill` }).toString() },
 					{ text: 'file-uri.ts', href: toAgentHostUri(URI.file('/remote/file-uri.ts').with({ fragment: 'L42' }), 'my-host').toString() },
-					{ text: 'session', href: 'agent-host-session://copilotcli/session-1' },
-					{ text: 'chat', href: 'agent-host-session://copilotcli/session-1?chat=chat-2' },
+					{ text: 'session', href: 'agent-host-session://teenva/session-1' },
+					{ text: 'chat', href: 'agent-host-session://teenva/session-1?chat=chat-2' },
 				],
 				imageSource: toAgentHostUri(URI.file('/remote/image.png'), 'my-host').toString(true),
 			},
@@ -1038,7 +1038,7 @@ suite('ChatMarkdownContentPart', () => {
 		};
 		const sessionRule = {
 			id: 'test.agentSessionLinkPresentation',
-			uriPattern: /^agent-host-session:\/\/copilotcli\/session-1(?:\?chat=chat-2)?$/,
+			uriPattern: /^agent-host-session:\/\/teenva\/session-1(?:\?chat=chat-2)?$/,
 			kind: 'session' as const,
 		};
 		const presentation = observableValue<ILinkPresentation | undefined>('test.linkPresentation', {
@@ -1066,7 +1066,7 @@ suite('ChatMarkdownContentPart', () => {
 		const configurationService = instantiationService.get(IConfigurationService) as TestConfigurationService;
 		configurationService.setUserConfiguration(ChatConfiguration.RichLinks, false);
 		const disabledPart = createMarkdownPart('[pull request](https://github.com/microsoft/vscode/pull/1)');
-		const sessionPart = createMarkdownPart('[session](agent-host-session://copilotcli/session-1) [chat](agent-host-session://copilotcli/session-1?chat=chat-2)');
+		const sessionPart = createMarkdownPart('[session](agent-host-session://teenva/session-1) [chat](agent-host-session://teenva/session-1?chat=chat-2)');
 
 		configurationService.setUserConfiguration(ChatConfiguration.RichLinks, true);
 		const enabledPart = createMarkdownPart('[pull request](https://github.com/microsoft/vscode/pull/1)');

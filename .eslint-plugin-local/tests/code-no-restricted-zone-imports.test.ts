@@ -12,14 +12,14 @@ RuleTester.describe = suite;
 RuleTester.it = test;
 
 const file = (path: string) => resolve(import.meta.dirname, '../..', path);
-const commonFile = file('extensions/copilot/src/platform/git/common/gitService.ts');
-const platformFile = file('extensions/copilot/src/platform/git/vscode/gitService.ts');
+const commonFile = file('extensions/teenva-agent/src/platform/git/common/gitService.ts');
+const platformFile = file('extensions/teenva-agent/src/platform/git/vscode/gitService.ts');
 const message = 'Platform code must not depend on extension code.';
 const options = [{
 	zones: [
 		{ target: '**/common/**', from: ['**/vscode/**', '**/node/**'] },
-		{ target: './extensions/copilot/src/platform', from: './extensions/copilot/src/extension', except: ['./allowed'], message },
-		{ target: 'extensions/copilot/src/!(lib)/**', from: './extensions/copilot/src/lib' },
+		{ target: './extensions/teenva-agent/src/platform', from: './extensions/teenva-agent/src/extension', except: ['./allowed'], message },
+		{ target: 'extensions/teenva-agent/src/!(lib)/**', from: './extensions/teenva-agent/src/lib' },
 	],
 }];
 const error = (specifier: string, suffix = '') => ({ message: `Unexpected path "${specifier}" imported in restricted zone.${suffix}` });
@@ -29,7 +29,7 @@ new RuleTester({ languageOptions: { sourceType: 'module', parserOptions: { lang:
 		{ name: 'allowed relative import', filename: commonFile, options, code: `import { IGitService } from './git';` },
 		{ name: 'bare specifier', filename: commonFile, options, code: `import { Worker } from 'some-package/node/worker';` },
 		{ name: 'except', filename: platformFile, options, code: `import { x } from '../../../extension/allowed/x';` },
-		{ name: 'file excluded by an extglob', filename: file('extensions/copilot/src/lib/node/chatLibMain.ts'), options, code: `import { x } from '../common/x';` },
+		{ name: 'file excluded by an extglob', filename: file('extensions/teenva-agent/src/lib/node/chatLibMain.ts'), options, code: `import { x } from '../common/x';` },
 	],
 	invalid: [
 		{ name: 'glob zone, extensionless', filename: commonFile, options, code: `import { Repository } from '../vscode/git';`, errors: [error('../vscode/git')] },
@@ -48,6 +48,6 @@ new RuleTester({ languageOptions: { sourceType: 'module', parserOptions: { lang:
 			errors: [error('../node/a'), error('../node/b'), error('../node/c'), error('../node/d')],
 		},
 		{ name: 'directory zone with message', filename: platformFile, options, code: `import { x } from '../../../extension/x/common/x';`, errors: [error('../../../extension/x/common/x', ` ${message}`)] },
-		{ name: 'extglob target', filename: file('extensions/copilot/src/util/vscode/x.ts'), options, code: `import { x } from '../../lib/node/chatLibMain';`, errors: [error('../../lib/node/chatLibMain')] },
+		{ name: 'extglob target', filename: file('extensions/teenva-agent/src/util/vscode/x.ts'), options, code: `import { x } from '../../lib/node/chatLibMain';`, errors: [error('../../lib/node/chatLibMain')] },
 	],
 });

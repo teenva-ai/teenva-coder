@@ -9,8 +9,6 @@ fetchTimeout: 180000
 engineStrict: false
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - '@github/copilot*'
-  - '@microsoft/copilot-sdk*'
   - '@vscode/*'
   - '@xterm/*'
   - node-pty

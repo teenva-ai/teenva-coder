@@ -8,7 +8,7 @@ import { URI } from '../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
 import { tryResolvePrimaryWorktreeRoot } from '../../common/agentHostGitService.js';
 import { TestAgentHostGitService as BaseTestAgentHostGitService } from '../common/testAgentHostGitService.js';
-import { projectFromCopilotContext, projectFromRepository, resolveGitProject } from '../../node/copilot/copilotGitProject.js';
+import { projectFromCopilotContext, projectFromRepository, resolveGitProject } from '../../node/shared/copilotGitProject.js';
 
 class TestAgentHostGitService extends BaseTestAgentHostGitService {
 	repositoryRoot: URI | undefined;

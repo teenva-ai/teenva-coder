@@ -2417,11 +2417,11 @@ suite('LanguageModelToolsService', () => {
 			invoke: async () => ({ content: [{ kind: 'text', value: 'confirmed' }] })
 		});
 
-		// Create a CLI session URI (authority = 'copilotcli' instead of 'local')
+		// Create a CLI session URI (authority = 'teenva' instead of 'local')
 		const sessionId = 'test-bypass-no-auto-confirm';
 		const cliSessionResource = URI.from({
 			scheme: LocalChatSessionUri.scheme,
-			authority: 'copilotcli',
+			authority: 'teenva',
 			path: '/' + sessionId
 		});
 

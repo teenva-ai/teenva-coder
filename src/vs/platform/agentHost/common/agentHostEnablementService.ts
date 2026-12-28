@@ -19,7 +19,7 @@ export const AGENT_HOST_ENABLED_CONTEXT_KEY = new RawContextKey<boolean>('agentH
 export const AgentHostExistingSessionHarnessPickerEnabledSettingId = 'chat.editor.agentHost.existingSessionHarnessPicker.enabled';
 
 /** Effective setting or experiment value for the existing-session harness indicator in the main VS Code window. */
-export const AGENT_HOST_EXISTING_SESSION_HARNESS_PICKER_ENABLED_CONTEXT_KEY = new RawContextKey<boolean>('agentHostExistingSessionHarnessPickerEnabled', false, { type: 'boolean', description: nls.localize('agentHostExistingSessionHarnessPickerEnabled', "Whether existing Agent Host sessions in the main VS Code window show the current harness as a disabled picker.") });
+export const AGENT_HOST_EXISTING_SESSION_HARNESS_PICKER_ENABLED_CONTEXT_KEY = new RawContextKey<boolean>('agentHostExistingSessionHarnessPickerEnabled', false, { type: 'boolean', description: nls.localize('agentHostExistingSessionHarnessPickerEnabled', "Whether existing Agent Host sessions in the main Teenva Coder window show the current harness as a disabled picker.") });
 
 export const IAgentHostEnablementService = createDecorator<IAgentHostEnablementService>('agentHostEnablementService');
 
@@ -71,7 +71,7 @@ configurationRegistry.registerConfiguration({
 		'chat.editor.preferCopilotHarness': {
 			type: 'boolean',
 			description: nls.localize('chat.editor.preferCopilotHarness', "When enabled, uses the Agent Host Teenva AI SDK whenever the local harness would otherwise be selected for a new editor chat session. Claude and Codex selections are unaffected."),
-			default: true,
+			default: false,
 			policy: {
 				name: 'ChatEditorPreferCopilotHarness',
 				category: PolicyCategory.InteractiveSession,
@@ -79,7 +79,7 @@ configurationRegistry.registerConfiguration({
 				localization: {
 					description: {
 						key: 'chat.editor.preferCopilotHarness.policy',
-						value: nls.localize('chat.editor.preferCopilotHarness.policy', "Configure whether VS Code uses the Agent Host Teenva AI SDK instead of the local harness for new editor chat sessions."),
+						value: nls.localize('chat.editor.preferCopilotHarness.policy', "Configure whether Teenva Coder uses the Agent Host Teenva AI SDK instead of the local harness for new editor chat sessions."),
 					},
 				},
 			},
@@ -87,18 +87,18 @@ configurationRegistry.registerConfiguration({
 		'chat.defaultToCopilotHarness': {
 			type: 'boolean',
 			description: nls.localize('chat.defaultToCopilotHarness', "When enabled, new editor and panel chat sessions default to the Agent Host Teenva AI SDK instead of the local harness."),
-			default: true,
+			default: false,
 		},
 		'chat.editor.localAgent.enabled': {
 			type: 'boolean',
-			description: nls.localize('chat.editor.localAgent.enabled', "When enabled, shows the VS Code local chat harness in the chat picker. This setting is ignored in virtual workspaces, where the local chat harness is always available."),
+			description: nls.localize('chat.editor.localAgent.enabled', "When enabled, shows the Teenva Coder local chat harness in the chat picker. This setting is ignored in virtual workspaces, where the local chat harness is always available."),
 			default: true,
 			tags: ['experimental'],
 			experiment: { mode: 'startup' },
 		},
 		[AgentHostExistingSessionHarnessPickerEnabledSettingId]: {
 			type: 'boolean',
-			description: nls.localize('chat.editor.agentHost.existingSessionHarnessPicker.enabled', "When enabled, existing Agent Host sessions in the main VS Code window show the current harness as a disabled picker."),
+			description: nls.localize('chat.editor.agentHost.existingSessionHarnessPicker.enabled', "When enabled, existing Agent Host sessions in the main Teenva Coder window show the current harness as a disabled picker."),
 			default: false,
 			included: false,
 			tags: ['experimental'],

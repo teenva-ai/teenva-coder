@@ -28,7 +28,6 @@ import { IAgentHostGitHubEndpointService } from './agentHostGitHubEndpointServic
 import { IAgentHostProviderService } from './agentHostProviderService.js';
 import { AgentHostStateManager, IAgentHostStateManager } from './agentHostStateManager.js';
 import { IByokLmBridgeRegistry } from './byokLmBridgeRegistry.js';
-import { isModelSourceModelId } from './copilot/copilotModelSources.js';
 import { ICopilotApiService } from './shared/copilotApiService.js';
 import { ICopilotUtilityModelService, toUtilityCompletionRequest, UTILITY_DEFAULT_TEMPERATURE, UTILITY_DEFAULT_TOP_P, type ICopilotUtilityChatCompletionRequest } from './shared/copilotUtilityModelService.js';
 import { getUtilityModelCallFailureOutcome, reportUtilityModelCall, toUtilityModelCallGitHubTelemetry, type IAgentHostUtilityModelCallReport } from './shared/utilityModelCallTelemetry.js';
@@ -402,7 +401,7 @@ export class AgentHostUtilityModelService implements IAgentHostUtilityModelServi
 	}
 
 	private _byokUtilityModelDefault(): AgentHostByokUtilityModelDefault {
-		return this._configurationService.getRootValue(platformRootSchema, AgentHostByokUtilityModelDefaultConfigKey) ?? 'copilot';
+		return this._configurationService.getRootValue(platformRootSchema, AgentHostByokUtilityModelDefaultConfigKey) ?? 'mainAgent';
 	}
 
 	/**
@@ -530,7 +529,7 @@ export class AgentHostUtilityModelService implements IAgentHostUtilityModelServi
  * draining source's models from its catalog, but the chat keeps its selection; recognize it by its id.
  */
 function isModelSourceSelection(agent: IAgent, selection: ModelSelection, model: IAgentModelInfo | undefined): boolean {
-	return model ? model.modelSourceId !== undefined : agent.id === COPILOT_CLI_AGENT_PROVIDER_ID && isModelSourceModelId(selection.id);
+	return model ? model.modelSourceId !== undefined : false;
 }
 
 /** How the bridge addresses the window language model `identifier`, `<vendor>/[<group>/]<id>`. */

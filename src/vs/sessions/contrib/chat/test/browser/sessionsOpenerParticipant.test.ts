@@ -24,7 +24,7 @@ suite('SessionsOpenerParticipant', () => {
 		const instantiationService = disposables.add(new TestInstantiationService());
 		instantiationService.stub(ILogService, new NullLogService());
 		instantiationService.stub(IAgentHostConnectionsService, upcastPartial<IAgentHostConnectionsService>({ ambientConnection: undefined }));
-		const resource = URI.parse('agent-host-copilotcli://provider/session');
+		const resource = URI.parse('agent-host-teenva://provider/session');
 		const session = upcastPartial<ISession>({ resource });
 		instantiationService.stub(ISessionsManagementService, upcastPartial<ISessionsManagementService>({
 			getSession: () => session,

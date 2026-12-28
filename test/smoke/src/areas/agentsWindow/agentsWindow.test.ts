@@ -1632,7 +1632,7 @@ function setupAgentHostSuite(logger: Logger, config: {
 		const userDataDir = (this.app as Application).userDataPath;
 		if (userDataDir) {
 			const settings = JSON.stringify({
-				'github.copilot.advanced.debug.overrideProxyUrl': getMockLlmServerUrl(mockServer),
+				'teenva.agent.advanced.debug.overrideProxyUrl': getMockLlmServerUrl(mockServer),
 				// AgentHost's fetch patch honors PAC/system proxy resolution only
 				// when proxy support is enabled. The smoke profile is pre-seeded from
 				// scratch, so set the production default explicitly rather than
@@ -1646,7 +1646,7 @@ function setupAgentHostSuite(logger: Logger, config: {
 					'sessions.useWorktree': false,
 				} : {}),
 				'chat.allowAnonymousAccess': true,
-				'github.copilot.chat.githubMcpServer.enabled': false,
+				'teenva.agent.chat.githubMcpServer.enabled': false,
 				'chat.agentHost.ahpJsonlLoggingEnabled': true,
 				'chat.agentHost.unsafeTestToken': 'smoketest-fake-agent-host-token',
 				// Verbose Copilot runtime logging for capturable failure diagnostics.

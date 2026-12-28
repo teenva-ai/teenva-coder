@@ -247,14 +247,14 @@ suite('AgentHostToolApprovals', () => {
 			override getTool(id: string): IToolData | undefined { return availableTools.get(id); }
 		};
 		for (const mirrorsLocalSettings of [true, false]) {
-			for (const resource of ['agent-host-copilotcli:/session', 'agent-host-claude:/session', 'remote-peer-claude:/opaque-session', `${CLOUD_SANDBOX_TASK_SCHEME}:/session`]) {
+			for (const resource of ['agent-host-teenva:/session', 'agent-host-claude:/session', 'remote-peer-claude:/opaque-session', `${CLOUD_SANDBOX_TASK_SCHEME}:/session`]) {
 				manageAgentHostToolApprovals(URI.parse(resource), customizationService, confirmationService, toolsService, mirrorsLocalSettings);
 			}
 		}
 		availableTools.delete(terminalTool.id);
-		manageAgentHostToolApprovals(URI.parse('agent-host-copilotcli:/session'), customizationService, confirmationService, toolsService, true);
+		manageAgentHostToolApprovals(URI.parse('agent-host-teenva:/session'), customizationService, confirmationService, toolsService, true);
 		availableTools.delete(fetchTool.id);
-		manageAgentHostToolApprovals(URI.parse('agent-host-copilotcli:/session'), customizationService, confirmationService, toolsService, true);
+		manageAgentHostToolApprovals(URI.parse('agent-host-teenva:/session'), customizationService, confirmationService, toolsService, true);
 		assert.deepStrictEqual(shown, [
 			[fetchTool, terminalTool],
 			[fetchTool, terminalTool],

@@ -27,7 +27,7 @@ suite('CustomizationHarnessService', () => {
 	test('observes changes within one widget and clears the session identity for an unbound composer or removed widget', () => {
 		const changed = disposables.add(new Emitter<void>());
 		const removed = disposables.add(new Emitter<IChatWidget>());
-		let resource = URI.parse('agent-host-copilotcli:/first');
+		let resource = URI.parse('agent-host-teenva:/first');
 		let pending: IChatWidget['input']['pendingDelegationTarget'] = undefined;
 		const input = upcastPartial<IChatWidget['input']>({ get pendingDelegationTarget() { return pending; } });
 		const widget = upcastPartial<IChatWidget>({
@@ -51,14 +51,14 @@ suite('CustomizationHarnessService', () => {
 		}));
 		resource = URI.parse('agent-host-claude:/second');
 		changed.fire();
-		pending = 'agent-host-copilotcli';
+		pending = 'agent-host-teenva';
 		changed.fire();
 		focused = undefined;
 		removed.fire(widget);
 		assert.deepStrictEqual(states, [
-			{ resource: 'agent-host-copilotcli:/first', sessionType: 'agent-host-copilotcli' },
+			{ resource: 'agent-host-teenva:/first', sessionType: 'agent-host-teenva' },
 			{ resource: 'agent-host-claude:/second', sessionType: 'agent-host-claude' },
-			{ resource: undefined, sessionType: 'agent-host-copilotcli' },
+			{ resource: undefined, sessionType: 'agent-host-teenva' },
 			{ resource: undefined, sessionType: undefined },
 		]);
 	});
@@ -87,7 +87,7 @@ suite('CustomizationHarnessService', () => {
 		}();
 		const provisionalSessionService = new class extends mock<IAgentHostUntitledProvisionalSessionService>() {
 			override readonly onDidChange = provisionalSessionChanged.event;
-			override get(resource: URI) { return URI.parse(resource.path === '/unrelated' ? 'agent-host-copilotcli:/other-backend' : 'agent-host-copilotcli:/backend'); }
+			override get(resource: URI) { return URI.parse(resource.path === '/unrelated' ? 'agent-host-teenva:/other-backend' : 'agent-host-teenva:/backend'); }
 		}();
 		const activeChatSessionService = disposables.add(new ActiveChatSessionService(
 			widgetService, provisionalSessionService,
@@ -96,29 +96,29 @@ suite('CustomizationHarnessService', () => {
 		));
 		const service: ICustomizationHarnessService = disposables.add(new CustomizationHarnessServiceBase([], SessionType.Local, new MockPromptsService(), activeChatSessionService.activeContext));
 		disposables.add(service.registerExternalHarness({
-			id: 'agent-host-copilotcli',
+			id: 'agent-host-teenva',
 			label: 'Copilot',
 			icon: ThemeIcon.fromId('copilot'),
 			customAgentTarget: Target.GitHubCopilot,
 		}));
-		sessionResource = URI.parse('agent-host-copilotcli:/untitled-2');
+		sessionResource = URI.parse('agent-host-teenva:/untitled-2');
 		focusedSessionChanged.fire();
 		provisionalSessionChanged.fire(sessionResource);
-		provisionalSessionChanged.fire(URI.parse('agent-host-copilotcli:/unrelated'));
+		provisionalSessionChanged.fire(URI.parse('agent-host-teenva:/unrelated'));
 		const beforeRebind = activeChatSessionService.activeContext.get()?.sessionResource?.toString();
-		provisionalSessionChanged.fire(URI.parse('agent-host-copilotcli:/session'));
+		provisionalSessionChanged.fire(URI.parse('agent-host-teenva:/session'));
 
 		assert.deepStrictEqual({
 			beforeRebind,
 			activeHarness: service.activeHarness.get(),
 			activeSessionResource: service.activeSessionResource.get().toString(),
-			resolvedSessionResource: service.getSessionResourceForHarness('agent-host-copilotcli').toString(),
+			resolvedSessionResource: service.getSessionResourceForHarness('agent-host-teenva').toString(),
 			activeTarget: service.getActiveDescriptor().customAgentTarget,
 		}, {
-			beforeRebind: 'agent-host-copilotcli:/untitled-2',
-			activeHarness: 'agent-host-copilotcli',
-			activeSessionResource: 'agent-host-copilotcli:/session',
-			resolvedSessionResource: 'agent-host-copilotcli:/session',
+			beforeRebind: 'agent-host-teenva:/untitled-2',
+			activeHarness: 'agent-host-teenva',
+			activeSessionResource: 'agent-host-teenva:/session',
+			resolvedSessionResource: 'agent-host-teenva:/session',
 			activeTarget: Target.GitHubCopilot,
 		});
 	});

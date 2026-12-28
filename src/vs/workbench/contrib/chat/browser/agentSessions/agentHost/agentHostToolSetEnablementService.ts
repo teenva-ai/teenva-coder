@@ -18,13 +18,13 @@ export const IAgentHostToolSetEnablementService = createDecorator<IAgentHostTool
  * The Copilot CLI agent-host session type. Tool enablement is scoped per session type; this is the
  * only target for the Chat Customizations → Tools section today.
  */
-export const AGENT_HOST_COPILOT_CLI_SESSION_TYPE = 'agent-host-copilotcli';
+export const AGENT_HOST_COPILOT_CLI_SESSION_TYPE = 'agent-host-teenva';
 
 /**
  * Whether a session type runs the Copilot CLI harness, locally or on a remote agent host.
  */
 export function isCopilotCliSessionType(sessionType: string): boolean {
-	return sessionType === AGENT_HOST_COPILOT_CLI_SESSION_TYPE || parseRemoteAgentHostHarness(sessionType) === 'copilotcli';
+	return sessionType === AGENT_HOST_COPILOT_CLI_SESSION_TYPE || parseRemoteAgentHostHarness(sessionType) === 'teenva';
 }
 
 /**

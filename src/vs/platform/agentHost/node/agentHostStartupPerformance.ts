@@ -17,7 +17,7 @@ type StartupMilestone = 'processStart' | 'bootstrapStart' | 'configuration' | 't
 type StartupOperation = 'sessionList' | 'sessionMigration' | 'sessionMigrationScan' | 'sessionDiscoveryScan' | 'sessionMetadataScan' | 'sessionDiscoveryRegistration';
 type StartupMarkName = StartupMilestone | StartupOperation | `${StartupOperation}Start`;
 export type AgentHostStartupOutcome = 'success' | 'error' | 'unavailable' | 'deferred' | 'partial' | 'cancelled';
-type StartupProvider = 'host' | 'copilotcli' | 'claude' | 'codex' | 'other';
+type StartupProvider = 'host' | 'teenva' | 'claude' | 'codex' | 'other';
 
 export interface IAgentHostStartupMetrics {
 	scannedSessionCount?: number;
@@ -337,7 +337,7 @@ export class AgentHostStartupPerformance extends Disposable implements IAgentHos
 
 function getStartupProvider(providerId: string | undefined): StartupProvider {
 	return providerId === undefined ? 'host'
-		: providerId === 'copilotcli' || providerId === 'claude' || providerId === 'codex' ? providerId : 'other';
+		: providerId === 'teenva' || providerId === 'claude' || providerId === 'codex' ? providerId : 'other';
 }
 
 export const NullAgentHostStartupPerformance: IAgentHostStartupPerformance = {

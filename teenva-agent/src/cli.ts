@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
@@ -28,11 +29,16 @@ export interface CliDeps {
 export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Promise<number> {
 	const command = argv[0];
 	if (!command || command === '--help' || command === 'help') {
-		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug] [--yes] [--quiet] [--knowledge on|digest-only|off]\nteenva chat [--root dir] [--mode ...] [--yes] [--quiet]   one message per line, the conversation goes on, /exit ends it\n  --yes    run every command and delete without asking\n  --quiet  do not show the steps\nteenva schedule --file .teenva/schedule.json [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
+		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug] [--yes] [--quiet] [--allow-dir folder] [--knowledge on|digest-only|off]\nteenva chat [--root dir] [--mode ...] [--yes] [--quiet] [--allow-dir folder]   one message per line, the conversation goes on, /exit ends it\n  --yes    run every command and delete without asking\n  --quiet  do not show the steps\n  --allow-dir folder  also read and change files in this folder outside the project, can be given more than once\nteenva schedule --file .teenva/schedule.json [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
 		return command ? 0 : 2;
 	}
 	const root = readFlag(argv, '--root') ?? io.env.TEENVA_ROOT ?? process.cwd();
-	const host = deps.host ?? new DiskHost(root);
+	const extraRoots = readFlags(argv, '--allow-dir');
+	if (extraRoots.some(folder => !folder || folder.startsWith('--'))) {
+		io.stderr('--allow-dir needs a folder\n');
+		return 2;
+	}
+	const host = deps.host ?? new DiskHost(root, extraRoots.map(folder => folder!.replace(/^~(?=$|[\\/])/, os.homedir())));
 	const mode = readMode(readFlag(argv, '--mode'));
 	if (readFlag(argv, '--mode') && !mode) {
 		io.stderr('mode must be ask, plan, agent, or debug\n');
@@ -72,7 +78,6 @@ export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Pro
 		harnessTools: true,
 		approve: approver(io, argv.includes('--yes')),
 		onTool: quiet ? undefined : event => showStep(io, event),
-		backoff: async () => {},
 	};
 	if (message) {
 		return (await runTurn(io, base, message, undefined, quiet)).code;
@@ -174,7 +179,6 @@ async function runSchedule(argv: string[], io: CliIo, host: TeenvaHost, model: A
 		profile: teenvaProfile(),
 		mode: 'agent',
 		userMessage: spec.prompt,
-		backoff: async () => {},
 	});
 	io.stdout(`Schedule ${spec.name} allowed.\n`);
 	if (result.finalText) {
@@ -207,7 +211,6 @@ async function runCloud(argv: string[], io: CliIo, host: TeenvaHost, model: Agen
 		profile: teenvaProfile(),
 		mode,
 		userMessage: message,
-		backoff: async () => {},
 	});
 	if (result.finalText) {
 		io.stdout(`${result.finalText}\n`);
@@ -244,6 +247,11 @@ function readFlag(argv: string[], name: string): string | undefined {
 		return undefined;
 	}
 	return argv[index + 1];
+}
+
+/** Every value of a flag that can be given more than once. */
+function readFlags(argv: string[], name: string): Array<string | undefined> {
+	return argv.flatMap((arg, index) => arg === name ? [argv[index + 1]] : []);
 }
 
 const waiting: string[] = [];

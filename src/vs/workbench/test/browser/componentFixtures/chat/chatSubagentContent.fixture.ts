@@ -110,7 +110,7 @@ async function renderSubagent(context: ComponentFixtureContext, state: 'pending'
 	const model = disposableStore.add(instantiationService.createInstance(ChatModel, undefined, {
 		initialLocation: ChatAgentLocation.Chat,
 		canUseTools: true,
-		resource: state.startsWith('inline') ? undefined : URI.parse('agent-host-copilotcli:/session'),
+		resource: state.startsWith('inline') ? undefined : URI.parse('agent-host-teenva:/session'),
 	}));
 	const request = model.addRequest({
 		text: 'Review',
@@ -185,14 +185,14 @@ async function renderSubagent(context: ComponentFixtureContext, state: 'pending'
 			publisher.publish([toolCallStateToInvocation(status === 'running'
 				? { ...base, status: ToolCallStatus.Running }
 				: { ...base, status: ToolCallStatus.Completed, success: status === 'succeeded', pastTenseMessage: label, content: [] },
-				undefined, URI.parse('agent-host-copilotcli:/session'), 'local')]);
+				undefined, URI.parse('agent-host-teenva:/session'), 'local')]);
 		}
 		if (state === 'fusion-permission') {
 			publisher.publish([toolCallStateToInvocation({
 				status: ToolCallStatus.PendingConfirmation,
 				toolCallId: 'actual-permission-tool', toolName: 'runTests', displayName: 'Run tests',
 				invocationMessage: 'Run unit tests', toolInput: '{"files":["test/example.test.ts"],"mode":"run"}', confirmationTitle: 'Allow running unit tests?',
-			}, undefined, URI.parse('agent-host-copilotcli:/session'), 'local')]);
+			}, undefined, URI.parse('agent-host-teenva:/session'), 'local')]);
 		}
 		return;
 	}
@@ -250,7 +250,7 @@ async function renderSubagent(context: ComponentFixtureContext, state: 'pending'
 			kind: 'subagent',
 			hasStarted: false,
 			description,
-			chatResource: state === 'references' ? `ahp-chat:/11111111-1111-5111-8111-11111111111${index}` : `ahp-chat://subagent/Y29waWxvdGNsaTovc2Vzc2lvbg/review-${index}`,
+			chatResource: state === 'references' ? `ahp-chat:/11111111-1111-5111-8111-11111111111${index}` : `ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/review-${index}`,
 			agentName: 'code-review',
 			isChatAvailable: state === 'initializing',
 			isActive: false,

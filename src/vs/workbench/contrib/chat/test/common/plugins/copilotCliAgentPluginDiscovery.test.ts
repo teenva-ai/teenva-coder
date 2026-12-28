@@ -173,7 +173,7 @@ suite('CopilotCliAgentPluginDiscovery', () => {
 				customizations: runtimePlugins.map(plugin => ({
 					type: CustomizationType.Plugin, id: plugin.name, uri: plugin.resource!.toString(), name: plugin.name,
 					_meta: withRuntimePluginEnablement(undefined, {
-						provider: 'copilotcli', plugin: plugin.directSourceId ?? `${plugin.name}@${plugin.marketplace}`,
+						provider: 'teenva', plugin: plugin.directSourceId ?? `${plugin.name}@${plugin.marketplace}`,
 						globalEnabled: plugin.enabled === true, repositorySupported: !!plugin.marketplace, contentRevision,
 					}),
 				})),
@@ -220,7 +220,7 @@ suite('CopilotCliAgentPluginDiscovery', () => {
 			sources: [{ uri: committedPlugin.toString(), removable: true }],
 			removed: true,
 			uninstallCalls: [{
-				provider: 'copilotcli',
+				provider: 'teenva',
 				request: { name: 'spark', marketplace: 'copilot-plugins' },
 			}],
 			removedEnablement: [committedPlugin.toString()],
@@ -456,8 +456,8 @@ suite('CopilotCliAgentPluginDiscovery', () => {
 		await plugin.setEnabled(true);
 		await plugin.setEnabled(false);
 		assert.deepStrictEqual(enablementCalls, [
-			{ provider: 'copilotcli', plugin: 'b28f37595143df611741ca53f1d7e05eb85b133a1307f8a3a44cb383649d6ab2', enabled: true },
-			{ provider: 'copilotcli', plugin: 'b28f37595143df611741ca53f1d7e05eb85b133a1307f8a3a44cb383649d6ab2', enabled: false },
+			{ provider: 'teenva', plugin: 'b28f37595143df611741ca53f1d7e05eb85b133a1307f8a3a44cb383649d6ab2', enabled: true },
+			{ provider: 'teenva', plugin: 'b28f37595143df611741ca53f1d7e05eb85b133a1307f8a3a44cb383649d6ab2', enabled: false },
 		]);
 	});
 
@@ -479,7 +479,7 @@ suite('CopilotCliAgentPluginDiscovery', () => {
 			enablement: ContributionEnablementState.EnabledProfile,
 			localWrites: [],
 			defaults: [],
-			calls: [{ provider: 'copilotcli', plugin: 'spark@copilot-plugins', enabled: true }],
+			calls: [{ provider: 'teenva', plugin: 'spark@copilot-plugins', enabled: true }],
 		});
 	});
 
@@ -556,14 +556,14 @@ suite('CopilotCliAgentPluginDiscovery', () => {
 				},
 			}],
 			uninstallCalls: [{
-				provider: 'copilotcli',
+				provider: 'teenva',
 				request: {
 					name: 'spark',
 					marketplace: '',
 					directSourceId: 'b28f37595143df611741ca53f1d7e05eb85b133a1307f8a3a44cb383649d6ab2',
 				},
 			}, {
-				provider: 'copilotcli',
+				provider: 'teenva',
 				request: {
 					name: 'spark',
 					marketplace: '',

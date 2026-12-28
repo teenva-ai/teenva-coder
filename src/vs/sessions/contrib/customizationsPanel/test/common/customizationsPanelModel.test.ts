@@ -12,7 +12,7 @@ function server(name: string, overrides: Partial<ICustomizationsPanelMcpServer> 
 }
 
 function rows(mcpServers: ICustomizationsPanelMcpServer[]) {
-	return getCustomizationsPanelRows({ sessionResource: 'agent-host-copilotcli:/session', mcpServers });
+	return getCustomizationsPanelRows({ sessionResource: 'agent-host-teenva:/session', mcpServers });
 }
 
 suite('CustomizationsPanelModel', () => {

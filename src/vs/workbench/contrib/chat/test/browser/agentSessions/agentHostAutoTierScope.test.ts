@@ -47,7 +47,7 @@ suite('AgentHostAutoTierScope', () => {
 				onDidChange: Event.None,
 				value: {
 					agents: [{
-						provider: 'copilotcli', displayName: 'Copilot', description: '', models: [],
+						provider: 'teenva', displayName: 'Copilot', description: '', models: [],
 						protectedResources: options.resources ?? [{ resource: 'https://api.github.com', authorization_servers: ['https://github.com'], scopes_supported: ['read'] }],
 					}]
 				},

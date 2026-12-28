@@ -369,7 +369,7 @@ function checkPath(
 }
 
 function outsideMessage(toolName: string, candidate: string, roots: readonly string[]): string {
-	return `Blocked: ${toolName} would write outside the workspace (${candidate}). Workspace folders: ${roots.join(', ')}. Use a path inside the workspace. If the user asked for a location outside it, tell them and ask them to open that folder or allow it in the setting teenva.agent.allowOutsideWorkspace.`;
+	return `Blocked: ${toolName} would write outside the workspace (${candidate}). Workspace folders: ${roots.join(', ')}. Use a path inside the workspace. If the user asked for a location outside it, tell them and ask them to open that folder or allow it: the setting teenva.agent.allowOutsideWorkspace in the editor, or --allow-dir <folder> in the CLI.`;
 }
 
 function resolveCandidate(raw: string, base: string, options: BoundaryOptions): string | undefined {
@@ -523,7 +523,7 @@ function checkShellPath(
 		return undefined;
 	}
 	const shown = path.isAbsolute(raw) || raw.startsWith('~') ? raw : `${raw} -> ${resolved}`;
-	return `Blocked: ${what} would write outside the workspace (${shown}). Workspace folders: ${roots.join(', ')}. Use a path inside the workspace. If the user asked for a location outside it, tell them and ask them to open that folder or allow it in the setting teenva.agent.allowOutsideWorkspace.`;
+	return `Blocked: ${what} would write outside the workspace (${shown}). Workspace folders: ${roots.join(', ')}. Use a path inside the workspace. If the user asked for a location outside it, tell them and ask them to open that folder or allow it: the setting teenva.agent.allowOutsideWorkspace in the editor, or --allow-dir <folder> in the CLI.`;
 }
 
 /** Variables and substitutions other than `$HOME` cannot be resolved here, so they are not judged. */

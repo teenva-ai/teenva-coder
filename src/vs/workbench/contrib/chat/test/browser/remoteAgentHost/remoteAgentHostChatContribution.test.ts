@@ -227,7 +227,7 @@ suite('Remote Agent Host silent MCP authentication', () => {
 
 	test('remote harness plugin providers follow negotiated capability without exposing unsupported SDK operations', () => {
 		const context = fixture(undefined, true, true, 'ws://remote.example:8081', [], [
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] },
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] },
 			{ provider: 'claude', displayName: 'Claude', description: '', models: [] },
 		]);
 		const summarize = () => [...context.harnesses.values()].sort((a, b) => a.label.localeCompare(b.label)).map(harness => ({
@@ -257,7 +257,7 @@ suite('Remote Agent Host silent MCP authentication', () => {
 
 	test('remote catalog and MCP provider registration is independent of native plugin capability', () => {
 		const context = fixture(undefined, true, true, 'ws://remote.example:8081', [], [
-			{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [] },
+			{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] },
 		]);
 		const states: unknown[] = [];
 		for (const capability of [true, 'true', false]) {

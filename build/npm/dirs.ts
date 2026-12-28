@@ -21,8 +21,8 @@ export const workspaceMembers = [
 	'.vscode/extensions/vscode-pr-pinger',
 	'extensions',
 	'extensions/configuration-editing',
-	'extensions/copilot',
-	'extensions/copilot/chat-lib',
+	'extensions/teenva-agent',
+	'extensions/teenva-agent/chat-lib',
 	'extensions/css-language-features',
 	'extensions/css-language-features/server',
 	'extensions/debug-auto-launch',
@@ -79,12 +79,12 @@ export const workspaceMembers = [
  * hoisted linker would install the workspace members in the folder, without the rest of the
  * workspace (see `build/lib/dependencies.ts`). A member belongs to the deepest one that contains it;
  * the others belong to the repository root. So the product's `extensions/node_modules` (the
- * dependencies that the built-in extensions share), `extensions/copilot/node_modules` and root
+ * dependencies that the built-in extensions share), `extensions/teenva-agent/node_modules` and root
  * `node_modules` don't depend on each other's dependencies.
  */
 export const layoutRoots = [
 	'extensions',
-	'extensions/copilot',
+	'extensions/teenva-agent',
 ];
 
 /**

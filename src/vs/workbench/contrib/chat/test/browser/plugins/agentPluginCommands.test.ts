@@ -38,7 +38,7 @@ suite('Agent Plugin Commands', () => {
 			update: async () => { throw new Error('The command must not update every plugin'); },
 		};
 		instantiationService.stub(IPluginUpdatesService, new class extends mock<IPluginUpdatesService>() {
-			override readonly state = constObservable<IPluginUpdatesState>({ provider: copilotChatSelected ? provider : undefined, sessionResource: URI.parse('agent-host-copilotcli:/chat'), checks: [], loading: false });
+			override readonly state = constObservable<IPluginUpdatesState>({ provider: copilotChatSelected ? provider : undefined, sessionResource: URI.parse('agent-host-teenva:/chat'), checks: [], loading: false });
 			override checkAndApply = checkAndApply ?? (async () => { throw new Error('Unexpected update'); });
 		}());
 		const legacyUpdates: IUpdateAllPluginsOptions[] = [];

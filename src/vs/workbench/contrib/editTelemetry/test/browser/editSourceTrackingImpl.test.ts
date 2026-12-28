@@ -161,7 +161,7 @@ suite('Edit Source Tracking Windows', () => {
 						requestId: `request-${index}`,
 						languageId: 'typescript',
 						mode: 'agent',
-						extensionId: { extensionId: 'github.copilot-chat', version: '1.0.0' },
+						extensionId: { extensionId: 'teenva.agent-chat', version: '1.0.0' },
 						codeBlockSuggestionId: undefined,
 					}),
 				));
@@ -192,7 +192,7 @@ suite('Edit Source Tracking Windows', () => {
 			].map(entry => ({
 				...entry,
 				modelId: entry.modelId ?? 'copilot|auto',
-				sourceKey: `source:Chat.applyEdits-$modelId:${entry.modelId ?? 'copilot|auto'}${entry.autoTier ? `-$autoTier:${entry.autoTier}` : ''}-$extensionId:github.copilot-chat-$extensionVersion:1.0.0`,
+				sourceKey: `source:Chat.applyEdits-$modelId:${entry.modelId ?? 'copilot|auto'}${entry.autoTier ? `-$autoTier:${entry.autoTier}` : ''}-$extensionId:teenva.agent-chat-$extensionVersion:1.0.0`,
 				sourceKeyCleaned: 'source:Chat.applyEdits',
 				totalModifiedCount: 17,
 			})));
@@ -223,7 +223,7 @@ suite('Edit Source Tracking Windows', () => {
 							extensionId: undefined,
 							codeBlockSuggestionId: undefined,
 							origin: 'agentHost',
-							harness: 'copilotcli',
+							harness: 'teenva',
 						}),
 					));
 					await timeout(1500);
@@ -243,8 +243,8 @@ suite('Edit Source Tracking Windows', () => {
 			}, {
 				count: models.length * fusionModels.length,
 				sample: fusionModels.map(fusionModel => ({
-					sourceKey: `source:Chat.applyEdits-$modelId:model-0-$fusionModel:${fusionModel}-$harness:copilotcli-$origin:agentHost`,
-					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
+					sourceKey: `source:Chat.applyEdits-$modelId:model-0-$fusionModel:${fusionModel}-$harness:teenva-$origin:agentHost`,
+					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
 					fusionModel,
 				})),
 			});
@@ -310,7 +310,7 @@ suite('Edit Source Tracking Windows', () => {
 			modelId: 'gpt-5',
 			sessionId: 'session-1',
 			requestId: 'turn-1',
-			harness: 'copilotcli',
+			harness: 'teenva',
 		}));
 		visible.set(false, undefined);
 		await timeout(10);
@@ -344,10 +344,10 @@ suite('Edit Source Tracking Windows', () => {
 			details: [
 				{
 					mode: '10minFocusWindow',
-					sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:copilotcli-$origin:agentHost',
-					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
+					sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:teenva-$origin:agentHost',
+					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
 					origin: 'agentHost',
-					provider: 'copilotcli',
+					provider: 'teenva',
 					modelId: 'gpt-5',
 					conversationId: 'session-1',
 					requestId: 'turn-1',
@@ -357,10 +357,10 @@ suite('Edit Source Tracking Windows', () => {
 				},
 				{
 					mode: '20minFocusWindow',
-					sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:copilotcli-$origin:agentHost',
-					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
+					sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:teenva-$origin:agentHost',
+					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
 					origin: 'agentHost',
-					provider: 'copilotcli',
+					provider: 'teenva',
 					modelId: 'gpt-5',
 					conversationId: 'session-1',
 					requestId: 'turn-1',
@@ -411,7 +411,7 @@ suite('Edit Source Tracking Windows', () => {
 			const visible = observableValue('visible', true);
 			const correlation = new TestExternalEditCorrelation();
 			correlation.resolve(EditSources.agentHostChatApplyEdits({
-				modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'copilotcli',
+				modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'teenva',
 			}));
 			const context = setup(visible, {
 				createCorrelation: () => correlation,
@@ -467,7 +467,7 @@ suite('Edit Source Tracking Windows', () => {
 	test('emits fully overwritten focus sources with their original model and chat', () => runWithFakedTimers({}, async () => {
 		const sources = ['first', 'second'].map(id => EditSources.agentHostChatApplyEdits({
 			modelId: `model-${id}`, sessionId: `session-${id}`, agentSessionId: `owner-${id}`,
-			chatSessionId: `chat-${id}`, requestId: `turn-${id}`, harness: 'copilotcli',
+			chatSessionId: `chat-${id}`, requestId: `turn-${id}`, harness: 'teenva',
 		}));
 		const correlation: IExternalEditCorrelation = {
 			onDidSuppress: Event.None,
@@ -506,7 +506,7 @@ suite('Edit Source Tracking Windows', () => {
 	test('resets the ten-minute denominator without resetting the twenty-minute window', () => runWithFakedTimers({}, async () => {
 		const correlation = new TestExternalEditCorrelation();
 		correlation.resolve(EditSources.agentHostChatApplyEdits({
-			modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'copilotcli',
+			modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'teenva',
 		}));
 		const context = setup(undefined, {
 			createCorrelation: () => correlation,
@@ -562,7 +562,7 @@ suite('Edit Source Tracking Windows', () => {
 				context.document.applyEdit(diskReloadEdit(before, after));
 				await timeout(10);
 				correlation.resolve(EditSources.agentHostChatApplyEdits({
-					modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'copilotcli',
+					modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'teenva',
 				}));
 
 				if (scenario === 'user revert') {
@@ -629,7 +629,7 @@ suite('Edit Source Tracking Windows', () => {
 			context.document.applyEdit(diskReloadEdit(before, before.replace('aaa', 'AAA').replace('zzz', 'ZZZ')));
 			await timeout(10);
 			correlation.resolve(EditSources.agentHostChatApplyEdits({
-				modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'copilotcli',
+				modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'teenva',
 			}));
 			context.headHash.set('hash-2', undefined);
 			await timeout(10);
@@ -662,7 +662,7 @@ suite('Edit Source Tracking Windows', () => {
 			const visible = observableValue('visible', true);
 			const correlation = new TestExternalEditCorrelation();
 			correlation.resolve(EditSources.agentHostChatApplyEdits({
-				modelId: 'model', sessionId: 'session', requestId: 'turn', harness: 'copilotcli',
+				modelId: 'model', sessionId: 'session', requestId: 'turn', harness: 'teenva',
 			}));
 			const context = setup(visible, {
 				createCorrelation: () => correlation,
@@ -744,7 +744,7 @@ suite('Edit Source Tracking Windows', () => {
 			let firstDiff = true;
 			const correlation = new TestExternalEditCorrelation();
 			correlation.resolve(EditSources.agentHostChatApplyEdits({
-				modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'copilotcli',
+				modelId: 'gpt-5', sessionId: 'session-1', requestId: 'turn-1', harness: 'teenva',
 			}));
 			const context = setup(visible, {
 				createCorrelation: () => correlation,
@@ -901,7 +901,7 @@ suite('Edit Source Tracking Windows', () => {
 				chatSessionId,
 				agentSessionId: chatSessionId !== undefined ? 'owner-session' : undefined,
 				requestId: `turn-${index}`,
-				harness: 'copilotcli',
+				harness: 'teenva',
 			}));
 			context.document.applyEdit(StringEditWithReason.replace(
 				OffsetRange.emptyAt(context.document.value.get().value.length),
@@ -927,7 +927,7 @@ suite('Edit Source Tracking Windows', () => {
 			}));
 		// The legacy group retains 13 + 14 characters, so the top ten exclude the three smallest known chats.
 		const expected = chatSessionIds.slice(3, -1).map((chatSessionId, index) => ({
-			sourceKey: 'source:Chat.applyEdits-$modelId:model-$harness:copilotcli-$origin:agentHost',
+			sourceKey: 'source:Chat.applyEdits-$modelId:model-$harness:teenva-$origin:agentHost',
 			conversationId: chatSessionId !== undefined ? 'session-1' : 'session-12',
 			chatSessionId,
 			agentSessionId: chatSessionId !== undefined ? 'owner-session' : undefined,
@@ -1002,7 +1002,7 @@ suite('Edit Source Tracking Windows', () => {
 			const newText = 'x'.repeat(index + 1);
 			content += newText;
 			sources.set(content, EditSources.agentHostChatApplyEdits({
-				modelId: 'model', sessionId: 'same-legacy-value', agentSessionId, requestId: 'same-request', harness: 'copilotcli',
+				modelId: 'model', sessionId: 'same-legacy-value', agentSessionId, requestId: 'same-request', harness: 'teenva',
 			}));
 			context.document.applyEdit(StringEditWithReason.replace(
 				OffsetRange.emptyAt(context.document.value.get().value.length), newText, EditSources.reloadFromDisk(),

@@ -23,8 +23,6 @@ import { AgentHostSavedChatService, type AgentHostSavedChatArchiveTarget, type I
 import { CHAT_WORKING_DIRECTORIES_METADATA_KEY } from '../../node/agentHostPeerChatStore.js';
 import { SessionDatabase } from '../../node/sessionDatabase.js';
 import { createTestSessionStateStore } from './chatMetadataTestHelpers.js';
-import { replayThreadToTurns } from '../../node/codex/codexReplayMapper.js';
-import type { Thread } from '../../node/codex/protocol/generated/v2/Thread.js';
 import { SESSION_WORKING_DIRECTORIES_KEY } from '../../node/shared/persistSessionMetadata.js';
 import { ADDITIONAL_WORKTREES_METADATA_KEY } from '../../node/shared/sessionAdditionalWorktrees.js';
 import { readPersistedWorktreeMetadata } from '../../node/shared/worktreeIsolation.js';
@@ -144,43 +142,6 @@ suite('AgentHostSavedChatService', () => {
 		assert.deepStrictEqual({ chat: saved.chat, title: saved.title, turns: saved.turns, readBackings: calls.map(call => call.providerData) }, {
 			chat: peerChat, title: 'Saved peer', turns: [turn('native', 'Peer question')], readBackings: ['opaque-peer-backing'],
 		});
-	});
-
-	test('keeps the saved fingerprint stable across real Codex replay IDs while retaining response and tool content', async () => {
-		const { readers, createService } = await fixture('codex');
-		const native: Thread = {
-			id: 'native', sessionId: 'native', environments: null, extra: null, forkedFromId: null, parentThreadId: null, attachedToThreadId: null,
-			preview: 'Saved question', ephemeral: false, section: null, sectionEnteredAt: null, projectId: null,
-			historyMode: 'legacy', modelProvider: 'openai', model: null, reasoningEffort: null,
-			createdAt: 1, updatedAt: 2, recencyAt: null, status: { type: 'notLoaded' }, path: null,
-			cwd: '/workspace', cliVersion: '0.160.0', originator: 'vscode_agent_host', source: 'vscode',
-			canAcceptDirectInput: null, threadSource: null, agentNickname: null, agentRole: null, gitInfo: null, name: null, daybreakEnabled: null,
-			turns: [{
-				id: 'native-turn', rootTurnId: null, status: 'completed', itemsView: 'full', error: null, startedAt: null, completedAt: null, durationMs: null,
-				items: [
-					{ type: 'userMessage', id: 'prompt', clientId: null, content: [{ type: 'text', text: 'Saved question', text_elements: [] }] },
-					{ type: 'agentMessage', id: 'answer', text: 'Saved answer', phase: 'final_answer', memoryCitation: null, delivery: null, questions: null, moderation: null },
-					{ type: 'webSearch', id: 'search', query: 'VS Code', action: null, results: null },
-					{ type: 'imageGeneration', id: 'image', status: 'completed', revisedPrompt: 'Draw a square', result: 'aW1hZ2U=', failure: null, generationId: null },
-					{ type: 'fileChange', id: 'patch', changes: [], status: 'completed' },
-					{ type: 'contextCompaction', id: 'compaction' },
-				],
-			}],
-		};
-		readers.set('codex', { read: async () => replayThreadToTurns(native) });
-		const first = await createService().readSavedChat(session);
-		const second = await createService().readSavedChat(session);
-		assert.notDeepStrictEqual(first.turns, second.turns);
-		assert.strictEqual(first.identity, second.identity);
-		const search = native.turns[0].items.find(item => item.type === 'webSearch');
-		assert.ok(search?.type === 'webSearch');
-		search.query = 'A different search';
-		const changedTool = await createService().readSavedChat(session);
-		assert.notStrictEqual(changedTool.identity, first.identity);
-		const answer = native.turns[0].items.find(item => item.type === 'agentMessage');
-		assert.ok(answer?.type === 'agentMessage');
-		answer.text = 'A different saved answer';
-		assert.notStrictEqual((await createService().readSavedChat(session)).identity, changedTool.identity);
 	});
 
 	test('supplies the exact saved spawning backing for a tool-origin chat', async () => {
@@ -387,7 +348,7 @@ suite('AgentHostSavedChatService', () => {
 
 		async function continuationFixture(withPeer = true) {
 			const result = await fixture('claude', true, withPeer);
-			const registerDestination = async (resource = destination, provider = 'copilotcli') => {
+			const registerDestination = async (resource = destination, provider = 'teenva') => {
 				await result.database.registerSessionV2(resource.toString(), { provider, startTime: 2, source: 'explicit' }, { checkTombstone: false });
 				const encoded = encodeAgentHostCatalogPayload({
 					modifiedTime: 2, isRead: true, isArchived: false, workingDirectories: [],

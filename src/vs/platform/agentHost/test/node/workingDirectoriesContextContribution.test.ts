@@ -41,7 +41,7 @@ suite('WorkingDirectoriesContextContribution', () => {
 		const state = disposables.add(new AgentHostStateManager(log));
 		state.createSession({
 			resource: session,
-			provider: 'copilotcli',
+			provider: 'teenva',
 			title: 'Folders',
 			status: SessionStatus.Idle,
 			createdAt: new Date(0).toISOString(),

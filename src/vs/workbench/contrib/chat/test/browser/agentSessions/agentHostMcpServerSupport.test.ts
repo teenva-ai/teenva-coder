@@ -145,7 +145,7 @@ suite('agentHostMcpServerSupport', () => {
 		const projected = store.add(createCustomizationMcpServerCompatibilityScope(onDidChange.event, () => roots, scopeRoots => {
 			const rootStrings = scopeRoots.map(root => root.toString());
 			const owner = new AgentHostMcpServerSupportScope(
-				'agent-host-copilotcli',
+				'agent-host-teenva',
 				scopeRoots,
 				null,
 				() => releasedRoots.push(rootStrings),
@@ -242,7 +242,7 @@ suite('agentHostMcpServerSupport', () => {
 				id: 'github',
 				collectionId: COPILOT_CHAT_GITHUB_MCP_COLLECTION_ID,
 				provenance: McpCollectionProvenance.Extension,
-				collectionSource: new ExtensionIdentifier('github.copilot-chat'),
+				collectionSource: new ExtensionIdentifier('teenva.agent-chat'),
 			}),
 		];
 
@@ -263,9 +263,9 @@ suite('agentHostMcpServerSupport', () => {
 	});
 
 	for (const windowRemoteAuthority of [null, 'ssh-remote+devbox']) {
-		for (const sessionType of ['agent-host-copilotcli', 'remote-ssh-remote+devbox-copilotcli', 'agent-host-claude']) {
+		for (const sessionType of ['agent-host-teenva', 'remote-ssh-remote+devbox-teenva', 'agent-host-claude']) {
 			test(`Copilot-home delivery for ${sessionType} in window ${windowRemoteAuthority}`, async () => {
-				const isRuntimeDiscovered = (remoteAuthority: string | null) => sessionType === 'agent-host-copilotcli' && remoteAuthority === windowRemoteAuthority;
+				const isRuntimeDiscovered = (remoteAuthority: string | null) => sessionType === 'agent-host-teenva' && remoteAuthority === windowRemoteAuthority;
 				const authorities = [null, 'ssh-remote+devbox', 'ssh-remote+other'];
 				const servers = authorities.map(remoteAuthority => makeMcpServer({
 					id: `copilot.${remoteAuthority}.server`,
@@ -909,7 +909,7 @@ suite('agentHostMcpServerSupport', () => {
 			onDidChangeConfiguration: Event.None,
 		} as Partial<IConfigurationService> as IConfigurationService;
 		const owner = new AgentHostMcpServerSupportScope(
-			'agent-host-copilotcli',
+			'agent-host-teenva',
 			[],
 			null,
 			() => { },
@@ -953,7 +953,7 @@ suite('agentHostMcpServerSupport', () => {
 			onDidChangeConfiguration: Event.None,
 		} as Partial<IConfigurationService> as IConfigurationService;
 		const owner = new AgentHostMcpServerSupportScope(
-			'agent-host-copilotcli',
+			'agent-host-teenva',
 			[],
 			null,
 			() => { },
@@ -1016,7 +1016,7 @@ suite('agentHostMcpServerSupport', () => {
 			[COPILOT_STRICT_PLUGIN_ONLY_CUSTOMIZATION_CONFIG]: false,
 		}));
 		const owner = new AgentHostMcpServerSupportScope(
-			'agent-host-copilotcli',
+			'agent-host-teenva',
 			[],
 			null,
 			() => { },
@@ -1103,7 +1103,7 @@ suite('agentHostMcpServerSupport', () => {
 			[COPILOT_STRICT_PLUGIN_ONLY_CUSTOMIZATION_CONFIG]: false,
 		}));
 		const owner = new AgentHostMcpServerSupportScope(
-			'agent-host-copilotcli',
+			'agent-host-teenva',
 			[root],
 			null,
 			() => { },
@@ -1168,7 +1168,7 @@ suite('agentHostMcpServerSupport', () => {
 			[COPILOT_STRICT_PLUGIN_ONLY_CUSTOMIZATION_CONFIG]: false,
 		}));
 		const owner = new AgentHostMcpServerSupportScope(
-			'agent-host-copilotcli',
+			'agent-host-teenva',
 			[],
 			null,
 			() => { },
@@ -1192,7 +1192,7 @@ suite('agentHostMcpServerSupport', () => {
 
 			const neverReady = new DeferredPromise<void>();
 			const blockedOwner = new AgentHostMcpServerSupportScope(
-				'agent-host-copilotcli',
+				'agent-host-teenva',
 				[],
 				null,
 				() => { },
@@ -1243,7 +1243,7 @@ suite('agentHostMcpServerSupport', () => {
 			[],
 			makeConfigurationResolverService(),
 			makeAllowedMcpServersService(),
-			'agent-host-copilotcli',
+			'agent-host-teenva',
 			[],
 			LazyCollectionState.HasUnknown,
 			null,
@@ -1389,7 +1389,7 @@ async function assess(
 		servers,
 		makeConfigurationResolverService(),
 		allowedMcpServersService,
-		'agent-host-copilotcli',
+		'agent-host-teenva',
 		roots,
 		LazyCollectionState.AllKnown,
 		null,

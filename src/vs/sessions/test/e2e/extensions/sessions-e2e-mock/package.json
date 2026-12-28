@@ -26,37 +26,37 @@
 		],
 		"commands": [
 			{
-				"command": "github.copilot.chat.applyCopilotCLIAgentSessionChanges.apply",
+				"command": "teenva.agent.chat.applyCopilotCLIAgentSessionChanges.apply",
 				"title": "Apply Changes",
 				"icon": "$(check)"
 			},
 			{
-				"command": "github.copilot.chat.checkoutPullRequestReroute",
+				"command": "teenva.agent.chat.checkoutPullRequestReroute",
 				"title": "Checkout Pull Request",
 				"icon": "$(git-pull-request)"
 			},
 			{
-				"command": "github.copilot.chat.openPullRequestCopilotCLIAgentSession.openPR",
+				"command": "teenva.agent.chat.openPullRequestCopilotCLIAgentSession.openPR",
 				"title": "Open Pull Request",
 				"icon": "$(link-external)"
 			},
 			{
-				"command": "github.copilot.chat.mergeCopilotCLIAgentSessionChanges.merge",
+				"command": "teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.merge",
 				"title": "Merge",
 				"icon": "$(git-merge)"
 			},
 			{
-				"command": "github.copilot.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync",
+				"command": "teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync",
 				"title": "Merge and Sync",
 				"icon": "$(git-merge)"
 			},
 			{
-				"command": "github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR",
+				"command": "teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR",
 				"title": "Create PR",
 				"icon": "$(git-pull-request-create)"
 			},
 			{
-				"command": "github.copilot.chat.updateCopilotCLIAgentSessionChanges.update",
+				"command": "teenva.agent.chat.updateCopilotCLIAgentSessionChanges.update",
 				"title": "Update",
 				"icon": "$(cloud-upload)"
 			}
@@ -64,40 +64,40 @@
 		"menus": {
 			"chat/input/editing/sessionToolbar": [
 				{
-					"command": "github.copilot.chat.applyCopilotCLIAgentSessionChanges.apply",
-					"when": "chatSessionType == copilotcli && workbenchState != empty && !isSessionsWindow",
+					"command": "teenva.agent.chat.applyCopilotCLIAgentSessionChanges.apply",
+					"when": "chatSessionType == teenva && workbenchState != empty && !isSessionsWindow",
 					"group": "navigation@0"
 				},
 				{
-					"command": "github.copilot.chat.checkoutPullRequestReroute",
+					"command": "teenva.agent.chat.checkoutPullRequestReroute",
 					"when": "chatSessionType == copilot-cloud-agent && !github.vscode-pull-request-github.activated && gitOpenRepositoryCount != 0",
 					"group": "navigation@0"
 				},
 				{
-					"command": "github.copilot.chat.openPullRequestCopilotCLIAgentSession.openPR",
-					"when": "chatSessionType == copilotcli && isSessionsWindow && sessions.hasOpenPullRequest",
+					"command": "teenva.agent.chat.openPullRequestCopilotCLIAgentSession.openPR",
+					"when": "chatSessionType == teenva && isSessionsWindow && sessions.hasOpenPullRequest",
 					"group": "navigation@1"
 				}
 			],
 			"agents/changes/actions/primary": [
 				{
-					"command": "github.copilot.chat.mergeCopilotCLIAgentSessionChanges.merge",
-					"when": "chatSessionType == copilotcli && isSessionsWindow && !sessions.isMergeBaseBranchProtected",
+					"command": "teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.merge",
+					"when": "chatSessionType == teenva && isSessionsWindow && !sessions.isMergeBaseBranchProtected",
 					"group": "merge@1"
 				},
 				{
-					"command": "github.copilot.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync",
-					"when": "chatSessionType == copilotcli && isSessionsWindow && !sessions.isMergeBaseBranchProtected",
+					"command": "teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync",
+					"when": "chatSessionType == teenva && isSessionsWindow && !sessions.isMergeBaseBranchProtected",
 					"group": "merge@2"
 				},
 				{
-					"command": "github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR",
-					"when": "chatSessionType == copilotcli && isSessionsWindow && sessions.isMergeBaseBranchProtected && !sessions.hasOpenPullRequest",
+					"command": "teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR",
+					"when": "chatSessionType == teenva && isSessionsWindow && sessions.isMergeBaseBranchProtected && !sessions.hasOpenPullRequest",
 					"group": "pull_request@1"
 				},
 				{
-					"command": "github.copilot.chat.updateCopilotCLIAgentSessionChanges.update",
-					"when": "chatSessionType == copilotcli && isSessionsWindow",
+					"command": "teenva.agent.chat.updateCopilotCLIAgentSessionChanges.update",
+					"when": "chatSessionType == teenva && isSessionsWindow",
 					"group": "update@1"
 				}
 			]

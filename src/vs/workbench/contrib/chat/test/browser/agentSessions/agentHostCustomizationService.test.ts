@@ -754,9 +754,9 @@ suite('AbstractAgentHostCustomizationService', () => {
 				values: { mcpServers: { 'my-mcp-server-618d857f': configured, 'plugin-server': pluginServerConfiguration, 'not-an-object': 'http://localhost:2134' } },
 			};
 		}([
-			{ ...mcpServer('added', 'my-mcp-server-618d857f'), uri: 'mcp-top-level:copilotcli:session-1:my-mcp-server-618d857f' },
-			{ ...mcpServer('inherited', 'constructor'), uri: 'mcp-top-level:copilotcli:session-1:constructor' },
-			{ ...mcpServer('malformed', 'not-an-object'), uri: 'mcp-top-level:copilotcli:session-1:not-an-object' },
+			{ ...mcpServer('added', 'my-mcp-server-618d857f'), uri: 'mcp-top-level:teenva:session-1:my-mcp-server-618d857f' },
+			{ ...mcpServer('inherited', 'constructor'), uri: 'mcp-top-level:teenva:session-1:constructor' },
+			{ ...mcpServer('malformed', 'not-an-object'), uri: 'mcp-top-level:teenva:session-1:not-an-object' },
 			{ type: CustomizationType.Plugin, id: 'plugin-1', uri: 'file:///plugin-1', name: 'Plugin One', children: [mcpServer('plugin-child', 'plugin-server')] } as unknown as Customization,
 		]);
 		sut.setTarget(session, target);
@@ -971,7 +971,7 @@ suite('AbstractAgentHostCustomizationService', () => {
 	});
 
 	test('Show Output retains the runtime error reported before the server recovered', async () => {
-		const { sut, session, target, records } = createMcpLogsSut(LogLevel.Info, URI.parse('agent-host-copilotcli:///session'));
+		const { sut, session, target, records } = createMcpLogsSut(LogLevel.Info, URI.parse('agent-host-teenva:///session'));
 		const server = mcpServer('opaque/server', 'context7');
 		const message = 'The server returned HTTP 503.';
 		target.customizations = [{ ...server, state: { kind: McpServerStatus.Error, error: { errorType: 'mcp-server-failed', message } } }];

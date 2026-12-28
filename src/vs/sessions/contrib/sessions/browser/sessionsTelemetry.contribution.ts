@@ -215,32 +215,32 @@ export class SessionsTelemetryContribution extends Disposable implements IWorkbe
 			// are mapped in `_logChangesetOperationInvoked`.
 			let log: ((session: ISession) => void) | undefined;
 			switch (e.commandId) {
-				case 'github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR':
+				case 'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR':
 					log = session => this._logCreatePullRequest(session, 'allRepositories');
 					break;
-				case 'github.copilot.chat.createDraftPullRequestCopilotCLIAgentSession.createDraftPR':
+				case 'teenva.agent.chat.createDraftPullRequestCopilotCLIAgentSession.createDraftPR':
 					log = session => this._logCreateDraftPullRequest(session, 'allRepositories');
 					break;
 				// Both merge the session's worktree branch into its base branch
 				// locally; neither merges a pull request.
-				case 'github.copilot.chat.mergeCopilotCLIAgentSessionChanges.merge':
-				case 'github.copilot.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync':
+				case 'teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.merge':
+				case 'teenva.agent.chat.mergeCopilotCLIAgentSessionChanges.mergeAndSync':
 					log = session => this._logMergeChanges(session, 'allRepositories');
 					break;
-				case 'github.copilot.chat.checkoutPullRequestReroute':
+				case 'teenva.agent.chat.checkoutPullRequestReroute':
 				case 'pr.checkoutFromChat':
 					log = session => this._logCheckoutPullRequest(session);
 					break;
-				case 'github.copilot.sessions.initializeRepository':
+				case 'teenva.agent.sessions.initializeRepository':
 					log = session => this._logInitializeRepository(session);
 					break;
-				case 'github.copilot.sessions.commit':
+				case 'teenva.agent.sessions.commit':
 					log = session => this._logCommit(session, 'allRepositories');
 					break;
-				case 'github.copilot.sessions.commitAndSync':
+				case 'teenva.agent.sessions.commitAndSync':
 					log = session => this._logCommitAndSync(session, 'allRepositories');
 					break;
-				case 'github.copilot.sessions.sync':
+				case 'teenva.agent.sessions.sync':
 					log = session => this._logSyncChanges(session, 'allRepositories');
 					break;
 				case 'agentSession.restore':

@@ -235,7 +235,7 @@ function isSameBillingIdentity(
 /**
  * Find a model in `pool` that matches `previous` by id, then family, then
  * name (case-insensitive). Used to carry a selection across model pools
- * (e.g. `copilot/claude-sonnet-4.6` → `agent-host-copilotcli:claude-sonnet-4.6`).
+ * (e.g. `copilot/claude-sonnet-4.6` → `agent-host-teenva:claude-sonnet-4.6`).
  * Returns `undefined` when no candidate matches.
  * Candidates that would change which account is billed are never matches.
  */

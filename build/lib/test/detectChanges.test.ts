@@ -161,7 +161,7 @@ suite('Detect Changes', () => {
 			['.github/skills/unit-tests/SKILL.md', ['false', 'false', 'false']],
 			['cli/src/commands/tunnels.rs', ['false', 'false', 'false']],
 			['copilot_shim/src/main.rs', ['false', 'false', 'false']],
-			['extensions/copilot/src/extension/extension.ts', ['false', 'false', 'true']],
+			['extensions/teenva-agent/src/extension/extension.ts', ['false', 'false', 'true']],
 			['extensions/git/src/repository.ts', ['false', 'true', 'true']],
 			['extensions/markdown-language-features/test-workspace/a.md', ['false', 'true', 'true']],
 			['extensions/theme-defaults/themes/dark_modern.json', ['true', 'true', 'true']],
@@ -195,9 +195,9 @@ suite('Detect Changes', () => {
 
 	test('every changed path must be one the tests cannot read', async () => {
 		assert.deepStrictEqual([
-			await detectCoreTests('extensions/copilot/package.json', 'README.md', 'cli/Cargo.toml'),
-			await detectCoreTests('extensions/copilot/package.json', 'extensions/git/package.json'),
-			await detectCoreTests('extensions/copilot/package.json', 'src/vs/base/common/async.ts'),
+			await detectCoreTests('extensions/teenva-agent/package.json', 'README.md', 'cli/Cargo.toml'),
+			await detectCoreTests('extensions/teenva-agent/package.json', 'extensions/git/package.json'),
+			await detectCoreTests('extensions/teenva-agent/package.json', 'src/vs/base/common/async.ts'),
 			await detectCoreTests('build/azure-pipelines/product-build.yml', 'README.md'),
 			await detectCoreTests('build/azure-pipelines/product-build.yml', 'build/azure-pipelines/win32/exec.ps1'),
 		], [

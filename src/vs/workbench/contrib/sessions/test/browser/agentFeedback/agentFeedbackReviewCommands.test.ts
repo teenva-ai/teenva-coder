@@ -25,7 +25,7 @@ suite('AgentFeedbackReviewCommands', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('routes peer chat review commands to the owning session and preserves session resources', async () => {
-		const sessionResource = URI.parse('agent-host-copilotcli:/session-1');
+		const sessionResource = URI.parse('agent-host-teenva:/session-1');
 		const peerChatResource = sessionResource.with({ fragment: 'peer-chat-1' });
 		const fileResource = URI.file('/workspace/file.ts');
 		const session = new class extends mock<ISession>() {
@@ -115,7 +115,7 @@ suite('AgentFeedbackReviewCommands', () => {
 	});
 
 	test('links pull request review threads to their mirrored comments in any state', () => {
-		const sessionResource = URI.parse('agent-host-copilotcli:/session-2');
+		const sessionResource = URI.parse('agent-host-teenva:/session-2');
 		const peerChatResource = sessionResource.with({ fragment: 'peer-chat-1' });
 		const fileResource = URI.file('/workspace/file.ts');
 		const session = new class extends mock<ISession>() {
@@ -176,8 +176,8 @@ suite('AgentFeedbackReviewCommands', () => {
 	});
 
 	test('reveals the comment mirroring a pull request thread in an explicit session or focused session', async () => {
-		const sessionA = URI.parse('agent-host-copilotcli:/session-a');
-		const sessionB = URI.parse('agent-host-copilotcli:/session-b');
+		const sessionA = URI.parse('agent-host-teenva:/session-a');
+		const sessionB = URI.parse('agent-host-teenva:/session-b');
 		const feedbackBySession = new Map<string, readonly IAgentFeedback[]>([
 			[sessionA.toString(), [
 				{ id: 'agent-review', text: 'Other', resourceUri: URI.file('/workspace/a.ts'), range: new Range(1, 1, 1, 1), sessionResource: sessionA, kind: AgentFeedbackKind.AgentReview, state: AgentFeedbackState.Created, sourcePRReviewCommentId: 'PRRT_1' },
@@ -210,10 +210,10 @@ suite('AgentFeedbackReviewCommands', () => {
 		}());
 		instantiationService.stub(IAgentHostConnectionsService, new class extends mock<IAgentHostConnectionsService>() {
 			override resolveSessionResourceIdentity(resource: URI) {
-				return resource.scheme === 'agent-host-copilotcli' ? { connectionAuthority: 'local', backendSession: resource.with({ scheme: 'copilotcli' }) } : undefined;
+				return resource.scheme === 'agent-host-teenva' ? { connectionAuthority: 'local', backendSession: resource.with({ scheme: 'teenva' }) } : undefined;
 			}
 			override getSessionResource(backendSession: URI): URI | undefined {
-				return backendSession.scheme === 'copilotcli' ? backendSession.with({ scheme: 'agent-host-copilotcli' }) : undefined;
+				return backendSession.scheme === 'teenva' ? backendSession.with({ scheme: 'agent-host-teenva' }) : undefined;
 			}
 		}());
 		instantiationService.stub(IFocusedSessionHostService, new class extends mock<IFocusedSessionHostService>() {
@@ -229,7 +229,7 @@ suite('AgentFeedbackReviewCommands', () => {
 		assert.ok(revealThread);
 
 		// Explicit backend session URI targets session A even while session B has focus.
-		const explicitBackend = await revealThread(instantiationService, 'PRRT_1', 'copilotcli:/session-a');
+		const explicitBackend = await revealThread(instantiationService, 'PRRT_1', 'teenva:/session-a');
 		// Explicit frontend session URI also targets session A regardless of focus.
 		const explicitFrontend = await revealThread(instantiationService, 'PRRT_1', sessionA);
 		// Explicit unknown session never falls back to the focused session.

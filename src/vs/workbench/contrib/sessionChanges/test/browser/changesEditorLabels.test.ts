@@ -70,7 +70,7 @@ suite('ChangesEditorLabels', () => {
 			scheme: 'git-blob',
 			path: '/hello_count.txt',
 			query: JSON.stringify({
-				sessionUri: 'copilotcli:/62a7348d-686c-4c62-9019-dab388e8868f',
+				sessionUri: 'teenva:/62a7348d-686c-4c62-9019-dab388e8868f',
 				sha: 'e911392f5dc4ea151cc013f47c9b7c8bd7a14ea6',
 			}),
 		}), 'local');

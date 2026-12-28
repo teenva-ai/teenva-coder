@@ -26,7 +26,7 @@ suite('AgentHostSubscriptionService', () => {
 	teardown(() => sinon.restore());
 
 	test('routes dedicated annotations without confusing host-wide channels or legacy session owners', () => {
-		const sessions = ['ahp-session:/standard', 'copilotcli:/retained', 'claude:/retained', 'codex:/retained'];
+		const sessions = ['ahp-session:/standard', 'teenva:/retained', 'claude:/retained', 'codex:/retained'];
 		const channels = sessions.map(buildAnnotationsUri);
 		assert.deepStrictEqual({
 			schemes: channels.map(channel => URI.parse(channel).scheme),
@@ -50,7 +50,7 @@ suite('AgentHostSubscriptionService', () => {
 			override readonly onDidRegisterChat = Event.None;
 			override readonly onDidChangeChatOwner = Event.None;
 		}()));
-		const first = URI.parse('copilotcli:/same-id');
+		const first = URI.parse('teenva:/same-id');
 		const second = URI.parse('claude:/same-id');
 		const firstAnnotations = URI.parse(buildAnnotationsUri(first.toString()));
 		const secondAnnotations = URI.parse(buildAnnotationsUri(second.toString()));

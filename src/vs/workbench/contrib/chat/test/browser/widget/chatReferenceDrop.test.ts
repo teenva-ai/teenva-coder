@@ -14,9 +14,9 @@ import { isCrossAgentHostChatReferenceDrop, isSelfChatReferenceDrop, resolveChat
 const connectionsService = upcastPartial<IAgentHostConnectionsService>({
 	resolveSessionResourceIdentity: resource => {
 		const authority = new Map([
-			['agent-host-copilotcli', 'local'],
-			['remote-host1-copilotcli', 'host1'],
-			['remote-host2-copilotcli', 'host2'],
+			['agent-host-teenva', 'local'],
+			['remote-host1-teenva', 'host1'],
+			['remote-host2-teenva', 'host2'],
 		]).get(resource.scheme);
 		return authority ? { connectionAuthority: authority, backendSession: URI.parse('opaque-session:/session') } : undefined;
 	},
@@ -29,9 +29,9 @@ suite('ChatDragAndDrop - resolveChatReferenceDropEntry', () => {
 	// The opaque *backend* chat URI carried in the payload — the value that ends
 	// up on the entry — is deliberately distinct from the *client* resource used
 	// only for identity guards.
-	const backendResource = 'copilotcli-chat://backend/chat-1';
-	const droppedClientResource = 'agent-host-copilotcli:/session-a';
-	const ownClientResource = 'agent-host-copilotcli:/session-b';
+	const backendResource = 'teenva-chat://backend/chat-1';
+	const droppedClientResource = 'agent-host-teenva:/session-a';
+	const ownClientResource = 'agent-host-teenva:/session-b';
 
 	const data: ChatReferenceTransferData = {
 		chatResource: backendResource,
@@ -65,7 +65,7 @@ suite('ChatDragAndDrop - resolveChatReferenceDropEntry', () => {
 
 	test('a cross-agent-host reference yields no entry', () => {
 		assert.strictEqual(
-			resolveChatReferenceDropEntry(data, 'remote-host1-copilotcli://host1/session-b', connectionsService),
+			resolveChatReferenceDropEntry(data, 'remote-host1-teenva://host1/session-b', connectionsService),
 			undefined
 		);
 	});
@@ -91,9 +91,9 @@ suite('ChatDragAndDrop - isSelfChatReferenceDrop', () => {
 
 	// Client (sessions-window) chat resources — the workbench compares these by
 	// identity and never parses them.
-	const sessionA = 'agent-host-copilotcli:/session-a';
-	const sessionAPeer = 'agent-host-copilotcli:/session-a#peer-1';
-	const sessionB = 'agent-host-copilotcli:/session-b';
+	const sessionA = 'agent-host-teenva:/session-a';
+	const sessionAPeer = 'agent-host-teenva:/session-a#peer-1';
+	const sessionB = 'agent-host-teenva:/session-b';
 
 	test('treats a chat dropped onto its own input as a self-reference', () => {
 		assert.strictEqual(isSelfChatReferenceDrop(sessionA, sessionA), true);
@@ -113,12 +113,12 @@ suite('ChatDragAndDrop - isCrossAgentHostChatReferenceDrop', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	// Client resources resolve to registered connection identities.
-	const localSessionA = 'agent-host-copilotcli:/session-a';
-	const localSessionAPeer = 'agent-host-copilotcli:/session-a#peer-1';
-	const localSessionB = 'agent-host-copilotcli:/session-b';
-	const remoteSessionA = 'remote-host1-copilotcli://host1/session-a';
-	const remoteSessionB = 'remote-host1-copilotcli://host1/session-b';
-	const remoteOtherHost = 'remote-host2-copilotcli://host2/session-a';
+	const localSessionA = 'agent-host-teenva:/session-a';
+	const localSessionAPeer = 'agent-host-teenva:/session-a#peer-1';
+	const localSessionB = 'agent-host-teenva:/session-b';
+	const remoteSessionA = 'remote-host1-teenva://host1/session-a';
+	const remoteSessionB = 'remote-host1-teenva://host1/session-b';
+	const remoteOtherHost = 'remote-host2-teenva://host2/session-a';
 
 	test('same local host, different session is not cross-host', () => {
 		assert.strictEqual(isCrossAgentHostChatReferenceDrop(localSessionB, localSessionA, connectionsService), false);

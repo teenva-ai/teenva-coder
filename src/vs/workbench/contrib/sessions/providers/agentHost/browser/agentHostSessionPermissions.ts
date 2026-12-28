@@ -12,7 +12,7 @@ import { getAvailableSessionApprovalValues, getEffectiveSessionApprovalValue, ge
 import { ResolveSessionConfigResult } from '../../../../../../platform/agentHost/common/state/protocol/commands.js';
 import { type ISessionPermissionOption } from '../../../common/sessionsProvider.js';
 
-const COPILOT_CLI_AGENT_PROVIDER_ID = 'copilotcli';
+const COPILOT_CLI_AGENT_PROVIDER_ID = 'teenva';
 const policyLockedReason = () => localize('sessionComparison.permissions.policyLocked', "Disabled by your organization");
 
 /** Reads the selected native permission without substituting a different permission choice. */

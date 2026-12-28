@@ -78,7 +78,7 @@ suite('ChatSystemNotificationContentPart', () => {
 		});
 		const renderer = instantiationService.createInstance(ChatContentMarkdownRenderer);
 		const chatResource = 'ahp-chat:/22222222-2222-5222-8222-222222222222';
-		const parentSessionResource = 'agent-host-copilotcli:/parent';
+		const parentSessionResource = 'agent-host-teenva:/parent';
 		const part = disposables.add(instantiationService.createInstance(ChatSystemNotificationContentPart, {
 			kind: 'systemNotification',
 			content: rawMarkdownToString(`[Review \\[x\\]](${chatResource}) completed\n\n- Unrelated list item`, 'remote-host'),

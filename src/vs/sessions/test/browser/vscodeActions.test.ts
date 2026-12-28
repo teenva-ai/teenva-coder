@@ -132,7 +132,7 @@ suite('Web Open in Editor', () => {
 			const address = getEntryAddress(entry);
 			const authority = agentHostAuthority(address);
 			const folder = toAgentHostUri(URI.file('/project'), authority);
-			const resource = URI.from({ scheme: remoteAgentHostSessionTypeId(authority, 'copilotcli'), path: '/session', fragment: 'chat' });
+			const resource = URI.from({ scheme: remoteAgentHostSessionTypeId(authority, 'teenva'), path: '/session', fragment: 'chat' });
 			const chat = upcastPartial<IChat>({
 				resource,
 				workspace: constObservable(upcastPartial<ISessionWorkspace>({ folders: [{ workingDirectory: folder, root: folder, name: 'project', description: undefined }] })),
@@ -144,7 +144,7 @@ suite('Web Open in Editor', () => {
 			instantiationService.stub(ISessionsProvidersService, upcastPartial<ISessionsProvidersService>({ getProvider: <T extends ISessionsProvider>() => provider as T }));
 			instantiationService.stub(IRemoteAgentHostService, upcastPartial<IRemoteAgentHostService>({ getEntryByAddress: () => entry }));
 			instantiationService.stub(IAgentHostConnectionsService, upcastPartial<IAgentHostConnectionsService>({
-				resolveSessionResourceIdentity: () => ({ connectionAuthority: authority, backendSession: URI.parse('copilotcli:/session') }),
+				resolveSessionResourceIdentity: () => ({ connectionAuthority: authority, backendSession: URI.parse('teenva:/session') }),
 			}));
 			instantiationService.stub(IRemoteAgentHostLocationPreferenceService, upcastPartial<IRemoteAgentHostLocationPreferenceService>({ getPreference: key => key === address ? preference : undefined }));
 			instantiationService.stub(ISSHRemoteAgentHostService, upcastPartial<ISSHRemoteAgentHostService>({
@@ -165,7 +165,7 @@ suite('Web Open in Editor', () => {
 
 			const sharesAgentHost = serverType !== 'editor' || preference === 'editor';
 			assert.deepStrictEqual({ sessions, notifications }, {
-				sessions: [sharesAgentHost ? 'agent-host-copilotcli:/session#chat' : null],
+				sessions: [sharesAgentHost ? 'agent-host-teenva:/session#chat' : null],
 				notifications: !sharesAgentHost ? ['The session\'s folder was opened in a new editor window, but the session can\'t be opened there. This window is connected to a different agent host on the remote machine than the one its editor windows use.'] : [],
 			});
 		});
@@ -216,10 +216,10 @@ suite('Open in Editor in Agents windows', () => {
 			insidersDefault: getIconRegistry().getIcon('open-in-vscode-insiders')?.defaults,
 		}, {
 			results: [
-				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode', hidden: 'true', label: 'Open in VS Code Editor Window (shortcut)' },
-				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode-insiders', hidden: 'true', label: 'Open in VS Code Editor Window (shortcut)' },
-				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode', hidden: 'true', label: 'Open in VS Code Editor Window (shortcut)' },
-				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode', hidden: 'true', label: 'Open in VS Code Editor Window (shortcut)' },
+				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode', hidden: 'true', label: 'Open in Teenva Coder Editor Window (shortcut)' },
+				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode-insiders', hidden: 'true', label: 'Open in Teenva Coder Editor Window (shortcut)' },
+				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode', hidden: 'true', label: 'Open in Teenva Coder Editor Window (shortcut)' },
+				{ icon: 'open-in-vscode-titlebar-widget-icon codicon codicon-open-in-vscode', hidden: 'true', label: 'Open in Teenva Coder Editor Window (shortcut)' },
 			],
 			stableDefault: Codicon.vscode,
 			insidersDefault: Codicon.vscodeInsiders,
@@ -375,7 +375,7 @@ suite('Open in Editor in Agents windows', () => {
 			}, {
 				expandOnHover,
 				hoverLabelMaxWidth: expandOnHover ? '200px' : '0px',
-				ariaLabel: 'Open in VS Code Editor Window (shortcut)',
+				ariaLabel: 'Open in Teenva Coder Editor Window (shortcut)',
 				triggers: [treatmentName],
 			});
 		});

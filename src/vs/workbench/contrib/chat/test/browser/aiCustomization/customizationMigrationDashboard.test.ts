@@ -98,7 +98,7 @@ suite('CustomizationMigrationDashboard', () => {
 							actionLabel: 'Migrate...',
 							destinationLabel: '~/.copilot/settings.json',
 							items: [
-								{ id: 'user-marketplace', label: 'vscode-team-kit', scopeLabel: 'User', sourceLabel: 'Configured in VS Code settings' },
+								{ id: 'user-marketplace', label: 'vscode-team-kit', scopeLabel: 'User', sourceLabel: 'Configured in Teenva Coder settings' },
 							],
 						},
 					],
@@ -301,7 +301,7 @@ suite('CustomizationMigrationDashboard', () => {
 			groups: ['Convert Prompt to Skills (Workspace)', 'Convert Prompt to Skills (User)', 'MCP Servers (Workspace)', 'Plugin Marketplaces (User)', 'User Data (User)', 'Custom location settings (Workspace)'],
 			counts: ['1', '2', '1', '1', '2', '1'],
 			items: ['Build', 'Release', 'Triage', 'Postgres', 'vscode-team-kit', 'Planner', 'Review', 'Team rules'],
-			sources: ['.github/prompts/build.prompt.md', '~/.copilot/prompts/release.prompt.md', '~/.copilot/prompts/triage.prompt.md', '.vscode/mcp.json', 'Configured in VS Code settings', '~/.copilot/agents/planner.agent.md', '~/.copilot/instructions/review.instructions.md', 'team/rules.instructions.md'],
+			sources: ['.github/prompts/build.prompt.md', '~/.copilot/prompts/release.prompt.md', '~/.copilot/prompts/triage.prompt.md', '.vscode/mcp.json', 'Configured in Teenva Coder settings', '~/.copilot/agents/planner.agent.md', '~/.copilot/instructions/review.instructions.md', 'team/rules.instructions.md'],
 			changes: [
 				'The gallery property will be removed.',
 			],
@@ -319,7 +319,7 @@ suite('CustomizationMigrationDashboard', () => {
 				'Migrate eligible MCP servers (Workspace)',
 				'Migrate plugin marketplaces to Copilot settings (User)',
 				'Migrate user data customizations to the active harness (User)',
-				'Migrate customizations from VS Code-configured locations (Workspace)',
+				'Migrate customizations from Teenva Coder-configured locations (Workspace)',
 			],
 			initialFocus: 'Migrate...: Convert Prompt to Skills (Workspace)',
 			focus: 'Change destination for user prompt migrations',

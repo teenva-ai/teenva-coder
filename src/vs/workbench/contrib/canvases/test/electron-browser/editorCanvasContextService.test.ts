@@ -84,8 +84,8 @@ suite('EditorCanvasContextService', () => {
 			new NullLogService(),
 		));
 		function createOwner(id: string, group?: IEditorGroup, editorResource?: URI, inChatPart = false) {
-			const resource = URI.parse(`agent-host-copilotcli:/${id}`);
-			const owner: ICanvasOwner = { providerId: 'local/copilotcli', session: URI.parse(`ahp-session:/${id}`), chat: URI.parse(`ahp-session:/${id}/chats/peer`) };
+			const resource = URI.parse(`agent-host-teenva:/${id}`);
+			const owner: ICanvasOwner = { providerId: 'local/teenva', session: URI.parse(`ahp-session:/${id}`), chat: URI.parse(`ahp-session:/${id}/chats/peer`) };
 			const canvas: ICanvas = {
 				resource: URI.parse('canvas:/preview'), instanceId: 'preview', title: 'Preview', source: URI.parse('https://example.test'),
 			};
@@ -127,8 +127,8 @@ suite('EditorCanvasContextService', () => {
 	test('resolves the owner of a session-model pill to the visible chat widget\'s canvas owner', () => {
 		const harness = createHarness();
 		const visible = harness.createOwner('pill', harness.groups[0]);
-		const pillOwner: ICanvasOwner = { providerId: 'local-agent-host', session: URI.parse('agent-host-copilotcli:/pill'), chat: URI.parse('agent-host-copilotcli:/pill') };
-		const unknownOwner: ICanvasOwner = { providerId: 'local-agent-host', session: URI.parse('agent-host-copilotcli:/other'), chat: URI.parse('agent-host-copilotcli:/other') };
+		const pillOwner: ICanvasOwner = { providerId: 'local-agent-host', session: URI.parse('agent-host-teenva:/pill'), chat: URI.parse('agent-host-teenva:/pill') };
+		const unknownOwner: ICanvasOwner = { providerId: 'local-agent-host', session: URI.parse('agent-host-teenva:/other'), chat: URI.parse('agent-host-teenva:/other') };
 		assert.deepStrictEqual({
 			pill: harness.service.resolveOwner(pillOwner)?.chat.toString(),
 			canonical: harness.service.resolveOwner(visible.owner)?.chat.toString(),
@@ -150,7 +150,7 @@ suite('EditorCanvasContextService', () => {
 
 	for (const editorResource of [
 		URI.from({ scheme: Schemas.vscodeChatEditor, path: '/chat-1' }),
-		URI.parse('agent-host-copilotcli:/untitled-1'),
+		URI.parse('agent-host-teenva:/untitled-1'),
 	]) {
 		test(`recognizes a materialized owner whose editor still uses ${editorResource}`, () => {
 			const harness = createHarness();
@@ -160,7 +160,7 @@ suite('EditorCanvasContextService', () => {
 				sessionResource: harness.service.getFrontendSessionResource(owner.owner)?.toString(),
 				target: harness.service.getEditorGroup(owner.owner, owner.input)?.id,
 				additions: harness.additions,
-			}, { visible: true, sessionResource: 'agent-host-copilotcli:/materialized', target: 2, additions: [1] });
+			}, { visible: true, sessionResource: 'agent-host-teenva:/materialized', target: 2, additions: [1] });
 		});
 	}
 

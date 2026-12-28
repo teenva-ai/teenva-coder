@@ -409,7 +409,7 @@ suite('ChatInputModelUtils', () => {
 	suite('findBestMatchingModel', () => {
 
 		test('returns undefined when previous is undefined', () => {
-			const pool = [createSessionModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', 'agent-host-copilotcli')];
+			const pool = [createSessionModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', 'agent-host-teenva')];
 			assert.strictEqual(findBestMatchingModel(undefined, pool), undefined);
 		});
 
@@ -419,18 +419,18 @@ suite('ChatInputModelUtils', () => {
 		});
 
 		test('matches across vendors by raw model id (the issue #319583 case)', () => {
-			// Previous selection from the in-extension copilotcli participant,
+			// Previous selection from the in-extension teenva participant,
 			// switching to the agent-host pool where the same model exists with
 			// a different identifier/vendor.
-			const prev = createModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', { vendor: 'copilotcli', family: 'claude-sonnet-4.6' });
-			const target = createSessionModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', 'agent-host-copilotcli', { family: 'claude-sonnet-4.6' });
-			const other = createSessionModel('gpt-5', 'GPT-5', 'agent-host-copilotcli', { family: 'gpt-5' });
+			const prev = createModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', { vendor: 'teenva', family: 'claude-sonnet-4.6' });
+			const target = createSessionModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', 'agent-host-teenva', { family: 'claude-sonnet-4.6' });
+			const other = createSessionModel('gpt-5', 'GPT-5', 'agent-host-teenva', { family: 'gpt-5' });
 			assert.strictEqual(findBestMatchingModel(prev, [other, target])?.identifier, target.identifier);
 		});
 
 		test('matches by id even when family differs', () => {
 			const prev = createModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', { family: 'claude' });
-			const target = createSessionModel('claude-sonnet-4.6', 'Other Name', 'agent-host-copilotcli', { family: 'other' });
+			const target = createSessionModel('claude-sonnet-4.6', 'Other Name', 'agent-host-teenva', { family: 'other' });
 			assert.strictEqual(findBestMatchingModel(prev, [target])?.identifier, target.identifier);
 		});
 
@@ -438,34 +438,34 @@ suite('ChatInputModelUtils', () => {
 			// Family is shared across distinct models (e.g. all Claude variants share `claude`),
 			// so the id match must win over the family match.
 			const prev = createModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', { family: 'claude' });
-			const familyMatch = createSessionModel('claude-opus-4.7', 'Claude Opus 4.7', 'agent-host-copilotcli', { family: 'claude' });
-			const idMatch = createSessionModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', 'agent-host-copilotcli', { family: 'claude-sonnet' });
+			const familyMatch = createSessionModel('claude-opus-4.7', 'Claude Opus 4.7', 'agent-host-teenva', { family: 'claude' });
+			const idMatch = createSessionModel('claude-sonnet-4.6', 'Claude Sonnet 4.6', 'agent-host-teenva', { family: 'claude-sonnet' });
 			assert.strictEqual(findBestMatchingModel(prev, [familyMatch, idMatch])?.identifier, idMatch.identifier);
 		});
 
 		test('falls back to name when neither id nor family match', () => {
 			const prev = createModel('a', 'Claude Sonnet 4.6', { family: 'fa' });
-			const target = createSessionModel('b', 'Claude Sonnet 4.6', 'agent-host-copilotcli', { family: 'fb' });
+			const target = createSessionModel('b', 'Claude Sonnet 4.6', 'agent-host-teenva', { family: 'fb' });
 			assert.strictEqual(findBestMatchingModel(prev, [target])?.identifier, target.identifier);
 		});
 
 		test('returns undefined when nothing matches', () => {
 			const prev = createModel('gpt-5', 'GPT-5', { family: 'gpt-5' });
-			const pool = [createSessionModel('claude', 'Claude', 'agent-host-copilotcli', { family: 'claude' })];
+			const pool = [createSessionModel('claude', 'Claude', 'agent-host-teenva', { family: 'claude' })];
 			assert.strictEqual(findBestMatchingModel(prev, pool), undefined);
 		});
 
 		test('match is case-insensitive', () => {
 			const prev = createModel('Claude-Sonnet-4.6', 'CLAUDE SONNET 4.6', { family: 'CLAUDE-SONNET-4.6' });
-			const target = createSessionModel('claude-sonnet-4.6', 'claude sonnet 4.6', 'agent-host-copilotcli', { family: 'claude-sonnet-4.6' });
+			const target = createSessionModel('claude-sonnet-4.6', 'claude sonnet 4.6', 'agent-host-teenva', { family: 'claude-sonnet-4.6' });
 			assert.strictEqual(findBestMatchingModel(prev, [target])?.identifier, target.identifier);
 		});
 
 		test('never carries a selection across the BYOK billing boundary', () => {
 			// A bridged BYOK copy shares id, family and display name with the first-party model, so
 			// treating it as the same selection would silently change which account is billed.
-			const prev = createSessionModel('claude-opus-5', 'Claude Opus 5', 'agent-host-copilotcli', { family: 'claude-opus-5' });
-			const byokNamesake = createSessionModel('anthropic/Anthropic/claude-opus-5', 'Claude Opus 5', 'agent-host-copilotcli', {
+			const prev = createSessionModel('claude-opus-5', 'Claude Opus 5', 'agent-host-teenva', { family: 'claude-opus-5' });
+			const byokNamesake = createSessionModel('anthropic/Anthropic/claude-opus-5', 'Claude Opus 5', 'agent-host-teenva', {
 				family: 'claude-opus-5',
 				byokModelIdentifier: 'anthropic/Anthropic/claude-opus-5',
 			});
@@ -477,7 +477,7 @@ suite('ChatInputModelUtils', () => {
 			// The renderer original sets `isBYOK`; the agent-host copy carries its identifier as
 			// `byokModelIdentifier`. Same key, so this is the carry-over the function exists for.
 			const original = { ...createModel('claude-opus-5', 'Claude Opus 5', { vendor: 'anthropic', family: 'claude-opus-5', isBYOK: true }), identifier: 'anthropic/Anthropic/claude-opus-5' };
-			const bridged = createSessionModel('anthropic/Anthropic/claude-opus-5', 'Claude Opus 5', 'agent-host-copilotcli', {
+			const bridged = createSessionModel('anthropic/Anthropic/claude-opus-5', 'Claude Opus 5', 'agent-host-teenva', {
 				family: 'claude-opus-5',
 				byokModelIdentifier: 'anthropic/Anthropic/claude-opus-5',
 			});
@@ -610,15 +610,15 @@ suite('ChatInputModelUtils', () => {
 
 		test('returns default when current and state share an identifier but neither belongs to the new session pool', () => {
 			// Regression for #319583: switching from a general pool (`local`) to a
-			// session-targeted pool (`agent-host-copilotcli`) while the picker
+			// session-targeted pool (`agent-host-teenva`) while the picker
 			// still holds a general model. The general model's identifier matches
 			// both `currentModel` and the persisted `stateModel`, but it is not
 			// valid for the new pool — the resolver must fall through to
 			// `'default'` rather than short-circuit to `'keep'`.
 			const generalModel = createModel('claude', 'Claude');
-			const sessionModel = createSessionModel('claude', 'Claude', 'agent-host-copilotcli');
+			const sessionModel = createSessionModel('claude', 'Claude', 'agent-host-teenva');
 			const allModels = [generalModel, sessionModel];
-			const result = resolveModelFromSyncState(generalModel, generalModel, allModels, 'agent-host-copilotcli');
+			const result = resolveModelFromSyncState(generalModel, generalModel, allModels, 'agent-host-teenva');
 			assert.strictEqual(result.action, 'default');
 		});
 	});
@@ -655,7 +655,7 @@ suite('ChatInputModelUtils', () => {
 		test('a vendor publishing only bridged BYOK copies keeps its cached own models', () => {
 			// The incident: the host's own models briefly dropped while its bridged BYOK copies stayed,
 			// and counting those as live evicted — then re-persisted over — the real pool.
-			const host = 'agent-host-copilotcli';
+			const host = 'agent-host-teenva';
 			const bridged = createSessionModel('anthropic/Anthropic/claude-opus-5', 'Claude Opus 5', host, {
 				vendor: host,
 				byokModelIdentifier: 'anthropic/Anthropic/claude-opus-5',
@@ -668,7 +668,7 @@ suite('ChatInputModelUtils', () => {
 
 		test('a vendor that has published its own models drops its cache as before', () => {
 			// Once the host's own catalog lands it is authoritative, so stale cache must not linger.
-			const host = 'agent-host-copilotcli';
+			const host = 'agent-host-teenva';
 			const liveOwn = createSessionModel('gpt-5.6-terra', 'GPT-5.6 Terra', host, { vendor: host });
 			const staleCached = createSessionModel('gpt-5.5-retired', 'GPT-5.5 Retired', host, { vendor: host });
 			const result = mergeModelsWithCache([liveOwn], [staleCached], new Set([host]), new Set([host]));
@@ -787,12 +787,12 @@ suite('ChatInputModelUtils', () => {
 			// like any other vendor — otherwise a removed/unentitled agent-host model could be
 			// offered from cache (and the input's "no models"/send-blocked state would be masked).
 			const liveCopilot = createModel('gpt', 'GPT');
-			const staleAgentHost = createVendorModel('agent-host-copilotcli', 'gpt-5.6-sol', 'GPT 5.6 Sol');
+			const staleAgentHost = createVendorModel('agent-host-teenva', 'gpt-5.6-sol', 'GPT 5.6 Sol');
 			const result = mergeModelsWithCache(
 				[liveCopilot],
 				[staleAgentHost],
-				new Set(['copilot', 'agent-host-copilotcli']),
-				new Set(['copilot', 'agent-host-copilotcli']),
+				new Set(['copilot', 'agent-host-teenva']),
+				new Set(['copilot', 'agent-host-teenva']),
 			);
 			assert.strictEqual(result.length, 1);
 			assert.strictEqual(result[0].metadata.vendor, 'copilot');
@@ -1554,8 +1554,8 @@ suite('ChatInputModelUtils', () => {
 		});
 
 		test('a started contributed session is never a new conversation, even before its requests load', () => {
-			const startedAgentHost = URI.parse('agent-host-copilotcli:/933e7602-f84e-431e-8756-c5e85c8f33d0');
-			const untitledAgentHost = URI.parse('agent-host-copilotcli:/untitled-933e7602');
+			const startedAgentHost = URI.parse('agent-host-teenva:/933e7602-f84e-431e-8756-c5e85c8f33d0');
+			const untitledAgentHost = URI.parse('agent-host-teenva:/untitled-933e7602');
 			const localSession = LocalChatSessionUri.getNewSessionUri();
 
 			assert.deepStrictEqual([
@@ -1612,7 +1612,7 @@ suite('ChatInputModelUtils', () => {
 		// identifier (`byokModelIdentifier`, the "Manage Models" visibility key) that the node
 		// agent host forwarded across the bridge via `_meta`.
 		function createAgentHostByokModel(vendor: string, modelId: string, manageModelsIdentifier: string): ILanguageModelChatMetadataAndIdentifier {
-			const sessionType = 'agent-host-copilotcli';
+			const sessionType = 'agent-host-teenva';
 			const appendedId = `${vendor}/${modelId}`;
 			return {
 				identifier: `${sessionType}:${appendedId}`,
@@ -1638,7 +1638,7 @@ suite('ChatInputModelUtils', () => {
 		// A native harness model (e.g. Copilot CLI's own model) carries no
 		// `byokModelIdentifier`; it is toggled under its own identifier.
 		function createNativeAgentHostModel(modelId: string): ILanguageModelChatMetadataAndIdentifier {
-			const sessionType = 'agent-host-copilotcli';
+			const sessionType = 'agent-host-teenva';
 			return {
 				identifier: `${sessionType}:${modelId}`,
 				metadata: {
@@ -1653,7 +1653,7 @@ suite('ChatInputModelUtils', () => {
 					isDefaultForLocation: {},
 					isUserSelectable: true,
 					targetChatSessionType: sessionType,
-					modelGroup: { id: 'copilotcli' },
+					modelGroup: { id: 'teenva' },
 					capabilities: { toolCalling: true, agentMode: true },
 				} as ILanguageModelChatMetadata,
 			};
@@ -1709,7 +1709,7 @@ suite('ChatInputModelUtils', () => {
 			const hiddenModel = createAgentHostByokModel('openrouter', 'ai21/jamba-large-1.7', 'openrouter/OpenRouter 2/ai21/jamba-large-1.7');
 			const hidden = new Set(['openrouter/OpenRouter 2/ai21/jamba-large-1.7']);
 			const result = [visible, hiddenModel].filter(m => !isModelHiddenInPicker(m, id => hidden.has(id)));
-			assert.deepStrictEqual(result.map(m => m.identifier), ['agent-host-copilotcli:anthropic/claude-sonnet-4']);
+			assert.deepStrictEqual(result.map(m => m.identifier), ['agent-host-teenva:anthropic/claude-sonnet-4']);
 		});
 	});
 

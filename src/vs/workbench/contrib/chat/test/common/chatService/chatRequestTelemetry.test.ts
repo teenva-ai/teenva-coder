@@ -30,7 +30,7 @@ suite('ChatRequestTelemetry request context', () => {
 		const instantiationService = store.add(new TestInstantiationService());
 		instantiationService.stub(IChatSessionsService, new class extends mock<IChatSessionsService>() {
 			override getChatSessionContribution(sessionType: string) {
-				const provider = sessionType === 'agent-host-copilotcli' ? 'copilotcli'
+				const provider = sessionType === 'agent-host-teenva' ? 'teenva'
 					: sessionType === 'remote-cloudsandbox_environment-one-copilot' ? 'copilot'
 						: sessionType === 'agent-host-claude' ? 'claude'
 							: sessionType === 'agent-host-unresolved' ? 'unknown' : undefined;
@@ -88,7 +88,7 @@ suite('ChatRequestTelemetry request context', () => {
 	}
 
 	const model: ILanguageModelChatMetadata = {
-		id: 'test-model', name: 'Test', vendor: 'copilot', extension: new ExtensionIdentifier('GitHub.copilot-chat'),
+		id: 'test-model', name: 'Test', vendor: 'copilot', extension: new ExtensionIdentifier('Teenva.agent-chat'),
 		version: '1', family: 'test', maxInputTokens: 100, maxOutputTokens: 100, isDefaultForLocation: {},
 	};
 
@@ -114,13 +114,13 @@ suite('ChatRequestTelemetry request context', () => {
 		{ name: 'unresolved model', metadata: undefined, expected: 'unknown' },
 		{ name: 'local Copilot', metadata: model, expected: 'copilot' },
 		{ name: 'local BYOK', metadata: { ...model, isBYOK: true }, expected: 'byok' },
-		{ name: 'host Copilot', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-copilotcli' }, expected: 'copilot' },
+		{ name: 'host Copilot', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-teenva' }, expected: 'copilot' },
 		{ name: 'sandbox Copilot', metadata: { ...model, vendor: 'host', targetChatSessionType: 'remote-cloudsandbox_environment-one-copilot' }, expected: 'copilot' },
 		{ name: 'sandbox BYOK bridge', metadata: { ...model, vendor: 'host', targetChatSessionType: 'remote-cloudsandbox_environment-one-copilot', byokModelIdentifier: 'private/model' }, expected: 'byok' },
 		{ name: 'known non-Copilot host provider', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-claude' }, expected: 'other' },
 		{ name: 'explicitly unknown host provider', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-unresolved' }, expected: 'unknown' },
-		{ name: 'host BYOK bridge', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-copilotcli', byokModelIdentifier: 'private/model' }, expected: 'byok' },
-		{ name: 'empty BYOK bridge takes precedence over Copilot', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-copilotcli', byokModelIdentifier: '' }, expected: 'byok' },
+		{ name: 'host BYOK bridge', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-teenva', byokModelIdentifier: 'private/model' }, expected: 'byok' },
+		{ name: 'empty BYOK bridge takes precedence over Copilot', metadata: { ...model, vendor: 'host', targetChatSessionType: 'agent-host-teenva', byokModelIdentifier: '' }, expected: 'byok' },
 		{ name: 'empty BYOK bridge takes precedence over unknown host', metadata: { ...model, vendor: 'host', targetChatSessionType: 'private-host', byokModelIdentifier: '' }, expected: 'byok' },
 		{ name: 'unresolved host provider', metadata: { ...model, vendor: 'host', targetChatSessionType: 'private-host' }, expected: 'unknown' },
 		{ name: 'other catalog', metadata: { ...model, vendor: 'private-vendor' }, expected: 'other' },

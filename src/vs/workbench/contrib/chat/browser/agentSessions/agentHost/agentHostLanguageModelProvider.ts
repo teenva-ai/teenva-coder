@@ -38,7 +38,7 @@ import { AUTO_RAW_MODEL_ID, COPILOT_VENDOR_ID, ILanguageModelChatMetadata, ILang
  * available" state when no models are listed. Other harnesses (Claude,
  * Codex, …) require an explicit model.
  *
- * `provider` is the underlying agent provider id (e.g. `'copilotcli'`,
+ * `provider` is the underlying agent provider id (e.g. `'teenva'`,
  * `'claude'`, `'codex'`), not the `agent-host-<provider>` session type.
  *
  * TODO: hoist this capability onto the agent host protocol (e.g. a
@@ -46,7 +46,7 @@ import { AUTO_RAW_MODEL_ID, COPILOT_VENDOR_ID, ILanguageModelChatMetadata, ILang
  * agent declares its own value instead of this allow-list living in core.
  */
 export function agentHostProviderSupportsAutoModel(provider: string): boolean {
-	return provider === 'copilotcli';
+	return provider === 'teenva';
 }
 
 /**
@@ -497,7 +497,7 @@ export class AgentHostLanguageModelProvider extends Disposable implements ILangu
 	 * are surfaced by the agent host under the `vendor/[group/]id` selection id (see
 	 * `synthesizeByokSessionConfig`), so their upstream vendor is the id prefix; native
 	 * harness models have no prefix and group under their `provider` (the harness,
-	 * e.g. `copilotcli`). The picker resolves the display name from the vendor
+	 * e.g. `teenva`). The picker resolves the display name from the vendor
 	 * registry — no name mapping lives here.
 	 */
 	private _modelGroupFor(model: SessionModelInfo): ILanguageModelChatMetadata['modelGroup'] {

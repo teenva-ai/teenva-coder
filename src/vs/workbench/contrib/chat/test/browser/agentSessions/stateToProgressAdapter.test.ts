@@ -1041,8 +1041,8 @@ suite('stateToProgressAdapter', () => {
 					rewriteAgentHostLinkTarget('C:relative', 'my-host'),
 					rewriteAgentHostLinkTarget('git:foo', 'my-host'),
 					rewriteAgentHostLinkTarget('urn:isbn:123', 'my-host'),
-					rewriteAgentHostLinkTarget('agent-host-session://copilotcli/session-1', 'my-host'),
-					rewriteAgentHostLinkTarget('agent-host-session://copilotcli/session-1?chat=chat-2', 'my-host'),
+					rewriteAgentHostLinkTarget('agent-host-session://teenva/session-1', 'my-host'),
+					rewriteAgentHostLinkTarget('agent-host-session://teenva/session-1?chat=chat-2', 'my-host'),
 				],
 				[
 					'vscode-browser://example.com',
@@ -1050,8 +1050,8 @@ suite('stateToProgressAdapter', () => {
 					'C:relative',
 					'git:foo',
 					'urn:isbn:123',
-					'agent-host-session://copilotcli/session-1',
-					'agent-host-session://copilotcli/session-1?chat=chat-2',
+					'agent-host-session://teenva/session-1',
+					'agent-host-session://teenva/session-1?chat=chat-2',
 				],
 			);
 		});
@@ -1438,7 +1438,7 @@ suite('stateToProgressAdapter', () => {
 			}, undefined]);
 		});
 
-		for (const provider of ['copilotcli', 'codex', 'claude']) {
+		for (const provider of ['teenva', 'codex', 'claude']) {
 			test(`created ${provider} session retains its standard delegation source`, () => {
 				const turn = createTurn({
 					message: {
@@ -4333,7 +4333,7 @@ suite('stateToProgressAdapter', () => {
 		});
 
 		test('toolCallStateToStreamingInvocation preserves subagent metadata before ready', () => {
-			const sessionResource = URI.parse('copilotcli:/session-1');
+			const sessionResource = URI.parse('teenva:/session-1');
 			const invocation = toolCallStateToStreamingInvocation({
 				toolCallId: 'tc-subagent',
 				toolName: 'task',
@@ -5313,7 +5313,7 @@ suite('stateToProgressAdapter', () => {
 
 		test('ends a managed plugin preparation failure with a trusted Retry link for its chat', () => {
 			const text = 'Some plugins could not be prepared. <command:evil> [details](command:evil) https://evil.example/x';
-			const target = { provider: 'copilotcli', session: 'ahp-session:/owner(1)', chat: 'ahp-session:/owner(1)/chats/peer%20chat' };
+			const target = { provider: 'teenva', session: 'ahp-session:/owner(1)', chat: 'ahp-session:/owner(1)/chats/peer%20chat' };
 			const result = rawActiveTurnToProgress(URI.file('/'), createActiveTurnState([{
 				kind: ResponsePartKind.SystemNotification,
 				content: text,
@@ -6355,7 +6355,7 @@ suite('stateToProgressAdapter', () => {
 
 			// Simulate the session handler having recorded this subagent's model.
 			if (invocation.toolSpecificData?.kind === 'subagent') {
-				invocation.toolSpecificData.modelId = 'agent-host-copilotcli:claude-sonnet-4';
+				invocation.toolSpecificData.modelId = 'agent-host-teenva:claude-sonnet-4';
 				invocation.toolSpecificData.modelName = 'Claude Sonnet 4';
 				invocation.toolSpecificData.modelConfiguration = { thinkingLevel: 'high', contextSize: 1000000 };
 				invocation.toolSpecificData.runtimeModelConfiguration = { reasoningEffort: 'xhigh', contextTier: 'long_context' };
@@ -6384,7 +6384,7 @@ suite('stateToProgressAdapter', () => {
 					modelConfiguration: invocation.toolSpecificData.modelConfiguration,
 					runtimeModelConfiguration: invocation.toolSpecificData.runtimeModelConfiguration,
 				}, {
-					modelId: 'agent-host-copilotcli:claude-sonnet-4',
+					modelId: 'agent-host-teenva:claude-sonnet-4',
 					modelName: 'Claude Sonnet 4',
 					modelConfiguration: { thinkingLevel: 'high', contextSize: 1000000 },
 					runtimeModelConfiguration: { reasoningEffort: 'xhigh', contextTier: 'long_context' },
@@ -6396,7 +6396,7 @@ suite('stateToProgressAdapter', () => {
 			test(`preserves subagent model identity through completion and serialization (discovery=${withDiscovery})`, () => {
 				const invocation = toolCallStateToInvocation(createToolCallState({ toolName: 'task' }));
 				assert.ok(invocation.toolSpecificData?.kind === 'subagent');
-				invocation.toolSpecificData.modelId = 'agent-host-copilotcli:openrouter/amazon/nova-micro-v1';
+				invocation.toolSpecificData.modelId = 'agent-host-teenva:openrouter/amazon/nova-micro-v1';
 				invocation.toolSpecificData.modelName = 'OpenRouter/Amazon: Nova Micro 1.0';
 				invocation.toolSpecificData.modelConfiguration = { reasoningEffort: 'low', contextTier: 'long_context' };
 				invocation.toolSpecificData.runtimeModelConfiguration = { reasoningEffort: 'xhigh', contextTier: 'long_context' };
@@ -6411,7 +6411,7 @@ suite('stateToProgressAdapter', () => {
 					modelConfiguration: serialized.toolSpecificData.modelConfiguration,
 					runtimeModelConfiguration: serialized.toolSpecificData.runtimeModelConfiguration,
 				} : undefined, {
-					modelId: 'agent-host-copilotcli:openrouter/amazon/nova-micro-v1',
+					modelId: 'agent-host-teenva:openrouter/amazon/nova-micro-v1',
 					modelName: 'OpenRouter/Amazon: Nova Micro 1.0',
 					modelConfiguration: { reasoningEffort: 'low', contextTier: 'long_context' },
 					runtimeModelConfiguration: { reasoningEffort: 'xhigh', contextTier: 'long_context' },

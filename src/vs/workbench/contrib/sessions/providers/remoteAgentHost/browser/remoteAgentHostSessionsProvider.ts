@@ -189,7 +189,7 @@ export interface IRemoteAgentHostSessionsProviderConfig {
  * - **resource** - `{resourceScheme}:///{rawId}`. The scheme is the unique
  *   per-connection id and routes the chat service to the correct
  *   {@link AgentHostSessionHandler}.
- * - **sessionType** - the logical session type (e.g. `copilotcli` for copilot
+ * - **sessionType** - the logical session type (e.g. `teenva` for copilot
  *   agents, or the per-connection id for other agents). Distinct from the
  *   resource scheme.
  * - **sessionId** - `{providerId}:{resource}` - the provider-scoped ID used by
@@ -946,7 +946,7 @@ export class RemoteAgentHostSessionsProvider extends DevContainerAgentHostSessio
 			// Support is unknown while disconnected; only a host known not to proxy browser connections removes canvases,
 			// so a temporary disconnect keeps their pages.
 			supportsCanvasPresentation: (agentProvider: string, connection: IAgentConnection | undefined, reader: IReader) =>
-				!this.isWebPlatform && agentProvider === 'copilotcli' && remoteProxyEnabled.read(reader)
+				!this.isWebPlatform && agentProvider === 'teenva' && remoteProxyEnabled.read(reader)
 				&& getAgentHostTcpSupport(connection, reader) !== AgentHostTcpSupport.Unsupported,
 			defaultChangesetKind: this._defaultChangesetKind,
 			useSessionTitleForDefaultChat: agentProvider === 'copilot',
@@ -1304,7 +1304,7 @@ export class RemoteAgentHostSessionsProvider extends DevContainerAgentHostSessio
 		const homes = this.getResourceLabelHomes();
 		for (const session of this.getKnownSessions()) {
 			try {
-				if (session.sessionType !== 'copilotcli') {
+				if (session.sessionType !== 'teenva') {
 					continue;
 				}
 				const label = this.getResourceLabelHomeLabel(session);

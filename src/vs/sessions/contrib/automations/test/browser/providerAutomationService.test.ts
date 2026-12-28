@@ -25,7 +25,7 @@ function automation(providerId: string): IAutomationDescriptor {
 		name: 'Review',
 		prompt: 'Review changes',
 		schedule: { interval: 'daily', scheduleHour: 9, scheduleMinute: 0, scheduleDay: 1 },
-		target: { kind: 'workspace', folderUri: URI.file('/workspace'), providerId, sessionTypeId: 'copilotcli', isolation: { kind: 'default' } },
+		target: { kind: 'workspace', folderUri: URI.file('/workspace'), providerId, sessionTypeId: 'teenva', isolation: { kind: 'default' } },
 		enabled: true,
 		createdAt: '2026-01-01T00:00:00.000Z',
 		updatedAt: '2026-01-01T00:00:00.000Z',

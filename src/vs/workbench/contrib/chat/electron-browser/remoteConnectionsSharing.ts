@@ -184,7 +184,7 @@ export function getOffDetail(): string {
 }
 
 export function getDevTunnelsDetail(): string {
-	return localize('remoteConnections.devTunnel.detail', "Connect from VS Code or the browser-based Agents window.");
+	return localize('remoteConnections.devTunnel.detail', "Connect from Teenva Coder or the browser-based Agents window.");
 }
 
 export function getGitHubEnvironmentsDetail(availability: GitHubEnvironmentsAvailability, hostPolicy?: GitHubEnvironmentsHostPolicyState): string {
@@ -193,14 +193,14 @@ export function getGitHubEnvironmentsDetail(availability: GitHubEnvironmentsAvai
 			? localize('remoteConnections.githubEnvironment.requireSSOUnsatisfied', "Requires an account in an organization approved by your administrator to enable GitHub Environments.")
 			: localize('remoteConnections.githubEnvironment.policyDisabled', "Disabled by your organization. Contact your administrator to enable GitHub Environments.");
 	}
-	return localize('remoteConnections.githubEnvironment.detail', "Connect from VS Code, the browser-based Agents window, or supported Teenva AI clients. Make this computer discoverable through your GitHub account.");
+	return localize('remoteConnections.githubEnvironment.detail', "Connect from Teenva Coder, the browser-based Agents window, or supported Teenva AI clients. Make this computer discoverable through your GitHub account.");
 }
 
 /** Explains the switch that shares this computer, see {@link RemoteConnectionsSharing.usesSharingSwitch}, given the method that shares it or is being chosen. */
 export function getSharingSwitchDetail(method: RemoteConnectionsMethod): string {
 	return method === 'devTunnel'
 		? localize('remoteConnections.switch.devTunnelDetail', "Shared through a Dev Tunnel. Turning this off stops it. Turning it on again shares as a GitHub environment.")
-		: localize('remoteConnections.switch.githubEnvironmentDetail', "Share as a GitHub environment. Connect from VS Code, the browser-based Agents window, or supported Teenva AI clients.");
+		: localize('remoteConnections.switch.githubEnvironmentDetail', "Share as a GitHub environment. Connect from Teenva Coder, the browser-based Agents window, or supported Teenva AI clients.");
 }
 
 export interface IRemoteConnectionsStateSource {

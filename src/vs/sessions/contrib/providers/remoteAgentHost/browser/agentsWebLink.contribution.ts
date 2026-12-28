@@ -11,7 +11,7 @@ import { derived, runOnChange } from '../../../../../base/common/observable.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { AgentSession } from '../../../../../platform/agentHost/common/agent.js';
 import { IAgentHostConnectionsService } from '../../../../../platform/agentHost/common/agentHostConnectionsService.js';
-import { cloudSandboxAddress, cloudSandboxTaskResource } from '../../../../../platform/agentHost/common/cloudSandboxAgentHost.js';
+import { cloudSandboxAddress } from '../../../../../platform/agentHost/common/cloudSandboxAgentHost.js';
 import { IRemoteAgentHostService, RemoteAgentHostConnectionStatus } from '../../../../../platform/agentHost/common/remoteAgentHostService.js';
 import { ICachedTunnel, ITunnelAgentHostService, TUNNEL_ADDRESS_PREFIX } from '../../../../../platform/agentHost/common/tunnelAgentHost.js';
 import { ILogService } from '../../../../../platform/log/common/log.js';
@@ -22,7 +22,6 @@ import { IAgentHostFilterService } from '../../../../../workbench/contrib/sessio
 import { isAgentHostProvider } from '../../../../../workbench/contrib/sessions/common/agentHostSessionsProvider.js';
 import { AgentsWebLinkTarget, parseAgentsWebLink } from '../../../../../workbench/contrib/sessions/common/agentsWebLink.js';
 import { ISessionsManagementService } from '../../../../../workbench/contrib/sessions/common/sessionsManagement.js';
-import { CLOUD_SANDBOX_HOST_GROUP_ID } from '../../../../../workbench/contrib/sessions/providers/remoteAgentHost/browser/cloudSandboxAgentHostContribution.js';
 
 /** The services that follow an Agents web link. */
 export interface IAgentsWebLinkServices {
@@ -85,19 +84,6 @@ function openWhenListed(find: () => URI | undefined, lookUp: (() => Promise<unkn
 }
 
 /**
- * Opens the session with the given resource as soon as its provider lists it, also when it is archived or older than
- * the sessions providers list, unless the user navigates first. Returns what waits for the session to be listed.
- */
-export function openSessionWhenListed(resource: URI, sessionsManagementService: ISessionsManagementService, sessionsService: ISessionsService): IDisposable {
-	return openWhenListed(
-		() => sessionsManagementService.getSession(resource) ? resource : undefined,
-		() => sessionsManagementService.resolveSessionResource(resource, 'open'),
-		sessionsManagementService,
-		sessionsService,
-	);
-}
-
-/**
  * The address of the agent host a link names: the GitHub environment with the given ID, or the tunnel with the given
  * ID or, failing that, the given name, ignoring case as Dev Tunnels does.
  */
@@ -115,14 +101,14 @@ function getLinkedHostAddress(target: AgentsWebLinkTarget & { readonly kind: 'en
  * agent host, and opens the session it names once that is listed, unless the user navigates or picks another place
  * first. Tunnels and environments become available as they are discovered, and environments only while they are online.
  */
-export function followAgentsWebLink(target: AgentsWebLinkTarget, services: IAgentsWebLinkServices): IDisposable {
+export function followAgentsWebLink(target: AgentsWebLinkTarget & { readonly kind: 'env' | 'tunnel' }, services: IAgentsWebLinkServices): IDisposable {
 	const { sessionsManagementService, sessionsService, sessionsProvidersService, agentHostFilterService, agentHostConnectionsService, remoteAgentHostService, tunnelAgentHostService, logService } = services;
 	if (sessionsService.navigationRequest.get()) {
 		return Disposable.None;
 	}
 	const store = new DisposableStore();
 	// The user may pick another place than the link's, before or after the link selects its own.
-	let linkedHostId = target.kind === 'cloud' ? CLOUD_SANDBOX_HOST_GROUP_ID : undefined;
+	let linkedHostId: string | undefined;
 	store.add(agentHostFilterService.onDidSelectHost(hostId => {
 		if (hostId !== linkedHostId) {
 			store.dispose();
@@ -147,14 +133,6 @@ export function followAgentsWebLink(target: AgentsWebLinkTarget, services: IAgen
 			waiting.add(Event.any(sessionsProvidersService.onDidChangeProviders, agentHostFilterService.onDidChange, tunnelAgentHostService.onDidChangeTunnels)(() => tryFollow()));
 		}
 	};
-
-	if (target.kind === 'cloud') {
-		whenAvailable(() => agentHostFilterService.hosts.find(host => host.id === CLOUD_SANDBOX_HOST_GROUP_ID), host => agentHostFilterService.setSelectedHostId(host.id));
-		if (target.taskId !== undefined) {
-			store.add(openSessionWhenListed(cloudSandboxTaskResource(target.taskId), sessionsManagementService, sessionsService));
-		}
-		return store;
-	}
 
 	whenAvailable(() => {
 		const address = getLinkedHostAddress(target, tunnelAgentHostService.getCachedTunnels());
@@ -210,7 +188,8 @@ export class AgentsWebLinkContribution extends Disposable implements IWorkbenchC
 	) {
 		super();
 		const target = parseAgentsWebLink(mainWindow.location.pathname);
-		if (target) {
+		// Copilot's cloud tasks are not part of this product.
+		if (target && target.kind !== 'cloud') {
 			this._pending.value = followAgentsWebLink(target, { sessionsManagementService, sessionsService, sessionsProvidersService, agentHostFilterService, agentHostConnectionsService, remoteAgentHostService, tunnelAgentHostService, logService });
 		}
 	}

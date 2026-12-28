@@ -15,7 +15,6 @@ globalThis._VSCODE_FILE_ROOT = fileURLToPath(new URL('../../../..', import.meta.
 
 import * as fs from 'fs';
 import * as os from 'os';
-import type { Event } from '../../../base/common/event.js';
 import { DisposableStore, MutableDisposable } from '../../../base/common/lifecycle.js';
 import { URI } from '../../../base/common/uri.js';
 import { generateUuid } from '../../../base/common/uuid.js';
@@ -35,22 +34,14 @@ import { ITelemetryService } from '../../telemetry/common/telemetry.js';
 import { createAgentHostRuntime } from './agentHostBootstrap.js';
 import { AgentHostKeepAwake } from './agentHostKeepAwake.js';
 import { AgentHostPowerSaveBlocker } from './agentHostPowerSaveBlocker.js';
-import { IAgentConfigurationService } from './agentConfigurationService.js';
 import { IAgentHostCompletions } from './agentHostCompletions.js';
 import { IAgentHostCustomizationEnablementService } from './agentHostCustomizationEnablementService.js';
 import { IAgentHostStateManager } from './agentHostStateManager.js';
 import { BANG_COMMAND_PREFIX } from './agentHostBangCommand.js';
-import { CopilotAgent } from './copilot/copilotAgent.js';
-import { ClaudeAgent } from './claude/claudeAgent.js';
-import { ClaudeSdkPackage } from './claude/claudeAgentSdkService.js';
-import { CodexAgent } from './codex/codexAgent.js';
-import { CodexSdkPackage } from './codex/codexSdk.js';
-import { createCodexProviderConfiguration } from './codex/codexProviderConfiguration.js';
-import { IAgentSdkDownloader, type IAgentSdkDownloadProgress } from './agentSdkDownloader.js';
+import { TeenvaAgent } from './teenva/teenvaAgent.js';
+import { TeenvaRuntimeLoader } from './teenva/teenvaRuntime.js';
 import { IAgentHostProviderService } from './agentHostProviderService.js';
-import { AgentHostCodexEnabledConfigKey, platformRootSchema } from '../common/agentHostSchema.js';
 import { AgentModelRefreshScheduler, MODEL_REFRESH_INTERVAL_MS } from './agentModelRefreshScheduler.js';
-import { AgentHostClaudeAgentEnabledEnvVar, AgentHostClaudeSdkRootEnvVar, AgentHostCodexAgentCodexHomeEnvVar, AgentHostCodexAgentEnabledEnvVar, AgentHostCodexAgentSdkRootEnvVar, isAgentEnabled } from '../common/agentService.js';
 import { AgentHostRestartRequestedExitCode } from '../common/agentHostProcessExit.js';
 import { WebSocketProtocolServer } from './webSocketTransport.js';
 import { ProtocolServerHandler } from './protocolServerHandler.js';
@@ -76,18 +67,6 @@ interface IServerOptions {
 	readonly host: string | undefined;
 	readonly enableMockAgent: boolean;
 	/**
-	 * Absolute path to the **SDK root directory** that contains
-	 * `node_modules/@anthropic-ai/claude-agent-sdk`. Acts as the dev override
-	 * for the Claude agent; empty falls through to `product.agentSdks.claude`.
-	 */
-	readonly claudeSdkRoot: string;
-	/**
-	 * Absolute path to the **SDK root directory** that contains
-	 * `node_modules/@openai/codex`. Acts as the dev override for the Codex
-	 * agent; empty falls through to `product.agentSdks.codex`.
-	 */
-	readonly codexSdkRoot: string;
-	/**
 	 * How long a graceful shutdown may drain requests, providers and
 	 * persistence before the process exits anyway.
 	 */
@@ -105,17 +84,6 @@ async function parseServerOptions(): Promise<IServerOptions> {
 	const hostIdx = argv.indexOf('--host');
 	const host = hostIdx >= 0 ? argv[hostIdx + 1] : undefined;
 	const enableMockAgent = argv.includes('--enable-mock-agent');
-	// `--claude-sdk-root` and `--codex-sdk-root` are dev overrides — they
-	// short-circuit the on-demand download from `product.agentSdks`. They must
-	// point at an SDK ROOT DIRECTORY (the parent of `node_modules/`), not the
-	// package directory or the binary file itself. Required in air-gapped
-	// deployments where the CDN is unreachable AND no product config is
-	// present; in those environments, set one of these flags or the matching
-	// env var, otherwise the corresponding provider will not register.
-	const claudeSdkRootIdx = argv.indexOf('--claude-sdk-root');
-	const claudeSdkRoot = (claudeSdkRootIdx >= 0 ? argv[claudeSdkRootIdx + 1] : process.env[AgentHostClaudeSdkRootEnvVar]) ?? '';
-	const codexSdkRootIdx = argv.indexOf('--codex-sdk-root');
-	const codexSdkRoot = (codexSdkRootIdx >= 0 ? argv[codexSdkRootIdx + 1] : process.env[AgentHostCodexAgentSdkRootEnvVar]) ?? '';
 	const shutdownTimeout = parseShutdownTimeoutArg(argv);
 	if (shutdownTimeout.error !== undefined) {
 		log(`Error: ${shutdownTimeout.error}`);
@@ -164,7 +132,7 @@ async function parseServerOptions(): Promise<IServerOptions> {
 		connectionToken = generateUuid();
 	}
 
-	return { port, host, enableMockAgent, claudeSdkRoot, codexSdkRoot, shutdownTimeoutMs, quiet, connectionToken };
+	return { port, host, enableMockAgent, shutdownTimeoutMs, quiet, connectionToken };
 }
 
 // ---- Main -------------------------------------------------------------------
@@ -200,12 +168,6 @@ async function main(): Promise<void> {
 	logService.info('[AgentHostServer] Starting standalone agent host server');
 
 	if (!options.quiet) {
-		if (options.claudeSdkRoot) {
-			process.env[AgentHostClaudeSdkRootEnvVar] = options.claudeSdkRoot;
-		}
-		if (options.codexSdkRoot) {
-			process.env[AgentHostCodexAgentSdkRootEnvVar] = options.codexSdkRoot;
-		}
 	}
 
 	const runtime = await createAgentHostRuntime({
@@ -216,28 +178,23 @@ async function main(): Promise<void> {
 		disableTelemetry: options.quiet,
 		transientProxyConfiguration: false,
 		hostLaunchKind: AgentHostLaunchKind.VSCodeCLI,
-		providerConfigurations: [createCodexProviderConfiguration(environmentService.userHome, process.env[AgentHostCodexAgentCodexHomeEnvVar])],
 		byok: { kind: 'unavailable' },
 	});
 	disposables.add(runtime);
 	const { agentService, instantiationService } = runtime;
 	disposables.add(instantiationService.createInstance(AgentHostKeepAwake, allowOnBattery => new AgentHostPowerSaveBlocker(allowOnBattery, logService)));
 	const runtimeServices = instantiationService.invokeFunction(accessor => ({
-		configurationService: accessor.get(IAgentConfigurationService),
 		fileService: accessor.get(IFileService),
 		sessionDataService: accessor.get(ISessionDataService),
 		telemetryService: accessor.get(ITelemetryService),
-		agentSdkDownloader: accessor.get(IAgentSdkDownloader),
 		providerService: accessor.get(IAgentHostProviderService),
 		stateManager: accessor.get(IAgentHostStateManager),
 		completions: accessor.get(IAgentHostCompletions),
 		customizationEnablementService: accessor.get(IAgentHostCustomizationEnablementService),
 	}));
 	const {
-		configurationService: agentConfigurationService,
 		fileService,
 		sessionDataService,
-		agentSdkDownloader,
 		providerService,
 		stateManager,
 		completions,
@@ -246,62 +203,9 @@ async function main(): Promise<void> {
 	errorTelemetry.value = new ErrorTelemetry(runtimeServices.telemetryService);
 
 	// Register agents
-	let sdkDownloadProgress: Event<IAgentSdkDownloadProgress> | undefined;
 	if (!options.quiet) {
-		sdkDownloadProgress = runtime.sdkDownloadProgress;
-		providerService.registerProvider(instantiationService.createInstance(CopilotAgent, false));
-		log('CopilotAgent registered');
-		// Claude and Codex providers are gated on two things:
-		//  1. The user-facing enable toggle (`chat.agentHost.<x>Agent.enabled`,
-		//     forwarded as an env var by the renderer-side starters; the remote
-		//     server reads the env directly). Claude defaults to on, Codex
-		//     defaults to off.
-		//  2. The SDK being reachable. Claude is a devDependency of this repo
-		//     so the bare-import path in `ClaudeAgentSdkService._loadSdk`
-		//     always succeeds in dev; in built/shipped server installs the
-		//     SDK comes from the CLI flag / env var dev override or a
-		//     `product.agentSdks.claude` entry. Codex is likewise a
-		//     devDependency, so `CodexAgent._resolveSdkRoot` resolves it from
-		//     `node_modules` in dev; built/shipped installs use the env-var
-		//     override or `product.agentSdks.codex`.
-		if (isAgentEnabled(process.env[AgentHostClaudeAgentEnabledEnvVar], true) && (!environmentService.isBuilt || agentSdkDownloader.isAvailable(ClaudeSdkPackage))) {
-			providerService.registerProvider(instantiationService.createInstance(ClaudeAgent));
-			log('ClaudeAgent registered');
-		}
-		if (!environmentService.isBuilt || agentSdkDownloader.isAvailable(CodexSdkPackage)) {
-			let codexRegistered = false;
-			const registerCodexIfEnabled = () => {
-				if (codexRegistered) {
-					return;
-				}
-				const enabledByEnv = isAgentEnabled(process.env[AgentHostCodexAgentEnabledEnvVar], false);
-				const enabledByRootConfig = agentConfigurationService.getRootValue(platformRootSchema, AgentHostCodexEnabledConfigKey) === true;
-				if (enabledByEnv || enabledByRootConfig) {
-					codexRegistered = true;
-					providerService.registerProvider(instantiationService.createInstance(CodexAgent));
-					log('CodexAgent registered');
-				}
-			};
-			registerCodexIfEnabled();
-			disposables.add(agentConfigurationService.onDidRootConfigChange(() => registerCodexIfEnabled()));
-		}
-	}
-
-	// Surface agent-SDK download progress to clients as generic `progress`
-	// notifications. The downloader fires process-global frames keyed by package
-	// id; the agent service surfaces frames requested by a waiting session or
-	// another user-initiated flow, routed through the state manager so both local
-	// (IPC) and remote (WebSocket) renderers receive them via the same path as
-	// session updates.
-	if (sdkDownloadProgress) {
-		disposables.add(sdkDownloadProgress(p => agentService.emitDownloadProgress(
-			p.packageId,
-			p.displayName,
-			p.receivedBytes,
-			p.totalBytes,
-			p.phase === 'completed' || p.phase === 'failed',
-			p.explicitlyRequested,
-		)));
+		providerService.registerProvider(instantiationService.createInstance(TeenvaAgent, instantiationService.createInstance(TeenvaRuntimeLoader)));
+		log('TeenvaAgent registered');
 	}
 
 	if (options.enableMockAgent) {

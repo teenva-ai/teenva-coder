@@ -283,7 +283,7 @@ suite('SessionModelSelection', () => {
 				isQuickChat: constObservable(quickChat),
 			};
 			const provider = disposables.add(createProvider('provider'));
-			const copilot = { ...first, metadata: { ...first.metadata, modelGroup: { id: 'copilotcli' }, targetChatSessionType: 'agent-host-copilot' } };
+			const copilot = { ...first, metadata: { ...first.metadata, modelGroup: { id: 'teenva' }, targetChatSessionType: 'agent-host-copilot' } };
 			const openRouter = {
 				...model('agent-host-copilot/openrouter/model'),
 				metadata: {

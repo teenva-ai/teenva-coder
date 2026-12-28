@@ -16,7 +16,6 @@ import { joinPath } from '../../../../../../base/common/resources.js';
 import { runWithFakedTimers } from '../../../../../../base/test/common/timeTravelScheduler.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 import { IAgentHostService, IMissionControlOptions } from '../../../../../../platform/agentHost/common/agentService.js';
-import { CloudSandboxAutoConnectOnOpenSettingId, ICloudSandboxDraftPreparationService } from '../../../../../../platform/agentHost/common/cloudSandboxAgentHost.js';
 import { AgentHostDefaultCloneDirectorySettingId, AgentHostRemoteConnectionsBackend, AgentHostRemoteConnectionsSettingId, GitHubEnvironmentSharingError, GitHubEnvironmentSharingFailureReason, GitHubEnvironmentsEnabledSettingId, IMissionControlAvailabilityService, MissionControlOwnerMismatchError, MissionControlUseLocalCredentialsConfigKey, MissionControlUseLocalCredentialsSettingId } from '../../../../../../platform/agentHost/common/missionControlEnvironment.js';
 import { AgentHostConfigurationSyncTarget, resolveAgentHostConfigurationSyncPatch } from '../../../../../../platform/agentHost/common/agentHostConfigurationSync.js';
 import { IConfigurationChangeEvent, IConfigurationService, IConfigurationValue } from '../../../../../../platform/configuration/common/configuration.js';
@@ -25,7 +24,6 @@ import { ConfigurationScope, Extensions as ConfigurationExtensions, IConfigurati
 import { TestConfigurationService } from '../../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { TestInstantiationService } from '../../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
-import { getSingletonServiceDescriptors } from '../../../../../../platform/instantiation/common/extensions.js';
 import { createFileSystemProviderError, FileOperationError, FileOperationResult, FileSystemProviderErrorCode, IFileService, IFileStatWithMetadata, IFileStatWithPartialMetadata } from '../../../../../../platform/files/common/files.js';
 import { IPathService } from '../../../../../../platform/path/common/pathService.js';
 import { ILogService, NullLogService } from '../../../../../../platform/log/common/log.js';
@@ -41,7 +39,6 @@ import { IChatEntitlementService } from '../../../../../services/chat/common/cha
 import { LOCAL_MACHINE_SCOPES } from '../../../../../services/configuration/common/configuration.js';
 import '../../../browser/remoteAgentHost/remoteAgentHost.contribution.js';
 import { MissionControlSharingService } from '../../../browser/remoteAgentHost/missionControlSharingService.js';
-import { CloudSandboxDraftPreparationService } from '../../../browser/remoteAgentHost/cloudSandboxDraftPreparationService.js';
 
 const disableRepositoryMetadataSetting = 'chat.agentHost.experimentalMissionControl.disableRepositoryMetadata';
 const localCredentialSetting = 'chat.agentHost.experimentalMissionControl.useLocalCredentials';
@@ -70,34 +67,6 @@ const expectedOptions: IMissionControlOptions = {
 	live: true,
 	useLocalCredentials: true,
 };
-
-suite('Cloud sandbox configuration', () => {
-	ensureNoDisposablesAreLeakedInTestSuite();
-
-	test('registers one shared preparation service and experiment-configurable application settings', () => {
-		const services = new Map(getSingletonServiceDescriptors());
-
-		assert.deepStrictEqual({
-			settings: [CloudSandboxAutoConnectOnOpenSettingId].map(id => {
-				const setting = configurationProperties[id];
-				return {
-					id,
-					type: setting.type,
-					default: setting.default,
-					scope: setting.scope,
-					restricted: setting.restricted,
-					experiment: setting.experiment,
-				};
-			}),
-			service: services.get(ICloudSandboxDraftPreparationService)?.ctor,
-		}, {
-			settings: [
-				{ id: CloudSandboxAutoConnectOnOpenSettingId, type: 'boolean', default: true, scope: ConfigurationScope.APPLICATION, restricted: false, experiment: { mode: 'auto' } },
-			],
-			service: CloudSandboxDraftPreparationService,
-		});
-	});
-});
 
 suite('Mission Control sharing service', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();

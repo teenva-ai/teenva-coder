@@ -47,7 +47,7 @@ export const FIX_TEST_FAILURE_IN_CHAT_COMMAND_ID = 'workbench.testing.action.fix
 
 const MAX_RECENT_TEST_RUNS = 5;
 const MAX_TEST_RESULT_RAW_OUTPUT_BYTES = 200_000;
-const COPILOT_ENABLE_CODE_ACTIONS_SETTING = 'github.copilot.editor.enableCodeActions';
+const COPILOT_ENABLE_CODE_ACTIONS_SETTING = 'teenva.agent.editor.enableCodeActions';
 
 export interface ITestChatCommandArg {
 	readonly resultId?: string;

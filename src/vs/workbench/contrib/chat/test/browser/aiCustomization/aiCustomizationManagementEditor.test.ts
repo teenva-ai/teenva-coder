@@ -1047,10 +1047,10 @@ suite('aiCustomizationManagementEditor', () => {
 		editor.viewsService = { openView: async () => undefined };
 		editor.harnessService = {
 			activeSessionResource: observableValue('activeSessionResource', URI.parse('agent-host-test:/session-a')),
-			activeHarness: observableValue('activeHarness', 'agent-host-copilotcli'),
+			activeHarness: observableValue('activeHarness', 'agent-host-teenva'),
 			availableHarnesses: observableValue<readonly IHarnessDescriptor[]>('availableHarnesses', []),
 			getActiveDescriptor: () => ({
-				id: 'agent-host-copilotcli',
+				id: 'agent-host-teenva',
 				label: 'Copilot',
 				icon: Codicon.copilot,
 			}),
@@ -1159,7 +1159,7 @@ suite('aiCustomizationManagementEditor', () => {
 			{ uri: source, storage: PromptsStorage.local, type: PromptsType.prompt },
 		]);
 		editor.harnessService.getActiveDescriptor = () => ({
-			id: 'agent-host-copilotcli',
+			id: 'agent-host-teenva',
 			label: 'Copilot',
 			icon: Codicon.copilot,
 			itemProvider: {
@@ -1210,7 +1210,7 @@ suite('aiCustomizationManagementEditor', () => {
 			{ uri: URI.from({ scheme: Schemas.inMemory, path: '/workspace/missing.prompt.md' }), storage: PromptsStorage.local, type: PromptsType.prompt },
 		]);
 		editor.harnessService.getActiveDescriptor = () => ({
-			id: 'agent-host-copilotcli',
+			id: 'agent-host-teenva',
 			label: 'Copilot',
 			icon: Codicon.copilot,
 			itemProvider: {
@@ -1320,7 +1320,7 @@ suite('aiCustomizationManagementEditor', () => {
 
 		assert.deepStrictEqual({ calls, inputValues, focused }, {
 			calls: [{
-				commandId: 'workbench.action.chat.openNewSessionSidebar.agent-host-copilotcli',
+				commandId: 'workbench.action.chat.openNewSessionSidebar.agent-host-teenva',
 				args: [],
 			}],
 			inputValues: ['Review this change'],
@@ -3472,7 +3472,7 @@ suite('aiCustomizationManagementEditor', () => {
 			}
 		};
 		editor.harnessService.findHarnessById = () => ({
-			id: 'agent-host-copilotcli',
+			id: 'agent-host-teenva',
 			label: 'Copilot',
 			icon: Codicon.copilot,
 			itemProvider: {
@@ -4483,12 +4483,12 @@ suite('aiCustomizationManagementEditor', () => {
 		};
 
 		store.add(toDisposable(() => editor.editorPreviewDisposables.dispose()));
-		const untitledSession = URI.parse('agent-host-copilotcli:/untitled-2');
+		const untitledSession = URI.parse('agent-host-teenva:/untitled-2');
 		editor.harnessService.activeSessionResource.set(untitledSession, undefined);
 		await editor.resolveCustomizationMigrationTargetFolders([customization], new Map(), untitledSession);
 		await prompts[0].run();
 
-		const activeSession = URI.parse('agent-host-copilotcli:/session');
+		const activeSession = URI.parse('agent-host-teenva:/session');
 		editor.harnessService.activeSessionResource.set(activeSession, undefined);
 		await editor.resolveCustomizationMigrationTargetFolders([customization], new Map(), activeSession);
 		await prompts[1].run();
@@ -4528,7 +4528,7 @@ suite('aiCustomizationManagementEditor', () => {
 				'Copilot does not provide a writable skills folder for this workspace. Select a different agent target or configure a supported destination before migrating.',
 			],
 			commands: [{
-				commandId: 'workbench.action.chat.openNewSessionSidebar.agent-host-copilotcli',
+				commandId: 'workbench.action.chat.openNewSessionSidebar.agent-host-teenva',
 				args: [],
 			}],
 			closeCount: 1,

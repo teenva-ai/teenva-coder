@@ -2987,9 +2987,9 @@ suite('AutomationsCardsWidget', () => {
 		const manual = { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 } satisfies IAutomationSchedule;
 		const states = [
 			automation({ prompt, schedule: manual }),
-			automation({ prompt, schedule: manual, target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' } }),
+			automation({ prompt, schedule: manual, target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' } }),
 			automation({ prompt, enabled: false }),
-			automation({ prompt, enabled: false, target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'copilotcli' } }),
+			automation({ prompt, enabled: false, target: { kind: 'quickChat', providerId: 'host', sessionTypeId: 'teenva' } }),
 			automation({ prompt }),
 		];
 		automationService.setAutomations([states[0]]);
@@ -5537,7 +5537,7 @@ suite('AutomationsCardsWidget', () => {
 				name: 'Local review',
 				prompt: 'Review the local workspace.',
 				schedule: { interval: 'manual', scheduleHour: 0, scheduleMinute: 0, scheduleDay: 0 },
-				target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'copilotcli' },
+				target: { kind: 'quickChat', providerId: 'local-agent-host', sessionTypeId: 'teenva' },
 			};
 			automationDialogService.result = { kind: 'create', value: submitted };
 			const templates = widget.element.querySelector<HTMLElement>('.automations-templates');

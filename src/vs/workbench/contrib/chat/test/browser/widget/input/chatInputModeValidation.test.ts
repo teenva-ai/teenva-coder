@@ -193,7 +193,7 @@ suite('ChatInputPart mode validation', () => {
 	test('clears an agent scoped to the previous harness', () => {
 		const scopedMode = upcastPartial<IChatMode>({
 			...customMode,
-			sessionTypes: ['remote-agent-host-test-copilotcli'],
+			sessionTypes: ['remote-agent-host-test-teenva'],
 		});
 		const harness = createInput(scopedMode);
 		const checkModeInSessionPool = Reflect.get(ChatInputPart.prototype, 'checkModeInSessionPool') as (this: ChatInputPart, sessionType: string) => void;
@@ -428,7 +428,7 @@ suite('ChatInputPart mode validation', () => {
 			authenticationProvider: {
 				default: { id: 'github', name: 'GitHub' },
 				enterprise: { id: 'github-enterprise', name: 'GitHub Enterprise' },
-				enterpriseProviderConfig: 'github.copilot.advanced.authProvider',
+				enterpriseProviderConfig: 'teenva.agent.advanced.authProvider',
 				scopes: [['user:email']],
 			},
 			entitlementUrl: 'https://api.example.test/copilot_internal/user',

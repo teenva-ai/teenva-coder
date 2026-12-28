@@ -85,7 +85,7 @@ suite('BYOK endpoints model source definition', () => {
 	});
 
 	test('registration IDs come from the group\'s configuration, and the definition key from the definition', () => {
-		const id = getByokModelSourceId('copilotcli', { vendor: 'customendpoint', group: 'My/Group' });
+		const id = getByokModelSourceId('teenva', { vendor: 'customendpoint', group: 'My/Group' });
 		const definition: IByokEndpointsDefinition = { models: [model], requiresCredential: true };
 		const reordered = JSON.parse(`{"requiresCredential":true,"models":[{"endpoint":{"baseUrl":"https://api.example.test/v1","wireApi":"completions","type":"openai"},"id":"gpt-x"}]}`);
 
@@ -97,7 +97,7 @@ suite('BYOK endpoints model source definition', () => {
 			sameKey: getByokEndpointsDefinitionKey(reordered) === getByokEndpointsDefinitionKey(definition),
 			changedKey: getByokEndpointsDefinitionKey({ ...definition, requiresCredential: false }) === getByokEndpointsDefinitionKey(definition),
 		}, {
-			id: 'vscode.byok/copilotcli/customendpoint/My%2FGroup',
+			id: 'vscode.byok/teenva/customendpoint/My%2FGroup',
 			parsed: { vendor: 'customendpoint', group: 'My/Group' },
 			foreign: undefined,
 			sameKey: true,

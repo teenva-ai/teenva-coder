@@ -26,8 +26,8 @@ import { ITestSessionsService, ITestSessionWithChat, stubFocusedSessionHostFromS
 suite('Sessions Agent Host policy continuation presenter', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 	const sourceResource = URI.parse('agent-host-claude:/source');
-	const target = URI.parse('agent-host-copilotcli:/copy');
-	const other = URI.parse('agent-host-copilotcli:/other');
+	const target = URI.parse('agent-host-teenva:/copy');
+	const other = URI.parse('agent-host-teenva:/other');
 
 	test('registers the presenter without the desktop-only local agent host contribution', () => {
 		const registrations = getSingletonServiceDescriptors().filter(([id, descriptor]) =>

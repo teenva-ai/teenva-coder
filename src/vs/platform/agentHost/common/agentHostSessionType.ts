@@ -11,7 +11,7 @@ export const CLOUD_SANDBOX_TASK_SCHEME = 'cloud-sandbox-task';
 
 /** Identifies the Copilot agent family without changing the host's provider ID or implying runtime capabilities. */
 export function isCopilotAgentHostProvider(provider: AgentProvider | undefined): boolean {
-	return provider === 'copilotcli' || provider === 'copilot';
+	return provider === 'teenva' || provider === 'copilot';
 }
 
 /** Identifies local and remote Copilot agent-host session types, preserving their existing URI schemes. */

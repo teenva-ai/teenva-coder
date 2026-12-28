@@ -3169,7 +3169,7 @@ suite('RemotesWidget', () => {
 					? 'Saving reconnects this environment so your choice applies right away. Existing sessions are not moved.'
 					: 'Your choice applies the next time you connect. Existing sessions are not moved.',
 				computerRequirements: 'Choose how agents run on this remote computer. Keep it awake and online while they work.',
-				tunnelLimits: id === 'tunnel:laptop' ? 'If this Dev Tunnel is shared by VS Code, keep that remote window open to stay connected.' : null,
+				tunnelLimits: id === 'tunnel:laptop' ? 'If this Dev Tunnel is shared by Teenva Coder, keep that remote window open to stay connected.' : null,
 				explanationsAccessible: true,
 				selection: true,
 			});

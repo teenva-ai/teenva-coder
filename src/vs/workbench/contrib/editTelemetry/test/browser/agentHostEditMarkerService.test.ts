@@ -81,7 +81,7 @@ suite('Agent Host Edit Marker Service', () => {
 			chatSessionId: 'hashed-side-chat',
 			agentSessionId: 'owner-session',
 			requestId: 'turn-1',
-			harness: 'copilotcli',
+			harness: 'teenva',
 		}));
 
 		const resolution = correlation.getResolution?.(second);
@@ -96,7 +96,7 @@ suite('Agent Host Edit Marker Service', () => {
 		}, {
 			sharedObservation: true,
 			suppressed: true,
-			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:copilotcli-$origin:agentHost',
+			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:teenva-$origin:agentHost',
 			sessionId: 'session-1',
 			chatSessionId: 'hashed-side-chat',
 			agentSessionId: 'owner-session',
@@ -335,7 +335,7 @@ suite('Agent Host Edit Marker Service', () => {
 	test('does not assign one chat to a reload containing edits from different chats', () => {
 		const context = createContext();
 		const correlation = context.service.createCorrelation(context.resource);
-		const source = { modelId: 'model', conversationId: 'session-1', requestId: 'turn-1', harness: 'copilotcli' };
+		const source = { modelId: 'model', conversationId: 'session-1', requestId: 'turn-1', harness: 'teenva' };
 		context.fireMarker(marker(1, 'a', 'ab', { ...source, chatSessionId: 'hashed-main-chat' }));
 		context.fireMarker(marker(2, 'ab', 'abc', { ...source, chatSessionId: 'hashed-side-chat' }));
 
@@ -352,7 +352,7 @@ suite('Agent Host Edit Marker Service', () => {
 	test('attributes Auto tiers to reloads and keeps mixed tiers apart', () => {
 		const context = createContext();
 		const correlation = context.service.createCorrelation(context.resource);
-		const source = { modelId: 'gpt-5', conversationId: 'session-1', chatSessionId: 'hashed-chat', requestId: 'turn-1', harness: 'copilotcli' };
+		const source = { modelId: 'gpt-5', conversationId: 'session-1', chatSessionId: 'hashed-chat', requestId: 'turn-1', harness: 'teenva' };
 		context.fireMarker(marker(1, 'a', 'ab', { ...source, autoTier: 'balance' }));
 		const single = correlation.register('a', 'ab');
 		context.fireMarker(marker(2, 'ab', 'abc', { ...source, autoTier: 'balance' }));
@@ -365,7 +365,7 @@ suite('Agent Host Edit Marker Service', () => {
 			mixedSuppressed: correlation.isSuppressed(mixed),
 			mixed: correlation.getResolution?.(mixed)?.source,
 		}, {
-			single: 'source:Chat.applyEdits-$modelId:gpt-5-$autoTier:balance-$harness:copilotcli-$origin:agentHost',
+			single: 'source:Chat.applyEdits-$modelId:gpt-5-$autoTier:balance-$harness:teenva-$origin:agentHost',
 			singleTier: 'balance',
 			mixedSuppressed: true,
 			mixed: undefined,
@@ -375,7 +375,7 @@ suite('Agent Host Edit Marker Service', () => {
 	test('attributes HydraFusion models to reloads and keeps HydraFusion and HydraFusion Max apart', () => {
 		const context = createContext();
 		const correlation = context.service.createCorrelation(context.resource);
-		const source = { modelId: 'gpt-5', conversationId: 'session-1', chatSessionId: 'hashed-chat', requestId: 'turn-1', harness: 'copilotcli' };
+		const source = { modelId: 'gpt-5', conversationId: 'session-1', chatSessionId: 'hashed-chat', requestId: 'turn-1', harness: 'teenva' };
 		context.fireMarker(marker(1, 'a', 'ab', { ...source, fusionModel: 'hydrafusion-max' }));
 		const single = correlation.register('a', 'ab');
 		context.fireMarker(marker(2, 'ab', 'abc', { ...source, fusionModel: 'hydrafusion-max' }));
@@ -388,7 +388,7 @@ suite('Agent Host Edit Marker Service', () => {
 			mixedSuppressed: correlation.isSuppressed(mixed),
 			mixed: correlation.getResolution?.(mixed)?.source,
 		}, {
-			single: 'source:Chat.applyEdits-$modelId:gpt-5-$fusionModel:hydrafusion-max-$harness:copilotcli-$origin:agentHost',
+			single: 'source:Chat.applyEdits-$modelId:gpt-5-$fusionModel:hydrafusion-max-$harness:teenva-$origin:agentHost',
 			singleFusionModel: 'hydrafusion-max',
 			mixedSuppressed: true,
 			mixed: undefined,
@@ -398,7 +398,7 @@ suite('Agent Host Edit Marker Service', () => {
 	test('preserves legacy representative selection for marker chains without chat metadata', () => {
 		const context = createContext();
 		const correlation = context.service.createCorrelation(context.resource);
-		const source = { modelId: 'model', conversationId: 'session-1', requestId: 'turn-1', harness: 'copilotcli' };
+		const source = { modelId: 'model', conversationId: 'session-1', requestId: 'turn-1', harness: 'teenva' };
 		context.fireMarker(marker(1, 'a', 'ab', source));
 		context.fireMarker(marker(2, 'ab', 'abc', { ...source, conversationId: 'session-2' }));
 
@@ -418,7 +418,7 @@ suite('Agent Host Edit Marker Service', () => {
 	test('does not assign one owner to a reload spanning different Agent Host sessions', () => {
 		const context = createContext();
 		const correlation = context.service.createCorrelation(context.resource);
-		const source = { modelId: 'model', conversationId: 'legacy-value', chatSessionId: 'default-hash', requestId: 'turn', harness: 'copilotcli' };
+		const source = { modelId: 'model', conversationId: 'legacy-value', chatSessionId: 'default-hash', requestId: 'turn', harness: 'teenva' };
 		context.fireMarker(marker(1, 'a', 'ab', { ...source, agentSessionId: 'owner-one' }));
 		context.fireMarker(marker(2, 'ab', 'abc', { ...source, agentSessionId: 'owner-two' }));
 		const observation = correlation.register('a', 'abc');
@@ -450,13 +450,13 @@ suite('Agent Host Edit Marker Service', () => {
 			modelId: 'old-model',
 			conversationId: 'old-session',
 			requestId: 'old-turn',
-			harness: 'copilotcli',
+			harness: 'teenva',
 		}));
 		context.fireMarker(marker(2, 'ab', 'a', {
 			modelId: 'old-model',
 			conversationId: 'old-session',
 			requestId: 'old-turn',
-			harness: 'copilotcli',
+			harness: 'teenva',
 		}));
 		context.fireMarker(marker(3, 'a', 'ab', {
 			modelId: 'new-model',

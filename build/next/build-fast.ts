@@ -19,7 +19,7 @@ const BUILD_SCOPES = ['src', 'extensions', '.vscode/extensions', 'build', 'gulpf
 const API_PROPOSALS_OUTPUT = 'src/vs/platform/extensions/common/extensionsApiProposals.ts';
 const EXTENSION_POINTS_OUTPUT = 'src/vs/workbench/services/extensions/common/extensionPoints.json';
 const EXTENSION_BUILD_ARGS = ['run', 'gulp', 'transpile-extensions', 'compile-extension-media'];
-const COPILOT_BUILD_ARGS = ['-C', 'extensions/copilot', 'run', 'compile'];
+const COPILOT_BUILD_ARGS = ['-C', 'extensions/teenva-agent', 'run', 'compile'];
 
 type Fingerprint = string | null;
 type LaneMode = 'skip' | 'incremental' | 'full';
@@ -377,8 +377,8 @@ function affectsLane(filePath: string, lane: BuildLane): boolean {
 	}
 	switch (lane) {
 		case 'client': return filePath.startsWith('src/');
-		case 'extensions': return (filePath.startsWith('extensions/') && !filePath.startsWith('extensions/copilot/')) || filePath.startsWith('.vscode/extensions/');
-		case 'copilot': return filePath.startsWith('extensions/copilot/');
+		case 'extensions': return (filePath.startsWith('extensions/') && !filePath.startsWith('extensions/teenva-agent/')) || filePath.startsWith('.vscode/extensions/');
+		case 'copilot': return filePath.startsWith('extensions/teenva-agent/');
 	}
 }
 
@@ -390,7 +390,7 @@ async function getOutputStatus(repoRoot: string): Promise<OutputStatus> {
 	const [client, extensions, copilot] = await Promise.all([
 		pathExists(path.join(repoRoot, 'out', 'main.js')),
 		pathExists(path.join(repoRoot, 'extensions', 'configuration-editing', 'out', 'configurationEditingMain.js')),
-		pathExists(path.join(repoRoot, 'extensions', 'copilot', 'dist', 'extension.js')),
+		pathExists(path.join(repoRoot, 'extensions', 'teenva-agent', 'dist', 'extension.js')),
 	]);
 	return { client, extensions, copilot };
 }
@@ -463,7 +463,7 @@ function logPlan(plan: BuildFastPlan): void {
 }
 
 function readEnvironment(repoRoot: string): string {
-	const copilotPackage = JSON.parse(fs.readFileSync(path.join(repoRoot, 'extensions', 'copilot', 'package.json'), 'utf8')) as {
+	const copilotPackage = JSON.parse(fs.readFileSync(path.join(repoRoot, 'extensions', 'teenva-agent', 'package.json'), 'utf8')) as {
 		readonly devDependencies?: Readonly<Record<string, string>>;
 	};
 	return [

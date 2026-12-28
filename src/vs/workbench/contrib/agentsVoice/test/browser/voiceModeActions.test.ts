@@ -59,7 +59,7 @@ suite('Voice Mode input ownership', () => {
 			service.stub(ICommandService, new class extends mock<ICommandService>() {
 				override async executeCommand<T>(id: string): Promise<T> {
 					commands.push(id);
-					return (source === 'agents-draft-keybinding' ? 'sessions-voice://new-chat/composer' : 'agent-host-copilotcli:/agents') as T;
+					return (source === 'agents-draft-keybinding' ? 'sessions-voice://new-chat/composer' : 'agent-host-teenva:/agents') as T;
 				}
 			}());
 			service.stub(IVoiceSessionController, new class extends mock<IVoiceSessionController>() {
@@ -77,7 +77,7 @@ suite('Voice Mode input ownership', () => {
 			assert.deepStrictEqual({ targets, commands }, {
 				targets: [source === 'toolbar' || source === 'agents-chat' ? 'vscode-chat:/editor'
 					: source === 'keybinding' ? 'vscode-chat:/focused'
-						: source.includes('draft') ? 'draft' : 'agent-host-copilotcli:/agents',
+						: source.includes('draft') ? 'draft' : 'agent-host-teenva:/agents',
 				...source.endsWith('keybinding') ? [] : ['focus'], 'connect'],
 				commands: windowIsAgents && source.endsWith('keybinding') ? ['_chat.voice.getCurrentSession'] : [],
 			});

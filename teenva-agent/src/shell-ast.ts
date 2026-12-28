@@ -334,7 +334,7 @@ function braces(text: string, budget = { n: 64 }): string[] {
 // Judging targets
 
 function outsideMessage(what: string, shown: string, roots: readonly string[]): string {
-	return `Blocked: ${what} would write outside the workspace (${shown}). Workspace folders: ${roots.join(', ')}. Use a path inside the workspace. If the user asked for a location outside it, tell them and ask them to open that folder or allow it in the setting teenva.agent.allowOutsideWorkspace.`;
+	return `Blocked: ${what} would write outside the workspace (${shown}). Workspace folders: ${roots.join(', ')}. Use a path inside the workspace. If the user asked for a location outside it, tell them and ask them to open that folder or allow it: the setting teenva.agent.allowOutsideWorkspace in the editor, or --allow-dir <folder> in the CLI.`;
 }
 
 function dynamicMessage(what: string, raw: string, roots: readonly string[]): string {

@@ -243,8 +243,8 @@ suite('ChatContextUsageWidget', () => {
 		{ name: 'separate input and output limits', limits: { maxPromptTokens: 100_000, maxOutputTokens: 8_000 } },
 	]) {
 		test(`renders BYOK usage without a Copilot catalogue when the host reports ${name}`, async () => {
-			const provider = store.add(new AgentHostLanguageModelProvider('agent-host-copilotcli', 'agent-host-copilotcli'));
-			provider.updateModels([{ provider: 'copilotcli', id: 'custom/model', name: 'Custom Model', ...limits }]);
+			const provider = store.add(new AgentHostLanguageModelProvider('agent-host-teenva', 'agent-host-teenva'));
+			provider.updateModels([{ provider: 'teenva', id: 'custom/model', name: 'Custom Model', ...limits }]);
 			const [model] = await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None);
 			const { widget, getData } = createWidgetWithData(upcastPartial<ILanguageModelsService>({
 				lookupLanguageModel: id => id === model.identifier ? model.metadata : undefined,

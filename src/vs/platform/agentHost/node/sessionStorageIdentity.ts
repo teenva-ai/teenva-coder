@@ -104,7 +104,7 @@ export class SessionStorageIdentity {
 	add(record: ISessionStorageIdentityRecord): void {
 		const runtime = URI.parse(record.runtime);
 		const storage = URI.parse(record.storage);
-		if (!['copilotcli', 'claude', 'codex'].includes(record.provider)
+		if (!['teenva', 'claude', 'codex'].includes(record.provider)
 			|| !isEqual(runtime, AgentSession.uri('ahp-session', AgentSession.id(runtime)))
 			|| !isEqual(storage, AgentSession.uri(record.provider, AgentSession.id(runtime)))) {
 			throw new Error(`Invalid session storage identity: ${record.runtime}`);

@@ -418,7 +418,7 @@ suite('AgentSessionsActions', () => {
 			[ChatContextKeys.inChatSession.key, true],
 			[ChatContextKeys.inQuickChat.key, false],
 			[IsSessionsWindowContext.key, false],
-			[ChatContextKeys.agentSessionType.key, 'agent-host-copilotcli'],
+			[ChatContextKeys.agentSessionType.key, 'agent-host-teenva'],
 			[ChatContextKeys.chatSessionSupportsRename.key, true],
 		] satisfies Array<[string, boolean | string]>;
 

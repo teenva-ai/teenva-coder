@@ -290,12 +290,15 @@ describe('agent loop', () => {
 
 	it('does not finish a debug run that still contains TEENVA_DEBUG', async () => {
 		const workspace = host();
-		workspace.files.set('/repo/a.ts', 'console.log("TEENVA_DEBUG")');
+		workspace.files.set('/repo/a.ts', 'start();');
 		const result = await run({
 			host: workspace,
 			mode: 'debug',
 			userMessage: 'fix it',
+			harnessTools: true,
 			model: script([
+				{ toolCalls: [{ id: 'r', name: 'read_files', input: { files: [{ path: 'a.ts' }] } }] },
+				{ toolCalls: [{ id: 'e', name: 'edit', input: { path: 'a.ts', old: 'start();', new: 'console.log("TEENVA_DEBUG");' } }] },
 				{ toolCalls: [{ id: 'f', name: 'finish', input: { summary: 'fixed', files: ['a.ts'] } }] },
 				{ text: 'still logging' },
 				{ text: 'still logging' },

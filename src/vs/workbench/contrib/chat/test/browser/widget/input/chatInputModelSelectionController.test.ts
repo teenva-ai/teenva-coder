@@ -45,8 +45,8 @@ function targetedModel(identifier: string, sessionType: string): ILanguageModelC
  */
 /** An agent-host model; `byokModelIdentifier` marks it as a copy bridged in from a BYOK provider. */
 function hostModel(identifier: string, byokModelIdentifier?: string): ILanguageModelChatMetadataAndIdentifier {
-	const base = targetedModel(identifier, 'agent-host-copilotcli');
-	return { ...base, metadata: { ...base.metadata, vendor: 'agent-host-copilotcli', byokModelIdentifier } };
+	const base = targetedModel(identifier, 'agent-host-teenva');
+	return { ...base, metadata: { ...base.metadata, vendor: 'agent-host-teenva', byokModelIdentifier } };
 }
 
 function createIntentStore(
@@ -409,13 +409,13 @@ suite('ChatInputModelSelectionController', () => {
 	});
 
 	test('a restored model missing from a transient catalog is reclaimed although its stand-in is shown as an equivalent', () => {
-		const restored = hostModel('agent-host-copilotcli:gpt-6.1-sol');
-		const hydraFusion = hostModel('agent-host-copilotcli:hydrafusion');
-		const fusion = hostModel('agent-host-copilotcli:auto');
+		const restored = hostModel('agent-host-teenva:gpt-6.1-sol');
+		const hydraFusion = hostModel('agent-host-teenva:hydrafusion');
+		const fusion = hostModel('agent-host-teenva:auto');
 		const modelChanges = disposables.add(new Emitter<string>());
 		const applied: string[] = [];
 		const intents = new Map<string | undefined, IIntendedModelSelection | undefined>();
-		const state: IRuntimeState = { models: [restored, hydraFusion, fusion], sessionType: 'agent-host-copilotcli', isEmpty: false, intents };
+		const state: IRuntimeState = { models: [restored, hydraFusion, fusion], sessionType: 'agent-host-teenva', isEmpty: false, intents };
 		const controller = disposables.add(new ChatInputModelSelectionController(createRuntime(state, modelChanges, applied)));
 		// The picker shows HydraFusion as Fusion at High whenever both are on offer.
 		const present = () => {
@@ -1633,11 +1633,11 @@ suite('ChatInputModelSelectionController', () => {
 	test('a BYOK-only wave leaves the awaited model alone and yields to the first non-BYOK model', () => {
 		// A wave carrying only bridged BYOK copies used to reset the picker and take one as "first
 		// available", moving the conversation onto the user's own API key.
-		const sessionType = 'agent-host-copilotcli';
-		const chosen = hostModel('agent-host-copilotcli:gpt-5.6-terra');
-		const anthropic = hostModel('agent-host-copilotcli:anthropic/Anthropic/claude-opus-5', 'anthropic/Anthropic/claude-opus-5');
-		const openrouter = hostModel('agent-host-copilotcli:openrouter/OpenRouter/ai21/jamba', 'openrouter/OpenRouter/ai21/jamba');
-		const free = hostModel('agent-host-copilotcli:gpt-5.6-sol');
+		const sessionType = 'agent-host-teenva';
+		const chosen = hostModel('agent-host-teenva:gpt-5.6-terra');
+		const anthropic = hostModel('agent-host-teenva:anthropic/Anthropic/claude-opus-5', 'anthropic/Anthropic/claude-opus-5');
+		const openrouter = hostModel('agent-host-teenva:openrouter/OpenRouter/ai21/jamba', 'openrouter/OpenRouter/ai21/jamba');
+		const free = hostModel('agent-host-teenva:gpt-5.6-sol');
 		const modelChanges = disposables.add(new Emitter<string>());
 		const state: IRuntimeState = { models: [anthropic, openrouter, chosen], sessionType, isEmpty: false, awaitsSessionModels: true };
 		const applied: string[] = [];
@@ -1662,8 +1662,8 @@ suite('ChatInputModelSelectionController', () => {
 	test('a conversation with no model to keep is still seeded by the pool that arrives', () => {
 		// The guard must not become a permanent no-op: with nothing awaited, a BYOK-only pool still
 		// seeds the conversation — for a signed-out user it is the only way to run at all.
-		const sessionType = 'agent-host-copilotcli';
-		const bridged = hostModel('agent-host-copilotcli:anthropic/Anthropic/claude-opus-5', 'anthropic/Anthropic/claude-opus-5');
+		const sessionType = 'agent-host-teenva';
+		const bridged = hostModel('agent-host-teenva:anthropic/Anthropic/claude-opus-5', 'anthropic/Anthropic/claude-opus-5');
 		const modelChanges = disposables.add(new Emitter<string>());
 		const state: IRuntimeState = { models: [], sessionType, awaitsSessionModels: true };
 		const applied: string[] = [];
@@ -1758,13 +1758,13 @@ suite('ChatInputModelSelectionController', () => {
 		// publishes in waves — first the workbench's BYOK models mirrored in over the bridge, then its
 		// own. Whatever stand-in is shown meanwhile, the conversation's model is reclaimed the moment
 		// it appears; no wave has to arrive by any particular deadline for the restore to be honoured.
-		const sessionType = 'agent-host-copilotcli';
+		const sessionType = 'agent-host-teenva';
 		const hostModel = (identifier: string, byokModelIdentifier?: string): ILanguageModelChatMetadataAndIdentifier => {
 			const base = targetedModel(identifier, sessionType);
 			return { ...base, metadata: { ...base.metadata, vendor: sessionType, byokModelIdentifier } };
 		};
-		const desired = hostModel('agent-host-copilotcli:gpt-5.6-sol');
-		const bridged = hostModel('agent-host-copilotcli:openrouter/ai21/jamba-large-1.7', 'openrouter/OpenRouter/ai21/jamba-large-1.7');
+		const desired = hostModel('agent-host-teenva:gpt-5.6-sol');
+		const bridged = hostModel('agent-host-teenva:openrouter/ai21/jamba-large-1.7', 'openrouter/OpenRouter/ai21/jamba-large-1.7');
 		const modelChanges = disposables.add(new Emitter<string>());
 		let models: ILanguageModelChatMetadataAndIdentifier[] = [];
 		const applied: string[] = [];
@@ -1821,13 +1821,13 @@ suite('ChatInputModelSelectionController', () => {
 		// round-trip is read as the session's own model, overwrites the model being waited for, and
 		// makes a transient stand-in permanent — which is exactly how a restored session ends up
 		// pinned to an arbitrary model from a half-published pool.
-		const sessionType = 'agent-host-copilotcli';
+		const sessionType = 'agent-host-teenva';
 		const hostModel = (identifier: string): ILanguageModelChatMetadataAndIdentifier => {
 			const base = targetedModel(identifier, sessionType);
 			return { ...base, metadata: { ...base.metadata, vendor: sessionType } };
 		};
-		const desired = hostModel('agent-host-copilotcli:gpt-5.6-sol');
-		const bridged = hostModel('agent-host-copilotcli:openrouter/ai21/jamba-large-1.7');
+		const desired = hostModel('agent-host-teenva:gpt-5.6-sol');
+		const bridged = hostModel('agent-host-teenva:openrouter/ai21/jamba-large-1.7');
 		const modelChanges = disposables.add(new Emitter<string>());
 		let models: ILanguageModelChatMetadataAndIdentifier[] = [];
 		const applied: string[] = [];
@@ -1877,13 +1877,13 @@ suite('ChatInputModelSelectionController', () => {
 		// another connected client carries `ChatInputStateOrigin.Remote`, and that IS a real statement
 		// about the session even when it names the very model we happen to be displaying — so it must
 		// not be discarded as an echo.
-		const sessionType = 'agent-host-copilotcli';
+		const sessionType = 'agent-host-teenva';
 		const hostModel = (identifier: string): ILanguageModelChatMetadataAndIdentifier => {
 			const base = targetedModel(identifier, sessionType);
 			return { ...base, metadata: { ...base.metadata, vendor: sessionType } };
 		};
-		const desired = hostModel('agent-host-copilotcli:gpt-5.6-sol');
-		const bridged = hostModel('agent-host-copilotcli:openrouter/ai21/jamba-large-1.7');
+		const desired = hostModel('agent-host-teenva:gpt-5.6-sol');
+		const bridged = hostModel('agent-host-teenva:openrouter/ai21/jamba-large-1.7');
 		const modelChanges = disposables.add(new Emitter<string>());
 		let models: ILanguageModelChatMetadataAndIdentifier[] = [];
 		const applied: string[] = [];
@@ -2065,7 +2065,7 @@ suite('ChatInputModelSelectionController', () => {
 	});
 
 	test('a model outside the session pool resets to its equivalent, else to the regular chat default', () => {
-		const sessionType = 'agent-host-copilotcli';
+		const sessionType = 'agent-host-teenva';
 		const withId = (selected: ILanguageModelChatMetadataAndIdentifier, id: string) => ({ ...selected, metadata: { ...selected.metadata, id, family: id } });
 		const generalSol = withId(model('copilot/gpt-6.1-sol'), 'gpt-6.1-sol');
 		const generalDefaultBase = withId(model('copilot/auto'), 'auto');

@@ -115,7 +115,7 @@ suite('modelRouterSituation', () => {
 	});
 
 	test('says what a model costs and how much it can read', () => {
-		const model = (extra: Partial<IAgentModelInfo>): IAgentModelInfo => ({ provider: 'copilotcli', id: 'm', name: 'M', supportsVision: true, ...extra });
+		const model = (extra: Partial<IAgentModelInfo>): IAgentModelInfo => ({ provider: 'teenva', id: 'm', name: 'M', supportsVision: true, ...extra });
 		const windows = (...limits: [number, number]) => ({ type: 'object' as const, properties: { [ContextSizeConfigKey]: createContextSizeConfigSchemaPropertyFromLimits(...limits)! } });
 		assert.deepStrictEqual([
 			describeModelRouterModel(model({ _meta: { priceCategory: 'very_high' }, configSchema: windows(200_000, 1_000_000) })),

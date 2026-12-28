@@ -71,7 +71,7 @@ function createSubscription<T>(): IAgentSubscription<T> {
 suite('AgentHostCheckoutBranchPicker', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	function createChips(generic: boolean, { sessionResource = URI.parse('agent-host-copilotcli:/untitled-restoration'), configuration = new TestConfigurationService(), initialConfig, preparedConfig, trustService, property = 'mode' }: { sessionResource?: URI; configuration?: TestConfigurationService; initialConfig?: Record<string, unknown>; preparedConfig?: ResolveSessionConfigResult; trustService?: IWorkspaceTrustManagementService; property?: string } = {}) {
+	function createChips(generic: boolean, { sessionResource = URI.parse('agent-host-teenva:/untitled-restoration'), configuration = new TestConfigurationService(), initialConfig, preparedConfig, trustService, property = 'mode' }: { sessionResource?: URI; configuration?: TestConfigurationService; initialConfig?: Record<string, unknown>; preparedConfig?: ResolveSessionConfigResult; trustService?: IWorkspaceTrustManagementService; property?: string } = {}) {
 		const requests: Parameters<IAgentHostService['resolveSessionConfig']>[0][] = [];
 		const completionRequests: Parameters<IAgentHostService['sessionConfigCompletions']>[0][] = [];
 		const answers: DeferredPromise<ResolveSessionConfigResult>[] = [];
@@ -236,10 +236,10 @@ suite('AgentHostCheckoutBranchPicker', () => {
 			const trustService = disposables.add(new class extends TestWorkspaceTrustManagementService {
 				override readonly onDidChangeTrustedFolders = foldersChanged.event;
 			}());
-			const rig = createChips(generic, { sessionResource: URI.parse('agent-host-copilotcli:/started'), trustService });
+			const rig = createChips(generic, { sessionResource: URI.parse('agent-host-teenva:/started'), trustService });
 			const property = generic ? 'checkoutBranch' : 'mode';
 			rig.setSessionState(new class extends mock<SessionState>() {
-				override readonly provider = 'copilotcli';
+				override readonly provider = 'teenva';
 				override readonly config = {
 					schema: { type: 'object' as const, properties: { [property]: { type: 'string' as const, title: 'Mode', enum: ['interactive', 'plan'], sessionMutable: true } } },
 					values: { [property]: 'interactive' },
@@ -324,7 +324,7 @@ suite('AgentHostCheckoutBranchPicker', () => {
 			rig.setProvisional(URI.parse('ahp-session:/opaque-prepared'));
 			const hydrating = container.textContent;
 			rig.setSessionState(new class extends mock<SessionState>() {
-				override readonly provider = 'copilotcli';
+				override readonly provider = 'teenva';
 				override readonly config = { schema: preparedConfig.schema, values: { [property]: 'autopilot' } };
 				override readonly chats = [];
 			}());
@@ -336,7 +336,7 @@ suite('AgentHostCheckoutBranchPicker', () => {
 			const rig = createChips(generic, { initialConfig });
 			await timeout(0);
 			assert.deepStrictEqual(rig.requests.map(request => ({ ...request, workingDirectory: request.workingDirectory?.toString() })), [{
-				provider: 'copilotcli',
+				provider: 'teenva',
 				workingDirectory: URI.file('/workspace').toString(),
 				config: initialConfig,
 			}]);
@@ -367,7 +367,7 @@ suite('AgentHostCheckoutBranchPicker', () => {
 			rig.setProvisional(URI.parse('ahp-session:/opaque-provisional'));
 			const hydrating = snapshot();
 			rig.setSessionState(new class extends mock<SessionState>() {
-				override readonly provider = 'copilotcli';
+				override readonly provider = 'teenva';
 				override readonly config = result;
 				override readonly chats = [];
 			}());
@@ -395,7 +395,7 @@ suite('AgentHostCheckoutBranchPicker', () => {
 			const afterRestart = rig.requests.length;
 			await rig.answers.at(-1)?.complete({ schema: { type: 'object', properties: {} }, values: { mode: 'plan' } });
 			await timeout(0);
-			rig.connections.registerSessionResource(URI.parse('ahp-session:/restored-after-start'), AMBIENT_AGENT_HOST_AUTHORITY, 'copilotcli');
+			rig.connections.registerSessionResource(URI.parse('ahp-session:/restored-after-start'), AMBIENT_AGENT_HOST_AUTHORITY, 'teenva');
 			await timeout(0);
 			assert.deepStrictEqual({ afterInitialStart, afterRestart, afterRestoration: rig.requests.length }, {
 				afterInitialStart: 1, afterRestart: 2, afterRestoration: 2,
@@ -411,35 +411,35 @@ suite('AgentHostCheckoutBranchPicker', () => {
 			await rig.answers[0].complete({ schema: { type: 'object', properties: {} }, values: { mode: 'stale' } });
 			await rig.answers[1].complete({ schema: { type: 'object', properties: {} }, values: { mode: 'plan' } });
 			await timeout(0);
-			assert.deepStrictEqual(rig.requests.map(request => request.provider), ['copilotcli', 'copilotcli']);
+			assert.deepStrictEqual(rig.requests.map(request => request.provider), ['teenva', 'teenva']);
 		});
 
 		test(`${generic ? 'generic' : 'dedicated'} chips ignore 1780 unrelated restored identities and share pending reads`, async () => {
 			const rig = createChips(generic);
 			await timeout(0);
 			for (let i = 0; i < 1780; i++) {
-				rig.connections.registerSessionResource(URI.parse(`ahp-session:/restored-${i}`), AMBIENT_AGENT_HOST_AUTHORITY, 'copilotcli');
+				rig.connections.registerSessionResource(URI.parse(`ahp-session:/restored-${i}`), AMBIENT_AGENT_HOST_AUTHORITY, 'teenva');
 			}
 			rig.changed.fire({ previousSessionResource: rig.sessionResource, currentSessionResource: rig.sessionResource });
 			await timeout(0);
 			const duringRestoration = rig.requests.length;
 			await rig.answers[0].complete({ schema: { type: 'object', properties: {} }, values: { mode: 'interactive' } });
 			await timeout(0);
-			rig.connections.registerSessionResource(URI.parse('ahp-session:/another-restored'), AMBIENT_AGENT_HOST_AUTHORITY, 'copilotcli');
+			rig.connections.registerSessionResource(URI.parse('ahp-session:/another-restored'), AMBIENT_AGENT_HOST_AUTHORITY, 'teenva');
 			await timeout(0);
 			assert.deepStrictEqual({
 				duringRestoration,
 				afterRestoration: rig.requests.length,
 				providers: rig.requests.map(request => request.provider),
 			}, {
-				duringRestoration: 1, afterRestoration: 1, providers: ['copilotcli'],
+				duringRestoration: 1, afterRestoration: 1, providers: ['teenva'],
 			});
 		});
 
 		test(`${generic ? 'generic' : 'dedicated'} chips re-resolve identity changes and restart, and stop reading after disposal`, async () => {
 			const rig = createChips(generic);
 			await timeout(0);
-			rig.connections.registerSessionResource(URI.parse('ahp-session:/untitled-restoration'), AMBIENT_AGENT_HOST_AUTHORITY, 'copilotcli');
+			rig.connections.registerSessionResource(URI.parse('ahp-session:/untitled-restoration'), AMBIENT_AGENT_HOST_AUTHORITY, 'teenva');
 			await timeout(0);
 			await rig.answers[0].complete({ schema: { type: 'object', properties: {} }, values: { mode: 'stale' } });
 			await timeout(0);
@@ -453,14 +453,14 @@ suite('AgentHostCheckoutBranchPicker', () => {
 			rig.chips.dispose();
 			await rig.answers[2].complete({ schema: { type: 'object', properties: {} }, values: { mode: 'disposed' } });
 			rig.restarted.fire();
-			rig.connections.registerSessionResource(URI.parse('ahp-session:/after-disposal'), AMBIENT_AGENT_HOST_AUTHORITY, 'copilotcli');
+			rig.connections.registerSessionResource(URI.parse('ahp-session:/after-disposal'), AMBIENT_AGENT_HOST_AUTHORITY, 'teenva');
 			await timeout(0);
 			assert.deepStrictEqual({
 				providers: rig.requests.map(request => request.provider),
 				afterOldIdentity, afterNewIdentity, afterRestart,
 				afterDisposal: rig.requests.length,
 			}, {
-				providers: ['copilotcli', 'copilotcli', 'copilotcli'],
+				providers: ['teenva', 'teenva', 'teenva'],
 				afterOldIdentity: 2, afterNewIdentity: 2,
 				afterRestart: 3, afterDisposal: 3,
 			});
@@ -538,7 +538,7 @@ suite('AgentHostCheckoutBranchPicker', () => {
 		}
 	}
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		for (const remote of [false, true]) {
 			test(`peer selection subscribes only to its owning ${provider} session (${remote ? 'remote' : 'local'})`, () => {
 				const acquired: string[] = [];
@@ -686,15 +686,15 @@ suite('AgentHostInitialSessionConfig', () => {
 			}
 		}();
 		const resolver = store.add(new AgentHostInitialSessionConfig(error => { throw error; }, trustService));
-		const resource = URI.parse('agent-host-copilotcli:/untitled-trust');
+		const resource = URI.parse('agent-host-teenva:/untitled-trust');
 		const resolution = { connection, connectionAuthority: AMBIENT_AGENT_HOST_AUTHORITY, backendSession: URI.parse('ahp-session:/opaque') };
-		const blocked = { result: await resolver.resolve(resource, 'copilotcli', resolution, folder), requests: [...requests] };
+		const blocked = { result: await resolver.resolve(resource, 'teenva', resolution, folder), requests: [...requests] };
 		await trustService.setTrustedUris([folder]);
-		const retried = await resolver.resolve(resource, 'copilotcli', resolution, folder);
+		const retried = await resolver.resolve(resource, 'teenva', resolution, folder);
 		assert.deepStrictEqual({ blocked, retried, requests }, {
 			blocked: { result: undefined, requests: [] },
 			retried: result,
-			requests: [{ provider: 'copilotcli', workingDirectory: folder }],
+			requests: [{ provider: 'teenva', workingDirectory: folder }],
 		});
 	});
 
@@ -709,13 +709,13 @@ suite('AgentHostInitialSessionConfig', () => {
 				return answer.p;
 			}
 		}();
-		const resource = URI.parse('agent-host-copilotcli:/untitled-test');
+		const resource = URI.parse('agent-host-teenva:/untitled-test');
 		const resolution = { connection, connectionAuthority: AMBIENT_AGENT_HOST_AUTHORITY, backendSession: URI.parse('ahp-session:/opaque') };
 		const resolver = store.add(new AgentHostInitialSessionConfig(error => { throw error; }, store.add(new TestWorkspaceTrustManagementService())));
-		const initial = resolver.resolve(resource, 'copilotcli', resolution, undefined, { mode: 'interactive' });
-		const shared = resolver.resolve(resource, 'copilotcli', resolution, undefined, { mode: 'interactive' });
+		const initial = resolver.resolve(resource, 'teenva', resolution, undefined, { mode: 'interactive' });
+		const shared = resolver.resolve(resource, 'teenva', resolution, undefined, { mode: 'interactive' });
 		await timeout(0);
-		const updated = resolver.resolve(resource, 'copilotcli', resolution, undefined, { mode: 'autopilot' });
+		const updated = resolver.resolve(resource, 'teenva', resolution, undefined, { mode: 'autopilot' });
 		await timeout(0);
 		await answers[0].complete({ schema: { type: 'object', properties: {} }, values: { mode: 'interactive' } });
 		await answers[1].complete({ schema: { type: 'object', properties: {} }, values: { mode: 'autopilot' } });
@@ -783,7 +783,7 @@ suite('AgentHostInitialSessionConfig', () => {
 			}
 		}();
 		const resolver = store.add(new AgentHostInitialSessionConfig(error => { throw error; }, trustService));
-		const pending = resolver.resolve(URI.parse('agent-host-copilotcli:/untitled-trust'), 'copilotcli', {
+		const pending = resolver.resolve(URI.parse('agent-host-teenva:/untitled-trust'), 'teenva', {
 			connection, connectionAuthority: AMBIENT_AGENT_HOST_AUTHORITY, backendSession: URI.parse('ahp-session:/opaque'),
 		}, URI.file('/workspace'));
 		await timeout(0);

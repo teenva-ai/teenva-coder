@@ -90,8 +90,8 @@ suite('Agent Host Edit ARC Reporter', () => {
 				machineId: 'client-machine-id',
 				devDeviceId: 'client-dev-device-id',
 			},
-			sessionUri: 'copilotcli:/session-1',
-			ownerSessionUri: 'copilotcli:/session-1',
+			sessionUri: 'teenva:/session-1',
+			ownerSessionUri: 'teenva:/session-1',
 			isSubagent: false,
 			turnId: 'turn-1',
 			toolCallId: 'tool-1',
@@ -137,7 +137,7 @@ suite('Agent Host Edit ARC Reporter', () => {
 				languageId: undefined,
 				mode: undefined,
 				uniqueEditId: '<uuid>',
-				provider: 'copilotcli',
+				provider: 'teenva',
 				agentSessionId: 'session-1',
 				isSubagentSession: 'false',
 				didBranchChange: 0,
@@ -172,9 +172,9 @@ suite('Agent Host Edit ARC Reporter', () => {
 		}();
 		const service = disposables.add(new EditArcReporterService([0, 60_000, 300_000], fileService, diffService, createNoopGitService(), config, new NullLogService(), telemetry));
 		await service.reportEdit({
-			provider: 'copilotcli',
-			sessionUri: 'copilotcli:/session-1',
-			ownerSessionUri: 'copilotcli:/session-1',
+			provider: 'teenva',
+			sessionUri: 'teenva:/session-1',
+			ownerSessionUri: 'teenva:/session-1',
 			isSubagent: false,
 			turnId: 'turn-1',
 			toolCallId: 'tool-1',
@@ -214,8 +214,8 @@ suite('Agent Host Edit ARC Reporter', () => {
 		const service = disposables.add(new EditArcReporterService([0], fileService, new TestDiffComputeService(), createNoopGitService(), config, new NullLogService(), telemetry));
 
 		await service.reportEdit({
-			sessionUri: 'copilotcli:/session-1',
-			ownerSessionUri: 'copilotcli:/session-1',
+			sessionUri: 'teenva:/session-1',
+			ownerSessionUri: 'teenva:/session-1',
 			isSubagent: true,
 			turnId: 'turn-1',
 			toolCallId: 'tool-1',
@@ -244,12 +244,12 @@ suite('Agent Host Edit ARC Reporter', () => {
 		await fileService.writeFile(resource, VSBuffer.fromString('hello AI'));
 		const service = disposables.add(new EditArcReporterService([0], fileService, new TestDiffComputeService(), createNoopGitService(), config, new NullLogService(), telemetry));
 		await service.reportEdit({
-			sessionUri: 'ahp-session:/standard', ownerSessionUri: 'ahp-session:/standard', isSubagent: false, provider: 'copilotcli', turnId: 'turn-1', toolCallId: 'tool-1',
+			sessionUri: 'ahp-session:/standard', ownerSessionUri: 'ahp-session:/standard', isSubagent: false, provider: 'teenva', turnId: 'turn-1', toolCallId: 'tool-1',
 			filePath: resource.fsPath, beforeText: 'hello', afterText: 'hello AI',
 			initialEdit: { replacements: [{ start: 5, endExclusive: 5, text: ' AI' }] }, completionTime: Date.now(),
 		});
 		await timeout(10);
-		assert.deepStrictEqual([telemetry.events[0].data.provider, telemetry.events[0].data.agentSessionId], ['copilotcli', 'standard']);
+		assert.deepStrictEqual([telemetry.events[0].data.provider, telemetry.events[0].data.agentSessionId], ['teenva', 'standard']);
 	});
 
 	test('updates older reporters before starting the next reporter', async () => {

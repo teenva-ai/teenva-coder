@@ -1045,7 +1045,7 @@ suite('AgentHost authentication telemetry', () => {
 		});
 		const instantiationService = createAuthInstantiationService(disposables, authService);
 		instantiationService.stub(ITelemetryService, telemetry);
-		const agents: AgentInfo[] = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
+		const agents: AgentInfo[] = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [resource] }];
 		await instantiationService.invokeFunction(authenticateProtectedResources, agents, {
 			logPrefix: '[AgentHost]',
 			authenticate: async () => { },
@@ -2390,13 +2390,13 @@ suite('modelRequiresAgentAuthentication', () => {
 
 	test('bypasses it for a registered model source\'s model, but not for a registered model router or a model of the agent\'s own source', () => {
 		const sources: ModelSource[] = [
-			{ id: 'registered', provider: 'copilotcli', displayName: 'Mine', registration: { format: 'example.test/source@1', definition: {} }, state: { kind: ModelSourceStatus.Ready } },
+			{ id: 'registered', provider: 'teenva', displayName: 'Mine', registration: { format: 'example.test/source@1', definition: {} }, state: { kind: ModelSourceStatus.Ready } },
 			// A model router routes to the agent's own models, with a decision the agent's account makes.
-			{ id: 'router', provider: 'copilotcli', displayName: 'Daily', registration: { format: MODEL_ROUTER_MODEL_SOURCE_FORMAT, definition: {} }, state: { kind: ModelSourceStatus.Ready } },
+			{ id: 'router', provider: 'teenva', displayName: 'Daily', registration: { format: MODEL_ROUTER_MODEL_SOURCE_FORMAT, definition: {} }, state: { kind: ModelSourceStatus.Ready } },
 			// The agent's own sources have no registration.
-			{ id: 'built-in', provider: 'copilotcli', displayName: 'Copilot', state: { kind: ModelSourceStatus.Ready } },
+			{ id: 'built-in', provider: 'teenva', displayName: 'Copilot', state: { kind: ModelSourceStatus.Ready } },
 		];
-		const withSources = { ...agent, provider: 'copilotcli', models: [{ id: 'mine', modelSourceId: 'registered' }, { id: 'routed', modelSourceId: 'router' }, { id: 'own', modelSourceId: 'built-in' }] } as AgentInfo;
+		const withSources = { ...agent, provider: 'teenva', models: [{ id: 'mine', modelSourceId: 'registered' }, { id: 'routed', modelSourceId: 'router' }, { id: 'own', modelSourceId: 'built-in' }] } as AgentInfo;
 		// A host whose only registered source is a router, and whose sign-in is optional.
 		const onlyRouter = { ...withSources, models: [{ id: 'routed', modelSourceId: 'router' }, { id: 'own', modelSourceId: 'built-in' }], protectedResources: [{ ...requiredResource, required: false }] } as AgentInfo;
 
@@ -3187,7 +3187,7 @@ suite('authenticateProtectedResources', () => {
 		const instantiationService = createAuthInstantiationService(disposables, authService, commandService);
 		const authTokenCache = new AgentHostAuthTokenCache();
 		const recovery = new AgentHostAuthenticationRecovery(NullTelemetryService);
-		const agents: AgentInfo[] = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [protectedResource] }];
+		const agents: AgentInfo[] = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [protectedResource] }];
 		const tokens: string[] = [];
 		const options: IAgentHostAuthenticationOptions = {
 			authTokenCache,
@@ -3224,7 +3224,7 @@ suite('authenticateProtectedResources', () => {
 		});
 		const instantiationService = createAuthInstantiationService(disposables, authService);
 		const authTokenCache = new AgentHostAuthTokenCache();
-		const agents: AgentInfo[] = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [protectedResource] }];
+		const agents: AgentInfo[] = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [protectedResource] }];
 		const tokens: string[] = [];
 		const options: IAgentHostAuthenticationOptions = {
 			authTokenCache,
@@ -3268,7 +3268,7 @@ suite('authenticateProtectedResources', () => {
 		});
 		const instantiationService = createAuthInstantiationService(disposables, authService);
 		const recovery = new AgentHostAuthenticationRecovery(NullTelemetryService);
-		const agents: AgentInfo[] = [{ provider: 'copilotcli', displayName: 'Copilot', description: '', models: [], protectedResources: [protectedResource] }];
+		const agents: AgentInfo[] = [{ provider: 'teenva', displayName: 'Copilot', description: '', models: [], protectedResources: [protectedResource] }];
 		const tokens: string[] = [];
 		const options: IAgentHostAuthenticationOptions = {
 			authTokenCache: new AgentHostAuthTokenCache(),

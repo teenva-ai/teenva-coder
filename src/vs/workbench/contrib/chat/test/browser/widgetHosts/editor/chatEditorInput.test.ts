@@ -245,7 +245,7 @@ suite('ChatEditorInput', () => {
 			const sessions = new MockChatSessionsService();
 			sessions.setContributions([{
 				type: SessionType.AgentHostCopilot, name: SessionType.AgentHostCopilot,
-				displayName: 'Copilot', description: '', agentHostProviderId: 'copilotcli',
+				displayName: 'Copilot', description: '', agentHostProviderId: 'teenva',
 			}]);
 			const editor: ChatEditor = Object.assign(Object.create(ChatEditor.prototype), {
 				_widget: widget, chatSessionsService: sessions, loadEditorViewState: () => undefined, layoutService: { isRestored: () => false },
@@ -391,7 +391,7 @@ suite('ChatEditorInput', () => {
 				}
 			};
 			const input = disposables.add(new ChatEditorInput(
-				URI.parse('copilotcli:/sess-abc'), {},
+				URI.parse('teenva:/sess-abc'), {},
 				upcastPartial<IChatService>({
 					acquireOrLoadSession: async () => {
 						if (throws) {

@@ -369,23 +369,23 @@ suite('LanguageModels', function () {
 			},
 		};
 		const bridgedModel: ILanguageModelChatMetadataAndIdentifier = {
-			identifier: 'agent-host-copilotcli:openrouter/amazon/nova-micro-v1',
+			identifier: 'agent-host-teenva:openrouter/amazon/nova-micro-v1',
 			metadata: {
 				...originalModel.metadata,
-				vendor: 'agent-host-copilotcli',
+				vendor: 'agent-host-teenva',
 				isBYOK: undefined,
 				modelGroup: { id: 'openrouter' },
 				byokModelIdentifier: originalIdentifier,
 			},
 		};
 		const nativeModel: ILanguageModelChatMetadataAndIdentifier = {
-			identifier: 'agent-host-copilotcli:claude-sonnet-4.6',
+			identifier: 'agent-host-teenva:claude-sonnet-4.6',
 			metadata: {
 				...originalModel.metadata,
 				name: 'Claude Sonnet 4.6',
-				vendor: 'agent-host-copilotcli',
+				vendor: 'agent-host-teenva',
 				isBYOK: undefined,
-				modelGroup: { id: 'copilotcli' },
+				modelGroup: { id: 'teenva' },
 			},
 		};
 		const geminiModel: ILanguageModelChatMetadataAndIdentifier = {
@@ -640,46 +640,46 @@ suite('LanguageModels', function () {
 		// listed in Manage Models under the agent host, so group-level visibility toggles
 		// must not touch them — their visibility is owned by the real provider row.
 		languageModels.deltaLanguageModelChatProviderDescriptors([
-			{ vendor: 'agent-host-copilotcli', displayName: 'Copilot', configuration: undefined, managementCommand: undefined, when: undefined }
+			{ vendor: 'agent-host-teenva', displayName: 'Copilot', configuration: undefined, managementCommand: undefined, when: undefined }
 		], []);
-		store.add(languageModels.registerLanguageModelProvider('agent-host-copilotcli', {
+		store.add(languageModels.registerLanguageModelProvider('agent-host-teenva', {
 			onDidChange: Event.None,
 			provideLanguageModelChatInfo: async () => [
 				{
 					metadata: {
 						extension: nullExtensionDescription.identifier,
-						name: 'Claude Haiku 4.5', vendor: 'agent-host-copilotcli', family: 'claude-haiku-4.5', version: '1.0',
+						name: 'Claude Haiku 4.5', vendor: 'agent-host-teenva', family: 'claude-haiku-4.5', version: '1.0',
 						id: 'claude-haiku-4.5', maxInputTokens: 100, maxOutputTokens: 100, isDefaultForLocation: {},
-						targetChatSessionType: 'agent-host-copilotcli', modelGroup: { id: 'copilotcli' },
+						targetChatSessionType: 'agent-host-teenva', modelGroup: { id: 'teenva' },
 					} satisfies ILanguageModelChatMetadata,
-					identifier: 'agent-host-copilotcli:claude-haiku-4.5',
+					identifier: 'agent-host-teenva:claude-haiku-4.5',
 				},
 				{
 					metadata: {
 						extension: nullExtensionDescription.identifier,
-						name: 'AionLabs: Aion-3.0', vendor: 'agent-host-copilotcli', family: 'openrouter/aion-labs/aion-3.0', version: '1.0',
+						name: 'AionLabs: Aion-3.0', vendor: 'agent-host-teenva', family: 'openrouter/aion-labs/aion-3.0', version: '1.0',
 						id: 'openrouter/aion-labs/aion-3.0', maxInputTokens: 100, maxOutputTokens: 100, isDefaultForLocation: {},
-						targetChatSessionType: 'agent-host-copilotcli', modelGroup: { id: 'openrouter' },
+						targetChatSessionType: 'agent-host-teenva', modelGroup: { id: 'openrouter' },
 						byokModelIdentifier: 'openrouter/OpenRouter 2/aion-labs/aion-3.0',
 					} satisfies ILanguageModelChatMetadata,
-					identifier: 'agent-host-copilotcli:openrouter/aion-labs/aion-3.0',
+					identifier: 'agent-host-teenva:openrouter/aion-labs/aion-3.0',
 				},
 			],
 			sendChatRequest: async () => { throw new Error(); },
 			provideTokenCount: async () => { throw new Error(); },
 		}));
-		await languageModels.selectLanguageModels({ vendor: 'agent-host-copilotcli' });
+		await languageModels.selectLanguageModels({ vendor: 'agent-host-teenva' });
 
-		languageModels.setGroupHidden('agent-host-copilotcli', 'Copilot', true);
+		languageModels.setGroupHidden('agent-host-teenva', 'Copilot', true);
 
 		// Only the native agent-host model is hidden; the BYOK copy is untouched, and the
 		// group reads as hidden because every model it actually owns (the native one) is.
 		assert.deepStrictEqual({
 			hiddenModels: languageModels.getHiddenModelIds(),
-			groupHidden: languageModels.isGroupHidden('agent-host-copilotcli', 'Copilot'),
-			byokCopyHidden: languageModels.isModelHidden('agent-host-copilotcli:openrouter/aion-labs/aion-3.0'),
+			groupHidden: languageModels.isGroupHidden('agent-host-teenva', 'Copilot'),
+			byokCopyHidden: languageModels.isModelHidden('agent-host-teenva:openrouter/aion-labs/aion-3.0'),
 		}, {
-			hiddenModels: ['agent-host-copilotcli:claude-haiku-4.5'],
+			hiddenModels: ['agent-host-teenva:claude-haiku-4.5'],
 			groupHidden: true,
 			byokCopyHidden: false,
 		});
@@ -744,33 +744,33 @@ suite('LanguageModels', function () {
 	test('model visibility — a non-default provider Auto model stays hideable', async function () {
 		// Copilot CLI's Auto gets a row, so it has a toggle that can bring it back.
 		languageModels.deltaLanguageModelChatProviderDescriptors([
-			{ vendor: 'copilotcli', displayName: 'Copilot CLI', configuration: undefined, managementCommand: undefined, when: undefined }
+			{ vendor: 'teenva', displayName: 'Copilot CLI', configuration: undefined, managementCommand: undefined, when: undefined }
 		], []);
-		store.add(languageModels.registerLanguageModelProvider('copilotcli', {
+		store.add(languageModels.registerLanguageModelProvider('teenva', {
 			onDidChange: Event.None,
 			provideLanguageModelChatInfo: async () => [
 				{
 					metadata: {
 						extension: nullExtensionDescription.identifier,
-						name: 'Auto', vendor: 'copilotcli', family: 'auto', version: '1.0',
+						name: 'Auto', vendor: 'teenva', family: 'auto', version: '1.0',
 						id: 'auto', maxInputTokens: 100, maxOutputTokens: 100, isDefaultForLocation: {},
-						targetChatSessionType: 'copilotcli',
+						targetChatSessionType: 'teenva',
 					} satisfies ILanguageModelChatMetadata,
-					identifier: 'copilotcli/auto',
+					identifier: 'teenva/auto',
 				},
 			],
 			sendChatRequest: async () => { throw new Error(); },
 			provideTokenCount: async () => { throw new Error(); },
 		}));
-		await languageModels.selectLanguageModels({ vendor: 'copilotcli' });
+		await languageModels.selectLanguageModels({ vendor: 'teenva' });
 
-		languageModels.setModelHidden('copilotcli/auto', true);
+		languageModels.setModelHidden('teenva/auto', true);
 
 		assert.deepStrictEqual({
 			hiddenModels: languageModels.getHiddenModelIds(),
-			autoHidden: languageModels.isModelHidden('copilotcli/auto'),
+			autoHidden: languageModels.isModelHidden('teenva/auto'),
 		}, {
-			hiddenModels: ['copilotcli/auto'],
+			hiddenModels: ['teenva/auto'],
 			autoHidden: true,
 		});
 	});
@@ -911,7 +911,7 @@ suite('LanguageModels', function () {
 		const service = store.add(createLanguageModelsService(storageService));
 		// Agent-host copies, as [id, model group, original identifier of a model the user brought].
 		const copies: Record<string, [string, string, string?][]> = {
-			'agent-host-copilotcli': [['gpt-5', 'copilot'], ['claude', 'copilot'], ['auto', 'copilot'], ['openai/gpt-5', 'openai', 'openai/gpt-5']],
+			'agent-host-teenva': [['gpt-5', 'copilot'], ['claude', 'copilot'], ['auto', 'copilot'], ['openai/gpt-5', 'openai', 'openai/gpt-5']],
 			// Codex and Claude qualify ids with the provider; only their Copilot transports serve Copilot's models.
 			'codex': [['@provider=vscode-proxy:gpt-5.6-sol', 'copilot'], ['@provider=openai:gpt-5.6-sol', 'chatgpt']],
 			'claude': [['@provider=copilot:claude-opus-4.6', 'copilot'], ['@provider=anthropic:claude-opus-4.6', 'anthropic']],
@@ -931,10 +931,10 @@ suite('LanguageModels', function () {
 		}
 
 		const pinnedFromEditor = service.getPinnedModelIds();
-		service.pinModel('agent-host-copilotcli:claude');
+		service.pinModel('agent-host-teenva:claude');
 		service.pinModel('claude:@provider=copilot:claude-opus-4.6');
-		service.pinModel('agent-host-copilotcli:auto');
-		service.unpinModel('agent-host-copilotcli:gpt-5');
+		service.pinModel('agent-host-teenva:auto');
+		service.unpinModel('agent-host-teenva:gpt-5');
 
 		assert.deepStrictEqual({
 			pinnedFromEditor,
@@ -942,9 +942,9 @@ suite('LanguageModels', function () {
 			// Stored under the extension's identifiers, so the editor's picker matches them too.
 			stored: storageService.getObject('chatModelPinned', StorageScope.PROFILE),
 		}, {
-			pinnedFromEditor: ['agent-host-copilotcli:gpt-5', 'agent-host-copilotcli:openai/gpt-5', 'codex:@provider=vscode-proxy:gpt-5.6-sol'],
-			pinned: ['agent-host-copilotcli:openai/gpt-5', 'codex:@provider=vscode-proxy:gpt-5.6-sol', 'agent-host-copilotcli:claude', 'claude:@provider=copilot:claude-opus-4.6', 'agent-host-copilotcli:auto'],
-			stored: ['openai/gpt-5', 'copilot/gpt-5.6-sol', 'copilot/claude', 'copilot/claude-opus-4.6', 'agent-host-copilotcli:auto'],
+			pinnedFromEditor: ['agent-host-teenva:gpt-5', 'agent-host-teenva:openai/gpt-5', 'codex:@provider=vscode-proxy:gpt-5.6-sol'],
+			pinned: ['agent-host-teenva:openai/gpt-5', 'codex:@provider=vscode-proxy:gpt-5.6-sol', 'agent-host-teenva:claude', 'claude:@provider=copilot:claude-opus-4.6', 'agent-host-teenva:auto'],
+			stored: ['openai/gpt-5', 'copilot/gpt-5.6-sol', 'copilot/claude', 'copilot/claude-opus-4.6', 'agent-host-teenva:auto'],
 		});
 	});
 });
@@ -2035,7 +2035,7 @@ suite('LanguageModels - Per-Model Configuration with multiple same-vendor groups
 
 suite('LanguageModels - Duplicate configuration-only groups', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
-	const vendor = 'agent-host-copilotcli';
+	const vendor = 'agent-host-teenva';
 	const modelId = `${vendor}:test-model`;
 	let service: LanguageModelsService;
 	let groups: ILanguageModelsProviderGroup[];
@@ -2898,7 +2898,7 @@ suite('LanguageModels - provider usage telemetry', function () {
 	}
 
 	test('getByokProviderTelemetryName classifies vendors', function () {
-		const copilotExtension = new ExtensionIdentifier('github.copilot-chat');
+		const copilotExtension = new ExtensionIdentifier('teenva.agent-chat');
 		const thirdPartyExtension = new ExtensionIdentifier('publisher.third-party');
 		assert.deepStrictEqual(
 			[
@@ -2914,7 +2914,7 @@ suite('LanguageModels - provider usage telemetry', function () {
 	});
 
 	test('sendChatRequest reports an in-built BYOK provider by name', async function () {
-		const events = await sendRequestForVendor('openai', new ExtensionIdentifier('github.copilot-chat'), true);
+		const events = await sendRequestForVendor('openai', new ExtensionIdentifier('teenva.agent-chat'), true);
 		assert.deepStrictEqual(events.map(e => e.data), [{ provider: 'openai', isBYOK: true }]);
 	});
 
@@ -2929,7 +2929,7 @@ suite('LanguageModels - provider usage telemetry', function () {
 	});
 
 	test('sendChatRequest does not report first-party Copilot models', async function () {
-		const events = await sendRequestForVendor(COPILOT_VENDOR_ID, new ExtensionIdentifier('github.copilot-chat'));
+		const events = await sendRequestForVendor(COPILOT_VENDOR_ID, new ExtensionIdentifier('teenva.agent-chat'));
 		assert.strictEqual(events.length, 0);
 	});
 });
@@ -2962,7 +2962,7 @@ suite('LanguageModels - pin telemetry', function () {
 			},
 			new TestUserDataProfileService(),
 		));
-		const vendors = ['agent-host-copilotcli', 'ollama'];
+		const vendors = ['agent-host-teenva', 'ollama'];
 		service.deltaLanguageModelChatProviderDescriptors(vendors.map(vendor => ({ vendor, displayName: vendor, configuration: undefined, managementCommand: undefined, when: undefined })), []);
 		for (const vendor of vendors) {
 			disposables.add(service.registerLanguageModelProvider(vendor, {
@@ -2973,7 +2973,7 @@ suite('LanguageModels - pin telemetry', function () {
 						extension: nullExtensionDescription.identifier, name: 'Model', vendor, family: 'family', version: '1.0', id: 'model',
 						maxInputTokens: 100, maxOutputTokens: 100, isDefaultForLocation: {},
 						// Agent-host copies of the built-in models keep the built-in provider's group.
-						...(vendor === 'agent-host-copilotcli' ? { isBYOK: true, modelGroup: { id: 'copilot' } } : {}),
+						...(vendor === 'agent-host-teenva' ? { isBYOK: true, modelGroup: { id: 'copilot' } } : {}),
 					} satisfies ILanguageModelChatMetadata,
 				}],
 				sendChatRequest: async () => { throw new Error(); },
@@ -2982,15 +2982,15 @@ suite('LanguageModels - pin telemetry', function () {
 		}
 		await service.selectLanguageModels({});
 
-		service.pinModel('agent-host-copilotcli/model', { pickerSessionId: 'picker-1' });
-		service.pinModel('agent-host-copilotcli/model');
+		service.pinModel('agent-host-teenva/model', { pickerSessionId: 'picker-1' });
+		service.pinModel('agent-host-teenva/model');
 		service.pinModel('ollama/model');
 		service.unpinModel('ollama/model');
 		service.unpinModel('ollama/model');
 		service.unpinModel('removed/model');
 
 		assert.deepStrictEqual(events.filter(event => event.eventName === 'chat.modelPinChange').map(event => event.data), [
-			{ model: new TelemetryTrustedValue('agent-host-copilotcli/model'), pinned: true, pickerSessionId: 'picker-1' },
+			{ model: new TelemetryTrustedValue('agent-host-teenva/model'), pinned: true, pickerSessionId: 'picker-1' },
 			{ model: 'unknown', pinned: true, pickerSessionId: undefined },
 			{ model: 'unknown', pinned: false, pickerSessionId: undefined },
 		]);
@@ -3003,12 +3003,12 @@ suite('LanguageModels - telemetry identifiers', function () {
 	test('model routers report as modelRouter, matched on the model id rather than the vendor-prefixed identifier', function () {
 		const service = { getVendors: () => [] } as unknown as ILanguageModelsService;
 		const model = (id: string): ILanguageModelChatMetadataAndIdentifier => ({
-			identifier: `copilotcli:${id}`,
-			metadata: { id, name: id, vendor: 'copilotcli' } as ILanguageModelChatMetadata,
+			identifier: `teenva:${id}`,
+			metadata: { id, name: id, vendor: 'teenva' } as ILanguageModelChatMetadata,
 		});
 		assert.deepStrictEqual([
 			getTelemetryModelIdentifier(model('model-router:secret'), service),
 			getTelemetryModelIdentifier(model('claude-opus-5'), service),
-		], [new TelemetryTrustedValue('modelRouter'), new TelemetryTrustedValue('copilotcli:claude-opus-5')]);
+		], [new TelemetryTrustedValue('modelRouter'), new TelemetryTrustedValue('teenva:claude-opus-5')]);
 	});
 });

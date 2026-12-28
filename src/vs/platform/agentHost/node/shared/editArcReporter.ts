@@ -356,7 +356,7 @@ class EditArcReporter extends Disposable {
 			currentDeletedLineCount: currentLineCounts.deletedLineCounts,
 		};
 		this._telemetryService.publicLog2<IAgentHostEditArcTelemetryEvent, IAgentHostEditArcTelemetryClassification>('editTelemetry.reportEditArc', event);
-		if (provider === 'copilotcli' && isAgentHostTelemetryService(this._telemetryService)) {
+		if (provider === 'teenva' && isAgentHostTelemetryService(this._telemetryService)) {
 			const {
 				didBranchChange,
 				timeDelayMs: delay,

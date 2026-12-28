@@ -49,7 +49,7 @@ export class IsAgentHostSessionContextContribution extends Disposable implements
  * `agent-host-*` session.
  *
  * They mirror the buttons the Copilot CLI extension contributes for its own
- * `chatSessionType == copilotcli` sessions, sending the same `/<skill-name>`
+ * `chatSessionType == teenva` sessions, sending the same `/<skill-name>`
  * prompt as if the user typed it. The skills themselves are bundled into every
  * agent-host session via the synced customization bundler picking up
  * {@link PromptsType.skill} entries with `BUILTIN_STORAGE`.
@@ -185,9 +185,9 @@ export function registerAgentHostSkillButton(spec: IAgentHostSkillButtonSpec): v
 
 			// `session.resource.scheme` matches the chat session
 			// contribution `type` registered for the agent-host (e.g.
-			// `agent-host-copilotcli`), which is the agent id the chat
+			// `agent-host-teenva`), which is the agent id the chat
 			// service uses for routing. The `sessionType` field is the
-			// logical, user-facing id (e.g. `copilotcli`) that is shared
+			// logical, user-facing id (e.g. `teenva`) that is shared
 			// between the Copilot CLI extension and the local/remote
 			// agent-host providers, so it is NOT a valid agent id here.
 			const agentId = session.resource.scheme;

@@ -10,7 +10,7 @@ steps:
     condition: and(succeeded(), eq(variables['Build.Repository.Provider'], 'TfsGit'))
     displayName: Initialize Git LFS for Azure Repos
 
-  - script: git --config-env=http.extraheader=GIT_AUTH_HEADER lfs pull --include="extensions/copilot/test/simulation/cache/**"
+  - script: git --config-env=http.extraheader=GIT_AUTH_HEADER lfs pull --include="extensions/teenva-agent/test/simulation/cache/**"
     condition: and(succeeded(), eq(variables['Build.Repository.Provider'], 'TfsGit'))
     displayName: Pull Copilot test cache from Azure Repos
     env:
@@ -26,7 +26,7 @@ steps:
         scriptType: 'bash'
       scriptLocation: 'inlineScript'
       inlineScript: pnpm run setup
-      workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+      workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
     displayName: Setup copilot test environment
     # The Azure login and secret fetch can fail transiently. `npm run setup`
     # replaces its .env entries by key, so a retry is safe.
@@ -52,7 +52,7 @@ steps:
 
   # Compile copilot extension for tests
   - script: pnpm run compile
-    workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+    workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
     displayName: Compile copilot
 
   # Run Copilot tests
@@ -62,7 +62,7 @@ steps:
         testId: copilot-unit
         testStep:
           script: pnpm run test:unit
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot unit tests
           timeoutInMinutes: 15
 
@@ -71,7 +71,7 @@ steps:
         testId: copilot-simulation
         testStep:
           script: pnpm run simulate-ci
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot simulation tests
           timeoutInMinutes: 15
 
@@ -80,7 +80,7 @@ steps:
         testId: copilot-prompt
         testStep:
           script: pnpm run test:prompt
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot prompt tests
           timeoutInMinutes: 15
 
@@ -89,7 +89,7 @@ steps:
         testId: copilot-extension
         testStep:
           script: xvfb-run -a pnpm run test:extension
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot extension tests
           timeoutInMinutes: 15
           env:
@@ -100,7 +100,7 @@ steps:
         testId: copilot-completions-core
         testStep:
           script: xvfb-run -a pnpm run test:completions-core
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot completions core tests
           timeoutInMinutes: 15
           env:
@@ -111,7 +111,7 @@ steps:
         testId: copilot-sanity
         testStep:
           script: xvfb-run -a pnpm run test:sanity
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot sanity tests
           timeoutInMinutes: 15
           env:
@@ -124,7 +124,7 @@ steps:
         testId: copilot-unit
         testStep:
           powershell: pnpm run test:unit
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot unit tests
           timeoutInMinutes: 15
 
@@ -133,7 +133,7 @@ steps:
         testId: copilot-simulation
         testStep:
           powershell: pnpm run simulate-ci
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot simulation tests
           timeoutInMinutes: 15
 
@@ -142,7 +142,7 @@ steps:
         testId: copilot-prompt
         testStep:
           powershell: pnpm run test:prompt
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot prompt tests
           timeoutInMinutes: 15
 
@@ -151,7 +151,7 @@ steps:
         testId: copilot-extension
         testStep:
           powershell: pnpm run test:extension
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot extension tests
           timeoutInMinutes: 15
           env:
@@ -163,7 +163,7 @@ steps:
         testId: copilot-completions-core
         testStep:
           powershell: pnpm run test:completions-core
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot completions core tests
           timeoutInMinutes: 15
           env:
@@ -174,7 +174,7 @@ steps:
         testId: copilot-sanity
         testStep:
           powershell: pnpm run test:sanity
-          workingDirectory: $(Build.SourcesDirectory)/extensions/copilot
+          workingDirectory: $(Build.SourcesDirectory)/extensions/teenva-agent
           displayName: 🧪 Run Copilot sanity tests
           timeoutInMinutes: 15
           env:

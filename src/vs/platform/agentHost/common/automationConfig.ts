@@ -48,7 +48,7 @@ export const automationRootConfigSchema = createSchema({
 	}),
 });
 
-const LEGACY_AUTOPILOT_PROVIDER = 'copilotcli';
+const LEGACY_AUTOPILOT_PROVIDER = 'teenva';
 
 /** Whether the provider used the legacy flattened Automation mode and permission fields. */
 export function supportsLegacyAutomationSessionConfig(provider: string | undefined): boolean {

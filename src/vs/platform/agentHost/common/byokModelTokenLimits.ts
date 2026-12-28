@@ -8,7 +8,7 @@
  * providers list models with these limits, and VS Code registers them with
  * agent hosts without waiting for the providers, so this module is their single
  * source of truth. The extension uses a copy made by
- * `extensions/copilot/script/setup/copySources.ts`, so this file must not
+ * `extensions/teenva-agent/script/setup/copySources.ts`, so this file must not
  * import anything.
  */
 

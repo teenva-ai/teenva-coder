@@ -253,7 +253,7 @@ suite('McpToolCallUI', () => {
 			[IAgentHostConnectionsService, connectionsService],
 			[IThemeService, new TestThemeService()],
 		)));
-		const channel = 'mcp://copilotcli/ahp-chat%3A%2F%2Fdefault%2Fsession/GitHub';
+		const channel = 'mcp://teenva/ahp-chat%3A%2F%2Fdefault%2Fsession/GitHub';
 		const ui = store.add(instantiationService.createInstance(McpToolCallUI, {
 			kind: 'agentHost',
 			resourceUri: 'ui://github-mcp-server/get-me',

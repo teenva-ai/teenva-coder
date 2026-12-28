@@ -131,6 +131,7 @@ function getConfigIcon(property: string, value: unknown | undefined): ThemeIcon 
 	if (property === SessionConfigKey.Mode) {
 		switch (value) {
 			case 'plan': return Codicon.checklist;
+			case 'ask': return Codicon.question;
 			case 'autopilot': return Codicon.rocket;
 			case 'interactive': return Codicon.comment;
 		}

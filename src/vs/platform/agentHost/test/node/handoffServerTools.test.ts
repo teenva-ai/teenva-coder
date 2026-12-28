@@ -25,7 +25,7 @@ suite('Handoff tool', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
 	const toolName = HandoffServerToolName.Handoff;
-	const session = 'copilotcli:/session';
+	const session = 'teenva:/session';
 	const chat = buildDefaultChatUri(session);
 	const plannerUri = 'file:///agents/planner.agent.md';
 	const implementerUri = 'file:///agents/implementer.agent.md';
@@ -33,7 +33,7 @@ suite('Handoff tool', () => {
 	function createStateManager() {
 		const stateManager = disposables.add(new AgentHostStateManager(new NullLogService()));
 		stateManager.createSession({
-			resource: session, provider: 'copilotcli', title: 'Plan', status: SessionStatus.Idle,
+			resource: session, provider: 'teenva', title: 'Plan', status: SessionStatus.Idle,
 			createdAt: new Date(0).toISOString(), modifiedAt: new Date(0).toISOString(), defaultChat: chat,
 		});
 		stateManager.dispatchServerAction(session, { type: ActionType.SessionReady });
@@ -106,7 +106,7 @@ suite('Handoff tool', () => {
 			{ label: 'Continue Here', agent: 'agent', prompt: 'Refine the plan.' },
 		],
 	};
-	const model: IAgentModelInfo = { provider: 'copilotcli', id: 'model-one', name: 'Model One', supportsVision: false };
+	const model: IAgentModelInfo = { provider: 'teenva', id: 'model-one', name: 'Model One', supportsVision: false };
 	const otherModel: IAgentModelInfo = { ...model, id: 'model-two', name: 'Model Two' };
 
 	test('enables advertisement and execution only while handoffs are enabled', async () => {

@@ -119,12 +119,12 @@ suite('AgentHostCustomizationHarness', () => {
 					];
 				}
 			}();
-			const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+			const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 				management,
 				capabilities: constObservable({ pluginManagement: true, catalogManagement: false }),
 				mcpConfigurationLabel: 'Copilot',
 			}));
-			const reference = harness.acquire(URI.parse('agent-host-copilotcli:/session'));
+			const reference = harness.acquire(URI.parse('agent-host-teenva:/session'));
 			const plugins = reference.object.plugins.get()!;
 			const observer = autorun(reader => plugins.plugins.read(reader));
 			const describe = (inventory: ICustomizationInventory<ICustomizationPlugin>) => inventory.items.map(plugin => plugin.contents && Object.fromEntries(Object.entries(plugin.contents)
@@ -186,12 +186,12 @@ suite('AgentHostCustomizationHarness', () => {
 				return URI.file('/home/user');
 			}
 		}());
-		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 			management,
 			capabilities: constObservable({ pluginManagement: true, catalogManagement: false }),
 			mcpConfigurationLabel: 'Copilot',
 		}));
-		const reference = harness.acquire(URI.parse('agent-host-copilotcli:/session'));
+		const reference = harness.acquire(URI.parse('agent-host-teenva:/session'));
 		const plugins = reference.object.plugins.get()!;
 		await waitForState(plugins.plugins, inventory => inventory.resolved);
 
@@ -240,12 +240,12 @@ suite('AgentHostCustomizationHarness', () => {
 				return [];
 			}
 		}());
-		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 			management,
 			capabilities,
 			mcpConfigurationLabel: 'Copilot',
 		}));
-		const reference = harness.acquire(URI.parse('agent-host-copilotcli:/session'));
+		const reference = harness.acquire(URI.parse('agent-host-teenva:/session'));
 		const beforeConnected = [reference.object.plugins.get(), reference.object.marketplaces.get(), reference.object.catalog.get()];
 		capabilities.set({ pluginManagement: true, catalogManagement: false }, undefined);
 		const plugins = reference.object.plugins.get()!;
@@ -288,12 +288,12 @@ suite('AgentHostCustomizationHarness', () => {
 				return [];
 			}
 		}());
-		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 			management,
 			capabilities: constObservable({ pluginManagement: true, catalogManagement: false }),
 			mcpConfigurationLabel: 'Copilot',
 		}));
-		const reference = harness.acquire(URI.parse('agent-host-copilotcli:/session'));
+		const reference = harness.acquire(URI.parse('agent-host-teenva:/session'));
 		const plugins = reference.object.plugins.get()!;
 
 		const ids = [
@@ -335,12 +335,12 @@ suite('AgentHostCustomizationHarness', () => {
 				return [];
 			}
 		}());
-		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 			management,
 			capabilities: constObservable({ pluginManagement: true, catalogManagement: false }),
 			mcpConfigurationLabel: 'Copilot',
 		}));
-		const reference = harness.acquire(URI.parse('agent-host-copilotcli:/session'));
+		const reference = harness.acquire(URI.parse('agent-host-teenva:/session'));
 		const marketplaces = reference.object.marketplaces.get()!;
 
 		const failed = await waitForState(marketplaces.marketplaces, inventory => inventory.error !== undefined);
@@ -380,12 +380,12 @@ suite('AgentHostCustomizationHarness', () => {
 		instantiationService.stub(IAgentHostCustomizationService, new class extends mock<IAgentHostCustomizationService>() {
 			override readonly onDidChangeCustomizations = Event.None;
 		}());
-		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 			management,
 			capabilities: constObservable({ pluginManagement: true, catalogManagement: false }),
 			mcpConfigurationLabel: 'Copilot',
 		}));
-		const reference = harness.acquire(URI.parse('agent-host-copilotcli:/session'));
+		const reference = harness.acquire(URI.parse('agent-host-teenva:/session'));
 		const catalog = reference.object.catalog.get()!;
 
 		await waitForState(catalog.installations, inventory => inventory.resolved);
@@ -462,12 +462,12 @@ suite('AgentHostCustomizationHarness', () => {
 				enablementCalls.push([kind, enabled]);
 			}
 		}());
-		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 			management: undefined,
 			capabilities: constObservable({ pluginManagement: false, catalogManagement: false }),
 			mcpConfigurationLabel: 'Copilot',
 		}));
-		const reference = harness.acquire(URI.parse('agent-host-copilotcli:/untitled-2'));
+		const reference = harness.acquire(URI.parse('agent-host-teenva:/untitled-2'));
 		const mcpServers = reference.object.mcpServers.get()!;
 
 		const unavailable = await waitForState(mcpServers.servers, inventory => inventory.error !== undefined);
@@ -575,12 +575,12 @@ suite('AgentHostCustomizationHarness', () => {
 				hostCalls.push([kind, enabled]);
 			}
 		}());
-		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-copilotcli', {
+		const harness = disposables.add(instantiationService.createInstance(AgentHostCustomizationHarness, 'agent-host-teenva', {
 			management: undefined,
 			capabilities: constObservable({ pluginManagement: false, catalogManagement: false }),
 			mcpConfigurationLabel: 'Copilot',
 		}));
-		const reference = harness.acquire(URI.parse('agent-host-copilotcli:/session'));
+		const reference = harness.acquire(URI.parse('agent-host-teenva:/session'));
 		const mcpServers = reference.object.mcpServers.get()!;
 
 		await mcpServers.setEnabled('session/shared', 'global', false);

@@ -29,16 +29,16 @@ interface VinylFileWithLines extends VinylFile {
 }
 
 /**
- * Checks that engines.vscode in extensions/copilot/package.json matches ^{version} from the root package.json.
+ * Checks that engines.vscode in extensions/teenva-agent/package.json matches ^{version} from the root package.json.
  * Returns an error message if mismatched, or undefined if OK.
  */
 export function checkCopilotEnginesVersion(repoRoot: string): string | undefined {
 	const rootPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
-	const copilotPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'extensions/copilot/package.json'), 'utf8'));
+	const copilotPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'extensions/teenva-agent/package.json'), 'utf8'));
 	const expected = `^${rootPkg.version}`;
 	const actual = copilotPkg?.engines?.vscode;
 	if (actual !== expected) {
-		return `engines.vscode in 'extensions/copilot/package.json' must be "${expected}" (the version from the root package.json), but found "${actual ?? '<missing>'}"`;
+		return `engines.vscode in 'extensions/teenva-agent/package.json' must be "${expected}" (the version from the root package.json), but found "${actual ?? '<missing>'}"`;
 	}
 	return undefined;
 }
@@ -367,7 +367,7 @@ if (import.meta.main) {
 
 				if (some.length > 0) {
 					// Check copilot engines.vscode version if relevant files are staged
-					if (some.some(f => f === 'package.json' || f.startsWith('extensions/copilot/'))) {
+					if (some.some(f => f === 'package.json' || f.startsWith('extensions/teenva-agent/'))) {
 						const copilotError = checkCopilotEnginesVersion(process.cwd());
 						if (copilotError) {
 							console.error(copilotError);

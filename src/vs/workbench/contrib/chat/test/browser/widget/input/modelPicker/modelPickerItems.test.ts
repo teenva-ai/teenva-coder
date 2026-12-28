@@ -37,7 +37,7 @@ function createModel(id: string, name: string, vendor = 'copilot'): ILanguageMod
  * vendor id via `modelGroup`.
  */
 function createAgentHostModel(id: string, name: string, modelGroup: { id: string; sourceId?: string }): ILanguageModelChatMetadataAndIdentifier {
-	const vendor = 'agent-host-copilotcli';
+	const vendor = 'agent-host-teenva';
 	return {
 		identifier: `${vendor}:${id}`,
 		metadata: {
@@ -187,10 +187,10 @@ suite('getModelPickerControlModels', () => {
 	});
 
 	test('available targeted models remain featured while entitlement is signed out', () => {
-		const auto = createAgentHostModel('auto', 'Auto', { id: 'copilotcli' });
-		const freeFeatured = createAgentHostModel('free-model', 'Free Model', { id: 'copilotcli' });
-		const paidFeatured = createAgentHostModel('paid-model', 'Paid Model', { id: 'copilotcli' });
-		const other = createAgentHostModel('other-model', 'Other Model', { id: 'copilotcli' });
+		const auto = createAgentHostModel('auto', 'Auto', { id: 'teenva' });
+		const freeFeatured = createAgentHostModel('free-model', 'Free Model', { id: 'teenva' });
+		const paidFeatured = createAgentHostModel('paid-model', 'Paid Model', { id: 'teenva' });
+		const other = createAgentHostModel('other-model', 'Other Model', { id: 'teenva' });
 
 		assert.deepStrictEqual(getModelPickerControlModels(createControlManifest(), ChatEntitlement.Unknown, [auto, freeFeatured, paidFeatured, other]), {
 			'free-model': { label: 'Free Model', featured: true, exists: true },
@@ -207,7 +207,7 @@ suite('getModelPickerControlModels', () => {
 			},
 			paid: {},
 		};
-		const availableTargeted = createAgentHostModel('available-targeted', 'Available Targeted', { id: 'copilotcli' });
+		const availableTargeted = createAgentHostModel('available-targeted', 'Available Targeted', { id: 'teenva' });
 		const baseByokModel = createAgentHostModel('byok-model', 'BYOK Model', { id: 'custom' });
 		const byokModel = { ...baseByokModel, metadata: { ...baseByokModel.metadata, byokModelIdentifier: 'custom/byok-model' } };
 

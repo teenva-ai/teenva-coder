@@ -110,10 +110,10 @@
 		}
 	],
 	"defaultChatAgent": {
-		"extensionId": "GitHub.copilot",
-		"chatExtensionId": "GitHub.copilot-chat",
-		"chatExtensionOutputId": "GitHub.copilot-chat.GitHub Copilot Chat.log",
-		"chatExtensionOutputExtensionStateCommand": "github.copilot.debug.extensionState",
+		"extensionId": "Teenva.agent",
+		"chatExtensionId": "Teenva.agent-chat",
+		"chatExtensionOutputId": "Teenva.agent-chat.Teenva AI Chat.log",
+		"chatExtensionOutputExtensionStateCommand": "teenva.agent.debug.extensionState",
 		"documentationUrl": "https://coder.teenvaai.in/docs",
 		"termsStatementUrl": "https://coder.teenvaai.in/terms",
 		"privacyStatementUrl": "https://coder.teenvaai.in/privacy",
@@ -163,16 +163,16 @@
 		],
 		"entitlementUrl": "https://api.github.com/copilot_internal/user",
 		"entitlementSignupLimitedUrl": "https://api.github.com/copilot_internal/subscribe_limited_user",
-		"chatQuotaExceededContext": "github.copilot.chat.quotaExceeded",
-		"completionsQuotaExceededContext": "github.copilot.completions.quotaExceeded",
-		"walkthroughCommand": "github.copilot.open.walkthrough",
-		"completionsMenuCommand": "github.copilot.toggleStatusMenu",
-		"chatRefreshTokenCommand": "github.copilot.refreshToken",
-		"generateCommitMessageCommand": "github.copilot.git.generateCommitMessage",
-		"resolveMergeConflictsCommand": "github.copilot.git.resolveMergeConflicts",
-		"completionsAdvancedSetting": "github.copilot.advanced",
-		"completionsEnablementSetting": "github.copilot.enable",
-		"nextEditSuggestionsSetting": "github.copilot.nextEditSuggestions.enabled",
+		"chatQuotaExceededContext": "teenva.agent.chat.quotaExceeded",
+		"completionsQuotaExceededContext": "teenva.agent.completions.quotaExceeded",
+		"walkthroughCommand": "teenva.agent.open.walkthrough",
+		"completionsMenuCommand": "teenva.agent.toggleStatusMenu",
+		"chatRefreshTokenCommand": "teenva.agent.refreshToken",
+		"generateCommitMessageCommand": "teenva.agent.git.generateCommitMessage",
+		"resolveMergeConflictsCommand": "teenva.agent.git.resolveMergeConflicts",
+		"completionsAdvancedSetting": "teenva.agent.advanced",
+		"completionsEnablementSetting": "teenva.agent.enable",
+		"nextEditSuggestionsSetting": "teenva.agent.nextEditSuggestions.enabled",
 		"tokenEntitlementUrl": "https://api.github.com/copilot_internal/v2/token",
 		"mcpRegistryDataUrl": "https://api.github.com/copilot/mcp_registry",
 		"mcpConnectorsUrl": "https://api.github.com/copilot-connectors/api/v1",
@@ -180,10 +180,10 @@
 	},
 	"trustedExtensionAuthAccess": {
 		"github": [
-			"GitHub.copilot-chat"
+			"Teenva.agent-chat"
 		],
 		"github-enterprise": [
-			"GitHub.copilot-chat"
+			"Teenva.agent-chat"
 		],
 		"microsoft": [
 			"vscode.github-authentication"
@@ -265,10 +265,10 @@
 		}
 	],
 	"builtInExtensionsEnabledWithAutoUpdates": [
-		"GitHub.copilot-chat"
+		"Teenva.agent-chat"
 	],
 	"extensionUntrustedWorkspaceSupport": {
-		"GitHub.copilot-chat": {
+		"Teenva.agent-chat": {
 			"default": true
 		}
 	},

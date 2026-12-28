@@ -23,10 +23,10 @@ suite('annotationsUri', () => {
 
 	test('retained provider identities round-trip exactly without sharing an annotations channel', () => {
 		const sessions = [
-			'copilotcli:/same-id',
+			'teenva:/same-id',
 			'claude:/same-id',
 			'codex:/same-id',
-			'copilotcli:/same-id#subagent/tool-call',
+			'teenva:/same-id#subagent/tool-call',
 			'provider://tenant/escaped%20session?scope=one#selection',
 		];
 		const channels = sessions.map(buildAnnotationsUri);
@@ -42,7 +42,7 @@ suite('annotationsUri', () => {
 	});
 
 	test('recognizes previously advertised suffixes without minting new ones', () => {
-		const sessions = ['ahp-session:/saved', 'copilotcli:/saved', 'claude:/saved'];
+		const sessions = ['ahp-session:/saved', 'teenva:/saved', 'claude:/saved'];
 		assert.deepStrictEqual(sessions.map(session => {
 			const previous = `${session}/annotations`;
 			return { previousOwner: parseAnnotationsUri(previous), recognized: isAnnotationsUri(previous), dedicated: isAhpAnnotationsChannel(previous), newScheme: URI.parse(buildAnnotationsUri(session)).scheme };

@@ -457,7 +457,7 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 			[AgentHostCopilotModelCapabilityOverridesSettingId]: capabilityOverrides,
 			[AgentHostCopilotLocalMemoryEnabledSettingId]: true,
 			[AgentHostCopilotMemoryModeSettingId]: 'user-prompt',
-			'github.copilot.chat.autoModeTierOverride': 'intelligence',
+			'teenva.agent.chat.autoModeTierOverride': 'intelligence',
 			[AgentHostShellToolInitScriptEnabledSettingId]: true,
 		});
 		agentHostService.setRootState(makeRootStateWithSchema(fullSchema));
@@ -515,8 +515,8 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 
 	test('forwards runtime execution settings and resets independently of the extension-native setting', async () => {
 		const { agentHostService, configurationService } = setup(disposables, {
-			'github.copilot.chat.executionSubagent.enabled': true,
-			'github.copilot.chat.executionSubagent.model': 'extension-model',
+			'teenva.agent.chat.executionSubagent.enabled': true,
+			'teenva.agent.chat.executionSubagent.model': 'extension-model',
 		});
 		agentHostService.setRootState(makeRootStateWithSchema({
 			[CopilotCliConfigKey.ExecutionSubagent]: fullSchema[CopilotCliConfigKey.ExecutionSubagent],

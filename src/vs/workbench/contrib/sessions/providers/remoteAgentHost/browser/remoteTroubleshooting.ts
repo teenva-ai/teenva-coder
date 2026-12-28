@@ -270,7 +270,7 @@ export function getRemoteTroubleshootingGuide(remote: ICustomizationRemote, info
 			if (!connected && !pending) {
 				if (incompatible) {
 					if (!upgradeMethod) {
-						guidance.push(localize('remotes.sshIncompatible', "The agent host on the remote computer doesn't support this version of VS Code. Stop it on the remote computer, then connect again to start a compatible one."));
+						guidance.push(localize('remotes.sshIncompatible', "The agent host on the remote computer doesn't support this version of Teenva Coder. Stop it on the remote computer, then connect again to start a compatible one."));
 					}
 				} else if (failed) {
 					const match = sshErrors.find(([pattern]) => pattern.test(error));
@@ -280,7 +280,7 @@ export function getRemoteTroubleshootingGuide(remote: ICustomizationRemote, info
 					if (match) {
 						guidance.push(match[1]());
 					} else if (remoteSetup) {
-						guidance.push(localize('remotes.sshRemoteSetup', "Signing in worked, but starting the agent host on the remote computer failed. The remote computer needs internet access to download VS Code. If it reaches the internet through a proxy, set http_proxy and https_proxy in its shell startup file."));
+						guidance.push(localize('remotes.sshRemoteSetup', "Signing in worked, but starting the agent host on the remote computer failed. The remote computer needs internet access to download Teenva Coder. If it reaches the internet through a proxy, set http_proxy and https_proxy in its shell startup file."));
 						if (ssh?.remoteLog) {
 							guidance.push(localize('remotes.sshRemoteLog', "The agent host log on the remote computer, ~/{0}, explains the failure.", ssh.remoteLog));
 						}
@@ -323,17 +323,17 @@ export function getRemoteTroubleshootingGuide(remote: ICustomizationRemote, info
 					guidance.push(localize('remotes.wslUnsupportedPlatform', "This distribution's platform isn't supported. Use an x64 or Arm64 Linux distribution."));
 				} else if (libraryError === 'outdated' || failed && cliPrerequisitesFailed.test(error)) {
 					unmetRequirement = true;
-					guidance.push(localize('remotes.wslOutdatedLibraries', "The distribution's system libraries don't meet the VS Code server's requirements, and restarting the distribution doesn't change that. Update its packages, or upgrade it to a release that meets the Linux prerequisites, then retry."));
+					guidance.push(localize('remotes.wslOutdatedLibraries', "The distribution's system libraries don't meet the Teenva Coder server's requirements, and restarting the distribution doesn't change that. Update its packages, or upgrade it to a release that meets the Linux prerequisites, then retry."));
 				} else if (failed && WSL_MUSL_SERVER_LIBRARIES.some(library => error.includes(library))) {
 					unmetRequirement = true;
 					// The library names and install command stay untranslated in the localized connection error.
-					guidance.push(localize('remotes.wslMissingLibraries', "The VS Code server needs the libstdc++ and libgcc libraries, which Alpine and other musl-based distributions don't install by default. Install them in the distribution as root, then retry."));
+					guidance.push(localize('remotes.wslMissingLibraries', "The Teenva Coder server needs the libstdc++ and libgcc libraries, which Alpine and other musl-based distributions don't install by default. Install them in the distribution as root, then retry."));
 					if (error.includes(WSL_INSTALL_SERVER_LIBRARIES_COMMAND) && /^[\w.-]+$/.test(remote.detail)) {
 						command = { label: localize('remotes.wslInstallLibrariesCommand', "Install libstdc++ in the distribution from PowerShell"), value: `wsl -d ${remote.detail} -u root ${WSL_INSTALL_SERVER_LIBRARIES_COMMAND}` };
 					}
 				} else if (libraryError === 'missing') {
 					unmetRequirement = true;
-					guidance.push(localize('remotes.wslMissingLibrary', "The VS Code server needs a system library that isn't installed in the distribution. Install the package that provides it as root, then retry."));
+					guidance.push(localize('remotes.wslMissingLibrary', "The Teenva Coder server needs a system library that isn't installed in the distribution. Install the package that provides it as root, then retry."));
 				} else if (failed && /download|ENOTFOUND|ECONNRESET|ETIMEDOUT|EAI_AGAIN|certificate/i.test(error)) {
 					guidance.push(localize('remotes.wslDownload', "The VS Code CLI or server couldn't be downloaded. This computer downloads the CLI and the distribution downloads the server, so check the internet connection and proxy settings of both, then retry."));
 				} else if (incompatible && !upgradeMethod || failed) {
@@ -365,7 +365,7 @@ export function getRemoteTroubleshootingGuide(remote: ICustomizationRemote, info
 					guidance.push(localize('remotes.tunnelNotFound', "This tunnel wasn't found when tunnels were last listed. It may have been deleted, or it's shared with a different account."));
 					actions.push('refresh');
 				} else if (tunnel?.hostConnectionCount === 0 || remote.availability === 'offline') {
-					guidance.push(localize('remotes.tunnelNoHost', "No computer is sharing this tunnel right now. On that computer, turn on Remote Tunnel Access in VS Code, or run the command below."));
+					guidance.push(localize('remotes.tunnelNoHost', "No computer is sharing this tunnel right now. On that computer, turn on Remote Tunnel Access in Teenva Coder, or run the command below."));
 					command = { label: localize('remotes.tunnelHostCommand', "Share the computer from a terminal on it"), value: 'code tunnel' };
 					actions.push('refresh');
 				} else if (incompatible && !upgradeMethod) {
@@ -445,7 +445,7 @@ export function getRemoteTroubleshootingGuide(remote: ICustomizationRemote, info
 				} else if (failed && /Docker is not available/i.test(error)) {
 					guidance.push(localize('remotes.containerDocker', "Docker isn't available on {0}. Start Docker Desktop or the Docker service, then retry.", container?.hostName ?? remote.detail));
 				} else if (failed && /was deleted/i.test(error)) {
-					guidance.push(localize('remotes.containerDeleted', "The container was deleted outside VS Code. Delete this Dev Container and create a new one."));
+					guidance.push(localize('remotes.containerDeleted', "The container was deleted outside Teenva Coder. Delete this Dev Container and create a new one."));
 					actions.push('deleteDevContainer');
 				} else if (failed && /is stopped/i.test(error)) {
 					guidance.push(remote.connectsWithHost

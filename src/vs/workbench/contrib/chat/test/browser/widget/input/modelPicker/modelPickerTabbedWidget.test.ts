@@ -121,7 +121,7 @@ function createAutoModel(): ILanguageModelChatMetadataAndIdentifier {
 
 function createHydraFusionModel(): ILanguageModelChatMetadataAndIdentifier {
 	const hydra = model('hydrafusion', false);
-	return { ...hydra, metadata: { ...hydra.metadata, name: 'HydraFusion', modelGroup: { id: 'copilotcli' }, detail: 'Research preview', tooltip: 'HydraFusion routes the first eligible turn and may use multiple models.' } };
+	return { ...hydra, metadata: { ...hydra.metadata, name: 'HydraFusion', modelGroup: { id: 'teenva' }, detail: 'Research preview', tooltip: 'HydraFusion routes the first eligible turn and may use multiple models.' } };
 }
 
 /** The name the agent host gives Auto when it presents it as Fusion. */
@@ -153,7 +153,7 @@ function createFusionModel(): ILanguageModelChatMetadataAndIdentifier {
 
 function createHydraFusionMaxModel(): ILanguageModelChatMetadataAndIdentifier {
 	const max = model('hydrafusion-max', false);
-	return { ...max, metadata: { ...max.metadata, name: 'HydraFusion Max', modelGroup: { id: 'copilotcli' }, detail: 'Research preview', tooltip: 'HydraFusion Max routes the first eligible turn and may use multiple models.' } };
+	return { ...max, metadata: { ...max.metadata, name: 'HydraFusion Max', modelGroup: { id: 'teenva' }, detail: 'Research preview', tooltip: 'HydraFusion Max routes the first eligible turn and may use multiple models.' } };
 }
 
 suite('TabbedModelPicker', () => {
@@ -2376,7 +2376,7 @@ suite('TabbedModelPicker', () => {
 			});
 			const gatedRow = Array.from(result.popup.querySelectorAll<HTMLElement>('.monaco-list-row'))
 				.find(row => row.querySelector('.title')?.textContent === 'Gated')!;
-			const update = gatedRow.textContent?.includes('Update VS Code');
+			const update = gatedRow.textContent?.includes('Update Teenva Coder');
 			gatedRow.click();
 			const gatedSelections = [...result.selections];
 			reopen(result);

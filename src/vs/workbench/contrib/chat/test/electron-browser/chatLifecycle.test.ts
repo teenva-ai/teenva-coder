@@ -45,7 +45,7 @@ suite('ChatLifecycle', () => {
 			{ name: 'local agent host Claude', warnings: warningsByReason(createSession(AgentSessionProviders.AgentHostClaude)) },
 			{ name: 'local agent host Codex', warnings: warningsByReason(createSession(AgentSessionProviders.AgentHostCodex)) },
 			{ name: 'dynamic local agent host', warnings: warningsByReason(createSession('agent-host-foo')) },
-			{ name: 'remote agent host', warnings: warningsByReason(createSession('remote-host-copilotcli')) },
+			{ name: 'remote agent host', warnings: warningsByReason(createSession('remote-host-teenva')) },
 			{ name: 'dynamic remote agent host', warnings: warningsByReason(createSession('remote-foo')) },
 			{ name: 'archived', warnings: warningsByReason(createSession(AgentSessionProviders.Local, AgentSessionStatus.InProgress, true)) },
 			{ name: 'completed', warnings: warningsByReason(createSession(AgentSessionProviders.Local, AgentSessionStatus.Completed)) },
@@ -176,7 +176,7 @@ suite('ChatLifecycle', () => {
 			requestMaterializing: getChatUnattendedRestartBlocker(false, [AgentSessionProviders.AgentHostCopilot], []),
 			cloudSessionInProgress: getChatUnattendedRestartBlocker(false, [], [createSession(AgentSessionProviders.Cloud)]),
 			archivedSessionInProgress: getChatUnattendedRestartBlocker(false, [], [createSession(AgentSessionProviders.Local, AgentSessionStatus.InProgress, true)]),
-			remoteSessionNeedsInput: getChatUnattendedRestartBlocker(false, [], [createSession('remote-host-copilotcli', AgentSessionStatus.NeedsInput)]),
+			remoteSessionNeedsInput: getChatUnattendedRestartBlocker(false, [], [createSession('remote-host-teenva', AgentSessionStatus.NeedsInput)]),
 		}, {
 			idle: undefined,
 			requestInProgress: 'chat.requestInProgress',

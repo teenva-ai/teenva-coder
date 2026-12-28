@@ -25,15 +25,15 @@ suite('AgentHostSessionPermissions', () => {
 
 	test('exposes exact provider choices and maps allow-all permissions without bypassing policy', () => {
 		assert.deepStrictEqual({
-			copilotOptions: getAgentHostSessionPermissionOptions('copilotcli', false, true).map(option => ({ id: option.id, label: option.label, default: option.isDefault, allowAll: option.isAllowAll, comparisonModeId: option.comparisonModeId })),
+			copilotOptions: getAgentHostSessionPermissionOptions('teenva', false, true).map(option => ({ id: option.id, label: option.label, default: option.isDefault, allowAll: option.isAllowAll, comparisonModeId: option.comparisonModeId })),
 			claudeOptions: getAgentHostSessionPermissionOptions('claude', false, true).map(option => ({ id: option.id, label: option.label, default: option.isDefault, allowAll: option.isAllowAll, comparisonModeId: option.comparisonModeId })),
 			codexOptions: getAgentHostSessionPermissionOptions('codex', false, true).map(option => ({ id: option.id, label: option.label, default: option.isDefault, allowAll: option.isAllowAll, comparisonModeId: option.comparisonModeId })),
-			copilotDefault: getAgentHostSessionPermissionConfig('copilotcli', 'default', false, true),
-			copilotAllowAll: getAgentHostSessionPermissionConfig('copilotcli', 'autoApprove', false, true),
-			copilotAssisted: getAgentHostSessionPermissionConfig('copilotcli', 'assisted', false, true),
+			copilotDefault: getAgentHostSessionPermissionConfig('teenva', 'default', false, true),
+			copilotAllowAll: getAgentHostSessionPermissionConfig('teenva', 'autoApprove', false, true),
+			copilotAssisted: getAgentHostSessionPermissionConfig('teenva', 'assisted', false, true),
 			claudeAllowAll: getAgentHostSessionPermissionConfig('claude', 'bypassPermissions', false, true),
 			codexAllowAll: getAgentHostSessionPermissionConfig('codex', 'full-access', false, true),
-			policyRestricted: getAgentHostSessionPermissionConfig('copilotcli', 'autoApprove', true, true),
+			policyRestricted: getAgentHostSessionPermissionConfig('teenva', 'autoApprove', true, true),
 			unknownPermission: getAgentHostSessionPermissionConfig('codex', 'future', false, true),
 		}, {
 			copilotOptions: [
@@ -63,7 +63,7 @@ suite('AgentHostSessionPermissions', () => {
 		});
 	});
 
-	for (const agentProvider of ['copilotcli', 'conforming-host']) {
+	for (const agentProvider of ['teenva', 'conforming-host']) {
 		test(`maps advertised approval aliases for ${agentProvider}`, () => {
 			const config: ResolveSessionConfigResult = {
 				schema: {

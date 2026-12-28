@@ -144,7 +144,7 @@ suite('AgentHostCatalogProjection', () => {
 	});
 
 	test('round trips validated remote-session origin metadata', () => {
-		const origin = { session: 'remote-host-copilotcli:/parent', chat: 'remote-host-copilotcli:/parent#peer', depth: 2 };
+		const origin = { session: 'remote-host-teenva:/parent', chat: 'remote-host-teenva:/parent#peer', depth: 2 };
 		const data = createData();
 		const encoded = encode({ ...data, _meta: { ...data._meta, [REMOTE_SESSION_ORIGIN_METADATA_KEY]: origin } });
 		const decoded = decodeAgentHostCatalogPayload(encoded.payload);
@@ -155,7 +155,7 @@ suite('AgentHostCatalogProjection', () => {
 	test('rejects mismatched remote origin session and chat identities', () => {
 		const result = encodeAgentHostCatalogPayload({
 			...createData(),
-			_meta: { [REMOTE_SESSION_ORIGIN_METADATA_KEY]: { session: 'remote-host-copilotcli:/parent', chat: 'remote-host-copilotcli:/other#peer', depth: 1 } },
+			_meta: { [REMOTE_SESSION_ORIGIN_METADATA_KEY]: { session: 'remote-host-teenva:/parent', chat: 'remote-host-teenva:/other#peer', depth: 1 } },
 		});
 		assert.strictEqual(result.ok, false);
 	});

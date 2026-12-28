@@ -186,7 +186,7 @@ suite('LocalCustomizationHarness', () => {
 				runtimeServer('fetch', 'fetch', collection('mcp.config.usrlocal', McpCollectionProvenance.UserProfile)),
 				runtimeServer('docs', 'docs', collection('plugin.file:///plugins/docs', McpCollectionProvenance.Plugin)),
 				runtimeServer('acme', 'acme', collection('acme.tools/servers', McpCollectionProvenance.Extension, new ExtensionIdentifier('acme.tools'))),
-				runtimeServer('github', 'github', collection('github.copilot-chat/github', McpCollectionProvenance.Extension, new ExtensionIdentifier('GitHub.copilot-chat'))),
+				runtimeServer('github', 'github', collection('teenva.agent-chat/github', McpCollectionProvenance.Extension, new ExtensionIdentifier('Teenva.agent-chat'))),
 			],
 			workbenchMcpServers: [new class extends mock<IWorkbenchMcpServer>() {
 				override readonly id = 'fetch';
@@ -230,7 +230,7 @@ suite('LocalCustomizationHarness', () => {
 				{ id: 'fetch', scope: 'user', description: 'Fetches pages', icon: 'https://example.com/fetch.png', definitionUri: '/home/test/mcp.json', removable: true },
 				{ id: 'docs', scope: 'user', pluginId: 'file:///plugins/docs', removable: false },
 				{ id: 'acme', scope: 'user', supplier: { kind: 'extension', id: 'acme.tools', label: 'Acme Tools' }, removable: false },
-				{ id: 'github', scope: 'application', supplier: { kind: 'extension', id: 'GitHub.copilot-chat' }, removable: false },
+				{ id: 'github', scope: 'application', supplier: { kind: 'extension', id: 'Teenva.agent-chat' }, removable: false },
 			],
 			calls: ['uninstall fetch-catalog from its catalog'],
 		});

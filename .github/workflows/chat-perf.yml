@@ -153,7 +153,7 @@ jobs:
 
       - name: Build copilot extension
         run: pnpm run compile
-        working-directory: extensions/copilot
+        working-directory: extensions/teenva-agent
 
       - name: Download Electron
         run: node build/lib/preLaunch.ts
@@ -201,7 +201,7 @@ jobs:
           name: build-output
           path: |
             out/
-            extensions/copilot/dist/
+            extensions/teenva-agent/dist/
           retention-days: 1
 
   # ── Perf comparison (split across matrix groups) ─────────────────────

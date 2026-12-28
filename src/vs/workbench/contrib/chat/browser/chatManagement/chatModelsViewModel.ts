@@ -49,7 +49,7 @@ export function getManageModelsProviderLabel(model: ILanguageModel): string {
 }
 
 /** Provider groups that are labelled "Teenva AI" in the list, whichever harness publishes them. */
-const COPILOT_PROVIDER_GROUPS = new Set(['copilot', 'copilotcli']);
+const COPILOT_PROVIDER_GROUPS = new Set(['copilot', 'teenva']);
 
 function isCopilotProvider(provider: ILanguageModelProvider): boolean {
 	return !!provider.vendor.isDefault

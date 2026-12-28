@@ -71,7 +71,7 @@ class TestMigrationTelemetryService extends mock<ICustomizationMigrationTelemetr
 	}
 }
 
-function createSession(name: string, withWorkspace = true, scheme = 'agent-host-copilotcli'): ITestSessionWithChat {
+function createSession(name: string, withWorkspace = true, scheme = 'agent-host-teenva'): ITestSessionWithChat {
 	return new class extends mock<ITestSessionWithChat>() {
 		override readonly resource = URI.from({ scheme, path: `/${name}` });
 		override readonly workspace = constObservable(withWorkspace ? new class extends mock<ISessionWorkspace>() {
@@ -292,7 +292,7 @@ suite('NewChatMigrationNotice', () => {
 		const env = setup([CustomizationMigrationType.PromptFiles]);
 		storeIgnoredCustomizationMigrationGroupKeys(env.storage, new Set([
 			getCustomizationMigrationGroupIgnoreKey(
-				'agent-host-copilotcli',
+				'agent-host-teenva',
 				CustomizationMigrationCategoryId.PromptFiles,
 				PromptsStorage.local,
 				URI.file('/worktrees/one'),
@@ -373,7 +373,7 @@ suite('NewChatMigrationNotice', () => {
 		const loading = observableValue('loading', false);
 		const workspace = env.session.get()!.workspace;
 		const draft = (name: string) => new class extends mock<ITestSessionWithChat>() {
-			override readonly resource = URI.parse(`agent-host-copilotcli:/${name}`);
+			override readonly resource = URI.parse(`agent-host-teenva:/${name}`);
 			override readonly workspace = workspace;
 			override readonly loading = loading;
 			override readonly isCreated = constObservable(false);

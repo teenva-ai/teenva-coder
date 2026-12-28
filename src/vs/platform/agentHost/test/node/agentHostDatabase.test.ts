@@ -217,7 +217,7 @@ async function createUpstreamVersion4Database(path: string): Promise<void> {
 				modified_time INTEGER NOT NULL DEFAULT 0
 			);
 			CREATE TABLE metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
-			INSERT INTO sessions VALUES ('copilotcli:/upstream-v4', 'copilotcli', 10, 0, 'explicit', 20);
+			INSERT INTO sessions VALUES ('teenva:/upstream-v4', 'teenva', 10, 0, 'explicit', 20);
 			PRAGMA user_version = 4;
 		`);
 	} finally {
@@ -250,7 +250,7 @@ suite('AgentHostDatabase sessions_v2', () => {
 		const session = 'session://disk-usage';
 		const worktree = 'file:///worktree';
 		database = new AgentHostDatabase(path);
-		await database.registerSessionV2(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+		await database.registerSessionV2(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 		const revision = (await database.getWorktreeDiskUsageRevision(session, worktree))!;
 		await database.writeWorktreeDiskUsage(session, worktree, revision, 0);
 		await database.close();
@@ -275,7 +275,7 @@ suite('AgentHostDatabase sessions_v2', () => {
 		const worktree = 'file:///worktree';
 		database = new AgentHostDatabase(path);
 		for (const resource of [session, coOwner]) {
-			await database.registerSessionV2(resource, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+			await database.registerSessionV2(resource, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 		}
 		await database.importSessionState(session, {
 			importVersion: 1, importedAt: 1, values: {}, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true,
@@ -304,7 +304,7 @@ suite('AgentHostDatabase sessions_v2', () => {
 		const worktree = 'file:///worktree';
 		database = new AgentHostDatabase(path);
 		for (const resource of [session, other]) {
-			await database.registerSessionV2(resource, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+			await database.registerSessionV2(resource, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 		}
 		const revision = (await database.getWorktreeDiskUsageRevision(session, worktree))!;
 		const generation = await database.getRegistrationGeneration();
@@ -342,7 +342,7 @@ suite('AgentHostDatabase sessions_v2', () => {
 			const other = 'session://other';
 			database = new AgentHostDatabase(path);
 			for (const resource of [session, other]) {
-				await database.registerSessionV2(resource, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+				await database.registerSessionV2(resource, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 				await database.writeWorktreeDiskUsage(resource, `${resource}/worktree`, 'revision', 42);
 			}
 			if (operation === 'tombstone') {
@@ -352,7 +352,7 @@ suite('AgentHostDatabase sessions_v2', () => {
 			} else if (operation === 'unregisterV2') {
 				await database.unregisterSessionV2(session);
 			} else {
-				await database.excludeSessionV2({ provider: 'copilotcli', session, reason: 'staleExternal', fingerprint: 'test' }, {
+				await database.excludeSessionV2({ provider: 'teenva', session, reason: 'staleExternal', fingerprint: 'test' }, {
 					identity: await database.getSessionV2Registration(session), catalog: undefined,
 				});
 			}
@@ -371,7 +371,7 @@ suite('AgentHostDatabase sessions_v2', () => {
 	test('invalidating a worktree size leaves other metadata and worktrees unchanged', async () => {
 		database = new AgentHostDatabase(join(temporaryDirectory!, 'agent-host.db'));
 		const session = 'session://disk-usage';
-		await database.registerSessionV2(session, { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: true });
+		await database.registerSessionV2(session, { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: true });
 		await database.setSessionAgentMergeEnabled(session, true);
 		await database.writeWorktreeDiskUsage(session, 'file:///worktree', 'revision', 42);
 		await database.writeWorktreeDiskUsage(session, 'file:///other', 'revision', 64);
@@ -929,12 +929,12 @@ suite('AgentHostDatabase sessions_v2', () => {
 		database = new AgentHostDatabase(path);
 
 		assert.deepStrictEqual({
-			registration: await database.getSessionV2Registration('copilotcli:/upstream-v4'),
-			catalog: await database.getSessionV2('copilotcli:/upstream-v4'),
+			registration: await database.getSessionV2Registration('teenva:/upstream-v4'),
+			catalog: await database.getSessionV2('teenva:/upstream-v4'),
 		}, {
 			registration: {
-				session: 'copilotcli:/upstream-v4',
-				provider: 'copilotcli',
+				session: 'teenva:/upstream-v4',
+				provider: 'teenva',
 				startTime: 10,
 				modifiedTime: 20,
 				external: false,
@@ -992,7 +992,7 @@ suite('AgentHostDatabase sessions_v2', () => {
 
 		await execRaw('DROP TABLE pending_worktree_removals');
 		database = new AgentHostDatabase(path);
-		const registration = await database.getSessionV2Registration('copilotcli:/upstream-v4');
+		const registration = await database.getSessionV2Registration('teenva:/upstream-v4');
 		await database.close();
 		database = undefined;
 
@@ -1002,8 +1002,8 @@ suite('AgentHostDatabase sessions_v2', () => {
 				tables: ['metadata', 'pending_worktree_removals', 'sessions'],
 			},
 			registration: {
-				session: 'copilotcli:/upstream-v4',
-				provider: 'copilotcli',
+				session: 'teenva:/upstream-v4',
+				provider: 'teenva',
 				startTime: 10,
 				modifiedTime: 20,
 				external: false,

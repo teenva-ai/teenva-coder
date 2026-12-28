@@ -225,7 +225,7 @@ export function createApp(options: ApplicationOptions, optionsTransform?: (opts:
 /**
  * Pre-seed the default profile's storage DB so the
  * `BuiltinChatExtensionEnablementMigration` does not disable the built-in
- * copilot-chat extension on a fresh per-run profile. Without this, the first
+ * agent-chat extension on a fresh per-run profile. Without this, the first
  * chat send routes through chat-setup's install path, which fails for a merely
  * disabled built-in ("...is a built-in extension and not allowed to be
  * installed") and surfaces a "try again" dialog before the retry recovers.
@@ -287,7 +287,7 @@ export function getCopilotSmokeTestEnv(mockServer?: MockLlmServer, opts?: { user
 	// from the user's real `~/.copilot/` by pointing `XDG_STATE_HOME` at a
 	// sibling of the per-run `userDataDir`. The extension's `getCopilotHome()`
 	// / `getCopilotCLISessionStateDir()` (in
-	// `extensions/copilot/src/extension/chatSessions/copilotcli/node/cliHelpers.ts`)
+	// `extensions/teenva-agent/src/extension/chatSessions/teenva/node/cliHelpers.ts`)
 	// and the underlying CLI SDK both anchor to `XDG_STATE_HOME/.copilot/`
 	// when that env var is set, otherwise to `~/.copilot/`. Pinning it under
 	// the per-run `userDataDir` means the smoke-test cleanup (which removes
@@ -467,7 +467,7 @@ export async function retry<T>(task: ITask<Promise<T>>, delay: number, retries: 
  *    was `.disabled`, missing, or covered by an overlay when the test gave up.
  *  - The tail (last 80 lines) of the `GitHub Copilot Chat.log` extension
  *    host log for every `window*` directory under the suite logs that has
- *    an `exthost/GitHub.copilot-chat/` subfolder. This surfaces extension-side
+ *    an `exthost/Teenva.agent-chat/` subfolder. This surfaces extension-side
  *    errors directly in the runner log so a CI failure does not require
  *    downloading the per-platform `logs-*-*-1` artifact.
  *  - The Copilot runtime (`@github/copilot` CLI) `process-*.log` files: the
@@ -531,7 +531,7 @@ export async function dumpFailureDiagnostics(
 			logger.log(`[${label}] no window* directories found under ${logsPath}`);
 		}
 		for (const w of windowDirs) {
-			const chatLogPath = join(logsPath, w, 'exthost', 'GitHub.copilot-chat', 'GitHub Copilot Chat.log');
+			const chatLogPath = join(logsPath, w, 'exthost', 'Teenva.agent-chat', 'GitHub Copilot Chat.log');
 			try {
 				const stat = await fs.promises.stat(chatLogPath);
 				const content = await fs.promises.readFile(chatLogPath, 'utf8');

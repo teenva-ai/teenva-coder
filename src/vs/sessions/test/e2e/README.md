@@ -18,7 +18,7 @@ runs through the real code paths.
 | `IChatEntitlementService` | Returns `ChatEntitlement.Free` | No real Copilot account in CI |
 | `IDefaultAccountService` | Returns a fake signed-in account | Hides the "Sign In" button |
 | `IGitService` | Resolves immediately (no 10s barrier) | No real git extension in web tests |
-| Chat agents (`copilotcli`, etc.) | Canned keyword-matched responses with `textEdit` progress items | No real LLM backend |
+| Chat agents (`teenva`, etc.) | Canned keyword-matched responses with `textEdit` progress items | No real LLM backend |
 | `mock-fs://` FileSystemProvider | `InMemoryFileSystemProvider` registered directly in the workbench (not extension host) | Must be available before any service tries to resolve workspace files |
 | GitHub authentication | Always-signed-in mock provider (extension) | No real OAuth flow |
 | PR commands (Create/Open/Merge) | No-op handlers that log and show info messages (extension) | No real GitHub API |
@@ -61,14 +61,14 @@ Everything downstream uses real service implementations.
 ### PR Button Flow
 
 ```
-Create PR button clicked → github.copilot.chat.createPullRequestCopilotCLIAgentSession.createPR
+Create PR button clicked → teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR
   → Mock extension logs and shows info message
 ```
 
 The PR buttons (Create PR, Open PR, Merge) are contributed via the mock
-extension's `package.json` menus, gated by `chatSessionType == copilotcli`.
+extension's `package.json` menus, gated by `chatSessionType == teenva`.
 The `chatSessionType` context key is derived from the session URI scheme
-(`getChatSessionType()`), which returns `copilotcli` for mock sessions.
+(`getChatSessionType()`), which returns `teenva` for mock sessions.
 
 ### Why the FileSystem Provider Is Registered in the Workbench
 

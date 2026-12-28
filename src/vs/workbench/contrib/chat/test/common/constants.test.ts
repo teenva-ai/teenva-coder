@@ -1163,7 +1163,7 @@ suite('ChatConfiguration defaults', () => {
 
 	test('remote agent host is only usable when its contribution is registered in this window', () => {
 		const configurationService = new TestConfigurationService();
-		const remoteType = 'remote-example-host-copilotcli';
+		const remoteType = 'remote-example-host-teenva';
 		const storageService = disposables.add(new TestStorageService());
 		storeUserSelectedSessionType(storageService, remoteType);
 

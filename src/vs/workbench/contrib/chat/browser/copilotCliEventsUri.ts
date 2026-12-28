@@ -10,13 +10,13 @@ import { parseRemoteAgentHostSessionTypeAuthority } from '../../../../platform/a
 import { agentHostAuthority, fromAgentHostUri, toAgentHostUri } from '../../../../platform/agentHost/common/agentHostUri.js';
 import { IRemoteAgentHostConnectionInfo } from '../../../../platform/agentHost/common/remoteAgentHostService.js';
 
-// Scheme conventions for `copilotcli` chat sessions:
-// - Local AH:  `agent-host-copilotcli:/<id>`         (LOCAL_RESOURCE_SCHEME_PREFIX + provider)
-// - Remote AH: `remote-<auth>-copilotcli:/<id>`      (remoteAgentHostSessionTypeId, agent.provider = 'copilotcli')
-// - EH CLI ext: `copilotcli:/<id>`                   (extension's own session type)
-// The copilot agent reports its provider id as `copilotcli` on every host, so
-// the local, remote and EH schemes all carry the `copilotcli` token.
-const COPILOT_CLI_PROVIDER = 'copilotcli';
+// Scheme conventions for `teenva` chat sessions:
+// - Local AH:  `agent-host-teenva:/<id>`         (LOCAL_RESOURCE_SCHEME_PREFIX + provider)
+// - Remote AH: `remote-<auth>-teenva:/<id>`      (remoteAgentHostSessionTypeId, agent.provider = 'teenva')
+// - EH CLI ext: `teenva:/<id>`                   (extension's own session type)
+// The copilot agent reports its provider id as `teenva` on every host, so
+// the local, remote and EH schemes all carry the `teenva` token.
+const COPILOT_CLI_PROVIDER = 'teenva';
 export const COPILOT_CLI_LOCAL_AH_SCHEME = `agent-host-${COPILOT_CLI_PROVIDER}`;
 export const COPILOT_CLI_EH_SCHEME = COPILOT_CLI_PROVIDER;
 /** Agent-host provider id for Copilot CLI, used to build backend (AHP channel) session URIs. */
@@ -27,7 +27,7 @@ export const COPILOT_CLI_AGENT_PROVIDER = COPILOT_CLI_PROVIDER;
  *
  * Used for both the local Agent Host Copilot CLI provider and the
  * extension-host Copilot CLI provider, which share the same on-disk layout
- * and the same chat session URI shape (`copilotcli:/<rawId>`).
+ * and the same chat session URI shape (`teenva:/<rawId>`).
  */
 export function buildLocalEventsUri(copilotHome: URI, rawSessionId: string): URI {
 	return joinPath(copilotHome, 'session-state', rawSessionId, 'events.jsonl');
@@ -95,8 +95,8 @@ export function buildRemoteCopilotLogsUri(connection: IRemoteAgentHostConnection
 
 /**
  * Parses the connection authority out of a remote AH chat session scheme
- * of the form `remote-<authority>-copilotcli`. Returns `undefined` for
- * any other scheme, including the local `copilotcli` scheme.
+ * of the form `remote-<authority>-teenva`. Returns `undefined` for
+ * any other scheme, including the local `teenva` scheme.
  */
 export function parseRemoteAuthorityFromScheme(scheme: string): string | undefined {
 	return parseRemoteAgentHostSessionTypeAuthority(scheme, COPILOT_CLI_PROVIDER);
@@ -125,8 +125,8 @@ export function getCopilotCliSessionRawId(sessionResource: URI | undefined): str
  * archive state, and opening it probes adoption with a fallback to the legacy
  * session. With no legacy row (its provider retired), the agent-host row stays.
  *
- * Only `copilotcli:` rows are ever matched against `agent-host-copilotcli:` rows.
- * A remote agent-host session (`remote-<authority>-copilotcli:`) shares the
+ * Only `teenva:` rows are ever matched against `agent-host-teenva:` rows.
+ * A remote agent-host session (`remote-<authority>-teenva:`) shares the
  * Copilot CLI session type and can carry the same raw id as a local one, but is
  * a different session and must never be deduped against it.
  */

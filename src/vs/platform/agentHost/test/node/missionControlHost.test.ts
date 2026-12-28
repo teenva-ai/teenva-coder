@@ -479,7 +479,7 @@ suite('Mission Control host integration', () => {
 		const session = 'ahp-session:/repository';
 		const project = { uri: folder.toString(), displayName: 'checkout' };
 		f.state.restoreSession({
-			resource: session, defaultChat: buildDefaultChatUri(session), provider: 'copilotcli', title: 'Repository',
+			resource: session, defaultChat: buildDefaultChatUri(session), provider: 'teenva', title: 'Repository',
 			status: SessionStatus.Idle, createdAt: '2026-10-15T00:00:00Z', modifiedAt: '2026-10-15T00:00:00Z',
 			project, workingDirectories: [folder.toString()],
 		}, [], creationTimeChatStorageResource);
@@ -500,7 +500,7 @@ suite('Mission Control host integration', () => {
 		const session = 'ahp-session:/without-repository';
 		const project = { uri: URI.file('/checkout').toString(), displayName: 'checkout' };
 		f.state.restoreSession({
-			resource: session, defaultChat: buildDefaultChatUri(session), provider: 'copilotcli', title: 'Repository',
+			resource: session, defaultChat: buildDefaultChatUri(session), provider: 'teenva', title: 'Repository',
 			status: SessionStatus.Idle, createdAt: '2026-10-15T00:00:00Z', modifiedAt: '2026-10-15T00:00:00Z',
 			project, workingDirectories: [project.uri],
 		}, [], creationTimeChatStorageResource);
@@ -513,8 +513,8 @@ suite('Mission Control host integration', () => {
 		}, { projects: [undefined], localProject: project });
 	});
 
-	for (const session of ['ahp-session:/draft', 'copilotcli:/draft']) {
-		const summary = { resource: session, provider: 'copilotcli', title: '', status: SessionStatus.Idle, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z', defaultChat: buildDefaultChatUri(session) };
+	for (const session of ['ahp-session:/draft', 'teenva:/draft']) {
+		const summary = { resource: session, provider: 'teenva', title: '', status: SessionStatus.Idle, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z', defaultChat: buildDefaultChatUri(session) };
 
 		test(`does not mirror an abandoned provisional draft (${session})`, () => {
 			const f = createMirror();
@@ -553,7 +553,7 @@ suite('Mission Control host integration', () => {
 	test('continues mirroring restored sessions even when their history is empty', async () => {
 		const f = createMirror();
 		const session = 'ahp-session:/restored';
-		f.state.restoreSession({ resource: session, defaultChat: buildDefaultChatUri(session), provider: 'copilotcli', title: 'Restored', status: SessionStatus.Idle, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z' }, [], creationTimeChatStorageResource);
+		f.state.restoreSession({ resource: session, defaultChat: buildDefaultChatUri(session), provider: 'teenva', title: 'Restored', status: SessionStatus.Idle, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z' }, [], creationTimeChatStorageResource);
 		f.state.dispatchServerAction(session, { type: ActionType.SessionTitleChanged, title: 'Renamed' });
 		await f.publisher.registerSession(session);
 		f.clock.runAll();
@@ -581,7 +581,7 @@ suite('Mission Control host integration', () => {
 				return { data: {} };
 			});
 			store.add(toDisposable(() => requestApi.restore()));
-			f.state.restoreSession({ resource: session, defaultChat: buildDefaultChatUri(session), provider: 'copilotcli', title: 'Archived', status: SessionStatus.Idle | SessionStatus.IsArchived, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z' }, [], creationTimeChatStorageResource);
+			f.state.restoreSession({ resource: session, defaultChat: buildDefaultChatUri(session), provider: 'teenva', title: 'Archived', status: SessionStatus.Idle | SessionStatus.IsArchived, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z' }, [], creationTimeChatStorageResource);
 			f.state.dispatchServerAction(session, { type: ActionType.SessionTitleChanged, title: 'Renamed' });
 			await f.publisher.registerSession(session);
 			await f.clock.tickAsync(2_100);
@@ -618,7 +618,7 @@ suite('Mission Control host integration', () => {
 			return { data: {} };
 		});
 		store.add(toDisposable(() => requestApi.restore()));
-		f.state.restoreSession({ resource: session, defaultChat: buildDefaultChatUri(session), provider: 'copilotcli', title: 'Archiving', status: SessionStatus.Idle, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z' }, [], creationTimeChatStorageResource);
+		f.state.restoreSession({ resource: session, defaultChat: buildDefaultChatUri(session), provider: 'teenva', title: 'Archiving', status: SessionStatus.Idle, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z' }, [], creationTimeChatStorageResource);
 		f.state.dispatchServerAction(session, { type: ActionType.SessionTitleChanged, title: 'Renamed' });
 		await f.publisher.registerSession(session);
 		await f.clock.tickAsync(10);
@@ -654,13 +654,13 @@ suite('Mission Control host integration', () => {
 		}, { constructed: true, enabled: false, environmentId: undefined, requests: 0, handlers: 0 });
 	});
 
-	for (const session of ['ahp-session:/external', 'copilotcli:/external']) {
+	for (const session of ['ahp-session:/external', 'teenva:/external']) {
 		test(`does not mirror external session actions (${session})`, () => {
 			const f = createMirror();
 			const register = sinon.spy(f.publisher, 'registerSession');
 			store.add(toDisposable(() => register.restore()));
 			f.state.restoreSession({
-				resource: session, defaultChat: buildDefaultChatUri(session), provider: 'copilotcli', title: 'External',
+				resource: session, defaultChat: buildDefaultChatUri(session), provider: 'teenva', title: 'External',
 				status: SessionStatus.Idle, createdAt: '2026-10-07T18:00:00Z', modifiedAt: '2026-10-07T18:00:00Z',
 				_meta: withSessionExternal(undefined, true),
 			}, [], creationTimeChatStorageResource);
@@ -769,7 +769,7 @@ suite('Mission Control host integration', () => {
 		const handlerCreation = creations.getCalls().find(call => call.args[0] === ProtocolServerHandler);
 		assert.ok(handlerCreation);
 		const config = handlerCreation.args[4] as IProtocolServerConfig;
-		const summary = { resource: 'ahp-session:/external', provider: 'copilotcli', title: 'External', status: SessionStatus.Idle, createdAt: '2026-10-18T00:00:00Z', modifiedAt: '2026-10-18T00:00:00Z' };
+		const summary = { resource: 'ahp-session:/external', provider: 'teenva', title: 'External', status: SessionStatus.Idle, createdAt: '2026-10-18T00:00:00Z', modifiedAt: '2026-10-18T00:00:00Z' };
 		assert.deepStrictEqual({
 			hostManagement: config.allowExtensionMethods,
 			diagnosticLogs: config.otlpLogEmitter,
@@ -782,7 +782,7 @@ suite('Mission Control host integration', () => {
 			externalVisible: config.sessionSummaryFilter?.({ ...summary, _meta: withSessionExternal(undefined, true) }),
 			adoptedVisible: config.sessionSummaryFilter?.({ ...summary, _meta: withSessionExternal(undefined, false) }),
 			internalVisible: config.sessionSummaryFilter?.(summary),
-		}, { hostManagement: true, diagnosticLogs: undefined, modelProviders: ['copilotcli'], completionTriggerCharacters: ['/', '@'], terminalCommandPrefix: '!', ahpLogDirectory: 'file:///mission-control-test-logs/ahp', sessionConfig: true, sessionList: true, externalVisible: false, adoptedVisible: true, internalVisible: true });
+		}, { hostManagement: true, diagnosticLogs: undefined, modelProviders: ['teenva'], completionTriggerCharacters: ['/', '@'], terminalCommandPrefix: '!', ahpLogDirectory: 'file:///mission-control-test-logs/ahp', sessionConfig: true, sessionList: true, externalVisible: false, adoptedVisible: true, internalVisible: true });
 	});
 
 	test('keeps the browsing default and recent project catalogue separate from filesystem grants', () => {
@@ -827,9 +827,9 @@ suite('Mission Control host integration', () => {
 		const creations = sinon.spy(instantiation, 'createInstance');
 		store.add(toDisposable(() => creations.restore()));
 		instantiation.stubInstance(ProtocolServerHandler, new class extends mock<ProtocolServerHandler>() { override dispose(): void { } }());
-		const session = 'copilotcli:/content-session';
+		const session = 'teenva:/content-session';
 		const peer = 'ahp-chat:/content-peer';
-		const origin = 'copilotcli:/content-origin';
+		const origin = 'teenva:/content-origin';
 		const state = new class extends mock<AgentHostStateManager>() {
 			override getOverlaySessionSummaries() { return [{ resource: session } as SessionSummary]; }
 			override getSessionState() { return { chats: [{ resource: buildDefaultChatUri(session) }, { resource: peer }] } as ISessionWithDefaultChat; }
@@ -1006,7 +1006,7 @@ suite('Mission Control host integration', () => {
 		const state = store.add(new AgentHostStateManager(new NullLogService()));
 		const session = URI.parse('ahp-session:/opaque-native-conversation');
 		const now = new Date().toISOString();
-		state.createSession({ resource: session.toString(), provider: 'copilotcli', title: 'Test', status: SessionStatus.Idle, createdAt: now, modifiedAt: now, defaultChat: buildDefaultChatUri(session.toString()) });
+		state.createSession({ resource: session.toString(), provider: 'teenva', title: 'Test', status: SessionStatus.Idle, createdAt: now, modifiedAt: now, defaultChat: buildDefaultChatUri(session.toString()) });
 		const defaultChat = state.getSessionSummary(session.toString())?.defaultChat;
 		assert.ok(defaultChat);
 		const chat = URI.parse(defaultChat);
@@ -1152,7 +1152,7 @@ suite('Mission Control host integration', () => {
 		}();
 		const providers = new class extends mock<IAgentHostProviderService>() {
 			override getProvider(id: string): IAgent | undefined {
-				return id === 'copilotcli' ? copilotProvider : undefined;
+				return id === 'teenva' ? copilotProvider : undefined;
 			}
 		}();
 		const copilotApi = new class extends mock<ICopilotApiService>() {
@@ -1204,7 +1204,7 @@ suite('Mission Control host integration', () => {
 		}();
 		const providers = new class extends mock<IAgentHostProviderService>() {
 			override getProvider(id: string): IAgent | undefined {
-				return id === 'copilotcli' ? copilotProvider : undefined;
+				return id === 'teenva' ? copilotProvider : undefined;
 			}
 		}();
 		const copilotApi = new class extends mock<ICopilotApiService>() {

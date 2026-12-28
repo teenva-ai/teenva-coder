@@ -1995,8 +1995,8 @@ suite('NewChatWidget', () => {
 				isQuickChat: constObservable(isQuickChat),
 				workspace: constObservable(isQuickChat ? undefined : upcastPartial<ISessionWorkspace>({ folders: [{ root: folder, workingDirectory: folder, name: 'project', description: undefined }] })),
 			});
-			const session = observableValue<ITestSessionWithChat | undefined>('session', createDraft(remote.id, 'copilotcli', quickChat));
-			const type = { id: 'copilotcli', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.GitHub };
+			const session = observableValue<ITestSessionWithChat | undefined>('session', createDraft(remote.id, 'teenva', quickChat));
+			const type = { id: 'teenva', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.GitHub };
 			const remoteTarget = { providerId: remote.id, sessionType: type };
 			const localTarget = { providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: type };
 			const cloudTarget = { providerId: 'cloud', sessionType: { ...type, id: 'cloud' } };
@@ -2114,8 +2114,8 @@ suite('NewChatWidget', () => {
 					noWorkspaceSelected: state.noWorkspaceSelected,
 					opened: state.opened,
 				}, {
-					providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: 'copilotcli', noWorkspaceSelected: true,
-					opened: [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, ...(optOutEnabled ? { sessionTypeId: 'copilotcli' } : undefined) }],
+					providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: 'teenva', noWorkspaceSelected: true,
+					opened: [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, ...(optOutEnabled ? { sessionTypeId: 'teenva' } : undefined) }],
 				});
 			});
 		}
@@ -2278,7 +2278,7 @@ suite('NewChatWidget', () => {
 			state.opened.length = 0;
 			const open = Reflect.get(NewChatWidget.prototype, '_openQuickChat') as (this: NewChatWidget) => ITestSessionWithChat | undefined;
 			open.call(state.widget);
-			assert.deepStrictEqual(state.opened, [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'copilotcli' }]);
+			assert.deepStrictEqual(state.opened, [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'teenva' }]);
 		});
 
 		test('reseeding a draft whose harness disappeared uses another harness on the same provider', async () => {
@@ -2317,7 +2317,7 @@ suite('NewChatWidget', () => {
 				replacement: getWorkspaceOptOutTarget.call(state.targetHarness, environment, state.session.get()),
 				legacy: getWorkspaceOptOutTarget.call(state.targetHarness, undefined, state.session.get()),
 			}, {
-				replacement: { providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'copilotcli' }, legacy: undefined,
+				replacement: { providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'teenva' }, legacy: undefined,
 			});
 		});
 
@@ -2334,7 +2334,7 @@ suite('NewChatWidget', () => {
 				cloud: getWorkspaceOptOutTarget.call(state.targetHarness, cloud, undefined),
 				container: getWorkspaceOptOutTarget.call(state.targetHarness, container, undefined),
 			}, {
-				preferred: { providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'copilotcli' },
+				preferred: { providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionTypeId: 'teenva' },
 				fallback: { providerId: LOCAL_AGENT_HOST_PROVIDER_ID },
 				unsupported: undefined, cloud: undefined, container: undefined,
 			});
@@ -2347,7 +2347,7 @@ suite('NewChatWidget', () => {
 				const provider = new class extends mock<ISessionsProvider>() {
 					override readonly id = LOCAL_AGENT_HOST_PROVIDER_ID;
 					override readonly supportsQuickChats = true;
-					override readonly sessionTypes = ['copilotcli', 'claude'].map(id => ({
+					override readonly sessionTypes = ['teenva', 'claude'].map(id => ({
 						id, label: id, icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.GitHub,
 					}));
 					override readonly onDidChangeSessions = Event.None;
@@ -7344,7 +7344,7 @@ suite('NewChatWidget', () => {
 
 				const handle = Reflect.get(NewChatWidget.prototype, '_handleWorktreeSendChoice') as (this: object, request: IChatSubmitRequest) => Promise<boolean>;
 				const getControl = Reflect.get(NewChatWidget.prototype, '_getWorktreeSendChoiceControl') as (this: object) => HTMLElement | undefined;
-				const draft = URI.parse('agent-host-copilotcli:/untitled-draft');
+				const draft = URI.parse('agent-host-teenva:/untitled-draft');
 				const folder = URI.file('/repo');
 
 				/** A composer of a draft of `/repo` that would work in it, whose provider answers with `answer` once asked. */
@@ -7414,7 +7414,7 @@ suite('NewChatWidget', () => {
 					return {
 						calls, answer, unregister: () => registration.dispose(),
 						/** The composer moves to another draft, as the user picks another workspace. */
-						switchDraft: () => current.set(upcastPartial<ISession>({ sessionId: 'other', resource: URI.parse('agent-host-copilotcli:/untitled-other') }), undefined),
+						switchDraft: () => current.set(upcastPartial<ISession>({ sessionId: 'other', resource: URI.parse('agent-host-teenva:/untitled-other') }), undefined),
 						close: () => { store.isDisposed = true; },
 						/** Sends the draft's first request as the composer does, through its submit handler; the result is whether the handler took it. */
 						send: (resource: URI = draft) => handle.call(harness, { sessionResource: resource, input: 'hello' }),
@@ -7441,7 +7441,7 @@ suite('NewChatWidget', () => {
 						requestedPlacement: await asked({ placement: true }),
 						noRecentChat: await asked({ recent: false }),
 						noControl: await asked({ control: false }),
-						anotherChat: await asked({}, URI.parse('agent-host-copilotcli:/untitled-other')),
+						anotherChat: await asked({}, URI.parse('agent-host-teenva:/untitled-other')),
 					}, { noProvider: none, aiOff: none, worktreeSupportOff: none, quickChat: none, noNewWorktree: none, newWorktree: none, userChose: none, requestedPlacement: none, noRecentChat: none, noControl: none, anotherChat: none });
 				});
 
@@ -7470,7 +7470,7 @@ suite('NewChatWidget', () => {
 					const asking = target();
 					current = picker;
 					const inPicker = target();
-					pending.set(URI.parse('agent-host-copilotcli:/untitled-other'), undefined);
+					pending.set(URI.parse('agent-host-teenva:/untitled-other'), undefined);
 					const anotherDraft = target();
 					pending.set(draft, undefined);
 					registration.dispose();
@@ -7481,7 +7481,7 @@ suite('NewChatWidget', () => {
 
 				test('ends the question about its draft unanswered only through the control its callout shows on: as that composer shows another draft, or as the control goes with no other control of the draft to show on; other controls do not end it', async () => {
 					const mark = Reflect.get(NewChatWidget.prototype, '_markWorktreeSendChoiceTarget') as (this: object, element: HTMLElement) => IDisposable;
-					const other = URI.parse('agent-host-copilotcli:/untitled-other');
+					const other = URI.parse('agent-host-teenva:/untitled-other');
 					const results: Record<string, unknown> = {};
 					for (const how of ['retargetAnchor', 'disposeAnchorAlone', 'disposeAnchorWithOther', 'replaceAnchor', 'retargetOther', 'disposeOther', 'retargetAuxiliary', 'disposeAuxiliary'] as const) {
 						const store = disposables.add(new DisposableStore());
@@ -7659,7 +7659,7 @@ suite('NewChatWidget', () => {
 				test('tells drafts apart by their exact resource, also where only the case of their path differs: a control of the other draft is not the target, and the anchor that shows it ends the question', () => {
 					const mark = Reflect.get(NewChatWidget.prototype, '_markWorktreeSendChoiceTarget') as (this: object, element: HTMLElement) => IDisposable;
 					const store = disposables.add(new DisposableStore());
-					const upperCase = URI.parse('agent-host-copilotcli:/untitled-DRAFT');
+					const upperCase = URI.parse('agent-host-teenva:/untitled-DRAFT');
 					const pending = observableValue<URI | undefined>('pendingSendChoice', draft);
 					const onDidShow = store.add(new Emitter<URI>());
 					const cancelled: string[] = [];
@@ -9515,7 +9515,7 @@ suite('NewChatWidget', () => {
 					model('codex-model'),
 					{ ...model('fusion'), metadata: { ...model('auto').metadata, autoModelFusion: true } },
 					model('auto'),
-					{ ...model('hydrafusion'), metadata: { ...model('hydrafusion').metadata, modelGroup: { id: 'copilotcli' } } },
+					{ ...model('hydrafusion'), metadata: { ...model('hydrafusion').metadata, modelGroup: { id: 'teenva' } } },
 				],
 			},
 		};
@@ -9617,7 +9617,7 @@ suite('NewChatWidget', () => {
 			const loading = observableValue('loading', false);
 			const models = observableValue('models', ['one', 'two']);
 			const draft = (sessionId: string, isQuickChat = false) => upcastPartial<ISession>({
-				sessionId, providerId: 'provider', sessionType: 'copilotcli', loading,
+				sessionId, providerId: 'provider', sessionType: 'teenva', loading,
 				isQuickChat: constObservable(isQuickChat),
 			});
 			const session = observableValue<ISession | undefined>('session', draft('first-workspace'));
@@ -9707,7 +9707,7 @@ suite('NewChatWidget', () => {
 			selection.finish();
 			const workspace = URI.file('/workspace');
 			const session = upcastPartial<ITestSessionWithChat>({
-				sessionId: 'draft', sessionType: 'copilotcli', providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
+				sessionId: 'draft', sessionType: 'teenva', providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
 				mode: constObservable({ id: 'file:///agents/reviewer.agent.md', kind: 'agent' }),
 				isQuickChat: constObservable(quickChat),
 			});
@@ -9747,11 +9747,11 @@ suite('NewChatWidget', () => {
 				_getComparisonBranch: () => 'feature',
 				_newChatInput: {
 					resolveComparisonModel: (id: string) => {
-						const sessionType = id.startsWith('claude') ? 'claude' : id.startsWith('codex') ? 'codex' : 'copilotcli';
+						const sessionType = id.startsWith('claude') ? 'claude' : id.startsWith('codex') ? 'codex' : 'teenva';
 						return {
 							sessionType: {
 								id: sessionType,
-								label: sessionType === 'copilotcli' ? 'Copilot' : sessionType === 'claude' ? 'Claude' : 'Codex',
+								label: sessionType === 'teenva' ? 'Copilot' : sessionType === 'claude' ? 'Claude' : 'Codex',
 								icon: Codicon.robot,
 								authRequirement: SessionTypeAuthRequirement.None,
 								supportsWorktreeConfiguration: !quickChat,
@@ -9784,12 +9784,12 @@ suite('NewChatWidget', () => {
 								? { id: 'full-access', label: 'Full Access', description: '', locked: permissionLocked }
 								: { id: 'autoApprove', label: 'Allow all', description: '', comparisonModeId: 'autopilot', locked: permissionLocked },
 						getSessionTypes: () => [
-							{ id: 'copilotcli', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.GitHub, supportsWorktreeConfiguration: true },
+							{ id: 'teenva', label: 'Copilot', icon: Codicon.copilot, authRequirement: SessionTypeAuthRequirement.GitHub, supportsWorktreeConfiguration: true },
 							{ id: 'claude', label: 'Claude', icon: Codicon.commentDiscussion, authRequirement: SessionTypeAuthRequirement.None, supportsWorktreeConfiguration: true },
 							{ id: 'codex', label: 'Codex', icon: Codicon.code, authRequirement: SessionTypeAuthRequirement.None, supportsWorktreeConfiguration: true },
 						],
 						getModelsSnapshotForCreation: (_workspace, type, id) => {
-							const expectedType = id?.startsWith('claude') ? 'claude' : id?.startsWith('codex') ? 'codex' : 'copilotcli';
+							const expectedType = id?.startsWith('claude') ? 'claude' : id?.startsWith('codex') ? 'codex' : 'teenva';
 							return {
 								models: [],
 								modelTarget: type,
@@ -9808,7 +9808,7 @@ suite('NewChatWidget', () => {
 				},
 				sessionsManagementService: {
 					newSession: currentDraft,
-					getQuickChatSessionTypes: () => [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: { id: 'copilotcli' } }],
+					getQuickChatSessionTypes: () => [{ providerId: LOCAL_AGENT_HOST_PROVIDER_ID, sessionType: { id: 'teenva' } }],
 					getSessionTypesForFolder: () => [{ providerId: session.providerId, sessionType: { id: session.sessionType, label: 'Copilot', supportsWorktreeConfiguration: true } }],
 					discardNewSession: (draft: ITestSessionWithChat) => {
 						assert.strictEqual(draft, session);
@@ -9921,7 +9921,7 @@ suite('NewChatWidget', () => {
 				],
 				evaluatorModes: [undefined, 'autopilot'],
 				judge: 'codex-judge', synthesizer: 'copilot-synthesizer',
-				evaluatorHarnesses: ['codex', 'copilotcli'], workspace: quickChat ? undefined : workspace.toString(), branch: quickChat ? undefined : 'feature',
+				evaluatorHarnesses: ['codex', 'teenva'], workspace: quickChat ? undefined : workspace.toString(), branch: quickChat ? undefined : 'feature',
 				attachments: [attachment], enabled: backgroundSend && interruption !== 'none',
 				selectionStatesDuringNavigation: backgroundSend ? [] : !openInGrid
 					? [{ stage: 'discardDraft', enabled: true }]
@@ -9994,7 +9994,7 @@ suite('NewChatWidget', () => {
 			sessionId: 'session',
 			mainChat: constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-copilot:/session') })),
 			providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-			sessionType: 'copilotcli',
+			sessionType: 'teenva',
 			workspace: constObservable(workspace),
 		});
 		const values = { isolation: 'folder', branch: 'main' };
@@ -10008,7 +10008,7 @@ suite('NewChatWidget', () => {
 			sessionsManagementService: {
 				getSessionTypesForFolder: () => [{
 					providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-					sessionType: { id: 'copilotcli', label: 'Copilot', supportsWorktreeConfiguration: true },
+					sessionType: { id: 'teenva', label: 'Copilot', supportsWorktreeConfiguration: true },
 				}],
 			},
 			sessionsProvidersService: {
@@ -10218,7 +10218,7 @@ suite('NewChatWidget', () => {
 			sessionId: 'session',
 			mainChat: constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-copilot:/session') })),
 			providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-			sessionType: 'copilotcli',
+			sessionType: 'teenva',
 			workspace: constObservable(workspace),
 		});
 		const harness: IComparisonActionVisibilityHarness = {
@@ -10227,7 +10227,7 @@ suite('NewChatWidget', () => {
 			sessionsManagementService: {
 				getSessionTypesForFolder: () => [{
 					providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-					sessionType: { id: 'copilotcli', label: 'Copilot', supportsWorktreeConfiguration: true },
+					sessionType: { id: 'teenva', label: 'Copilot', supportsWorktreeConfiguration: true },
 				}]
 			},
 			_pendingPreferredUpgrade: { value: undefined },
@@ -10288,7 +10288,7 @@ suite('NewChatWidget', () => {
 				sessionId: 'session',
 				mainChat: constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-copilot:/session') })),
 				providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-				sessionType: 'copilotcli',
+				sessionType: 'teenva',
 				workspace: constObservable(workspace),
 			});
 			const resolving = observableValue('resolving', false);
@@ -10321,7 +10321,7 @@ suite('NewChatWidget', () => {
 				sessionsManagementService: {
 					getSessionTypesForFolder: () => [{
 						providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-						sessionType: { id: 'copilotcli', label: 'Copilot', supportsWorktreeConfiguration: true },
+						sessionType: { id: 'teenva', label: 'Copilot', supportsWorktreeConfiguration: true },
 					}],
 				},
 				sessionsProvidersService: {
@@ -10408,7 +10408,7 @@ suite('NewChatWidget', () => {
 			sessionId: 'session',
 			mainChat: constObservable(upcastPartial<IChat>({ resource: URI.parse('agent-host-copilot:/session') })),
 			providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-			sessionType: 'copilotcli',
+			sessionType: 'teenva',
 			workspace: constObservable(draftWorkspace),
 		});
 		const harness: IComparisonActionVisibilityHarness = {
@@ -10417,7 +10417,7 @@ suite('NewChatWidget', () => {
 			sessionsManagementService: {
 				getSessionTypesForFolder: () => [{
 					providerId: LOCAL_AGENT_HOST_PROVIDER_ID,
-					sessionType: { id: 'copilotcli', label: 'Copilot', supportsWorktreeConfiguration: true },
+					sessionType: { id: 'teenva', label: 'Copilot', supportsWorktreeConfiguration: true },
 				}]
 			},
 			_pendingPreferredUpgrade: { value: undefined },

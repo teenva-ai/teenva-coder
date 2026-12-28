@@ -40,7 +40,7 @@ import { registerTestIframe } from '../../../../../../../base/test/browser/testW
 
 suite('ChatMcpAppModel', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
-	const sessionResource = URI.parse('agent-host-copilotcli://remote-host/session');
+	const sessionResource = URI.parse('agent-host-teenva://remote-host/session');
 	const resource: IMcpAppResourceContent = { html: '<html>Verification app</html>', mimeType: 'text/html' };
 	type Server = ReturnType<IAgentHostCustomizationService['getMcpServers']>[number];
 

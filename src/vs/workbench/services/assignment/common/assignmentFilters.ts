@@ -20,12 +20,12 @@ import { IExtensionService } from '../../extensions/common/extensions.js';
 export enum ExtensionsFilter {
 
 	/**
-	 * Version of the github.copilot extension.
+	 * Version of the teenva.agent extension.
 	 */
 	CopilotExtensionVersion = 'X-Copilot-RelatedPluginVersion-githubcopilot',
 
 	/**
-	 * Version of the github.copilot-chat extension.
+	 * Version of the teenva.agent-chat extension.
 	 */
 	CopilotChatExtensionVersion = 'X-Copilot-RelatedPluginVersion-githubcopilotchat',
 
@@ -124,7 +124,7 @@ export class CopilotAssignmentFilterProvider extends Disposable implements IExpe
 		this.updateCopilotTokenInfo();
 
 		this._register(this._extensionService.onDidChangeExtensionsStatus(extensionIdentifiers => {
-			if (extensionIdentifiers.some(identifier => ExtensionIdentifier.equals(identifier, 'github.copilot') || ExtensionIdentifier.equals(identifier, 'github.copilot-chat'))) {
+			if (extensionIdentifiers.some(identifier => ExtensionIdentifier.equals(identifier, 'teenva.agent') || ExtensionIdentifier.equals(identifier, 'teenva.agent-chat'))) {
 				this.updateExtensionVersions();
 			}
 		}));
@@ -145,8 +145,8 @@ export class CopilotAssignmentFilterProvider extends Disposable implements IExpe
 
 		try {
 			const [copilotExtension, copilotChatExtension] = await Promise.all([
-				this._extensionService.getExtension('github.copilot'),
-				this._extensionService.getExtension('github.copilot-chat'),
+				this._extensionService.getExtension('teenva.agent'),
+				this._extensionService.getExtension('teenva.agent-chat'),
 			]);
 
 			copilotExtensionVersion = copilotExtension?.version;

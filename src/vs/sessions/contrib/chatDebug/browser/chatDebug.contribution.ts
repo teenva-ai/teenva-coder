@@ -14,8 +14,8 @@ import { ViewPaneContainer } from '../../../../workbench/browser/parts/views/vie
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../workbench/common/contributions.js';
 import { IViewContainersRegistry, IViewDescriptor, IViewsRegistry, ViewContainerLocation, Extensions as ViewContainerExtensions, WindowEnablement } from '../../../../workbench/common/views.js';
 
-const COPILOT_CHAT_VIEW_CONTAINER_ID = 'workbench.view.extension.copilot-chat';
-const COPILOT_CHAT_VIEW_ID = 'copilot-chat';
+const COPILOT_CHAT_VIEW_CONTAINER_ID = 'workbench.view.extension.agent-chat';
+const COPILOT_CHAT_VIEW_ID = 'agent-chat';
 const SESSIONS_CHAT_DEBUG_CONTAINER_ID = 'workbench.sessions.panel.chatDebugContainer';
 
 const chatDebugViewIcon = registerIcon('sessions-chat-debug-view-icon', Codicon.debug, localize('sessionsChatDebugViewIcon', 'View icon of the chat debug view in the sessions window.'));
@@ -36,7 +36,7 @@ class RegisterChatDebugViewContribution extends Disposable implements IWorkbench
 		const viewContainerRegistry = Registry.as<IViewContainersRegistry>(ViewContainerExtensions.ViewContainersRegistry);
 		const viewsRegistry = Registry.as<IViewsRegistry>(ViewContainerExtensions.ViewsRegistry);
 
-		// The copilot-chat view is contributed by the Copilot Chat extension,
+		// The agent-chat view is contributed by the Copilot Chat extension,
 		// which may register after this contribution runs. Handle both cases.
 		if (!this.tryMoveView(viewContainerRegistry, viewsRegistry)) {
 			const listener = viewsRegistry.onViewsRegistered(e => {

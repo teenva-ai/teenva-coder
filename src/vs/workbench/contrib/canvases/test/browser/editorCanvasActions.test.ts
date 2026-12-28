@@ -30,7 +30,7 @@ suite('EditorCanvasActions', () => {
 
 	test('contributes applicable canvases in a separate New Chat section', async () => {
 		const owner = {
-			providerId: 'local/copilotcli',
+			providerId: 'local/teenva',
 			session: URI.parse('agent-host-session:/session'),
 			chat: URI.parse('agent-host-chat:/session/main'),
 		};
@@ -235,7 +235,7 @@ suite('EditorCanvasActions', () => {
 
 	test('coalesces definition refreshes and keeps shown commands registered', async () => {
 		const owner = {
-			providerId: 'local/copilotcli',
+			providerId: 'local/teenva',
 			session: URI.parse('agent-host-session:/session'),
 			chat: URI.parse('agent-host-chat:/session/main'),
 		};

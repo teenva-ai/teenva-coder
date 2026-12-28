@@ -30,6 +30,7 @@ interface Session {
 export class TerminalBook {
 	private sessions = new Map<string, Session>();
 	private next = 1;
+	private foreground = new Set<ChildProcess>();
 
 	run(command: string, cwd: string, options?: TerminalRunOptions): Promise<TerminalRunResult> {
 		const timeoutMs = clampTimeout(options?.timeoutMs);
@@ -55,6 +56,7 @@ export class TerminalBook {
 			this.sessions.set(id, session);
 			return Promise.resolve({ exitCode: 0, output: '', sessionId: id });
 		}
+		this.foreground.add(child);
 		return new Promise(resolve => {
 			const timer = setTimeout(() => {
 				session.timedOut = true;
@@ -67,6 +69,7 @@ export class TerminalBook {
 			}, timeoutMs);
 			child.on('close', code => {
 				clearTimeout(timer);
+				this.foreground.delete(child);
 				const note = session.timedOut ? `\n[stopped after ${timeoutMs} ms]` : '';
 				resolve({
 					exitCode: session.timedOut ? 124 : (code ?? 1),
@@ -74,6 +77,13 @@ export class TerminalBook {
 				});
 			});
 		});
+	}
+
+	/** Stops the commands someone waits for. Background commands go on. */
+	stopForeground(): void {
+		for (const child of this.foreground) {
+			stopProcess(child, 'SIGTERM');
+		}
 	}
 
 	read(sessionId: string): { running: boolean; output: string } | undefined {

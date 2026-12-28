@@ -48,10 +48,10 @@ import '../../../../chat/browser/widget/media/chat.css';
 suite('Sessions - Chat Reference Drop Priority', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
-	const targetResource = URI.parse('agent-host-copilotcli:/target');
-	const sourceResource = URI.parse('agent-host-copilotcli:/source');
-	const otherHostResource = URI.parse('agent-host-copilotcli:/other-host');
-	const backendResource = URI.parse('copilotcli-chat://backend/source');
+	const targetResource = URI.parse('agent-host-teenva:/target');
+	const sourceResource = URI.parse('agent-host-teenva:/source');
+	const otherHostResource = URI.parse('agent-host-teenva:/other-host');
+	const backendResource = URI.parse('teenva-chat://backend/source');
 
 	/** A session view whose chat widget has an input at its bottom, under a placement target for the given scope. */
 	function setup(scope: 'session' | 'chatGroup') {
@@ -673,9 +673,9 @@ suite('Sessions - Session Chat Drop Target', () => {
 	});
 
 	test('in a chat whose drop area holds it, such as the Chat view\'s, the drag that moves from the overlay onto the input keeps what the hint said, and leaves the chat as it enters it', () => {
-		const targetResource = URI.parse('agent-host-copilotcli:/target');
-		const sourceResource = URI.parse('agent-host-copilotcli:/source');
-		const backendResource = URI.parse('copilotcli-chat://backend/source');
+		const targetResource = URI.parse('agent-host-teenva:/target');
+		const sourceResource = URI.parse('agent-host-teenva:/source');
+		const backendResource = URI.parse('teenva-chat://backend/source');
 		const services = workbenchInstantiationService(undefined, store);
 		services.stub(ISessionsManagementService, new class extends mock<ISessionsManagementService>() {
 			override getSession(resource: URI): ISession {

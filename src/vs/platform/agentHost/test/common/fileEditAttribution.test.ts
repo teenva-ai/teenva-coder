@@ -66,7 +66,7 @@ suite('File Edit Attribution', () => {
 						sequence: 1,
 						beforeDigest: 'before',
 						afterDigest: 'after',
-						source: { conversationId: 'session-1', [key]: value, requestId: 'turn-1', harness: 'copilotcli' },
+						source: { conversationId: 'session-1', [key]: value, requestId: 'turn-1', harness: 'teenva' },
 					},
 				} as const;
 				return !!getFileEditAttributionMarker(content);

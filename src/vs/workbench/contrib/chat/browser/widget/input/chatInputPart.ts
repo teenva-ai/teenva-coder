@@ -1953,7 +1953,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 			return;
 		}
 		const value = this._getOrCreateAgentHostModePicker(widget).getCurrentValue();
-		if (value === 'interactive' || value === 'plan' || value === 'autopilot') {
+		if (value === 'interactive' || value === 'plan' || value === 'ask' || value === 'autopilot') {
 			this._agentHostExecutionMode.set(value, undefined);
 		} else if (this._agentHostExecutionMode.get() === undefined) {
 			this._agentHostExecutionMode.set('interactive', undefined);
@@ -1966,6 +1966,11 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 		if (widget && this._isAgentHostPermissionsSession()) {
 			await this._getOrCreateAgentHostModePicker(widget).selectValue(mode);
 			return;
+		}
+		if (mode === 'ask') {
+			// The local chat has its own Ask mode, so the execution mode stays on its default.
+			this._agentHostExecutionMode.set('interactive', undefined);
+			mode = 'interactive';
 		}
 		// Local Teenva session: Plan and Autopilot must change the request, not only the picker label.
 		if (mode === 'plan') {
@@ -6186,7 +6191,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 					}
 					// The cloud-agent "Open pull request" action renders icon-only; its sibling
 					// "Create pull request" action keeps its text label.
-					if (action.id === 'github.copilot.chat.cloudSessions.openPullRequestForTask') {
+					if (action.id === 'teenva.agent.chat.cloudSessions.openPullRequestForTask') {
 						return { showIcon: true, showLabel: false };
 					}
 					return undefined;

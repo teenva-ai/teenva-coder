@@ -19,8 +19,8 @@ import { FolderIsolationService } from '../../node/chatContributions/folderIsola
 suite('FolderIsolationService', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	const session = URI.parse('copilotcli:/session');
-	const chat = URI.parse('copilotcli:/session/chat');
+	const session = URI.parse('teenva:/session');
+	const chat = URI.parse('teenva:/session/chat');
 	const protocol = URI.file('/work/protocol');
 	const docs = URI.file('/work/docs');
 	const notGit = URI.file('/work/notes');

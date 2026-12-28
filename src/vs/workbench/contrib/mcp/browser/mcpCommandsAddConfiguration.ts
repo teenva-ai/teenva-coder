@@ -96,13 +96,13 @@ export const AssistedTypes = {
 
 const enum AddConfigurationCopilotCommand {
 	/** Returns whether MCP enhanced setup is enabled. */
-	IsSupported = 'github.copilot.chat.mcp.setup.check',
+	IsSupported = 'teenva.agent.chat.mcp.setup.check',
 
 	/** Takes an npm/pip package name, validates its owner. */
-	ValidatePackage = 'github.copilot.chat.mcp.setup.validatePackage',
+	ValidatePackage = 'teenva.agent.chat.mcp.setup.validatePackage',
 
 	/** Returns the resolved MCP configuration. */
-	StartFlow = 'github.copilot.chat.mcp.setup.flow',
+	StartFlow = 'teenva.agent.chat.mcp.setup.flow',
 }
 
 type ValidatePackageResult =
@@ -611,7 +611,7 @@ export class McpAddConfigurationCommand {
 
 		if (installTarget.kind === 'agentHost') {
 			if (Object.hasOwn(AssistedTypes, serverType) && (inputs?.length || JSON.stringify(config).includes('${input:'))) {
-				throw new Error(localize('mcp.agentHost.inputsUnsupported', "This server requires VS Code input variables. Add it to a VS Code configuration file instead of the current agent session."));
+				throw new Error(localize('mcp.agentHost.inputsUnsupported', "This server requires Teenva Coder input variables. Add it to a Teenva Coder configuration file instead of the current agent session."));
 			}
 			this._agentHostCustomizations.addMcpServer(installTarget.session, name, config);
 			return;
@@ -646,7 +646,7 @@ export class McpAddConfigurationCommand {
 				const fallback = await this._quickInputService.pick([{
 					label: localize('mcp.target.userConfigurationDeprecated', "User Configuration (deprecated)"),
 					detail: error,
-				}], { placeHolder: localize('mcp.target.vscodeRequired', "This server requires VS Code configuration"), ignoreFocusLost: true });
+				}], { placeHolder: localize('mcp.target.vscodeRequired', "This server requires Teenva Coder configuration"), ignoreFocusLost: true });
 				if (!fallback) {
 					return;
 				}
@@ -662,7 +662,7 @@ export class McpAddConfigurationCommand {
 					await this._mcpResourceScannerService.addMcpServers([installable], resource, undefined, McpResourceFormat.CopilotGlobal);
 				}
 				await this._editorService.openEditor({ resource });
-				this._notificationService.info(localize('mcp.copilotGlobal.added', "Added MCP server '{0}' to {1}. Set any referenced environment variables on the agent-host machine before starting a new Teenva AI session. VS Code input variables are not supported in this file.", name, this._label.getUriLabel(resource)));
+				this._notificationService.info(localize('mcp.copilotGlobal.added', "Added MCP server '{0}' to {1}. Set any referenced environment variables on the agent-host machine before starting a new Teenva AI session. Teenva Coder input variables are not supported in this file.", name, this._label.getUriLabel(resource)));
 				return;
 			}
 		}

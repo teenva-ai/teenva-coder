@@ -271,7 +271,7 @@ class MockChatAgentContribution extends Disposable implements IWorkbenchContribu
 	 * Track a session for sidebar display and history re-opening.
 	 *
 	 * Populates `IChatSessionItem.changes` with file change metadata so the
-	 * ChangesViewPane can render them for background (copilotcli) sessions.
+	 * ChangesViewPane can render them for background (teenva) sessions.
 	 * Background sessions read changes from `IAgentSessionsService.model`
 	 * which flows through from `IChatSessionItemController.items`.
 	 */
@@ -322,7 +322,7 @@ class MockChatAgentContribution extends Disposable implements IWorkbenchContribu
 	}
 
 	private registerMockAgents(): void {
-		const agentIds = ['copilotcli', 'copilot-cloud-agent'];
+		const agentIds = ['teenva', 'copilot-cloud-agent'];
 		const extensionId = new ExtensionIdentifier('vscode.sessions-e2e-mock');
 		const self = this;
 
@@ -336,7 +336,7 @@ class MockChatAgentContribution extends Disposable implements IWorkbenchContribu
 				extensionVersion: '0.0.1',
 				extensionPublisherId: 'vscode',
 				extensionDisplayName: 'Sessions E2E Mock',
-				isDefault: agentId === 'copilotcli',
+				isDefault: agentId === 'teenva',
 				metadata: {},
 				slashCommands: [],
 				locations: [ChatAgentLocation.Chat],
@@ -377,7 +377,7 @@ class MockChatAgentContribution extends Disposable implements IWorkbenchContribu
 	}
 
 	private registerMockSessionProvider(): void {
-		const schemes = ['copilotcli', 'copilot-cloud-agent'];
+		const schemes = ['teenva', 'copilot-cloud-agent'];
 		const self = this;
 		for (const scheme of schemes) {
 			try {
@@ -416,11 +416,11 @@ class MockChatAgentContribution extends Disposable implements IWorkbenchContribu
 				}));
 
 				// Register an item controller so sessions appear in the sidebar list.
-				// Only copilotcli (Background) sessions need real items — the
+				// Only teenva (Background) sessions need real items — the
 				// copilot-cloud-agent controller must return an empty array to
 				// prevent it from overwriting sessions with the wrong providerType
 				// during a full model resolve.
-				const controllerItems = scheme === 'copilotcli' ? this._sessionItems : [];
+				const controllerItems = scheme === 'teenva' ? this._sessionItems : [];
 				this._register(this.chatSessionsService.registerChatSessionItemController(scheme, {
 					onDidChangeChatSessionItems: this._itemsChangedEmitter.event,
 					get items() { return controllerItems; },

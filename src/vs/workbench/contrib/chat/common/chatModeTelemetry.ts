@@ -8,7 +8,7 @@ import { IChatMode, getModeNameForTelemetry } from './chatModes.js';
 import { isInClaudeAgentsFolder } from './promptSyntax/config/promptFileLocations.js';
 
 type ChatModeChangeClassification = {
-	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session, such as copilotcli, claude, or codex.' };
+	provider: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Identifies the agent implementation handling the associated chat session, such as teenva, claude, or codex.' };
 	owner: 'digitarald';
 	comment: 'Reporting when agent is switched between different modes';
 	fromMode: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The previous agent name' };

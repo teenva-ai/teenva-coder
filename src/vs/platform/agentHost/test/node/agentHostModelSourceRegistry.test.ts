@@ -51,7 +51,7 @@ class TestAgent extends mock<IAgent>() {
 	readonly served: (readonly IAgentModelSource[])[] = [];
 
 	override getDescriptor(): IAgentDescriptor {
-		return { provider: 'copilotcli', displayName: 'Test', description: '', capabilities: { modelSourceRegistration: { formats: [{ format: FORMAT }] } } };
+		return { provider: 'teenva', displayName: 'Test', description: '', capabilities: { modelSourceRegistration: { formats: [{ format: FORMAT }] } } };
 	}
 
 	override describeModelSource(source: Pick<IAgentModelSource, 'definition'>): IAgentModelSourceDescription {
@@ -96,7 +96,7 @@ function register(id: string, definition: Record<string, unknown> = { endpoint: 
 	return {
 		type: ActionType.RootModelSourceRegisterRequested,
 		modelSourceId: id,
-		provider: options.provider ?? 'copilotcli',
+		provider: options.provider ?? 'teenva',
 		displayName: options.displayName ?? 'Example',
 		registration: { format: options.format ?? FORMAT, definition },
 		...(options.retention ? { retention: options.retention } : {}),
@@ -120,7 +120,7 @@ suite('AgentHostModelSourceRegistry', () => {
 	function createRegistry(): { registry: AgentHostModelSourceRegistry; state: TestRegistryState; agent: TestAgent } {
 		const state = new TestRegistryState();
 		const agent = new TestAgent();
-		const registry = store.add(new AgentHostModelSourceRegistry(state, provider => provider === 'copilotcli' ? agent : undefined, new NullLogService()));
+		const registry = store.add(new AgentHostModelSourceRegistry(state, provider => provider === 'teenva' ? agent : undefined, new NullLogService()));
 		return { registry, state, agent };
 	}
 

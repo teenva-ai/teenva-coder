@@ -79,7 +79,7 @@ import { IPromptsService, PromptsStorage } from '../../../../../common/promptSyn
 suite('BuiltinDynamicCompletions symbols', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
-	for (const scheme of ['test', 'agent-host-copilotcli', 'remote-agent-host-test']) {
+	for (const scheme of ['test', 'agent-host-teenva', 'remote-agent-host-test']) {
 		test(`offers cached outline symbols with their source locations (${scheme})`, async () => {
 			const instantiationService = workbenchInstantiationService(undefined, store);
 			const languageFeaturesService = new LanguageFeaturesService();
@@ -140,8 +140,8 @@ suite('AgentCompletions in agent-host chats', () => {
 		const model = store.add(createTextModel('@', null, undefined, URI.from({ scheme: Schemas.vscodeChatInput, path: '/test' })));
 		const widget = upcastPartial<IChatWidget>({
 			location: ChatAgentLocation.Chat,
-			lockedAgentId: 'agent-host-copilotcli',
-			viewModel: upcastPartial<ChatViewModel>({ model: upcastPartial<IChatModel>({ sessionResource: URI.parse('agent-host-copilotcli:/test') }) }),
+			lockedAgentId: 'agent-host-teenva',
+			viewModel: upcastPartial<ChatViewModel>({ model: upcastPartial<IChatModel>({ sessionResource: URI.parse('agent-host-teenva:/test') }) }),
 			input: upcastPartial<ChatInputPart>({ currentModeKind: ChatModeKind.Agent }),
 			scopedContextKeyService: store.add(new MockContextKeyService()),
 		});
@@ -175,7 +175,7 @@ suite('AgentCompletions in agent-host chats', () => {
 		assert.deepStrictEqual({ suggestions: result?.suggestions.map(item => item.insertText), sessionsWindowResult, otherLocations }, { suggestions: ['@participant ', '@participant /explain '], sessionsWindowResult: undefined, otherLocations: [undefined, undefined] });
 	});
 
-	for (const sessionType of ['agent-host-copilotcli', 'remote-agent-host-test']) {
+	for (const sessionType of ['agent-host-teenva', 'remote-agent-host-test']) {
 		test(`offers slash commands for the explicitly selected extension participant instead of the locked host (${sessionType})`, async () => {
 			const languageFeaturesService = new LanguageFeaturesService();
 			const model = store.add(createTextModel('@participant /', null, undefined, URI.from({ scheme: Schemas.vscodeChatInput, path: '/test' })));

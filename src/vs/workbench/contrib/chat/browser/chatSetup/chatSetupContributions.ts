@@ -545,9 +545,9 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 				}
 			});
 		}
-		registerGenerateCodeCommand('chat.internal.explain', 'github.copilot.chat.explain');
-		registerGenerateCodeCommand('chat.internal.fix', 'github.copilot.chat.fix');
-		registerGenerateCodeCommand('chat.internal.review', 'github.copilot.chat.review');
+		registerGenerateCodeCommand('chat.internal.explain', 'teenva.agent.chat.explain');
+		registerGenerateCodeCommand('chat.internal.fix', 'teenva.agent.chat.fix');
+		registerGenerateCodeCommand('chat.internal.review', 'teenva.agent.chat.review');
 
 		const internalGenerateCodeContext = ContextKeyExpr.and(
 			ChatContextKeys.Setup.hidden.negate(),

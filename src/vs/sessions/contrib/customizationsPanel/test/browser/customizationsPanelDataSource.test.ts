@@ -48,7 +48,7 @@ suite('CustomizationsPanelDataSource', () => {
 		bindSession?: (session: URI) => void;
 	} = {}) {
 		const services = store.add(new TestInstantiationService());
-		const session = observableValue('session', URI.from({ scheme: options.sessionType ?? 'agent-host-copilotcli', path: '/session' }));
+		const session = observableValue('session', URI.from({ scheme: options.sessionType ?? 'agent-host-teenva', path: '/session' }));
 		const errors: string[] = [];
 		services.stub(ICustomizationHarnessService, {
 			activeSessionResource: session,
@@ -89,7 +89,7 @@ suite('CustomizationsPanelDataSource', () => {
 		assert.deepStrictEqual(source.input.get(), { sessionResource: 'agent-host-claude:/session', mcpServers: [] });
 	});
 
-	for (const sessionType of ['agent-host-copilotcli', 'agent-host-claude', 'agent-host-codex']) {
+	for (const sessionType of ['agent-host-teenva', 'agent-host-claude', 'agent-host-codex']) {
 		test(`uses effective session state and the owning MCP session setter for ${sessionType}`, async () => {
 			const calls: boolean[] = [];
 			const { source } = createDataSource({
@@ -166,7 +166,7 @@ suite('CustomizationsPanelDataSource', () => {
 		await source.setEnabled(initial, true);
 		servers[0] = { ...servers[0], enabled: true, waitingForSessionStart: false };
 		changed.fire();
-		session.set(URI.parse('agent-host-copilotcli:/other'), undefined);
+		session.set(URI.parse('agent-host-teenva:/other'), undefined);
 		await source.setEnabled(initial, false);
 		assert.deepStrictEqual({ snapshots, calls, errors }, {
 			snapshots: [
@@ -205,11 +205,11 @@ suite('CustomizationsPanelDataSource', () => {
 
 		assert.deepStrictEqual({ calls, errors }, {
 			calls: [
-				'signIn agent-host-copilotcli:/session connector-mail',
-				'output agent-host-copilotcli:/session connector-mail',
-				'bind agent-host-copilotcli:/session',
+				'signIn agent-host-teenva:/session connector-mail',
+				'output agent-host-teenva:/session connector-mail',
+				'bind agent-host-teenva:/session',
 				{ section: AICustomizationManagementSection.McpServers, name: 'connector-mail', mcpServerId: 'connector-mail', mcpConnectorName: 'mail' },
-				'bind agent-host-copilotcli:/session',
+				'bind agent-host-teenva:/session',
 				AICustomizationManagementSection.McpServers,
 			],
 			errors: [],

@@ -3,17 +3,17 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { BrowserSession, browserToolEnabled } from './browser-session.ts';
+import { hasGeneratedMarker, isGeneratedDir, leftOutNote, withIgnoreFile } from './build-dirs.ts';
+import type { IgnoreRule } from './code-index/ignore.ts';
 import { detectPlatform, type PlatformInfo } from './platform-info.ts';
 import { searchGlobMatches } from './search-glob.ts';
+import { isInsideRoots } from './workspace-boundary.ts';
 import { chooseTerminalShell } from './terminal-shell.ts';
 import { TerminalBook, type TerminalRunOptions } from './terminal-sessions.ts';
 import type { BrowserRequest, BrowserResult, Diagnostic, TeenvaHost } from './types.ts';
 import { addGitWorktree, removeGitWorktree } from './worktree.ts';
 
 const execFileAsync = promisify(execFile);
-const SKIP_DIRS = new Set(['node_modules', '.git', 'out', 'dist', 'build']);
-/** Installed or generated folders that are left out as well. */
-const INSTALLED_DIRS = new Set(['.venv', 'venv', '__pycache__']);
 const MAX_FILES = 50_000;
 const MAX_FILE_BYTES = 2_000_000;
 /** Text that one `listFiles` call may hold. */
@@ -29,11 +29,12 @@ interface SavedFile {
 	size: number;
 }
 
-/** Filesystem host for the CLI. Paths outside the root are refused. */
+/** Filesystem host for the CLI. Paths outside the root and the extra folders are refused. */
 export class DiskHost implements TeenvaHost {
 	readonly workspaceRoot: string;
+	readonly extraRoots: readonly string[];
 	/** Files at each checkpoint. A file without saved bytes was too large to keep. */
-	private checkpoints = new Map<string, { files: Map<string, SavedFile | undefined>; complete: boolean }>();
+	private checkpoints = new Map<string, { files: Map<string, SavedFile | undefined>; leftOut: Set<string>; complete: boolean }>();
 	private saved = new Map<string, SavedFile>();
 	private checkpointCount = 0;
 	private terminals = new TerminalBook();
@@ -42,8 +43,9 @@ export class DiskHost implements TeenvaHost {
 	/** The platform with the shell that really runs the commands, so the model writes for it. */
 	readonly platform: PlatformInfo = { ...detectPlatform(), shell: chooseTerminalShell().kind };
 
-	constructor(workspaceRoot: string) {
+	constructor(workspaceRoot: string, extraRoots: readonly string[] = []) {
 		this.workspaceRoot = path.resolve(workspaceRoot);
+		this.extraRoots = extraRoots.map(folder => path.resolve(folder));
 	}
 
 	async browser(request: BrowserRequest): Promise<BrowserResult> {
@@ -147,9 +149,13 @@ export class DiskHost implements TeenvaHost {
 				// Not a path in the workspace, so it only filters the paths below.
 			}
 		}
+		if (input.glob && start === this.workspaceRoot) {
+			start = await namedFolder(this.workspaceRoot, input.glob);
+		}
 		let searched = 0;
 		let tooLarge = 0;
-		for await (const file of workspaceFiles(start, this.workspaceRoot)) {
+		const leftOut: string[] = [];
+		for await (const file of workspaceFiles(start, this.workspaceRoot, folder => leftOut.push(relativePath(this.workspaceRoot, folder)))) {
 			const relative = path.relative(this.workspaceRoot, file);
 			if ((scope && !file.includes(scope)) || (input.glob && !searchGlobMatches(this.workspaceRoot, file, input.glob))) {
 				continue;
@@ -167,7 +173,8 @@ export class DiskHost implements TeenvaHost {
 				return searchReport(hits, [HIT_NOTE]);
 			}
 		}
-		return searchReport(hits, tooLarge > 0 ? [`Not searched: ${tooLarge} file(s) over ${MAX_FILE_BYTES / 1_000_000} MB.`] : []);
+		const note = hits.length === 0 ? leftOutNote(leftOut) : '';
+		return searchReport(hits, [...(tooLarge > 0 ? [`Not searched: ${tooLarge} file(s) over ${MAX_FILE_BYTES / 1_000_000} MB.`] : []), ...(note ? [note] : [])]);
 	}
 
 	async runArgv(file: string, args: string[], cwd: string, options?: { timeoutMs?: number }): Promise<{ exitCode: number; output: string }> {
@@ -190,6 +197,11 @@ export class DiskHost implements TeenvaHost {
 
 	async readTerminal(sessionId: string): Promise<{ running: boolean; output: string } | undefined> {
 		return this.terminals.read(sessionId);
+	}
+
+	/** Stops the running command, for a host whose user pressed Stop. */
+	stopCommands(): void {
+		this.terminals.stopForeground();
 	}
 
 	async killTerminal(sessionId: string): Promise<string | undefined> {
@@ -215,7 +227,8 @@ export class DiskHost implements TeenvaHost {
 		const files = new Map<string, SavedFile | undefined>();
 		let complete = true;
 		let kept = 0;
-		for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot)) {
+		const leftOut = new Set<string>();
+		for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot, folder => leftOut.add(folder))) {
 			if (files.size >= MAX_FILES) {
 				complete = false;
 				break;
@@ -224,7 +237,7 @@ export class DiskHost implements TeenvaHost {
 			kept += saved?.bytes.length ?? 0;
 			files.set(file, saved);
 		}
-		this.checkpoints.set(id, { files, complete });
+		this.checkpoints.set(id, { files, leftOut, complete });
 		return id;
 	}
 
@@ -235,7 +248,7 @@ export class DiskHost implements TeenvaHost {
 			throw new Error(`unknown checkpoint ${checkpointId}`);
 		}
 		if (checkpoint.complete) {
-			for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot)) {
+			for await (const file of workspaceFiles(this.workspaceRoot, this.workspaceRoot, undefined, checkpoint.leftOut)) {
 				if (!checkpoint.files.has(file)) {
 					await rm(file, { force: true });
 				}
@@ -284,28 +297,83 @@ export class DiskHost implements TeenvaHost {
 
 	private inside(filePath: string, allowRoot = false): string {
 		const target = path.resolve(this.workspaceRoot, filePath);
-		const relative = path.relative(this.workspaceRoot, target);
-		if (relative.startsWith('..') || path.isAbsolute(relative) || (relative === '' && !allowRoot)) {
+		const roots = [this.workspaceRoot, ...this.extraRoots];
+		if (!isInsideRoots(roots, target) || (!allowRoot && roots.includes(target))) {
 			throw new Error(`path is outside the workspace: ${filePath}`);
 		}
 		return target;
 	}
 }
 
-/** Files of the workspace without installed and generated ones, in a stable order, one at a time. A folder that cannot be read is skipped. */
-async function* workspaceFiles(directory: string, root: string): AsyncGenerator<string> {
-	const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
-	entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-	for (const entry of entries) {
-		const full = path.join(directory, entry.name);
-		if (entry.isDirectory()) {
-			if (!SKIP_DIRS.has(entry.name) && !INSTALLED_DIRS.has(entry.name) && path.relative(root, full) !== path.join('.teenva', 'sessions')) {
-				yield* workspaceFiles(full, root);
+/**
+ * Files of the workspace without build output and installed packages, in a stable order, one at a time. A folder that cannot be read is skipped.
+ * `onLeftOut` hears about every folder that is left out. Folders in `alwaysLeaveOut` are never entered. A start inside a generated folder was
+ * asked for, so everything in it is returned except nested packages.
+ */
+/** The agent's own logs and search index. Both hold words from the request, and the index has files too large to search. */
+const OWN_FOLDERS = new Set(['.teenva/sessions', '.teenva/index']);
+
+async function* workspaceFiles(start: string, root: string, onLeftOut?: (folder: string) => void, alwaysLeaveOut?: ReadonlySet<string>): AsyncGenerator<string> {
+	const above = await rulesAbove(start, root);
+	yield* walk(start, above.rules, true);
+
+	async function* walk(directory: string, inherited: readonly IgnoreRule[], isStart = false): AsyncGenerator<string> {
+		const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+		const names = entries.map(entry => entry.name);
+		if (!isStart && !above.generated && hasGeneratedMarker(names)) {
+			onLeftOut?.(directory);
+			return;
+		}
+		const rules = await addIgnoreFile(inherited, directory, root, names);
+		entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+		for (const entry of entries) {
+			const full = path.join(directory, entry.name);
+			if (entry.isFile()) {
+				yield full;
+			} else if (entry.isDirectory() && !OWN_FOLDERS.has(relativePath(root, full))) {
+				const generated = above.generated ? entry.name === 'node_modules' || entry.name === '.git' : isGeneratedDir(entry.name, relativePath(root, full), names, rules);
+				if (generated || alwaysLeaveOut?.has(full)) {
+					onLeftOut?.(full);
+				} else {
+					yield* walk(full, rules);
+				}
 			}
-		} else if (entry.isFile()) {
-			yield full;
 		}
 	}
+}
+
+/** The `.gitignore` rules of the folders from the root down to `start`, and whether `start` is inside a generated folder. */
+async function rulesAbove(start: string, root: string): Promise<{ rules: readonly IgnoreRule[]; generated: boolean }> {
+	let rules: readonly IgnoreRule[] = [];
+	let folder = root;
+	for (const name of start === root ? [] : path.relative(root, start).split(path.sep)) {
+		const names = await readdir(folder).catch(() => []);
+		rules = await addIgnoreFile(rules, folder, root, names);
+		folder = path.join(folder, name);
+		if (isGeneratedDir(name, relativePath(root, folder), names, rules) || hasGeneratedMarker(await readdir(folder).catch(() => []))) {
+			return { rules, generated: true };
+		}
+	}
+	return { rules, generated: false };
+}
+
+async function addIgnoreFile(rules: readonly IgnoreRule[], directory: string, root: string, names: readonly string[]): Promise<readonly IgnoreRule[]> {
+	const text = names.includes('.gitignore') ? await readFile(path.join(directory, '.gitignore'), 'utf8').catch(() => '') : '';
+	return text ? withIgnoreFile(rules, text, relativePath(root, directory)) : rules;
+}
+
+/** The folder that a glob such as `.next/server/**` names before its first wildcard. The root when there is none. */
+async function namedFolder(root: string, glob: string): Promise<string> {
+	const plain = glob.replace(/\\/g, '/').trim();
+	const parts = (plain.startsWith(`${root}/`) ? plain.slice(root.length + 1) : plain).replace(/^(?:\.?\/)+/, '').split('/');
+	const wildcard = parts.findIndex(part => /[*?{]/.test(part));
+	const folder = path.join(root, ...(wildcard < 0 ? parts : parts.slice(0, wildcard)));
+	const isFolder = isInsideRoots([root], folder) && await stat(folder).then(info => info.isDirectory(), () => false);
+	return isFolder && (await rulesAbove(folder, root)).generated ? folder : root;
+}
+
+function relativePath(root: string, full: string): string {
+	return path.relative(root, full).split(path.sep).join('/');
 }
 
 /** The text of a file. Undefined for a binary or unreadable file. */

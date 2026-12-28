@@ -105,7 +105,7 @@ suite('Agents Window draft handoff and Copilot introduction', () => {
 		let allowed = true;
 		let viewContext: IChatWidget['viewContext'] = {};
 		let status = options.running === false ? AgentSessionStatus.Completed : AgentSessionStatus.InProgress;
-		let runningProviderType = options.runningProviderType ?? 'remote-test-copilotcli';
+		let runningProviderType = options.runningProviderType ?? 'remote-test-teenva';
 		const notifications = new Map<string, IChatInputNotification>();
 		let workbenchState = WorkbenchState.FOLDER;
 		let posts = 0;
@@ -675,7 +675,7 @@ suite('Agents Window draft handoff and Copilot introduction', () => {
 			lifecycle: [{
 				stage: 'opportunity',
 				mode: CopilotHarnessIntroductionMode.Off,
-				chatSessionId: 'agent-host-copilotcli:/untitled-draft',
+				chatSessionId: 'agent-host-teenva:/untitled-draft',
 				sessionType: SessionType.AgentHostCopilot,
 				harness: undefined,
 			}],
@@ -713,22 +713,22 @@ suite('Agents Window draft handoff and Copilot introduction', () => {
 		assert.deepStrictEqual(h.telemetryEvents.filter(event => event.name === 'copilotHarnessIntroductionLifecycle').map(event => event.data), [{
 			stage: 'opportunity',
 			mode: CopilotHarnessIntroductionMode.AfterRequest,
-			chatSessionId: 'agent-host-copilotcli:/untitled-draft',
+			chatSessionId: 'agent-host-teenva:/untitled-draft',
 			sessionType: SessionType.AgentHostCopilot,
 			harness: undefined,
 		}, {
 			stage: 'shown',
 			mode: CopilotHarnessIntroductionMode.AfterRequest,
-			chatSessionId: 'agent-host-copilotcli:/untitled-draft',
+			chatSessionId: 'agent-host-teenva:/untitled-draft',
 			sessionType: SessionType.AgentHostCopilot,
 			harness: undefined,
 		}, {
 			stage: 'materialized',
 			mode: CopilotHarnessIntroductionMode.AfterRequest,
-			chatSessionId: 'agent-host-copilotcli:/untitled-draft',
+			chatSessionId: 'agent-host-teenva:/untitled-draft',
 			sessionType: SessionType.AgentHostCopilot,
 			harness: undefined,
-			committedChatSessionId: 'agent-host-copilotcli:/session-1',
+			committedChatSessionId: 'agent-host-teenva:/session-1',
 		}]);
 	});
 
@@ -853,7 +853,7 @@ suite('Agents Window draft handoff and Copilot introduction', () => {
 	test('recognizes remote Copilot harness drafts for education in an empty workspace', async () => {
 		const h = createHarness({ introductionMode: CopilotHarnessIntroductionMode.NewSession, running: false });
 		h.workbenchState = WorkbenchState.EMPTY;
-		h.resource = URI.from({ scheme: 'remote-test-copilotcli', path: '/untitled-draft' });
+		h.resource = URI.from({ scheme: 'remote-test-teenva', path: '/untitled-draft' });
 		h.showBanner();
 		await timeout(0);
 

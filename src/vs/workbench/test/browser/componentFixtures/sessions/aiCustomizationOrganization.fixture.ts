@@ -54,11 +54,11 @@ import { testIWorkspace } from '../../../../../platform/workspace/test/common/te
 // inputs production uses: prompts-service discovery for the local harness and
 // Agent Host Protocol customizations for a remote Copilot agent host harness.
 
-const CHAT_EXTENSION_ID = 'GitHub.copilot-chat';
+const CHAT_EXTENSION_ID = 'Teenva.agent-chat';
 const userHome = URI.file('/home/dev');
 const workspaceRoot = URI.file('/workspace');
 const pluginsHome = URI.file('/home/dev/.vscode/agent-plugins/awesome-copilot/plugins');
-const chatExtensionStorage = URI.file('/home/dev/.vscode/globalStorage/github.copilot-chat');
+const chatExtensionStorage = URI.file('/home/dev/.vscode/globalStorage/teenva.agent-chat');
 
 // #region Local harness data
 
@@ -138,7 +138,7 @@ const localSkills: readonly IAgentSkill[] = [
 	skill(joinPath(azurePluginUri, 'skills/azure-diagnostics/SKILL.md'), PromptsStorage.plugin, 'azure-diagnostics', 'Diagnose Azure resource health', { pluginUri: azurePluginUri, pluginLabel: 'azure' }),
 	skill(joinPath(apifyPluginUri, 'skills/apify-scrape/SKILL.md'), PromptsStorage.plugin, 'apify-scrape', 'Scrape a website with Apify actors', { pluginUri: apifyPluginUri, pluginLabel: 'apify' }),
 	skill(URI.file('/extensions/acme.tools/skills/acme-lint/SKILL.md'), PromptsStorage.extension, 'acme-lint', 'Run the Acme lint rules', { extension: acmeExtension }),
-	skill(URI.file('/extensions/github.copilot-chat/skills/setup-tests/SKILL.md'), PromptsStorage.extension, 'setup-tests', 'Set up a test framework for this project', { extension: chatExtension }),
+	skill(URI.file('/extensions/teenva.agent-chat/skills/setup-tests/SKILL.md'), PromptsStorage.extension, 'setup-tests', 'Set up a test framework for this project', { extension: chatExtension }),
 ];
 
 const localBuiltinSkills: readonly IPromptPath[] = [
@@ -159,12 +159,12 @@ const localAgentsData: ILocalFixtureData = {
 		agent(joinPath(workspaceRoot, '.github/agents/tester.agent.md'), 'Tester', 'Writes and runs tests', { storage: PromptsStorage.local }),
 		agent(joinPath(userHome, '.copilot/agents/planner.agent.md'), 'Planner', 'Plans multi-step work', { storage: PromptsStorage.user }),
 		agent(joinPath(azurePluginUri, 'agents/azure-architect.agent.md'), 'Azure Architect', 'Designs Azure architectures', { storage: PromptsStorage.plugin, pluginUri: azurePluginUri }),
-		agent(URI.file('/extensions/github.copilot-chat/assets/agents/Plan.agent.md'), 'Plan', 'Researches and outlines multi-step plans', { storage: PromptsStorage.extension, extensionId: new ExtensionIdentifier(CHAT_EXTENSION_ID) }),
+		agent(URI.file('/extensions/teenva.agent-chat/assets/agents/Plan.agent.md'), 'Plan', 'Researches and outlines multi-step plans', { storage: PromptsStorage.extension, extensionId: new ExtensionIdentifier(CHAT_EXTENSION_ID) }),
 		agent(orgAgentUri, 'Release Captain', 'Runs the Contoso release checklist', { storage: PromptsStorage.extension, extensionId: new ExtensionIdentifier(CHAT_EXTENSION_ID) }),
 		agent(URI.file('/extensions/acme.tools/agents/api-helper.agent.md'), 'API Helper', 'Answers questions about Acme APIs', { storage: PromptsStorage.extension, extensionId: new ExtensionIdentifier('acme.tools') }),
 	],
 	agentFiles: [
-		agentFile(URI.file('/extensions/github.copilot-chat/assets/agents/Plan.agent.md'), PromptsStorage.extension, chatExtension),
+		agentFile(URI.file('/extensions/teenva.agent-chat/assets/agents/Plan.agent.md'), PromptsStorage.extension, chatExtension),
 		agentFile(orgAgentUri, PromptsStorage.extension, chatExtension),
 		agentFile(URI.file('/extensions/acme.tools/agents/api-helper.agent.md'), PromptsStorage.extension, acmeExtension),
 	],
@@ -246,7 +246,7 @@ function createLocalPromptsService(data: ILocalFixtureData): IPromptsService {
 
 // #region Agent host data
 
-const AGENT_HOST_SESSION_TYPE = 'remote-devbox-copilotcli';
+const AGENT_HOST_SESSION_TYPE = 'remote-devbox-teenva';
 const AGENT_HOST_SESSION = URI.from({ scheme: AGENT_HOST_SESSION_TYPE, path: '/fixture-session' });
 const CLIENT_ID = 'vscode-fixture-client';
 const clientHome = URI.file('/Users/me');

@@ -205,7 +205,7 @@
 		},
 		{
 			"type": "shell",
-			"command": "pnpm run watch-copilotd",
+			"command": "pnpm run watch-agentd",
 			"label": "Copilot - Build",
 			"isBackground": true,
 			"presentation": {
@@ -220,7 +220,7 @@
 					"applyTo": "closedDocuments",
 					"fileLocation": [
 						"relative",
-						"${workspaceFolder}/extensions/copilot"
+						"${workspaceFolder}/extensions/teenva-agent"
 					],
 					"pattern": {
 						"regexp": "\\] ([^(]+)\\((\\d+,\\d+)\\): (.*)$",
@@ -287,7 +287,7 @@
 		},
 		{
 			"type": "shell",
-			"command": "pnpm run kill-watch-copilotd",
+			"command": "pnpm run kill-watch-agentd",
 			"label": "Kill Copilot - Build",
 			"group": "build",
 			"presentation": {

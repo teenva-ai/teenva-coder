@@ -270,15 +270,15 @@ suite('OpenChatSessionInAgentsWindowAction', () => {
 			await instantiationService.invokeFunction(accessor => new OpenChatSessionInAgentsWindowAction().run(accessor, URI.parse(session)));
 		};
 		const remoteFolder = URI.from({ scheme: Schemas.vscodeRemote, authority: 'tunnel+box', path: '/project' });
-		await run('tunnel+box', [remoteFolder], 'agent-host-copilotcli:/session');
-		await run('tunnel+box', [], 'agent-host-copilotcli:/session');
-		await run('tunnel+box', [remoteFolder], 'copilotcli:/session');
-		await run(undefined, [URI.file('/project')], 'agent-host-copilotcli:/session');
+		await run('tunnel+box', [remoteFolder], 'agent-host-teenva:/session');
+		await run('tunnel+box', [], 'agent-host-teenva:/session');
+		await run('tunnel+box', [remoteFolder], 'teenva:/session');
+		await run(undefined, [URI.file('/project')], 'agent-host-teenva:/session');
 		assert.deepStrictEqual(calls, [
-			{ folder: remoteFolder.toString(), reveal: 'agent-host-copilotcli:/session', revealRemoteAuthority: 'tunnel+box' },
-			{ folder: undefined, reveal: 'agent-host-copilotcli:/session', revealRemoteAuthority: 'tunnel+box' },
-			{ folder: undefined, reveal: 'copilotcli:/session', revealRemoteAuthority: undefined },
-			{ folder: undefined, reveal: 'agent-host-copilotcli:/session', revealRemoteAuthority: undefined },
+			{ folder: remoteFolder.toString(), reveal: 'agent-host-teenva:/session', revealRemoteAuthority: 'tunnel+box' },
+			{ folder: undefined, reveal: 'agent-host-teenva:/session', revealRemoteAuthority: 'tunnel+box' },
+			{ folder: undefined, reveal: 'teenva:/session', revealRemoteAuthority: undefined },
+			{ folder: undefined, reveal: 'agent-host-teenva:/session', revealRemoteAuthority: undefined },
 		]);
 	});
 });
@@ -394,7 +394,7 @@ suite('OpenWorkspaceInAgentsWindowTitleBarAction', () => {
 		assert.deepStrictEqual({
 			untitledSession: await click(URI.from({ scheme: SessionType.CopilotCLI, path: '/untitled-session' }), true),
 			claudeSession: await click(URI.from({ scheme: SessionType.AgentHostClaude, path: '/session' }), true),
-			remoteSession: await click(URI.from({ scheme: 'remote-host-copilotcli', path: '/session' }), true),
+			remoteSession: await click(URI.from({ scheme: 'remote-host-teenva', path: '/session' }), true),
 			localChat: await click(URI.from({ scheme: 'vscode-chat-session', path: '/session' }), true),
 			hiddenChat: await click(copilotCliSession, true, { visible: false }),
 			noChat: await click(undefined, true),

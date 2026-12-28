@@ -49,8 +49,8 @@ import { getGitHubRemoteInfo } from '../../../git/common/utils.js';
 import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
 import { basename, isEqual } from '../../../../../base/common/resources.js';
 
-const OPEN_GITHUB_ISSUE_COMMAND = 'github.copilot.chat.cloudSessions.openIssue';
-const OPEN_GITHUB_PULL_REQUEST_COMMAND = 'github.copilot.chat.cloudSessions.openPullRequest';
+const OPEN_GITHUB_ISSUE_COMMAND = 'teenva.agent.chat.cloudSessions.openIssue';
+const OPEN_GITHUB_PULL_REQUEST_COMMAND = 'teenva.agent.chat.cloudSessions.openPullRequest';
 
 interface IGitHubContextSelection {
 	readonly repoId: string;

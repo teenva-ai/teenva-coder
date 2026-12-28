@@ -12,6 +12,8 @@ npm test
 npm run teenva -- run --message "Say hello" --root .
 ```
 
+The agent changes files only inside `--root`. `--allow-dir <folder>` allows one more folder and can be given more than once. Checkpoints do not cover that folder, so changes there cannot be undone.
+
 `teenva schedule` refuses a run whose MCP servers are missing from `--allow` or `TEENVA_MCP_ALLOW`. `teenva cloud` requires `--review-url` and omits secret-shaped environment keys from the worker environment. Set `TEENVA_API_URL` when the command should call the model. The tests pass a stub model and do not call the network.
 
 The tests use a stub model and an in-memory workspace. They cover the runtime checklist in `docs/teenva-agent/07-tools-safety-and-modes.md` and the Phase 1 items from `docs/teenva-agent/10-agent-improvements.md`:
@@ -74,8 +76,8 @@ Pass `rules`, `repoMap`, `skills`, and `globRules` from the editor. `assembleCon
 
 Pass `hook` for team policy and `goal` for a checklist that `finish` cannot clear until the named files match. `goalFromPrompt` reads a `/goal` message with `check: path contains text` lines. `probeModel` asks the endpoint one short question and one image; it does not choose a context window and does not write provider settings.
 
-Pass `searchIndex` from `searchIndexFromStored`. `trustworthy` is set only for `teenva-hash-v1` vectors. `upsertStoredFile` replaces one path and `serializeStoredIndex` writes `.teenva/search-index.json`. A question with no shared term falls back to lexical search. `requestTabCompletion` is a separate call with no tools and a 48-token cap. Hook events include `beforeTabFileRead` and `afterTabFileEdit`.
+Pass `searchIndex` from `searchIndexFromStored`. `trustworthy` is set only for `teenva-hash-v1` vectors. `upsertStoredFile` replaces one path and `serializeStoredIndex` writes `.teenva/search-index.json`. A question with no shared term falls back to lexical search. Hook events include `beforeTabFileRead` and `afterTabFileEdit`, which the editor's code suggestions use.
 
 ## Editor
 
-When the selected model is Teenva AI (`customendpoint`, id `teenva-ai`), the default chat participant calls `runAgent` with `createChatCompletionsModel`. The host is `extensions/copilot/src/extension/teenvaAgent/teenvaChatRuntime.ts`. File writes and deletes are reported through the chat external-edit diff. The runtime decides which actions need a card; the chat approval carousel renders that decision. Hooks load from `.teenva/hooks` and `.teenva/hooks.json`. The editor builds a hashed embedding index, writes `.teenva/search-index.json`, and passes that index into `runAgent`. Tab registers its own inline completion provider and does not call `runAgent`. Other models still use the Copilot participant. `systemMessage.ts` and `teenvaAi.ts` are unchanged.
+When the selected model is Teenva AI (`customendpoint`, id `teenva-ai`), the default chat participant calls `runAgent` with `createChatCompletionsModel`. The host is `extensions/teenva-agent/src/extension/teenvaAgent/teenvaChatRuntime.ts`. File writes and deletes are reported through the chat external-edit diff. The runtime decides which actions need a card; the chat approval carousel renders that decision. Hooks load from `.teenva/hooks` and `.teenva/hooks.json`. The editor builds a hashed embedding index, writes `.teenva/search-index.json`, and passes that index into `runAgent`. Code suggestions while typing come from the editor's suggestion engines and do not call `runAgent`. Other models still use the Copilot participant. `systemMessage.ts` and `teenvaAi.ts` are unchanged.

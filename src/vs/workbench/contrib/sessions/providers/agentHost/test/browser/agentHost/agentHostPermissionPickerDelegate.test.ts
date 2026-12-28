@@ -281,7 +281,7 @@ function setup(store: Pick<DisposableStore, 'add'>, activeSession: ITestSessionW
 	};
 }
 
-function makeActiveSession(sessionType = 'copilotcli'): ITestSessionWithChat {
+function makeActiveSession(sessionType = 'teenva'): ITestSessionWithChat {
 	const resource = URI.from({ scheme: `agent-host-${sessionType}`, path: '/s1' });
 	return { providerId: PROVIDER_ID, sessionId: SESSION_ID, sessionType, resource, activeChat: constObservable({ resource }) } as unknown as ITestSessionWithChat;
 }
@@ -292,8 +292,8 @@ suite('AgentHostPermissionPickerDelegate', () => {
 	test('a picker of a session that is not the active one, as in a chat window, shows and changes only that session', async () => {
 		const active = makeActiveSession();
 		const { instantiationService, delegate: activeDelegate, provider } = setup(store, active);
-		const windowResource = URI.from({ scheme: 'agent-host-copilotcli', path: '/s2' });
-		const windowSession = { providerId: PROVIDER_ID, sessionId: 'session-2', sessionType: 'copilotcli', resource: windowResource, activeChat: constObservable({ resource: windowResource }) } as unknown as ITestSessionWithChat;
+		const windowResource = URI.from({ scheme: 'agent-host-teenva', path: '/s2' });
+		const windowSession = { providerId: PROVIDER_ID, sessionId: 'session-2', sessionType: 'teenva', resource: windowResource, activeChat: constObservable({ resource: windowResource }) } as unknown as ITestSessionWithChat;
 		provider.sessionConfigs.set(SESSION_ID, makeWellKnownConfig('default'));
 		provider.sessionConfigs.set('session-2', makeWellKnownConfig('autoApprove'));
 		const windowDelegate = store.add(instantiationService.createInstance(AgentHostPermissionPickerDelegate, testChatSourceOf(constObservable(windowSession))));
@@ -553,7 +553,7 @@ suite('AgentHostPermissionPickerDelegate', () => {
 		const pending = new DeferredPromise<IAgentHostNetworkDiagnosticsInfo>();
 		const { delegate, activeSessionObs, diagnosticsRequests, instantiationService } = setup(store, makeActiveSession(), 'default', () => pending.p);
 		const secondDelegate = store.add(instantiationService.createInstance(AgentHostPermissionPickerDelegate, testChatSourceOf(activeSessionObs)));
-		activeSessionObs.set({ ...makeActiveSession(), sessionId: 'local-agent-host:s2', resource: URI.parse('agent-host-copilotcli:/s2') }, undefined);
+		activeSessionObs.set({ ...makeActiveSession(), sessionId: 'local-agent-host:s2', resource: URI.parse('agent-host-teenva:/s2') }, undefined);
 		await pending.complete({ version: '1', os: 'linux', arch: 'x64', proxySettings: {}, proxyEnv: {}, endpoints: [] });
 		await timeout(0);
 		const expectedSettingId = AgentSandboxSettingId.AgentSandboxEnabled;
@@ -572,7 +572,7 @@ suite('AgentHostPermissionPickerDelegate', () => {
 			}
 		}();
 		setConnection(windowsConnection);
-		activeSessionObs.set({ ...makeActiveSession(), sessionId: 'remote:s2', resource: URI.parse('remote-host-copilotcli:/s2') }, undefined);
+		activeSessionObs.set({ ...makeActiveSession(), sessionId: 'remote:s2', resource: URI.parse('remote-host-teenva:/s2') }, undefined);
 		await timeout(0);
 		const settings = [delegate.getSandboxToggleSettingId()];
 		await pending.complete({ version: '1', os: 'linux', arch: 'x64', proxySettings: {}, proxyEnv: {}, endpoints: [] });
@@ -1129,10 +1129,10 @@ suite('AgentHostPermissionPickerDelegate', () => {
 	});
 
 	for (const { providerId, remoteAuthority, sessionType, devContainer } of [
-		{ providerId: 'agenthost-remote-test', remoteAuthority: undefined, sessionType: 'copilotcli', devContainer: false },
-		{ providerId: PROVIDER_ID, remoteAuthority: 'ssh-remote+test', sessionType: 'copilotcli', devContainer: false },
+		{ providerId: 'agenthost-remote-test', remoteAuthority: undefined, sessionType: 'teenva', devContainer: false },
+		{ providerId: PROVIDER_ID, remoteAuthority: 'ssh-remote+test', sessionType: 'teenva', devContainer: false },
 		{ providerId: PROVIDER_ID, remoteAuthority: undefined, sessionType: 'conforming-host', devContainer: false },
-		{ providerId: PROVIDER_ID, remoteAuthority: undefined, sessionType: 'copilotcli', devContainer: true },
+		{ providerId: PROVIDER_ID, remoteAuthority: undefined, sessionType: 'teenva', devContainer: true },
 	]) {
 		test(`does not attribute other host restrictions to desktop policy (${providerId}, ${remoteAuthority}, ${sessionType}, container=${devContainer})`, () => {
 			const session = { ...makeActiveSession(sessionType), providerId };

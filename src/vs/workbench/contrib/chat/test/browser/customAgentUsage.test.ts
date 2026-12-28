@@ -25,7 +25,7 @@ import { IAgentSource, ICustomAgent, PromptsStorage } from '../../common/promptS
 suite('CustomAgentUsageContribution', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	const chatExtensionId = 'github.copilot-chat';
+	const chatExtensionId = 'teenva.agent-chat';
 	const sessionResource = URI.parse('vscode-chat-session://local/session');
 	const chatExtensionSource: IAgentSource = { storage: PromptsStorage.extension, extensionId: new ExtensionIdentifier(chatExtensionId) };
 	const agents: { uri: string; source: IAgentSource; sourceUri?: string }[] = [

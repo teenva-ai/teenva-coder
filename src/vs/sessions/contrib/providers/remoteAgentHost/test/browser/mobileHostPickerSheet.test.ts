@@ -78,7 +78,7 @@ suite('MobileHostPickerSheet', () => {
 		}, {
 			empty: 'Add a computer…', caption: null, discovered: 'Laptop, Connected',
 			guidance: [
-				'On your computer, open the Agents window in VS Code.',
+				'On your computer, open the Agents window in Teenva Coder.',
 				'Open Remote Connections in the top right. Choose Dev Tunnels or, if available, GitHub Environments.',
 				'If prompted, sign in with the GitHub account you use here.',
 				'Back here, tap Refresh under Your computers.',

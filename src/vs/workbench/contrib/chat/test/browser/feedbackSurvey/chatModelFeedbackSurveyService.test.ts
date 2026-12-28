@@ -220,11 +220,11 @@ suite('ChatModelFeedbackSurveyService', () => {
 	test('keeps the connection authority of a remote Agent Host out of VS Code telemetry', async () => {
 		const { service, events, publicEvents } = await createService({
 			models: {
-				'remote-host.example-copilotcli/auto': { id: 'auto', vendor: 'remote-host.example-copilotcli', modelGroup: { id: 'copilotcli' } },
+				'remote-host.example-teenva/auto': { id: 'auto', vendor: 'remote-host.example-teenva', modelGroup: { id: 'teenva' } },
 			},
 		});
-		const sessionResource = URI.from({ scheme: 'remote-host.example-copilotcli', path: '/session-1' });
-		const response = createResponse('req-1', { modelId: 'remote-host.example-copilotcli/auto', sessionResource });
+		const sessionResource = URI.from({ scheme: 'remote-host.example-teenva', path: '/session-1' });
+		const response = createResponse('req-1', { modelId: 'remote-host.example-teenva/auto', sessionResource });
 
 		service.getSurvey(response);
 
@@ -234,9 +234,9 @@ suite('ChatModelFeedbackSurveyService', () => {
 			// Restricted telemetry is unchanged.
 			restrictedSessionType: events[0].sessionType,
 		}, {
-			public: { modelId: 'auto', resolvedModelId: undefined, modeId: 'agent', harness: 'copilotcli', sessionType: 'remote-agent-host' },
+			public: { modelId: 'auto', resolvedModelId: undefined, modeId: 'agent', harness: 'teenva', sessionType: 'remote-agent-host' },
 			leakedAuthority: false,
-			restrictedSessionType: 'remote-host.example-copilotcli',
+			restrictedSessionType: 'remote-host.example-teenva',
 		});
 	});
 
@@ -600,7 +600,7 @@ suite('ChatModelFeedbackSurveyService', () => {
 		const afterUnrelated = service.getSurvey(unrelated)?.status;
 
 		// Moving between two surveyed models is not abandoning the thing being surveyed.
-		service.notifyModelSwitchedAway(defaultSession, 'copilot/auto', 'agent-host-copilotcli:auto');
+		service.notifyModelSwitchedAway(defaultSession, 'copilot/auto', 'agent-host-teenva:auto');
 
 		assert.deepStrictEqual({
 			afterUnrelated,

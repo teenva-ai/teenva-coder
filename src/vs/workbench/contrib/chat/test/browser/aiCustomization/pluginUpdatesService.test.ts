@@ -36,7 +36,7 @@ suite('PluginUpdatesService', () => {
 				override async list() { return marketplaces; }
 			}();
 		}();
-		const sessionResource = URI.parse('agent-host-copilotcli:/session');
+		const sessionResource = URI.parse('agent-host-teenva:/session');
 		const harnessService = new class extends mock<ICustomizationHarnessService>() {
 			override readonly availableHarnesses = observableValue<readonly IHarnessDescriptor[]>('harnesses', []);
 			override readonly activeSessionResource = observableValue('session', sessionResource);
@@ -154,7 +154,7 @@ suite('PluginUpdatesService', () => {
 		await service.check();
 		const pending = service.checkAndApply();
 		await assert.rejects(service.checkAndApply(), /already in progress/);
-		harnessService.activeSessionResource.set(URI.parse('agent-host-copilotcli:/other'), undefined);
+		harnessService.activeSessionResource.set(URI.parse('agent-host-teenva:/other'), undefined);
 		await refreshed.complete([{ name: 'stale', marketplace: 'manual', updateAvailable: true }]);
 		await assert.rejects(pending, /selected agent changed/);
 		assert.deepStrictEqual({ updates, updating: service.updating.get() }, { updates: [], updating: false });

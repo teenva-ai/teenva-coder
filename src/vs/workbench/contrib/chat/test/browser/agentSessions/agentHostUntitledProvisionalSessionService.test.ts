@@ -452,7 +452,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 				},
 				values: { autoApprove: 'default', availableApprovalModes: ['default', 'autoApprove'] },
 			});
-			await provisional.getOrCreate(URI.parse('agent-host-copilotcli:/untitled-policy'), 'copilotcli', undefined);
+			await provisional.getOrCreate(URI.parse('agent-host-teenva:/untitled-policy'), 'teenva', undefined);
 			assert.deepStrictEqual({
 				discovery: agentHost.resolveCalls.map(call => call.config),
 				created: agentHost.createCalls.map(call => call.config),
@@ -1138,20 +1138,20 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 			agentHost.initializeResult.set({
 				protocolVersion: '0.9.0', serverSeq: 0, snapshots: [], _meta: { 'vscode.agentHost': true, 'vscode.ahpSessionUris': standardUris },
 			}, undefined);
-			const draft = URI.parse('agent-host-copilotcli:/untitled-migrate');
+			const draft = URI.parse('agent-host-teenva:/untitled-migrate');
 			const destination = draft.with({ path: '/migrated-history' });
-			const provisionalBackend = await provisional.getOrCreate(draft, 'copilotcli', undefined);
+			const provisionalBackend = await provisional.getOrCreate(draft, 'teenva', undefined);
 			assert.ok(provisionalBackend);
 			seedImportedConversation(destination);
-			const importedBackend = await provisional.tryRebind(draft, destination, 'copilotcli');
+			const importedBackend = await provisional.tryRebind(draft, destination, 'teenva');
 			assert.ok(importedBackend);
 			const importedResource = destination.with({ path: importedBackend.path });
 
 			provisional.releaseSession(importedResource);
 			onDidDisposeChatSession.fire({ sessionResources: [draft, importedResource], reason: 'disposed' });
 			await provisional.disposeSession(importedResource);
-			const abandonedDraft = URI.parse('agent-host-copilotcli:/untitled-abandoned');
-			const abandonedBackend = await provisional.getOrCreate(abandonedDraft, 'copilotcli', undefined);
+			const abandonedDraft = URI.parse('agent-host-teenva:/untitled-abandoned');
+			const abandonedBackend = await provisional.getOrCreate(abandonedDraft, 'teenva', undefined);
 			assert.ok(abandonedBackend);
 			provisional.dispose();
 
@@ -1167,7 +1167,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		});
 	}
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		for (const supported of [false, true]) {
 			test(`${provider} provisional drafts negotiate addressing and retain their frontend resource (${supported})`, async () => {
 				agentHost.initializeResult.set({
@@ -1193,7 +1193,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		}
 	}
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		test(`${provider} a pre-initialize draft retains its identity through graduation`, async () => {
 			agentHost.initializeResult.set(undefined, undefined);
 			const draft = URI.parse(`agent-host-${provider}:/untitled-before-initialize`);
@@ -1969,7 +1969,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 	});
 
 	test('prepares configured new-chat defaults without creating a backend or repeating the read', async () => {
-		const ui = URI.parse('agent-host-copilotcli:/untitled-prepared');
+		const ui = URI.parse('agent-host-teenva:/untitled-prepared');
 		const folder = URI.file('/workspace');
 		workspaceFolders = [folder];
 		await configurationService.setUserConfiguration(ChatConfiguration.DefaultConfiguration, { mode: 'autopilot', approvals: 'allowAll' });
@@ -1989,7 +1989,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		}, {
 			prepared: resolved,
 			overlay: undefined,
-			requests: [{ provider: 'copilotcli', workingDirectory: folder, config: resolved.values }],
+			requests: [{ provider: 'teenva', workingDirectory: folder, config: resolved.values }],
 			created: [],
 		});
 	});
@@ -2055,14 +2055,14 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 	}
 
 	test('prepared defaults remain editable while provisional creation is pending', async () => {
-		const ui = URI.parse('agent-host-copilotcli:/untitled-prepared-edit');
+		const ui = URI.parse('agent-host-teenva:/untitled-prepared-edit');
 		agentHost.resolveQueue = [{ schema: makeSchema(true), values: { isolation: 'folder', mode: 'autopilot' } }];
 		await provisional.prepareSessionConfig(ui);
 		const creating = new DeferredPromise<void>();
 		agentHost.createGate = creating;
-		const provisionalCreation = provisional.getOrCreate(ui, 'copilotcli', undefined);
+		const provisionalCreation = provisional.getOrCreate(ui, 'teenva', undefined);
 		await timeout(0);
-		const change = provisional.applyConfigChange(ui, 'copilotcli', undefined, { mode: 'plan' });
+		const change = provisional.applyConfigChange(ui, 'teenva', undefined, { mode: 'plan' });
 		const valuesWhileCreating = provisional.getResolvedConfig(ui)?.values;
 		await creating.complete();
 		await Promise.all([provisionalCreation, change]);
@@ -2070,15 +2070,15 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 	});
 
 	test('preparation does not resolve saved, remote or Agents-window sessions', async () => {
-		await provisional.prepareSessionConfig(URI.parse('agent-host-copilotcli:/saved'));
-		await provisional.prepareSessionConfig(URI.parse('remote-host-copilotcli:/untitled-remote'));
+		await provisional.prepareSessionConfig(URI.parse('agent-host-teenva:/saved'));
+		await provisional.prepareSessionConfig(URI.parse('remote-host-teenva:/untitled-remote'));
 		isSessionsWindow = true;
-		await provisional.prepareSessionConfig(URI.parse('agent-host-copilotcli:/untitled-agents'));
+		await provisional.prepareSessionConfig(URI.parse('agent-host-teenva:/untitled-agents'));
 		assert.deepStrictEqual(agentHost.resolveCalls, []);
 	});
 
 	test('preparation displays the host-resolved permissions rather than the requested default', async () => {
-		const ui = URI.parse('agent-host-copilotcli:/untitled-managed');
+		const ui = URI.parse('agent-host-teenva:/untitled-managed');
 		await configurationService.setUserConfiguration(ChatConfiguration.DefaultConfiguration, { approvals: 'allowAll' });
 		const resolved: ResolveSessionConfigResult = { schema: makeSchema(true), values: { autoApprove: 'default' } };
 		agentHost.resolveQueue = [resolved];
@@ -2091,7 +2091,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 
 	for (const changeWhilePending of [true, false]) {
 		test(`discards prepared configuration when defaults change ${changeWhilePending ? 'during' : 'after'} resolution`, async () => {
-			const ui = URI.parse('agent-host-copilotcli:/untitled-defaults-changed');
+			const ui = URI.parse('agent-host-teenva:/untitled-defaults-changed');
 			await configurationService.setUserConfiguration(ChatConfiguration.DefaultConfiguration, { mode: 'interactive', approvals: 'manual' });
 			const answer = new DeferredPromise<ResolveSessionConfigResult>();
 			agentHost.resolveQueue = [answer.p];
@@ -2105,7 +2105,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 			if (!changeWhilePending) {
 				await changeDefaults();
 			}
-			await provisional.getOrCreate(ui, 'copilotcli', undefined);
+			await provisional.getOrCreate(ui, 'teenva', undefined);
 			assert.deepStrictEqual({
 				prepared: provisional.getPreparedSessionConfig(ui),
 				overlay: provisional.getResolvedConfig(ui),
@@ -2115,8 +2115,8 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 	}
 
 	test('a new chat to start in a new worktree asks the host for one from its first configuration, until a folder is chosen for it', async () => {
-		const seeded = URI.parse('agent-host-copilotcli:/untitled-in-worktree');
-		const plain = URI.parse('agent-host-copilotcli:/untitled-in-folder');
+		const seeded = URI.parse('agent-host-teenva:/untitled-in-worktree');
+		const plain = URI.parse('agent-host-teenva:/untitled-in-folder');
 		const folder = URI.file('/workspace');
 		workspaceFolders = [folder];
 		folderService.setNewWorktree(seeded);
@@ -2157,7 +2157,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		const results: Record<string, unknown> = {};
 
 		// Rejected again and again, as each New Chat in Worktree asks once more
-		const unsupported = URI.parse('agent-host-copilotcli:/untitled-unsupported');
+		const unsupported = URI.parse('agent-host-teenva:/untitled-unsupported');
 		const unsupportedRuns: unknown[] = [];
 		for (let run = 0; run < 3; run++) {
 			agentHost.resolveQueue = [{ schema: unsupportedSchema, values: { isolation: 'folder' } }];
@@ -2166,7 +2166,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		results.unsupported = unsupportedRuns;
 
 		// No answer from the host: every attempt to prepare fails
-		const notReady = URI.parse('agent-host-copilotcli:/untitled-not-ready');
+		const notReady = URI.parse('agent-host-teenva:/untitled-not-ready');
 		agentHost.resolveQueue = [];
 		results.notReady = { opened: await prepareNewAgentHostChat(notReady, folderService, provisional, noResolutionChanges, notifications, CancellationToken.None, 100), ...retained(notReady) };
 
@@ -2174,7 +2174,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 			['openThrows', async () => { throw new Error('open failed'); }],
 			['opensNothing', async () => undefined],
 		] as const) {
-			const resource = URI.parse(`agent-host-copilotcli:/untitled-${name}`);
+			const resource = URI.parse(`agent-host-teenva:/untitled-${name}`);
 			agentHost.resolveQueue = [{ schema: makeSchema(true), values: { isolation: 'worktree' } }];
 			const prepared = await prepareNewAgentHostChat(resource, folderService, provisional, noResolutionChanges, notifications, CancellationToken.None, 100);
 			const beforeOpen = retained(resource);
@@ -2187,13 +2187,13 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		assert.deepStrictEqual(results, {
 			unsupported: [{ opened: undefined, ...nothing }, { opened: undefined, ...nothing }, { opened: undefined, ...nothing }],
 			notReady: { opened: undefined, ...nothing },
-			openThrows: { prepared: 'agent-host-copilotcli:/untitled-openThrows', beforeOpen: preparedInWorktree, opened: 'open failed', ...nothing },
-			opensNothing: { prepared: 'agent-host-copilotcli:/untitled-opensNothing', beforeOpen: preparedInWorktree, opened: undefined, ...nothing },
+			openThrows: { prepared: 'agent-host-teenva:/untitled-openThrows', beforeOpen: preparedInWorktree, opened: 'open failed', ...nothing },
+			opensNothing: { prepared: 'agent-host-teenva:/untitled-opensNothing', beforeOpen: preparedInWorktree, opened: undefined, ...nothing },
 		});
 	});
 
 	test('discards preparation for a superseded working directory', async () => {
-		const ui = URI.parse('agent-host-copilotcli:/untitled-folder-changed');
+		const ui = URI.parse('agent-host-teenva:/untitled-folder-changed');
 		workspaceFolders = [URI.file('/old-folder')];
 		const answer = new DeferredPromise<ResolveSessionConfigResult>();
 		agentHost.resolveQueue = [answer.p];
@@ -2205,7 +2205,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 	});
 
 	test('times out optional preparation after one second and ignores its late answer', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-		const ui = URI.parse('agent-host-copilotcli:/untitled-timeout');
+		const ui = URI.parse('agent-host-teenva:/untitled-timeout');
 		const answer = new DeferredPromise<ResolveSessionConfigResult>();
 		agentHost.resolveQueue = [answer.p];
 		let completed = false;
@@ -2224,7 +2224,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 	}));
 
 	test('cancels optional preparation without publishing its late answer', async () => {
-		const ui = URI.parse('agent-host-copilotcli:/untitled-cancelled');
+		const ui = URI.parse('agent-host-teenva:/untitled-cancelled');
 		const answer = new DeferredPromise<ResolveSessionConfigResult>();
 		agentHost.resolveQueue = [answer.p];
 		const cts = ds.add(new CancellationTokenSource());
@@ -2254,7 +2254,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 	for (const changeWhilePending of [true, false]) {
 		for (const change of ['restart', 'disposal', 'connection', 'workspace trust', 'folder trust'] as const) {
 			test(`invalidates prepared configuration on ${change} ${changeWhilePending ? 'during' : 'after'} resolution`, async () => {
-				const ui = URI.parse('agent-host-copilotcli:/untitled-invalidated');
+				const ui = URI.parse('agent-host-teenva:/untitled-invalidated');
 				const answer = new DeferredPromise<ResolveSessionConfigResult>();
 				agentHost.resolveQueue = [answer.p];
 				const preparation = provisional.prepareSessionConfig(ui);
@@ -2584,7 +2584,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		});
 	});
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		test(`standard ${provider} imported rebind retries with a fresh identity after retiring a stale candidate`, async () => {
 			agentHost.initializeResult.set({
 				protocolVersion: '0.9.0', serverSeq: 0, snapshots: [],
@@ -2629,7 +2629,7 @@ suite('AgentHostUntitledProvisionalSessionService', () => {
 		});
 	}
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		test(`standard ${provider} imported rebind keeps the latest folder after retiring a stale candidate`, async () => {
 			agentHost.initializeResult.set({
 				protocolVersion: '0.9.0', serverSeq: 0, snapshots: [],

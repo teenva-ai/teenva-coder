@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import { capForgeOutput, diffPathArg, failingCheckLines, forgeHeader, pullRequestBase } from './forge.ts';
 import type { HookHandler } from './hooks.ts';
@@ -20,11 +21,14 @@ import {
 } from './edit-subagent.ts';
 import type { PendingChild, SubagentProfile, SubagentRegistry } from './subagents.ts';
 import { consultHook } from './hooks.ts';
+import { leftoverDebugFile } from './debug-markers.ts';
 import { planModeBlockReason, terminalNeedsApproval } from './plan-guard.ts';
+import { npxTscBlockReason, onDisk } from './npx-tsc.ts';
+import { refusedText } from './refusals.ts';
 import { redactSecrets } from './secrets.ts';
 import type { ToolResultCache } from './tool-cache.ts';
-import type { AgentMode, Goal, Message, RunOptions, Skill, TeenvaHost, ToolOutcome } from './types.ts';
-import { toolBoundaryReason } from './workspace-boundary.ts';
+import type { AgentMode, Goal, Message, RunOptions, Skill, TeenvaHost, ToolOutcome, UserQuestion } from './types.ts';
+import { isInsideRoots, toolBoundaryReason } from './workspace-boundary.ts';
 import { commitMessageTool, gitCommitTool, type CommitDeps } from './commit-tool.ts';
 import { searchGlobMatches } from './search-glob.ts';
 import { parsePorcelain, runTestsTool, type TestToolHost } from './test-tool.ts';
@@ -53,13 +57,12 @@ const AUDIO_TYPES: Record<string, string> = {
 };
 const RESULT_CAP = 32_000;
 
-export function resolveInWorkspace(root: string, inputPath: string): string | { error: string } {
-	const resolved = path.resolve(root, inputPath);
-	const relative = path.relative(root, resolved);
-	if (relative.startsWith('..') || path.isAbsolute(relative)) {
-		return { error: `path is outside the workspace: ${inputPath}` };
+export function resolveInWorkspace(root: string, inputPath: string, extraRoots: readonly string[] = []): string | { error: string } {
+	const resolved = path.resolve(root, /^~(?=$|[\\/])/.test(inputPath) ? path.join(os.homedir(), inputPath.slice(1)) : inputPath);
+	if (isInsideRoots([root, ...extraRoots], resolved)) {
+		return resolved;
 	}
-	return resolved;
+	return { error: `path is outside the workspace: ${inputPath}. If the user asked for this place, tell them to allow the folder: --allow-dir <folder> in the CLI.` };
 }
 
 export function capResult(text: string): string {
@@ -90,6 +93,9 @@ export interface ToolContext {
 	skills: Skill[];
 	invokedSkills: Set<string>;
 	filesWritten: Set<string>;
+	/** Debug mode: how often each file had the debug marker when the run started, and the messages from before it. */
+	debugAtStart?: ReadonlyMap<string, number>;
+	earlierMessages?: readonly Message[];
 	filesAtStart: Set<string>;
 	ignoreLints: boolean;
 	todos: Array<{ id: string; content: string; status: string }>;
@@ -100,6 +106,7 @@ export interface ToolContext {
 	runAttempt: (host: TeenvaHost, prompt: string) => Promise<string>;
 	ensureCheckpoint: () => Promise<void>;
 	approve?: (action: string) => Promise<boolean>;
+	askUser?: (questions: UserQuestion[]) => Promise<string>;
 	cache: ToolResultCache;
 	hook?: HookHandler;
 	goal?: Goal;
@@ -243,7 +250,7 @@ async function readFiles(input: Record<string, unknown>, ctx: ReaderContext): Pr
 		}
 		const record = entry as Record<string, unknown>;
 		const rel = String(record.path ?? '');
-		const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel);
+		const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel, ctx.host.extraRoots);
 		if (typeof resolved !== 'string') {
 			parts.push(`${rel}: ${resolved.error}`);
 			continue;
@@ -278,7 +285,7 @@ async function editFile(input: Record<string, unknown>, ctx: ToolContext): Promi
 		return { success: false, output: `edit is not available in ${ctx.mode} mode` };
 	}
 	const rel = String(input.path ?? '');
-	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel);
+	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel, ctx.host.extraRoots);
 	if (typeof resolved !== 'string') {
 		return { success: false, output: resolved.error };
 	}
@@ -358,13 +365,13 @@ async function deleteFile(input: Record<string, unknown>, ctx: ToolContext): Pro
 		return { success: false, output: `delete_file is not available in ${ctx.mode} mode` };
 	}
 	const rel = String(input.path ?? '');
-	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel);
+	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel, ctx.host.extraRoots);
 	if (typeof resolved !== 'string') {
 		return { success: false, output: resolved.error };
 	}
 	const allowed = ctx.approve ? await ctx.approve(`delete ${rel}`) : false;
 	if (!allowed) {
-		return { success: false, output: 'delete_file was not approved' };
+		return { success: false, output: refusedText('delete_file', !!ctx.approve) };
 	}
 	await ctx.ensureCheckpoint();
 	await ctx.host.deleteFile(resolved);
@@ -384,14 +391,18 @@ async function runTerminal(input: Record<string, unknown>, ctx: ToolContext): Pr
 	if (!command) {
 		return { success: false, output: 'run_terminal requires command' };
 	}
-	const outside = toolBoundaryReason([ctx.host.workspaceRoot], 'run_terminal', { command, cwd: input.cwd });
+	const outside = toolBoundaryReason([ctx.host.workspaceRoot, ...ctx.host.extraRoots ?? []], 'run_terminal', { command, cwd: input.cwd });
 	if (outside) {
 		return { success: false, output: outside };
+	}
+	const wrongPackage = await npxTscBlockReason(command, path.resolve(ctx.host.workspaceRoot, typeof input.cwd === 'string' ? input.cwd : ''), file => onDisk(ctx.host, file));
+	if (wrongPackage) {
+		return { success: false, output: wrongPackage };
 	}
 	if (terminalNeedsApproval(command)) {
 		const allowed = ctx.approve ? await ctx.approve(`run ${command}`) : false;
 		if (!allowed) {
-			return { success: false, output: 'run_terminal was not approved' };
+			return { success: false, output: refusedText('run_terminal', !!ctx.approve) };
 		}
 	}
 	const cwd = typeof input.cwd === 'string' ? input.cwd : ctx.host.workspaceRoot;
@@ -494,6 +505,9 @@ async function diffStat(input: Record<string, unknown>, ctx: ToolContext): Promi
 		args.push('--', relative);
 	}
 	const working = await forgeArgv(ctx, 'git', args);
+	if (working.exitCode !== 0) {
+		return { success: false, output: `${forgeHeader()}\n${working.output}` };
+	}
 	const staged = await forgeArgv(ctx, 'git', ['diff', '--stat', '--cached', ...args.slice(2)]);
 	const body = `Working tree\n${working.output}\n\nStaged\n${staged.output}`;
 	return { success: working.exitCode === 0 && staged.exitCode === 0, output: `${forgeHeader()}\n${capForgeOutput(body)}` };
@@ -520,7 +534,7 @@ async function createPullRequest(input: Record<string, unknown>, ctx: ToolContex
 		args.push('--base', base);
 	}
 	if (!ctx.approve || !(await ctx.approve(`create pull request ${title}`))) {
-		return { success: false, output: 'create_pull_request was not approved' };
+		return { success: false, output: refusedText('create_pull_request', !!ctx.approve) };
 	}
 	const result = await forgeArgv(ctx, 'gh', args);
 	return { success: result.exitCode === 0, output: `${forgeHeader()}\n${result.output}` };
@@ -541,6 +555,10 @@ async function forgeArgv(ctx: ToolContext, file: string, args: string[]): Promis
 		return { exitCode: 1, output: 'This host cannot run forge commands.' };
 	}
 	const result = await ctx.host.runArgv(file, args, ctx.host.workspaceRoot);
+	if (result.exitCode !== 0 && file === 'git') {
+		const reason = result.output.trim() || 'git could not be started. It may not be installed.';
+		return { exitCode: result.exitCode, output: capForgeOutput(`git gave no answer, so it is not known whether there are changes. Do not say that there are none.\n${reason}`) };
+	}
 	return { exitCode: result.exitCode, output: capForgeOutput(result.output) };
 }
 
@@ -596,12 +614,11 @@ async function finish(input: Record<string, unknown>, ctx: ToolContext): Promise
 		}
 	}
 	if (ctx.mode === 'debug') {
-		const files = await ctx.host.listFiles();
-		const marked = files.find(file => file.content.includes('TEENVA_DEBUG'));
+		const marked = leftoverDebugFile(await ctx.host.listFiles(), ctx.debugAtStart ?? new Map(), ctx.earlierMessages ?? []);
 		if (marked) {
 			return {
 				success: false,
-				output: `finish blocked: ${marked.path} still contains TEENVA_DEBUG. Remove the temporary log first.`,
+				output: `finish blocked: ${marked} still contains TEENVA_DEBUG. Remove the temporary log first.`,
 			};
 		}
 	}
@@ -668,6 +685,16 @@ async function askUser(input: Record<string, unknown>, ctx: ToolContext): Promis
 	if (!question) {
 		return { success: false, output: 'ask_user requires a question' };
 	}
+	if (ctx.askUser) {
+		const asked = (questions.length > 0 ? questions.map(item => asRecord(item)) : [asRecord({ prompt: question })])
+			.map((item, index) => ({
+				id: String(item?.id ?? `q${index + 1}`),
+				prompt: String(item?.prompt ?? '').trim(),
+				options: Array.isArray(item?.options) ? item.options.map(option => String(option)) : [],
+			}))
+			.filter(item => item.prompt);
+		return { success: true, output: await ctx.askUser(asked) };
+	}
 	if (!ctx.approve) {
 		return { success: true, output: 'Waiting for the user is a host concern. Questions were recorded.' };
 	}
@@ -676,7 +703,7 @@ async function askUser(input: Record<string, unknown>, ctx: ToolContext): Promis
 	const allowed = await ctx.approve(detail);
 	return {
 		success: true,
-		output: allowed ? `The user approved: ${detail}` : `The user declined: ${detail}`,
+		output: allowed ? `The user approved: ${detail}` : `The user said no: ${detail}`,
 	};
 }
 

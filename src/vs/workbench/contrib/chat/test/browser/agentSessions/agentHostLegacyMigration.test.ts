@@ -127,8 +127,8 @@ suite('AgentHost legacy Copilot CLI migration', () => {
 	});
 
 	test('redacts raw and encoded session identifiers without losing error context', () => {
-		const resource = URI.from({ scheme: 'copilotcli', path: '/private session+id' });
-		const error = new Error(`ENOENT: ${resource}; agent-host-copilotcli:/private%20session%2Bid; copilot:/private session+id; id=private session+id`);
+		const resource = URI.from({ scheme: 'teenva', path: '/private session+id' });
+		const error = new Error(`ENOENT: ${resource}; agent-host-teenva:/private%20session%2Bid; copilot:/private session+id; id=private session+id`);
 		assert.deepStrictEqual({
 			message: getTelemetryMigrationErrorMessage(error, resource),
 			noError: getTelemetryMigrationErrorMessage(undefined, resource),
@@ -136,7 +136,7 @@ suite('AgentHost legacy Copilot CLI migration', () => {
 		}, {
 			message: 'ENOENT: [REDACTED: session]; [REDACTED: session]; [REDACTED: session]; id=[REDACTED: session]',
 			noError: undefined,
-			original: `ENOENT: ${resource}; agent-host-copilotcli:/private%20session%2Bid; copilot:/private session+id; id=private session+id`,
+			original: `ENOENT: ${resource}; agent-host-teenva:/private%20session%2Bid; copilot:/private session+id; id=private session+id`,
 		});
 	});
 
@@ -153,16 +153,16 @@ suite('AgentHost legacy Copilot CLI migration', () => {
 			...messages.flatMap(message => [message, new Error(message), { detail: { error: new Error(message) } }])
 				.map(error => getTelemetryMigrationErrorMessage(error, backendChannel)),
 			...invalidArguments.map(error => getTelemetryMigrationErrorMessage(error, backendChannel)),
-			...malformedIds.map(id => getTelemetryMigrationErrorMessage(new Error('private-prefix...'), URI.from({ scheme: 'copilotcli', path: `/${id}` }))),
+			...malformedIds.map(id => getTelemetryMigrationErrorMessage(new Error('private-prefix...'), URI.from({ scheme: 'teenva', path: `/${id}` }))),
 		], Array(messages.length * 3 + invalidArguments.length + malformedIds.length).fill('Migration error details redacted: invalid session identifier or argument.'));
 	});
 
 	test('preserves ordinary error context for well-formed Unicode identifiers', () => {
 		const id = 'private-\u00E9-\u{1F600}';
-		const resource = URI.from({ scheme: 'copilotcli', path: `/${id}` });
+		const resource = URI.from({ scheme: 'teenva', path: `/${id}` });
 		assert.deepStrictEqual({
 			message: getTelemetryMigrationErrorMessage(new Error(`ENOENT: ${resource}; id=${id}`), resource),
-			noError: getTelemetryMigrationErrorMessage(undefined, URI.from({ scheme: 'copilotcli', path: '/\uD800' })),
+			noError: getTelemetryMigrationErrorMessage(undefined, URI.from({ scheme: 'teenva', path: '/\uD800' })),
 		}, {
 			message: 'ENOENT: [REDACTED: session]; id=[REDACTED: session]',
 			noError: undefined,

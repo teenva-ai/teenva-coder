@@ -5,7 +5,7 @@ steps:
   - checkout: vscode_loc
     path: s/.build/vscode-extensions-loc
     fetchDepth: 1
-    sparseCheckoutDirectories: out/GitHub.copilot-chat
+    sparseCheckoutDirectories: out/Teenva.agent-chat
     retryCountOnTaskFailure: 3
     displayName: Checkout microsoft/vscode-extensions-loc
 

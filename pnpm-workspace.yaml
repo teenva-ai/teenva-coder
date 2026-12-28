@@ -5,8 +5,8 @@ packages:
   - .vscode/extensions/vscode-pr-pinger
   - extensions
   - extensions/configuration-editing
-  - extensions/copilot
-  - extensions/copilot/chat-lib
+  - extensions/teenva-agent
+  - extensions/teenva-agent/chat-lib
   - extensions/css-language-features
   - extensions/css-language-features/server
   - extensions/debug-auto-launch
@@ -68,9 +68,6 @@ engineStrict: false
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - '@anthropic-ai/*'
-  - '@github/copilot*'
-  - '@microsoft/copilot-sdk*'
-  - '@openai/codex*'
   - '@playwright/*'
   - '@typescript/*'
   - '@vscode/*'

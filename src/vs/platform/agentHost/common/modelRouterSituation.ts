@@ -102,6 +102,7 @@ const MIN_UNCOMMITTED_FILES_TOLD = 10;
 
 const modeDescriptions: Record<NonNullable<IModelRouterSituation['mode']>, string> = {
 	plan: 'Plan mode: the agent plans first and carries the plan out when the user is ready',
+	ask: 'Ask mode: the agent answers questions and changes nothing',
 	autopilot: 'Autopilot mode: the agent works on its own until the task is done',
 };
 

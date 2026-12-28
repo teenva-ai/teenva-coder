@@ -10,7 +10,7 @@ Start by identifying the execution surface. VS Code has separate OTel pipelines 
 | Surface | Process and producer | Configuration | Authoritative VS Code document |
 |---|---|---|---|
 | Agent Host sessions (Copilot, Claude, Codex) | Provider-native telemetry routed by the Agent Host utility process | `chat.agentHost.otel.*` | [`src/vs/platform/agentHost/OTEL.md`](../../../src/vs/platform/agentHost/OTEL.md) |
-| Local Copilot Chat | Copilot Chat extension host and `IOTelService` | `github.copilot.chat.otel.*` | [`extensions/copilot/docs/monitoring/agent_monitoring.md`](../../../extensions/copilot/docs/monitoring/agent_monitoring.md) |
+| Local Copilot Chat | Copilot Chat extension host and `IOTelService` | `github.copilot.chat.otel.*` | [`extensions/teenva-agent/docs/monitoring/agent_monitoring.md`](../../../extensions/teenva-agent/docs/monitoring/agent_monitoring.md) |
 
 Do not combine these pipelines or assume that a setting for one configures another.
 
@@ -20,7 +20,7 @@ Agent Host is the current execution architecture for Copilot, Claude, and Codex 
 
 The extension-host Copilot CLI source remains as a fallback when Agent Host is unavailable and to support legacy-session migration. It is normally hidden when Agent Host is available and is not the current Agent Host architecture. Do not use it as a model for new work.
 
-Local Copilot Chat remains a separate user-visible extension-host surface. Its foreground chat, LLM, tool, hook, metric, and event instrumentation continues to use `IOTelService` under `extensions/copilot/src/platform/otel/`.
+Local Copilot Chat remains a separate user-visible extension-host surface. Its foreground chat, LLM, tool, hook, metric, and event instrumentation continues to use `IOTelService` under `extensions/teenva-agent/src/platform/otel/`.
 
 ## Runtime version discipline
 
@@ -73,11 +73,11 @@ Read `src/vs/platform/agentHost/OTEL.md` before changing either mode.
 ### Local Copilot Chat
 
 ```text
-extensions/copilot/src/platform/otel/
+extensions/teenva-agent/src/platform/otel/
 ├── common/                                      # IOTelService, config, attributes, events, metrics
 └── node/                                        # SDK implementation and exporters
 
-extensions/copilot/src/extension/
+extensions/teenva-agent/src/extension/
 ├── prompt/node/chatMLFetcher.ts                 # chat spans
 ├── intents/node/toolCallingLoop.ts              # invoke_agent spans
 ├── tools/vscode-node/toolsService.ts            # execute_tool spans
@@ -86,7 +86,7 @@ extensions/copilot/src/extension/
 └── trajectory/vscode-node/                      # Agent Debug Log conversion
 ```
 
-For extension-emitted attributes, use constants from `extensions/copilot/src/platform/otel/common/genAiAttributes.ts`. Those constants are not authoritative for provider-native Agent Host telemetry.
+For extension-emitted attributes, use constants from `extensions/teenva-agent/src/platform/otel/common/genAiAttributes.ts`. Those constants are not authoritative for provider-native Agent Host telemetry.
 
 ## Configuration checklist
 
@@ -102,8 +102,8 @@ When changing Agent Host configuration:
 
 When changing local Copilot Chat configuration:
 
-1. Update `extensions/copilot/package.json`.
-2. Update `resolveOTelConfig()` in `extensions/copilot/src/platform/otel/common/otelConfig.ts`.
+1. Update `extensions/teenva-agent/package.json`.
+2. Update `resolveOTelConfig()` in `extensions/teenva-agent/src/platform/otel/common/otelConfig.ts`.
 3. Update `agent_monitoring.md`.
 4. Add focused configuration tests.
 
@@ -153,7 +153,7 @@ Check the provider launch code and bundled provider version before documenting s
 ## Documentation rules
 
 - Keep current Agent Host architecture and data flow in `src/vs/platform/agentHost/OTEL.md`.
-- Keep local extension-host usage in `extensions/copilot/docs/monitoring/agent_monitoring.md`.
+- Keep local extension-host usage in `extensions/teenva-agent/docs/monitoring/agent_monitoring.md`.
 - Keep exhaustive native Copilot signals in the runtime repository.
 - Keep this skill procedural. Do not duplicate complete settings, environment-variable, attribute, event, or metric tables here.
 - Use immutable commit permalinks when citing cross-repository evidence in issues and pull requests. Avoid version-specific links in evergreen guidance unless the update process owns keeping them current.
@@ -170,7 +170,7 @@ Agent Host examples:
 ./scripts/test-integration.sh --run src/vs/platform/agentHost/test/node/otel/agentHostOTelService.integrationTest.ts
 ```
 
-Local Copilot Chat examples, from `extensions/copilot/`:
+Local Copilot Chat examples, from `extensions/teenva-agent/`:
 
 ```bash
 pnpm exec tsc --noEmit --project tsconfig.json

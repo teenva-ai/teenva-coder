@@ -1,8 +1,8 @@
 /**
- * Finish check (K4b). ADVICE ONLY: when the model finishes, list the `must` rules that apply to the files it changed
+ * Finish check (K4b). ADVICE ONLY: when a finish is refused for another reason, list the `must` rules that apply to the files it changed
  * (block severity first) plus the detector findings its edits introduced, mark which rules it was shown, and hand the
- * list over once per task. It never refuses a finish, never loops, and never contradicts the other finish guards: it
- * rides on a finish that is happening anyway (the host decides where to print it).
+ * list over once per task. It never refuses a finish, never loops, and never contradicts the other finish guards.
+ * A finish that goes through is read by the user, not by the model, so it only gets `openFindingsNote`.
  */
 
 import type { KnowledgeRule, KnowledgeService, KnowledgeSeverity, KnowledgeStack } from './api.ts';
@@ -99,4 +99,15 @@ export function buildFinishChecklist(input: ChecklistInput): Checklist | undefin
 	}
 	lines.push(footer);
 	return { text: lines.slice(0, FINISH_CHECK_MAX_LINES).join('\n'), ruleIds: [...covered, ...ids], findings: findingLines.length };
+}
+
+/** For the user, at the end of the answer: only problems the edits brought in, with file and line. No general rules. */
+export function openFindingsNote(findings: readonly ChecklistFinding[]): string | undefined {
+	if (findings.length === 0) {
+		return undefined;
+	}
+	const sorted = [...findings].sort((a, b) => bySeverity(a.finding, b.finding) || a.file.localeCompare(b.file) || a.finding.line - b.finding.line);
+	const lines = sorted.slice(0, MAX_FINDING_LINES).map(({ file, finding }) => `- ${file}:${finding.line} ${clip(finding.message, TITLE_CHARS)}`);
+	const more = sorted.length > lines.length ? [`- ${sorted.length - lines.length} more in the changed files.`] : [];
+	return ['Worth a look in the changed files:', ...lines, ...more].join('\n');
 }

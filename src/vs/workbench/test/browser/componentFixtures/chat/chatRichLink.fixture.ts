@@ -73,7 +73,7 @@ export default defineThemedFixtureGroup({ path: 'chat/' }, {
 				user: 'Continue the implementation',
 				assistant: [{
 					kind: 'markdown',
-					text: 'The [implementation session](agent-host-session://copilotcli/rich-links) is still working.',
+					text: 'The [implementation session](agent-host-session://teenva/rich-links) is still working.',
 				}],
 			}],
 		}),
@@ -85,10 +85,10 @@ export default defineThemedFixtureGroup({ path: 'chat/' }, {
 			inputVisible: false,
 			linkPresentationService: createLinkPresentationService(buildAgentSessionLinkPresentation('Implement rich links', 'Agent session', 'inProgress')),
 			messages: [{
-				user: 'agent-host-session://copilotcli/rich-links is ready. Review its changes against agent-host-session://copilotcli/rich-links-review before merging',
+				user: 'agent-host-session://teenva/rich-links is ready. Review its changes against agent-host-session://teenva/rich-links-review before merging',
 				assistant: [{
 					kind: 'markdown',
-					text: 'I will review the [implementation session](agent-host-session://copilotcli/rich-links).',
+					text: 'I will review the [implementation session](agent-host-session://teenva/rich-links).',
 				}],
 			}],
 		}),

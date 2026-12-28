@@ -8,7 +8,7 @@ import { hostname, userInfo } from 'os';
 import { RunOnceScheduler } from '../../../../base/common/async.js';
 import { untildify } from '../../../../base/common/labels.js';
 import { dirname, isAbsolute, join, parse, resolve } from '../../../../base/common/path.js';
-import type { TelemetryConfig } from '@microsoft/copilot-sdk';
+import type { IAgentTelemetryExportConfig } from '../../common/otel/agentHostOTelService.js';
 import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { URI } from '../../../../base/common/uri.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
@@ -439,7 +439,7 @@ export class AgentHostOTelService extends Disposable implements IAgentHostOTelSe
 		};
 	}
 
-	async getSdkTelemetryConfig(): Promise<TelemetryConfig | undefined> {
+	async getSdkTelemetryConfig(): Promise<IAgentTelemetryExportConfig | undefined> {
 		if (!this._config.enabled) {
 			return undefined;
 		}
@@ -601,7 +601,7 @@ export class AgentHostOTelService extends Disposable implements IAgentHostOTelSe
 		}
 	}
 
-	private _buildLoopbackConfig(): TelemetryConfig {
+	private _buildLoopbackConfig(): IAgentTelemetryExportConfig {
 		// In DB mode we always point the SDK at our loopback OTLP/HTTP endpoint
 		// regardless of what the user configured externally — the user's external
 		// sink is fed by our outbound forwarder instead. This guarantees we get a
@@ -615,7 +615,7 @@ export class AgentHostOTelService extends Disposable implements IAgentHostOTelSe
 		};
 	}
 
-	private _buildPassthroughConfig(): TelemetryConfig {
+	private _buildPassthroughConfig(): IAgentTelemetryExportConfig {
 		return {
 			exporterType: this._config.exporterType,
 			otlpEndpoint: this._config.filePathError ? undefined : this._config.otlpEndpoint,

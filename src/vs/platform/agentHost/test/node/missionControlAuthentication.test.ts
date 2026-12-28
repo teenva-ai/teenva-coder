@@ -215,7 +215,7 @@ suite('Mission Control sealed authentication', () => {
 		const challenge = (auth.handshakeMeta['copilot.authChallenge'] as { challenge: string }).challenge;
 		const modelResource = 'https://models.example.test';
 		const target = { kind: AuthenticateTargetKind.ModelSource as const, modelSourceId: 'source' };
-		const registration = await getModelSourceRegistrationDigest('source', { provider: 'copilotcli', registration: { format: 'format', definition: { endpoint: modelResource } } });
+		const registration = await getModelSourceRegistrationDigest('source', { provider: 'teenva', registration: { format: 'format', definition: { endpoint: modelResource } } });
 		const sealKey = (bound = true) => sealMissionControlCredential({
 			resource: modelResource, token: 'api-key', key: { ...key, use: 'model-source-token' }, registration, ...(bound ? { challenge } : {}),
 		});

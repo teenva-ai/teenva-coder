@@ -2247,7 +2247,7 @@ suite('AgentSideEffects', () => {
 			const repository = URI.file('/repo');
 			stateManager.createSession({
 				resource: sessionUri.toString(),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Test',
 				status: SessionStatus.Idle,
 				createdAt: new Date().toISOString(),
@@ -2285,7 +2285,7 @@ suite('AgentSideEffects', () => {
 			const repository = URI.file('/repo');
 			stateManager.createSession({
 				resource: sessionUri.toString(),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Test',
 				status: SessionStatus.Idle,
 				createdAt: new Date().toISOString(),
@@ -2346,7 +2346,7 @@ suite('AgentSideEffects', () => {
 			const repository = URI.file('/repo');
 			stateManager.createSession({
 				resource: sessionUri.toString(),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Test',
 				status: SessionStatus.Idle,
 				createdAt: new Date().toISOString(),
@@ -2393,7 +2393,7 @@ suite('AgentSideEffects', () => {
 			const worktree = URI.file('/worktrees/repo-agent');
 			stateManager.createSession({
 				resource: sessionUri.toString(),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Test',
 				status: SessionStatus.Idle,
 				createdAt: new Date().toISOString(),
@@ -3532,7 +3532,7 @@ suite('AgentSideEffects', () => {
 			const repository = URI.file('/repo');
 			stateManager.createSession({
 				resource: sessionUri.toString(),
-				provider: 'copilotcli',
+				provider: 'teenva',
 				title: 'Test',
 				status: SessionStatus.Idle,
 				createdAt: new Date().toISOString(),

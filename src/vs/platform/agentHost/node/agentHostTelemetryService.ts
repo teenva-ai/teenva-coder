@@ -380,7 +380,7 @@ async function resolveCopilotExtensionVersion(environmentService: INativeEnviron
 		return undefined;
 	}
 	try {
-		const manifest = JSON.parse((await fileService.readFile(joinPath(URI.file(environmentService.builtinExtensionsPath), 'copilot', 'package.json'))).value.toString()) as { version?: unknown };
+		const manifest = JSON.parse((await fileService.readFile(joinPath(URI.file(environmentService.builtinExtensionsPath), 'teenva-agent', 'package.json'))).value.toString()) as { version?: unknown };
 		return typeof manifest.version === 'string' ? manifest.version : undefined;
 	} catch (error) {
 		logService.debug(`[agentHostTelemetry] Failed to resolve Teenva AI extension version: ${error instanceof Error ? error.message : String(error)}`);

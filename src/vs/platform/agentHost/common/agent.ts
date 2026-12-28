@@ -890,7 +890,7 @@ export const CLAUDE_AGENT_PROVIDER_ID = 'claude' as const;
 export const CODEX_AGENT_PROVIDER_ID = 'codex' as const;
 
 /** Well-known agent provider id for the Copilot CLI agent-host backend. */
-export const COPILOT_CLI_AGENT_PROVIDER_ID = 'copilotcli' as const;
+export const COPILOT_CLI_AGENT_PROVIDER_ID = 'teenva' as const;
 
 /**
  * Static capability facts an agent backend advertises about itself. Each flag

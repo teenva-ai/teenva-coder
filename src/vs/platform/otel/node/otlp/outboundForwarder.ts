@@ -200,7 +200,7 @@ export interface IFileForwarderOptions {
 
 /**
  * Appends decoded spans (one JSON object per line) to a user-configured file.
- * Mirrors the `github.copilot.chat.otel.outfile` behavior so users can collect
+ * Mirrors the `teenva.agent.chat.otel.outfile` behavior so users can collect
  * Agent Host traces with the same offline-friendly format.
  */
 export class FileForwarder extends Disposable implements IOutboundForwarder {

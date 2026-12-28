@@ -74,18 +74,18 @@ function makeOtlpRequest(traceId: string, spanId: string): IOtlpExportTraceServi
 				],
 			},
 			scopeSpans: [{
-				scope: { name: 'github.copilot.agent' },
+				scope: { name: 'teenva.agent.agent' },
 				spans: [{
 					traceId,
 					spanId,
-					name: 'invoke_agent copilotcli',
+					name: 'invoke_agent teenva',
 					kind: OtlpSpanKind.INTERNAL,
 					startTimeUnixNano: nowNs,
 					endTimeUnixNano: endNs,
 					attributes: [
 						{ key: 'gen_ai.operation.name', value: { stringValue: 'invoke_agent' } },
-						{ key: 'gen_ai.provider.name', value: { stringValue: 'github.copilot' } },
-						{ key: 'gen_ai.agent.name', value: { stringValue: 'copilotcli' } },
+						{ key: 'gen_ai.provider.name', value: { stringValue: 'teenva.agent' } },
+						{ key: 'gen_ai.agent.name', value: { stringValue: 'teenva' } },
 						{ key: 'gen_ai.conversation.id', value: { stringValue: 'conv-1' } },
 						{ key: 'gen_ai.request.model', value: { stringValue: 'gpt-4o' } },
 					],
@@ -1198,7 +1198,7 @@ suite('platform/agentHost - AgentHostOTelService (integration)', () => {
 				const persisted = reader.getSpansByTraceId(traceId);
 				strictEqual(persisted.length, 2, `expected 2 persisted spans, got ${persisted.length} (res1.body=${res1.body})`);
 				const names = persisted.map(s => s.name).sort();
-				deepStrictEqual(names, ['invoke_agent copilotcli', 'invoke_agent copilotcli']);
+				deepStrictEqual(names, ['invoke_agent teenva', 'invoke_agent teenva']);
 				const operationNames = persisted.map(s => s.operation_name);
 				ok(operationNames.every(op => op === 'invoke_agent'));
 				notStrictEqual(persisted[0].request_model, null);
@@ -1273,7 +1273,7 @@ suite('platform/agentHost - AgentHostOTelService (integration)', () => {
 			const svc = store.add(di.createInstance(AgentHostOTelService, undefined));
 
 			await svc.getSdkTelemetryConfig();
-			svc.emitSessionTitleChanged('conv-title', 'copilotcli:/conv-title', `Updated title ${'x'.repeat(300)}`);
+			svc.emitSessionTitleChanged('conv-title', 'teenva:/conv-title', `Updated title ${'x'.repeat(300)}`);
 			await svc.flush();
 
 			const dbPath = svc.getSpansDbPath();
@@ -1285,7 +1285,7 @@ suite('platform/agentHost - AgentHostOTelService (integration)', () => {
 				const titleSpan = spans.find(span => span.name === AgentHostSessionTitleSpanName);
 				ok(titleSpan);
 				strictEqual(reader.getSpanAttribute(titleSpan.span_id, AgentHostSessionTitleAttribute)?.length, 200);
-				strictEqual(reader.getSpanAttribute(titleSpan.span_id, AgentHostSessionUriAttribute), 'copilotcli:/conv-title');
+				strictEqual(reader.getSpanAttribute(titleSpan.span_id, AgentHostSessionUriAttribute), 'teenva:/conv-title');
 				strictEqual(reader.getSpanAttribute(titleSpan.span_id, 'service.name'), 'agent-host-test');
 				strictEqual(reader.getSpanAttribute(titleSpan.span_id, 'service.namespace'), 'vscode.agent-host');
 			} finally {

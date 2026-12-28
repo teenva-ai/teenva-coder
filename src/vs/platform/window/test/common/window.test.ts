@@ -113,14 +113,14 @@ suite('window', () => {
 			extract('vscode://file/c:/project?windowId=_blank&copilotCliSession=0b6f9a4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b'),
 			extract('vscode-insiders://file/home/me/project?copilotCliSession=my_session-1'),
 			extract('vscode://vscode-remote/wsl+ubuntu/home/me/project?copilotCliSession=abc&gitRef=main'),
-			extract('vscode://file/home/me/project?session=copilotcli%3A%2Fabc'),
-			extract('vscode://file/home/me/project?session=copilotcli%3A%2Fabc&copilotCliSession=def'),
+			extract('vscode://file/home/me/project?session=teenva%3A%2Fabc'),
+			extract('vscode://file/home/me/project?session=teenva%3A%2Fabc&copilotCliSession=def'),
 		], [
 			{ uri: 'vscode://file/c:/project?windowId=_blank', chatSessionToOpen: { kind: 'copilotCli', sessionId: '0b6f9a4e-1c2d-4e5f-8a9b-0c1d2e3f4a5b' } },
 			{ uri: 'vscode-insiders://file/home/me/project', chatSessionToOpen: { kind: 'copilotCli', sessionId: 'my_session-1' } },
 			{ uri: 'vscode://vscode-remote/wsl+ubuntu/home/me/project?gitRef=main', chatSessionToOpen: { kind: 'copilotCli', sessionId: 'abc' } },
-			{ uri: 'vscode://file/home/me/project', chatSessionToOpen: { kind: 'resource', resource: 'copilotcli:/abc' } },
-			{ uri: 'vscode://file/home/me/project', chatSessionToOpen: { kind: 'resource', resource: 'copilotcli:/abc' } },
+			{ uri: 'vscode://file/home/me/project', chatSessionToOpen: { kind: 'resource', resource: 'teenva:/abc' } },
+			{ uri: 'vscode://file/home/me/project', chatSessionToOpen: { kind: 'resource', resource: 'teenva:/abc' } },
 		]);
 	});
 

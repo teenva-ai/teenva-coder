@@ -60,7 +60,7 @@ suite('Agent Edit Attribution Service', () => {
 				const after = before + String(index);
 				await fileService.writeFile(resource, VSBuffer.fromString(after));
 				wireData.push(await service.recordEdit({
-					provider: 'copilotcli', sessionUri: 'ahp-session:/session', ownerSessionUri: 'ahp-session:/session',
+					provider: 'teenva', sessionUri: 'ahp-session:/session', ownerSessionUri: 'ahp-session:/session',
 					copilotTrackingId, turnId: `turn-${index}`, toolCallId: `tool-${index}`, filePath: resource.fsPath,
 					beforeText: before, afterText: after,
 					changes: [{ startOffset: before.length, endOffsetExclusive: before.length, newText: String(index) }],
@@ -101,7 +101,7 @@ suite('Agent Edit Attribution Service', () => {
 		});
 	}
 
-	for (const [provider, copilotTrackingId] of [['copilotcli', undefined], ['copilotcli', ''], ['claude', 'copilot-account'], ['codex', 'copilot-account']] as const) {
+	for (const [provider, copilotTrackingId] of [['teenva', undefined], ['teenva', ''], ['claude', 'copilot-account'], ['codex', 'copilot-account']] as const) {
 		test(`omits inapplicable tracking IDs for ${provider} with ${JSON.stringify(copilotTrackingId)}`, async () => {
 			const fileService = createInMemoryFileService(disposables, Schemas.file);
 			const resource = URI.file('/workspace/file.ts');
@@ -179,7 +179,7 @@ suite('Agent Edit Attribution Service', () => {
 			instantiationService.stub(ITelemetryService, telemetry);
 			const service = disposables.add(instantiationService.createInstance(AgentEditAttributionService, async () => undefined, undefined));
 			await service.recordEdit({
-				sessionUri: 'copilotcli:/session', ownerSessionUri: 'copilotcli:/session',
+				sessionUri: 'teenva:/session', ownerSessionUri: 'teenva:/session',
 				turnId: 'turn', toolCallId: 'tool', filePath: resource.fsPath,
 				beforeText: before, afterText: after,
 				changes: scenario === 'invalid agent diff' || scenario === 'agent and external fallback' ? [] : computeDiffCounts(before, after, 5000).changes,
@@ -190,7 +190,7 @@ suite('Agent Edit Attribution Service', () => {
 				resource, trigger: 'closed', statsUuid: 'stats', isDirty: false, flushToken: 'flush', languageId: 'typescript',
 			});
 			await service.cancelFlush({ flushToken: 'flush' });
-			await service.flushSession('copilotcli:/session');
+			await service.flushSession('teenva:/session');
 			const count = scenario === 'precise' ? 0 : scenario === 'agent and external fallback' ? 2 : 1;
 			assert.deepStrictEqual({
 				preparedCount: prepared?.coarseDiffCount,
@@ -241,8 +241,8 @@ suite('Agent Edit Attribution Service', () => {
 			});
 			const service = disposables.add(instantiationService.createInstance(AgentEditAttributionService, undefined, undefined));
 			await service.recordEdit({
-				sessionUri: 'copilotcli:/session-1',
-				ownerSessionUri: 'copilotcli:/session-1',
+				sessionUri: 'teenva:/session-1',
+				ownerSessionUri: 'teenva:/session-1',
 				turnId: 'turn-1',
 				toolCallId: 'tool-1',
 				filePath: resource.fsPath,
@@ -252,7 +252,7 @@ suite('Agent Edit Attribution Service', () => {
 				modelId: 'model',
 				toolName: 'edit',
 			});
-			await service.flushSession('copilotcli:/session-1');
+			await service.flushSession('teenva:/session-1');
 
 			const retained = scenario === 'mixed edit and user revert' ? 1 : 2;
 			assert.deepStrictEqual(events.map(event => ({
@@ -289,8 +289,8 @@ suite('Agent Edit Attribution Service', () => {
 		const service = disposables.add(instantiationService.createInstance(AgentEditAttributionService, undefined, undefined));
 
 		const marker = await service.recordEdit({
-			sessionUri: 'copilotcli:/session-1',
-			ownerSessionUri: 'copilotcli:/session-1',
+			sessionUri: 'teenva:/session-1',
+			ownerSessionUri: 'teenva:/session-1',
 			turnId: 'turn-1',
 			toolCallId: 'tool-1',
 			filePath: resource.fsPath,
@@ -303,7 +303,7 @@ suite('Agent Edit Attribution Service', () => {
 			modelId: 'model',
 			toolName: 'edit',
 		});
-		await service.flushSession('copilotcli:/session-1');
+		await service.flushSession('teenva:/session-1');
 		const acknowledged = await service.prepareFlush({
 			resource,
 			trigger: 'closed',
@@ -359,20 +359,20 @@ suite('Agent Edit Attribution Service', () => {
 					conversationId: 'session-1',
 					agentSessionId: 'session-1',
 					requestId: 'turn-1',
-					harness: 'copilotcli',
+					harness: 'teenva',
 				},
 			},
 			events: [{
 				eventName: 'editTelemetry.editSources.details',
 				statsUuidMatches: true,
-				sourceKey: 'source:Chat.applyEdits-$modelId:model-$harness:copilotcli-$origin:agentHost',
-				sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
+				sourceKey: 'source:Chat.applyEdits-$modelId:model-$harness:teenva-$origin:agentHost',
+				sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
 				conversationId: 'session-1',
 				modifiedCount: 2,
 				deltaModifiedCount: 2,
 				totalModifiedCount: 2,
 				origin: 'agentHost',
-				provider: 'copilotcli',
+				provider: 'teenva',
 				trackingScope: undefined,
 				otherAIModifiedCount: undefined,
 				agentHostModifiedCount: undefined,
@@ -420,8 +420,8 @@ suite('Agent Edit Attribution Service', () => {
 		const service = disposables.add(instantiationService.createInstance(AgentEditAttributionService, async () => undefined, undefined));
 
 		const first = await service.recordEdit({
-			sessionUri: 'copilotcli:/session-1',
-			ownerSessionUri: 'copilotcli:/session-1',
+			sessionUri: 'teenva:/session-1',
+			ownerSessionUri: 'teenva:/session-1',
 			turnId: 'turn-1',
 			toolCallId: 'tool-1',
 			filePath: resource.fsPath,
@@ -432,8 +432,8 @@ suite('Agent Edit Attribution Service', () => {
 			toolName: 'edit',
 		});
 		const second = await service.recordEdit({
-			sessionUri: 'copilotcli:/session-1',
-			ownerSessionUri: 'copilotcli:/session-1',
+			sessionUri: 'teenva:/session-1',
+			ownerSessionUri: 'teenva:/session-1',
 			turnId: 'turn-2',
 			toolCallId: 'tool-2',
 			filePath: resource.fsPath,
@@ -448,8 +448,8 @@ suite('Agent Edit Attribution Service', () => {
 			first?.status !== 'skipped' ? first?.source : undefined,
 			second?.status !== 'skipped' ? second?.source : undefined,
 		], [
-			{ modelId: 'model', conversationId: 'session-1', agentSessionId: 'session-1', requestId: 'turn-1', harness: 'copilotcli' },
-			{ modelId: 'model', conversationId: 'session-1', agentSessionId: 'session-1', requestId: 'turn-2', harness: 'copilotcli' },
+			{ modelId: 'model', conversationId: 'session-1', agentSessionId: 'session-1', requestId: 'turn-1', harness: 'teenva' },
+			{ modelId: 'model', conversationId: 'session-1', agentSessionId: 'session-1', requestId: 'turn-2', harness: 'teenva' },
 		]);
 	});
 
@@ -457,10 +457,10 @@ suite('Agent Edit Attribution Service', () => {
 		test(`preserves originating chat identity and unknown provenance in ${flushMode} details`, async () => {
 			const fileService = createInMemoryFileService(disposables, Schemas.file);
 			const resource = URI.file('/workspace/chat-edits.ts');
-			const sessionUri = 'copilotcli:/session-1';
+			const sessionUri = 'teenva:/session-1';
 			const chats = flushMode === 'legacyNoChat' ? [undefined, undefined, undefined] : [buildDefaultChatUri(sessionUri), buildChatUri(sessionUri, 'side'), undefined];
 			const sessionUris = chats.map((chat, index) => flushMode === 'legacyNoChat'
-				? `copilotcli:/session-${index + 1}`
+				? `teenva:/session-${index + 1}`
 				: flushMode === 'combinedChatResources' ? chat ?? sessionUri : sessionUri);
 			const details: Record<string, string | number | undefined>[] = [];
 			const githubDetails: Record<string, string | number | undefined>[] = [];
@@ -532,7 +532,7 @@ suite('Agent Edit Attribution Service', () => {
 				totalModifiedCount: data.totalModifiedCount,
 			});
 			const expected = chats.map((chat, index) => ({
-				sourceKey: 'source:Chat.applyEdits-$modelId:model-$harness:copilotcli-$origin:agentHost',
+				sourceKey: 'source:Chat.applyEdits-$modelId:model-$harness:teenva-$origin:agentHost',
 				conversationId: AgentSession.id(sessionUris[index]),
 				agentSessionId: flushMode === 'legacyNoChat' ? `session-${index + 1}` : AgentSession.id(sessionUri),
 				chatSessionId: chat === undefined ? undefined : getTelemetryChatSessionId(chat),
@@ -558,7 +558,7 @@ suite('Agent Edit Attribution Service', () => {
 					agentSessionId: data.agentSessionId,
 					...(data.hasChatSessionId ? { chatSessionId: data.chatSessionId } : {}),
 					requestId: data.requestId,
-					harness: 'copilotcli',
+					harness: 'teenva',
 				})),
 			});
 		});
@@ -590,7 +590,7 @@ suite('Agent Edit Attribution Service', () => {
 		};
 		instantiationService.stub(ITelemetryService, telemetryService);
 		const service = disposables.add(instantiationService.createInstance(AgentEditAttributionService, async () => undefined, undefined));
-		const copilotSessionUri = 'copilotcli:/session-1';
+		const copilotSessionUri = 'teenva:/session-1';
 		const copilotDefaultChatUri = buildDefaultChatUri(copilotSessionUri);
 		const copilotPeerChatUri = buildChatUri(copilotSessionUri, 'peer');
 		const claudeChatUri = buildChatUri('claude:/session-2', 'peer');
@@ -631,25 +631,25 @@ suite('Agent Edit Attribution Service', () => {
 			afterDefaultChatFlush: 1,
 			afterPeerChatFlush: 2,
 			githubEvents: [
-				{ eventName: 'vscode.editTelemetry.editSources.details', provider: 'copilotcli', hasHarness: false },
+				{ eventName: 'vscode.editTelemetry.editSources.details', provider: 'teenva', hasHarness: false },
 				{ eventName: 'vscode.editTelemetry.editSources.stats', provider: undefined, hasHarness: false },
-				{ eventName: 'vscode.editTelemetry.editSources.details', provider: 'copilotcli', hasHarness: false },
+				{ eventName: 'vscode.editTelemetry.editSources.details', provider: 'teenva', hasHarness: false },
 				{ eventName: 'vscode.editTelemetry.editSources.stats', provider: undefined, hasHarness: false },
 			],
 			events: [
 				{
-					sourceKey: 'source:Chat.applyEdits-$modelId:copilot-model-$harness:copilotcli-$origin:agentHost',
-					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
-					conversationId: 'Y29waWxvdGNsaTovc2Vzc2lvbi0x',
+					sourceKey: 'source:Chat.applyEdits-$modelId:copilot-model-$harness:teenva-$origin:agentHost',
+					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
+					conversationId: 'dGVlbnZhOi9zZXNzaW9uLTE',
 					requestId: 'turn-default',
-					provider: 'copilotcli',
+					provider: 'teenva',
 				},
 				{
-					sourceKey: 'source:Chat.applyEdits-$modelId:copilot-model-$harness:copilotcli-$origin:agentHost',
-					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
-					conversationId: 'Y29waWxvdGNsaTovc2Vzc2lvbi0x',
+					sourceKey: 'source:Chat.applyEdits-$modelId:copilot-model-$harness:teenva-$origin:agentHost',
+					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
+					conversationId: 'dGVlbnZhOi9zZXNzaW9uLTE',
 					requestId: 'turn-peer',
-					provider: 'copilotcli',
+					provider: 'teenva',
 				},
 				{
 					sourceKey: 'source:Chat.applyEdits-$modelId:claude-model-$harness:claude-$origin:agentHost',
@@ -683,8 +683,8 @@ suite('Agent Edit Attribution Service', () => {
 		const service = disposables.add(instantiationService.createInstance(AgentEditAttributionService, undefined, undefined));
 
 		await service.recordEdit({
-			sessionUri: 'copilotcli:/session-1',
-			ownerSessionUri: 'copilotcli:/session-1',
+			sessionUri: 'teenva:/session-1',
+			ownerSessionUri: 'teenva:/session-1',
 			turnId: 'turn-1',
 			toolCallId: 'tool-1',
 			filePath: resource.fsPath,
@@ -694,7 +694,7 @@ suite('Agent Edit Attribution Service', () => {
 			modelId: 'model',
 			toolName: 'edit',
 		});
-		await service.flushSession('copilotcli:/session-1');
+		await service.flushSession('teenva:/session-1');
 
 		assert.deepStrictEqual(events.map(event => ({
 			eventName: event.eventName,
@@ -730,7 +730,7 @@ suite('Agent Edit Attribution Service', () => {
 	});
 
 	test('keeps Auto tiers in separate attribution groups for both telemetry destinations', async () => {
-		const sessionUri = 'copilotcli:/session-1';
+		const sessionUri = 'teenva:/session-1';
 		const fileService = createInMemoryFileService(disposables, Schemas.file);
 		const resource = URI.file('/workspace/file.ts');
 		await fileService.writeFile(resource, VSBuffer.fromString('abc'));
@@ -779,14 +779,14 @@ suite('Agent Edit Attribution Service', () => {
 			requestId: event.requestId,
 		})).sort((a, b) => String(a.requestId).localeCompare(String(b.requestId)));
 		const expectedRows = [{
-			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$autoTier:balance-$harness:copilotcli-$origin:agentHost',
-			sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
+			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$autoTier:balance-$harness:teenva-$origin:agentHost',
+			sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
 			modelId: 'gpt-5',
 			autoTier: 'balance',
 			requestId: 'turn-1',
 		}, {
-			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$autoTier:intelligence-$harness:copilotcli-$origin:agentHost',
-			sourceKeyCleaned: 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost',
+			sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$autoTier:intelligence-$harness:teenva-$origin:agentHost',
+			sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
 			modelId: 'gpt-5',
 			autoTier: 'intelligence',
 			requestId: 'turn-2',
@@ -803,7 +803,7 @@ suite('Agent Edit Attribution Service', () => {
 	});
 
 	test('keeps HydraFusion and HydraFusion Max in separate attribution rows for both telemetry destinations', async () => {
-		const sessionUri = 'copilotcli:/session-1';
+		const sessionUri = 'teenva:/session-1';
 		const fileService = createInMemoryFileService(disposables, Schemas.file);
 		const resource = URI.file('/workspace/file.ts');
 		await fileService.writeFile(resource, VSBuffer.fromString('abcd'));
@@ -850,11 +850,11 @@ suite('Agent Edit Attribution Service', () => {
 			fusionModel: event.fusionModel,
 			requestId: event.requestId,
 		})).sort((a, b) => String(a.requestId).localeCompare(String(b.requestId)));
-		const sourceKeyCleaned = 'source:Chat.applyEdits-$harness:copilotcli-$origin:agentHost';
+		const sourceKeyCleaned = 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost';
 		const expectedRows = [
-			{ sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$fusionModel:hydrafusion-$harness:copilotcli-$origin:agentHost', sourceKeyCleaned, fusionModel: 'hydrafusion', requestId: 'turn-1' },
-			{ sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$fusionModel:hydrafusion-max-$harness:copilotcli-$origin:agentHost', sourceKeyCleaned, fusionModel: 'hydrafusion-max', requestId: 'turn-2' },
-			{ sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:copilotcli-$origin:agentHost', sourceKeyCleaned, fusionModel: undefined, requestId: 'turn-3' },
+			{ sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$fusionModel:hydrafusion-$harness:teenva-$origin:agentHost', sourceKeyCleaned, fusionModel: 'hydrafusion', requestId: 'turn-1' },
+			{ sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$fusionModel:hydrafusion-max-$harness:teenva-$origin:agentHost', sourceKeyCleaned, fusionModel: 'hydrafusion-max', requestId: 'turn-2' },
+			{ sourceKey: 'source:Chat.applyEdits-$modelId:gpt-5-$harness:teenva-$origin:agentHost', sourceKeyCleaned, fusionModel: undefined, requestId: 'turn-3' },
 		];
 		assert.deepStrictEqual({
 			markerFusionModels: markers.map(marker => marker?.status !== 'skipped' ? marker?.source?.fusionModel : undefined),
@@ -868,7 +868,7 @@ suite('Agent Edit Attribution Service', () => {
 	});
 
 	test('caps reported sources by group before subdividing them by Auto tier', async () => {
-		const sessionUri = 'copilotcli:/session-1';
+		const sessionUri = 'teenva:/session-1';
 		const fileService = createInMemoryFileService(disposables, Schemas.file);
 		const resource = URI.file('/workspace/file.ts');
 		const tiers = ['efficiency', 'balance', 'intelligence', 'fast'] as const;
@@ -906,11 +906,11 @@ suite('Agent Edit Attribution Service', () => {
 		await service.flushSession(sessionUri);
 
 		assert.deepStrictEqual(rows.toSorted(), models.flatMap(modelId => tiers.map(autoTier =>
-			`source:Chat.applyEdits-$modelId:${modelId}-$autoTier:${autoTier}-$harness:copilotcli-$origin:agentHost`)).toSorted());
+			`source:Chat.applyEdits-$modelId:${modelId}-$autoTier:${autoTier}-$harness:teenva-$origin:agentHost`)).toSorted());
 	});
 
 	test('tracks external drift before a later tool edit and mirrors standalone stats to GitHub', async () => {
-		const sessionUri = 'copilotcli:/session-1';
+		const sessionUri = 'teenva:/session-1';
 		const fileService = createInMemoryFileService(disposables, Schemas.file);
 		const resource = URI.file('/workspace/file.ts');
 		await fileService.writeFile(resource, VSBuffer.fromString('axbc'));

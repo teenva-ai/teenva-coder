@@ -16,7 +16,7 @@ import type { InitializeResult } from '../../common/state/sessionProtocol.js';
 suite('Agent Host session identity', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	for (const provider of ['copilotcli', 'codex', 'claude']) {
+	for (const provider of ['teenva', 'codex', 'claude']) {
 		test(`creation negotiation preserves ${provider} legacy hosts without requiring extensions on standard hosts`, () => {
 			const hosts: InitializeResult[] = [
 				{ protocolVersion: '0.9.0', serverSeq: 0, _meta: { 'vscode.agentHost': true } },

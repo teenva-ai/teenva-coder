@@ -35,9 +35,9 @@ suite('AgentHostUsageRecorder model-call diagnostics', () => {
 		}
 	}
 
-	// The host records this default chat for `copilotcli:/sdk`; its URI encodes another session.
-	const defaultChat = buildDefaultChatUri('copilotcli:/encoded');
-	const target: IAgentSessionMetadata = { session: URI.parse('copilotcli:/sdk'), startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(defaultChat), kind: 'default' }] };
+	// The host records this default chat for `teenva:/sdk`; its URI encodes another session.
+	const defaultChat = buildDefaultChatUri('teenva:/encoded');
+	const target: IAgentSessionMetadata = { session: URI.parse('teenva:/sdk'), startTime: 0, modifiedTime: 0, chats: [{ chat: URI.parse(defaultChat), kind: 'default' }] };
 
 	/** A host whose session records the test controls, counting each listing. */
 	class FakeHost extends mock<IAgentConnection>() {
@@ -129,7 +129,7 @@ suite('AgentHostUsageRecorder model-call diagnostics', () => {
 	});
 
 	test('records for a target listed among more sessions than the owner cache holds', async () => {
-		const others = Array.from({ length: 1100 }, (_, index): IAgentSessionMetadata => ({ session: URI.parse(`copilotcli:/other-${index}`), startTime: 0, modifiedTime: 0 }));
+		const others = Array.from({ length: 1100 }, (_, index): IAgentSessionMetadata => ({ session: URI.parse(`teenva:/other-${index}`), startTime: 0, modifiedTime: 0 }));
 		const { recorder, fire, records, local } = setup(new FakeHost(async () => [target, ...others]));
 		fire('first');
 		fire('second');
@@ -191,7 +191,7 @@ suite('AgentHostUsageRecorder model-call diagnostics', () => {
 	});
 
 	test('a peer chat\'s usage is not recorded and its role is looked up once', async () => {
-		const peerChat = 'ahp-chat://peer/Y29waWxvdGNsaTovZW5jb2RlZA';
+		const peerChat = 'ahp-chat://peer/dGVlbnZhOi9lbmNvZGVk';
 		const local = new FakeHost(async () => [{ ...target, chats: [...target.chats!, { chat: URI.parse(peerChat), kind: 'peer' }] }]);
 		const { recorder, records } = setup(local);
 		local.actions.fire(usage(peerChat, 'peer-1'));

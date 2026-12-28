@@ -32,10 +32,10 @@ suite('agent host MCP server customizations', () => {
 		// The shape an agent host actually publishes: the synced `.mcp.json` declares the server
 		// and never leaves `stopped`, while the minted top-level entry is the one it keeps current.
 		const declaration = mcpServer('file:///synced/.mcp.json#mcp=notion', 'notion');
-		const live = mcpServer('mcp-top-level:copilotcli:session:notion', 'notion', { kind: McpServerStatus.Ready });
+		const live = mcpServer('mcp-top-level:teenva:session:notion', 'notion', { kind: McpServerStatus.Ready });
 
 		assert.deepStrictEqual(shown([plugin('synced', [declaration]), live]), [
-			['notion', 'mcp-top-level:copilotcli:session:notion'],
+			['notion', 'mcp-top-level:teenva:session:notion'],
 		]);
 	});
 
@@ -43,23 +43,23 @@ suite('agent host MCP server customizations', () => {
 		// A directory-declared child carries no owning plugin, so "has no plugin" cannot stand in
 		// for "is top-level": doing so would let this child claim the name and survive shadowing.
 		const declaration = mcpServer('file:///.mcp.json#mcp=notion', 'notion');
-		const live = mcpServer('mcp-top-level:copilotcli:session:notion', 'notion', { kind: McpServerStatus.Ready });
+		const live = mcpServer('mcp-top-level:teenva:session:notion', 'notion', { kind: McpServerStatus.Ready });
 
 		assert.deepStrictEqual(shown([directory('mcp-config', [declaration]), live]), [
-			['notion', 'mcp-top-level:copilotcli:session:notion'],
+			['notion', 'mcp-top-level:teenva:session:notion'],
 		]);
 	});
 
 	test('a server only a container declares is kept, and so is one only the host minted', () => {
 		const declared = mcpServer('file:///synced/.mcp.json#mcp=cleanshot', 'cleanshot');
 		const inDirectory = mcpServer('file:///.mcp.json#mcp=playwright', 'playwright');
-		const minted = mcpServer('mcp-top-level:copilotcli:session:notion', 'notion', { kind: McpServerStatus.Ready });
+		const minted = mcpServer('mcp-top-level:teenva:session:notion', 'notion', { kind: McpServerStatus.Ready });
 
 		// Source order is preserved, exactly as it was before duplicates were collapsed.
 		assert.deepStrictEqual(shown([plugin('synced', [declared]), directory('mcp-config', [inDirectory]), minted]), [
 			['cleanshot', 'file:///synced/.mcp.json#mcp=cleanshot'],
 			['playwright', 'file:///.mcp.json#mcp=playwright'],
-			['notion', 'mcp-top-level:copilotcli:session:notion'],
+			['notion', 'mcp-top-level:teenva:session:notion'],
 		]);
 	});
 

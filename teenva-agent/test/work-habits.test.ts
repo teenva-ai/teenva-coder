@@ -30,6 +30,9 @@ test('avoids commands that do not end or only fail', async () => {
 	const init = await findProjectChecks(['a.ts'], fsOf({ 'package.json': '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1","build":"vite build --watch"}}' }));
 	assert.deepEqual([init.hasManifest, init.test, init.build], [true, undefined, undefined]);
 	assert.equal(projectCheckHint(init, true), undefined);
+	const ts = { 'package.json': '{}', 'tsconfig.json': '{}' };
+	assert.equal((await findProjectChecks(['a.ts'], fsOf(ts))).typecheck, undefined, 'TypeScript is not installed');
+	assert.equal((await findProjectChecks(['a.ts'], fsOf({ ...ts, 'node_modules/.bin/tsc': '' }))).typecheck, 'npx tsc --noEmit');
 });
 
 test('knows Python, Go and Rust, and a folder with nothing to run', async () => {

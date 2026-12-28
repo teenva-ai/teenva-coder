@@ -14,7 +14,7 @@ export const LEVEL_UP_ENABLED_SETTING_ID = 'chat.levelUp.enabled';
 export const OPEN_LEVEL_UP_COMMAND_ID = 'workbench.action.chat.openLevelUp';
 
 /** The walkthrough of the Copilot extension that Level Up replaces when {@link LEVEL_UP_ENABLED_SETTING_ID} is on. */
-export const COPILOT_WALKTHROUGH_ID = 'GitHub.copilot-chat#copilotWelcome';
+export const COPILOT_WALKTHROUGH_ID = 'Teenva.agent-chat#copilotWelcome';
 
 /** Where Level Up was opened from. */
 export const enum LevelUpOpenSource {

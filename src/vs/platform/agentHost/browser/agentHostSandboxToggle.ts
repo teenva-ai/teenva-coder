@@ -39,7 +39,7 @@ export function isAgentHostSandboxDisablingBlocked(state: Pick<IAgentHostSandbox
 
 /** Reflect the requested selection immediately while runtime enforcement remains authoritative. */
 export function getAgentHostSandboxToggleState(state: IAgentHostSandboxToggleState): { checked: boolean; disabled: boolean } | undefined {
-	if (state.provider !== 'copilotcli') {
+	if (state.provider !== 'teenva') {
 		return undefined;
 	}
 	const checked = isAgentHostSandboxDisablingBlocked(state) || (state.sessionEnabled ?? (state.managedEnabled || state.globalEnabled));

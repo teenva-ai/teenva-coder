@@ -181,7 +181,7 @@ export class ChatSetupController extends Disposable {
 			if (options.forceSignIn) {
 				signIn = true; // forced to sign in
 			} else if (this.context.state.entitlement === ChatEntitlement.Unknown) {
-				const hasByokModels = this.contextKeyService.getContextKeyValue<boolean>('github.copilot.hasByokModels') === true;
+				const hasByokModels = this.contextKeyService.getContextKeyValue<boolean>('teenva.agent.hasByokModels') === true;
 				if (options.forceAnonymous || hasByokModels) {
 					signIn = false; // Teenva AI custom models and anonymous chat do not need a GitHub account
 				} else {

@@ -29,8 +29,8 @@ suite('ChatHarnessSwitchFeedbackSurveyService', () => {
 		mode: CopilotHarnessIntroductionMode.AfterRequest,
 		surface: 'sidebar' as const,
 		chatSessionId: 'session-1',
-		sessionType: 'agent-host-copilotcli',
-		harness: 'copilotcli',
+		sessionType: 'agent-host-teenva',
+		harness: 'teenva',
 	};
 
 	function createService(options: { surveyEnabled?: boolean; feedbackEnabled?: boolean; telemetryLevel?: TelemetryLevel; hasWidget?: boolean; storageService?: IStorageService } = {}) {

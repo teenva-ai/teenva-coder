@@ -69,7 +69,7 @@ suite('PermissionPickerActionItem', () => {
 				sandboxDevContainerSupported,
 				managedSandboxEnforced,
 				getSandboxToggle: () => createAgentHostSandboxToggle(() => ({
-					provider: 'copilotcli',
+					provider: 'teenva',
 					sessionEnabled: sandboxEnabled.get(),
 					globalEnabled: false,
 					managedEnabled: managedSandboxEnforced.get(),

@@ -29,7 +29,7 @@ on:
       - package.json
       - remote/package.json
       - .nvmrc
-      - extensions/copilot/.nvmrc
+      - extensions/teenva-agent/.nvmrc
       - build/npm/**
       - build/checksums/electron.txt
       - build/lib/electron.ts

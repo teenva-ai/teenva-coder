@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { GENERATED_DIRS } from './code-index/generated.ts';
 
 /**
  * Stale-reference check after a rename (6.3.F3).
@@ -507,10 +508,7 @@ export function renameHint(renames: readonly DetectedRename[]): string {
 // Scanning
 // ---------------------------------------------------------------------------------------------------------------
 
-export const SCAN_SKIP_DIRS = new Set([
-	'node_modules', '.git', '.hg', '.svn', 'out', 'dist', 'build', 'target', 'coverage', '.next', '.nuxt', '.turbo', '.cache', '.venv', 'venv', '__pycache__',
-	'.tox', '.gradle', '.idea', '.vscode-test', 'vendor', '.tmp', '.teenva',
-]);
+export const SCAN_SKIP_DIRS = new Set([...GENERATED_DIRS, 'out', 'build', 'target', 'coverage', '.idea', 'vendor', '.tmp', '.teenva']);
 const SKIP_EXTENSIONS = new Set([
 	'.md', '.mdx', '.txt', '.rst', '.adoc', '.png', '.jpg', '.jpeg', '.gif', '.ico', '.webp', '.svg', '.pdf', '.zip', '.gz', '.tgz', '.tar', '.jar', '.class',
 	'.exe', '.dll', '.so', '.dylib', '.wasm', '.woff', '.woff2', '.ttf', '.eot', '.mp3', '.mp4', '.mov', '.lock', '.map', '.snap', '.csv', '.tsv',

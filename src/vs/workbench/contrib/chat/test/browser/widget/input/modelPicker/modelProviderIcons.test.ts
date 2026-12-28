@@ -43,7 +43,7 @@ suite('ModelProviderIcons', () => {
 			getModelProviderIcon(createModel('deepseek-v4-pro', 'DeepSeek V4 Pro')).id,
 			getModelProviderIcon(createModel('auto', 'Auto')).id,
 			getModelProviderIcon(createModel('auto', 'Auto', 'anthropic')).id,
-			getModelProviderIcon(createModel('hydrafusion', 'HydraFusion', 'agent-host-copilot', { modelGroup: { id: 'copilotcli' } })).id,
+			getModelProviderIcon(createModel('hydrafusion', 'HydraFusion', 'agent-host-copilot', { modelGroup: { id: 'teenva' } })).id,
 			getModelProviderIcon(createModel('custom', 'Custom Model', 'third-party')).id,
 			getModelProviderIcon(createModel('claude-sonnet-5', 'Claude Sonnet 5', 'anthropic', { isBYOK: true })).id,
 			getModelProviderIcon(createModel('gemini-3.1-pro', 'Gemini 3.1 Pro', 'google', { isBYOK: true })).id,
@@ -69,20 +69,20 @@ suite('ModelProviderIcons', () => {
 	});
 
 	test('resolves the provider logo of a model reported by name', () => {
-		const registered = createModel('claude-fable-5.2', 'Fable 5.2', 'agent-host-copilotcli');
+		const registered = createModel('claude-fable-5.2', 'Fable 5.2', 'agent-host-teenva');
 		const byok = createModel('claude-sonnet-5', 'Claude Sonnet 5', 'anthropic', { isBYOK: true });
 		// A remote host whose name holds a provider's name. An agent host registers a model with its id as the family.
-		const onNamedHost = createModel('gpt-5.4', 'GPT-5.4', 'remote-claude-dev-copilotcli', { family: 'gpt-5.4', targetChatSessionType: 'remote-claude-dev-copilotcli' });
+		const onNamedHost = createModel('gpt-5.4', 'GPT-5.4', 'remote-claude-dev-teenva', { family: 'gpt-5.4', targetChatSessionType: 'remote-claude-dev-teenva' });
 
 		assert.deepStrictEqual([
 			getModelProviderLogo('Fable 5.2', registered.identifier, registered.metadata)?.id,
 			getModelProviderLogo('Claude Sonnet 5', byok.identifier, byok.metadata)?.id,
-			getModelProviderLogo('Fable 5.2', 'agent-host-copilotcli:claude-fable-5.2', undefined)?.id,
+			getModelProviderLogo('Fable 5.2', 'agent-host-teenva:claude-fable-5.2', undefined)?.id,
 			getModelProviderLogo('MAI-DS-R1', undefined, undefined)?.id,
-			getModelProviderLogo('DeepSeek V4 Pro', 'agent-host-copilotcli:deepseek-v4-pro', undefined)?.id,
-			getModelProviderLogo('Copilot Fusion', 'agent-host-copilotcli:fusion', undefined)?.id,
+			getModelProviderLogo('DeepSeek V4 Pro', 'agent-host-teenva:deepseek-v4-pro', undefined)?.id,
+			getModelProviderLogo('Copilot Fusion', 'agent-host-teenva:fusion', undefined)?.id,
 			getModelProviderLogo('GPT-5.4', onNamedHost.identifier, onNamedHost.metadata)?.id,
-			getModelProviderLogo('GPT-5.4', 'remote-claude-dev-copilotcli:gpt-5.4', undefined)?.id,
+			getModelProviderLogo('GPT-5.4', 'remote-claude-dev-teenva:gpt-5.4', undefined)?.id,
 		], [
 			'chat-model-provider-claude',
 			undefined,

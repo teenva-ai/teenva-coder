@@ -27,8 +27,8 @@ import { SESSION_WORKING_DIRECTORIES_KEY } from '../../node/shared/persistSessio
 import { ADDITIONAL_WORKTREES_METADATA_KEY } from '../../node/shared/sessionAdditionalWorktrees.js';
 import { DetachedWorktreeRemovalGuard, IRecordedWorktree, NullAgentHostWorktreeIsolation, WorktreeRemovalOutcome } from '../../node/shared/worktreeIsolation.js';
 
-const SESSION = AgentSession.uri('copilotcli', 'archived');
-const OTHER_SESSION = AgentSession.uri('copilotcli', 'other');
+const SESSION = AgentSession.uri('teenva', 'archived');
+const OTHER_SESSION = AgentSession.uri('teenva', 'other');
 const HANDLE = '11111111-1111-4111-8111-111111111111';
 
 function recorded(name: string): IRecordedWorktree {
@@ -149,7 +149,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 			getWorktrees: async () => roots.map(path => ({ path, branchName: head.branch })),
 		};
 		const services = create(undefined, undefined, gitService);
-		const owner = AgentSession.uri('copilotcli', 'inventory-owner');
+		const owner = AgentSession.uri('teenva', 'inventory-owner');
 		const recorded = { repositoryRoot: repository, worktree: managed, branchName: branch };
 		await useWorktree(services.database, owner, recorded, true);
 		services.worktree.sessions.set(owner.toString(), recorded);
@@ -175,7 +175,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 	}
 
 	async function useWorktree(database: AgentHostDatabase, session: URI, worktree: IRecordedWorktree, archived = false): Promise<void> {
-		await database.registerSessionV2(session.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+		await database.registerSessionV2(session.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 		await database.importSessionState(session.toString(), {
 			importVersion: 1, importedAt: 1, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true,
 			values: { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([URI.joinPath(worktree.worktree, 'src').toString()]), [AH_META_IS_ARCHIVED_DB_KEY]: archived ? 'true' : '' },
@@ -1155,9 +1155,9 @@ suite('AgentHostWorktreeCleanupService', () => {
 
 	test('archive and delete only record the removal, and a pass removes each worktree by its mode', async () => {
 		const { database, worktree, cleanup } = create();
-		const synced = AgentSession.uri('copilotcli', 'synced');
+		const synced = AgentSession.uri('teenva', 'synced');
 		worktree.sessions.set(synced.toString(), recorded('synced'));
-		const deleted = AgentSession.uri('copilotcli', 'deleted');
+		const deleted = AgentSession.uri('teenva', 'deleted');
 		worktree.sessions.set(deleted.toString(), recorded('deleted'));
 
 		await cleanup.requestSessionWorktreeRemoval(SESSION, 'commit');
@@ -1200,8 +1200,8 @@ suite('AgentHostWorktreeCleanupService', () => {
 
 	test('runs two removals concurrently, skips a queued restored owner, and waits before restoring a running owner', async () => {
 		const { database, worktree, cleanup } = create();
-		const second = AgentSession.uri('copilotcli', 'second');
-		const third = AgentSession.uri('copilotcli', 'third');
+		const second = AgentSession.uri('teenva', 'second');
+		const third = AgentSession.uri('teenva', 'third');
 		worktree.sessions.set(second.toString(), recorded('second'));
 		worktree.sessions.set(third.toString(), recorded('third'));
 		await cleanup.requestSessionWorktreeRemoval(SESSION, 'commit');
@@ -1336,7 +1336,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 
 	test('a deletion waits for a worktree still being created and records its removal', async () => {
 		const { worktree, cleanup } = create();
-		const deleted = AgentSession.uri('copilotcli', 'creating');
+		const deleted = AgentSession.uri('teenva', 'creating');
 		const created = new DeferredPromise<void>();
 		const creation = worktree.runExclusive(AgentSession.id(deleted), async () => {
 			await created.p;
@@ -1580,10 +1580,10 @@ suite('AgentHostWorktreeCleanupService', () => {
 			await share(database, OTHER_SESSION, shared);
 			const requested = (await cleanup.prepareSessionDeletion(SESSION, [], 'delete')).map(request => `${request.kind}:${request.mode}`);
 			// A deletion recorded before its folder was shared: only the marker row of a co-owner since deleted is left.
-			const earlier = AgentSession.uri('copilotcli', 'earlier');
+			const earlier = AgentSession.uri('teenva', 'earlier');
 			const earlierWorktree = recorded('earlier');
 			await database.upsertPendingWorktreeRemoval({ kind: 'session', owner: earlier.toString(), ownerSession: earlier.toString(), worktreePath: earlierWorktree.worktree.toString(), repositoryRoot: earlierWorktree.repositoryRoot.toString(), branch: earlierWorktree.branchName, mode: 'delete', ownerDeleted: true, requestedAt: 1 });
-			await share(database, AgentSession.uri('copilotcli', 'gone'), earlierWorktree);
+			await share(database, AgentSession.uri('teenva', 'gone'), earlierWorktree);
 			await cleanup.runPass();
 
 			assert.deepStrictEqual({ requested, calls: worktree.calls }, {
@@ -1632,7 +1632,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 		test('archiving a session records no co-owned removal for a shared folder that is its own additional worktree: the handle\'s removal covers it, and unarchive recreates it once (re-review LOW 2)', async () => {
 			const { database, worktree, cleanup } = create();
 			const additional = recorded('additional');
-			await database.registerSessionV2(SESSION.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(SESSION.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await database.importSessionState(SESSION.toString(), {
 				importVersion: 1, importedAt: 1, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true,
 				values: {
@@ -1716,7 +1716,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 				await fs.mkdir(path);
 			}
 			const folder = URI.file(path).toString();
-			await database.insertScratchFolder({ folder, chatUri: `chat://${name}`, provider: 'copilotcli', requestedAt });
+			await database.insertScratchFolder({ folder, chatUri: `chat://${name}`, provider: 'teenva', requestedAt });
 			if (state === 'removing') {
 				await sql(database, `UPDATE scratch_folders SET state = 'removing' WHERE folder = ?`, [folder]);
 			}
@@ -1742,7 +1742,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 		test('a removing folder that a live session still lists is kept', async () => {
 			const { database, cleanup } = create({ now: () => NOW });
 			const folder = await allocate(database, 'inUse', 'removing', 1);
-			await database.registerSessionV2(SESSION.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(SESSION.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await database.importSessionState(SESSION.toString(), {
 				importVersion: 1, importedAt: 1, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true,
 				values: { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([folder]) },
@@ -1757,7 +1757,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 			const folder = await allocate(database, 'parent', 'removing', 1);
 			await fs.mkdir(join(root, 'parent', 'sub'));
 			await fs.writeFile(join(root, 'parent', 'sub', 'notes.md'), 'kept');
-			await database.registerSessionV2(SESSION.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(SESSION.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await database.registerChatCatalogV2(SESSION.toString(), {
 				defaultChat: { chat: `${SESSION.toString()}/default`, order: 0 },
 				peers: [{ chat: 'ahp-chat:/live', order: 1, workingDirectories: [`${folder}/sub`] }],
@@ -1787,7 +1787,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 		test('an allocating folder that a chat lists becomes owned and is kept', async () => {
 			const { database, cleanup } = create({ now: () => NOW });
 			const folder = await allocate(database, 'published', 'allocating', 1);
-			await database.registerSessionV2(SESSION.toString(), { provider: 'copilotcli', startTime: 1, source: 'explicit' }, { checkTombstone: false });
+			await database.registerSessionV2(SESSION.toString(), { provider: 'teenva', startTime: 1, source: 'explicit' }, { checkTombstone: false });
 			await database.importSessionState(SESSION.toString(), {
 				importVersion: 1, importedAt: 1, folders: [], chats: [], legacyMirrorBase: '{}', launchDirsBackfilled: true,
 				values: { [SESSION_WORKING_DIRECTORIES_KEY]: JSON.stringify([folder]) },
@@ -1810,7 +1810,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 			let now = NOW;
 			const { database, cleanup } = create({ backoffMs: 100, maxBackoffMs: 500, now: () => now, removeScratchFolder: async () => { throw new Error('removal failed'); } });
 			const folder = URI.file(join(root, 'child')).toString();
-			await database.insertScratchFolder({ folder, chatUri: 'chat://child', provider: 'copilotcli', requestedAt: 1 });
+			await database.insertScratchFolder({ folder, chatUri: 'chat://child', provider: 'teenva', requestedAt: 1 });
 			await sql(database, `UPDATE scratch_folders SET state = 'removing' WHERE folder = ?`, [folder]);
 			await cleanup.runPass();
 			const afterFailure = await rows(database);
@@ -1840,7 +1840,7 @@ suite('AgentHostWorktreeCleanupService', () => {
 				}
 			});
 			const folder = URI.file(join(root, 'child')).toString();
-			await database.insertScratchFolder({ folder, chatUri: 'chat://child', provider: 'copilotcli', requestedAt: 1 });
+			await database.insertScratchFolder({ folder, chatUri: 'chat://child', provider: 'teenva', requestedAt: 1 });
 			await cleanup.runPass();
 			const failed = await rows(database);
 			failRemoval = false;
