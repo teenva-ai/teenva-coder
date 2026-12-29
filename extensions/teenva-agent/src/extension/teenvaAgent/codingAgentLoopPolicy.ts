@@ -61,6 +61,7 @@ import { reportContextUsageRemote } from './codeIndexSync';
 import { isBackendQueryId, takePendingRetrievals } from './contextUsageBridge';
 import { recordTerminalWrites, recordToolWrite } from '../../../../../teenva-agent/src/script-ledger.ts';
 import { agentStopChecksEnabled, codingAgentGuardOptions, componentReuseGuardEnabled, independentReviewEnabled, repeatGuardEnabled, scriptScanEnabled, workHabitsEnabled } from './codingAgentGuardSettings';
+import { beginLessonTurn, currentLessonGuard } from '../../../../../teenva-agent/src/lesson-guard.ts';
 import { catalogFromIndex, newComponentFromWrite, newFilesFromToolCall, reuseNudge, type CatalogEntry } from '../../../../../teenva-agent/src/components.ts';
 import { sessionScriptLedger } from './scriptLedger';
 import { toolBoundaryReason } from '../../../../../teenva-agent/src/workspace-boundary.ts';
@@ -164,6 +165,8 @@ export interface CodingAgentToolDecision {
 	readonly surface?: boolean;
 	/** One of our own edit checks held the call back. Several of these in one reply count as one failure. */
 	readonly heldBack?: boolean;
+	/** A lesson refusal. It goes back to the model and does not count toward the consecutive-failure stop. */
+	readonly lessonRefusal?: boolean;
 }
 
 export interface CodingAgentSettledToolResult {
@@ -452,6 +455,20 @@ export class CodingAgentTurn {
 		if (repeatGuardEnabled() && this.loop.consecutiveIdenticalCount <= REPEAT_LIMIT + REPEAT_WARNINGS) {
 			verdict = 'ok';
 		}
+
+		const lessonBlock = currentLessonGuard().beforeTool({ name: call.name, input: call.arguments });
+		if (lessonBlock) {
+			// A finished summary ends the turn as success. Every other lesson refusal goes back to the model and the turn continues.
+			return {
+				blockMessage: lessonBlock.message,
+				stopTurn: !!lessonBlock.cleanStop,
+				stopReason: lessonBlock.cleanStop ? 'summary_done' : undefined,
+				surface: !lessonBlock.cleanStop,
+				heldBack: !lessonBlock.cleanStop,
+				lessonRefusal: !lessonBlock.cleanStop,
+			};
+		}
+
 		if (verdict === 'hard') {
 			return { blockMessage: `Stopped after ${this.loop.consecutiveIdenticalCount} identical ${call.name} calls.`, stopTurn: true, stopReason: 'loop_detected' };
 		}
@@ -772,6 +789,7 @@ export class CodingAgentTurn {
 			return start.note || 'agent_start blocked the run';
 		}
 		this.agentStarted = true;
+		beginLessonTurn();
 		return undefined;
 	}
 
@@ -842,6 +860,7 @@ export class CodingAgentTurn {
 		if (!cancelled) {
 			const states = failed ? undefined : await this.statesAfter(call);
 			this.verification.afterTool(call.name, call.arguments, redacted, failed, { callId: coreToolCallId(call.id), states });
+			currentLessonGuard().afterTool({ name: call.name, input: call.arguments }, failed);
 			if (this.memory) {
 				const input = parseInput(call.arguments);
 				const paths = this.verification.trackedFiles(call.name, call.arguments);
@@ -1017,9 +1036,15 @@ export class CodingAgentTurn {
 	 * without a passing check, or after a fix whose tests did not run. At most two per turn. `toolNames` are the tools
 	 * the model could call, `prompt` is the user's request.
 	 */
-	async verificationNudge(toolNames: readonly string[], prompt = ''): Promise<string | undefined> {
+	async verificationNudge(toolNames: readonly string[], prompt = '', assistantTexts: readonly string[] = []): Promise<string | undefined> {
 		const canCheck = toolNames.some(name => CHECK_TOOL_NAMES.has(canonicalToolName(name)));
 		await this.nameProjectChecks(toolNames.some(name => canonicalToolName(name) === 'get_errors'), prompt);
+		for (const text of assistantTexts) {
+			currentLessonGuard().noteAssistant(text);
+		}
+		if (currentLessonGuard().mayStopVerifyNudge) {
+			return undefined;
+		}
 		const nudge = this.verification.stopNudge(canCheck);
 		this.nudged ||= nudge !== undefined;
 		return nudge;
@@ -1059,6 +1084,34 @@ export class CodingAgentTurn {
 			return undefined;
 		}
 		try {
+			for (const text of facts.assistantTexts) {
+				currentLessonGuard().noteAssistant(text);
+			}
+			const status = this.verification.status;
+			currentLessonGuard().noteCheck(status.checkRan && !status.lastCheckFailed && !status.uncheckedEdits);
+			currentLessonGuard().setRequest(facts.prompt ?? '');
+			if (this.workspaceRoot) {
+				currentLessonGuard().setTree(await readUserTree(this.workspaceRoot));
+			}
+			const lessonFinish = await currentLessonGuard().finish(
+				facts.askReviewer
+					? async prompt => (await facts.askReviewer!('You judge whether coding lessons were followed. Reply with JSON only.', prompt, { definitions: [], run: async () => '' })) ?? ''
+					: undefined,
+				this.verification.changedFiles.join('\n'),
+				facts.prompt ?? '',
+			);
+			if (lessonFinish.refusal) {
+				this.nudged = true;
+				return lessonFinish.refusal;
+			}
+			if (lessonFinish.verdicts.length > 0) {
+				const { reportLessonFollow } = await import('../../../../../teenva-agent/src/lesson-guard.ts');
+				const { resolveRemote } = await import('./codeIndexSync');
+				await reportLessonFollow(await resolveRemote(), lessonFinish.verdicts);
+			}
+			if (lessonFinish.stopTurn || currentLessonGuard().shouldEndTurn) {
+				return undefined;
+			}
 			const mode = agentModeFromChatMode(this.modeName);
 			const changed = this.verification.changedFiles.map(file => path.resolve(this.workspaceRoot ?? '', file));
 			if (mode === 'ask' || mode === 'plan' || changed.length === 0) {
@@ -2131,4 +2184,37 @@ function absoluteInsideWorkspace(root: string, filePath: string): string | undef
 
 function coreToolCallId(id: string): string {
 	return id.split('__vscode-')[0];
+}
+
+async function readUserTree(root: string): Promise<Array<{ path: string; text: string }>> {
+	const files: Array<{ path: string; text: string }> = [];
+	const walk = async (folder: string) => {
+		if (files.length >= 80) {
+			return;
+		}
+		let names: string[] = [];
+		try {
+			names = await readdir(folder);
+		} catch {
+			return;
+		}
+		for (const name of names) {
+			if (files.length >= 80 || name === 'node_modules' || name === '.next' || name === 'dist' || name === '.git') {
+				continue;
+			}
+			const full = path.join(folder, name);
+			const info = await stat(full).catch(() => undefined);
+			if (!info) {
+				continue;
+			}
+			if (info.isDirectory()) {
+				await walk(full);
+			} else if (/\.(tsx|jsx|ts|js)$/.test(name)) {
+				const text = await readFile(full, 'utf8').catch(() => '');
+				files.push({ path: path.relative(root, full).split(path.sep).join('/'), text });
+			}
+		}
+	};
+	await walk(root);
+	return files;
 }

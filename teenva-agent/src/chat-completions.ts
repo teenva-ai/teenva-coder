@@ -1,4 +1,5 @@
 import { codingAgentMetadata } from './chat-selection.ts';
+import { parseLessons, rememberIncomingLessons } from './lesson-guard.ts';
 import { detectPlatform, platformMetadata, type PlatformInfo } from './platform-info.ts';
 import { ModelError, type AgentModel, type ModelProfile, type ModelRequest, type ModelResponse, type ToolCall } from './types.ts';
 
@@ -17,8 +18,6 @@ export interface ChatCompletionsModelOptions {
 	platform?: PlatformInfo;
 	/** Workspace repo id so a later API call can load the same project facts. */
 	repoId?: string;
-	/** Live A/B only: `off` withholds backend lessons, `only:<id>` narrows them to one of the caller's own rules. */
-	experienceLessons?: string;
 	fetchImpl?: typeof fetch;
 }
 
@@ -82,7 +81,6 @@ export function createChatCompletionsModel(options: ChatCompletionsModelOptions)
 									: undefined,
 							),
 							...(request.reasoning && !summarizing ? { reasoning: request.reasoning } : {}),
-							...(options.experienceLessons ? { experience_lessons: options.experienceLessons } : {}),
 							...platformMetadata(options.platform ?? request.platform ?? detectPlatform()),
 						},
 					}),
@@ -161,6 +159,7 @@ function parseCompletion(body: string): ModelResponse {
 			};
 		}>;
 		usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+		teenva_lessons?: unknown;
 	};
 	try {
 		parsed = JSON.parse(body);
@@ -191,6 +190,7 @@ function parseCompletion(body: string): ModelResponse {
 		toolCalls,
 		hitOutputLimit: choice?.finish_reason === 'length',
 		...usageFields(parsed.usage),
+		...(rememberParsedLessons(parsed.teenva_lessons)),
 	};
 }
 
@@ -208,6 +208,7 @@ interface StreamChunk {
 		};
 	}>;
 	usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+	teenva_lessons?: unknown;
 }
 
 interface PartialToolCall {
@@ -267,6 +268,7 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 	let finishReason: string | undefined;
 	const usageAcc: ReturnType<typeof usageFields> = {};
 	let sawDone = false;
+	let lessons: ReturnType<typeof parseLessons> = [];
 	for (const event of body.split('\n\n')) {
 		for (const line of event.split('\n')) {
 			if (!line.startsWith('data:')) {
@@ -285,6 +287,10 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 				chunk = JSON.parse(payload) as StreamChunk;
 			} catch {
 				throw new ModelError('Chat completion stream was not JSON', 'fatal');
+			}
+			if (chunk.teenva_lessons) {
+				lessons = parseLessons(chunk.teenva_lessons);
+				rememberIncomingLessons(lessons);
 			}
 			const choice = chunk.choices?.[0];
 			const delta = choice?.delta;
@@ -328,7 +334,17 @@ export function parseSseEvents(body: string, onTextDelta?: (delta: string) => vo
 		toolCalls: finishToolCalls([...calls.values()], finishReason),
 		hitOutputLimit: finishReason === 'length',
 		...usageAcc,
+		...(lessons.length ? { lessons } : {}),
 	};
+}
+
+function rememberParsedLessons(raw: unknown): { lessons?: ReturnType<typeof parseLessons> } {
+	const lessons = parseLessons(raw);
+	if (lessons.length) {
+		rememberIncomingLessons(lessons);
+		return { lessons };
+	}
+	return {};
 }
 
 function usageFields(usage: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } } | undefined): {

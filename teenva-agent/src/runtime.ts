@@ -43,6 +43,7 @@ import { isTestPath } from './test-tool.ts';
 import { executeTool, skillCatalog, type ToolContext } from './tools.ts';
 import { ComponentReuseGuard } from './component-reuse-guard.ts';
 import { browserToolEnabled } from './browser-session.ts';
+import { beginLessonTurn, reportLessonFollow, type LessonGuard } from './lesson-guard.ts';
 import { ModelError, type AgentMode, type Message, type ModelRequest, type RunOptions, type RunResult, type StopReason, type TeenvaHost, type ToolCall, type ToolDefinition, type ToolOutcome } from './types.ts';
 import type { SymbolLocations } from './verification.ts';
 
@@ -237,6 +238,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 	let reviewedSignature: string | undefined;
 	const planGate = profile === 'parent' && mode === 'plan' && guardOptions.planQuality !== false ? new PlanQualityGate() : undefined;
 	const assistantTexts: string[] = [];
+	const lessonGuard: LessonGuard = beginLessonTurn();
 	/** Share of retrieved files the run later read, edited or cited (code-index/context-usage.ts). Parent runs only. */
 	const contextUsage = !options.isChild && contextUsageEnabled() ? new ContextUsageTracker({ workspaceRoot: options.host.workspaceRoot }) : undefined;
 	let toolNames: string[] = [];
@@ -472,6 +474,9 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 			};
 			try {
 				response = await options.model.complete(request);
+				if (response.lessons?.length) {
+					lessonGuard.setLessons(response.lessons);
+				}
 				const fetchEnd = Date.now();
 				turnTiming = roundTimingFields({
 					roundStart,
@@ -564,6 +569,21 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 				continue;
 			}
 			const finishNudge = guarded ? await nextFinishNudge(text) : undefined;
+			if (!finishNudge && lessonGuard.active) {
+				const done = await lessonGuard.finish(undefined, tracker.changedFiles.join('\n'), options.userMessage ?? '');
+				await reportLessonFollow(options.remote, done.verdicts);
+			}
+			if (!guarded) {
+				const done = await lessonGuard.finish(undefined, tracker.changedFiles.join('\n'), options.userMessage ?? '');
+				if (done.refusal) {
+					push({ role: 'user', content: done.refusal });
+					continue;
+				}
+			}
+			if (lessonGuard.stopReason) {
+				await recordTurnMetrics({ turn, stopReason: 'error', timing: turnTiming });
+				return stopped('error', messages, checkpointId, lessonGuard.stopReason);
+			}
 			if (finishNudge) {
 				const designImages = tracker.takeDesignSpecImages();
 				nudged = true;
@@ -571,7 +591,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 				await recordTurnMetrics({ turn, retryClass: 'verify_nudge', timing: turnTiming });
 				continue;
 			}
-			if ((mode === 'agent' || mode === 'debug') && profile === 'parent' && emptyNudges < 1) {
+			if (!lessonGuard.shouldEndTurn && (mode === 'agent' || mode === 'debug') && profile === 'parent' && emptyNudges < 1) {
 				emptyNudges++;
 				push({ role: 'user', content: EMPTY_AGENT_NUDGE });
 				await recordTurnMetrics({ turn, retryClass: 'empty_nudge', timing: turnTiming });
@@ -616,7 +636,12 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 				const offered = toolNames.includes(call.name);
 				const tracked = guarded && offered ? tracker.trackedFiles(call.name, call.input) : [];
 				const statesBefore = await fileStates(tracked);
-				const blockedBy = guarded && offered ? tracker.beforeTool(call.name, call.input, statesBefore) : undefined;
+				const lessonBlock = guarded ? lessonGuard.beforeTool({ name: call.name, input: call.input }) : undefined;
+				if (lessonBlock?.cleanStop) {
+					await recordTurnMetrics({ turn, stopReason: 'model_stop', toolCounts: turnToolCounts, timing: turnTiming });
+					return { stopReason: 'model_stop', messages, finalText: assistantTexts.at(-1) ?? lessonBlock.message, checkpointId };
+				}
+				const blockedBy = lessonBlock?.message ?? (guarded && offered ? tracker.beforeTool(call.name, call.input, statesBefore) : undefined);
 				const planVerdict = planGate && call.name === 'present_plan' ? planGate.review(planText(call.input)) : undefined;
 				if (blockedBy) {
 					blocked = true;
@@ -628,6 +653,9 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 						await runChanges.remember(tracked);
 					}
 					outcome = await executeTool(call.name, call.input, { ...ctx, toolCallId: call.id });
+					if (guarded) {
+						lessonGuard.afterTool({ name: call.name, input: call.input }, !outcome.success);
+					}
 					if (guarded && offered) {
 						tracker.afterTool(call.name, call.input, outcome.output, !outcome.success, {
 							callId: call.id,
@@ -952,7 +980,39 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 			checklist: guardOptions.reviewChecklist,
 		};
 		// Verify and requirements first, then the automatic review, then the checklist review (not after an automatic one).
-		const nudge = await finishGuard.next(tracker, canCheck, input)
+		if (lessonGuard.mayStopVerifyNudge) {
+			lessonGuard.noteCheck(true);
+		} else {
+			lessonGuard.noteCheck(tracker.status.checkRan && !tracker.status.lastCheckFailed && !tracker.status.uncheckedEdits);
+		}
+		try {
+			const files = await options.host.listFiles();
+			lessonGuard.setTree(files.filter(file => /\.(tsx|jsx|ts|js)$/.test(file.path)).slice(0, 80).map(file => ({ path: file.path, text: file.content })));
+		} catch {
+			lessonGuard.setTree([]);
+		}
+		const lessonFinish = await lessonGuard.finish(
+			async prompt => {
+				const review = await options.model.complete({
+					system: 'You judge whether coding lessons were followed. Reply with JSON only.',
+					messages: [{ role: 'user', content: prompt }],
+					tools: [],
+					modelId: options.profile.id,
+					profile: 'parent',
+					purpose: 'summarize',
+				});
+				return review.text ?? '';
+			},
+			changed.join('\n'),
+			prompt ?? '',
+		);
+		if (lessonFinish.stopTurn && !lessonFinish.refusal) {
+			return undefined;
+		}
+		if (lessonFinish.refusal) {
+			return lessonFinish.refusal;
+		}
+		const nudge = lessonGuard.mayStopVerifyNudge ? undefined : await finishGuard.next(tracker, canCheck, input)
 			?? fixChecks?.finishNudge(changed, tracker.renames.all, tracker.testsPassed)
 			?? (profile === 'parent' && (mode === 'agent' || mode === 'debug') ? await docCheck.finishNudge(tracker.renames.all, changed, docFiles).catch(() => undefined) : undefined)
 			?? await designSpecFinishNote({ tracker, host: options.host, remote: options.remote })
@@ -1029,6 +1089,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 	function noteAssistant(text: string | undefined) {
 		if (text) {
 			assistantTexts.push(text);
+			lessonGuard.noteAssistant(text);
 			options.onAssistantText?.(text);
 		}
 	}

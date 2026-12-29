@@ -403,6 +403,8 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	private codingAgentNudge: string | undefined;
 	private codingAgentHardStop: string | undefined;
 	private codingAgentStopReason: string | undefined;
+	/** A finished summary ends the turn as completed, not as a failed request. */
+	private codingAgentCleanStop = false;
 	private codingAgentTurnState: CodingAgentTurn | undefined;
 	private codingAgentResultIdsBeforeBuild = new Set<string>();
 	private codingAgentPendingMetrics: { result: IToolCallSingleResult; retryClass: string; timing?: RoundTimingFields } | undefined;
@@ -1600,6 +1602,14 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					hadIgnoredFiles: lastResult?.hadIgnoredFiles || result.hadIgnoredFiles
 				};
 
+				if (this.codingAgentCleanStop) {
+					if (!this.codingAgentPendingMetrics) {
+						this.queueCodingAgentMetrics(result);
+					}
+					await this.commitCodingAgentMetrics('model_stop', 'none');
+					break;
+				}
+
 				if (this.codingAgentHardStop) {
 					if (!this.codingAgentPendingMetrics) {
 						this.queueCodingAgentMetrics(result);
@@ -1627,7 +1637,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						break;
 					}
 
-					if (this.codingAgentHardStop) {
+					if (this.codingAgentCleanStop || this.codingAgentHardStop) {
 						break;
 					}
 
@@ -1669,7 +1679,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 
 					// The model is about to stop. If it changed code and no check passed since, ask it to check first.
 					if (useCopilotAgentLoop() && result.response.type === ChatFetchResponseType.Success && !this.options.request.subAgentInvocationId) {
-						const verify = await this.codingAgentPolicies()?.verificationNudge(result.availableTools.map(tool => tool.name), this.turn.request.message);
+						const verify = await this.codingAgentPolicies()?.verificationNudge(result.availableTools.map(tool => tool.name), this.turn.request.message, this.toolCallRounds.map(round => round.response).filter(text => text.trim().length > 0));
 						if (verify) {
 							this._logService.info('[ToolCallingLoop] Verify nudge: the model stopped after an edit with no passing check');
 							this.codingAgentNudge = withFinalAnswer(verify);
@@ -2006,6 +2016,23 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			markChatExt(this.options.conversation.sessionId, ChatExtPerfMark.DidBuildPrompt);
 		}
 		this.throwIfCancelled(token);
+		if (this.codingAgentCleanStop) {
+			const text = this.toolCallRounds.map(round => round.response).filter(part => part.trim().length > 0).at(-1) ?? '';
+			return {
+				response: {
+					type: ChatFetchResponseType.Success,
+					value: text,
+					requestId: this.options.request.id,
+					serverRequestId: undefined,
+					usage: undefined,
+					resolvedModel: this.options.request.model?.id ?? 'teenva-ai',
+				},
+				round: new ToolCallRound(text, []),
+				hadIgnoredFiles: buildPromptResult.hasIgnoredFiles,
+				lastRequestMessages: buildPromptResult.messages,
+				availableTools,
+			};
+		}
 		if (this.codingAgentHardStop) {
 			const reason = this.codingAgentHardStop;
 			return {
@@ -2693,6 +2720,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					messages.push({ role: Raw.ChatRole.User, content: [toTextPart(FRESH_REVIEW_ANSWER_NOW)] });
 				}
 				const calls: ICopilotToolCall[] = [];
+				const definitions = Array.isArray(tools?.definitions) ? tools.definitions : [];
 				const response = await endpoint.makeChatRequest2({
 					debugName: 'teenvaReview',
 					messages: [...messages],
@@ -2710,7 +2738,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						// Room for the model to think first. A reply that is cut off counts as no answer.
 						max_tokens: 8_000,
 						max_completion_tokens: 8_000,
-						...(answerNow ? {} : { tools: tools.definitions.map(tool => ({ type: 'function' as const, function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })) }),
+						...(answerNow || definitions.length === 0 ? {} : { tools: definitions.map(tool => ({ type: 'function' as const, function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })) }),
 					},
 					// The Ask profile: the server adds the read-only rules instead of the ones for making changes.
 					customMetadata: { teenvaMode: 'Ask' },
@@ -2907,15 +2935,22 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				outputStream?.markdown(decision.blockMessage);
 			}
 			if (decision.stopTurn) {
-				this.codingAgentHardStop = decision.blockMessage;
-				this.codingAgentStopReason = decision.stopReason ?? 'error';
+				if (decision.stopReason === 'summary_done') {
+					this.codingAgentCleanStop = true;
+					this.codingAgentStopReason = 'summary_done';
+				} else {
+					this.codingAgentHardStop = decision.blockMessage;
+					this.codingAgentStopReason = decision.stopReason ?? 'error';
+				}
 				stopped = true;
 				continue;
 			}
-			const failureStop = agent.noteToolFailure(decision.heldBack);
-			if (failureStop) {
-				this.noteCodingAgentHardStop(failureStop, 'mistake_limit', outputStream);
-				stopped = true;
+			if (!decision.lessonRefusal) {
+				const failureStop = agent.noteToolFailure(decision.heldBack);
+				if (failureStop) {
+					this.noteCodingAgentHardStop(failureStop, 'mistake_limit', outputStream);
+					stopped = true;
+				}
 			}
 		}
 	}

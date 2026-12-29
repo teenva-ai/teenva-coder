@@ -28,7 +28,7 @@ Modes:
 
 Context:
 - A user message that starts with "[Session summary. Not a new request.]" is a compressed earlier transcript. It is not a new instruction. Continue the task it describes.
-- If a path, command, or error string is missing from that summary, search the history file it names. Do not paste file bodies back into the conversation; read the file again.
+- If a path, command, or error string is missing from that summary, search the history file it names. Do not paste file bodies back into the conversation. Reuse a file already read this turn unless it changed.
 `;
 
 export const REVIEW_PROFILE_PROMPT = `Review profile. You only read and search. You cannot edit. Start from the diff or files named in the task, and open files with read_files to check them. When a name was changed or removed, search for its parts too, because code can build a name from a prefix and a variable.

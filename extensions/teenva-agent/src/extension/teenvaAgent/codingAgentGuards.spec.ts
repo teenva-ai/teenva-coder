@@ -56,6 +56,7 @@ import type { FinishReviewBackend } from '../../../../../teenva-agent/src/finish
 import { finishGateSoftChecks, resetFinishGateLedger, taskCompleteGate, type TaskCompleteGateInput } from './codingAgentFinishGate';
 import { planQualityCheck } from './codingAgentPlanGuard';
 import { createCodingAgentTurn } from './codingAgentLoopPolicy';
+import { beginLessonTurn, currentLessonGuard, rememberIncomingLessons } from '../../../../../teenva-agent/src/lesson-guard.ts';
 
 const PROMPT = 'Add a retry option to the http client, wire it into the config loader, and document the new setting in the readme file';
 
@@ -158,6 +159,26 @@ test('the shared tracker blocks an edit on a file that was never read, once, unl
 	state.guards.readBeforeEdit = false;
 	const off = await turn().decideToolCall({ ...edit, id: 'e3' });
 	expect(off.blockMessage ?? '').not.toMatch(/has not been read/);
+});
+
+test('a lesson does not block a follow-up read that working memory can answer', async () => {
+	beginLessonTurn();
+	rememberIncomingLessons([{ id: 'a', rule: 'When you start a task, search and read the needed file once in a focused view. Ask again only for lines not yet shown. Do not reopen a shown range, and do not print the same file in the terminal.' }]);
+	currentLessonGuard().afterTool({ name: 'read_file', input: { path: '/home/dev/app/src/a.ts' } }, false);
+	const agent = createCodingAgentTurn('lesson-reread', '/home/dev/app', () => { });
+	agent.beginToolRound();
+	const decision = await agent.decideToolCall({
+		id: 'reread-full',
+		name: 'read_file',
+		arguments: JSON.stringify({ path: '/home/dev/app/src/a.ts', full: true }),
+		isEdit: false,
+		isRead: true,
+	});
+	expect(decision.blockMessage).toBeUndefined();
+	expect(decision.lessonRefusal).toBeFalsy();
+	expect(decision.stopTurn).toBeFalsy();
+	beginLessonTurn();
+	rememberIncomingLessons([]);
 });
 
 test('edits held back in one reply count as one failure, real failures still count one by one', async () => {

@@ -101,6 +101,8 @@ export interface ModelResponse {
 	completionTokens?: number;
 	/** Cached prompt tokens when the provider reported them. */
 	cachedTokens?: number;
+	/** Lessons the backend injected on this Coder completion. */
+	lessons?: import('./lesson-guard.ts').InjectedLesson[];
 }
 
 export interface AgentModel {

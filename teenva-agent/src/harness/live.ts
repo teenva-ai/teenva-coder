@@ -36,7 +36,6 @@ export function liveHarnessModel(config: LiveHarnessConfig, fetchImpl?: typeof f
 		temperature: config.temperature,
 		promptAddendum: config.promptAddendum,
 		repoId: process.env.TEENVA_HARNESS_REPO_ID?.trim() || undefined,
-		experienceLessons: process.env.TEENVA_HARNESS_LESSONS?.trim() || undefined,
 		fetchImpl,
 	});
 }

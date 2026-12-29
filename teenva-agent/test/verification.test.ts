@@ -10,7 +10,9 @@ import {
 	designSpecFinishNote,
 	isCheckCommand,
 	isUiPath,
+	requirePassingBuildCheck,
 	runDesignSpecCheck,
+	verifyMaxNudges,
 } from '../src/verification.ts';
 
 const SRC = '/w/src/a.ts';
@@ -117,6 +119,34 @@ describe('verification: nudge before the model stops', () => {
 		assert.ok(tracker.stopNudge(true));
 		assert.equal(tracker.stopNudge(true), undefined);
 		assert.equal(tracker.nudgeCount, VerificationTracker.MAX_NUDGES);
+	});
+
+	it('honours TEENVA_VERIFY_MAX_NUDGES and TEENVA_REQUIRE_PASSING_CHECK', () => {
+		const saved = [process.env.TEENVA_VERIFY_MAX_NUDGES, process.env.TEENVA_REQUIRE_PASSING_CHECK];
+		process.env.TEENVA_VERIFY_MAX_NUDGES = '2';
+		process.env.TEENVA_REQUIRE_PASSING_CHECK = '1';
+		try {
+			assert.equal(verifyMaxNudges(), 2);
+			assert.equal(requirePassingBuildCheck(), true);
+			const tracker = new VerificationTracker();
+			applyEdit(tracker);
+			assert.ok(tracker.stopNudge(true));
+			assert.ok(tracker.stopNudge(true));
+			assert.match(tracker.stopNudge(true) ?? '', /cannot finish yet|not passed since/i);
+			tracker.afterTool('run_in_terminal', { command: 'npm run build' }, 'ok\nExit code: 0', false);
+			assert.equal(tracker.stopNudge(true), undefined);
+		} finally {
+			if (saved[0] === undefined) {
+				delete process.env.TEENVA_VERIFY_MAX_NUDGES;
+			} else {
+				process.env.TEENVA_VERIFY_MAX_NUDGES = saved[0];
+			}
+			if (saved[1] === undefined) {
+				delete process.env.TEENVA_REQUIRE_PASSING_CHECK;
+			} else {
+				process.env.TEENVA_REQUIRE_PASSING_CHECK = saved[1];
+			}
+		}
 	});
 
 	it('ignores a failed edit', () => {

@@ -49,6 +49,7 @@ import { CustomDataPartMimeTypes } from '../../platform/endpoint/common/endpoint
 import type { IChatEndpoint } from '../../platform/networking/common/networking';
 import { resetFinishGateLedger } from './codingAgentFinishGate';
 import { createCodingAgentTurn, type AgentStopFacts, type CodingAgentTurn } from './codingAgentLoopPolicy';
+import { beginLessonTurn, rememberIncomingLessons } from '../../../../../teenva-agent/src/lesson-guard.ts';
 
 let file: string;
 let calls = 0;
@@ -220,6 +221,22 @@ async function editMany(agent: CodingAgentTurn, count: number): Promise<void> {
 		await run(agent, i > 0 ? 'replace_string_in_file' : 'create_file', { filePath: target, content: 'x', oldString: 'before', newString: 'after' }, () => writeFileSync(target, `export const after${i} = ${i};\n`));
 	}
 }
+
+test('the lesson review is asked with an empty tool list, and a missing verdict does not keep the turn open', async () => {
+	beginLessonTurn();
+	rememberIncomingLessons([{ id: 'h', rule: 'When a request says a field name stays as it is, keep that name as the only name for the value.' }]);
+	const agent = turn();
+	await edit(agent);
+	const seen: Array<string[] | undefined> = [];
+	const askReviewer: AgentStopFacts['askReviewer'] = async (_system, _prompt, tools) => {
+		seen.push(tools.definitions.map(tool => tool.name));
+		return '';
+	};
+	expect(await agent.finishNudge(facts({ requestId: 'lesson-review', askReviewer, prompt: 'rename the account fields' })) ?? '').not.toMatch(/Lesson ignored/);
+	expect(seen).toEqual([[]]);
+	beginLessonTurn();
+	rememberIncomingLessons([]);
+});
 
 test('a change of more than 3 files is reviewed once from the real diff, and the findings go back once', async () => {
 	state.settings = REVIEW_ON;

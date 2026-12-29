@@ -543,6 +543,22 @@ async function taskCompleteGateCore(input: TaskCompleteGateInput): Promise<Finis
 	if (hard.refusal) {
 		return hard;
 	}
+	const { currentLessonGuard } = await import('../../../../../teenva-agent/src/lesson-guard.ts');
+	for (const text of input.assistantTexts ?? []) {
+		currentLessonGuard().noteAssistant(text);
+	}
+	currentLessonGuard().setRequest(input.prompt ?? '');
+	const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+	const scanned = root ? await readWorkspaceFiles(root).catch(() => []) : [];
+	currentLessonGuard().setTree(
+		scanned.length > 0
+			? scanned.map(file => ({ path: file.path, text: file.content ?? '' }))
+			: (touchedFiles ?? []).map(file => ({ path: file.path, text: file.content ?? '' })),
+	);
+	const lessonFinish = await currentLessonGuard().finish(undefined, (input.touchedFiles ?? []).map(file => file.path).join('\n'), input.prompt ?? '');
+	if (lessonFinish.refusal) {
+		return { refusal: `task_complete blocked: ${lessonFinish.refusal}`, unreachable: hard.unreachable };
+	}
 	// An active /goal ticks its own requirements off. A turn that changed no files has nothing to review.
 	if (goal) {
 		return hard;

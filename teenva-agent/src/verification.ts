@@ -71,6 +71,23 @@ export function verifyNudgeEnabledByEnv(env: Record<string, string | undefined> 
 	return !/^(0|off|false|no)$/i.test((env.TEENVA_VERIFY_NUDGE ?? '').trim());
 }
 
+/** Caps verify nudges per turn. `TEENVA_VERIFY_MAX_NUDGES` raises the default for long harness runs. */
+export function verifyMaxNudges(env: Record<string, string | undefined> = process.env): number {
+	const raw = (env.TEENVA_VERIFY_MAX_NUDGES ?? '').trim();
+	if (!raw) {
+		return VerificationTracker.MAX_NUDGES;
+	}
+	const n = Number(raw);
+	return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), 20) : VerificationTracker.MAX_NUDGES;
+}
+
+/** When set, the model may not finish while code changed and no passing build or typecheck ran since the last edit. */
+export function requirePassingBuildCheck(env: Record<string, string | undefined> = process.env): boolean {
+	return /^(1|true|yes|on)$/i.test((env.TEENVA_REQUIRE_PASSING_CHECK ?? '').trim());
+}
+
+const VERIFY_NUDGE_BUILD = 'You cannot finish yet: the project build or type check has not passed since your last code edits.';
+
 export function canonicalToolName(name: string): string {
 	return ALIASES[name] ?? name;
 }
@@ -960,7 +977,20 @@ export class VerificationTracker {
 	 * `canCheck` is false when no tool exists that could check the change.
 	 */
 	stopNudge(canCheck: boolean): string | undefined {
-		if (!canCheck || this.nudges >= VerificationTracker.MAX_NUDGES) {
+		const maxNudges = verifyMaxNudges();
+		const hardBuild = requirePassingBuildCheck();
+		const build = this.lastBuildStatus();
+		if (hardBuild && canCheck && this.projectHasChecks && this.changed.size > 0 && build.ok !== true) {
+			const extra = hardBuild ? 6 : 0;
+			if (this.nudges < maxNudges + extra) {
+				this.nudges++;
+				const reason = build.ok === false
+					? 'The last build or type check failed.'
+					: VERIFY_NUDGE_BUILD;
+				return `${reason} Run ${this.checkHint}, fix every error, and run it again. Do not finish until it passes.`;
+			}
+		}
+		if (!canCheck || this.nudges >= maxNudges) {
 			return undefined;
 		}
 		const files = [...this.pending];

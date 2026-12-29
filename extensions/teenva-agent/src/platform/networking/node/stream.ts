@@ -356,6 +356,11 @@ export class SSEProcessor {
 				};
 				try {
 					json = JSON.parse(lineWithoutData);
+					const lessons = (json as { teenva_lessons?: unknown }).teenva_lessons;
+					if (lessons) {
+						const { rememberIncomingLessons } = await import('../../../../../../teenva-agent/src/lesson-guard.ts');
+						rememberIncomingLessons(lessons);
+					}
 				} catch (e) {
 					this.logService.error(`Error parsing JSON stream data for request id ${this.requestId.headerRequestId}:${dataLine}`);
 					sendCommunicationErrorTelemetry(this.telemetryService, `Error parsing JSON stream data for request id ${this.requestId.headerRequestId}:`, dataLine);
