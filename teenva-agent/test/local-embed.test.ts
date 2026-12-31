@@ -10,7 +10,7 @@ import { mergeSmallChunks, runEmbedQueue, skipNeuralPath } from '../src/code-ind
 import { loadTokenizer } from '../src/code-index/hf-tokenizer.ts';
 import { createLocalEmbedder } from '../src/code-index/local-embedder.ts';
 import { ByteRate, formatByteSize, formatDownloadSpeed } from '../src/code-index/download-status.ts';
-import { installFromFolder, installModel, modelDir, removeModel } from '../src/code-index/model-install.ts';
+import { installDownloadActive, installFromFolder, installModel, modelDir, readInstallProgress, removeModel } from '../src/code-index/model-install.ts';
 import { DOCUMENT_PREFIX, QUERY_PREFIX, SCAVENGE_DIMS, SCAVENGE_MODEL_ID } from '../src/code-index/model-manifest.ts';
 import { CodeIndexStore } from '../src/code-index/store.ts';
 import type { ManifestFile } from '../src/code-index/model-manifest.ts';
@@ -123,6 +123,73 @@ describe('local embeddings', () => {
 				});
 				assert.equal(bad.ok, false);
 			} finally {
+				server.close();
+			}
+		});
+	});
+
+	it('lets another window read download progress while the lock is held', async () => {
+		await withHome(async home => {
+			const model = fileOf('config.json', '{"ok":true}');
+			const runtime = fileOf('package.json', '{"name":"ort"}');
+			let release: (() => void) | undefined;
+			const gate = new Promise<void>(resolve => {
+				release = resolve;
+			});
+			const server = createServer((req, res) => {
+				const body = req.url?.includes('config.json') ? model.bytes : runtime.bytes;
+				res.write(body.subarray(0, 1));
+				void gate.then(() => res.end(body.subarray(1)));
+			});
+			await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+			const address = server.address();
+			assert.ok(address && typeof address === 'object');
+			const base = `http://127.0.0.1:${address.port}`;
+			try {
+				const first = installModel({
+					home,
+					platform: 'linux',
+					arch: 'x64',
+					serverBase: base,
+					freeBytes: 10_000_000,
+					modelFiles: [model.file],
+					runtimeFiles: [runtime.file],
+					onProgress: () => undefined,
+				});
+				const started = Date.now();
+				while (!(await installDownloadActive(home))) {
+					if (Date.now() - started > 2_000) {
+						throw new Error('download did not take the lock');
+					}
+					await new Promise(resolve => setTimeout(resolve, 20));
+				}
+				const second = await installModel({
+					home,
+					platform: 'linux',
+					arch: 'x64',
+					serverBase: base,
+					freeBytes: 10_000_000,
+					modelFiles: [model.file],
+					runtimeFiles: [runtime.file],
+				});
+				assert.equal(second.ok, false);
+				assert.equal(second.reason, 'busy');
+				const progressDeadline = Date.now();
+				let progress = await readInstallProgress(home);
+				while ((!progress || progress.received < 1) && Date.now() - progressDeadline < 2_000) {
+					await new Promise(resolve => setTimeout(resolve, 20));
+					progress = await readInstallProgress(home);
+				}
+				assert.ok(progress);
+				assert.equal(progress.total, model.file.bytes + runtime.file.bytes);
+				assert.ok(progress.received >= 1);
+				release?.();
+				const ok = await first;
+				assert.equal(ok.ok, true);
+				assert.equal(await readInstallProgress(home), undefined);
+				assert.equal(await installDownloadActive(home), false);
+			} finally {
+				release?.();
 				server.close();
 			}
 		});

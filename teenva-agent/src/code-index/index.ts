@@ -174,12 +174,15 @@ export {
 	localModelReady,
 } from './local-embedder.ts';
 export {
+	installDownloadActive,
 	installFromFolder,
 	installModel,
 	modelInstalled,
 	platformSupported,
+	readInstallProgress,
 	removeModel,
 } from './model-install.ts';
+export type { SharedInstallProgress } from './model-install.ts';
 export { ByteRate, formatByteSize, formatDownloadSpeed } from './download-status.ts';
 export { runEmbedQueue } from './embed-queue.ts';
 export { LANE_WEIGHTS, classifyQuery, normalizeActivePaths, resolveLaneWeights } from './query-class.ts';

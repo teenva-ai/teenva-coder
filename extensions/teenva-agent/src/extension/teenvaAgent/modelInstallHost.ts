@@ -10,11 +10,13 @@ import {
 	createLocalEmbedder,
 	formatByteSize,
 	formatDownloadSpeed,
+	installDownloadActive,
 	installFromFolder,
 	installModel,
 	localModelReady,
 	modelInstalled,
 	platformSupported,
+	readInstallProgress,
 	removeModel,
 	type Embedder,
 } from '../../../../../teenva-agent/src/index.ts';
@@ -29,11 +31,14 @@ interface DownloadView {
 	file: string;
 	speed: number;
 	detail: string;
+	/** True when this window is reading progress from a download another window owns. */
+	following: boolean;
 }
 
 let status: vscode.StatusBarItem | undefined;
 let channel: vscode.OutputChannel | undefined;
 let abort: AbortController | undefined;
+let follow: AbortController | undefined;
 let ready = false;
 let started = false;
 let extensionRoot = '';
@@ -47,6 +52,7 @@ const view: DownloadView = {
 	file: '',
 	speed: 0,
 	detail: '',
+	following: false,
 };
 
 export function onLocalEmbeddingsReady(listener: () => void): void {
@@ -70,7 +76,7 @@ export function startLocalEmbeddings(context: vscode.ExtensionContext): void {
 	channel = vscode.window.createOutputChannel('Teenva Embedding Model');
 	context.subscriptions.push(
 		channel,
-		vscode.commands.registerCommand('teenva.ai.embeddingModelStatus', () => showStatus(true)),
+		vscode.commands.registerCommand('teenva.ai.embeddingModelStatus', () => showStatus()),
 		vscode.commands.registerCommand('teenva.ai.installEmbeddingModel', () => installNow(true)),
 		vscode.commands.registerCommand('teenva.ai.removeEmbeddingModel', () => removeNow()),
 		vscode.commands.registerCommand('teenva.ai.installEmbeddingModelFromFolder', () => installFolder()),
@@ -118,7 +124,6 @@ async function installNow(manual: boolean): Promise<void> {
 		setView('unsupported', 'The local embedding model needs Apple silicon, Windows or Linux. Other search still works.');
 		if (manual) {
 			void vscode.window.showInformationMessage(view.detail);
-			showStatus(true);
 		}
 		return;
 	}
@@ -129,6 +134,7 @@ async function installNow(manual: boolean): Promise<void> {
 	if (manual && !teenvaLocalEmbeddings()) {
 		await vscode.workspace.getConfiguration().update('teenva.agent.localEmbeddings', true, vscode.ConfigurationTarget.Global);
 	}
+	stopFollowing();
 	abort?.abort();
 	abort = new AbortController();
 	rate.reset();
@@ -136,9 +142,9 @@ async function installNow(manual: boolean): Promise<void> {
 	view.total = 0;
 	view.file = '';
 	view.speed = 0;
+	view.following = false;
 	setView('downloading', 'Downloading the embedding model from the Teenva server.');
 	showProgress();
-	showStatus(false);
 	const result = await installModel({
 		enabled: true,
 		serverBase: serverBase(),
@@ -154,16 +160,11 @@ async function installNow(manual: boolean): Promise<void> {
 		},
 	});
 	if (result.ok) {
-		ready = true;
-		setView('installed', 'The embedding model is installed.');
-		hideProgress();
-		paint(true);
-		for (const listener of readyListeners) {
-			listener();
-		}
-		if (manual) {
-			void vscode.window.showInformationMessage('The embedding model is installed.');
-		}
+		await markInstalled(manual);
+		return;
+	}
+	if (result.reason === 'busy') {
+		await followOtherDownload(manual);
 		return;
 	}
 	hideProgress();
@@ -172,8 +173,8 @@ async function installNow(manual: boolean): Promise<void> {
 		paint(true);
 		return;
 	}
-	if (result.reason === 'off' || result.reason === 'busy') {
-		setView(result.reason === 'off' ? 'off' : 'idle', result.reason === 'busy' ? 'Another window is already downloading the model.' : 'Local embeddings are turned off.');
+	if (result.reason === 'off') {
+		setView('off', 'Local embeddings are turned off.');
 		paint(true);
 		return;
 	}
@@ -185,12 +186,17 @@ async function installNow(manual: boolean): Promise<void> {
 }
 
 async function cancelDownload(): Promise<void> {
+	if (view.following) {
+		void vscode.window.showInformationMessage('The embedding model is downloading in another window. Cancel it from that window.');
+		return;
+	}
 	abort?.abort();
 	hideProgress();
 }
 
 async function skipDownload(): Promise<void> {
 	abort?.abort();
+	stopFollowing();
 	hideProgress();
 	await vscode.workspace.getConfiguration().update('teenva.agent.localEmbeddings', false, vscode.ConfigurationTarget.Global);
 	setView('off', 'Local embeddings are turned off.');
@@ -199,6 +205,7 @@ async function skipDownload(): Promise<void> {
 
 async function removeNow(): Promise<void> {
 	abort?.abort();
+	stopFollowing();
 	await removeModel();
 	ready = false;
 	await vscode.workspace.getConfiguration().update('teenva.agent.localEmbeddings', false, vscode.ConfigurationTarget.Global);
@@ -247,12 +254,93 @@ function setView(phase: DownloadPhase, detail: string): void {
 	view.detail = detail;
 	if (phase !== 'downloading' && phase !== 'checking') {
 		view.speed = 0;
+		view.following = false;
 	}
 }
 
-function showStatus(focus: boolean): void {
+function showStatus(): void {
+	void revealStatus();
+}
+
+async function revealStatus(): Promise<void> {
+	if (!view.following && view.phase !== 'downloading' && view.phase !== 'checking' && await installDownloadActive()) {
+		void followOtherDownload(false);
+	}
 	paint(true);
-	channel?.show(!focus);
+	channel?.show(true);
+}
+
+async function markInstalled(manual: boolean): Promise<void> {
+	ready = true;
+	view.following = false;
+	setView('installed', 'The embedding model is installed.');
+	hideProgress();
+	paint(true);
+	for (const listener of readyListeners) {
+		listener();
+	}
+	if (manual) {
+		void vscode.window.showInformationMessage('The embedding model is installed.');
+	}
+}
+
+async function followOtherDownload(manual: boolean): Promise<void> {
+	stopFollowing();
+	const token = new AbortController();
+	follow = token;
+	rate.reset();
+	view.following = true;
+	view.received = 0;
+	view.total = 0;
+	view.file = '';
+	view.speed = 0;
+	setView('downloading', 'Downloading the embedding model. Another window is doing the download.');
+	showProgress();
+	paint(true);
+	while (!token.signal.aborted) {
+		const progress = await readInstallProgress();
+		if (token.signal.aborted) {
+			return;
+		}
+		if (progress) {
+			view.following = true;
+			view.received = progress.received;
+			view.total = progress.total;
+			view.file = progress.file;
+			view.speed = rate.update(progress.received);
+			view.phase = progress.phase;
+			view.detail = progress.phase === 'checking'
+				? 'Checking the downloaded files. Another window is doing the download.'
+				: 'Downloading the embedding model. Another window is doing the download.';
+			paint(false);
+		}
+		const active = await installDownloadActive();
+		if (token.signal.aborted) {
+			return;
+		}
+		if (!active) {
+			await refreshReady();
+			if (ready) {
+				await markInstalled(manual);
+				return;
+			}
+			hideProgress();
+			setView('failed', 'The download in the other window stopped before the model was installed. Coder will try again the next time it starts.');
+			paint(true);
+			return;
+		}
+		await delay(300);
+	}
+}
+
+function stopFollowing(): void {
+	follow?.abort();
+	follow = undefined;
+	view.following = false;
+}
+
+function delay(ms: number): Promise<void> {
+	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function paint(force: boolean): void {
@@ -293,8 +381,11 @@ function statusText(): string {
 		lines.push(`File: ${view.file}`);
 	}
 	lines.push('Open this view again with Teenva AI: Embedding Model Status.');
-	if (view.phase === 'downloading' || view.phase === 'checking') {
+	if ((view.phase === 'downloading' || view.phase === 'checking') && !view.following) {
 		lines.push('Cancel with Teenva AI: Cancel Embedding Model Download.');
+	}
+	if (view.following) {
+		lines.push('This window is only showing the download. Cancel it from the window that started it.');
 	}
 	return lines.filter(Boolean).join('\n');
 }

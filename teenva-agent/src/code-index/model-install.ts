@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readdir, rename, rm, stat, statfs, copyFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, stat, statfs, copyFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -26,6 +26,11 @@ export interface InstallProgress {
 	received: number;
 	total: number;
 	file: string;
+}
+
+export interface SharedInstallProgress extends InstallProgress {
+	phase: 'downloading' | 'checking';
+	updatedAt: number;
 }
 
 export interface InstallOptions {
@@ -101,6 +106,7 @@ export async function installModel(options: InstallOptions = {}): Promise<Instal
 	if (!held) {
 		return { ok: false, reason: 'busy' };
 	}
+	const progress = createProgressPublisher(home);
 	try {
 		if (await modelInstalled(home, modelFiles) && await runtimeInstalled(home, platform, arch, nativeFiles)) {
 			return { ok: true, modelDir: modelDir(home), runtimeDir: runtimeDir(home) };
@@ -110,7 +116,9 @@ export async function installModel(options: InstallOptions = {}): Promise<Instal
 		await mkdir(staging, { recursive: true });
 		let received = 0;
 		const report = (file: string) => {
-			options.onProgress?.({ received, total, file });
+			const snapshot = { received, total, file };
+			options.onProgress?.(snapshot);
+			progress.publish(snapshot);
 		};
 		const bump = (file: string, bytes: number) => {
 			received = Math.max(0, received + bytes);
@@ -132,8 +140,104 @@ export async function installModel(options: InstallOptions = {}): Promise<Instal
 		}
 		return { ok: false, reason: error instanceof Error ? error.message : 'download' };
 	} finally {
+		await progress.close();
 		await releaseLock(lock);
 	}
+}
+
+/** Latest progress written by the window that holds the install lock. */
+export async function readInstallProgress(home = os.homedir()): Promise<SharedInstallProgress | undefined> {
+	try {
+		const parsed = JSON.parse(await readFile(progressFile(home), 'utf8')) as Partial<SharedInstallProgress>;
+		if (typeof parsed.received !== 'number' || typeof parsed.total !== 'number' || typeof parsed.file !== 'string') {
+			return undefined;
+		}
+		if (parsed.phase !== 'downloading' && parsed.phase !== 'checking') {
+			return undefined;
+		}
+		return {
+			received: parsed.received,
+			total: parsed.total,
+			file: parsed.file,
+			phase: parsed.phase,
+			updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
+		};
+	} catch {
+		return undefined;
+	}
+}
+
+/** True while another process still holds a live install lock. */
+export async function installDownloadActive(home = os.homedir()): Promise<boolean> {
+	const lock = path.join(modelsRoot(home), 'install.lock');
+	try {
+		const pid = Number((await readFile(lock, 'utf8')).trim());
+		if (Number.isInteger(pid) && pid > 0) {
+			try {
+				process.kill(pid, 0);
+				return true;
+			} catch {
+				return false;
+			}
+		}
+		const age = Date.now() - (await stat(lock)).mtimeMs;
+		return age <= 30 * 60_000;
+	} catch {
+		return false;
+	}
+}
+
+function progressFile(home: string): string {
+	return path.join(modelsRoot(home), 'install.progress.json');
+}
+
+function createProgressPublisher(home: string): { publish(progress: InstallProgress): void; close(): Promise<void> } {
+	let latest: SharedInstallProgress | undefined;
+	let writing: Promise<void> | undefined;
+	let closed = false;
+	const flush = async (): Promise<void> => {
+		while (latest && !closed) {
+			const snapshot = latest;
+			latest = undefined;
+			await writeSharedProgress(home, snapshot);
+			if (latest && !closed) {
+				await delay(200);
+			}
+		}
+		writing = undefined;
+	};
+	return {
+		publish(progress) {
+			if (closed) {
+				return;
+			}
+			latest = {
+				received: progress.received,
+				total: progress.total,
+				file: progress.file,
+				phase: progress.file === 'checking files' ? 'checking' : 'downloading',
+				updatedAt: Date.now(),
+			};
+			writing ??= flush().catch(() => undefined);
+		},
+		async close() {
+			closed = true;
+			latest = undefined;
+			await writing?.catch(() => undefined);
+			await rm(progressFile(home), { force: true });
+		},
+	};
+}
+
+async function writeSharedProgress(home: string, progress: SharedInstallProgress): Promise<void> {
+	const file = progressFile(home);
+	const temp = `${file}.${process.pid}.tmp`;
+	await writeFile(temp, JSON.stringify(progress));
+	await rename(temp, file);
+}
+
+function delay(ms: number): Promise<void> {
+	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 export async function installFromFolder(source: string, home = os.homedir(), modelFiles: readonly ManifestFile[] = MODEL_FILES, nativeFiles?: readonly ManifestFile[]): Promise<InstallResult> {
