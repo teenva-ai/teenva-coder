@@ -10,7 +10,7 @@ import { mergeSmallChunks, runEmbedQueue, skipNeuralPath } from '../src/code-ind
 import { loadTokenizer } from '../src/code-index/hf-tokenizer.ts';
 import { createLocalEmbedder } from '../src/code-index/local-embedder.ts';
 import { ByteRate, formatByteSize, formatDownloadSpeed } from '../src/code-index/download-status.ts';
-import { installDownloadActive, installFromFolder, installModel, modelDir, readInstallProgress, removeModel } from '../src/code-index/model-install.ts';
+import { installDownloadActive, installFromFolder, installModel, modelDir, modelsRoot, readInstallProgress, removeModel } from '../src/code-index/model-install.ts';
 import { DOCUMENT_PREFIX, QUERY_PREFIX, SCAVENGE_DIMS, SCAVENGE_MODEL_ID } from '../src/code-index/model-manifest.ts';
 import { CodeIndexStore } from '../src/code-index/store.ts';
 import type { ManifestFile } from '../src/code-index/model-manifest.ts';
@@ -190,6 +190,45 @@ describe('local embeddings', () => {
 				assert.equal(await installDownloadActive(home), false);
 			} finally {
 				release?.();
+				server.close();
+			}
+		});
+	});
+
+	it('reclaims a lock left by a stopped process and keeps finished files', async () => {
+		await withHome(async home => {
+			const model = fileOf('config.json', '{"ok":true}');
+			const runtime = fileOf('package.json', '{"name":"ort"}');
+			const root = modelsRoot(home);
+			await mkdir(path.join(root, '.staging-9', 'model'), { recursive: true });
+			await mkdir(path.join(root, '.staging-9', 'runtime'), { recursive: true });
+			await writeFile(path.join(root, '.staging-9', 'model', 'config.json'), model.bytes);
+			await writeFile(path.join(root, '.staging-9', 'runtime', 'package.json'), runtime.bytes);
+			await writeFile(path.join(root, 'install.lock'), '999999');
+			let hits = 0;
+			const server = createServer((_req, res) => {
+				hits++;
+				res.statusCode = 500;
+				res.end();
+			});
+			await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+			const address = server.address();
+			assert.ok(address && typeof address === 'object');
+			try {
+				assert.equal(await installDownloadActive(home), false);
+				const ok = await installModel({
+					home,
+					platform: 'linux',
+					arch: 'x64',
+					serverBase: `http://127.0.0.1:${address.port}`,
+					freeBytes: 10_000_000,
+					modelFiles: [model.file],
+					runtimeFiles: [runtime.file],
+				});
+				assert.equal(ok.ok, true);
+				assert.equal(hits, 0);
+				assert.equal(await readFile(path.join(modelDir(home), 'config.json'), 'utf8'), '{"ok":true}');
+			} finally {
 				server.close();
 			}
 		});

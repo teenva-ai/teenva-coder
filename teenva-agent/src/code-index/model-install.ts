@@ -111,9 +111,7 @@ export async function installModel(options: InstallOptions = {}): Promise<Instal
 		if (await modelInstalled(home, modelFiles) && await runtimeInstalled(home, platform, arch, nativeFiles)) {
 			return { ok: true, modelDir: modelDir(home), runtimeDir: runtimeDir(home) };
 		}
-		const staging = path.join(modelsRoot(home), `.staging-${process.pid}`);
-		await rm(staging, { recursive: true, force: true });
-		await mkdir(staging, { recursive: true });
+		const staging = await prepareStaging(home);
 		let received = 0;
 		const report = (file: string) => {
 			const snapshot = { received, total, file };
@@ -169,22 +167,7 @@ export async function readInstallProgress(home = os.homedir()): Promise<SharedIn
 
 /** True while another process still holds a live install lock. */
 export async function installDownloadActive(home = os.homedir()): Promise<boolean> {
-	const lock = path.join(modelsRoot(home), 'install.lock');
-	try {
-		const pid = Number((await readFile(lock, 'utf8')).trim());
-		if (Number.isInteger(pid) && pid > 0) {
-			try {
-				process.kill(pid, 0);
-				return true;
-			} catch {
-				return false;
-			}
-		}
-		const age = Date.now() - (await stat(lock)).mtimeMs;
-		return age <= 30 * 60_000;
-	} catch {
-		return false;
-	}
+	return lockIsLive(path.join(modelsRoot(home), 'install.lock'));
 }
 
 function progressFile(home: string): string {
@@ -290,6 +273,10 @@ async function downloadOne(
 	onBytes: (bytes: number) => void,
 ): Promise<void> {
 	await mkdir(path.dirname(dest), { recursive: true });
+	if (await fileOk(dest, file)) {
+		onBytes(file.bytes);
+		return;
+	}
 	const part = `${dest}.part`;
 	const urls = sourcesFor(file, kind, options, platformKey);
 	let last = 'download';
@@ -465,17 +452,89 @@ async function takeLock(file: string): Promise<boolean> {
 		await handle.close();
 		return true;
 	} catch {
+		if (await lockIsLive(file)) {
+			return false;
+		}
+		await rm(file, { force: true });
 		try {
-			const age = Date.now() - (await stat(file)).mtimeMs;
-			if (age > 30 * 60_000) {
-				await rm(file, { force: true });
-				return takeLock(file);
-			}
+			const handle = await open(file, 'wx');
+			await handle.writeFile(String(process.pid));
+			await handle.close();
+			return true;
 		} catch {
 			return false;
 		}
+	}
+}
+
+async function lockIsLive(file: string): Promise<boolean> {
+	try {
+		const pid = Number((await readFile(file, 'utf8')).trim());
+		if (Number.isInteger(pid) && pid > 0) {
+			return processAlive(pid);
+		}
+		const age = Date.now() - (await stat(file)).mtimeMs;
+		return age <= 30 * 60_000;
+	} catch {
 		return false;
 	}
+}
+
+function processAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === 'EPERM';
+	}
+}
+
+/** One staging folder, so a stopped download can continue instead of starting over. */
+async function prepareStaging(home: string): Promise<string> {
+	const root = modelsRoot(home);
+	const staging = path.join(root, '.staging');
+	if (await exists(staging)) {
+		return staging;
+	}
+	let best: string | undefined;
+	let bestSize = -1;
+	for (const name of await readdir(root)) {
+		if (!name.startsWith('.staging-') || name.startsWith('.staging-folder-')) {
+			continue;
+		}
+		const dir = path.join(root, name);
+		const size = await directoryBytes(dir);
+		if (size > bestSize) {
+			best = dir;
+			bestSize = size;
+		}
+	}
+	if (best) {
+		await rename(best, staging);
+		return staging;
+	}
+	await mkdir(staging, { recursive: true });
+	return staging;
+}
+
+async function directoryBytes(dir: string): Promise<number> {
+	let total = 0;
+	let names: string[] = [];
+	try {
+		names = await readdir(dir);
+	} catch {
+		return 0;
+	}
+	for (const name of names) {
+		const full = path.join(dir, name);
+		try {
+			const info = await stat(full);
+			total += info.isDirectory() ? await directoryBytes(full) : info.size;
+		} catch {
+			// The file disappeared while the folder was being measured.
+		}
+	}
+	return total;
 }
 
 async function releaseLock(file: string): Promise<void> {

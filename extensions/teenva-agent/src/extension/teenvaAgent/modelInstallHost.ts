@@ -39,6 +39,7 @@ let status: vscode.StatusBarItem | undefined;
 let channel: vscode.OutputChannel | undefined;
 let abort: AbortController | undefined;
 let follow: AbortController | undefined;
+let installing = false;
 let ready = false;
 let started = false;
 let extensionRoot = '';
@@ -134,54 +135,90 @@ async function installNow(manual: boolean): Promise<void> {
 	if (manual && !teenvaLocalEmbeddings()) {
 		await vscode.workspace.getConfiguration().update('teenva.agent.localEmbeddings', true, vscode.ConfigurationTarget.Global);
 	}
+	if (installing && !manual) {
+		return;
+	}
 	stopFollowing();
 	abort?.abort();
-	abort = new AbortController();
-	rate.reset();
-	view.received = 0;
-	view.total = 0;
-	view.file = '';
-	view.speed = 0;
-	view.following = false;
-	setView('downloading', 'Downloading the embedding model from the Teenva server.');
-	showProgress();
-	const result = await installModel({
-		enabled: true,
-		serverBase: serverBase(),
-		signal: abort.signal,
-		onProgress: progress => {
-			view.received = progress.received;
-			view.total = progress.total;
-			view.file = progress.file;
-			view.speed = rate.update(progress.received);
-			view.phase = progress.file === 'checking files' ? 'checking' : 'downloading';
-			view.detail = view.phase === 'checking' ? 'Checking the downloaded files.' : 'Downloading the embedding model from the Teenva server.';
-			paint(false);
-		},
-	});
-	if (result.ok) {
-		await markInstalled(manual);
-		return;
-	}
-	if (result.reason === 'busy') {
-		await followOtherDownload(manual);
-		return;
-	}
-	hideProgress();
-	if (result.reason === 'cancelled') {
-		setView('cancelled', 'The download was cancelled. It will try again the next time Coder starts.');
-		paint(true);
-		return;
-	}
-	if (result.reason === 'off') {
-		setView('off', 'Local embeddings are turned off.');
-		paint(true);
-		return;
-	}
-	setView('failed', `The embedding model was not installed (${result.reason ?? 'download'}). Coder will try again the next time it starts.`);
-	paint(true);
-	if (manual && result.reason) {
-		void vscode.window.showWarningMessage(`The embedding model was not installed (${result.reason}).`);
+	const token = new AbortController();
+	abort = token;
+	installing = true;
+	let failures = 0;
+	try {
+		while (!token.signal.aborted) {
+			rate.reset();
+			view.received = 0;
+			view.total = 0;
+			view.file = '';
+			view.speed = 0;
+			view.following = false;
+			setView('downloading', failures === 0 ? 'Downloading the embedding model from the Teenva server.' : 'The embedding model download failed. Starting again.');
+			showProgress();
+			paint(true);
+			const result = await installModel({
+				enabled: true,
+				serverBase: serverBase(),
+				signal: token.signal,
+				onProgress: progress => {
+					view.received = progress.received;
+					view.total = progress.total;
+					view.file = progress.file;
+					view.speed = rate.update(progress.received);
+					view.phase = progress.file === 'checking files' ? 'checking' : 'downloading';
+					view.detail = view.phase === 'checking' ? 'Checking the downloaded files.' : 'Downloading the embedding model from the Teenva server.';
+					paint(false);
+				},
+			});
+			if (token.signal.aborted || result.reason === 'cancelled') {
+				if (abort === token) {
+					hideProgress();
+					setView('cancelled', 'The download was cancelled.');
+					paint(true);
+				}
+				return;
+			}
+			if (result.ok) {
+				await markInstalled(manual);
+				return;
+			}
+			if (result.reason === 'busy') {
+				const followed = await followOtherDownload(manual, token);
+				if (token.signal.aborted || followed === 'aborted') {
+					if (abort === token) {
+						hideProgress();
+						setView('cancelled', 'The download was cancelled.');
+						paint(true);
+					}
+					return;
+				}
+				if (followed === 'installed') {
+					return;
+				}
+				failures = 0;
+				continue;
+			}
+			if (result.reason === 'off') {
+				hideProgress();
+				setView('off', 'Local embeddings are turned off.');
+				paint(true);
+				return;
+			}
+			failures++;
+			setView('downloading', `The embedding model was not installed (${result.reason ?? 'download'}). Starting again.`);
+			paint(true);
+			if (failures > 1) {
+				await delay(Math.min(15_000, 1_000 * 2 ** (failures - 2)));
+			}
+		}
+		if (abort === token) {
+			hideProgress();
+			setView('cancelled', 'The download was cancelled.');
+			paint(true);
+		}
+	} finally {
+		if (abort === token) {
+			installing = false;
+		}
 	}
 }
 
@@ -263,8 +300,11 @@ function showStatus(): void {
 }
 
 async function revealStatus(): Promise<void> {
-	if (!view.following && view.phase !== 'downloading' && view.phase !== 'checking' && await installDownloadActive()) {
-		void followOtherDownload(false);
+	await refreshReady();
+	if (!ready && teenvaLocalEmbeddings() && platformSupported() && !installing) {
+		void installNow(false);
+	} else if (!view.following && view.phase !== 'downloading' && view.phase !== 'checking' && await installDownloadActive()) {
+		void installNow(false);
 	}
 	paint(true);
 	channel?.show(true);
@@ -284,7 +324,7 @@ async function markInstalled(manual: boolean): Promise<void> {
 	}
 }
 
-async function followOtherDownload(manual: boolean): Promise<void> {
+async function followOtherDownload(manual: boolean, owner: AbortController): Promise<'installed' | 'stopped' | 'aborted'> {
 	stopFollowing();
 	const token = new AbortController();
 	follow = token;
@@ -297,10 +337,10 @@ async function followOtherDownload(manual: boolean): Promise<void> {
 	setView('downloading', 'Downloading the embedding model. Another window is doing the download.');
 	showProgress();
 	paint(true);
-	while (!token.signal.aborted) {
+	while (!token.signal.aborted && !owner.signal.aborted) {
 		const progress = await readInstallProgress();
-		if (token.signal.aborted) {
-			return;
+		if (token.signal.aborted || owner.signal.aborted) {
+			return 'aborted';
 		}
 		if (progress) {
 			view.following = true;
@@ -315,22 +355,22 @@ async function followOtherDownload(manual: boolean): Promise<void> {
 			paint(false);
 		}
 		const active = await installDownloadActive();
-		if (token.signal.aborted) {
-			return;
+		if (token.signal.aborted || owner.signal.aborted) {
+			return 'aborted';
 		}
 		if (!active) {
 			await refreshReady();
 			if (ready) {
 				await markInstalled(manual);
-				return;
+				return 'installed';
 			}
-			hideProgress();
-			setView('failed', 'The download in the other window stopped before the model was installed. Coder will try again the next time it starts.');
+			setView('downloading', 'The embedding model download stopped. Starting again.');
 			paint(true);
-			return;
+			return 'stopped';
 		}
 		await delay(300);
 	}
+	return 'aborted';
 }
 
 function stopFollowing(): void {
@@ -383,6 +423,7 @@ function statusText(): string {
 	lines.push('Open this view again with Teenva AI: Embedding Model Status.');
 	if ((view.phase === 'downloading' || view.phase === 'checking') && !view.following) {
 		lines.push('Cancel with Teenva AI: Cancel Embedding Model Download.');
+		lines.push('If the download fails, it starts again immediately.');
 	}
 	if (view.following) {
 		lines.push('This window is only showing the download. Cancel it from the window that started it.');
