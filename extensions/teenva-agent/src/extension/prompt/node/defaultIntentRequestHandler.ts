@@ -678,9 +678,22 @@ class DefaultToolCallingLoop extends ToolCallingLoop<IDefaultToolLoopOptions> {
 		return buildPromptResult;
 	}
 
+	protected override coderRole(): 'main' | 'subagent' | 'helper' {
+		if (this.options.request.subAgentInvocationId) {
+			return 'subagent';
+		}
+		const id = this.options.intent?.id;
+		return id === Intent.Agent || id === Intent.AskAgent ? 'main' : 'helper';
+	}
+
 	protected override usesAgentMemory(): boolean {
 		const id = this.options.intent?.id;
 		return (id === Intent.Agent || id === Intent.AskAgent) && !this.options.request.subAgentInvocationId && !this.options.invocation.endpoint.supportsToolSearch;
+	}
+
+	protected override usesSubagentMemory(): boolean {
+		const id = this.options.intent?.id;
+		return (id === Intent.Agent || id === Intent.AskAgent) && !!this.options.request.subAgentInvocationId && !this.options.invocation.endpoint.supportsToolSearch;
 	}
 
 	protected override async fetch(opts: ToolCallingLoopFetchOptions, token: CancellationToken): Promise<ChatResponse> {

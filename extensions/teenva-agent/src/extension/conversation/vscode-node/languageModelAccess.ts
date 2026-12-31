@@ -11,7 +11,7 @@ import { ChatFetchResponseType, ChatLocation, getErrorDetailsFromChatFetchError 
 import { getTextPart } from '../../../platform/chat/common/globalStringUtils';
 import { CustomDataPartMimeTypes } from '../../../platform/endpoint/common/endpointTypes';
 import { encodeStatefulMarker } from '../../../platform/endpoint/common/statefulMarkerContainer';
-import type { ExtensionLanguageModelRequestOptions } from '../../../platform/endpoint/vscode-node/extChatEndpoint';
+import { unpackTeenvaRequestOptions, type ExtensionLanguageModelRequestOptions } from '../../../platform/endpoint/vscode-node/extChatEndpoint';
 import { IEnvService } from '../../../platform/env/common/envService';
 import { IOctoKitService } from '../../../platform/github/common/githubService';
 import { ILogService } from '../../../platform/log/common/logService';
@@ -164,8 +164,9 @@ export class CopilotLanguageModelWrapper extends Disposable {
 		// This links the wrapper's chat span back to the original invoke_agent trace.
 		const parentTraceContext = internalModelOptions?._otelTraceContext ?? undefined;
 
+		const teenva = unpackTeenvaRequestOptions(internalModelOptions);
 		const makeRequest = () => endpoint.makeChatRequest2({
-			debugName: requestPurpose ? `languageModelWrapper/${requestPurpose}` : 'languageModelWrapper',
+			debugName: teenva.debugName ?? (requestPurpose ? `languageModelWrapper/${requestPurpose}` : 'languageModelWrapper'),
 			messages,
 			finishedCb: callback,
 			location: ChatLocation.Other,
@@ -173,6 +174,8 @@ export class CopilotLanguageModelWrapper extends Disposable {
 			requestOptions: options,
 			userInitiatedRequest: !!extensionId,
 			conversationId: internalModelOptions?._conversationId,
+			...(teenva.customMetadata ? { customMetadata: teenva.customMetadata } : {}),
+			...(teenva.interactionTypeOverride === 'conversation-subagent' || teenva.interactionTypeOverride === 'conversation-compaction' || teenva.interactionTypeOverride === 'conversation-background' ? { interactionTypeOverride: teenva.interactionTypeOverride } : {}),
 			telemetryProperties,
 			modelCapabilities: {
 				enableThinking: internalModelOptions?._enableThinking,
@@ -241,7 +244,12 @@ export class CopilotLanguageModelWrapper extends Disposable {
 		// Carry the producing protocol through the extension boundary for safe reasoning replay.
 		const originApi = asThinkingOriginApi(endpoint.apiType);
 		const originMetadata = originApi ? thinkingOriginToMetadata(originApi) : undefined;
-		const guard = RepeatGuard.create(messages);
+		const teenvaOptions = options.modelOptions as ExtensionLanguageModelRequestOptions | undefined;
+		const guard = RepeatGuard.create(messages, !!teenvaOptions?._teenvaTurnId, {
+			mode: teenvaOptions?._teenvaMode,
+			role: teenvaOptions?._teenvaRole,
+			subAgentName: teenvaOptions?._teenvaSubAgentName,
+		});
 		let attempt = new CancellationTokenSource(token);
 		const finishCallback: FinishedCallback = async (_text, index, delta): Promise<undefined> => {
 			if (guard?.looping) {

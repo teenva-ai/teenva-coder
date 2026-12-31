@@ -46,10 +46,10 @@ import {
 import { ManageTodoListToolToolId } from './manageTodoListTool.js';
 import { createToolSimpleTextResult } from './toolHelpers.js';
 
-const BaseModelDescription = `Start a subagent that works on its own and returns one final report. Use it for broad exploration across many files, or to review a large change. Do not use it for a small fix, a single file read, or a search you can do in one or two calls.
+const BaseModelDescription = `Start a subagent that works on its own and returns one final report. Use it for broad exploration across many files, or to review a large change. Independent questions may run as separate subagents in the same turn. Do not use it for a small fix, a single file read, or a search you can do in one or two calls.
 
 - The call waits until the subagent is done.
-- The subagent does not see this conversation, and you cannot send it more messages. Put everything in \`prompt\`: the task, the relevant paths, whether it may edit files or only research, and exactly what to report.
+- The subagent does not see this conversation, and you cannot send it more messages. Put everything in \`prompt\`: the task, the relevant paths, whether it may edit files or only research, and ask for findings with paths and what was not checked.
 - The user does not see the report. Tell the user what matters from it.
 - Check the important claims in the report before you edit code or finish because of them.
 - If the user names an agent, pass that exact name in \`agentName\` (upper and lower case matter). Otherwise leave it out to use the current agent.`;

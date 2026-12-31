@@ -48,10 +48,15 @@ import { teenvaPreRetrievalText } from '../../../teenvaAgent/preRetrievalContext
 import { activeEditorPaths } from '../../../teenvaAgent/retrievalSources';
 import { teenvaKnowledgeInjection } from '../../../teenvaAgent/teenvaSettings';
 import { teenvaBackendTurnText } from '../../../teenvaAgent/teenvaBackend';
+import { teenvaCarryOverText } from '../../../teenvaAgent/carryOverContext';
+import { isResearchSubagent } from '../../../../../../../teenva-agent/src/subagent-budget.ts';
 import { CodingAgentUserInputStamp } from '../../../teenvaAgent/codingAgentUserInput';
 import { customAgentPromptForContext, loadCustomAgents, TeenvaCustomAgentPrompt } from '../../../teenvaAgent/customAgents';
 import { useCopilotAgentLoop } from '../../../teenvaAgent/copilotLoopSetting';
 import { terminalPlatformNote } from '../../../teenvaAgent/terminalPlatform';
+import { getTextPart } from '../../../../platform/chat/common/globalStringUtils';
+import { stablePromptFor } from '../../../teenvaAgent/stablePrompt';
+import { LATE_RETRIEVAL_CHARS, TURN_CONTEXT_TAG, turnContextIn, type LateText } from '../../../../../../../teenva-agent/src/stable-prompt.ts';
 import { AgentConversationHistory, AgentUserMessageInHistory } from './agentConversationHistory';
 import './allAgentPrompts';
 import { AlternateGPTPrompt, DefaultReminderInstructions, DefaultToolReferencesHint, ReminderInstructionsProps, ToolReferencesHintProps } from './defaultAgentInstructions';
@@ -124,50 +129,75 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 		const workspaceRoot = workspaceRootFromToken(this.props.promptContext.tools?.toolInvocationToken);
 		let teenvaContext = '';
 		let customAgentPrompt = '';
+		const stable = useCopilotAgentLoop() && !this.props.enableSummarization ? stablePromptFor(this.props.promptContext.conversation?.getLatestTurn()) : undefined;
+		let turnContext = '';
 		if (useCopilotAgentLoop()) {
 			const injection = teenvaKnowledgeInjection();
-			const [contextText, agents, retrieved, backendText, knowledgeTurn] = await Promise.all([
-				teenvaCodingAgentContextText(workspaceRoot, this.props.promptContext.modeInstructions?.name, {
-					// Small tasks get a compact repo map, rules and skill list (teenva.agent.trimPrompt).
-					query: this.props.promptContext.query,
-					historyLength: this.props.promptContext.history.length,
-					sessionKey: this.props.promptContext.conversation?.sessionId,
-				}, this.props.promptContext.request?.permissionLevel),
-				loadCustomAgents(workspaceRoot),
-				// Code found for the user's message, before any tool call. Empty when off, skipped, or not ready in time.
-				teenvaPreRetrievalText(workspaceRoot, this.props.promptContext.query, this.promptEndpoint.modelMaxPromptTokens),
-				// Signed-in boosts: the server's requirements for a new task and an unfinished plan from an earlier session. Empty otherwise.
-				teenvaBackendTurnText({
-					root: workspaceRoot,
-					query: this.props.promptContext.query,
-					modeName: this.props.promptContext.modeInstructions?.name,
-					historyLength: this.props.promptContext.history.length,
-					isContinuation: this.props.promptContext.isContinuation,
-					sessionKey: this.props.promptContext.conversation?.sessionId,
-				}),
-				// Teenva Knowledge base: the protocol and stack digest (stable for the session) and the rules for this task. The task
-				// query starts here, in parallel with everything above. Nothing for `off`.
-				injection === 'off' ? Promise.resolve(undefined) : startKnowledgeTurn({
-					root: workspaceRoot,
-					sessionId: this.props.promptContext.conversation?.sessionId,
-					mode: injection,
-					query: this.props.promptContext.query,
-					modeName: this.props.promptContext.modeInstructions?.name,
-					historyLength: this.props.promptContext.history.length,
-					toolNames: this.props.promptContext.tools?.availableTools?.map(tool => tool.name),
-					window: this.promptEndpoint.modelMaxPromptTokens,
-					activePaths: workspaceRoot ? activeEditorPaths(workspaceRoot).slice(0, 3) : undefined,
-				}),
-			]);
-			// The rules for this task share the pre-retrieval budget: the retrieved code is counted first.
-			const knowledgeRules = await renderKnowledgeTurn(knowledgeTurn, retrieved);
-			// Order: stable instructions and context, then the protocol and digest (stable for the session), then what changes per turn.
+			// A nudge replaces the query for one render. The turn's own request decides what is built.
+			const query = stable && this.props.promptContext.hasStopHookQuery ? stable.request : this.props.promptContext.query;
+			const contextPromise = teenvaCodingAgentContextText(workspaceRoot, this.props.promptContext.modeInstructions?.name, {
+				// Small tasks get a compact repo map, rules and skill list (teenva.agent.trimPrompt).
+				query,
+				historyLength: this.props.promptContext.history.length,
+				sessionKey: this.props.promptContext.conversation?.sessionId,
+			}, this.props.promptContext.request?.permissionLevel, isResearchSubagent(this.props.promptContext.request?.subAgentInvocationId, this.props.promptContext.request?.subAgentName));
+			const agentsPromise = loadCustomAgents(workspaceRoot);
+			// Code found for the user's message, before any tool call. Empty when off, skipped, or not ready in time.
+			const retrieve = (late?: LateText) => teenvaPreRetrievalText(workspaceRoot, query, this.promptEndpoint.modelMaxPromptTokens, late && (pending => late(pending, LATE_RETRIEVAL_CHARS)));
+			// Signed-in boosts: the server's requirements for a new task and an unfinished plan from an earlier session. Empty otherwise.
+			const backend = (late?: LateText) => teenvaBackendTurnText({
+				root: workspaceRoot,
+				query,
+				modeName: this.props.promptContext.modeInstructions?.name,
+				historyLength: this.props.promptContext.history.length,
+				isContinuation: this.props.promptContext.isContinuation,
+				sessionKey: this.props.promptContext.conversation?.sessionId,
+				onLate: late && (pending => late(pending)),
+			});
+			// Teenva Knowledge base: the protocol and stack digest (stable for the session) and the rules for this task. The task
+			// query starts here, in parallel with everything above. Nothing for `off`.
+			const knowledgePromise = injection === 'off' ? Promise.resolve(undefined) : startKnowledgeTurn({
+				root: workspaceRoot,
+				sessionId: this.props.promptContext.conversation?.sessionId,
+				mode: injection,
+				query,
+				modeName: this.props.promptContext.modeInstructions?.name,
+				historyLength: this.props.promptContext.history.length,
+				toolNames: this.props.promptContext.tools?.availableTools?.map(tool => tool.name),
+				window: this.promptEndpoint.modelMaxPromptTokens,
+				activePaths: workspaceRoot ? activeEditorPaths(workspaceRoot).slice(0, 3) : undefined,
+			});
 			const mainAgent = !this.props.promptContext.request?.subAgentInvocationId && !this.props.promptContext.tools?.subAgentInvocationId;
-			teenvaContext = assembleTeenvaContext({ contextText: mainAgent ? contextText : withoutMemoryNotes(contextText), knowledgeSystem: knowledgeTurn?.system, retrieved, knowledgeRules, backendText });
+			let agents: Awaited<typeof agentsPromise>;
+			if (stable) {
+				stable.active = true;
+				const frozen = this.props.promptContext.conversation?.getLatestTurn().getMetadata(RenderedUserMessageMetadata)?.renderedUserMessage;
+				if (frozen) {
+					stable.context.adopt(turnContextIn(getTextPart(frozen)));
+				} else if (this.props.promptContext.request?.isSystemInitiated || !query) {
+					stable.context.adopt('');
+				}
+				// Per-turn text goes with the user message, so the system prompt stays the same across turns.
+				const [contextText, loaded, knowledgeTurn, built] = await Promise.all([contextPromise, agentsPromise, knowledgePromise, stable.context.build(async late => {
+					const [retrieved, backendText, turn] = await Promise.all([retrieve(late), backend(late), knowledgePromise]);
+					const carry = mainAgent ? await teenvaCarryOverText(workspaceRoot, this.props.promptContext.conversation?.sessionId, query) : '';
+					return [retrieved, await renderKnowledgeTurn(turn, retrieved), backendText, carry];
+				})]);
+				agents = loaded;
+				turnContext = built;
+				teenvaContext = assembleTeenvaContext({ contextText: mainAgent ? contextText : withoutMemoryNotes(contextText), knowledgeSystem: knowledgeTurn?.system });
+			} else {
+				const [contextText, loaded, retrieved, backendText, knowledgeTurn] = await Promise.all([contextPromise, agentsPromise, retrieve(), backend(), knowledgePromise]);
+				agents = loaded;
+				// The rules for this task share the pre-retrieval budget: the retrieved code is counted first.
+				const knowledgeRules = await renderKnowledgeTurn(knowledgeTurn, retrieved);
+				// Order: stable instructions and context, then the protocol and digest (stable for the session), then what changes per turn.
+				teenvaContext = assembleTeenvaContext({ contextText: mainAgent ? contextText : withoutMemoryNotes(contextText), knowledgeSystem: knowledgeTurn?.system, retrieved, knowledgeRules, backendText });
+			}
 			customAgentPrompt = customAgentPromptForContext(agents, {
 				request: this.props.promptContext.request,
 				tools: this.props.promptContext.tools,
-				query: this.props.promptContext.query,
+				query,
 				conversation: this.props.promptContext.conversation,
 			});
 		}
@@ -236,7 +266,7 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 			return <>
 				{baseInstructions}
 				<AgentConversationHistory flexGrow={1} priority={700} promptContext={this.props.promptContext} userQueryTagName={userQueryTagName} />
-				<AgentUserMessage flexGrow={2} priority={900} {...getUserMessagePropsFromAgentProps(this.props, { userQueryTagName, ReminderInstructionsClass, ToolReferencesHintClass })} customizationsIndexUpdate={customizationsSnapshot?.drift} />
+				<AgentUserMessage flexGrow={2} priority={900} {...getUserMessagePropsFromAgentProps(this.props, { userQueryTagName, ReminderInstructionsClass, ToolReferencesHintClass })} customizationsIndexUpdate={customizationsSnapshot?.drift} turnContext={turnContext} />
 				<ChatToolCalls priority={899} flexGrow={2} promptContext={this.props.promptContext} toolCallRounds={this.props.promptContext.toolCallRounds} toolCallResults={this.props.promptContext.toolCallResults} truncateAt={maxToolResultLength} enableCacheBreakpoints={false} />
 			</>;
 		}
@@ -477,6 +507,8 @@ export interface AgentUserMessageProps extends BasePromptElementProps, AgentUser
 	 * the first turn.
 	 */
 	readonly customizationsIndexUpdate?: { value: string; toolReferences: readonly ChatLanguageModelToolReference[] | undefined };
+	/** Per-turn text of the coding agent, placed before the request. */
+	readonly turnContext?: string;
 }
 
 export function getUserMessagePropsFromTurn(turn: Turn, endpoint: IChatEndpoint, customizations?: AgentUserMessageCustomizations): AgentUserMessageProps {
@@ -615,6 +647,7 @@ export class AgentUserMessage extends PromptElement<AgentUserMessageProps> {
 							<ReminderInstructionsClass {...reminderProps} />
 							<NotebookReminderInstructions chatVariables={this.props.chatVariables} query={this.props.request} />
 						</Tag>}
+					{this.props.turnContext ? <Tag name={TURN_CONTEXT_TAG} priority={899} flexGrow={3}><TeenvaCodingAgentContext text={this.props.turnContext} /></Tag> : undefined}
 					{query && <Tag name={userQueryTagName} priority={900} flexGrow={7}>
 						<CodingAgentUserInputStamp
 							modeName={this.props.codingAgentModeName}

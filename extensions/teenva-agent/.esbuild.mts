@@ -182,6 +182,7 @@ const nodeExtHostBuildOptions = {
 		{ in: './src/platform/tokenizer/node/tikTokenizerWorker.ts', out: 'tikTokenizerWorker' },
 		{ in: './src/platform/diff/node/diffWorkerMain.ts', out: 'diffWorker' },
 		{ in: './src/extension/onboardDebug/node/teenvaDebugWorker/index.ts', out: 'teenvaDebugCommand' },
+		{ in: '../../teenva-agent/src/code-index/embed-helper-main.ts', out: 'embedHelper' },
 		...(shippedBundlesOnly ? [] : [
 			{ in: './src/test-extension.ts', out: 'test-extension' },
 			{ in: './src/sanity-test-extension.ts', out: 'sanity-test-extension' },
@@ -419,6 +420,18 @@ async function main() {
 
 		// Move source maps to separate directory so they're not packaged with the extension
 		await moveSourceMapsToSeparateDir();
+		await assertNoModelFiles();
+	}
+}
+
+async function assertNoModelFiles(): Promise<void> {
+	if (process.env['VSCODE_QUALITY'] !== 'stable' && process.env['TEENVA_RELEASE_BUILD'] !== '1') {
+		return;
+	}
+	const forbidden = await glob('dist/**/*.{onnx,onnx.data,node,dll,dylib,so}', { cwd: REPO_ROOT, posix: true });
+	const leaked = forbidden.filter(file => /onnx|model_q8/i.test(file));
+	if (leaked.length > 0) {
+		throw new Error(`Release build contains model or ONNX Runtime files: ${leaked.join(', ')}`);
 	}
 }
 

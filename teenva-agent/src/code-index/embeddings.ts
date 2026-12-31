@@ -44,6 +44,10 @@ export interface Embedder {
 	embedDocument?(texts: string[]): Promise<number[][]>;
 	/** Search queries. Carries the model's query instruction when it has one. */
 	embedQuery?(texts: string[]): Promise<number[][]>;
+	/** False while a local model is missing or still loading. Omitted means ready. */
+	ready?(): boolean;
+	/** Query wait in milliseconds. Omitted means wait until the embedder answers. */
+	queryTimeoutMs?: number;
 }
 
 /** Embed queries with `embedQuery` when the embedder has it, else with `embed`. */

@@ -5,7 +5,7 @@
 
 import { Raw } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
-import { parseCompactCommand, sessionLogRelative, sessionSummaryMessage, summarySystem, summaryTranscript } from '../../../../../../teenva-agent/src/compaction.ts';
+import { parseCompactCommand, sessionLogRelative, sessionSummaryMessage, summaryTranscript } from '../../../../../../teenva-agent/src/compaction.ts';
 import type { Message, ToolCall } from '../../../../../../teenva-agent/src/types.ts';
 import { ChatFetchResponseType, ChatLocation } from '../../../platform/chat/common/commonTypes';
 import { IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
@@ -19,6 +19,8 @@ import { ConversationHistorySummarizationPrompt } from '../../prompts/node/agent
 import { renderPromptElement } from '../../prompts/node/base/promptRenderer';
 import {
 	CODING_AGENT_SUMMARY_MAX_TOKENS,
+	codingAgentSummaryPrompt,
+	codingAgentSummarySystem,
 	codingAgentMessagesToSummarize,
 	codingAgentShouldCompact,
 	codingAgentTailTokens,
@@ -152,11 +154,11 @@ export class ChatSummarizerProvider implements vscode.ChatSummarizer {
 		}
 
 		const manual = compactCommandFromHistory(messages);
-		const estimated = estimateTokens(messages, summarySystem(manual?.focus));
+		const estimated = estimateTokens(messages, codingAgentSummarySystem(manual?.focus));
 		if (codingAgentShouldCompact(estimated)) {
 			this.logService.trace(`Coding-agent summary keeps a verbatim tail of ${codingAgentTailTokens(0)} tokens.`);
 		}
-		const transcript = summaryTranscript(codingAgentMessagesToSummarize(messages));
+		const transcript = codingAgentSummaryPrompt(summaryTranscript(codingAgentMessagesToSummarize(messages)));
 		const endpoint = await this.resolveCodingAgentEndpoint(context);
 		if (!endpoint) {
 			return '';
@@ -177,7 +179,7 @@ export class ChatSummarizerProvider implements vscode.ChatSummarizer {
 		const response = await this.requestLogger.captureInvocation(capturingToken, () => endpoint.makeChatRequest2({
 			debugName: 'summarize',
 			messages: [
-				textMessage(Raw.ChatRole.System, summarySystem(manual?.focus)),
+				textMessage(Raw.ChatRole.System, codingAgentSummarySystem(manual?.focus)),
 				textMessage(Raw.ChatRole.User, transcript),
 			],
 			finishedCb: undefined,
@@ -196,8 +198,8 @@ export class ChatSummarizerProvider implements vscode.ChatSummarizer {
 			return '';
 		}
 
-		if (response.type === ChatFetchResponseType.Success) {
-			let summary = response.value.trim();
+		if (response.type === ChatFetchResponseType.Success || (response.type === ChatFetchResponseType.Length && response.truncatedValue.trim())) {
+			let summary = (response.type === ChatFetchResponseType.Success ? response.value : response.truncatedValue).trim();
 			if (summary.match(/^".*"$/)) {
 				summary = summary.slice(1, -1);
 			}

@@ -16,7 +16,7 @@ import type { IgnoreSet } from '../../../../../teenva-agent/src/code-index/ignor
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
 import { agentMemoryMaxMB } from './agentMemorySettings';
 
-const MAX_SESSIONS = 3;
+const MAX_SESSIONS = 8;
 const active = new WeakSet<MemorySession>();
 const HIDDEN_TTL_MS = 10_000;
 

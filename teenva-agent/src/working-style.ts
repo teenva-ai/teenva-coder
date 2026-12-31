@@ -11,9 +11,16 @@ const TOOL_NAMES: Record<WorkingStyleHost, { todo: string; check: string; ask: s
  * because it is sent on every turn of every task, including small ones.
  */
 export function delegationNote(host: WorkingStyleHost = 'editor'): string {
+	if (host === 'editor') {
+		return `# Delegating
+
+- Use runSubagent for broad exploration across many files, or for a review of a large change. Ask a precise question and ask for findings with paths and what was not checked.
+- Independent questions may run as separate subagents in the same turn.
+- Do not delegate a small fix, a single file read, or a step you can do in one or two tool calls.`;
+	}
 	return `# Delegating
 
-- Use ${TOOL_NAMES[host].subagent} only for broad exploration across many files, or for a review of a large change. Ask a precise question and ask for a short answer.
+- Use task only for broad exploration across many files, or for a review of a large change. Ask a precise question and ask for a short answer.
 - Run independent subtasks in the same turn so they go in parallel.
 - Do not delegate a small fix, a single file read, or a step you can do in one or two tool calls.`;
 }

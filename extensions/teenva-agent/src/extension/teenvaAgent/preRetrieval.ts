@@ -144,7 +144,8 @@ export class PreRetrievalCache {
 
 	constructor(private readonly maxEntries = 12, private readonly ttlMs = 10 * 60_000, private readonly now: () => number = Date.now) { }
 
-	async get(key: string, compute: () => Promise<string>, timeoutMs: number): Promise<string> {
+	/** `onLate` receives the computation when it was not ready in time. */
+	async get(key: string, compute: () => Promise<string>, timeoutMs: number, onLate?: (pending: Promise<string>) => void): Promise<string> {
 		this.evict();
 		let entry = this.entries.get(key);
 		if (!entry) {
@@ -166,7 +167,11 @@ export class PreRetrievalCache {
 			timer = setTimeout(() => resolve(''), Math.max(0, timeoutMs));
 		});
 		try {
-			return await Promise.race([entry.promise, timeout]);
+			const value = await Promise.race([entry.promise, timeout]);
+			if (onLate && !entry.settled) {
+				onLate(entry.promise);
+			}
+			return value;
 		} finally {
 			if (timer) {
 				clearTimeout(timer);

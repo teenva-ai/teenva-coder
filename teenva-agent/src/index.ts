@@ -89,6 +89,16 @@ export {
 	shouldExcludePath,
 	summarizeLatencies,
 	toWireFile,
+	createLocalEmbedder,
+	localModelReady,
+	installModel,
+	installFromFolder,
+	removeModel,
+	modelInstalled,
+	platformSupported,
+	runEmbedQueue,
+	SCAVENGE_MODEL_ID,
+	SCAVENGE_DIMS,
 	vectorDbPath,
 	vscodeExcludeGlob,
 	hitExcerpt,
@@ -129,7 +139,7 @@ export { CHECKLIST_RENDER_CAP, REVIEW_CHECKLIST, REVIEW_DEFS, SECURITY_CHECKLIST
 export type { ChecklistDef, ChecklistItem, ChecklistRuleSource, SecurityChecklistDef, SecurityChecklistItem } from './review-checklists.ts';
 export { filesToRestore } from './checkpoint.ts';
 export type { CheckpointFile } from './checkpoint.ts';
-export { assembleContext, buildRepoMap, globMatches, matchingGlobRules } from './context.ts';
+export { assembleContext, buildCompactOutline, buildRepoMap, comparePaths, comparePathsByDepth, globMatches, matchingGlobRules } from './context.ts';
 export type { ContextSource, GraphArchitecture, ScanCoverage, TeenvaContext, WorkspaceListing } from './context.ts';
 export {
 	aggregateScores,
@@ -240,6 +250,14 @@ export type { SideEffect, SideEffectKind, TerminalRun } from './side-effects.ts'
 export { restoreNotice } from './checkpoint.ts';
 export { autoReviewThreshold, DEFAULT_AUTO_REVIEW_FILES } from './auto-review.ts';
 export { DELEGATION_NOTE, delegationNote, delegationNoteEnabled, workingStyleNote } from './working-style.ts';
+export { BROAD_ANALYSIS_NUDGE, BROAD_ANALYSIS_STEPS, broadAnalysisNudge, isBroadAnalysis } from './request-kind.ts';
+export { isResearchSubagent, isResearchSubagentCall, researchSubagentBlock, SubagentBudget, subagentKind } from './subagent-budget.ts';
+export { subagentHandoff, subagentHandoffText, subagentMemoryKey, subagentTaskFallback } from './subagent-memory.ts';
+export { CAP_RETRIES, IDENTICAL_READ_LIMIT, READ_SEARCH_PER_REPLY, READ_SEARCH_SKIPPED, identicalReadSearch, isReadOrSearchTool, overThinkingCap, readSearchOverflow, replyCapKind, thinkingCapNudge, thinkingCapStop } from './reply-limits.ts';
+export { ACTIVITY_MAX_AGE_MS, activityDraft, activityLogPath, activityTarget, appendActivity, cleanupActivityLogs, readActivityLog } from './activity-log.ts';
+export type { ActivityLine } from './activity-log.ts';
+export { asksHowWorkWasDone, asksToContinue, carryFromSnapshot, fileHash, formatCarryOver, hashesFromFiles, validityOf } from './carry-over.ts';
+export { RESEARCH_PROMPT, RESEARCH_TOOLS, isResearchTool, researchToolsOnly, shortenToolDescription, withShortToolDescriptions } from './research-prompt.ts';
 export type { WorkingStyleHost } from './working-style.ts';
 export {
 	DEFAULT_DESIGN_SPEC_PATH,

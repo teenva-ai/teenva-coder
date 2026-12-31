@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { onlyTurnMetadata } from '../../teenvaAgent/stablePrompt';
 import { randomUUID } from 'crypto';
 import type { CancellationToken, ChatRequest, ChatResponseStream, LanguageModelToolInformation, Progress } from 'vscode';
 import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
@@ -340,7 +341,11 @@ export class ExecutionSubagentToolCallingLoop extends ToolCallingLoop<IExecution
 		return allTools.filter(tool => allowedExecutionTools.has(tool.name as ToolName));
 	}
 
-	protected async fetch({ messages, finishedCb, requestOptions, modelCapabilities, iterationNumber }: ToolCallingLoopFetchOptions, token: CancellationToken): Promise<ChatResponse> {
+	protected override coderRole(): 'subagent' {
+		return 'subagent';
+	}
+
+	protected async fetch({ messages, finishedCb, requestOptions, modelCapabilities, iterationNumber, customMetadata }: ToolCallingLoopFetchOptions, token: CancellationToken): Promise<ChatResponse> {
 		const endpoint = await this.getEndpoint();
 		return endpoint.makeChatRequest2({
 			debugName: ExecutionSubagentToolCallingLoop.ID,
@@ -354,6 +359,7 @@ export class ExecutionSubagentToolCallingLoop extends ToolCallingLoop<IExecution
 			},
 			// This loop is inside a tool called from another request, so never user initiated
 			userInitiatedRequest: false,
+			customMetadata: onlyTurnMetadata(customMetadata),
 			interactionTypeOverride: 'conversation-subagent',
 			turnId: this.options.request.id,
 			topLevelTurnId: this.options.topLevelTurnId,

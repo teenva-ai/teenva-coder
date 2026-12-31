@@ -129,5 +129,5 @@ export async function reviewNudge(input: ReviewNudgeInput): Promise<string | und
 		}
 	}
 	const checklist = input.checklist ?? REVIEW_CHECKLIST_TEXT;
-	return `Before you finish: this change touches ${input.files} files, so review it once. Read the diff yourself, or start one review subagent if the change is large, and check these points:\n- ${checklist}\nFix real problems that this change caused, run your check again, then finish. You will not be asked twice.`;
+	return `Before you finish: this change touches ${input.files} files, so review it once. Read the diff yourself, or start one review subagent if the change is large. Ask that subagent for findings with paths and what it did not check. Then check these points:\n- ${checklist}\nFix real problems that this change caused, run your check again, then finish. You will not be asked twice.`;
 }

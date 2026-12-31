@@ -163,6 +163,8 @@ export interface BackendTurnInput {
 	isContinuation?: boolean;
 	/** Stable id of the conversation, so the plan block is computed once per session. */
 	sessionKey?: string;
+	/** Receives the requirements when they were not ready in time. */
+	onLate?: (pending: Promise<string>) => void;
 }
 
 /**
@@ -180,10 +182,10 @@ export async function teenvaBackendTurnText(input: BackendTurnInput): Promise<st
 		const repoId = repoIdFor(root);
 		const blocks: Array<Promise<string>> = [];
 		if (input.historyLength === 0 && !input.isContinuation) {
-			blocks.push(resumeBlockFor(root, repoId, input.sessionKey ?? root));
+			blocks.push(resumeBlockFor(root, repoId, input.sessionKey ?? root, input.query));
 		}
 		if (teenvaBackendBoostEnabled() && shouldAnalyzeRequirements({ query: input.query, modeName: input.modeName, isContinuation: input.isContinuation }).run) {
-			blocks.push(requirementsBlockFor(root, repoId, input.query!));
+			blocks.push(requirementsBlockFor(root, repoId, input.query!, input.onLate));
 		}
 		const parts = (await Promise.all(blocks)).filter(part => part.length > 0);
 		return parts.join('\n\n');
@@ -196,12 +198,12 @@ function agentModeIsAsk(modeName: string | undefined): boolean {
 	return (modeName ?? '').trim().toLowerCase() === 'ask';
 }
 
-function resumeBlockFor(root: string, repoId: string, sessionKey: string): Promise<string> {
-	const key = `${root}\u0000${sessionKey}`;
+function resumeBlockFor(root: string, repoId: string, sessionKey: string, query?: string): Promise<string> {
+	const key = `${root}\u0000${sessionKey}\u0000${query ?? ''}`;
 	let block = sessionBlocks.get(key);
 	if (!block) {
 		block = (async () => {
-			const plan = await loadResumePlan(root, repoId, getBackendBoost());
+			const plan = await loadResumePlan(root, repoId, getBackendBoost(), undefined, query);
 			if (plan) {
 				getPlanSync().adopt(root, plan.plan_id);
 			}
@@ -219,11 +221,11 @@ function resumeBlockFor(root: string, repoId: string, sessionKey: string): Promi
 	return block;
 }
 
-async function requirementsBlockFor(root: string, repoId: string, query: string): Promise<string> {
+async function requirementsBlockFor(root: string, repoId: string, query: string, onLate?: (pending: Promise<string>) => void): Promise<string> {
 	await noteSignInState();
 	const known = overviews.peek(root)?.overview;
 	const summary = known ? overviewNotes(known, { hasGraph: false, hasSummary: false }).join('\n') : undefined;
-	return prePass.run(getBackendBoost(), `${root}\u0000${repoId}\u0000${query.trim().slice(0, 2000)}`, query, summary);
+	return prePass.run(getBackendBoost(), `${root}\u0000${repoId}\u0000${query.trim().slice(0, 2000)}`, query, summary, undefined, onLate);
 }
 
 // ---------------------------------------------------------------------------------------------

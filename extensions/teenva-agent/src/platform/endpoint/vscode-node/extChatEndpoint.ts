@@ -38,6 +38,18 @@ import { ExtensionContributedChatTokenizer } from './extChatTokenizer';
 export interface ExtensionLanguageModelRequestOptions extends OTelModelOptions {
 	readonly _enableThinking?: boolean;
 	readonly _conversationId?: string;
+	/** The coding agent's turn and role, for the request metadata. */
+	readonly _teenvaTurnId?: string;
+	readonly _teenvaRole?: string;
+	/** Chat mode, permission, step reasoning and fallback model. Lost if they stay only in customMetadata. */
+	readonly _teenvaMode?: string;
+	readonly _teenvaSubAgentName?: string;
+	readonly _teenvaPermission?: string;
+	readonly _teenvaStepReasoning?: string;
+	readonly _teenvaFallbackModel?: string;
+	/** Original debug name and interaction type, so a compaction request is still marked after the hop. */
+	readonly _teenvaDebugName?: string;
+	readonly _teenvaInteraction?: string;
 	/** The VS Code core feature that made the request, e.g. `thinkingTitle`; only honored for core requests. */
 	readonly _requestPurpose?: string;
 }
@@ -194,6 +206,8 @@ export class ExtensionContributedChatEndpoint implements IChatEndpoint {
 		telemetryProperties,
 		modelCapabilities,
 		conversationId,
+		customMetadata,
+		interactionTypeOverride,
 	}: IMakeChatRequestOptions, token: CancellationToken): Promise<ChatResponse> {
 		const vscodeMessages = convertToApiChatMessage(messages, {
 			ignoreStatefulMarker,
@@ -224,6 +238,7 @@ export class ExtensionContributedChatEndpoint implements IChatEndpoint {
 				...(telemetryTurn !== undefined ? { _telemetryTurn: telemetryTurn } : {}),
 				...(modelCapabilities?.enableThinking !== undefined ? { _enableThinking: modelCapabilities.enableThinking } : {}),
 				...(conversationId !== undefined ? { _conversationId: conversationId } : {}),
+				...packTeenvaRequestOptions(debugName, interactionTypeOverride, customMetadata),
 			} satisfies ExtensionLanguageModelRequestOptions
 		};
 
@@ -442,4 +457,47 @@ export function convertToApiChatMessage(messages: Raw.ChatMessage[], options: Co
 		}
 	}
 	return apiMessages;
+}
+
+const TEENVA_CUSTOM_KEYS = ['teenvaTurnId', 'teenvaRole', 'teenvaMode', 'teenvaPermission', 'teenvaStepReasoning', 'teenvaFallbackModel', 'teenvaSubAgentName'] as const;
+
+function teenvaOptionKey(key: typeof TEENVA_CUSTOM_KEYS[number]): `_${typeof key}` {
+	return `_${key}`;
+}
+
+/** Copies the coding-agent request details into model options so they survive the language-model hop. */
+export function packTeenvaRequestOptions(debugName: string | undefined, interactionTypeOverride: string | undefined, customMetadata: Record<string, string | number | boolean | undefined> | undefined): Partial<ExtensionLanguageModelRequestOptions> {
+	const packed: Record<string, string> = {};
+	if (typeof debugName === 'string' && debugName) {
+		packed._teenvaDebugName = debugName;
+	}
+	if (typeof interactionTypeOverride === 'string' && interactionTypeOverride) {
+		packed._teenvaInteraction = interactionTypeOverride;
+	}
+	for (const key of TEENVA_CUSTOM_KEYS) {
+		const value = customMetadata?.[key];
+		if (typeof value === 'string' && value) {
+			packed[teenvaOptionKey(key)] = value;
+		}
+	}
+	return packed;
+}
+
+/** Reads those details back on the provider side. */
+export function unpackTeenvaRequestOptions(options: ExtensionLanguageModelRequestOptions | undefined): { debugName?: string; interactionTypeOverride?: string; customMetadata?: Record<string, string> } {
+	if (!options) {
+		return {};
+	}
+	const customMetadata: Record<string, string> = {};
+	for (const key of TEENVA_CUSTOM_KEYS) {
+		const value = options[teenvaOptionKey(key)];
+		if (typeof value === 'string' && value) {
+			customMetadata[key] = value;
+		}
+	}
+	return {
+		debugName: typeof options._teenvaDebugName === 'string' && options._teenvaDebugName ? options._teenvaDebugName : undefined,
+		interactionTypeOverride: typeof options._teenvaInteraction === 'string' && options._teenvaInteraction ? options._teenvaInteraction : undefined,
+		customMetadata: Object.keys(customMetadata).length ? customMetadata : undefined,
+	};
 }

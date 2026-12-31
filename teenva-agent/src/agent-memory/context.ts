@@ -23,7 +23,7 @@ const BASE = 46_000;
 export function contextBudget(limit: number): ContextBudget {
 	const scale = limit / BASE;
 	const part = (value: number) => Math.floor(value * scale);
-	return { system: part(4_000), tools: part(6_000), task: part(2_500), code: part(12_000), recent: part(10_000), free: part(11_500) };
+	return { system: part(3_000), tools: part(5_000), task: part(2_500), code: part(12_000), recent: part(10_000), free: part(13_500) };
 }
 
 export interface WorkingCode {

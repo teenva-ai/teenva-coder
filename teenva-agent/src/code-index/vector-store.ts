@@ -182,6 +182,20 @@ export class VectorStore {
 		return row?.n ?? 0;
 	}
 
+	vectorsForPath(filePath: string): Array<{ symbol: string; startLine: number; vector: number[] }> {
+		const rows = this.db.prepare(
+			'SELECT symbol, start_line, vector FROM vectors WHERE path = ? AND dims = ? AND embedder = ?',
+		).all(normalize(filePath), this.dims, this.embedderId) as Array<{ symbol: string; start_line: number; vector: Buffer }>;
+		const out: Array<{ symbol: string; startLine: number; vector: number[] }> = [];
+		for (const row of rows) {
+			const vector = decodeFloat32(row.vector, this.dims);
+			if (vector) {
+				out.push({ symbol: row.symbol, startLine: row.start_line, vector });
+			}
+		}
+		return out;
+	}
+
 	/** Diagnostics for tests and the status line. */
 	stats(): { rows: number; annLoaded: boolean; usesIvf: boolean; cells: number; annBytes: number } {
 		return {

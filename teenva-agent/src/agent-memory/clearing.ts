@@ -5,6 +5,13 @@ import { errorLines, pathsIn, type TaskState } from './task-state.ts';
 import { asRecord, clip, rangeText, relativePath, str } from './text.ts';
 
 export const CLEAR_AT = 0.8;
+/** Clearing costs one full reprocessing of the prompt, so it has to free at least this share of the budget. */
+export const MIN_CLEAR_SHARE = 0.2;
+
+/** The fewest tokens a batch of clearing has to free. */
+export function minClearTokens(budget: number): number {
+	return Math.ceil(budget * MIN_CLEAR_SHARE);
+}
 const KEEP_STEPS = 3;
 const MIN_CLEAR_CHARS = 600;
 

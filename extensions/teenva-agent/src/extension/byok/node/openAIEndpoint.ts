@@ -14,7 +14,8 @@ import { ChatEndpoint, normalizeKimiToolCallIds } from '../../../platform/endpoi
 import { ILogService } from '../../../platform/log/common/logService';
 import { isOpenAiFunctionTool } from '../../../platform/networking/common/fetch';
 import { createCapiRequestBody, IChatEndpoint, ICreateEndpointBodyOptions, IEndpointBody, IMakeChatRequestOptions } from '../../../platform/networking/common/networking';
-import { codingAgentMetadata } from '../../../../../../teenva-agent/src/chat-selection.ts';
+import { codingAgentMetadata, isCoderRole } from '../../../../../../teenva-agent/src/chat-selection.ts';
+import { newCoderTurn } from '../../../../../../teenva-agent/src/stable-prompt.ts';
 import { repoIdForWorkspace } from '../../../../../../teenva-agent/src/memory-sync.ts';
 import { hostPlatformForMetadata } from '../../teenvaAgent/terminalPlatform';
 import { teenvaPromptAddendum, teenvaReasoning, teenvaReplaysReasoning, teenvaTemperature } from '../../teenvaAgent/teenvaSettings';
@@ -350,6 +351,8 @@ export class OpenAIEndpoint extends ChatEndpoint {
 		}
 		const summarizing = options.debugName === 'summarize' || options.interactionTypeOverride === 'conversation-compaction';
 		const custom = options.customMetadata;
+		// A request that no agent loop sent, such as a title, is a helper.
+		const turnId = typeof custom?.teenvaTurnId === 'string' && custom.teenvaTurnId ? custom.teenvaTurnId : newCoderTurn('helper').id;
 		body.metadata = codingAgentMetadata(summarizing, {
 			modeName: typeof custom?.teenvaMode === 'string' ? custom.teenvaMode : undefined,
 			permissionLevel: typeof custom?.teenvaPermission === 'string' ? custom.teenvaPermission : undefined,
@@ -363,6 +366,9 @@ export class OpenAIEndpoint extends ChatEndpoint {
 				const root = vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
 				return root ? repoIdForWorkspace(root) : undefined;
 			})(),
+			turnId,
+			coderRole: isCoderRole(custom?.teenvaRole) ? custom.teenvaRole : 'helper',
+			research: custom?.teenvaResearch === true,
 		});
 		// After repeated failures the loop asks for the fallback model (`teenva.agent.fallbackModel`).
 		if (typeof custom?.teenvaFallbackModel === 'string' && custom.teenvaFallbackModel) {

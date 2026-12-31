@@ -20,7 +20,7 @@ describe('coding agent compaction budget', () => {
 		assert.equal(compactionBudget(1_000_000), budget);
 		assert.equal(codingAgentShouldCompact(budget), false);
 		assert.equal(codingAgentShouldCompact(budget + 1), true);
-		assert.equal(CODING_AGENT_SUMMARY_MAX_TOKENS, 5_000);
+		assert.equal(CODING_AGENT_SUMMARY_MAX_TOKENS, 2_500);
 	});
 
 	it('shrinks the verbatim tail from 12000 to 4000 to 0', () => {

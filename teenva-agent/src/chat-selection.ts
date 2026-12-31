@@ -31,6 +31,18 @@ export interface CodingAgentMetadata {
 	autopilot?: string;
 	/** Stable workspace repo id so the server can inject project facts. */
 	repo_id?: string;
+	/** One id for every request of a turn. The server keeps its additions to the prompt fixed per id. */
+	turn_id?: string;
+	/** Who sends the request. The server learns standing rules only from `main`. */
+	coder_role?: CoderRole;
+	/** `1` for a research subagent. The server then leaves out the Agent mode text and the lessons. */
+	coder_research?: string;
+}
+
+export type CoderRole = 'main' | 'subagent' | 'helper';
+
+export function isCoderRole(value: unknown): value is CoderRole {
+	return value === 'main' || value === 'subagent' || value === 'helper';
 }
 
 export interface CodingAgentMetadataExtras {
@@ -46,6 +58,11 @@ export interface CodingAgentMetadataExtras {
 	permissionLevel?: string;
 	/** Workspace repo id for project-fact injection. */
 	repoId?: string;
+	/** Absent means neither `turn_id` nor `coder_role` is sent. */
+	turnId?: string;
+	coderRole?: CoderRole;
+	/** True for `runSubagent` with no agent name. */
+	research?: boolean;
 }
 
 /** The server phase for a turn: ask and plan think hard and read only, debug likewise, everything else is agent work. */
@@ -92,6 +109,13 @@ export function codingAgentMetadata(summarizing: boolean, extras?: CodingAgentMe
 	}
 	if (extras.repoId?.trim()) {
 		metadata.repo_id = extras.repoId.trim().slice(0, 200);
+	}
+	if (extras.turnId?.trim()) {
+		metadata.turn_id = extras.turnId.trim().slice(0, 64);
+		metadata.coder_role = summarizing ? 'helper' : isCoderRole(extras.coderRole) ? extras.coderRole : 'helper';
+		if (extras.research) {
+			metadata.coder_research = '1';
+		}
 	}
 	return metadata;
 }

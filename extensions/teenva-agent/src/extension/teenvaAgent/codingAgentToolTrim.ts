@@ -5,6 +5,7 @@
 
 import { needsBrowserTools } from '../../../../../teenva-agent/src/browser-need.ts';
 import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
+import { preloadedTools } from '../../../../../teenva-agent/src/stable-prompt.ts';
 import { classifyTask, promptTrimEnabled, TrimSessionMemo, type TaskSize } from '../../../../../teenva-agent/src/prompt-trim.ts';
 
 /**
@@ -179,6 +180,19 @@ const CORE_TOOLS = new Set([
 export class CoreToolSet {
 	private readonly loaded = new Set<string>();
 	private hidden: string[] = [];
+	private preloaded: { readonly prompt: string; readonly tools: ReadonlySet<string> } | undefined;
+	private fresh: string[] = [];
+
+	isHidden(name: string): boolean {
+		return this.hidden.includes(name);
+	}
+
+	/** Tools loaded since the last call. */
+	takeLoaded(): string[] {
+		const fresh = this.fresh;
+		this.fresh = [];
+		return fresh;
+	}
 
 	/** The core tools, the loaded ones and `load_tools` for the rest. */
 	select<T extends { name: string; description: string; inputSchema?: unknown }>(tools: readonly T[], context: { prompt?: string; used?: Iterable<string> } = {}): Array<T | LoadToolsDefinition> {
@@ -186,7 +200,11 @@ export class CoreToolSet {
 		for (const name of context.used ?? []) {
 			this.loaded.add(name);
 		}
-		const wanted = (name: string) => CORE_TOOLS.has(name) || this.loaded.has(name)
+		if (this.preloaded?.prompt !== prompt) {
+			this.preloaded = { prompt, tools: preloadedTools(prompt) };
+		}
+		const preloaded = this.preloaded.tools;
+		const wanted = (name: string) => CORE_TOOLS.has(name) || this.loaded.has(name) || preloaded.has(name)
 			|| (BROWSER_TOOLS.has(name) && needsBrowserTools(prompt))
 			|| (NOTEBOOK_TOOLS.has(name) && MENTIONS.notebook.test(prompt))
 			|| (WEB_TOOLS.has(name) && /https?:|www\./i.test(prompt))
@@ -221,6 +239,7 @@ export class CoreToolSet {
 		}
 		const list = (typeof names === 'string' ? names.split(/[\s,]+/) : Array.isArray(names) ? names : []).filter((name): name is string => typeof name === 'string' && name.length > 0);
 		const found = list.filter(name => this.hidden.includes(name) || this.loaded.has(name));
+		this.fresh.push(...found.filter(name => !this.loaded.has(name)));
 		found.forEach(name => this.loaded.add(name));
 		const missing = list.filter(name => !found.includes(name));
 		return [

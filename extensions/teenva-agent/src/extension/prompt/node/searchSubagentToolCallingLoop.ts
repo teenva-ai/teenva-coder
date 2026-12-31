@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { onlyTurnMetadata } from '../../teenvaAgent/stablePrompt';
 import { randomUUID } from 'crypto';
 import type { CancellationToken, ChatRequest, ChatResponseStream, LanguageModelToolInformation, Progress } from 'vscode';
 import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
@@ -178,7 +179,11 @@ export class SearchSubagentToolCallingLoop extends ToolCallingLoop<ISearchSubage
 		return allTools.filter(tool => allowedSearchTools.has(tool.name as ToolName));
 	}
 
-	protected async fetch({ messages, finishedCb, requestOptions, modelCapabilities, iterationNumber }: ToolCallingLoopFetchOptions, token: CancellationToken): Promise<ChatResponse> {
+	protected override coderRole(): 'subagent' {
+		return 'subagent';
+	}
+
+	protected async fetch({ messages, finishedCb, requestOptions, modelCapabilities, iterationNumber, customMetadata }: ToolCallingLoopFetchOptions, token: CancellationToken): Promise<ChatResponse> {
 		const endpoint = await this.getEndpoint();
 		let currentMessages = messages;
 		while (true) {
@@ -194,6 +199,7 @@ export class SearchSubagentToolCallingLoop extends ToolCallingLoop<ISearchSubage
 				},
 				// This loop is inside a tool called from another request, so never user initiated
 				userInitiatedRequest: false,
+				customMetadata: onlyTurnMetadata(customMetadata),
 				turnId: this.options.request.id,
 				topLevelTurnId: this.options.topLevelTurnId,
 				telemetryProperties: {

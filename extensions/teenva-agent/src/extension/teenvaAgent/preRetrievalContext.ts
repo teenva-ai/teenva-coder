@@ -34,7 +34,7 @@ const PRE_RETRIEVAL_HITS = 16;
  * the local index has. Never blocks the turn: a hard wait limit, then a silent skip; the work keeps running, so
  * the next prompt render in the same turn finds it ready.
  */
-export async function teenvaPreRetrievalText(root: string | undefined, instruction: string | undefined, modelMaxPromptTokens?: number): Promise<string> {
+export async function teenvaPreRetrievalText(root: string | undefined, instruction: string | undefined, modelMaxPromptTokens?: number, onLate?: (pending: Promise<string>) => void): Promise<string> {
 	try {
 		if (!root || !instruction || !useCopilotAgentLoop()) {
 			return '';
@@ -47,11 +47,15 @@ export async function teenvaPreRetrievalText(root: string | undefined, instructi
 		// No built index yet: start the build in the background and skip this render. A later round of the same
 		// turn (every tool round re-renders the prompt) or the next turn finds it ready.
 		if (!revision) {
+			if (onLate) {
+				onLate(retrieveBlock(root, instruction, budget).catch(() => ''));
+				return '';
+			}
 			void ensureWorkspaceCodeIndex(root).catch(() => undefined);
 			return '';
 		}
 		const key = preRetrievalKey(root, instruction, revision, budget);
-		return await cache.get(key, () => retrieveBlock(root, instruction, budget), PRE_RETRIEVAL_TIMEOUT_MS);
+		return await cache.get(key, () => retrieveBlock(root, instruction, budget), PRE_RETRIEVAL_TIMEOUT_MS, onLate);
 	} catch {
 		return '';
 	}

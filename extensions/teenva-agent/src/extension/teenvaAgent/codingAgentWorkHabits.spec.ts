@@ -100,6 +100,7 @@ test('a bug report gets the reproduce-first note in Agent mode only', () => {
 	expect(codingAgentBugReportNote('Ask', bug)).toBeUndefined();
 	expect(codingAgentBugReportNote('Debug', bug)).toBeUndefined();
 	expect(codingAgentBugReportNote('Agent', 'Rename a to b')).toBeUndefined();
+	expect(codingAgentBugReportNote('Agent', 'Analyze the architecture of this project and write a report')).toBeUndefined();
 	state.settings['teenva.agent.guards.workHabits'] = false;
 	expect(codingAgentBugReportNote('Agent', bug)).toBeUndefined();
 });

@@ -20,6 +20,7 @@ import type { AgentStopFacts, CodingAgentTurn, ReviewTools } from '../../../teen
 import { createExtensionUnitTestingServices } from '../../../test/node/services';
 import { IToolCallingLoopOptions, IToolCallSingleResult, ToolCallingLoop } from '../../node/toolCallingLoop';
 import { MockChatHookService } from './mockChatHookService';
+import { isLoopNote, markLoopNote } from '../../../../../../../teenva-agent/src/stable-prompt.ts';
 import { withFinalAnswer } from '../../../../../../../teenva-agent/src/finish-guard.ts';
 
 class FinishNudgeLoop extends ToolCallingLoop<IToolCallingLoopOptions> {
@@ -27,10 +28,14 @@ class FinishNudgeLoop extends ToolCallingLoop<IToolCallingLoopOptions> {
 	readonly facts: AgentStopFacts[] = [];
 	verify: string[] = [];
 	finish: string[] = [];
+	notes: string[] = [];
+	afterRound: () => void = () => { };
 
 	/** One model round that stops without calling a tool. */
 	override async runOne(): Promise<IToolCallSingleResult> {
 		this.queries.push(this.createPromptContext([], undefined).query);
+		this.notes = this.currentToolCallRounds.flatMap(round => round.hookContext ?? []);
+		this.afterRound();
 		const response = `answer ${this.queries.length}`;
 		return {
 			response: { type: ChatFetchResponseType.Success, value: [response] },
@@ -104,8 +109,23 @@ it('sends the finish nudge as the next message, after the verify nudge and befor
 	await agent.run(undefined, CancellationToken.None);
 	// Each note also says that the closing message must answer the user, not the note.
 	expect(agent.queries).toEqual(['Add the export.', withFinalAnswer('run the tests'), withFinalAnswer('Before you finish: 1 todo is still open')]);
+	expect(agent.notes).toEqual([markLoopNote(withFinalAnswer('run the tests')), markLoopNote(withFinalAnswer('Before you finish: 1 todo is still open'))]);
 	expect(hooks.getCallsForHook('Stop')).toHaveLength(1);
 	expect(agent.facts.at(-1)).toMatchObject({ prompt: 'Add the export.', requestId: 'turn', assistantTexts: ['answer 1', 'answer 2', 'answer 3'] });
+});
+
+it('marks the note of a stop hook, so the server does not read it as the request', async () => {
+	hooks.setHookResults('Stop', [{ resultKind: 'success', output: { hookSpecificOutput: { hookEventName: 'Stop', decision: 'block', reason: 'Always run the tests.' } } }]);
+	const agent = loop();
+	agent.afterRound = () => {
+		if (agent.queries.length > 1) {
+			hooks.setHookResults('Stop', []);
+		}
+	};
+	await agent.run(undefined, CancellationToken.None);
+	expect(agent.notes).toHaveLength(1);
+	expect(agent.notes[0]).toContain('Always run the tests.');
+	expect(isLoopNote(agent.notes[0])).toBe(true);
 });
 
 it('ends after one round when nothing is left to do', async () => {
@@ -131,7 +151,7 @@ it('offers a separate review request with only the given text and the given tool
 	await agent.run(undefined, CancellationToken.None);
 	expect(await agent.facts[0].askReviewer!('rules', 'the diff', NO_CALLS)).toBe('No findings.');
 	expect(reviewRequests).toHaveLength(1);
-	expect(reviewRequests[0]).toMatchObject({ messages: [{ content: [{ text: 'rules' }] }, { content: [{ text: 'the diff' }] }], customMetadata: { teenvaMode: 'Ask' } });
+	expect(reviewRequests[0]).toMatchObject({ messages: [{ content: [{ text: 'rules' }] }, { content: [{ text: 'the diff' }] }], customMetadata: { teenvaMode: 'Ask', teenvaRole: 'helper', teenvaTurnId: expect.any(String) } });
 	expect(reviewRequests[0]).toMatchObject({ requestOptions: { tools: [{ type: 'function', function: { name: 'read_file' } }] } });
 	expect(await agent.facts[0].isIgnored!('/repo/a.ts')).toBe(false);
 });
@@ -175,7 +195,7 @@ it.each([
 	expect(reviewRequests).toHaveLength(requests);
 	const last = reviewRequests.at(-1) as ReviewRequest;
 	expect(last.requestOptions.tools).toBeUndefined();
-	expect(last.messages.at(-1)!.content[0].text).toMatch(/^Stop reading now/);
+	expect(last.messages.at(-1)!.content[0].text).toMatch(/^<loopNote>\nStop reading now/);
 });
 
 it.each([

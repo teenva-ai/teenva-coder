@@ -96,6 +96,17 @@ describe('lesson guard', () => {
 		assert.equal(opened.refusal, undefined);
 	});
 
+	it('does not treat ordinary coding talk as a screen the user must open', async () => {
+		const guard = new LessonGuard();
+		guard.afterTool({ name: 'edit', input: { path: 'src/stock.ts' } }, false);
+		const listed = await guard.finish(undefined, '', 'update reserveStock and list the callers of reserveStock');
+		assert.equal(listed.refusal, undefined);
+		const api = await new LessonGuard().finish(undefined, '', 'fix the API client in src/client.ts');
+		assert.equal(api.refusal, undefined);
+		const page = await new LessonGuard().finish(undefined, '', 'rename the details field on the order page');
+		assert.equal(page.refusal, undefined);
+	});
+
 	it('refuses finish while the review marks a lesson ignored', async () => {
 		const guard = new LessonGuard();
 		guard.setLessons([review]);

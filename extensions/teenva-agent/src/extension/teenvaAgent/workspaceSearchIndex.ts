@@ -7,9 +7,11 @@ import path from 'node:path';
 import * as vscode from 'vscode';
 import {
 	CodeIndexStore,
+	SCAVENGE_MODEL_ID,
 	codeIndexDbPath,
 	loadIgnoreFromFiles,
 	recordRetrievalLatency,
+	runEmbedQueue,
 	shouldExcludePath,
 	vscodeExcludeGlob,
 	type CodeIndexHit,
@@ -21,6 +23,7 @@ import {
 import { useCopilotAgentLoop } from './copilotLoopSetting';
 import { currentRevision, fetchArchitectureSummaryRemote, queueCodeIndexDelete, queueCodeIndexSync, reconcileCodeIndex, scheduleSettled, setMirrorSettledListener } from './codeIndexSync';
 import { teenvaIndexFileCap, teenvaRemoteArchitectureSummary } from './teenvaSettings';
+import { editorEmbedder, ensureEmbeddingInstall, onLocalEmbeddingsReady } from './modelInstallHost';
 import { formatHitsWithSnippets, type HitSnippetOptions } from './preRetrieval';
 import { activeEditorPaths, SourceLines } from './retrievalSources';
 
@@ -109,12 +112,18 @@ export async function ensureWorkspaceCodeIndex(root: string): Promise<CodeIndexS
 	}
 	building = (async () => {
 		store?.close();
-		store = CodeIndexStore.openWorkspace(root);
+		void ensureEmbeddingInstall();
+		store = CodeIndexStore.openWorkspace(root, editorEmbedder(), { deferNeural: true });
 		builtFor = root;
 		ignoreSet = await loadWorkspaceIgnore(root);
 		await buildIndex(root, store);
 		scheduleGitDiffRefresh(root, 250);
-		void store.backfillNeural(60).catch(() => undefined);
+		void runEmbedQueue(store).then(() => queueLateVectors(root, store!)).catch(() => undefined);
+		onLocalEmbeddingsReady(() => {
+			if (store && builtFor === root) {
+				void runEmbedQueue(store).then(() => queueLateVectors(root, store!)).catch(() => undefined);
+			}
+		});
 		void finishBuild(root, store);
 	})();
 	try {
@@ -293,7 +302,7 @@ export async function hashedQuestionHits(query: string, root: string | undefined
 		if (result.hits.length === 0) {
 			return undefined;
 		}
-		const reranked = await maybeRemoteRerank(root, query, result.hits);
+		const reranked = result.neuralUsed ? undefined : await maybeRemoteRerank(root, query, result.hits);
 		const hits = reranked ?? result.hits;
 		const note = reranked
 			? `${result.note.replace(/\.$/, '')}+remote-rerank.`
@@ -371,7 +380,8 @@ export async function queryWithRemoteMerge(
 	let sync: typeof import('./codeIndexSync') | undefined;
 	try {
 		sync = await import('./codeIndexSync');
-		startRemote = sync.startRemoteQuery(root, query, { limit, activePaths });
+		const queryVector = await index.queryVector(query, 700);
+		startRemote = sync.startRemoteQuery(root, query, { limit, activePaths, queryVector, embedder: SCAVENGE_MODEL_ID });
 	} catch {
 		startRemote = undefined;
 	}
@@ -430,6 +440,19 @@ function relativeTo(root: string, fsPath: string): string | undefined {
 		return undefined;
 	}
 	return relative.split(path.sep).join('/');
+}
+
+function queueLateVectors(root: string, index: CodeIndexStore): void {
+	const results = [];
+	for (const filePath of index.listPaths()) {
+		const exported = index.exportFile(filePath);
+		if (exported?.neuralVectors && exported.neuralVectors.length > 0) {
+			results.push(exported);
+		}
+	}
+	if (results.length > 0) {
+		queueCodeIndexSync(root, results);
+	}
 }
 
 /** Index one file's text and queue the result for the backend mirror, or queue its removal when it is not indexable. */
@@ -497,6 +520,7 @@ function ensureSaveListener(): void {
 			if (result && builtFor === root && store === index) {
 				refreshGraph(root, index, [normalized]);
 				announceChange(root, [normalized]);
+				void index.backfillNeural(1, normalized).then(() => queueLateVectors(root, index)).catch(() => undefined);
 			}
 		}).catch(() => undefined);
 		scheduleGitDiffRefresh(root);

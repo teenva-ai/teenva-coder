@@ -42,7 +42,7 @@ import { ToolName } from '../../tools/common/toolNames';
 import { ICopilotTool, ToolRegistry } from '../../tools/common/toolsRegistry';
 import { describeDatabase } from '../databaseConnections';
 import { ensureWorkspaceCodeIndex, workspaceArchitecture } from '../workspaceSearchIndex';
-import { textResult, toolOff, workspaceRoot } from './support';
+import { blockedChatMode, textResult, toolOff, workspaceRoot } from './support';
 
 /** The index of the open folder, or a message to return when there is none. */
 async function openIndex(toolName: string): Promise<{ root: string; index: CodeIndexStore } | LanguageModelToolResult> {
@@ -319,6 +319,10 @@ class RepoIntelTool implements ICopilotTool<IRepoIntelParams> {
 			return this.sqlite(options.input.path);
 		}
 		if (kind === 'database') {
+			const blocked = blockedChatMode(options, 'repo_intel');
+			if (blocked) {
+				return textResult('repo_intel database is not available in Ask or Plan mode. Use the schema kind, which reads the index.');
+			}
 			return toolOff('repo_intel') ?? textResult(capOutput(await describeDatabase(options.input.connection, options.input.filter)));
 		}
 		const opened = await openIndex('repo_intel');

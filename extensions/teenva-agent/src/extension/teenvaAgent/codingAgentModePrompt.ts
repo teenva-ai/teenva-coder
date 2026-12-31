@@ -5,6 +5,7 @@
 
 import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
 import type { AgentMode } from '../../../../../teenva-agent/src/types.ts';
+import { isBroadAnalysis } from '../../../../../teenva-agent/src/request-kind.ts';
 import { BUG_REPORT_NOTE, isBugReport } from '../../../../../teenva-agent/src/work-habits.ts';
 import { workHabitsEnabled } from './codingAgentGuardSettings';
 
@@ -23,7 +24,7 @@ Research the codebase, then present a concrete implementation plan the user can 
 
 export const CODING_AGENT_AGENT_CONTRACT = `# Agent mode
 
-Implement the request. Read the relevant code, make the edits, run the checks that show the change works, and finish with a short summary of what changed.`;
+Implement the request. Read the relevant code, make the edits, run the checks that show the change works, and finish with a short summary of what changed. For analysis and reports, do not edit files: gather the facts, then write the findings with the paths you checked.`;
 
 export const CODING_AGENT_AUTOPILOT_CONTRACT = `# Autopilot
 
@@ -67,6 +68,9 @@ export function codingAgentModeChangeNoticeForTurn(hasPreviousTurn: boolean, pre
 
 /** Agent mode only: a bug report gets the short form of the Debug steps, because the mode picker does not offer Debug. */
 export function codingAgentBugReportNote(modeName: string | undefined, message: string | undefined): string | undefined {
+	if (message && isBroadAnalysis(message)) {
+		return undefined;
+	}
 	return message && agentModeFromChatMode(modeName) === 'agent' && workHabitsEnabled() && isBugReport(message) ? BUG_REPORT_NOTE : undefined;
 }
 

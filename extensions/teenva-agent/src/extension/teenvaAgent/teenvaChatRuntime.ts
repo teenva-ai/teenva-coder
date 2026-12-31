@@ -10,6 +10,9 @@ import { restoreNotice } from '../../../../../teenva-agent/src/checkpoint.ts';
 import './codingAgentPlanGuard';
 import './codingAgentFinishGate';
 import './teenvaSessionStatus';
+import { activityDraft, readActivityLog } from '../../../../../teenva-agent/src/activity-log.ts';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
 /**
  * Chat turns go through Copilot's participant handler.
@@ -77,6 +80,41 @@ function registerTeenvaProbeCommand(): void {
 		const notice = restoreNotice(count, report?.warning);
 		void (notice.warning ? vscode.window.showWarningMessage(notice.message) : vscode.window.showInformationMessage(notice.message));
 		return true;
+	});
+	vscode.commands.registerCommand('teenva.ai.exportStepsDraft', async () => {
+		const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+		if (!root) {
+			void vscode.window.showWarningMessage('Open a folder to export the steps draft.');
+			return;
+		}
+		const dir = path.join(root, '.teenva', 'sessions');
+		let newest = '';
+		let newestTime = 0;
+		try {
+			for (const name of await readdir(dir)) {
+				if (!name.endsWith('.activity.jsonl')) {
+					continue;
+				}
+				const sessionId = name.slice(0, -'.activity.jsonl'.length);
+				const lines = await readActivityLog(root, sessionId);
+				const at = Date.parse(lines.at(-1)?.at ?? '') || 0;
+				if (at >= newestTime) {
+					newestTime = at;
+					newest = sessionId;
+				}
+			}
+		} catch {
+			newest = '';
+		}
+		if (!newest) {
+			void vscode.window.showInformationMessage('No activity log is available to export.');
+			return;
+		}
+		const draft = activityDraft(await readActivityLog(root, newest));
+		const file = path.join(dir, `${newest}.steps.md`);
+		await mkdir(dir, { recursive: true });
+		await writeFile(file, draft, 'utf8');
+		void vscode.window.showInformationMessage(`Steps draft saved to ${file}`);
 	});
 }
 

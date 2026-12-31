@@ -284,6 +284,8 @@ describe('agent memory', () => {
 		assert.ok(code.shown.some(item => item.path === SHIP));
 		assert.ok(code.text.length <= 2_000 * 3.5 + 200);
 		assert.equal(contextBudget(46_000).code, 12_000);
+		assert.equal(contextBudget(46_000).system, 3_000);
+		assert.equal(contextBudget(46_000).tools, 5_000);
 	});
 
 	it('rebuilds with the latest step and keeps the request', () => {

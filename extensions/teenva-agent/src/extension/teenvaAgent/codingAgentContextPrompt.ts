@@ -17,6 +17,7 @@ import { DELEGATION_NOTE, WORKING_STYLE_NOTE } from '../../../../../teenva-agent
 import type { Skill, TeenvaHost } from '../../../../../teenva-agent/src/types.ts';
 import { MEMORY_STYLE_NOTE } from '../../../../../teenva-agent/src/agent-memory/session.ts';
 import { appendCodingAgentModeOverlay } from './codingAgentModePrompt';
+import { RESEARCH_PROMPT } from '../../../../../teenva-agent/src/research-prompt.ts';
 import { allowOutsideWorkspace, useCopilotAgentLoop } from './copilotLoopSetting';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 
@@ -117,11 +118,15 @@ export class TeenvaCodingAgentContext extends PromptElement<TeenvaCodingAgentCon
  * Returns empty when {@link useCopilotAgentLoop} is off. A mode with no
  * workspace root still returns the mode contract.
  */
-export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo, permissionLevel?: string): Promise<string> {
+export async function teenvaCodingAgentContextText(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo, permissionLevel?: string, research = false): Promise<string> {
 	if (!useCopilotAgentLoop()) {
 		return '';
 	}
-	return appendCodingAgentModeOverlay(await loadWorkspaceCodingContext(workspaceRoot, modeName, turn), modeName, permissionLevel);
+	const context = await loadWorkspaceCodingContext(workspaceRoot, modeName, turn);
+	if (research) {
+		return context ? `${context}\n\n${RESEARCH_PROMPT}` : RESEARCH_PROMPT;
+	}
+	return appendCodingAgentModeOverlay(context, modeName, permissionLevel);
 }
 
 async function loadWorkspaceCodingContext(workspaceRoot?: string, modeName?: string, turn?: CodingAgentTurnInfo): Promise<string> {
@@ -172,13 +177,15 @@ function workspaceFolderPaths(root: string): string[] {
 }
 
 export function workspaceRootFromToken(token: unknown): string | undefined {
-	if (!token || typeof token !== 'object') {
-		return undefined;
+	if (token && typeof token === 'object') {
+		const workingDirectory = (token as { workingDirectory?: { fsPath?: unknown } }).workingDirectory;
+		if (typeof workingDirectory?.fsPath === 'string' && workingDirectory.fsPath.length > 0) {
+			return workingDirectory.fsPath;
+		}
 	}
-	const workingDirectory = (token as { workingDirectory?: { fsPath?: unknown } }).workingDirectory;
-	return typeof workingDirectory?.fsPath === 'string' && workingDirectory.fsPath.length > 0
-		? workingDirectory.fsPath
-		: undefined;
+	// Normal chat never sets the working directory on the request. Use the open folder, as the rest of the coding agent does.
+	const folder = vscode.workspace?.workspaceFolders?.[0]?.uri.fsPath;
+	return typeof folder === 'string' && folder.length > 0 ? folder : undefined;
 }
 
 export interface WorkspaceNowTodo {

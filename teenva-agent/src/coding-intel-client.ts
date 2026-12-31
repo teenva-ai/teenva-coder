@@ -56,7 +56,7 @@ export interface SecurityFinding {
 export interface PlanStep {
 	id: string;
 	text: string;
-	status: 'pending' | 'in_progress' | 'done' | 'skipped';
+	status: 'pending' | 'in_progress' | 'done' | 'skipped' | 'leftover';
 	files?: string[];
 	verify?: string;
 }

@@ -7,6 +7,9 @@ export interface ModelLimits {
 	contextWindow: number;
 	maxInputTokens: number;
 	maxOutputTokens: number;
+	maxConcurrent?: number;
+	queueRunning?: number;
+	queueWaiting?: number;
 }
 
 /** Used when the server cannot be reached. Same as the backend defaults. */
@@ -34,7 +37,22 @@ export function parseModelLimits(json: unknown): ModelLimits | undefined {
 	if (!contextWindow || !maxInputTokens || !maxOutputTokens) {
 		return undefined;
 	}
-	return { contextWindow, maxInputTokens, maxOutputTokens };
+	const wholeOrZero = (value: unknown): number | undefined =>
+		typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+	const limits: ModelLimits = { contextWindow, maxInputTokens, maxOutputTokens };
+	const maxConcurrent = whole(record.max_concurrent);
+	const queueRunning = wholeOrZero(record.queue_running);
+	const queueWaiting = wholeOrZero(record.queue_waiting);
+	if (maxConcurrent !== undefined) {
+		limits.maxConcurrent = maxConcurrent;
+	}
+	if (queueRunning !== undefined) {
+		limits.queueRunning = queueRunning;
+	}
+	if (queueWaiting !== undefined) {
+		limits.queueWaiting = queueWaiting;
+	}
+	return limits;
 }
 
 export async function fetchModelLimits(chatCompletionsUrl: string, fetchImpl: typeof fetch = fetch, timeoutMs = 4_000): Promise<ModelLimits | undefined> {

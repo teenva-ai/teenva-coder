@@ -65,6 +65,12 @@ import { teenvaFallbackModel } from '../../teenvaAgent/teenvaSettings';
 import { roundTimingFields, type RoundTimingFields } from '../../../../../../teenva-agent/src/turn-timing.ts';
 import { withFinalAnswer } from '../../../../../../teenva-agent/src/finish-guard.ts';
 import { FRESH_REVIEW_ANSWER_NOW } from '../../../../../../teenva-agent/src/fresh-review.ts';
+import type { CoderRole } from '../../../../../../teenva-agent/src/chat-selection.ts';
+import { markLoopNote } from '../../../../../../teenva-agent/src/stable-prompt.ts';
+import { broadAnalysisNudge } from '../../../../../../teenva-agent/src/request-kind.ts';
+import { isResearchSubagent, isResearchSubagentCall, shortenSubagentAnswer, SubagentBudget, subagentKind } from '../../../../../../teenva-agent/src/subagent-budget.ts';
+import { subagentMemoryKey } from '../../../../../../teenva-agent/src/subagent-memory.ts';
+import { attachStablePrompt, helperTurnMetadata, loopNoteMessage, StablePrompt } from '../../teenvaAgent/stablePrompt';
 import { brokenReplyNudge, CACHED_OUTPUT_TOOL, CACHED_OUTPUT_TOOL_NAME, codingAgentOverflowStop, codingAgentRetryClass, codingAgentToolResultFailed, createCodingAgentTurn, EMPTY_TURN_NUDGE, isCodingAgentContextOverflow, isEmptyAgentTurn, OUTPUT_LIMIT_NUDGE, type CodingAgentTurn, type ReviewTools } from '../../teenvaAgent/codingAgentLoopPolicy';
 
 export const enum ToolCallLimitBehavior {
@@ -248,6 +254,10 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	/** A finished summary ends the turn as completed, not as a failed request. */
 	private codingAgentCleanStop = false;
 	private codingAgentTurnState: CodingAgentTurn | undefined;
+	private subagentBudget: SubagentBudget | undefined;
+	private broadAnalysisNudged = false;
+	private stablePromptState: StablePrompt | undefined;
+	private codingAgentSentTools: { readonly name: string; readonly definition: string }[] = [];
 	private codingAgentResultIdsBeforeBuild = new Set<string>();
 	private codingAgentPendingMetrics: { result: IToolCallSingleResult; retryClass: string; timing?: RoundTimingFields } | undefined;
 	/** Timing of the round `runOne` just finished. Snapshotted into the pending metrics when queued. */
@@ -743,7 +753,11 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	}
 
 	private codingAgentTools(tools: LanguageModelToolInformation[]): LanguageModelToolInformation[] {
-		const agent = tools.length > 0 && this.usesAgentMemory() ? this.codingAgentPolicies() : undefined;
+		const research = isResearchSubagent(this.options.request.subAgentInvocationId, this.options.request.subAgentName);
+		const agent = tools.length > 0 && (this.usesAgentMemory() || research || this.usesSubagentMemory()) ? this.codingAgentPolicies() : undefined;
+		if (agent) {
+			agent.setResearch(!!research, this.options.request.subAgentInvocationId ? (this.options.request.subAgentName || 'research') : 'main');
+		}
 		if (!agent) {
 			return tools;
 		}
@@ -754,8 +768,36 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		return agent.toolsForRequest(tools).map(tool => 'tags' in tool ? tool : { ...tool, tags: [], source: undefined });
 	}
 
+	/** Who this loop is for the server. Only `main` carries text the user typed. */
+	protected coderRole(): CoderRole {
+		return this.options.request.subAgentInvocationId ? 'subagent' : 'helper';
+	}
+
+	private stablePrompt(): StablePrompt {
+		if (!this.stablePromptState) {
+			this.stablePromptState = new StablePrompt(this.coderRole(), this.options.conversation.sessionId, this.turn.request.message, line => this._logService.info(line));
+			attachStablePrompt(this.turn, this.stablePromptState);
+		}
+		return this.stablePromptState;
+	}
+
+	private codingAgentNote(text: string): string {
+		return useCopilotAgentLoop() ? markLoopNote(text) : text;
+	}
+
+	/** Keeps the loop going and puts the note on the round, which is the only place the coding-agent prompt reads it. */
+	private continueWithCodingAgentNote(round: IToolCallRound, text: string): void {
+		this.codingAgentNudge = text;
+		round.hookContext = this.codingAgentNote(text);
+	}
+
 	/** True for the main agent loop, which uses the working memory and the core tool set. */
 	protected usesAgentMemory(): boolean {
+		return false;
+	}
+
+	/** Subagents get focused reads and memory compaction. The main agent's tool set stays on {@link usesAgentMemory}. */
+	protected usesSubagentMemory(): boolean {
 		return false;
 	}
 
@@ -767,7 +809,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		const toolCallRounds: IToolCallRound[] = [];
 		const toolCallResults: Record<string, LanguageModelToolResult2> = {};
 		for (const round of this.toolCallRounds) {
-			if (!round.toolCalls.length && !round.response && !round.thinking && !round.statefulMarker && !round.compaction && !round.hookContext) {
+			if (!round.toolCalls.length && !round.response && !round.thinking && !round.statefulMarker && !round.compaction) {
 				continue;
 			}
 			toolCallRounds.push(round);
@@ -1294,10 +1336,35 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		this.agentSpan = agentSpan;
 		this.chatSessionIdForTools = chatSessionId;
 		this.toolsAvailableEmitted = false;
+		const budgetName = (this.options.request.subAgentName ?? '').trim().toLowerCase();
+		const budgetKind = useCopilotAgentLoop() && budgetName !== 'search' && budgetName !== 'execution'
+			? subagentKind(this.options.request.subAgentInvocationId, this.options.request.subAgentName)
+			: undefined;
+		if (budgetKind) {
+			this.subagentBudget = new SubagentBudget(budgetKind);
+			// One extra step after the limit so the subagent can answer with tools refused.
+			this.options.toolCallLimit = this.subagentBudget.limits.steps + 1;
+		}
 
 		try {
 		while (true) {
+			if (this.subagentBudget && lastResult) {
+				if (this.subagentBudget.inLastStep()) {
+					lastResult = await this.finishSubagentAnswer(lastResult);
+					break;
+				}
+				if (this.subagentBudget.toolsClosed()) {
+					this.subagentBudget.beginLastStep();
+					this.continueWithCodingAgentNote(lastResult.round, this.subagentBudget.toolRefusal());
+				} else if (this.subagentBudget.shouldAskToAnswer()) {
+					this.continueWithCodingAgentNote(lastResult.round, this.subagentBudget.markAsked());
+				}
+			}
 			if (lastResult && i++ >= this.options.toolCallLimit) {
+				if (this.subagentBudget) {
+					lastResult = await this.finishSubagentAnswer(lastResult);
+					break;
+				}
 				// In Autopilot mode, silently increase the limit and continue
 				// without showing the confirmation dialog, up to a hard cap.
 				const permLevel = this.options.request.permissionLevel;
@@ -1362,6 +1429,15 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					this.autopilotIterationCount = 0;
 				}
 
+				if (this.subagentBudget && result.response.type === ChatFetchResponseType.Success) {
+					this.subagentBudget.noteStep();
+					this.subagentBudget.noteTools(result.round.toolCalls.map(call => ({ name: call.name, args: call.arguments })));
+					const queueMs = (result.response.usage as { teenva_queue_ms?: number } | undefined)?.teenva_queue_ms;
+					if (typeof queueMs === 'number') {
+						this.subagentBudget.noteQueueWait(queueMs);
+					}
+				}
+
 				if (!result.round.toolCalls.length || result.response.type !== ChatFetchResponseType.Success) {
 					// If cancelled, don't run stop hooks - just break immediately
 					if (token.isCancellationRequested) {
@@ -1379,7 +1455,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 							break;
 						}
 						this.codingAgentOutputLimitNudges++;
-						this.codingAgentNudge = OUTPUT_LIMIT_NUDGE;
+						this.continueWithCodingAgentNote(result.round, OUTPUT_LIMIT_NUDGE);
 						this.noteCodingAgentRetry('output_limit');
 						continue;
 					}
@@ -1389,7 +1465,10 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						this.noteCodingAgentRetry(codingAgentRetryClass(result.response));
 						this.autopilotRetryCount++;
 						if (useCopilotAgentLoop()) {
-							this.codingAgentNudge = brokenReplyNudge(result.response);
+							const nudge = brokenReplyNudge(result.response);
+							if (nudge) {
+								this.continueWithCodingAgentNote(result.round, nudge);
+							}
 						}
 						this._logService.info(`[ToolCallingLoop] Auto-retrying on error (attempt ${this.autopilotRetryCount}/${ToolCallingLoop.MAX_AUTOPILOT_RETRIES}): ${result.response.type}`);
 						const retryMode = this.options.request.permissionLevel;
@@ -1413,7 +1492,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						const verify = await this.codingAgentPolicies()?.verificationNudge(result.availableTools.map(tool => tool.name), this.turn.request.message, this.toolCallRounds.map(round => round.response).filter(text => text.trim().length > 0));
 						if (verify) {
 							this._logService.info('[ToolCallingLoop] Verify nudge: the model stopped after an edit with no passing check');
-							this.codingAgentNudge = withFinalAnswer(verify);
+							this.continueWithCodingAgentNote(result.round, withFinalAnswer(verify));
 							this.noteCodingAgentRetry('verify_nudge');
 							continue;
 						}
@@ -1429,7 +1508,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					) {
 						this.codingAgentEmptyNudges++;
 						this._logService.info('[ToolCallingLoop] Empty turn: model stopped with no text and no tool calls; nudging once');
-						this.codingAgentNudge = EMPTY_TURN_NUDGE;
+						this.continueWithCodingAgentNote(result.round, EMPTY_TURN_NUDGE);
 						this.noteCodingAgentRetry('empty_nudge');
 						continue;
 					}
@@ -1451,9 +1530,17 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						});
 						if (finish && !token.isCancellationRequested) {
 							this._logService.info('[ToolCallingLoop] Finish nudge: the model stopped with something left to do');
-							this.codingAgentNudge = withFinalAnswer(finish);
+							this.continueWithCodingAgentNote(result.round, withFinalAnswer(finish));
 							this.noteCodingAgentRetry('finish_nudge');
 							continue;
+						}
+					}
+
+					if (this.subagentBudget && result.response.type === ChatFetchResponseType.Success) {
+						const finished = await this.finishSubagentAnswer(result);
+						if (finished.round.response !== result.round.response) {
+							outputStream?.markdown(finished.round.response);
+							lastResult = finished;
 						}
 					}
 
@@ -1472,7 +1559,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 							// Store the joined reasons so it can be passed to the model in the next prompt
 							this.stopHookReason = joinedReasons;
 							// Also persist on the round so it survives across turns
-							result.round.hookContext = formatHookContext(stopHookResult.reasons);
+							result.round.hookContext = this.codingAgentNote(formatHookContext(stopHookResult.reasons));
 							this._logService.info(`[ToolCallingLoop] Subagent stop hook blocked, continuing with reasons: ${joinedReasons}`);
 							stopHookActive = true;
 							continue;
@@ -1487,7 +1574,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 							// Store the joined reasons so it can be passed to the model in the next prompt
 							this.stopHookReason = joinedReasons;
 							// Also persist on the round so it survives across turns
-							result.round.hookContext = formatHookContext(stopHookResult.reasons);
+							result.round.hookContext = this.codingAgentNote(formatHookContext(stopHookResult.reasons));
 							this._logService.info(`[ToolCallingLoop] Stop hook blocked, continuing with reasons: ${joinedReasons}`);
 							stopHookActive = true;
 							this.stopHookUserInitiated = true;
@@ -1510,7 +1597,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 								: l10n.t('Autopilot continued working');
 							this.showAutopilotProgress(outputStream, spinnerMessage, spinnerPastTense);
 							this.stopHookReason = autopilotContinue;
-							result.round.hookContext = formatHookContext([autopilotContinue]);
+							result.round.hookContext = this.codingAgentNote(formatHookContext([autopilotContinue]));
 							this.autopilotStopHookActive = true;
 							continue;
 						}
@@ -1524,6 +1611,21 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						await this.commitCodingAgentMetrics('error', codingAgentRetryClass(result.response));
 					}
 					break;
+				}
+
+				const analysisNudge = useCopilotAgentLoop() && !this.options.request.subAgentInvocationId
+					? broadAnalysisNudge({
+						message: this.turn.request.message,
+						steps: this.toolCallRounds.length,
+						alreadyAsked: this.broadAnalysisNudged,
+						autopilot: this.options.request.permissionLevel === 'autopilot',
+						callingTools: result.round.toolCalls.length > 0,
+					})
+					: undefined;
+				if (analysisNudge) {
+					this.broadAnalysisNudged = true;
+					this.continueWithCodingAgentNote(result.round, analysisNudge);
+					continue;
 				}
 			} catch (e) {
 				if (isCancellationError(e)) {
@@ -1654,6 +1756,22 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				);
 			}
 		}
+	}
+
+	/** Shorten a finished subagent answer, or build one from its tool calls when it stopped without text. */
+	private async finishSubagentAnswer(lastResult: IToolCallSingleResult): Promise<IToolCallSingleResult> {
+		const budget = this.subagentBudget;
+		if (!budget) {
+			return lastResult;
+		}
+		const current = lastResult.round.response.trim();
+		const fromTask = current ? undefined : await this.codingAgentPolicies()?.taskFallback();
+		const text = current ? budget.shorten(lastResult.round.response) : budget.fallbackAnswer(fromTask);
+		if (text === lastResult.round.response) {
+			return lastResult;
+		}
+		const round = ToolCallRound.create({ ...lastResult.round, response: text, toolCalls: [] });
+		return { ...lastResult, round };
 	}
 
 	private hitToolCallLimit(stream: ChatResponseStream | undefined, lastResult: IToolCallSingleResult) {
@@ -1960,8 +2078,14 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				teenvaPermission: this.options.request.permissionLevel,
 				teenvaStepReasoning: this.options.request.subAgentInvocationId ? undefined : this.codingAgentPolicies()?.nextStepReasoning(endpoint.model, this.turn.request.message),
 				teenvaFallbackModel: fallbackModelFor(this.autopilotRetryCount, teenvaFallbackModel()),
+				teenvaSubAgentName: this.options.request.subAgentInvocationId ? (this.options.request.subAgentName ?? '') : undefined,
+				teenvaResearch: isResearchSubagent(this.options.request.subAgentInvocationId, this.options.request.subAgentName) ? true : undefined,
+				...this.stablePrompt().metadata,
 			} : undefined,
 		};
+		if (this.stablePromptState) {
+			this.codingAgentSentTools = (promptContextTools ?? []).map(tool => ({ name: tool.name, definition: JSON.stringify(tool) }));
+		}
 		const codingAgentFetchStart = Date.now();
 		const fetchResult = await this.fetch(fetchOptions, token).finally(() => {
 			this.stopHookUserInitiated = false;
@@ -2397,16 +2521,19 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			return undefined;
 		}
 		if (!this.codingAgentTurnState) {
+			const subId = this.options.request.subAgentInvocationId;
 			this.codingAgentTurnState = createCodingAgentTurn(
 				this.options.conversation.sessionId,
 				this.options.interactionContext?.fsPath,
 				line => this._logService.info(line),
+				subId ? subagentMemoryKey(this.options.conversation.sessionId, subId) : undefined,
 			);
 		}
 		this.codingAgentTurnState.setTurnMode(this.options.request.modeInstructions2?.name);
-		if (!this.options.request.subAgentInvocationId) {
+		if (!this.options.request.subAgentInvocationId || this.usesSubagentMemory()) {
 			const first = !this.codingAgentTurnState.promptSet;
-			this.codingAgentTurnState.setTurnPrompt(this.turn.request.message, this.usesAgentMemory());
+			const withMemory = this.options.request.subAgentInvocationId ? this.usesSubagentMemory() : this.usesAgentMemory();
+			this.codingAgentTurnState.setTurnPrompt(this.turn.request.message, withMemory);
 			if (first && this.codingAgentTurnState.hasMemory) {
 				const ignore = this._instantiationService.invokeFunction(accessor => accessor.get(IIgnoreService));
 				this.codingAgentTurnState.setMemoryExclusion(file => ignore.isCopilotIgnored(URI.file(file)));
@@ -2428,10 +2555,11 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			outputStream?.progress(l10n.t('Reviewing the changes'));
 			const endpoint = await this._endpointProvider.getChatEndpoint(this.options.request);
 			let left = ToolCallingLoop.CODING_AGENT_REVIEW_READ_CHARS;
+			const helper = helperTurnMetadata();
 			for (let round = 1; !source.token.isCancellationRequested; round++) {
 				const answerNow = round > ToolCallingLoop.CODING_AGENT_REVIEW_ROUNDS || left <= 0 || Date.now() - started > ToolCallingLoop.CODING_AGENT_REVIEW_READING_MS;
 				if (answerNow) {
-					messages.push({ role: Raw.ChatRole.User, content: [toTextPart(FRESH_REVIEW_ANSWER_NOW)] });
+					messages.push(loopNoteMessage(FRESH_REVIEW_ANSWER_NOW));
 				}
 				const calls: ICopilotToolCall[] = [];
 				const definitions = Array.isArray(tools?.definitions) ? tools.definitions : [];
@@ -2455,7 +2583,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 						...(answerNow || definitions.length === 0 ? {} : { tools: definitions.map(tool => ({ type: 'function' as const, function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })) }),
 					},
 					// The Ask profile: the server adds the read-only rules instead of the ones for making changes.
-					customMetadata: { teenvaMode: 'Ask' },
+					customMetadata: { teenvaMode: 'Ask', ...helper },
 				}, source.token);
 				if (response.type !== ChatFetchResponseType.Success) {
 					return undefined;
@@ -2514,11 +2642,16 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			};
 		}
 		const note = agent.takePromptNote();
-		let next = note ? appendCodingAgentPromptNote(messages, note) : messages;
+		const stable = this.stablePromptState;
+		if (stable) {
+			agent.useStablePrompt(stable);
+		}
+		let next = stable?.active ? stable.withPromptNote(messages, note) : note ? appendCodingAgentPromptNote(messages, note) : messages;
 		const compacted = await agent.compactIfNeeded(next, endpoint, location, token);
 		if (compacted) {
 			next = compacted;
 		}
+		stable?.record(next, this.codingAgentSentTools);
 		let response = await send(next);
 		if (!isCodingAgentContextOverflow(response)) {
 			agent.notePromptTokens(next, response.type === ChatFetchResponseType.Success ? response.usage?.prompt_tokens : undefined);
@@ -2532,6 +2665,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		if (!retried) {
 			return codingAgentOverflowStop(response);
 		}
+		stable?.record(retried, this.codingAgentSentTools);
 		response = await send(retried);
 		if (isCodingAgentContextOverflow(response)) {
 			return codingAgentOverflowStop(response);
@@ -2610,6 +2744,10 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		let stopped = false;
 		for (const call of last.toolCalls) {
 			if (this.toolCallResults[call.id]) {
+				continue;
+			}
+			if (this.subagentBudget?.toolsClosed()) {
+				this.seedCodingAgentToolResult(call.id, this.subagentBudget.toolRefusal());
 				continue;
 			}
 			if (stopped) {
@@ -2706,8 +2844,12 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				isEdit: isEditingTool(call.name),
 				isSubagent: isCodingAgentSubagentTool(call.name),
 			}, rendered, failureIds.has(call.id) || failureIds.has(call.id.split('__vscode-')[0]), cancelledIds.has(call.id) || cancelledIds.has(call.id.split('__vscode-')[0]));
-			if (settled.text !== rendered) {
-				replaceCodingAgentToolText(result, messages, call.id, settled.text);
+			let text = settled.text;
+			if (isResearchSubagentCall(call.name, call.arguments)) {
+				text = shortenSubagentAnswer(text, 'research');
+			}
+			if (text !== rendered) {
+				replaceCodingAgentToolText(result, messages, call.id, text);
 			}
 			if (settled.stopMessage && !this.codingAgentHardStop) {
 				this.noteCodingAgentHardStop(settled.stopMessage, 'mistake_limit', outputStream);
@@ -2727,6 +2869,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		};
 
 		if (useCopilotAgentLoop()) {
+			this.stablePrompt();
 			await this.gateCodingAgentToolCalls(stream);
 			this.codingAgentResultIdsBeforeBuild = new Set(Object.keys(this.toolCallResults));
 			const tools = buildPromptContext.tools;

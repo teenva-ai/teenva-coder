@@ -93,6 +93,13 @@ export interface CodeIndexQueryResult {
 	latencyMs?: number;
 	/** The class the query was sorted into, which decided the lane weights. */
 	queryClass?: QueryClass;
+	/** True when the local neural lane returned hits. */
+	neuralUsed?: boolean;
+}
+
+export interface CodeIndexOpenOptions {
+	/** Leave neural embedding to the background queue. */
+	deferNeural?: boolean;
 }
 
 export interface CodeIndexNeuralVector {
@@ -135,8 +142,9 @@ export class CodeIndexStore {
 	readonly intel: CodeIntel;
 	private modifiedPaths = new Set<string>();
 	private modifiedNeighbors = new Set<string>();
+	private deferNeural = false;
 
-	constructor(dbPath: string, vectorStore?: VectorStore, embedder?: Embedder, workspaceRoot?: string) {
+	constructor(dbPath: string, vectorStore?: VectorStore, embedder?: Embedder, workspaceRoot?: string, options?: CodeIndexOpenOptions) {
 		this.dbPath = dbPath;
 		this.workspaceRoot = workspaceRoot;
 		mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -151,7 +159,20 @@ export class CodeIndexStore {
 			this.embedder.id || CODE_INDEX_NEURAL_EMBEDDER,
 		);
 		this.aliases = workspaceRoot ? loadWorkspaceAliases(workspaceRoot, new Set(this.listPaths())) : emptyAliasResolver();
+		this.deferNeural = options?.deferNeural === true;
 		this.ensureMeta();
+		this.db.exec(`CREATE TABLE IF NOT EXISTS neural_skip (
+			path TEXT PRIMARY KEY NOT NULL,
+			reason TEXT NOT NULL
+		)`);
+	}
+
+	embedderReady(): boolean {
+		return this.embedder.ready ? this.embedder.ready() : this.embedder.enabled;
+	}
+
+	markNeuralSkipped(filePath: string, reason: string): void {
+		this.db.prepare('INSERT OR REPLACE INTO neural_skip(path, reason) VALUES (?, ?)').run(normalizePath(filePath), reason);
 	}
 
 	/** Bring a schema 3 database up to date. The CREATE statements are additive; the new symbol columns need ALTER TABLE. */
@@ -169,7 +190,7 @@ export class CodeIndexStore {
 		}
 	}
 
-	/** Rebuild the upsert payload of an already indexed file from the database. Neural vectors are not included. */
+	/** Rebuild the upsert payload of an already indexed file from the database, including stored neural vectors. */
 	exportFile(filePath: string): CodeIndexUpsertResult | undefined {
 		const normalized = normalizePath(filePath);
 		const file = this.db.prepare('SELECT content_hash FROM files WHERE path = ?').get(normalized) as { content_hash: string } | undefined;
@@ -196,6 +217,7 @@ export class CodeIndexStore {
 			chunks: rows<{ symbol: string; start_line: number; text: string; hash_vec: string | null }>(
 				'SELECT symbol, start_line, text, hash_vec FROM chunks WHERE path = ? ORDER BY id',
 			).map(row => ({ symbol: row.symbol, startLine: row.start_line, text: row.text, vector: decodeVector(row.hash_vec) ?? [] })),
+			neuralVectors: this.vectorStore.vectorsForPath(normalized),
 			imports: rows<{ imported: string; resolved: string; kind: string; start_line: number }>(
 				'SELECT imported, resolved, kind, start_line FROM imports WHERE path = ? ORDER BY id',
 			).map(row => ({ imported: row.imported, resolved: row.resolved, kind: row.kind, startLine: row.start_line })),
@@ -240,11 +262,11 @@ export class CodeIndexStore {
 		this.modifiedNeighbors = neighbors;
 	}
 
-	static openWorkspace(workspaceRoot: string, embedder?: Embedder): CodeIndexStore {
+	static openWorkspace(workspaceRoot: string, embedder?: Embedder, options?: CodeIndexOpenOptions): CodeIndexStore {
 		const dbPath = path.join(workspaceRoot, '.teenva', CODE_INDEX_DIR, CODE_INDEX_DB_NAME);
 		const embed = embedder ?? createEmbedder();
 		const vectors = VectorStore.openWorkspace(workspaceRoot, embed.dims, embed.id || CODE_INDEX_NEURAL_EMBEDDER);
-		return new CodeIndexStore(dbPath, vectors, embed, workspaceRoot);
+		return new CodeIndexStore(dbPath, vectors, embed, workspaceRoot, options);
 	}
 
 	setEmbedder(embedder: Embedder): void {
@@ -356,7 +378,7 @@ export class CodeIndexStore {
 			pythonRoots: this.aliases.pythonRoots.length > 0 ? this.aliases.pythonRoots : inferPythonRoots(known),
 		};
 		const result = this.commitExtracted(await extractFileAsync(filePath, content, known, this.aliases), mtimeMs);
-		if (result.changed) {
+		if (result.changed && !this.deferNeural && this.embedderReady()) {
 			const neural = await this.embedFileNeural(result.path, result.contentHash, result.chunks);
 			result.neuralCount = neural.count;
 			result.neuralVectors = neural.vectors;
@@ -373,6 +395,9 @@ export class CodeIndexStore {
 		try {
 			if (!this.embedder.enabled || chunks.length === 0) {
 				this.vectorStore.removePath(filePath);
+				return { count: 0, vectors: [] };
+			}
+			if (!this.embedderReady()) {
 				return { count: 0, vectors: [] };
 			}
 			const texts = chunks.map(chunk => `${chunk.symbol}\n${chunk.text}`.slice(0, 6_000));
@@ -557,6 +582,7 @@ export class CodeIndexStore {
 		const seed = neuralHits.length > 0
 			? reciprocalRankFusion([lexical.fused, neuralHits], Math.max(limit * 2, 16), 60, [1, weights.neural])
 			: lexical.fused;
+		const neuralUsed = neuralHits.length > 0;
 		// Stage 3: parent and related expansion.
 		const withParents = this.expandParents(seed, Math.max(limit * 2, 16));
 		const withRelated = this.expandRelated(withParents, Math.max(limit * 2, 16));
@@ -586,6 +612,7 @@ export class CodeIndexStore {
 			note,
 			latencyMs: Date.now() - started,
 			queryClass: lexical.classified.class,
+			neuralUsed,
 		};
 	}
 
@@ -627,14 +654,17 @@ export class CodeIndexStore {
 	 * Embed chunks for indexed files that still lack neural vectors.
 	 * Safe to run idle after a build; does not re-read source from disk.
 	 */
-	async backfillNeural(limit = 40): Promise<number> {
-		if (!this.embedder.enabled) {
+	async backfillNeural(limit = 40, onlyPath?: string): Promise<number> {
+		if (!this.embedder.enabled || !this.embedderReady()) {
 			return 0;
 		}
 		let done = 0;
-		for (const filePath of this.listPaths()) {
+		for (const filePath of onlyPath ? [normalizePath(onlyPath)] : this.listPaths()) {
 			if (done >= limit) {
 				break;
+			}
+			if (this.db.prepare('SELECT 1 FROM neural_skip WHERE path = ?').get(filePath)) {
+				continue;
 			}
 			const chunks = this.db.prepare(
 				'SELECT symbol, start_line, text FROM chunks WHERE path = ? ORDER BY start_line',
@@ -646,16 +676,13 @@ export class CodeIndexStore {
 				continue;
 			}
 			const hash = this.getContentHash(filePath) || '';
-			const result = await this.embedFileNeural(
-				filePath,
-				hash,
-				chunks.map(chunk => ({
-					symbol: chunk.symbol,
-					startLine: chunk.start_line,
-					text: chunk.text,
-					vector: [],
-				})),
-			);
+			const merged = mergeNeuralChunks(chunks.map(chunk => ({
+				symbol: chunk.symbol,
+				startLine: chunk.start_line,
+				text: chunk.text,
+				vector: [] as number[],
+			})));
+			const result = await this.embedFileNeural(filePath, hash, merged);
 			if (result.count > 0) {
 				done++;
 			}
@@ -677,15 +704,29 @@ export class CodeIndexStore {
 		this.db.prepare('INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)').run('vector_db', this.vectorStore.dbPath);
 	}
 
+	async queryVector(query: string, timeoutMs = this.embedder.queryTimeoutMs): Promise<number[] | undefined> {
+		if (!this.embedder.enabled || !this.embedderReady()) {
+			return undefined;
+		}
+		const pending = this.embedder.embedQuery
+			? this.embedder.embedQuery([query])
+			: this.embedder.embed([query]);
+		const vectors = timeoutMs && timeoutMs > 0
+			? await Promise.race([
+				pending,
+				new Promise<number[][]>(resolve => setTimeout(() => resolve([]), timeoutMs)),
+			])
+			: await pending;
+		const queryVector = vectors[0];
+		return queryVector && queryVector.length === this.embedder.dims ? queryVector : undefined;
+	}
+
 	private async queryNeural(query: string, limit: number): Promise<CodeIndexHit[]> {
-		if (!this.embedder.enabled || this.vectorStore.count() === 0) {
+		if (!this.embedder.enabled || !this.embedderReady() || this.vectorStore.count() === 0) {
 			return [];
 		}
 		// Queries carry the model's query instruction; stored document vectors never do (see embeddings.ts).
-		const vectors = this.embedder.embedQuery
-			? await this.embedder.embedQuery([query])
-			: await this.embedder.embed([query]);
-		const queryVector = vectors[0];
+		const queryVector = await this.queryVector(query);
 		if (!queryVector || queryVector.length !== this.embedder.dims) {
 			return [];
 		}
@@ -1723,4 +1764,17 @@ function splitCamel(text: string): string {
 
 function expandForFts(symbol: string, text: string): string {
 	return `${text}\n${splitCamel(symbol)}`;
+}
+
+function mergeNeuralChunks(chunks: ExtractedChunk[]): ExtractedChunk[] {
+	const out: ExtractedChunk[] = [];
+	for (const chunk of chunks) {
+		const previous = out[out.length - 1];
+		if (previous && previous.text.length < 40) {
+			out[out.length - 1] = { ...previous, text: `${previous.text}\n${chunk.text}` };
+			continue;
+		}
+		out.push(chunk);
+	}
+	return out;
 }

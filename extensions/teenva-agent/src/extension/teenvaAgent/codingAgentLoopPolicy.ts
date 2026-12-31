@@ -25,7 +25,7 @@ import {
 	sessionLogPath,
 	sessionLogRelative,
 	sessionSummaryMessage,
-	summarySystem,
+	messageChars,
 	summaryTranscript,
 } from '../../../../../teenva-agent/src/compaction.ts';
 import { agentModeFromChatMode } from '../../../../../teenva-agent/src/chat-selection.ts';
@@ -41,11 +41,13 @@ import { missingNamesNote } from '../../../../../teenva-agent/src/missing-names.
 import { FixChecks, findLogFiles } from '../../../../../teenva-agent/src/fix-checks.ts';
 import { DocCheck } from '../../../../../teenva-agent/src/doc-check.ts';
 import { REPEAT_LIMIT, REPEAT_WARNINGS, type TurnStep } from '../../../../../teenva-agent/src/repeat-guard.ts';
-import { CLEAR_AT } from '../../../../../teenva-agent/src/agent-memory/clearing.ts';
+import { CLEAR_AT, minClearTokens } from '../../../../../teenva-agent/src/agent-memory/clearing.ts';
 import { REMEMBER_TASK_TOOL, REMEMBER_TASK_TOOL_NAME, type MemoryMetrics, type MemorySession } from '../../../../../teenva-agent/src/agent-memory/session.ts';
 import { relativePath } from '../../../../../teenva-agent/src/agent-memory/text.ts';
 import { TurnOutputs } from '../../../../../teenva-agent/src/agent-memory/store.ts';
 import { agentMemoryFor, enforceAgentMemory, idleAgentMemory, refreshAgentMemoryFile, restoreAgentMemory, saveAgentMemory, setAgentMemoryExclusion } from './agentMemoryHost';
+import { isReadOrSearchTool, READ_SEARCH_PER_REPLY, READ_SEARCH_SKIPPED, identicalReadSearch } from '../../../../../teenva-agent/src/reply-limits.ts';
+import { subagentHandoff, subagentHandoffText, subagentMemoryKey, subagentTaskFallback } from '../../../../../teenva-agent/src/subagent-memory.ts';
 import { takeLargeToolResult } from './largeToolResults';
 import { rememberTurnSteps } from './repeatGuard';
 import { FAILED_CHECK_NOTE, ProgressWatch, asksForFix } from '../../../../../teenva-agent/src/work-habits.ts';
@@ -67,6 +69,8 @@ import { sessionScriptLedger } from './scriptLedger';
 import { toolBoundaryReason } from '../../../../../teenva-agent/src/workspace-boundary.ts';
 import {
 	CODING_AGENT_SUMMARY_MAX_TOKENS,
+	codingAgentSummaryPrompt,
+	codingAgentSummarySystem,
 	codingAgentMessagesToSummarize,
 	codingAgentShouldCompact,
 	codingAgentTailTokens,
@@ -77,6 +81,8 @@ import { rebuildWorkspaceNow } from './codingAgentContextPrompt';
 import { beginCheckpoint, persistCheckpoint, recordTerminalRun } from './checkpointLedger';
 import { allowOutsideWorkspace } from './copilotLoopSetting';
 import { codingAgentReadOnlyBlock, CoreToolSet, LOAD_TOOLS_NAME, type LoadToolsDefinition } from './codingAgentToolTrim';
+import { isResearchSubagentCall, researchSubagentBlock } from '../../../../../teenva-agent/src/subagent-budget.ts';
+import { noteChatModeName } from './extraTools/support';
 import { ErrorBaseline } from './codingAgentErrorBaseline';
 import { TurnDiff } from './codingAgentTurnDiff';
 import { knowledgeAfterTool, knowledgeCounters } from './knowledgeSession';
@@ -86,6 +92,10 @@ import { teenvaReasoningFlow, teenvaReplaysReasoning } from './teenvaSettings';
 import { buildMetricsFields, type MetricsLine } from '../../../../../teenva-agent/src/turn-timing.ts';
 import { loadTeenvaWorkspaceContext } from './workspaceContext';
 import { createWorkspaceHook } from './workspaceHooks';
+import { isLoopNote, withoutLoopNotes, withoutTurnContext } from '../../../../../teenva-agent/src/stable-prompt.ts';
+import { helperTurnMetadata, messageTurnContext, type StablePrompt } from './stablePrompt';
+import { activityTarget, appendActivity, cleanupActivityLogs, hashesFromFiles, researchToolsOnly, withShortToolDescriptions } from '../../../../../teenva-agent/src/index.ts';
+import { markPlanLeftover } from './teenvaBackendFlows';
 
 export { EMPTY_TURN_NUDGE, OUTPUT_LIMIT_NUDGE };
 
@@ -226,8 +236,8 @@ export function codingAgentWorkspaceRoots(primary?: string): string[] {
 	return [primary, ...folders.filter(folder => folder !== primary)];
 }
 
-export function createCodingAgentTurn(sessionId: string, workspaceHint: string | undefined, log: (line: string) => void): CodingAgentTurn {
-	return new CodingAgentTurn(sessionId, workspaceHint, log);
+export function createCodingAgentTurn(sessionId: string, workspaceHint: string | undefined, log: (line: string) => void, memorySessionId?: string): CodingAgentTurn {
+	return new CodingAgentTurn(sessionId, workspaceHint, log, memorySessionId);
 }
 
 /**
@@ -253,6 +263,8 @@ export class CodingAgentTurn {
 	private rendered: Raw.ChatMessage[] = [];
 	/** `prompt_tokens` of the last request, and the tool calls that request covered. */
 	private promptUsage: { readonly tokens: number; readonly calls: ReadonlySet<string> } | undefined;
+	/** Characters per token from the last measured request. Kept across a compaction. */
+	private charsPerToken: number | undefined;
 	private didOverflowRetry = false;
 	private archive: Message[] = [];
 	private readonly workspaceRoot: string | undefined;
@@ -298,6 +310,8 @@ export class CodingAgentTurn {
 	private contextUsageFlushed = false;
 	/** Chat mode for this turn. Ask and Plan refuse write tools even if the model calls one. */
 	private modeName: string | undefined;
+	/** Research subagents (`runSubagent` with no agent name) started in this turn. */
+	private researchSubagents = 0;
 	/** The chat's working memory. Only the main agent of a chat uses it. */
 	private memory: MemorySession | undefined;
 	private memoryReady: Promise<void> | undefined;
@@ -310,11 +324,18 @@ export class CodingAgentTurn {
 	private clearedAtStep = -100;
 	private coreTools: CoreToolSet | undefined;
 	private readonly usedTools = new Set<string>();
+	private stable: StablePrompt | undefined;
+	private lateAdopted = 0;
+	private lastTurnKind: 'end' | 'abort' | 'error' = 'end';
+	private research = false;
+	private agentLabel = 'main';
+	private activityCleaned = false;
 
 	constructor(
 		private readonly sessionId: string,
 		workspaceHint: string | undefined,
 		private readonly log: (line: string) => void,
+		private readonly memorySessionId = sessionId,
 	) {
 		this.workspaceRoot = codingAgentWorkspaceRoot(workspaceHint);
 		this.verification = new VerificationTracker({
@@ -322,7 +343,7 @@ export class CodingAgentTurn {
 			lookupTool: 'grep_search or find_references',
 			symbolLocations: symbol => this.symbolLocationsFromIndex(symbol),
 			root: this.workspaceRoot,
-			reads: sessionId ? sessionReadLedger(`${this.workspaceRoot ?? ''}\n${sessionId}`) : undefined,
+			reads: memorySessionId ? sessionReadLedger(`${this.workspaceRoot ?? ''}\n${memorySessionId}`) : undefined,
 		});
 		this.contextUsage = contextUsageEnabled() ? new ContextUsageTracker({ workspaceRoot: this.workspaceRoot }) : undefined;
 		this.primeCodeIndex();
@@ -331,6 +352,12 @@ export class CodingAgentTurn {
 	/** Record the chat mode before tools run. */
 	setTurnMode(modeName: string | undefined): void {
 		this.modeName = modeName;
+		noteChatModeName(modeName);
+	}
+
+	setResearch(research: boolean, agentLabel = research ? 'research' : 'main'): void {
+		this.research = research;
+		this.agentLabel = agentLabel;
 	}
 
 	/** The user's request. It decides which checks a fix gets. Only the first call counts. */
@@ -341,17 +368,17 @@ export class CodingAgentTurn {
 			this.memoryReady ??= Promise.resolve();
 		}
 		if (!this.memoryReady) {
-			this.memory = agentMemoryFor(this.workspaceRoot, this.sessionId);
+			this.memory = agentMemoryFor(this.workspaceRoot, this.memorySessionId);
 			const memory = this.memory;
 			const store = memory?.workspace.store;
 			if (store) {
-				const turn = `${this.sessionId}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+				const turn = `${this.memorySessionId}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
 				this.cache.use(new TurnOutputs(store, turn, 'cache'));
 				this.turnOutputs = new TurnOutputs(store, turn, 'full');
 				this.fullToolText = this.turnOutputs;
 			}
 			this.memoryReady = memory ? (async () => {
-				await restoreAgentMemory(memory, this.sessionId);
+				await restoreAgentMemory(memory, this.memorySessionId);
 				memory.previewChars = 8 * 1024;
 				memory.forgetWorkingCode();
 				memory.task.begin(parseCompactCommand(prompt) ? '' : prompt);
@@ -371,6 +398,11 @@ export class CodingAgentTurn {
 		return this.memoryReady !== undefined;
 	}
 
+	/** The fixed prompt of this turn. Without it the prompt is handled as before. */
+	useStablePrompt(stable: StablePrompt): void {
+		this.stable = stable;
+	}
+
 	keepTool(name: string): void {
 		this.usedTools.add(name);
 	}
@@ -381,7 +413,15 @@ export class CodingAgentTurn {
 
 	/** The tools to send: the core set, the loaded ones and the memory tool. */
 	toolsForRequest<T extends { name: string; description: string; inputSchema?: unknown }>(tools: readonly T[]): Array<T | LoadToolsDefinition> {
-		const all: Array<T | LoadToolsDefinition> = this.memory ? [...tools, REMEMBER_TASK_TOOL] : [...tools];
+		const shortened = withShortToolDescriptions([...tools]);
+		if (this.research) {
+			const allowed = researchToolsOnly(shortened);
+			if (this.memory && !allowed.some(tool => tool.name === REMEMBER_TASK_TOOL.name)) {
+				allowed.push(REMEMBER_TASK_TOOL as T);
+			}
+			return allowed;
+		}
+		const all: Array<T | LoadToolsDefinition> = this.memory ? [...shortened, REMEMBER_TASK_TOOL] : [...shortened];
 		if (!this.turnPrompt) {
 			return all;
 		}
@@ -396,7 +436,19 @@ export class CodingAgentTurn {
 			return this.memory ? this.memory.remember(args) : 'The working memory is off.';
 		}
 		if (name === LOAD_TOOLS_NAME) {
-			return this.coreTools ? this.coreTools.load(args) : 'All tools are already loaded.';
+			if (!this.coreTools) {
+				return 'All tools are already loaded.';
+			}
+			const answer = this.coreTools.load(args);
+			const loaded = this.coreTools.takeLoaded();
+			if (loaded.length) {
+				this.stable?.expectMiss(LOAD_TOOLS_NAME);
+				this.log(`[CodingAgent] load_tools added ${loaded.join(', ')}; the next request reprocesses about ${this.promptUsage?.tokens ?? this.lastTokenEstimate} prompt tokens`);
+			}
+			return answer;
+		}
+		if (this.coreTools?.isHidden(name)) {
+			this.stable?.expectMiss('hidden_tool_called');
 		}
 		this.usedTools.add(name);
 		return undefined;
@@ -449,6 +501,10 @@ export class CodingAgentTurn {
 	 * A hard verdict or a blocking hook seeds `blockMessage` so the tool does not run.
 	 */
 	async decideToolCall(call: CodingAgentToolCall): Promise<CodingAgentToolDecision> {
+		const reply = this.replyReadDecision(call.name, call.arguments);
+		if (reply) {
+			return { blockMessage: reply.blockMessage, stopTurn: reply.stopTurn, surface: !!reply.stopTurn };
+		}
 		const parsed = parseToolInput(call.arguments);
 		let verdict = inspectRepeatedCall(this.loop, call.name, parsed.input);
 		// The repeat guard warns the model and ends the turn itself. This is the net for models that do not go through it.
@@ -476,6 +532,22 @@ export class CodingAgentTurn {
 		const readOnly = codingAgentReadOnlyBlock(this.modeName, call.name);
 		if (readOnly) {
 			return { blockMessage: readOnly, surface: true };
+		}
+
+		const mode = agentModeFromChatMode(this.modeName);
+		if ((mode === 'ask' || mode === 'plan') && /repo_intel$/i.test(call.name.trim())) {
+			const kind = parsed.input && typeof parsed.input === 'object' ? (parsed.input as { kind?: unknown }).kind : undefined;
+			if (typeof kind === 'string' && kind.toLowerCase() === 'database') {
+				return { blockMessage: 'repo_intel database is not available in Ask or Plan mode. Use the schema kind, which reads the index.', surface: true };
+			}
+		}
+
+		if (call.isSubagent && isResearchSubagentCall(call.name, call.arguments)) {
+			const blocked = researchSubagentBlock(this.researchSubagents);
+			if (blocked) {
+				return { blockMessage: blocked, surface: true };
+			}
+			this.researchSubagents += 1;
 		}
 
 		// File writes must stay inside the open folders. Runs before hooks and the edit claim.
@@ -752,11 +824,39 @@ export class CodingAgentTurn {
 	}
 
 	/** A new reply of the model. Calls held back in one reply count as one failure, because the model sent them before it saw the first block. */
-	beginToolRound(calls: ReadonlyArray<{ readonly name: string }> = []): void {
+	private roundReads: Array<{ name: string; input: unknown }> = [];
+	private roundReadCount = 0;
+
+	beginToolRound(calls: ReadonlyArray<{ readonly name: string; readonly arguments?: string }> = []): void {
 		this.heldBackCounted = false;
+		this.roundReads = [];
+		this.roundReadCount = 0;
 		if (calls.length > 0) {
 			this.memory?.beginStep(calls);
 		}
+	}
+
+	/** Stop after 4 identical reads in one reply, and skip reads past 12. */
+	replyReadDecision(name: string, args: string): { blockMessage: string; stopTurn?: boolean } | undefined {
+		if (!isReadOrSearchTool(name)) {
+			return undefined;
+		}
+		let input: unknown = {};
+		try {
+			input = JSON.parse(args || '{}');
+		} catch {
+			input = args;
+		}
+		this.roundReads.push({ name, input });
+		this.roundReadCount += 1;
+		const identical = identicalReadSearch(this.roundReads);
+		if (identical) {
+			return { blockMessage: `Stopped: the same read or search was called ${identical.times} times in one reply (${identical.what}).`, stopTurn: true };
+		}
+		if (this.roundReadCount > READ_SEARCH_PER_REPLY) {
+			return { blockMessage: READ_SEARCH_SKIPPED };
+		}
+		return undefined;
 	}
 
 	/**
@@ -819,6 +919,7 @@ export class CodingAgentTurn {
 			return;
 		}
 		this.agentStarted = false;
+		this.lastTurnKind = kind;
 		const event: HookEvent = kind === 'abort' ? 'agent_abort' : kind === 'error' ? 'agent_error' : 'agent_end';
 		await this.fireHook(event, {}, false);
 	}
@@ -918,10 +1019,35 @@ export class CodingAgentTurn {
 			}
 		}
 		const extra = [afterEdit, subagentNote, habit, logs].filter(part => part.length > 0).join('\n');
+		const handed = call.isSubagent && !cancelled ? await this.takeSubagentHandoff(call.id) : '';
+		await this.writeActivity(call.name, call.arguments, redacted, cancelled ? 'cancelled' : failed ? 'failed' : 'ok');
 		return {
-			text: `${notes.prefix}${body}${notes.suffix}${glob}${knowledge}${extra ? `\n${extra}` : ''}${knownFix}`,
+			text: `${notes.prefix}${body}${notes.suffix}${glob}${knowledge}${extra ? `\n${extra}` : ''}${knownFix}${handed ? `\n${handed}` : ''}`,
 			stopMessage,
 		};
+	}
+
+	/** Findings and the read log of the subagent that just finished. Reads are marked cleared on this agent. */
+	private async takeSubagentHandoff(callId: string): Promise<string> {
+		if (!this.workspaceRoot) {
+			return '';
+		}
+		const child = agentMemoryFor(this.workspaceRoot, subagentMemoryKey(this.sessionId, coreToolCallId(callId)));
+		const handoff = child ? subagentHandoff(child.task.snapshot()) : undefined;
+		if (!handoff) {
+			return '';
+		}
+		await this.withMemory(memory => {
+			memory.adoptHandoff(handoff.findings, handoff.reads);
+		});
+		return subagentHandoffText(handoff);
+	}
+
+	/** The task-state fallback, or undefined when the memory recorded nothing. */
+	async taskFallback(): Promise<string | undefined> {
+		await this.memoryReady;
+		const handoff = this.memory ? subagentHandoff(this.memory.task.snapshot()) : undefined;
+		return handoff ? subagentTaskFallback(handoff, '') : undefined;
 	}
 
 	/** At most one short note for this result. Not in Ask and Plan, which make no changes and run no checks. */
@@ -1218,6 +1344,9 @@ export class CodingAgentTurn {
 	/** Compact before the model request when the estimate crosses the coding-agent budget. */
 	async compactIfNeeded(messages: Raw.ChatMessage[], endpoint: IChatEndpoint, location: ChatLocation, token: vscode.CancellationToken): Promise<Raw.ChatMessage[] | undefined> {
 		try {
+			if (this.stable) {
+				messages = this.stable.hold(messages);
+			}
 			this.rendered = messages;
 			let kept = this.withCompactedHistory(messages);
 			if (this.cleared.size > 0 || this.clearedReasoning.size > 0) {
@@ -1243,10 +1372,11 @@ export class CodingAgentTurn {
 			this.log(`[CodingAgent] tokens=${estimated} budget=${compactionBudget(0)} shouldCompact=${should} manual=${manual !== undefined}`);
 			const result = should ? await this.compact(converted, endpoint, location, token, manual) ?? kept : kept;
 			this.noteTurnSteps(result ?? messages);
-			return await this.withTaskState(result, messages);
+			const sent = await this.withTaskState(result, messages);
+			return sent ?? (this.stable?.active ? messages : undefined);
 		} catch (err) {
 			this.log(`[CodingAgent] compaction failed: ${errorText(err)}`);
-			return undefined;
+			return this.stable?.active ? messages : undefined;
 		}
 	}
 
@@ -1258,8 +1388,16 @@ export class CodingAgentTurn {
 				const start = this.requestIndex(full.agents);
 				memory.skip(start >= 0 ? full.agents.slice(0, start) : full.agents);
 				if (memory.task.corrections.length === 0) {
-					memory.task.adoptRequirements(`${full.systemText}\n${start >= 0 ? full.agents[start].content : ''}`);
+					const raw = start >= 0 ? full.rawByAgent.get(full.agents[start]) : undefined;
+					memory.task.adoptRequirements(`${raw ? messageTurnContext(raw) : ''}\n${full.systemText}\n${start >= 0 ? full.agents[start].content : ''}`);
 				}
+			}
+			const late = this.stable?.context.lateText ?? '';
+			if (late.length > this.lateAdopted) {
+				if (memory.task.corrections.length === 0) {
+					memory.task.adoptRequirements(late.slice(this.lateAdopted));
+				}
+				this.lateAdopted = late.length;
 			}
 			memory.observe(full.agents, message => {
 				const raw = full.rawByAgent.get(message);
@@ -1281,7 +1419,7 @@ export class CodingAgentTurn {
 		const probe = this.turnPrompt.trim().slice(0, 200);
 		for (let index = messages.length - 1; index >= 0; index--) {
 			const message = messages[index];
-			if (message.role !== 'user' || isSessionSummary(message)) {
+			if (message.role !== 'user' || isSessionSummary(message) || isLoopNote(message.content)) {
 				continue;
 			}
 			if (message.content.includes(probe)) {
@@ -1300,10 +1438,17 @@ export class CodingAgentTurn {
 		if (!memory || memory.task.step - this.clearedAtStep < 4) {
 			return undefined;
 		}
-		const plan = await this.withMemory(session => session.clearing(converted.agents, new Set(this.cleared.keys())));
+		const least = minClearTokens(compactionBudget(INPUT_WINDOW));
+		const plan = await this.withMemory(session => session.clearing(converted.agents, new Set(this.cleared.keys()), least));
 		if (!plan || plan.results.size === 0) {
+			if (plan?.savedTokens) {
+				// Look again a few steps later.
+				this.clearedAtStep = memory.task.step;
+				this.log(`[CodingAgent] skipped clearing: about ${plan.savedTokens} tokens is below ${least}`);
+			}
 			return undefined;
 		}
+		this.stable?.expectMiss('clearing');
 		this.clearedAtStep = memory.task.step;
 		for (const [id, text] of plan.results) {
 			this.cleared.set(id, text);
@@ -1395,17 +1540,32 @@ export class CodingAgentTurn {
 	notePromptTokens(sent: readonly Raw.ChatMessage[], tokens: number | undefined): void {
 		const calls = callIds(sent);
 		this.promptUsage = tokens && tokens > 0 && calls.size > 0 ? { tokens, calls } : undefined;
+		if (tokens && tokens > 0) {
+			const converted = convertPrompt(sent);
+			const chars = promptChars(converted, '');
+			if (chars > 0) {
+				this.charsPerToken = chars / tokens;
+			}
+		}
 	}
 
-	/** The character estimate runs about twice the real count. After the first request only what is new since then is estimated. */
+	/** The character estimate runs about twice the real count. After the first request only what is new since then is estimated. A compaction keeps the measured ratio. */
 	private promptTokens(messages: readonly Raw.ChatMessage[], converted: ConvertedPrompt, replaysReasoning: boolean): number {
 		const reasoning = (part: readonly Raw.ChatMessage[]) => replaysReasoning ? replayedReasoning(part) : '';
 		const seen = this.promptUsage ? lastCallIndex(messages, this.promptUsage.calls) : -1;
-		if (!this.promptUsage || seen < 0) {
-			return estimateTokens(converted.agents, converted.systemText + reasoning(messages));
+		if (this.promptUsage && seen >= 0) {
+			const fresh = messages.slice(seen + 1);
+			const added = convertPrompt(fresh);
+			return this.promptUsage.tokens + this.estimateFromChars(promptChars(added, reasoning(fresh)), added.agents, added.contextText + reasoning(fresh));
 		}
-		const fresh = messages.slice(seen + 1);
-		return this.promptUsage.tokens + estimateTokens(convertPrompt(fresh).agents, reasoning(fresh));
+		return this.estimateFromChars(promptChars(converted, reasoning(messages)), converted.agents, converted.systemText + converted.contextText + reasoning(messages));
+	}
+
+	private estimateFromChars(chars: number, agents: Message[], extra: string): number {
+		if (this.charsPerToken && this.charsPerToken > 0) {
+			return Math.ceil(chars / this.charsPerToken);
+		}
+		return estimateTokens(agents, extra);
 	}
 
 	/** Puts the earlier compaction in place of the messages it covered. Undefined when there is none, or the history no longer matches. */
@@ -1422,7 +1582,9 @@ export class CodingAgentTurn {
 		const rest = messages.slice(last + 1).filter(message => message.role !== Raw.ChatRole.System);
 		// User messages before the next reply were part of the compacted prompt already.
 		const reply = rest.findIndex(message => message.role === Raw.ChatRole.Assistant);
-		const fresh = reply >= 0 ? rest.slice(reply) : rest.filter(message => !saved.trailing.has(messageText(message)));
+		const fresh = reply >= 0
+			? [...rest.slice(0, reply).filter(message => isLoopNote(messageText(message)) && !saved.trailing.has(messageText(message))), ...rest.slice(reply)]
+			: rest.filter(message => !saved.trailing.has(messageText(message)));
 		return [
 			...messages.filter(message => message.role === Raw.ChatRole.System),
 			...(saved.now ? [systemMessage(saved.now)] : []),
@@ -1454,13 +1616,58 @@ export class CodingAgentTurn {
 				const raw = converted.rawByAgent.get(message);
 				return raw ? replayedReasoning([raw]) : '';
 			});
+			const written = [...new Set(memory.task.edits.map(edit => edit.path))];
+			const hashes = await this.resultHashes(written.concat(memory.task.findings.map(item => item.path).filter((item): item is string => !!item)));
+			memory.task.recordTurnEnd(finalText ?? archived.at(-1)?.content ?? '', written, hashes);
+			memory.task.markLeftoverTodos(this.lastTurnKind);
 			memory.forgetWorkingCode();
-			await saveAgentMemory(memory, this.sessionId);
+			await saveAgentMemory(memory, this.memorySessionId);
 		});
+		if (this.workspaceRoot && this.memorySessionId === this.sessionId && this.lastTurnKind === 'end') {
+			await markPlanLeftover(this.workspaceRoot).catch(() => undefined);
+		}
 		if (archived.length === 0) {
 			return;
 		}
 		await this.remember(archived);
+	}
+
+	private async writeActivity(tool: string, args: string, text: string, outcome: string): Promise<void> {
+		if (!this.workspaceRoot) {
+			return;
+		}
+		try {
+			if (!this.activityCleaned) {
+				this.activityCleaned = true;
+				await cleanupActivityLogs(this.workspaceRoot);
+			}
+			await appendActivity(this.workspaceRoot, this.sessionId, {
+				at: new Date().toISOString(),
+				agent: this.agentLabel,
+				tool,
+				target: activityTarget(args),
+				size: text.length,
+				outcome,
+				note: text.trim().split('\n')[0] ?? '',
+			});
+		} catch {
+			// The activity log is a convenience.
+		}
+	}
+
+	private async resultHashes(paths: readonly string[]): Promise<Array<{ path: string; hash: string }>> {
+		if (!this.workspaceRoot) {
+			return [];
+		}
+		const files = new Map<string, string>();
+		for (const file of [...new Set(paths)].slice(0, 20)) {
+			try {
+				files.set(file, await readFile(path.join(this.workspaceRoot, file), 'utf8'));
+			} catch {
+				// A missing file has no hash.
+			}
+		}
+		return hashesFromFiles(files);
 	}
 
 	release(): void {
@@ -1650,7 +1857,8 @@ export class CodingAgentTurn {
 		if (token.isCancellationRequested || converted.agents.length === 0) {
 			return undefined;
 		}
-		const agents = manual ? dropTrailingCompactCommand(converted.agents) : converted.agents;
+		// Notes of the loop are no requests. Only one that waits for an answer survives the compaction.
+		const { rest: agents, pending } = withoutLoopNotes(manual ? dropTrailingCompactCommand(converted.agents) : converted.agents);
 		// Only a prompt that did not fit gets a shorter tail. A long turn may compact several times.
 		const attempt = overflow ? this.tailAttempt : 0;
 		const full = convertPrompt(this.rendered);
@@ -1695,7 +1903,7 @@ export class CodingAgentTurn {
 		}
 		const summary = sessionSummaryMessage(summaryText, sessionLogRelative(this.sessionId));
 		const tailRaw: Raw.ChatMessage[] = [];
-		for (const message of tail) {
+		for (const message of [...tail, ...pending]) {
 			const raw = converted.rawByAgent.get(message);
 			if (raw) {
 				tailRaw.push(raw);
@@ -1711,17 +1919,22 @@ export class CodingAgentTurn {
 		const earlier = this.compacted?.now;
 		const system = earlier ? converted.system.filter(message => messageText(message) !== earlier) : converted.system;
 		// The request always stays in the prompt, word for word.
-		const missing = request !== undefined && !holdsRequest(tail, this.turnPrompt);
+		const missing = request !== undefined && !holdsRequest(tail.filter(message => !isLoopNote(message.content)), this.turnPrompt);
 		const earlierTask = fromMemory && this.memory && this.memory.task.request !== this.turnPrompt.trim() ? `Task: ${this.memory.task.request}\n\n` : '';
-		const summaryRaw = userMessage(earlierTask ? summary.content.replace('\n\n', `\n\n${earlierTask}`) : summary.content);
-		const history = fromMemory && missing
+		const summaryBody = earlierTask ? summary.content.replace('\n\n', `\n\n${earlierTask}`) : summary.content;
+		const summaryRaw = userMessage(now ? `${summaryBody}\n\n${now}` : summaryBody);
+		let history = fromMemory && missing
 			? [request, summaryRaw, ...tailRaw]
 			: [summaryRaw, ...(missing ? [request] : []), ...tailRaw];
+		if (this.stable) {
+			const kept = missing ? request : request !== undefined ? converted.rawByAgent.get(tail[this.requestIndex(tail)]) : undefined;
+			history = this.stable.afterCompaction(history, kept);
+		}
 		const calls = callIds(this.rendered);
 		const trailing = this.rendered.slice(lastCallIndex(this.rendered, calls) + 1);
-		this.compacted = calls.size > 0 ? { calls, trailing: new Set(trailing.map(messageText)), now, messages: history } : undefined;
+		this.compacted = calls.size > 0 ? { calls, trailing: new Set(trailing.map(messageText)), now: undefined, messages: history } : undefined;
 		this.promptUsage = undefined;
-		return [...system, ...(now ? [systemMessage(now)] : []), ...history];
+		return [...system, ...history];
 	}
 
 	private async summarize(messages: Message[], endpoint: IChatEndpoint, location: ChatLocation, token: vscode.CancellationToken, focus?: string): Promise<string> {
@@ -1729,8 +1942,8 @@ export class CodingAgentTurn {
 			const response = await endpoint.makeChatRequest2({
 				debugName: 'summarize',
 				messages: [
-					{ role: Raw.ChatRole.System, content: [toTextPart(summarySystem(focus))] },
-					{ role: Raw.ChatRole.User, content: [toTextPart(summaryTranscript(messages))] },
+					{ role: Raw.ChatRole.System, content: [toTextPart(codingAgentSummarySystem(focus))] },
+					{ role: Raw.ChatRole.User, content: [toTextPart(codingAgentSummaryPrompt(summaryTranscript(messages)))] },
 				],
 				finishedCb: undefined,
 				location,
@@ -1744,9 +1957,14 @@ export class CodingAgentTurn {
 					max_completion_tokens: CODING_AGENT_SUMMARY_MAX_TOKENS,
 				},
 				modelCapabilities: { enableThinking: false },
+				...(this.stable ? { customMetadata: helperTurnMetadata() } : {}),
 			}, token);
 			if (response.type === ChatFetchResponseType.Success && response.value.trim()) {
 				return response.value.trim();
+			}
+			if (response.type === ChatFetchResponseType.Length && response.truncatedValue.trim()) {
+				this.log('[CodingAgent] summary was cut off at the limit; the cut-off text is kept');
+				return response.truncatedValue.trim();
 			}
 			this.log(`[CodingAgent] summary request returned ${response.type}`);
 		} catch (err) {
@@ -1822,6 +2040,8 @@ interface ConvertedPrompt {
 	readonly agents: Message[];
 	readonly rawByAgent: Map<Message, Raw.ChatMessage>;
 	readonly systemText: string;
+	/** The `<turnContext>` blocks, which `agents` leave out. */
+	readonly contextText: string;
 }
 
 interface CompactedHistory {
@@ -1851,6 +2071,10 @@ function messageCallIds(message: Raw.ChatMessage): string[] {
 	return message.role === Raw.ChatRole.Assistant ? (message.toolCalls ?? []).map(call => call.id) : [];
 }
 
+function promptChars(converted: ConvertedPrompt, reasoning: string): number {
+	return converted.systemText.length + converted.contextText.length + reasoning.length + converted.agents.reduce((sum, message) => sum + messageChars(message), 0);
+}
+
 function callIds(messages: readonly Raw.ChatMessage[]): Set<string> {
 	return new Set(messages.flatMap(messageCallIds));
 }
@@ -1869,6 +2093,7 @@ function convertPrompt(messages: readonly Raw.ChatMessage[]): ConvertedPrompt {
 	const agents: Message[] = [];
 	const rawByAgent = new Map<Message, Raw.ChatMessage>();
 	const systemBits: string[] = [];
+	const contextBits: string[] = [];
 	for (const raw of messages) {
 		if (raw.role === Raw.ChatRole.System) {
 			system.push(raw);
@@ -1879,10 +2104,15 @@ function convertPrompt(messages: readonly Raw.ChatMessage[]): ConvertedPrompt {
 		if (!agent) {
 			continue;
 		}
+		const context = messageTurnContext(raw);
+		if (context) {
+			contextBits.push(context);
+			agent.content = withoutTurnContext(agent.content);
+		}
 		agents.push(agent);
 		rawByAgent.set(agent, raw);
 	}
-	return { system, agents, rawByAgent, systemText: systemBits.join('\n') };
+	return { system, agents, rawByAgent, systemText: systemBits.join('\n'), contextText: contextBits.join('\n') };
 }
 
 function toAgentMessage(raw: Raw.ChatMessage): Message | undefined {

@@ -54,9 +54,16 @@ export function workspaceRoot(): string | undefined {
  * Ask or plan, when the invocation carries a mode name. An unknown mode stays available.
  * The model id is not consulted.
  */
+let notedChatMode: string | undefined;
+
+/** The loop records the chat mode so a tool can refuse work Ask and Plan do not allow. */
+export function noteChatModeName(name: string | undefined): void {
+	notedChatMode = name;
+}
+
 export function blockedChatMode(options: object, toolName: string): string | undefined {
 	const record = options as { modeInstructions2?: { name?: string }; chatModeName?: string };
-	const name = record.modeInstructions2?.name ?? record.chatModeName;
+	const name = record.modeInstructions2?.name ?? record.chatModeName ?? notedChatMode;
 	if (!name) {
 		return undefined;
 	}

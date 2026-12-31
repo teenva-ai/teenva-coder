@@ -4,6 +4,7 @@ import { planClearing, type Clearing } from './clearing.ts';
 import { buildWorkingCode, contextBudget, memorySummary, symbolName, type WorkingCode } from './context.ts';
 import { askedRange, changedView, focusRead, isExactRead, outlineOnly, readRequest, readShare, savedTokens, type FocusedRead } from './focus-read.ts';
 import { errorLines, findingHash, pathsIn, TaskState, type Finding } from './task-state.ts';
+import type { ReadEntry } from './read-log.ts';
 import { asRecord, changedRange, clip, covers, findLines, identifiers, rangeText, relativePath, str, type LineRange } from './text.ts';
 import { findSymbol, symbolAt, type FileTree } from './tree.ts';
 import type { WorkspaceMemory } from './workspace.ts';
@@ -479,7 +480,10 @@ export class MemorySession {
 			this.task.addDecision(text, path);
 			return 'Decision saved.';
 		}
-		const tree = path ? await this.tree(path) : undefined;
+		if (!path) {
+			return 'A finding needs a file path.';
+		}
+		const tree = await this.tree(path);
 		const name = str(record.symbol);
 		const symbol = tree && name ? findSymbol(tree, name) : undefined;
 		const range: LineRange | undefined = symbol ? [symbol.start, symbol.end] : undefined;
@@ -522,8 +526,12 @@ export class MemorySession {
 		return focused && !whole ? false : undefined;
 	}
 
-	clearing(messages: readonly Message[], already: ReadonlySet<string>): Clearing {
+	/** With `minSavedTokens`, a batch that frees less is dropped before any read is marked as cleared. */
+	clearing(messages: readonly Message[], already: ReadonlySet<string>, minSavedTokens = 0): Clearing {
 		const plan = planClearing(messages, this.task, this.workspace.root, already);
+		if (plan.savedTokens < minSavedTokens) {
+			return { results: new Map(), reasoning: new Set(), savedTokens: plan.savedTokens };
+		}
 		for (const id of plan.results.keys()) {
 			this.task.reads.clear(id);
 		}
@@ -598,6 +606,20 @@ export class MemorySession {
 		this.task.trim();
 		this.seen.clear();
 		this.before.clear();
+	}
+
+	/**
+	 * Takes a finished subagent's findings and reads. The reads are marked cleared, because this
+	 * agent has not seen the lines. A later read then returns the focused view, and the lines do
+	 * not count as shown before an edit.
+	 */
+	adoptHandoff(findings: readonly { text: string; path?: string; symbol?: string }[], reads: readonly ReadEntry[]): void {
+		for (const finding of findings) {
+			this.task.addFinding(finding);
+		}
+		for (const entry of reads) {
+			this.task.reads.add({ ...entry, callId: `handoff:${entry.callId ?? entry.path}`, cleared: true, focused: true });
+		}
 	}
 
 	/** Drops the working code when it is no longer in the prompt. */

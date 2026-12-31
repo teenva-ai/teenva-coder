@@ -14,6 +14,7 @@
 !dist/diffWorker.js
 !dist/webview.js
 !dist/teenvaDebugCommand.js
+!dist/embedHelper.js
 !node_modules/@vscode/copilot-typescript-server-plugin/package.json
 !node_modules/@vscode/copilot-typescript-server-plugin/dist/*.js
 !node_modules/playwright-core/**
@@ -25,3 +26,9 @@
 !l10n/bundle.l10n.*.json
 !ThirdPartyNotices.txt
 !LICENSE.txt
+**/*.onnx
+**/*.onnx.data
+**/onnxruntime_binding.node
+**/libonnxruntime*
+**/onnxruntime.dll
+**/DirectML.dll

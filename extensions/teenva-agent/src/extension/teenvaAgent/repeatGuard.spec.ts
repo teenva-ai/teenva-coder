@@ -13,6 +13,7 @@ import type { IMakeChatRequestOptions } from '../../platform/networking/common/n
 import { DisposableStore } from '../../util/vs/base/common/lifecycle';
 import { IInstantiationService } from '../../util/vs/platform/instantiation/common/instantiation';
 import { CopilotLanguageModelWrapper } from '../conversation/vscode-node/languageModelAccess';
+import { RepeatGuard } from './repeatGuard';
 import { createExtensionUnitTestingServices } from '../test/node/services';
 
 const PASSAGE = 'Wait, the test still fails because the pattern keeps its slash. Let me look at the function again to see where it is removed.\n';
@@ -109,6 +110,45 @@ test('a new request of the user starts again', async () => {
 
 test('a note after a tool result does not hide the repeats', async () => {
 	expect((await ask([...sameEdits(3), user('<reminder>Be brief.</reminder>')], [done])).sent[0]).toContain('the same step 3 times');
+});
+
+test('four identical reads in one reply stop the turn', async () => {
+	const same = JSON.stringify({ filePath: 'a.ts' });
+	const calls: Reply = Array.from({ length: 4 }, (_, i) => ({ copilotToolCalls: [{ id: `r${i}`, name: 'read_file', arguments: same }] }));
+	const { sent, text } = await ask([user('Read it.')], [calls]);
+	expect(sent).toHaveLength(1);
+	expect(text).toContain('I stopped here');
+});
+
+test('Ask mode cuts thinking at the cap and retries once', () => {
+	const guard = RepeatGuard.create([user('Look.')], false, { mode: 'Ask' })!;
+	const long = Array.from({ length: 800 }, (_, i) => `Need to inspect module ${i} before answering.`).join(' ');
+	expect(guard.read({ text: '', thinking: { id: 't', text: long } })).toBe(true);
+	expect(guard.afterCut()).toContain('thinking cap');
+	expect(guard.stop).toBeUndefined();
+	expect(guard.read({ text: '', thinking: { id: 't', text: long } })).toBe(true);
+	expect(guard.afterCut()).toContain('thinking cap');
+	expect(guard.stop).toContain('thinking limit');
+});
+
+test('thinking past the cap is cut once, then the retry may finish', async () => {
+	const long = Array.from({ length: 800 }, (_, i) => `Need to inspect module ${i} before answering.`).join(' ');
+	const { sent, text } = await ask(
+		[user('Look.')],
+		[[{ thinking: { id: 't', text: long } }, { text: 'Done.' }]],
+	);
+	// Without Ask or a research subagent the Agent cap does not apply to thinking.
+	expect(sent).toHaveLength(1);
+	expect(text).toContain('Done.');
+});
+
+test('a long file edit is not stopped by the read and search caps', async () => {
+	let input = '{"content":"';
+	const body = 'export const value = compute(input);\\n';
+	const edits: Reply = Array.from({ length: 40 }, () => ({ copilotToolCallStreamUpdates: [{ id: 'c', name: 'create_file', arguments: input += body }] }));
+	const { sent, text } = await ask([user('Write it.')], [[...edits, { copilotToolCalls: [{ id: 'c', name: 'create_file', arguments: input + '"}' }] }, done[0]]]);
+	expect(text).toContain('Done.');
+	expect(sent.length).toBeGreaterThanOrEqual(1);
 });
 
 test('a normal reply passes unchanged, and the user can still cancel', async () => {

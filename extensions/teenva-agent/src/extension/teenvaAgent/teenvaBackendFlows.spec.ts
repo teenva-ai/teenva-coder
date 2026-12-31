@@ -222,6 +222,19 @@ describe('plan persistence and resume (4.3.B2)', () => {
 		expect(plan?.title).toBe('Local');
 		expect(Date.now() - started).toBeLessThan(1_000);
 	});
+
+	test('leftover steps stay out of resume unless the user asks to continue', async () => {
+		await mkdir(path.join(root, '.teenva'), { recursive: true });
+		await writeFile(path.join(root, '.teenva', 'plan.json'), JSON.stringify({
+			version: 1, title: 'Plan: report', updated_at: 5_000,
+			steps: [{ id: '1', text: 'Write the summary', status: 'leftover' }],
+		}));
+		const { boost } = stubBoost(() => undefined, false);
+		expect(await loadResumePlan(root, 'repo1', boost)).toBeUndefined();
+		const resumed = await loadResumePlan(root, 'repo1', boost, 50, 'please continue');
+		expect(resumed?.steps[0].status).toBe('pending');
+		expect(formatResumeBlock(resumed)).toContain('Write the summary');
+	});
 });
 
 describe('project overview (4.2.B2)', () => {

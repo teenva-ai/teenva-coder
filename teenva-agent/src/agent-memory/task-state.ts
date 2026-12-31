@@ -31,6 +31,9 @@ const MAX_LOG = 30;
 const CONCLUSION = /\b(?:bug|cause|because|root|issue|problem|wrong|missing|fails?|broken|instead|only|never|always|returns?|calls?|uses?|handles?|stores?|creates?|drops?|sets?|checks?|validates?|depends?|means|is (?:the|a|an|not|where|called|used|defined|stored|set)|are (?:the|not|stored|created|used)|lives? in|defined in|found)\b/i;
 const DECISION = /\b(?:I(?:'ll| will| am going to|'m going to)|let's|decided|choose|chose|going with|the (?:fix|plan|approach) is|best (?:to|approach)|we(?:'ll| will| should))\b/i;
 const QUESTION = /\b(?:need to (?:find|check|see|know|understand)|not sure|unclear|wonder|still (?:need|have) to|where (?:is|does)|how (?:is|does))\b/i;
+/** Plans and guesses are not findings. */
+const PLAN_OR_GUESS = /\b(?:need to|plan to|going to|maybe|might|let me|i'?ll|i will|should check|could be|probably)\b/i;
+const ANSWER_CHARS = 400;
 const PATH = /(?:[\w.@-]+\/)*[\w@-]+\.(?:tsx?|jsx?|mjs|cjs|py|go|rs|java|kt|rb|php|cs|cpp|c|h|sql|ya?ml|json|toml|md|css|scss|html|vue|svelte|sh)\b/g;
 
 export function splitRequirements(request: string): string[] {
@@ -69,6 +72,8 @@ function push<T>(list: T[], item: T, max = MAX_LOG): void {
 	}
 }
 
+export interface ResultHash { path: string; hash: string }
+
 export interface TaskSnapshot {
 	request: string;
 	corrections: string[];
@@ -81,6 +86,15 @@ export interface TaskSnapshot {
 	step: number;
 	searches?: SearchEntry[];
 	reads?: ReadEntry[];
+	/** Short final answer of the last finished turn. */
+	lastAnswer?: string;
+	/** Paths written in the last finished turn. */
+	writtenPaths?: string[];
+	/** File hashes used to say which earlier results are still valid. */
+	resultHashes?: ResultHash[];
+	/** Todos left open when a turn finished. */
+	leftoverTodos?: string[];
+	archived?: TaskSnapshot[];
 }
 
 /** What one chat is working on. */
@@ -100,6 +114,10 @@ export class TaskState {
 	/** The latest note of the agent. */
 	note = '';
 	archived: TaskSnapshot[] = [];
+	lastAnswer = '';
+	writtenPaths: string[] = [];
+	resultHashes: ResultHash[] = [];
+	leftoverTodos: string[] = [];
 
 	/** Starts or continues the task with the user's message. */
 	begin(message: string): void {
@@ -117,7 +135,7 @@ export class TaskState {
 		}
 		const followUp = text.length < 160 || /\b(?:also|instead|again|still|that|this|it|now|continue|same|above|previous|but|and)\b/i.test(text.slice(0, 80));
 		if (!followUp && overlap(this.request, text) < 0.15) {
-			push(this.archived, { ...this.snapshot(), reads: undefined, searches: undefined }, 3);
+			push(this.archived, { ...this.snapshot(), reads: undefined, searches: undefined, archived: undefined }, 3);
 			this.start(text);
 			return;
 		}
@@ -140,6 +158,10 @@ export class TaskState {
 		this.checks = [];
 		this.questions = [];
 		this.note = '';
+		this.lastAnswer = '';
+		this.writtenPaths = [];
+		this.resultHashes = [];
+		this.leftoverTodos = [];
 	}
 
 	/** Takes the requirements the server extracted, when the prompt holds them. */
@@ -185,7 +207,10 @@ export class TaskState {
 
 	addFinding(finding: Omit<Finding, 'step'>): void {
 		const text = clip(redactSecrets(finding.text), FINDING_CHARS);
-		if (!text) {
+		if (!text || !finding.path) {
+			return;
+		}
+		if (PLAN_OR_GUESS.test(text) || QUESTION.test(text)) {
 			return;
 		}
 		this.findings = this.findings.filter(known => {
@@ -232,9 +257,13 @@ export class TaskState {
 				if (place) {
 					push(this.questions, clip(sentence, 160), 4);
 				}
-			} else if (place && CONCLUSION.test(sentence)) {
-				this.addFinding({ ...place, text: sentence });
-				saved++;
+			} else if (CONCLUSION.test(sentence) && !PLAN_OR_GUESS.test(sentence)) {
+				const named = pathsIn(sentence)[0];
+				const path = place?.path ?? named;
+				if (path) {
+					this.addFinding({ ...place, path, text: sentence });
+					saved++;
+				}
 			}
 		}
 		const last = sentences[0];
@@ -409,6 +438,11 @@ export class TaskState {
 			step: this.step,
 			searches: [...this.searches],
 			reads: this.reads.all.filter(entry => entry.callId !== undefined),
+			lastAnswer: this.lastAnswer || undefined,
+			writtenPaths: this.writtenPaths.length > 0 ? [...this.writtenPaths] : undefined,
+			resultHashes: this.resultHashes.length > 0 ? [...this.resultHashes] : undefined,
+			leftoverTodos: this.leftoverTodos.length > 0 ? [...this.leftoverTodos] : undefined,
+			archived: this.archived.length > 0 ? this.archived.map(item => ({ ...item, archived: undefined })) : undefined,
 		};
 	}
 
@@ -428,6 +462,48 @@ export class TaskState {
 		this.step = typeof snapshot.step === 'number' ? snapshot.step : 0;
 		this.searches = list(snapshot.searches);
 		this.reads.restore(snapshot.reads);
+		this.lastAnswer = typeof snapshot.lastAnswer === 'string' ? snapshot.lastAnswer : '';
+		this.writtenPaths = list(snapshot.writtenPaths).filter((item): item is string => typeof item === 'string');
+		this.resultHashes = list(snapshot.resultHashes).filter(item => item && typeof item.path === 'string' && typeof item.hash === 'string');
+		this.leftoverTodos = list(snapshot.leftoverTodos).filter((item): item is string => typeof item === 'string');
+		this.archived = list(snapshot.archived).filter(item => item && typeof item === 'object') as TaskSnapshot[];
+	}
+
+	/** Saves a short final answer and the files this turn wrote. */
+	recordTurnEnd(answer: string, written: readonly string[], hashes: readonly ResultHash[] = []): void {
+		const clean = clip(redactSecrets(answer.replace(/\s+/g, ' ').trim()), ANSWER_CHARS);
+		if (clean) {
+			this.lastAnswer = clean;
+		}
+		this.writtenPaths = [...new Set(written.filter(Boolean))].slice(0, 20);
+		this.resultHashes = hashes.filter(item => item.path && item.hash).slice(0, 20);
+	}
+
+	/** Marks open todos leftover after a finished turn. Cancelled or failed turns keep them open. */
+	markLeftoverTodos(kind: 'end' | 'abort' | 'error'): string[] {
+		if (kind !== 'end') {
+			return [];
+		}
+		const open = this.steps.filter(step => !/complete|done|cancel|skip|leftover/i.test(step.status));
+		for (const step of open) {
+			step.status = 'leftover';
+		}
+		this.leftoverTodos = open.map(step => step.text);
+		return this.leftoverTodos;
+	}
+
+	/** The last answer to carry into the next turn, including one saved when the task was archived. */
+	carryAnswer(): { answer: string; written: string[]; hashes: ResultHash[]; leftover: string[] } {
+		if (this.lastAnswer || this.writtenPaths.length > 0 || this.leftoverTodos.length > 0) {
+			return { answer: this.lastAnswer, written: this.writtenPaths, hashes: this.resultHashes, leftover: this.leftoverTodos };
+		}
+		const archived = [...this.archived].reverse().find(item => item.lastAnswer || (item.writtenPaths?.length ?? 0) > 0 || (item.leftoverTodos?.length ?? 0) > 0);
+		return {
+			answer: archived?.lastAnswer ?? '',
+			written: archived?.writtenPaths ?? [],
+			hashes: archived?.resultHashes ?? [],
+			leftover: archived?.leftoverTodos ?? [],
+		};
 	}
 
 	get bytes(): number {

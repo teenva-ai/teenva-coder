@@ -252,6 +252,7 @@ describe('delegation guidance (6.11.F4)', () => {
 		assert.ok(DELEGATION_NOTE.length < 700, `${DELEGATION_NOTE.length} chars`);
 		assert.match(DELEGATION_NOTE, /broad exploration/);
 		assert.match(DELEGATION_NOTE, /review of a large change/);
+		assert.match(DELEGATION_NOTE, /Independent questions may run as separate subagents/);
 		assert.doesNotMatch(DELEGATION_NOTE, /best_of_n/);
 		assert.match(DELEGATION_NOTE, /Do not delegate a small fix/);
 		assert.doesNotMatch(DELEGATION_NOTE, /\d{4}-\d{2}-\d{2}/);

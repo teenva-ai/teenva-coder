@@ -116,6 +116,28 @@ export interface WorkspaceListing {
 	architectureNotes?: string[];
 	graph?: GraphArchitecture;
 	scan?: ScanCoverage;
+	/** Sort files, lockfiles and manifests, so the map does not depend on the order of the scan. */
+	stableOrder?: boolean;
+	/** Editor coding-agent map: a short outline instead of the full file tree. */
+	compactOutline?: boolean;
+}
+
+/** About 1,500 tokens of outline. */
+const OUTLINE_CAP = 5_250;
+
+/** Fixed order for paths, the same on every machine. */
+export function comparePaths(a: string, b: string): number {
+	const left = a.toLowerCase();
+	const right = b.toLowerCase();
+	if (left !== right) {
+		return left < right ? -1 : 1;
+	}
+	return a === b ? 0 : a < b ? -1 : 1;
+}
+
+/** Shallow paths first, then by name. For lists that are cut off, so root files stay in. */
+export function comparePathsByDepth(a: string, b: string): number {
+	return a.split('/').length - b.split('/').length || comparePaths(a, b);
 }
 
 export interface ContextSource {
@@ -165,11 +187,69 @@ export function assembleContext(listing: WorkspaceListing, sources: ContextSourc
 	};
 }
 
-export function buildRepoMap(listing: WorkspaceListing): string {
+/** Top folders, apps and entry points. About 1,500 tokens. */
+export function buildCompactOutline(listing: WorkspaceListing): string {
 	const files = listing.files
 		.map(file => file.replace(/\\/g, '/'))
 		.filter(file => file.length > 0 && !shouldExcludePath(file, listing.ignore));
-	const tree = buildFileTree(files);
+	const folders = new Map<string, number>();
+	for (const file of files) {
+		const top = file.includes('/') ? file.slice(0, file.indexOf('/')) : '.';
+		folders.set(top, (folders.get(top) ?? 0) + 1);
+	}
+	const ranked = [...folders].sort((a, b) => b[1] - a[1] || comparePaths(a[0], b[0]));
+	const entry = files.filter(file => /(?:^|\/)(?:main|index|app|server|manage|artisan)\.(?:tsx?|jsx?|py|php|go|rs)$/i.test(file) || /(?:^|\/)(?:package\.json|composer\.json|go\.mod|Cargo\.toml|pyproject\.toml)$/.test(file)).sort(comparePaths).slice(0, 24);
+	const lines = [
+		'Workspace outline. Noise directories, binaries, and ignore rules are omitted.',
+		`Scanned ${files.length} files.`,
+		...(listing.scan?.truncated
+			? [`PARTIAL SCAN: the workspace has at least ${listing.scan.found} matching files and only ${listing.scan.indexed} are indexed (cap ${listing.scan.cap}). Files outside the index exist; use list_dir and grep to reach them.`]
+			: []),
+		'',
+		'Top folders:',
+		...ranked.slice(0, 40).map(([name, count]) => `- ${name}: ${count} files`),
+	];
+	if (entry.length > 0) {
+		lines.push('', 'Entry points and apps:', ...entry.map(file => `- ${file}`));
+	}
+	const languages = languageCounts(files, listing.ignore);
+	if (languages.length > 0) {
+		lines.push('', 'Languages by file count:', ...languages.slice(0, 8).map(([language, count]) => `- ${language}: ${count}`));
+	}
+	const architecture = architectureSection([...files].sort(comparePathsByDepth), listing.architectureNotes, listing.graph);
+	if (architecture.length > 0) {
+		lines.push('', 'Architecture:', ...architecture.slice(0, 12));
+	}
+	if (listing.manifests.length > 0) {
+		const manifests = (listing.stableOrder ? [...listing.manifests].sort((a, b) => comparePathsByDepth(a.path, b.path)) : listing.manifests)
+			.filter(manifest => !shouldExcludePath(manifest.path, listing.ignore))
+			.slice(0, 12)
+			.map(summarizeManifest)
+			.filter((note): note is string => note !== undefined);
+		if (manifests.length > 0) {
+			lines.push('', 'Manifests:', ...manifests);
+		}
+	}
+	const agents = firstLines(listing.agentsExcerpt ?? '', AGENTS_EXCERPT_LINES);
+	if (agents) {
+		lines.push('', 'AGENTS.md (excerpt; read the file for the full rules):', agents);
+	}
+	const text = lines.join('\n');
+	return text.length > OUTLINE_CAP ? `${text.slice(0, OUTLINE_CAP - 1)}…` : text;
+}
+
+export function buildRepoMap(listing: WorkspaceListing): string {
+	if (listing.compactOutline) {
+		return buildCompactOutline(listing);
+	}
+	const files = listing.files
+		.map(file => file.replace(/\\/g, '/'))
+		.filter(file => file.length > 0 && !shouldExcludePath(file, listing.ignore));
+	const stable = listing.stableOrder === true;
+	if (stable) {
+		files.sort(comparePaths);
+	}
+	const tree = buildFileTree(files, stable);
 	const folderCount = countDirectories(tree);
 	const lines: string[] = [
 		'Workspace layout (full scan). Noise directories, binaries, and ignore rules are omitted.',
@@ -187,7 +267,8 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 		lines.push(...treeLines);
 	}
 
-	const architecture = architectureSection(files, listing.architectureNotes, listing.graph);
+	const shallowFirst = stable ? [...files].sort(comparePathsByDepth) : files;
+	const architecture = architectureSection(shallowFirst, listing.architectureNotes, listing.graph);
 	if (architecture.length > 0) {
 		lines.push('', 'Architecture:');
 		lines.push(...architecture);
@@ -202,10 +283,10 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 	}
 
 	if (listing.lockfiles.length > 0) {
-		lines.push('', `Lockfiles (names only): ${listing.lockfiles.join(', ')}`);
+		lines.push('', `Lockfiles (names only): ${(stable ? [...listing.lockfiles].sort(comparePaths) : listing.lockfiles).join(', ')}`);
 	}
 
-	const configFiles = files.filter(file => isConfigPath(file)).slice(0, 30);
+	const configFiles = configFileList(files, stable);
 	if (configFiles.length > 0 || (listing.configKeys?.length ?? 0) > 0) {
 		lines.push('', 'Config / env awareness:');
 		if (configFiles.length > 0) {
@@ -216,7 +297,8 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 		}
 	}
 
-	const manifestNotes = listing.manifests
+	const manifests = stable ? [...listing.manifests].sort((a, b) => comparePathsByDepth(a.path, b.path)) : listing.manifests;
+	const manifestNotes = manifests
 		.filter(manifest => !shouldExcludePath(manifest.path, listing.ignore))
 		.slice(0, 40)
 		.map(summarizeManifest)
@@ -240,6 +322,11 @@ export function buildRepoMap(listing: WorkspaceListing): string {
 		return map;
 	}
 	return `${map.slice(0, MAP_CAP)}\n…[repository map truncated]`;
+}
+
+function configFileList(files: readonly string[], stable: boolean): string[] {
+	const found = files.filter(file => isConfigPath(file));
+	return (stable ? found.sort(comparePathsByDepth) : found).slice(0, 30);
 }
 
 function graphArchitectureLines(graph: GraphArchitecture): string[] {
@@ -320,10 +407,11 @@ function patternBlock(lines: readonly string[]): string[] {
 interface FileTreeNode {
 	dirs: Map<string, FileTreeNode>;
 	files: string[];
+	stable?: boolean;
 }
 
-function buildFileTree(files: string[]): FileTreeNode {
-	const root: FileTreeNode = { dirs: new Map(), files: [] };
+function buildFileTree(files: string[], stable = false): FileTreeNode {
+	const root: FileTreeNode = { dirs: new Map(), files: [], stable };
 	for (const file of files) {
 		const parts = file.split('/').filter(Boolean);
 		if (parts.length === 0) {
@@ -334,7 +422,7 @@ function buildFileTree(files: string[]): FileTreeNode {
 			const part = parts[index];
 			let child = node.dirs.get(part);
 			if (!child) {
-				child = { dirs: new Map(), files: [] };
+				child = { dirs: new Map(), files: [], stable };
 				node.dirs.set(part, child);
 			}
 			node = child;
@@ -386,13 +474,14 @@ function sortedTreeEntries(node: FileTreeNode): TreeEntry[] {
 	const dirs = [...node.dirs.entries()]
 		.sort((a, b) => a[0].localeCompare(b[0]))
 		.map(([name, child]) => ({ kind: 'dir' as const, name, node: child }));
-	const files = chooseVisibleFiles(node.files)
+	const files = chooseVisibleFiles(node.files, node.stable)
 		.sort((a, b) => a.localeCompare(b))
 		.map(name => ({ kind: 'file' as const, name }));
 	return [...dirs, ...files];
 }
 
-function chooseVisibleFiles(files: string[]): string[] {
+function chooseVisibleFiles(listed: string[], stable = false): string[] {
+	const files = stable ? [...listed].sort(comparePaths) : listed;
 	const notable = files.filter(name => NOTABLE_FILES.has(name.toLowerCase()));
 	if (files.length <= 8) {
 		return files;

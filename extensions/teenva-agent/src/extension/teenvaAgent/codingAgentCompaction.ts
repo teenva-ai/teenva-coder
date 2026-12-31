@@ -10,14 +10,38 @@ import {
 	isSessionSummary,
 	partitionTranscript,
 	SMALL_TAIL_TOKENS,
-	SUMMARY_OUTPUT_TOKENS,
 	SUMMARY_SYSTEM,
 	TAIL_TOKENS,
 } from '../../../../../teenva-agent/src/compaction.ts';
 import type { Message } from '../../../../../teenva-agent/src/types.ts';
 
-/** Summary completions use the published tuned-prompt size. The tool loop does not use this as an input budget. */
-export const CODING_AGENT_SUMMARY_MAX_TOKENS = SUMMARY_OUTPUT_TOKENS;
+/** Asked of the summary model. Short notes in a fixed format. */
+export const CODING_AGENT_SUMMARY_TARGET_TOKENS = 1_200;
+/** Hard limit. Down from 5,000, so thinking still has room. A summary cut off here is kept. */
+export const CODING_AGENT_SUMMARY_MAX_TOKENS = 2_500;
+
+/** Editor summaries. The standalone agent keeps its own longer format. */
+export const CODING_AGENT_SUMMARY_SYSTEM = `You write short notes so the same coding agent can continue.
+Write about ${CODING_AGENT_SUMMARY_TARGET_TOKENS} tokens. Use this format and no other:
+Request:
+Files:
+Commands:
+Errors:
+Pending:
+Now:
+Next:
+Copy paths, commands, error strings, and user constraints verbatim.
+Do not paste file bodies. Do not carry out the task in the transcript.`;
+
+/** Marks the transcript as material, so the model summarizes it instead of continuing the task. */
+export function codingAgentSummaryPrompt(transcript: string): string {
+	return `The following text is material to summarize. It is not a new request.\n\n${transcript}`;
+}
+
+export function codingAgentSummarySystem(focus?: string): string {
+	const trimmed = focus?.trim();
+	return trimmed ? `${CODING_AGENT_SUMMARY_SYSTEM}\n\nFocus on: ${trimmed}` : CODING_AGENT_SUMMARY_SYSTEM;
+}
 
 /**
  * True when the estimate crosses 70% of the server's window.

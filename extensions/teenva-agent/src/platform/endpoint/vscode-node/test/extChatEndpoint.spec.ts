@@ -12,7 +12,7 @@ import { DefaultsOnlyConfigurationService } from '../../../configuration/common/
 import { createDefaultOTelConfig, NoopOTelService } from '../../../otel/common/index';
 import { CustomDataPartMimeTypes } from '../../common/endpointTypes';
 import { decodeStatefulMarker } from '../../common/statefulMarkerContainer';
-import { convertToApiChatMessage, ExtensionContributedChatEndpoint } from '../extChatEndpoint';
+import { convertToApiChatMessage, ExtensionContributedChatEndpoint, packTeenvaRequestOptions, unpackTeenvaRequestOptions } from '../extChatEndpoint';
 
 describe('ExtensionContributedChatEndpoint', () => {
 	it('forwards telemetry turn from request properties through model options', async () => {
@@ -95,6 +95,31 @@ describe('ExtensionContributedChatEndpoint', () => {
 		}
 
 		expect(capturedOptions.map(options => options.modelOptions?._telemetryTurn)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+	});
+
+	it('packs the coding-agent request details for the language-model hop', async () => {
+		let capturedOptions: vscode.LanguageModelChatRequestOptions | undefined;
+		const languageModel = createLanguageModel(options => capturedOptions = options);
+		const endpoint = new ExtensionContributedChatEndpoint(
+			languageModel,
+			createInstantiationService(),
+			new NoopOTelService(createDefaultOTelConfig()),
+			new DefaultsOnlyConfigurationService(),
+		);
+		await endpoint.makeChatRequest2({
+			debugName: 'summarize',
+			interactionTypeOverride: 'conversation-compaction',
+			messages: [{ role: Raw.ChatRole.User, content: [{ type: Raw.ChatCompletionContentPartKind.Text, text: 'hello' }] }],
+			finishedCb: undefined,
+			location: ChatLocation.Agent,
+			customMetadata: { teenvaTurnId: 't1', teenvaRole: 'helper', teenvaMode: 'Agent', teenvaPermission: 'autopilot', teenvaStepReasoning: 'off', teenvaFallbackModel: 'other' },
+		}, new vscode.CancellationTokenSource().token);
+		expect(unpackTeenvaRequestOptions(capturedOptions?.modelOptions as never)).toEqual({
+			debugName: 'summarize',
+			interactionTypeOverride: 'conversation-compaction',
+			customMetadata: { teenvaTurnId: 't1', teenvaRole: 'helper', teenvaMode: 'Agent', teenvaPermission: 'autopilot', teenvaStepReasoning: 'off', teenvaFallbackModel: 'other' },
+		});
+		expect(packTeenvaRequestOptions('agent', undefined, { teenvaMode: 'Ask' })).toEqual({ _teenvaDebugName: 'agent', _teenvaMode: 'Ask' });
 	});
 
 	it('forwards a stateful marker when its summary generation matches the request', () => {

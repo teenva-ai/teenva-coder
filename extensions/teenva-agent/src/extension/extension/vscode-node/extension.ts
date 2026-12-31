@@ -9,6 +9,7 @@ import './disableProcessReport';
 import { ExtensionContext } from 'vscode';
 import { resolve } from '../../../util/vs/base/common/path';
 import { setDatabaseSecretStorage } from '../../teenvaAgent/databaseConnections';
+import { startLocalEmbeddings } from '../../teenvaAgent/modelInstallHost';
 import { baseActivate } from '../vscode/extension';
 import { vscodeNodeContributions } from './contributions';
 import { registerServices } from './services';
@@ -53,6 +54,7 @@ function startTeenvaKnowledge(context: ExtensionContext): void {
 export function activate(context: ExtensionContext, forceActivation?: boolean) {
 	setDatabaseSecretStorage(context.secrets);
 	startTeenvaKnowledge(context);
+	startLocalEmbeddings(context);
 	return baseActivate({
 		context,
 		registerServices,

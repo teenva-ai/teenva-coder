@@ -9,6 +9,7 @@ export function toWireFile(item: CodeIndexUpsertResult): Record<string, unknown>
 	return {
 		path: item.path,
 		content_hash: item.contentHash,
+		embedder: item.neuralVectors && item.neuralVectors.length > 0 ? 'scavenge-270m-v2' : undefined,
 		symbols: item.symbols.map(symbol => ({
 			name: symbol.name,
 			// The local index keeps the parser's node type; the server only knows the normalized kinds.

@@ -165,6 +165,22 @@ export {
 	formatSqlite,
 } from './intel-format.ts';
 export { CODE_INDEX_WIRE_VERSION, toWireFile } from './wire.ts';
+export {
+	DOCUMENT_PREFIX,
+	QUERY_PREFIX,
+	SCAVENGE_DIMS,
+	SCAVENGE_MODEL_ID,
+	createLocalEmbedder,
+	localModelReady,
+} from './local-embedder.ts';
+export {
+	installFromFolder,
+	installModel,
+	modelInstalled,
+	platformSupported,
+	removeModel,
+} from './model-install.ts';
+export { runEmbedQueue } from './embed-queue.ts';
 export { LANE_WEIGHTS, classifyQuery, normalizeActivePaths, resolveLaneWeights } from './query-class.ts';
 export type { ClassifiedQuery, LaneWeightOverrides, LaneWeights, QueryClass, RetrievalLane } from './query-class.ts';
 export { toFtsMatch, toFtsPhrase, type CodeIndexQueryOptions } from './store.ts';

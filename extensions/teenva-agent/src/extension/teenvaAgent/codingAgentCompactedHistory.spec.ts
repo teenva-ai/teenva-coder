@@ -110,6 +110,35 @@ test('the real token count of the last request decides, not the character estima
 	expect(summaries).toBe(1);
 });
 
+test('the measured token ratio is kept across a compaction', async () => {
+	const agent = agentTurn();
+	const first = [...start, ...step('a', 4_000)];
+	agent.notePromptTokens(first, Math.max(1, Math.ceil(JSON.stringify(first).length / 4)));
+	const compacted = await send(agent, [...first, user('/compact')]);
+	expect(compacted).toBeDefined();
+	expect(summaries).toBe(1);
+	// At 2 characters per token this addition is over the budget. At the measured ratio of about 4 it stays under.
+	expect(await send(agent, [...compacted!, ...step('c', 80_000)])).toBeUndefined();
+	expect(summaries).toBe(1);
+});
+
+test('a summary cut off at the limit is kept', async () => {
+	const agent = agentTurn();
+	const first = [...start, ...step('a', 60_000), ...step('b', 38_000)];
+	const cut = { model: 'teenva-ai', makeChatRequest2: async () => ({ type: ChatFetchResponseType.Length, truncatedValue: 'CUT-OFF-SUMMARY', reason: 'length', requestId: 'r', serverRequestId: undefined }) } as unknown as IChatEndpoint;
+	const compacted = await agent.compactIfNeeded(first, cut, ChatLocation.Agent, token);
+	expect(shown(compacted)).toContain('CUT-OFF-SUMMARY');
+	expect(shown(compacted)).not.toContain('Make a plan.\n\nOLD');
+});
+
+test('the refreshed workspace block stays inside the summary message', async () => {
+	const agent = agentTurn();
+	const first = [...start, ...step('a', 60_000), ...step('b', 38_000)];
+	const compacted = (await send(agent, first))!;
+	expect(compacted.filter(message => message.role === Raw.ChatRole.System)).toHaveLength(1);
+	expect(shown([compacted[1]])).toContain('Summary 1.');
+});
+
 test('a message sent while the agent works is kept', async () => {
 	const agent = agentTurn();
 	const first = [...start, ...step('a', 60_000), ...step('b', 38_000)];

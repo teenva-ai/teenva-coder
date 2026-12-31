@@ -161,10 +161,13 @@ export interface TreeFile {
 export function namedUserTargets(request: string): string[] {
 	const text = request.toLowerCase();
 	const targets: string[] = [];
-	if (/\b(page|screen|list|click|details)\b/.test(text)) {
+	// A bare "list", "page" or "details" is ordinary coding talk. Require a request to open or click through a screen.
+	if (/\b(?:click|open|show|visit|go to)\b/.test(text) && /\b(?:page|screen|details|list|button|menu)\b/.test(text)) {
 		targets.push('page');
 	}
-	if (/\b(api|route|proxy)\b/.test(text)) {
+	if (/\b(?:call|open|hit|fetch|request)\b[\s\S]{0,40}\b(?:api|route|endpoint|proxy)\b/.test(text)
+		|| /\b(?:api|route|endpoint|proxy)\b[\s\S]{0,40}\b(?:call|open|hit|fetch|request)\b/.test(text)
+		|| /\bcreate the api\b/.test(text)) {
 		targets.push('route');
 	}
 	for (const match of request.matchAll(/(^|[\s(])(\/[A-Za-z0-9_./[\]-]+)/g)) {
@@ -197,13 +200,14 @@ export function openedNamedPath(request: string, opened: readonly string[]): boo
 	if (paths.length > 0 && !paths.some(path => blob.includes(path) || blob.includes(path.replace(/\[id\]/g, '')))) {
 		return false;
 	}
-	if (/\bdetails\b/i.test(request) && !/(detail|parcels\/|orders\/)/i.test(blob)) {
+	const targets = namedUserTargets(request);
+	if (/\bdetails\b/i.test(request) && targets.includes('page') && !/(detail|parcels\/|orders\/)/i.test(blob)) {
 		return false;
 	}
-	if (/\b(api|route|proxy)\b/i.test(request) && !/(curl|fetch|wget|\/api\/)/i.test(blob)) {
+	if (targets.includes('route') && !/(curl|fetch|wget|\/api\/)/i.test(blob)) {
 		return false;
 	}
-	if (/\b(page|screen|list|click)\b/i.test(request) && !/(page|screen|http|localhost|127\.0\.0\.1|parcels|orders|browser|fetch)/i.test(blob)) {
+	if (targets.includes('page') && !/(page|screen|http|localhost|127\.0\.0\.1|parcels|orders|browser|fetch)/i.test(blob)) {
 		return false;
 	}
 	return true;
@@ -343,7 +347,8 @@ export class LessonGuard {
 			const kind = lessonKind(lesson.rule);
 			return kind === 'review' || kind === 'reread' || kind === 'map';
 		});
-		if (pending.length > 0) {
+		const changed = this.changed.size > 0 || diff.trim().length > 0;
+		if (pending.length > 0 && changed) {
 			const reviewed = reviewer ? await reviewer(reviewPrompt(request, diff, pending)) : '';
 			verdicts.push(...parseReview(reviewed, pending));
 		}

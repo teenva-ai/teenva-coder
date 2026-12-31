@@ -64,3 +64,11 @@ dist
 .teenva/harness-lesson-eval/
 # Local SSH login for Teenva Coder installer publish
 scripts/deploy/.env
+# Embedding model and ONNX Runtime stay out of the build
+*.onnx
+*.onnx.data
+**/onnxruntime-node/
+**/onnxruntime/**/*.node
+**/onnxruntime/**/*.dll
+**/onnxruntime/**/*.dylib
+**/onnxruntime/**/*.so

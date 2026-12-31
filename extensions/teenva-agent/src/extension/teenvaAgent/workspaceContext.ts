@@ -10,6 +10,8 @@ import * as vscode from 'vscode';
 import {
 	assembleContext,
 	buildRepoMap,
+	comparePaths,
+	comparePathsByDepth,
 	loadIgnoreFromFiles,
 	shouldExcludePath,
 	vscodeExcludeGlob,
@@ -321,7 +323,8 @@ async function loadListing(root: string): Promise<WorkspaceListing> {
 	const scanned = found.length > cap ? found.slice(0, cap) : found;
 	const files = scanned
 		.map(file => file.split(path.sep).join('/'))
-		.filter(file => !shouldExcludePath(file, ignore));
+		.filter(file => !shouldExcludePath(file, ignore))
+		.sort(comparePaths);
 	const directories = directoriesFromFiles(files);
 	const manifests = await readManifests(root);
 	const readme = await readText(path.join(root, 'README.md'), 8_000);
@@ -356,6 +359,8 @@ async function loadListing(root: string): Promise<WorkspaceListing> {
 		architectureNotes: [...architectureNotes, ...backendNotes],
 		graph: graph && graph.modules.length > 0 ? graph : undefined,
 		scan,
+		stableOrder: true,
+		compactOutline: true,
 	};
 }
 
@@ -592,7 +597,7 @@ async function readManifests(root: string): Promise<Array<{ path: string; conten
 		if (manifests.length >= MANIFEST_CAP) {
 			break;
 		}
-		const paths = await relativeFiles(folder, `**/${name}`, MANIFEST_CAP);
+		const paths = (await relativeFiles(folder, `**/${name}`, MANIFEST_CAP)).sort((a, b) => comparePathsByDepth(a.split(path.sep).join('/'), b.split(path.sep).join('/')));
 		for (const relative of paths) {
 			if (manifests.length >= MANIFEST_CAP) {
 				break;
@@ -613,9 +618,11 @@ async function readManifests(root: string): Promise<Array<{ path: string; conten
 async function relativeFiles(folder: vscode.WorkspaceFolder, pattern: string, max: number): Promise<string[]> {
 	const uris = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, pattern), EXCLUDE, max);
 	const root = folder.uri.fsPath;
+	// The search returns files in any order.
 	return uris
 		.map(uri => path.relative(root, uri.fsPath))
-		.filter(relative => relative.length > 0 && !relative.startsWith('..'));
+		.filter(relative => relative.length > 0 && !relative.startsWith('..'))
+		.sort(comparePaths);
 }
 
 function folderFor(root: string): vscode.WorkspaceFolder | undefined {

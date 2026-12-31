@@ -72,7 +72,8 @@ test('agent output holds the backend contracts in one piece, with the extra sent
 	// unless the system message contains it word for word.
 	const backendAgent = '# Agent mode\n\n'
 		+ 'Implement the request. Read the relevant code, make the edits, run the checks that show the '
-		+ 'change works, and finish with a short summary of what changed.';
+		+ 'change works, and finish with a short summary of what changed. For analysis and reports, do '
+		+ 'not edit files: gather the facts, then write the findings with the paths you checked.';
 	const backendAutopilot = '# Autopilot\n\n'
 		+ 'Keep going until the task is done. Do not stop to ask for confirmation on routine steps. '
 		+ 'When the work is complete, summarize what changed and call task_complete.';

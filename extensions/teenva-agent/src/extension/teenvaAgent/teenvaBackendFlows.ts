@@ -186,12 +186,12 @@ export function requirementsTaskText(query: string): string {
 export class RequirementsPrePass {
 	private readonly cache = new PreRetrievalCache(12, 10 * 60_000);
 
-	async run(boost: BackendBoost, key: string, query: string, repoSummary: string | undefined, timeoutMs = REQUIREMENTS_TIMEOUT_MS): Promise<string> {
+	async run(boost: BackendBoost, key: string, query: string, repoSummary: string | undefined, timeoutMs = REQUIREMENTS_TIMEOUT_MS, onLate?: (pending: Promise<string>) => void): Promise<string> {
 		try {
 			return await this.cache.get(key, async () => {
 				const summary = repoSummary ? redactSecrets(repoSummary).slice(0, 800) : undefined;
 				return formatRequirementsBlock(await analyzeRequirements(boost, requirementsTaskText(query), summary));
-			}, timeoutMs);
+			}, timeoutMs, onLate);
 		} catch {
 			return '';
 		}
@@ -217,7 +217,7 @@ const STATUS_MAP: Record<string, PlanStep['status']> = {
 	'not-started': 'pending', 'not_started': 'pending', pending: 'pending', todo: 'pending', open: 'pending',
 	'in-progress': 'in_progress', 'in_progress': 'in_progress', doing: 'in_progress', active: 'in_progress',
 	completed: 'done', complete: 'done', done: 'done',
-	skipped: 'skipped', cancelled: 'skipped', canceled: 'skipped',
+	skipped: 'skipped', cancelled: 'skipped', canceled: 'skipped', leftover: 'leftover',
 };
 
 function parseArgs(args: unknown): Record<string, unknown> {
@@ -264,6 +264,19 @@ export function planFromToolCall(toolName: string, args: unknown): PlanSnapshot 
 
 export function openSteps(plan: { steps: readonly PlanStep[] }): PlanStep[] {
 	return plan.steps.filter(step => step.status === 'pending' || step.status === 'in_progress');
+}
+
+/** After a finished turn, open steps become leftover so resume does not offer them. */
+export async function markPlanLeftover(root: string): Promise<void> {
+	const plan = await readLocalPlan(root);
+	if (!plan) {
+		return;
+	}
+	const steps = plan.steps.map(step => step.status === 'pending' || step.status === 'in_progress' ? { ...step, status: 'leftover' as const } : step);
+	if (steps.every((step, index) => step.status === plan.steps[index].status)) {
+		return;
+	}
+	await writeLocalPlan(root, { title: plan.title, steps }, plan.plan_id, Date.now());
 }
 
 function redactedPlan(plan: PlanSnapshot): PlanSnapshot {
@@ -409,24 +422,32 @@ export interface ResumePlan extends PlanSnapshot {
  * The newest saved plan that still has open steps: the backend's (when signed in and the setting is on, waiting at
  * most `timeoutMs`) or the local `.teenva/plan.json`. Undefined when there is nothing to resume.
  */
-export async function loadResumePlan(root: string, repoId: string, boost: BackendBoost, timeoutMs = PLAN_RESUME_TIMEOUT_MS): Promise<ResumePlan | undefined> {
+export async function loadResumePlan(root: string, repoId: string, boost: BackendBoost, timeoutMs = PLAN_RESUME_TIMEOUT_MS, query?: string): Promise<ResumePlan | undefined> {
 	const [local, remote] = await Promise.all([
 		readLocalPlan(root),
 		withTimeout(getPlan(boost, repoId), timeoutMs).catch(() => undefined),
 	]);
+	const resume = /\b(?:continue|resume|carry on|finish (?:the )?(?:leftover|open|remaining))\b/i.test(query ?? '');
+	const openOrLeftover = (plan: { steps: readonly PlanStep[] }) => resume
+		? plan.steps.filter(step => step.status === 'pending' || step.status === 'in_progress' || step.status === 'leftover')
+		: openSteps(plan);
 	const candidates: ResumePlan[] = [];
-	if (local && openSteps(local).length > 0) {
+	if (local && openOrLeftover(local).length > 0) {
 		candidates.push(local);
 	}
 	const stored: StoredPlan | null | undefined = remote?.plan;
-	if (stored && Array.isArray(stored.steps) && openSteps(stored).length > 0) {
+	if (stored && Array.isArray(stored.steps) && openOrLeftover(stored).length > 0) {
 		candidates.push({ title: stored.title, steps: stored.steps, plan_id: stored.plan_id, updatedAt: toMillis(stored.updated_at) });
 	}
 	candidates.sort((a, b) => b.updatedAt - a.updatedAt);
-	return candidates[0];
+	const chosen = candidates[0];
+	if (!chosen || !resume) {
+		return chosen;
+	}
+	return { ...chosen, steps: chosen.steps.map(step => step.status === 'leftover' ? { ...step, status: 'pending' } : step) };
 }
 
-const STATUS_LABEL: Record<PlanStep['status'], string> = { pending: 'pending', in_progress: 'in progress', done: 'done', skipped: 'skipped' };
+const STATUS_LABEL: Record<PlanStep['status'], string> = { pending: 'pending', in_progress: 'in progress', done: 'done', skipped: 'skipped', leftover: 'leftover' };
 const RESUME_BLOCK_CAP = 1_400;
 
 /** The "Unfinished plan from a previous session" block. Empty when no step is open. */

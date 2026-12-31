@@ -444,6 +444,10 @@ export interface RemoteQueryOptions {
 	budgetMs?: number;
 	/** Ask the server to add parents and related files. Default true. */
 	expand?: boolean;
+	/** Query vector from the local embedding model. */
+	queryVector?: number[];
+	/** Embedder id that produced `queryVector`. */
+	embedder?: string;
 }
 
 export interface RemoteQueryOutcome {
@@ -493,6 +497,8 @@ export async function startRemoteQuery(root: string, query: string, options: Rem
 				expand: options.expand ?? true,
 				context_tokens: 0,
 				...(options.activePaths && options.activePaths.length > 0 ? { active_paths: options.activePaths.slice(0, 20) } : {}),
+				...(options.embedder ? { embedder: options.embedder } : {}),
+				...(options.queryVector && options.queryVector.length > 0 ? { query_vector: options.queryVector } : {}),
 			});
 		});
 		if (run.timedOut) {
@@ -599,10 +605,14 @@ export async function queryCodeIndexRemote(root: string, query: string): Promise
 			if (!remote) {
 				return undefined;
 			}
+			const index = await import('./workspaceSearchIndex').then(mod => mod.ensureWorkspaceCodeIndex(root)).catch(() => undefined);
+			const queryVector = index ? await index.queryVector(query, 700) : undefined;
 			return remoteJson(withSignal(remote, signal), '/agent-tools/code-index/query', {
 				repo_id: repoIdFor(root),
 				query,
 				limit: 12,
+				embedder: 'scavenge-270m-v2',
+				...(queryVector ? { query_vector: queryVector } : {}),
 			});
 		});
 		const response = run.ok ? run.value : undefined;

@@ -128,3 +128,10 @@ export function teenvaPromptAddendum(): string | undefined {
 export function teenvaTrimTools(): boolean {
 	return read<boolean>(TEENVA_TRIM_TOOLS_SETTING) !== false;
 }
+
+export const TEENVA_LOCAL_EMBEDDINGS_SETTING = 'teenva.agent.localEmbeddings';
+
+/** On by default. Off means Coder neither downloads nor loads the local embedding model. */
+export function teenvaLocalEmbeddings(): boolean {
+	return read<boolean>(TEENVA_LOCAL_EMBEDDINGS_SETTING) !== false;
+}
