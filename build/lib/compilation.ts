@@ -31,6 +31,18 @@ import { extractExtensionPointNamesFromFile } from './extractExtensionPoints.ts'
 
 const reporter = createReporter();
 
+/** A folder link such as src/src pointing at this Linux tree breaks compile on another machine. */
+function dropNestedSelfLink(src: string): void {
+	const nested = path.join(src, path.basename(src));
+	try {
+		if (fs.lstatSync(nested).isSymbolicLink()) {
+			fs.unlinkSync(nested);
+		}
+	} catch {
+		// Missing is the normal case.
+	}
+}
+
 function getTypeScriptCompilerOptions(src: string): ts.CompilerOptions {
 	const rootDir = path.join(import.meta.dirname, `../../${src}`);
 	const options: ts.CompilerOptions = {};
@@ -121,6 +133,7 @@ export function compileTask(src: string, out: string): task.Task {
 		}
 
 		const compile = createCompile(src, { build: false, emitError: true, transpileOnly: { esbuild: true }, preserveEnglish: false });
+		dropNestedSelfLink(src);
 		const srcPipe = gulp.src(`${src}/**`, { base: `${src}` });
 		const generator = new MonacoGenerator(false);
 		if (src === 'src') {

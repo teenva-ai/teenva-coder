@@ -5,7 +5,6 @@
 
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { ExtractedChunk, ExtractedRef, ExtractedSymbol } from './extract.ts';
 import { withEmbeddings } from '../search-index.ts';
 
@@ -689,7 +688,8 @@ async function loadLanguage(grammar: string): Promise<Language | undefined> {
 }
 
 async function resolveWasmDir(): Promise<string | undefined> {
-	const here = path.dirname(fileURLToPath(import.meta.url));
+	// The editor bundle is CommonJS, so this cannot use import.meta.url.
+	const here = typeof __dirname === 'string' ? __dirname : process.cwd();
 	const candidates = [
 		path.resolve(process.cwd(), 'node_modules/@vscode/tree-sitter-wasm/wasm'),
 		path.resolve(process.cwd(), '../node_modules/@vscode/tree-sitter-wasm/wasm'),

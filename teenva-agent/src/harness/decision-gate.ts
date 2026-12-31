@@ -254,7 +254,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
 	return written.verdict.ok || written.verdict.recommendStrongerModel ? 0 : 2;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+function startedDirectly(): boolean {
+	const entry = process.argv[1];
+	return Boolean(entry && /(?:^|[\\/])decision-gate\.(?:[cm]?ts|js)$/.test(path.resolve(entry)));
+}
+
+if (startedDirectly()) {
 	main().then(code => process.exit(code), error => {
 		process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
 		process.exit(1);
