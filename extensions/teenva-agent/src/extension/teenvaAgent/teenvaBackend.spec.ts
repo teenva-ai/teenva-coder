@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { planFilePath } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -183,7 +184,7 @@ describe('turn context', () => {
 	test('an unfinished plan from a local file is offered on a new conversation only, offline and without an account', async () => {
 		state.apiKey = undefined;
 		await mkdir(path.join(root, '.teenva'), { recursive: true });
-		await writeFile(path.join(root, '.teenva', 'plan.json'), JSON.stringify({
+		await writeFile(planFilePath(root), JSON.stringify({
 			version: 1, title: 'Plan: retries', updated_at: 10,
 			steps: [{ id: '1', text: 'Add helper', status: 'done' }, { id: '2', text: 'Wire handler', status: 'pending' }],
 		}));
@@ -236,7 +237,7 @@ describe('tool results', () => {
 		const saved = feature(calls, '/plans/save');
 		expect(saved).toHaveLength(1);
 		expect(saved[0].body.repo_id).toBe(repoIdFor(root));
-		const local = JSON.parse(await readFile(path.join(root, '.teenva', 'plan.json'), 'utf8')) as { steps: Array<{ status: string }> };
+		const local = JSON.parse(await readFile(planFilePath(root), 'utf8')) as { steps: Array<{ status: string }> };
 		expect(local.steps[0].status).toBe('in_progress');
 	});
 
@@ -246,7 +247,7 @@ describe('tool results', () => {
 		await observeBackendToolResult('s1', root, todo('not-started'));
 		await flushBackendPlans();
 		expect(calls).toHaveLength(0);
-		expect(JSON.parse(await readFile(path.join(root, '.teenva', 'plan.json'), 'utf8')).steps).toHaveLength(1);
+		expect(JSON.parse(await readFile(planFilePath(root), 'utf8')).steps).toHaveLength(1);
 	});
 
 	test('the hint for a repeated failure comes from the backend once, or from the local guidance when signed out', async () => {

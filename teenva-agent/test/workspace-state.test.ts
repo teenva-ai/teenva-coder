@@ -7,7 +7,7 @@ import { CodeIndexStore, codeIndexDbPath } from '../src/code-index/store.ts';
 import { configureEmbedder } from '../src/code-index/embeddings.ts';
 import { activityLogPath } from '../src/activity-log.ts';
 import { sessionLogPath } from '../src/compaction.ts';
-import { teenvaHome, workspaceIndexDir, workspaceSessionsDir, workspaceStateDir } from '../src/workspace-state.ts';
+import { architectureCachePath, planFilePath, teenvaHome, workspaceIndexDir, workspaceSessionsDir, workspaceStateDir } from '../src/workspace-state.ts';
 
 configureEmbedder({ enabled: false });
 
@@ -37,12 +37,20 @@ describe('workspace state', () => {
 			mkdirSync(path.join(root, '.teenva', 'rules'), { recursive: true });
 			writeFileSync(path.join(root, '.teenva', 'index', 'code.sqlite'), 'index');
 			writeFileSync(path.join(root, '.teenva', 'sessions', 'chat.jsonl'), 'session');
+			writeFileSync(path.join(root, '.teenva', 'architecture.json'), '{"fileCount":1}');
+			writeFileSync(path.join(root, '.teenva', 'plan.json'), '{"title":"Plan"}');
 			writeFileSync(path.join(root, '.teenva', 'rules', 'own.md'), 'rule');
+			writeFileSync(path.join(root, '.teenva', 'memories.md'), 'memory');
 			assert.equal(readFileSync(path.join(workspaceIndexDir(root), 'code.sqlite'), 'utf8'), 'index');
 			assert.equal(readFileSync(path.join(workspaceSessionsDir(root), 'chat.jsonl'), 'utf8'), 'session');
+			assert.equal(readFileSync(architectureCachePath(root), 'utf8'), '{"fileCount":1}');
+			assert.equal(readFileSync(planFilePath(root), 'utf8'), '{"title":"Plan"}');
 			assert.equal(existsSync(path.join(root, '.teenva', 'index')), false);
 			assert.equal(existsSync(path.join(root, '.teenva', 'sessions')), false);
+			assert.equal(existsSync(path.join(root, '.teenva', 'architecture.json')), false);
+			assert.equal(existsSync(path.join(root, '.teenva', 'plan.json')), false);
 			assert.equal(readFileSync(path.join(root, '.teenva', 'rules', 'own.md'), 'utf8'), 'rule');
+			assert.equal(readFileSync(path.join(root, '.teenva', 'memories.md'), 'utf8'), 'memory');
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 			rmSync(workspaceStateDir(root), { recursive: true, force: true });

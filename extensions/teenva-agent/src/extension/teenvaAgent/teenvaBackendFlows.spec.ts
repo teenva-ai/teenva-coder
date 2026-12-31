@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { BackendBoost } from '../../../../../teenva-agent/src/backend-boost.ts';
+import { planFilePath } from '../../../../../teenva-agent/src/workspace-state.ts';
 import {
 	ErrorFixTracker,
 	OverviewCache,
@@ -160,8 +161,8 @@ describe('plan persistence and resume (4.3.B2)', () => {
 		expect(calls[0].body.repo_id).toBe('repo1');
 		expect(JSON.stringify(calls[0].body)).not.toContain('abcdef12345');
 		expect((calls[0].body.steps as Array<{ status: string }>)[0].status).toBe('done');
-		const local = JSON.parse(await readFile(path.join(root, '.teenva', 'plan.json'), 'utf8')) as { plan_id?: string; steps: unknown[] };
-		await vi.waitFor(async () => expect(JSON.parse(await readFile(path.join(root, '.teenva', 'plan.json'), 'utf8')).plan_id).toBe('p1'));
+		const local = JSON.parse(await readFile(planFilePath(root), 'utf8')) as { plan_id?: string; steps: unknown[] };
+		await vi.waitFor(async () => expect(JSON.parse(await readFile(planFilePath(root), 'utf8')).plan_id).toBe('p1'));
 		expect(local.steps).toHaveLength(2);
 		// The same plan again is not sent again; the next revision reuses the plan id.
 		sync.note(root, 'repo1', plan('completed'));
@@ -179,7 +180,7 @@ describe('plan persistence and resume (4.3.B2)', () => {
 		sync.note(root, 'repo1', planFromToolCall('manage_todo_list', todoCall([{ id: 1, title: 'Do it', status: 'in-progress' }]))!);
 		await sync.flush();
 		expect(calls).toHaveLength(0);
-		const local = JSON.parse(await readFile(path.join(root, '.teenva', 'plan.json'), 'utf8')) as { steps: Array<{ status: string }> };
+		const local = JSON.parse(await readFile(planFilePath(root), 'utf8')) as { steps: Array<{ status: string }> };
 		expect(local.steps[0].status).toBe('in_progress');
 	});
 
@@ -187,7 +188,7 @@ describe('plan persistence and resume (4.3.B2)', () => {
 		const { boost } = stubBoost(() => undefined, false);
 		expect(await loadResumePlan(root, 'repo1', boost)).toBeUndefined();
 		await mkdir(path.join(root, '.teenva'), { recursive: true });
-		await writeFile(path.join(root, '.teenva', 'plan.json'), JSON.stringify({
+		await writeFile(planFilePath(root), JSON.stringify({
 			version: 1, title: 'Plan: retries', updated_at: 5_000,
 			steps: [{ id: '1', text: 'Add helper', status: 'done' }, { id: '2', text: 'Wire handler', status: 'in_progress' }, { id: '3', text: 'Tests', status: 'pending' }],
 		}));
@@ -202,7 +203,7 @@ describe('plan persistence and resume (4.3.B2)', () => {
 
 	test('resume block: the newer plan wins and a finished plan gives nothing', async () => {
 		await mkdir(path.join(root, '.teenva'), { recursive: true });
-		await writeFile(path.join(root, '.teenva', 'plan.json'), JSON.stringify({ version: 1, title: 'Old local', updated_at: 1_000, steps: [{ id: '1', text: 'Local step', status: 'pending' }] }));
+		await writeFile(planFilePath(root), JSON.stringify({ version: 1, title: 'Old local', updated_at: 1_000, steps: [{ id: '1', text: 'Local step', status: 'pending' }] }));
 		const newer = stubBoost(() => ({ plan: { plan_id: 'srv', revision: 3, title: 'Server plan', updated_at: 2_000_000_000, steps: [{ id: '1', text: 'Server step', status: 'pending' }] } }));
 		const plan = await loadResumePlan(root, 'repo1', newer.boost);
 		expect(plan?.plan_id).toBe('srv');
@@ -215,7 +216,7 @@ describe('plan persistence and resume (4.3.B2)', () => {
 
 	test('a slow backend does not hold up session start; the local plan is used', async () => {
 		await mkdir(path.join(root, '.teenva'), { recursive: true });
-		await writeFile(path.join(root, '.teenva', 'plan.json'), JSON.stringify({ version: 1, title: 'Local', updated_at: 1, steps: [{ id: '1', text: 'Local step', status: 'pending' }] }));
+		await writeFile(planFilePath(root), JSON.stringify({ version: 1, title: 'Local', updated_at: 1, steps: [{ id: '1', text: 'Local step', status: 'pending' }] }));
 		const { boost } = stubBoost(() => new Promise(() => undefined));
 		const started = Date.now();
 		const plan = await loadResumePlan(root, 'repo1', boost, 50);
@@ -225,7 +226,7 @@ describe('plan persistence and resume (4.3.B2)', () => {
 
 	test('leftover steps stay out of resume unless the user asks to continue', async () => {
 		await mkdir(path.join(root, '.teenva'), { recursive: true });
-		await writeFile(path.join(root, '.teenva', 'plan.json'), JSON.stringify({
+		await writeFile(planFilePath(root), JSON.stringify({
 			version: 1, title: 'Plan: report', updated_at: 5_000,
 			steps: [{ id: '1', text: 'Write the summary', status: 'leftover' }],
 		}));

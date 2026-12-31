@@ -3,7 +3,7 @@
  * the same way the editor keeps workspace details outside the repository.
  *
  * Project files stay in the workspace: `.teenva/rules`, `.teenva/skills`, `.teenva/memories.md`,
- * `.teenva/knowledge`, and the other files a project may want to commit.
+ * `.teenva/knowledge`, and `.teenvaignore`. Everything else Coder generates stays in this user folder.
  *
  * Override the home with `TEENVA_HOME`. Tests use a temporary home so they do not write into
  * the real user folder.
@@ -57,6 +57,26 @@ export function sessionMetricsPath(workspaceRoot: string, sessionId: string): st
 	return path.join(workspaceSessionsDir(workspaceRoot), `${sessionId}.metrics.jsonl`);
 }
 
+export function architectureCachePath(workspaceRoot: string): string {
+	return path.join(workspaceStateDir(workspaceRoot), 'architecture.json');
+}
+
+export function planFilePath(workspaceRoot: string): string {
+	return path.join(workspaceStateDir(workspaceRoot), 'plan.json');
+}
+
+export function workspaceAudioDir(workspaceRoot: string): string {
+	return path.join(workspaceStateDir(workspaceRoot), 'audio');
+}
+
+export function designSpecPath(workspaceRoot: string): string {
+	return path.join(workspaceStateDir(workspaceRoot), 'design-spec.png');
+}
+
+export function scheduleFilePath(workspaceRoot: string): string {
+	return path.join(workspaceStateDir(workspaceRoot), 'schedule.json');
+}
+
 /** True when `target` is this workspace's generated state, which the project itself does not contain. */
 export function isWorkspaceStatePath(workspaceRoot: string, target: string): boolean {
 	const state = path.resolve(workspaceStateDir(workspaceRoot));
@@ -74,6 +94,14 @@ function migrateLegacyState(workspaceRoot: string, stateDir: string): void {
 	const root = path.resolve(workspaceRoot);
 	moveLegacy(path.join(root, '.teenva', 'index'), path.join(stateDir, 'index'));
 	moveLegacy(path.join(root, '.teenva', 'sessions'), path.join(stateDir, 'sessions'));
+	moveLegacy(path.join(root, '.teenva', 'audio'), path.join(stateDir, 'audio'));
+	for (const name of ['architecture.json', 'plan.json', 'design-spec.png', 'schedule.json', 'search-index.json']) {
+		moveLegacy(path.join(root, '.teenva', name), path.join(stateDir, name));
+	}
+	for (const name of ['harness', 'harness-live', 'harness-knowledge', 'harness-lesson-eval', 'decision-gate']) {
+		moveLegacy(path.join(root, '.teenva', name), path.join(stateDir, name));
+	}
+	removeGeneratedLeftovers(path.join(root, '.teenva'), stateDir);
 	try {
 		mkdirSync(stateDir, { recursive: true });
 		const marker = path.join(stateDir, 'workspace.json');
@@ -101,6 +129,32 @@ function moveLegacy(from: string, to: string): void {
 		}
 	}
 	removeEmptyLegacyParent(path.dirname(from));
+}
+
+const GENERATED_LEFTOVERS = new Set([
+	'index', 'sessions', 'audio', 'architecture.json', 'plan.json', 'design-spec.png', 'schedule.json', 'search-index.json',
+	'harness', 'harness-live', 'harness-knowledge', 'harness-lesson-eval', 'decision-gate',
+]);
+
+/** If the new folder already has the file, drop the copy that is still inside the project. */
+function removeGeneratedLeftovers(teenvaDir: string, stateDir: string): void {
+	let names: string[] = [];
+	try {
+		names = readdirSync(teenvaDir);
+	} catch {
+		return;
+	}
+	for (const name of names) {
+		if (!GENERATED_LEFTOVERS.has(name) || !existsSync(path.join(stateDir, name))) {
+			continue;
+		}
+		try {
+			rmSync(path.join(teenvaDir, name), { recursive: true, force: true });
+		} catch {
+			// A locked file stays until the next open.
+		}
+	}
+	removeEmptyLegacyParent(teenvaDir);
 }
 
 function removeEmptyLegacyParent(dir: string): void {

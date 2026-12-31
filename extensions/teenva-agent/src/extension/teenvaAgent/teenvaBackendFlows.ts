@@ -22,6 +22,7 @@ import {
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
 import { CHECK_TOOL_NAMES, canonicalToolName } from '../../../../../teenva-agent/src/verification.ts';
 import { writtenPaths } from '../../../../../teenva-agent/src/workspace-boundary.ts';
+import { planFilePath } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { PreRetrievalCache } from './preRetrieval';
 
 /**
@@ -202,7 +203,6 @@ export class RequirementsPrePass {
 // 4.3.B2 plan persistence and resume
 // ---------------------------------------------------------------------------------------------
 
-export const PLAN_FILE = path.join('.teenva', 'plan.json');
 export const PLAN_SAVE_DEBOUNCE_MS = 2_000;
 /** The longest session start waits for the backend's stored plan. The local file answers instantly either way. */
 export const PLAN_RESUME_TIMEOUT_MS = 2_500;
@@ -299,7 +299,7 @@ interface LocalPlanFile extends PlanSnapshot {
 
 export async function readLocalPlan(root: string): Promise<(PlanSnapshot & { plan_id?: string; updatedAt: number }) | undefined> {
 	try {
-		const parsed = JSON.parse(await readFile(path.join(root, PLAN_FILE), 'utf8')) as Partial<LocalPlanFile>;
+		const parsed = JSON.parse(await readFile(planFilePath(root), 'utf8')) as Partial<LocalPlanFile>;
 		if (!parsed || !Array.isArray(parsed.steps) || typeof parsed.title !== 'string') {
 			return undefined;
 		}
@@ -311,7 +311,7 @@ export async function readLocalPlan(root: string): Promise<(PlanSnapshot & { pla
 }
 
 async function writeLocalPlan(root: string, plan: PlanSnapshot, planId: string | undefined, now: number): Promise<void> {
-	const file = path.join(root, PLAN_FILE);
+	const file = planFilePath(root);
 	const body: LocalPlanFile = { version: 1, ...(planId ? { plan_id: planId } : {}), title: plan.title, steps: plan.steps, updated_at: now };
 	try {
 		await mkdir(path.dirname(file), { recursive: true });
@@ -345,7 +345,7 @@ interface PendingPlan {
 
 /**
  * Saves the agent's todo list. Each change restarts a short timer; when it fires the plan goes to
- * `.teenva/plan.json` (always, so resume works offline) and, when the backend is available, to `savePlan`. Best
+ * the workspace plan file (always, so resume works offline) and, when the backend is available, to `savePlan`. Best
  * effort: nothing here throws or blocks a tool result.
  */
 export class PlanSync {
@@ -420,7 +420,7 @@ export interface ResumePlan extends PlanSnapshot {
 
 /**
  * The newest saved plan that still has open steps: the backend's (when signed in and the setting is on, waiting at
- * most `timeoutMs`) or the local `.teenva/plan.json`. Undefined when there is nothing to resume.
+ * most `timeoutMs`) or the local plan file. Undefined when there is nothing to resume.
  */
 export async function loadResumePlan(root: string, repoId: string, boost: BackendBoost, timeoutMs = PLAN_RESUME_TIMEOUT_MS, query?: string): Promise<ResumePlan | undefined> {
 	const [local, remote] = await Promise.all([

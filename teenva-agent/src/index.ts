@@ -171,7 +171,7 @@ export { prepareCloudRun } from './cloud.ts';
 export { DiskHost } from './disk-host.ts';
 export { parseAllowlist, parseSchedule, scheduleBlockReason } from './schedule.ts';
 export { compactionBudget, estimateTokens, INPUT_WINDOW, parseCompactCommand, parseSessionLog, SESSION_SUMMARY_PREFIX, sessionLogPath, sessionLogRelative } from './compaction.ts';
-export { isWorkspaceStatePath, sessionMetricsPath, teenvaHome, workspaceIndexDir, workspaceSessionsDir, workspaceStateDir, workspaceStateId } from './workspace-state.ts';
+export { architectureCachePath, designSpecPath, isWorkspaceStatePath, planFilePath, scheduleFilePath, sessionMetricsPath, teenvaHome, workspaceAudioDir, workspaceIndexDir, workspaceSessionsDir, workspaceStateDir, workspaceStateId } from './workspace-state.ts';
 export { inspectRepeatedCall, toolCallSignature } from './loop-detection.ts';
 export { MemoryHost } from './memory-host.ts';
 export { goalFromPrompt, goalPrompt } from './goals.ts';

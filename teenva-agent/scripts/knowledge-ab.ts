@@ -20,6 +20,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { getKnowledgeService } from '../src/knowledge/service.ts';
+import { teenvaHome } from '../src/workspace-state.ts';
 import { normalizeInjectionMode } from '../src/knowledge/protocol.ts';
 import { liveHarnessConfig, liveHarnessModel } from '../src/harness/live.ts';
 import { loadHarnessTasks } from '../src/harness/loader.ts';
@@ -31,7 +32,7 @@ import type { HarnessKnowledgeMode, HarnessTask } from '../src/harness/types.ts'
 /** The only model the A/B may run against. */
 export const AB_MODEL = 'teenva-ai';
 export const DEFAULT_TASKS_DIR = 'harness-live-knowledge';
-export const DEFAULT_OUT_DIR = '.teenva/harness-knowledge';
+export const DEFAULT_OUT_DIR = path.join(teenvaHome(), 'harness-knowledge');
 
 export interface AbCliOptions {
 	runs: number;

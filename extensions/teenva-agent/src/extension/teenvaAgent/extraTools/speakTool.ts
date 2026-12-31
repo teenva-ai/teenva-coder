@@ -9,7 +9,8 @@ import { CancellationToken, LanguageModelToolInvocationOptions, LanguageModelToo
 import { remoteText } from '../../../../../../teenva-agent/src/remote.ts';
 import { ToolName } from '../../tools/common/toolNames';
 import { ICopilotTool, ToolRegistry } from '../../tools/common/toolsRegistry';
-import { blockedChatMode, postTeenvaSpeech, resolveWorkspaceFile, textResult, toolOff, workspaceRoot } from './support';
+import { workspaceAudioDir } from '../../../../../../teenva-agent/src/workspace-state.ts';
+import { blockedChatMode, postTeenvaSpeech, textResult, toolOff, workspaceRoot } from './support';
 
 interface ISpeakParams {
 	text?: string;
@@ -49,14 +50,10 @@ class SpeakTool implements ICopilotTool<ISpeakParams> {
 			return textResult(parsed.ok ? `The server returned ${response.status}: ${response.text.slice(0, 500)}` : parsed.error);
 		}
 		const extension = response.contentType.includes('wav') ? 'wav' : 'mp3';
-		const relative = `.teenva/audio/speech-${Date.now()}.${extension}`;
-		const resolved = resolveWorkspaceFile(root, relative);
-		if (typeof resolved !== 'string') {
-			return textResult(resolved.error);
-		}
+		const resolved = path.join(workspaceAudioDir(root), `speech-${Date.now()}.${extension}`);
 		await mkdir(path.dirname(resolved), { recursive: true });
 		await writeFile(resolved, response.bytes);
-		return textResult(`Wrote ${relative} (${response.bytes.byteLength} bytes).`);
+		return textResult(`Wrote ${resolved} (${response.bytes.byteLength} bytes).`);
 	}
 }
 

@@ -12,6 +12,7 @@ import { setKnowledgeServiceFactory } from './knowledge/provider.ts';
 import { runAgent } from './runtime.ts';
 import { parseAllowlist, parseSchedule, scheduleBlockReason } from './schedule.ts';
 import type { AgentMode, AgentModel, Message, RunOptions, TeenvaHost, ToolEvent } from './types.ts';
+import { scheduleFilePath } from './workspace-state.ts';
 
 export interface CliIo {
 	stdout: (text: string) => void;
@@ -29,7 +30,7 @@ export interface CliDeps {
 export async function runCli(argv: string[], io: CliIo, deps: CliDeps = {}): Promise<number> {
 	const command = argv[0];
 	if (!command || command === '--help' || command === 'help') {
-		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug] [--yes] [--quiet] [--allow-dir folder] [--knowledge on|digest-only|off]\nteenva chat [--root dir] [--mode ...] [--yes] [--quiet] [--allow-dir folder]   one message per line, the conversation goes on, /exit ends it\n  --yes    run every command and delete without asking\n  --quiet  do not show the steps\n  --allow-dir folder  also read and change files in this folder outside the project, can be given more than once\nteenva schedule --file .teenva/schedule.json [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
+		io.stdout('teenva run --message <text> [--root dir] [--mode ask|plan|agent|debug] [--yes] [--quiet] [--allow-dir folder] [--knowledge on|digest-only|off]\nteenva chat [--root dir] [--mode ...] [--yes] [--quiet] [--allow-dir folder]   one message per line, the conversation goes on, /exit ends it\n  --yes    run every command and delete without asking\n  --quiet  do not show the steps\n  --allow-dir folder  also read and change files in this folder outside the project, can be given more than once\nteenva schedule --file <schedule.json> [--allow a,b]\nteenva cloud --message <text> --review-url <url>\n');
 		return command ? 0 : 2;
 	}
 	const root = readFlag(argv, '--root') ?? io.env.TEENVA_ROOT ?? process.cwd();
@@ -148,8 +149,8 @@ function showStep(io: CliIo, event: ToolEvent): void {
 }
 
 async function runSchedule(argv: string[], io: CliIo, host: TeenvaHost, model: AgentModel | undefined): Promise<number> {
-	const file = readFlag(argv, '--file') ?? '.teenva/schedule.json';
-	const target = path.resolve(host.workspaceRoot, file);
+	const file = readFlag(argv, '--file') ?? scheduleFilePath(host.workspaceRoot);
+	const target = path.isAbsolute(file) ? file : path.resolve(host.workspaceRoot, file);
 	let raw = '';
 	try {
 		raw = await host.readFile(target);

@@ -29,7 +29,7 @@ import { redactSecrets } from './secrets.ts';
 import type { ToolResultCache } from './tool-cache.ts';
 import type { AgentMode, Goal, Message, RunOptions, Skill, TeenvaHost, ToolOutcome, UserQuestion } from './types.ts';
 import { isInsideRoots, toolBoundaryReason } from './workspace-boundary.ts';
-import { isWorkspaceStatePath } from './workspace-state.ts';
+import { isWorkspaceStatePath, workspaceAudioDir } from './workspace-state.ts';
 import { commitMessageTool, gitCommitTool, type CommitDeps } from './commit-tool.ts';
 import { searchGlobMatches } from './search-glob.ts';
 import { parsePorcelain, runTestsTool, type TestToolHost } from './test-tool.ts';
@@ -1097,13 +1097,9 @@ async function speak(input: Record<string, unknown>, ctx: ToolContext): Promise<
 		return { success: false, output: `The server returned ${response.status}` };
 	}
 	const extension = response.contentType.includes('wav') ? 'wav' : 'mp3';
-	const relative = `.teenva/audio/speech-${Date.now()}.${extension}`;
-	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, relative);
-	if (typeof resolved !== 'string') {
-		return { success: false, output: resolved.error };
-	}
+	const resolved = path.join(workspaceAudioDir(ctx.host.workspaceRoot), `speech-${Date.now()}.${extension}`);
 	await ctx.host.writeBytes(resolved, response.bytes);
-	return { success: true, output: `Wrote ${relative} (${response.bytes.byteLength} bytes).`, paths: [relative] };
+	return { success: true, output: `Wrote ${resolved} (${response.bytes.byteLength} bytes).`, paths: [resolved] };
 }
 
 async function loadWorkspaceBytes(filePath: string, ctx: ToolContext): Promise<{ name: string; type: string; bytes: Uint8Array } | { error: string }> {

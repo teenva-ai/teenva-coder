@@ -8,6 +8,7 @@ import { runHarness } from './runner.ts';
 import { formatScorePercent } from './score.ts';
 import { writeHarnessReports } from './write-report.ts';
 import type { FailureLabel, HarnessScorecard, ToolStep } from './types.ts';
+import { teenvaHome } from '../workspace-state.ts';
 
 /**
  * P0-C.7.F2: after verify/nudge fixes, decide whether remaining live failures need a stronger
@@ -207,7 +208,7 @@ export async function writeDecisionGateArtifacts(
 /** CLI: evaluate an existing scorecard, or run live harness then gate. */
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
 	const outIndex = argv.indexOf('--out');
-	const outDir = path.resolve(outIndex >= 0 && argv[outIndex + 1] ? argv[outIndex + 1] : '.teenva/decision-gate');
+	const outDir = path.resolve(outIndex >= 0 && argv[outIndex + 1] ? argv[outIndex + 1] : path.join(teenvaHome(), 'decision-gate'));
 	const scoreIndex = argv.indexOf('--scorecard');
 	const scorePath = scoreIndex >= 0 && argv[scoreIndex + 1] ? path.resolve(argv[scoreIndex + 1]) : undefined;
 	const minPassIndex = argv.indexOf('--min-pass');

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { describe, it } from 'node:test';
+import { designSpecPath } from '../src/workspace-state.ts';
 import { MemoryHost } from '../src/memory-host.ts';
 import type { BrowserRequest, BrowserResult, TeenvaHost } from '../src/types.ts';
 import {
@@ -328,7 +330,7 @@ const TINY_PNG = Uint8Array.from(Buffer.from(
 
 function hostWithDesignSpec(browserFn?: (request: BrowserRequest) => Promise<BrowserResult>): TeenvaHost {
 	const host = new MemoryHost('/repo');
-	host.bytes.set('/repo/.teenva/design-spec.png', TINY_PNG);
+	host.bytes.set(designSpecPath('/repo'), TINY_PNG);
 	host.files.set('/repo/src/ui.html', '<!DOCTYPE html><html><body><h1>Hi</h1></body></html>\n');
 	if (browserFn) {
 		host.browser = browserFn;
@@ -427,6 +429,7 @@ describe('verification: design-spec check (5.9.F2)', () => {
 		assert.equal(await designSpecFinishNote({ tracker, host: new MemoryHost('/repo') }), undefined);
 		tracker.afterTool('edit', { path: 'src/Card.tsx', old: '', new: 'x' }, 'ok', false);
 		assert.equal(await designSpecFinishNote({ tracker, host: new MemoryHost('/repo') }), undefined);
-		assert.equal(DEFAULT_DESIGN_SPEC_PATH, '.teenva/design-spec.png');
+		assert.equal(DEFAULT_DESIGN_SPEC_PATH, 'design-spec.png');
+		assert.equal(designSpecPath('/repo').includes(`${path.sep}.teenva${path.sep}`), false);
 	});
 });

@@ -191,7 +191,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
 	},
 	{
 		name: 'speak',
-		description: 'Synthesize speech on the server CPU and write the audio under .teenva/audio/. Returns the file path. Does not put the audio bytes into the conversation.',
+		description: 'Synthesize speech on the server CPU and write the audio outside the project. Returns the file path. Does not put the audio bytes into the conversation.',
 		inputSchema: objectSchema({
 			text: { type: 'string' },
 		}, ['text']),

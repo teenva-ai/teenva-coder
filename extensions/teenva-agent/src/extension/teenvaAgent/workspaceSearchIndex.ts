@@ -3,11 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import {
 	CodeIndexStore,
 	SCAVENGE_MODEL_ID,
+	architectureCachePath,
 	codeIndexDbPath,
 	loadIgnoreFromFiles,
 	recordRetrievalLatency,
@@ -39,7 +41,6 @@ const EXCLUDE = vscodeExcludeGlob(['**/.teenva/**']);
 const WATCH_DEBOUNCE_MS = 700;
 /** More changed paths than this in one burst (a branch switch, a codegen run) trigger one full pass instead. */
 const WATCH_BURST_LIMIT = 300;
-const ARCHITECTURE_CACHE = path.join('.teenva', 'architecture.json');
 
 let store: CodeIndexStore | undefined;
 let builtFor: string | undefined;
@@ -160,7 +161,7 @@ export function workspaceIndexCoverage(root: string | undefined): ScanCoverage |
 
 /**
  * Architecture derived from the import graph: module clusters, entrypoints, hub files and circular imports.
- * Uses the live index when it is built; otherwise the summary cached in `.teenva/architecture.json`.
+ * Uses the live index when it is built; otherwise the summary cached outside the project.
  */
 export async function workspaceArchitecture(root: string): Promise<ArchitectureInfo | undefined> {
 	await primeSummaryFromCache(root);
@@ -188,14 +189,14 @@ interface ArchitectureCacheFile {
 
 async function readArchitectureCache(root: string): Promise<ArchitectureCacheFile | undefined> {
 	try {
-		const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(path.join(root, ARCHITECTURE_CACHE)));
-		return JSON.parse(new TextDecoder().decode(bytes)) as ArchitectureCacheFile;
+		const bytes = await readFile(architectureCachePath(root), 'utf8');
+		return JSON.parse(bytes) as ArchitectureCacheFile;
 	} catch {
 		return undefined;
 	}
 }
 
-/** After a restart the last summary comes back from `.teenva/architecture.json` without a model call. */
+/** After a restart the last summary comes back from the workspace cache without a model call. */
 async function primeSummaryFromCache(root: string): Promise<void> {
 	if (remoteSummary?.root === root || !teenvaRemoteArchitectureSummary()) {
 		return;
@@ -220,8 +221,9 @@ async function saveArchitectureCache(root: string, index: CodeIndexStore): Promi
 		...(summary ? { summary: summary.text, summaryHash: summary.hash, summaryAt: new Date(summary.checkedAt).toISOString() } : {}),
 	});
 	try {
-		await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.join(root, '.teenva')));
-		await vscode.workspace.fs.writeFile(vscode.Uri.file(path.join(root, ARCHITECTURE_CACHE)), new TextEncoder().encode(body));
+		const cache = architectureCachePath(root);
+		await mkdir(path.dirname(cache), { recursive: true });
+		await writeFile(cache, body, 'utf8');
 	} catch {
 		// The cache is an optimisation. A read-only workspace just recomputes it.
 	}

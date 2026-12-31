@@ -1101,8 +1101,8 @@
         "icon": "$(megaphone)",
         "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
-        "userDescription": "Synthesize speech and write it under .teenva/audio",
-        "modelDescription": "Synthesize speech on the server CPU and write the audio under .teenva/audio/. Returns the file path. Does not put the audio bytes into the conversation or send them to the GPU.",
+        "userDescription": "Synthesize speech and write it outside the project",
+        "modelDescription": "Synthesize speech on the server CPU and write the audio outside the project. Returns the file path. Does not put the audio bytes into the conversation or send them to the GPU.",
         "tags": [],
         "inputSchema": {
           "type": "object",

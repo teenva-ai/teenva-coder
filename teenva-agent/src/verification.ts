@@ -5,6 +5,7 @@ import { RenameLedger, publishRenameLedger, renameHint } from './rename-check.ts
 import { remoteJson, remoteText, type RemoteClient } from './remote.ts';
 import type { MessageImage, TeenvaHost } from './types.ts';
 import { writtenPaths } from './workspace-boundary.ts';
+import { designSpecPath } from './workspace-state.ts';
 
 /**
  * Tracks whether the model checked its own work. Three problems come from skipping that:
@@ -217,7 +218,7 @@ interface LastCheck {
 }
 
 /** Workspace-relative design/spec image used by the UI visual check (5.9.F2). */
-export const DEFAULT_DESIGN_SPEC_PATH = '.teenva/design-spec.png';
+export const DEFAULT_DESIGN_SPEC_PATH = 'design-spec.png';
 
 /** Extensions that count as UI for the design-spec check. Docs and binary assets are excluded. */
 export const UI_PATH_RE = /\.(tsx|jsx|svelte|vue|css|scss|sass|less|html)$/i;
@@ -258,7 +259,7 @@ export interface VerificationOptions {
 	 */
 	symbolLocations?: (symbol: string) => SymbolLocations | undefined;
 	/**
-	 * Design/spec image path (workspace-relative) for the UI visual check. Default `.teenva/design-spec.png`.
+	 * Design/spec image path for the UI visual check. Default is the workspace design image outside the project.
 	 * Pass `false` to disable even when the file exists.
 	 */
 	designSpecPath?: string | false;
@@ -1141,7 +1142,11 @@ export async function runDesignSpecCheck(input: {
 		return { status: 'skipped', note: 'design-spec check skipped: no UI files were written.' };
 	}
 	const rel = input.designSpecPath ?? DEFAULT_DESIGN_SPEC_PATH;
-	const abs = path.isAbsolute(rel) ? rel : path.resolve(input.host.workspaceRoot, rel);
+	const abs = path.isAbsolute(rel)
+		? rel
+		: rel === DEFAULT_DESIGN_SPEC_PATH
+			? designSpecPath(input.host.workspaceRoot)
+			: path.resolve(input.host.workspaceRoot, rel);
 	const designBytes = await readHostBytes(input.host, abs);
 	if (!designBytes) {
 		return { status: 'skipped', note: `design-spec check skipped: no design image at ${rel}.` };

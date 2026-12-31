@@ -6,6 +6,7 @@ import { runHarness } from './runner.ts';
 import { builtinHarnessTasks } from './tasks.ts';
 import { writeHarnessReports } from './write-report.ts';
 import { normalizeInjectionMode } from '../knowledge/protocol.ts';
+import { teenvaHome } from '../workspace-state.ts';
 import type { HarnessKnowledgeOptions } from './types.ts';
 
 /**
@@ -31,7 +32,7 @@ export function harnessKnowledgeFromEnv(env: NodeJS.ProcessEnv = process.env): H
 /** `npm run harness`: run built-in + fixture tasks, write reports, exit 1 on any failure. */
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
 	const outIndex = argv.indexOf('--out');
-	const outDir = path.resolve(outIndex >= 0 && argv[outIndex + 1] ? argv[outIndex + 1] : '.teenva/harness');
+	const outDir = path.resolve(outIndex >= 0 && argv[outIndex + 1] ? argv[outIndex + 1] : path.join(teenvaHome(), 'harness'));
 	const dirIndex = argv.indexOf('--tasks');
 	const fixtureDir = dirIndex >= 0 && argv[dirIndex + 1] ? path.resolve(argv[dirIndex + 1]) : undefined;
 
