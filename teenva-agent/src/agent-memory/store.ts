@@ -3,7 +3,7 @@ import path from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import type { PathCatalog } from '../code-index/expand.ts';
-import { CODE_INDEX_DIR } from '../code-index/schema.ts';
+import { workspaceIndexDir } from '../workspace-state.ts';
 import type { Link } from './graph.ts';
 import type { IndexedSymbol } from './index-source.ts';
 
@@ -88,7 +88,7 @@ export class MemoryStore {
 
 	/** Opens the database of a workspace. Undefined when it cannot be used. */
 	static open(root: string): MemoryStore | undefined {
-		const file = path.join(root, '.teenva', CODE_INDEX_DIR, MEMORY_DB_NAME);
+		const file = path.join(workspaceIndexDir(root), MEMORY_DB_NAME);
 		try {
 			mkdirSync(path.dirname(file), { recursive: true });
 			let store: MemoryStore;

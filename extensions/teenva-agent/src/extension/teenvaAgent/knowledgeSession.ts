@@ -7,7 +7,7 @@ import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import type { KnowledgeService } from '../../../../../teenva-agent/src/knowledge/api.ts';
 import { approxTokens, BEST_PRACTICES_TOOL, type KnowledgeInjectionMode } from '../../../../../teenva-agent/src/knowledge/protocol.ts';
-import { KnowledgeSession, knowledgeStateRelative, type ToolResultInfo } from '../../../../../teenva-agent/src/knowledge/session.ts';
+import { KnowledgeSession, knowledgeStatePath, type ToolResultInfo } from '../../../../../teenva-agent/src/knowledge/session.ts';
 import type { TurnKnowledge } from '../../../../../teenva-agent/src/knowledge/turn.ts';
 
 /**
@@ -75,7 +75,7 @@ function safeId(sessionId: string): string {
 }
 
 function stateFile(root: string, sessionId: string): string {
-	return stateDir ? stateDir(root, sessionId) : path.join(root, knowledgeStateRelative(safeId(sessionId)));
+	return stateDir ? stateDir(root, sessionId) : knowledgeStatePath(root, safeId(sessionId));
 }
 
 function entryKey(root: string, sessionId: string): string {

@@ -8,6 +8,7 @@ import type { IgnoreRule } from './code-index/ignore.ts';
 import { detectPlatform, type PlatformInfo } from './platform-info.ts';
 import { searchGlobMatches } from './search-glob.ts';
 import { isInsideRoots } from './workspace-boundary.ts';
+import { workspaceStateDir } from './workspace-state.ts';
 import { chooseTerminalShell } from './terminal-shell.ts';
 import { TerminalBook, type CommandOutputEvent, type TerminalRunOptions } from './terminal-sessions.ts';
 import type { BrowserRequest, BrowserResult, Diagnostic, TeenvaHost } from './types.ts';
@@ -299,7 +300,7 @@ export class DiskHost implements TeenvaHost {
 
 	private inside(filePath: string, allowRoot = false): string {
 		const target = path.resolve(this.workspaceRoot, filePath);
-		const roots = [this.workspaceRoot, ...this.extraRoots];
+		const roots = [this.workspaceRoot, ...this.extraRoots, workspaceStateDir(this.workspaceRoot)];
 		if (!isInsideRoots(roots, target) || (!allowRoot && roots.includes(target))) {
 			throw new Error(`path is outside the workspace: ${filePath}`);
 		}

@@ -15,6 +15,7 @@ import { collectKnowledgeInfo, emptyKnowledgeInfo, recordRequests } from './know
 import { contextScores, runJudges } from './judges.ts';
 import { attachFakeBrowser, taskNeedsBrowser } from './fake-browser.ts';
 import { scriptModel } from './script-model.ts';
+import { sessionMetricsPath } from '../workspace-state.ts';
 import { aggregateScores } from './score.ts';
 import { buildHarnessRetrievalBlock, harnessRetrievalMode, prependRetrieval } from './retrieval.ts';
 import type { HarnessKnowledgeOptions, HarnessRunOptions, HarnessScorecard, HarnessTask, TaskRunResult, ToolStep } from './types.ts';
@@ -239,7 +240,7 @@ async function saveHarnessMetrics(host: MemoryHost, workspaceRoot: string, sessi
 	if (!HARNESS_METRICS_DIR) {
 		return;
 	}
-	const source = path.join(workspaceRoot, '.teenva', 'sessions', `${sessionId}.metrics.jsonl`);
+	const source = sessionMetricsPath(workspaceRoot, sessionId);
 	const content = host.files.get(source);
 	if (!content) {
 		return;

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { MemoryHost } from '../src/memory-host.ts';
 import { runAgent } from '../src/runtime.ts';
 import { parseMetricsJsonl, summarizeMetrics } from '../src/turn-timing.ts';
+import { sessionMetricsPath } from '../src/workspace-state.ts';
 import type { ModelClient, ModelRequest, ModelResponse } from '../src/types.ts';
 
 const profile = { id: 'teenva-ai', vision: false, maxInputTokens: 128_000, maxOutputTokens: 16_000 };
@@ -41,7 +42,7 @@ describe('standalone runtime metrics (P0-B.2.F2)', () => {
 		});
 		assert.equal(result.stopReason, 'finish');
 		assert.ok(result.sessionId);
-		const file = `/work/.teenva/sessions/${result.sessionId}.metrics.jsonl`;
+		const file = sessionMetricsPath('/work', result.sessionId!);
 		const text = host.files.get(file);
 		assert.ok(text, `missing metrics at ${file}; keys=${[...host.files.keys()].filter(k => k.includes('metrics')).join(',')}`);
 		const lines = parseMetricsJsonl(text);

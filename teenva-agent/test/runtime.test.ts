@@ -167,7 +167,8 @@ describe('agent loop', () => {
 		assert.match(retryText, /LATEST_REQUEST/);
 		assert.match(retryText, /Session summary\. Not a new request/);
 		assert.match(retryText, /OLD_TOPIC/);
-		assert.match([...workspace.files.keys()].join('\n'), /\.teenva\/sessions\/session-\d+\.jsonl/);
+		assert.match([...workspace.files.keys()].join('\n'), /session-\d+\.jsonl/);
+		assert.equal([...workspace.files.keys()].some(file => file.includes(`${path.sep}.teenva${path.sep}sessions${path.sep}`)), false);
 	});
 
 	it('summarizes a tool result from the current turn instead of leaving it in the tail', async () => {
@@ -363,7 +364,7 @@ describe('cursor-shaped phase 1 behavior', () => {
 		let reads = 0;
 		const original = workspace.readFile.bind(workspace);
 		workspace.readFile = async filePath => {
-			if (!filePath.includes('/.teenva/')) {
+			if (filePath.endsWith('shot.png')) {
 				reads++;
 			}
 			return original(filePath);

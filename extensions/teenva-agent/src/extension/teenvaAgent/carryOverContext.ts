@@ -9,11 +9,12 @@ import {
 	formatCarryOver,
 	readActivityLog,
 	validityOf,
+	workspaceSessionsDir,
 } from '../../../../../teenva-agent/src/index.ts';
 import type { TaskSnapshot } from '../../../../../teenva-agent/src/agent-memory/task-state.ts';
 
 function snapshotFile(root: string, sessionId: string): string {
-	return path.join(root, '.teenva', 'sessions', `${sessionId.replace(/[^\w.-]/g, '_')}.task.json`);
+	return path.join(workspaceSessionsDir(root), `${sessionId.replace(/[^\w.-]/g, '_')}.task.json`);
 }
 
 async function currentHashes(root: string, paths: readonly string[]): Promise<Map<string, string | undefined>> {

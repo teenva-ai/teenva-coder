@@ -98,7 +98,7 @@ let summaryInFlight = false;
 /** An existing summary is not re-requested more often than this. A repository changes faster than prose needs to. */
 const SUMMARY_REFRESH_MS = 10 * 60_000;
 
-/** Incremental SQLite code index at `.teenva/index/code.sqlite`. */
+/** Incremental SQLite code index stored outside the project. */
 export async function ensureWorkspaceCodeIndex(root: string): Promise<CodeIndexStore> {
 	ensureSaveListener();
 	if (store && builtFor === root) {
@@ -145,7 +145,7 @@ export async function loadWorkspaceSearchIndex(root: string): Promise<{ trustwor
 
 export function workspaceSearchIndexStatus(root: string | undefined): string {
 	if (!root || builtFor !== root || !store) {
-		return 'Index: empty. Open a folder to build .teenva/index/code.sqlite.';
+		return 'Index: empty. Open a folder to build the local code index.';
 	}
 	const neural = store.vectorStore.count();
 	const partial = coverage?.truncated ? ` PARTIAL: ${coverage.found}+ files matched, ${coverage.indexed} indexed (cap ${coverage.cap}; raise teenva.agent.indexFileCap).` : '';
@@ -336,7 +336,7 @@ async function queryRemoteCodeIndex(root: string, query: string): Promise<string
 /**
  * Backend rerank. On by default for a signed-in user, inside the latency budget `teenva.agent.remoteRerankMs`
  * (700 ms; 0 turns it off). Returns undefined (keep the local order) when signed out, slow, failing, or off.
- * Whether it was used and how long it took goes to `.teenva/index/retrieval.jsonl` as a `remote-rerank` line.
+ * Whether it was used and how long it took goes to the workspace retrieval log as a `remote-rerank` line.
  */
 export async function maybeRemoteRerank(
 	root: string,

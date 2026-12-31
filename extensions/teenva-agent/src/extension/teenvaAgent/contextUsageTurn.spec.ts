@@ -6,6 +6,7 @@
 import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { contextUsagePath } from '../../../../../teenva-agent/src/code-index/context-usage.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const state = { root: '' };
@@ -26,7 +27,6 @@ vi.mock('vscode', async importOriginal => {
 import { createCodingAgentTurn } from './codingAgentLoopPolicy';
 import { noteRetrievalForTurn } from './contextUsageBridge';
 
-const FILE = path.join('.teenva', 'index', 'context-usage.jsonl');
 
 beforeEach(() => {
 	state.root = mkdtempSync(path.join(tmpdir(), 'turn-usage-'));
@@ -46,7 +46,7 @@ async function runTurn(): Promise<void> {
 
 test('a turn writes the context usage line from a parked retrieval and a later read', async () => {
 	await runTurn();
-	const row = JSON.parse(readFileSync(path.join(state.root, FILE), 'utf8').trim()) as Record<string, number>;
+	const row = JSON.parse(readFileSync(contextUsagePath(state.root), 'utf8').trim()) as Record<string, number>;
 	expect(row.retrievals).toBe(1);
 	expect(row.retrievedFiles).toBe(2);
 	expect(row.readShare).toBe(0.5);
@@ -57,5 +57,5 @@ test('a turn writes the context usage line from a parked retrieval and a later r
 test('TEENVA_CONTEXT_USAGE=0 writes nothing', async () => {
 	process.env.TEENVA_CONTEXT_USAGE = '0';
 	await runTurn();
-	expect(existsSync(path.join(state.root, FILE))).toBe(false);
+	expect(existsSync(contextUsagePath(state.root))).toBe(false);
 });

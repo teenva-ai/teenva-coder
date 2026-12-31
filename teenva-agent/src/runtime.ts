@@ -17,7 +17,7 @@ import { CHECK_TOOL_NAMES, VerificationTracker, canonicalToolName, contentState,
 import { appendMetricsLine, buildMetricsFields, roundTimingFields } from './turn-timing.ts';
 import { BEST_PRACTICES_TOOL } from './knowledge/protocol.ts';
 import { maybeDecisionExemplarBlock } from './knowledge/decision-exemplars.ts';
-import { knowledgeStateRelative, KnowledgeSession } from './knowledge/session.ts';
+import { knowledgeStatePath, KnowledgeSession } from './knowledge/session.ts';
 import type { TurnKnowledge } from './knowledge/turn.ts';
 import { autoReviewNudge, autoReviewPrompt, autoReviewThreshold, hasReviewFindings, reviewDiffBlock } from './auto-review.ts';
 import { SubagentRegistry, type PendingChild, type SubagentProfile } from './subagents.ts';
@@ -119,7 +119,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 	const messages: Message[] = [...(options.initialMessages ?? [])];
 	const transcript: Message[] = [...messages];
 	const logId = options.sessionLogId ?? sessionId;
-	const historyPath = sessionLogRelative(logId);
+	const historyPath = sessionLogRelative(options.host.workspaceRoot, logId);
 	let workspaceNow: string | undefined;
 	let childLogs = 0;
 	const push = (message: Message) => {
@@ -897,7 +897,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 		}
 		if (knowledge && knowledge.ledger.shownIds().length + knowledge.ledger.changedFiles().length > 0) {
 			try {
-				await options.host.writeFile(path.join(options.host.workspaceRoot, knowledgeStateRelative(logId)), JSON.stringify(knowledge));
+				await options.host.writeFile(knowledgeStatePath(options.host.workspaceRoot, logId), JSON.stringify(knowledge));
 			} catch {
 				// The ledger is kept with the session when it can be; losing it only means a rule may be shown again.
 			}
@@ -925,7 +925,7 @@ async function runAgentHeld(given: RunOptions, sessionId: string, held: { tracke
 		try {
 			if (options.sessionId) {
 				try {
-					session.restore(JSON.parse(await options.host.readFile(path.join(options.host.workspaceRoot, knowledgeStateRelative(logId)))));
+					session.restore(JSON.parse(await options.host.readFile(knowledgeStatePath(options.host.workspaceRoot, logId))));
 				} catch {
 					// First run of this session: nothing to restore.
 				}

@@ -2735,6 +2735,11 @@
         "category": "Teenva AI"
       },
       {
+        "command": "teenva.ai.embeddingModelStatus",
+        "title": "Embedding Model Status",
+        "category": "Teenva AI"
+      },
+      {
         "command": "teenva.ai.installEmbeddingModel",
         "title": "Install Embedding Model",
         "category": "Teenva AI"
@@ -2747,6 +2752,11 @@
       {
         "command": "teenva.ai.installEmbeddingModelFromFolder",
         "title": "Install Embedding Model from Folder",
+        "category": "Teenva AI"
+      },
+      {
+        "command": "teenva.ai.cancelEmbeddingDownload",
+        "title": "Cancel Embedding Model Download",
         "category": "Teenva AI"
       },
       {

@@ -29,6 +29,7 @@ import { redactSecrets } from './secrets.ts';
 import type { ToolResultCache } from './tool-cache.ts';
 import type { AgentMode, Goal, Message, RunOptions, Skill, TeenvaHost, ToolOutcome, UserQuestion } from './types.ts';
 import { isInsideRoots, toolBoundaryReason } from './workspace-boundary.ts';
+import { isWorkspaceStatePath } from './workspace-state.ts';
 import { commitMessageTool, gitCommitTool, type CommitDeps } from './commit-tool.ts';
 import { searchGlobMatches } from './search-glob.ts';
 import { parsePorcelain, runTestsTool, type TestToolHost } from './test-tool.ts';
@@ -57,9 +58,9 @@ const AUDIO_TYPES: Record<string, string> = {
 };
 const RESULT_CAP = 32_000;
 
-export function resolveInWorkspace(root: string, inputPath: string, extraRoots: readonly string[] = []): string | { error: string } {
+export function resolveInWorkspace(root: string, inputPath: string, extraRoots: readonly string[] = [], allowStateRead = false): string | { error: string } {
 	const resolved = path.resolve(root, /^~(?=$|[\\/])/.test(inputPath) ? path.join(os.homedir(), inputPath.slice(1)) : inputPath);
-	if (isInsideRoots([root, ...extraRoots], resolved)) {
+	if (isInsideRoots([root, ...extraRoots], resolved) || (allowStateRead && isWorkspaceStatePath(root, resolved))) {
 		return resolved;
 	}
 	return { error: `path is outside the workspace: ${inputPath}. If the user asked for this place, tell them to allow the folder: --allow-dir <folder> in the CLI.` };
@@ -252,7 +253,7 @@ async function readFiles(input: Record<string, unknown>, ctx: ReaderContext): Pr
 		}
 		const record = entry as Record<string, unknown>;
 		const rel = String(record.path ?? '');
-		const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel, ctx.host.extraRoots);
+		const resolved = resolveInWorkspace(ctx.host.workspaceRoot, rel, ctx.host.extraRoots, true);
 		if (typeof resolved !== 'string') {
 			parts.push(`${rel}: ${resolved.error}`);
 			continue;
@@ -1106,7 +1107,7 @@ async function speak(input: Record<string, unknown>, ctx: ToolContext): Promise<
 }
 
 async function loadWorkspaceBytes(filePath: string, ctx: ToolContext): Promise<{ name: string; type: string; bytes: Uint8Array } | { error: string }> {
-	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, filePath);
+	const resolved = resolveInWorkspace(ctx.host.workspaceRoot, filePath, [], true);
 	if (typeof resolved !== 'string') {
 		return { error: resolved.error };
 	}

@@ -11,6 +11,7 @@ import './codingAgentPlanGuard';
 import './codingAgentFinishGate';
 import './teenvaSessionStatus';
 import { activityDraft, readActivityLog } from '../../../../../teenva-agent/src/activity-log.ts';
+import { workspaceSessionsDir } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -87,7 +88,7 @@ function registerTeenvaProbeCommand(): void {
 			void vscode.window.showWarningMessage('Open a folder to export the steps draft.');
 			return;
 		}
-		const dir = path.join(root, '.teenva', 'sessions');
+		const dir = workspaceSessionsDir(root);
 		let newest = '';
 		let newestTime = 0;
 		try {

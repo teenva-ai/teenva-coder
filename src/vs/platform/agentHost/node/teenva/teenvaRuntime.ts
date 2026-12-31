@@ -172,6 +172,7 @@ export interface ITeenvaRuntime {
 	needsBrowserTools(prompt: string): boolean;
 	teenvaProfile(profile: { id: string; vision: boolean; maxInputTokens?: number; maxOutputTokens?: number }): unknown;
 	readonly DiskHost: new (root: string, extraRoots?: readonly string[]) => ITeenvaDiskHost;
+	readonly workspaceSessionsDir?: (root: string) => string;
 	readonly SteerQueue: new () => ITeenvaSteerQueue;
 	readonly ModelError: new (message: string, kind: 'retryable' | 'auth' | 'overflow' | 'fatal') => Error;
 }

@@ -5,7 +5,6 @@ import { queryLooksLikeQuestion, rankChunks, type SearchChunk } from '../search-
 import {
 	CODE_INDEX_DDL,
 	CODE_INDEX_DB_NAME,
-	CODE_INDEX_DIR,
 	CODE_INDEX_EMBEDDER,
 	CODE_INDEX_NEURAL_EMBEDDER,
 	CODE_INDEX_SCHEMA_VERSION,
@@ -28,6 +27,7 @@ import {
 	type ExtractedRef,
 	type ExtractedSymbol,
 } from './extract.ts';
+import { workspaceIndexDir } from '../workspace-state.ts';
 import { createEmbedder, type Embedder } from './embeddings.ts';
 import {
 	emptyAliasResolver,
@@ -263,7 +263,7 @@ export class CodeIndexStore {
 	}
 
 	static openWorkspace(workspaceRoot: string, embedder?: Embedder, options?: CodeIndexOpenOptions): CodeIndexStore {
-		const dbPath = path.join(workspaceRoot, '.teenva', CODE_INDEX_DIR, CODE_INDEX_DB_NAME);
+		const dbPath = path.join(workspaceIndexDir(workspaceRoot), CODE_INDEX_DB_NAME);
 		const embed = embedder ?? createEmbedder();
 		const vectors = VectorStore.openWorkspace(workspaceRoot, embed.dims, embed.id || CODE_INDEX_NEURAL_EMBEDDER);
 		return new CodeIndexStore(dbPath, vectors, embed, workspaceRoot, options);
@@ -1560,7 +1560,7 @@ export function fuseLaneHits(lists: LaneHitLists, weights: LaneWeights, limit = 
 }
 
 export function codeIndexDbPath(workspaceRoot: string): string {
-	return path.join(workspaceRoot, '.teenva', CODE_INDEX_DIR, CODE_INDEX_DB_NAME);
+	return path.join(workspaceIndexDir(workspaceRoot), CODE_INDEX_DB_NAME);
 }
 
 function loadWorkspaceAliases(workspaceRoot: string, knownPaths?: ReadonlySet<string>): AliasResolver {

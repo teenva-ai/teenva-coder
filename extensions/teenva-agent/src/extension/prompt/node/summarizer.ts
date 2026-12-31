@@ -203,7 +203,8 @@ export class ChatSummarizerProvider implements vscode.ChatSummarizer {
 			if (summary.match(/^".*"$/)) {
 				summary = summary.slice(1, -1);
 			}
-			const historyPath = parentChatSessionId ? sessionLogRelative(parentChatSessionId) : '.teenva/sessions/<session>.jsonl';
+			const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+			const historyPath = parentChatSessionId && workspaceRoot ? sessionLogRelative(workspaceRoot, parentChatSessionId) : 'the session history file';
 			summary = sessionSummaryMessage(summary, historyPath).content;
 			return this.appendWorkspaceNow(summary, messages);
 		}

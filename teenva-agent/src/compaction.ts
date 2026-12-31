@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { AgentModel, Message, ToolCall } from './types.ts';
+import { workspaceSessionsDir } from './workspace-state.ts';
 
 /** Code is denser than prose. Two characters per token matches the API fitter. */
 const CHARS_PER_TOKEN = 2;
@@ -91,12 +92,13 @@ export function parseCompactCommand(text: string): { focus: string; fold: boolea
 	return { focus, fold: /\b(done|fold)\b/i.test(focus) };
 }
 
-export function sessionLogRelative(sessionId: string): string {
-	return `.teenva/sessions/${sessionId}.jsonl`;
+/** Path the model can re-read after compaction. Absolute, because the log sits outside the project. */
+export function sessionLogRelative(workspaceRoot: string, sessionId: string): string {
+	return sessionLogPath(workspaceRoot, sessionId);
 }
 
 export function sessionLogPath(workspaceRoot: string, sessionId: string): string {
-	return path.join(workspaceRoot, '.teenva', 'sessions', `${sessionId}.jsonl`);
+	return path.join(workspaceSessionsDir(workspaceRoot), `${sessionId}.jsonl`);
 }
 
 interface Group {

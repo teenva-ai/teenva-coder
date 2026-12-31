@@ -9,7 +9,7 @@ import {
 	approxTokens, BEST_PRACTICES_TOOL, buildSystemKnowledge, KNOWLEDGE_PROTOCOL, KNOWLEDGE_PROTOCOL_NO_TOOL, knowledgeBudgets, MIN_TURN_FLOOR, normalizeInjectionMode,
 } from '../src/knowledge/protocol.ts';
 import { setKnowledgeService } from '../src/knowledge/provider.ts';
-import { KnowledgeSession } from '../src/knowledge/session.ts';
+import { KnowledgeSession, knowledgeStatePath } from '../src/knowledge/session.ts';
 import { classifyPhase, MIN_ROOM_TOKENS, renderTurnBlock, shouldQueryTurn, startTurnQuery, TURN_HEADER, turnRoom } from '../src/knowledge/turn.ts';
 import { definitionsNamed } from '../src/tool-definitions.ts';
 import type { KnowledgeResult } from '../src/knowledge/api.ts';
@@ -314,7 +314,7 @@ describe('standalone prompt path', () => {
 		const host = workspace({ 'src/db.py': 'import sqlite3\n' });
 		const first = await run(host, [call('1', 'read_files', { files: [{ path: 'src/db.py' }] }), { text: 'done' }], { knowledge: { service }, sessionId: 'S-ledger' });
 		assert.match(toolTexts(first.result)[0], /Rules for src\/db\.py/);
-		const saved = host.files.get(`${ROOT}/.teenva/sessions/S-ledger.knowledge.json`);
+		const saved = host.files.get(knowledgeStatePath(ROOT, 'S-ledger'));
 		assert.ok(saved, 'ledger written next to the history file');
 		assert.match(saved, /SEC-INJ-001/);
 		const second = await run(host, [call('1', 'read_files', { files: [{ path: 'src/db.py' }] }), { text: 'done' }], { knowledge: { service }, sessionId: 'S-ledger' });

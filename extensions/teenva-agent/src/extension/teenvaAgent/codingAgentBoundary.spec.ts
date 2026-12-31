@@ -6,6 +6,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { sessionMetricsPath } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const state = {
@@ -170,7 +171,7 @@ test('the metrics line carries the per-round timing and token counts', async () 
 			providerInputTokens: 9000,
 			timing: { preFetchMs: 400, ttftMs: 2000, decodeMs: 2000, modelMs: 4000, gapMs: 800, promptTokens: 9000, completionTokens: 200, tokensPerSec: 100, cachedTokens: undefined },
 		});
-		const line = JSON.parse(readFileSync(path.join(dir, '.teenva', 'sessions', 'timing-session.metrics.jsonl'), 'utf8').trim());
+		const line = JSON.parse(readFileSync(sessionMetricsPath(dir, 'timing-session'), 'utf8').trim());
 		expect(line).toMatchObject({
 			turn: 2, stopReason: 'continue', providerInputTokens: 9000,
 			toolCounts: { read_file: 2, grep_search: 1 },
@@ -189,7 +190,7 @@ test('the metrics line is unchanged when no timing was measured', async () => {
 		state.folders = [dir];
 		const agent = createCodingAgentTurn('plain-session', dir, () => { });
 		await agent.appendTurnMetrics({ model: 'm', turn: 1, toolNames: [], stopReason: 'model_stop', retryClass: 'none' });
-		const line = JSON.parse(readFileSync(path.join(dir, '.teenva', 'sessions', 'plain-session.metrics.jsonl'), 'utf8').trim());
+		const line = JSON.parse(readFileSync(sessionMetricsPath(dir, 'plain-session'), 'utf8').trim());
 		expect('modelMs' in line).toBe(false);
 		expect(line.stopReason).toBe('model_stop');
 	} finally {
@@ -334,7 +335,7 @@ test('the metrics line carries buildOk and buildKind from the last build check (
 	try {
 		state.folders = [dir];
 		const agent = createCodingAgentTurn('build-session', dir, () => { });
-		const metrics = () => readFileSync(path.join(dir, '.teenva', 'sessions', 'build-session.metrics.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+		const metrics = () => readFileSync(sessionMetricsPath(dir, 'build-session'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
 		await agent.appendTurnMetrics({ model: 'm', turn: 1, toolNames: [], stopReason: 'continue', retryClass: 'none' });
 		await agent.settleToolResult({ id: 'b1', name: 'run_in_terminal', arguments: JSON.stringify({ command: 'npm run build' }), isEdit: false }, 'error TS2304: Cannot find name x', true, false);
 		await agent.appendTurnMetrics({ model: 'm', turn: 2, toolNames: [], stopReason: 'continue', retryClass: 'none' });

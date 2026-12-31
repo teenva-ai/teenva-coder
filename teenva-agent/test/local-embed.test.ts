@@ -9,6 +9,7 @@ import { cosine, l2, meanPool } from '../src/code-index/embed-math.ts';
 import { mergeSmallChunks, runEmbedQueue, skipNeuralPath } from '../src/code-index/embed-queue.ts';
 import { loadTokenizer } from '../src/code-index/hf-tokenizer.ts';
 import { createLocalEmbedder } from '../src/code-index/local-embedder.ts';
+import { ByteRate, formatByteSize, formatDownloadSpeed } from '../src/code-index/download-status.ts';
 import { installFromFolder, installModel, modelDir, removeModel } from '../src/code-index/model-install.ts';
 import { DOCUMENT_PREFIX, QUERY_PREFIX, SCAVENGE_DIMS, SCAVENGE_MODEL_ID } from '../src/code-index/model-manifest.ts';
 import { CodeIndexStore } from '../src/code-index/store.ts';
@@ -48,6 +49,14 @@ describe('local embeddings', () => {
 		assert.ok(tokenizer.encode(' hi', 8).ids.includes(4));
 	});
 
+	it('formats download size and speed', () => {
+		assert.equal(formatByteSize(1536), '1.5 KB');
+		assert.equal(formatDownloadSpeed(2.5 * 1024 * 1024), '2.5 MB/s');
+		const rate = new ByteRate();
+		assert.equal(rate.update(0, 1_000), 0);
+		assert.equal(rate.update(1024 * 1024, 2_000), 1024 * 1024);
+	});
+
 	it('mean-pools and normalizes', () => {
 		const hidden = Float32Array.from([1, 0, 0, 1]);
 		const pooled = meanPool(hidden, [1, 1], 2);
@@ -85,6 +94,7 @@ describe('local embeddings', () => {
 			assert.ok(address && typeof address === 'object');
 			const base = `http://127.0.0.1:${address.port}`;
 			try {
+				const seen: number[] = [];
 				const ok = await installModel({
 					home,
 					platform: 'linux',
@@ -93,8 +103,11 @@ describe('local embeddings', () => {
 					freeBytes: 10_000_000,
 					modelFiles: [model.file],
 					runtimeFiles: [runtime.file],
+					onProgress: progress => seen.push(progress.received),
 				});
 				assert.equal(ok.ok, true);
+				assert.ok(seen.length >= 2);
+				assert.equal(seen.at(-1), model.file.bytes + runtime.file.bytes);
 				assert.equal(await readFile(path.join(modelDir(home), 'config.json'), 'utf8'), '{"ok":true}');
 
 				await removeModel(home);

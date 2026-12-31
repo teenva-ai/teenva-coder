@@ -1,5 +1,5 @@
 /**
- * Dedicated local vector store for neural embeddings (`.teenva/index/vectors.sqlite`).
+ * Dedicated local vector store for neural embeddings (`vectors.sqlite` in the workspace index folder).
  * Metadata / FTS / graph stay in `code.sqlite`. This DB is meaning-only.
  *
  * Query path (see `ann.ts` for why this is not sqlite-vec):
@@ -16,7 +16,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { AnnIndex, quantizeInt8 } from './ann.ts';
-import { CODE_INDEX_DIR } from './schema.ts';
+import { workspaceIndexDir } from '../workspace-state.ts';
 import {
 	NEURAL_EMBED_DIMS,
 	NEURAL_EMBEDDER,
@@ -133,7 +133,7 @@ export class VectorStore {
 	}
 
 	static openWorkspace(workspaceRoot: string, dims?: number, embedderId?: string, options?: VectorStoreOptions): VectorStore {
-		const dbPath = path.join(workspaceRoot, '.teenva', CODE_INDEX_DIR, VECTOR_DB_NAME);
+		const dbPath = path.join(workspaceIndexDir(workspaceRoot), VECTOR_DB_NAME);
 		return new VectorStore(dbPath, dims, embedderId, options);
 	}
 
@@ -549,7 +549,7 @@ export class VectorStore {
 }
 
 export function vectorDbPath(workspaceRoot: string): string {
-	return path.join(workspaceRoot, '.teenva', CODE_INDEX_DIR, VECTOR_DB_NAME);
+	return path.join(workspaceIndexDir(workspaceRoot), VECTOR_DB_NAME);
 }
 
 function normalize(filePath: string): string {

@@ -4,6 +4,7 @@
 
 import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { workspaceIndexDir } from '../workspace-state.ts';
 
 export interface RankedHit {
 	path: string;
@@ -116,7 +117,7 @@ export interface RetrievalLatencySample {
 	remote?: Record<string, unknown>;
 }
 
-/** Append one retrieval latency sample under `.teenva/index/retrieval.jsonl`. */
+/** Append one retrieval latency sample under the workspace index folder. */
 export async function recordRetrievalLatency(
 	workspaceRoot: string,
 	sample: RetrievalLatencySample,
@@ -124,7 +125,7 @@ export async function recordRetrievalLatency(
 	if (!Number.isFinite(sample.latencyMs) || sample.latencyMs < 0) {
 		return;
 	}
-	const file = path.join(workspaceRoot, '.teenva', 'index', 'retrieval.jsonl');
+	const file = path.join(workspaceIndexDir(workspaceRoot), 'retrieval.jsonl');
 	const line = JSON.stringify({
 		ts: new Date().toISOString(),
 		latencyMs: Math.round(sample.latencyMs),
@@ -175,7 +176,7 @@ export interface RetrievalLogSummary {
 	bySource: Record<string, { count: number; meanHits: number; emptyRate: number; p50Ms: number; p95Ms: number }>;
 }
 
-/** Summarise the text of `.teenva/index/retrieval.jsonl`. Bad lines are skipped; unknown fields are ignored. */
+/** Summarise the text of the retrieval latency log. Bad lines are skipped; unknown fields are ignored. */
 export function summarizeRetrievalLog(text: string): RetrievalLogSummary {
 	const rows: Array<{ latencyMs: number; hitCount: number; source: string }> = [];
 	for (const line of text.split('\n')) {

@@ -94,7 +94,7 @@ import { loadTeenvaWorkspaceContext } from './workspaceContext';
 import { createWorkspaceHook } from './workspaceHooks';
 import { isLoopNote, withoutLoopNotes, withoutTurnContext } from '../../../../../teenva-agent/src/stable-prompt.ts';
 import { helperTurnMetadata, messageTurnContext, type StablePrompt } from './stablePrompt';
-import { activityTarget, appendActivity, cleanupActivityLogs, hashesFromFiles, researchToolsOnly, withShortToolDescriptions } from '../../../../../teenva-agent/src/index.ts';
+import { activityTarget, appendActivity, cleanupActivityLogs, hashesFromFiles, researchToolsOnly, sessionMetricsPath, withShortToolDescriptions } from '../../../../../teenva-agent/src/index.ts';
 import { markPlanLeftover } from './teenvaBackendFlows';
 
 export { EMPTY_TURN_NUDGE, OUTPUT_LIMIT_NUDGE };
@@ -136,7 +136,7 @@ export const CACHED_OUTPUT_TOOL = {
 
 const CONTEXT_OVERFLOW = /context_length_exceeded|context length|context size|maximum context|too many tokens|context window|exceeds the available context/i;
 
-const OVERFLOW_STOP = 'The request still does not fit after compaction. A tool result is refilling the window. Re-read it from .teenva/sessions instead of sending the same payload again.';
+const OVERFLOW_STOP = 'The request still does not fit after compaction. A tool result is refilling the window. Re-read the session history file named in the summary instead of sending the same payload again.';
 
 export interface CodingAgentToolCall {
 	readonly id: string;
@@ -305,7 +305,7 @@ export class CodingAgentTurn {
 	private readonly subagentsStarted = new Set<string>();
 	private compactionCount = 0;
 	private lastTokenEstimate = 0;
-	/** Share of retrieved files the turn later read, edited or cited. Written to `.teenva/index/context-usage.jsonl` at the end of the turn. */
+	/** Share of retrieved files the turn later read, edited or cited. Written to the workspace context-usage log at the end of the turn. */
 	private readonly contextUsage: ContextUsageTracker | undefined;
 	private contextUsageFlushed = false;
 	/** Chat mode for this turn. Ask and Plan refuse write tools even if the model calls one. */
@@ -1147,7 +1147,7 @@ export class CodingAgentTurn {
 				line[key] = value;
 			}
 		}
-		const file = path.join(this.workspaceRoot, '.teenva', 'sessions', `${this.sessionId}.metrics.jsonl`);
+		const file = sessionMetricsPath(this.workspaceRoot, this.sessionId);
 		try {
 			await mkdir(path.dirname(file), { recursive: true });
 			await appendFile(file, `${JSON.stringify(line)}\n`, 'utf8');
@@ -1901,7 +1901,7 @@ export class CodingAgentTurn {
 		if (token.isCancellationRequested) {
 			return undefined;
 		}
-		const summary = sessionSummaryMessage(summaryText, sessionLogRelative(this.sessionId));
+		const summary = sessionSummaryMessage(summaryText, this.workspaceRoot ? sessionLogRelative(this.workspaceRoot, this.sessionId) : 'the session history file');
 		const tailRaw: Raw.ChatMessage[] = [];
 		for (const message of [...tail, ...pending]) {
 			const raw = converted.rawByAgent.get(message);

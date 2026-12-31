@@ -14,6 +14,7 @@ import type { TaskSnapshot } from '../../../../../teenva-agent/src/agent-memory/
 import { MAX_CACHED_FILE_CHARS, WorkspaceMemory } from '../../../../../teenva-agent/src/agent-memory/workspace.ts';
 import type { IgnoreSet } from '../../../../../teenva-agent/src/code-index/ignore.ts';
 import { redactSecrets } from '../../../../../teenva-agent/src/secrets.ts';
+import { workspaceSessionsDir } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { agentMemoryMaxMB } from './agentMemorySettings';
 
 const MAX_SESSIONS = 8;
@@ -153,7 +154,7 @@ function openWorkspace(root: string): OpenWorkspace {
 }
 
 function snapshotPath(root: string, sessionId: string): string {
-	return path.join(root, '.teenva', 'sessions', `${sessionId.replace(/[^\w.-]/g, '_')}.task.json`);
+	return path.join(workspaceSessionsDir(root), `${sessionId.replace(/[^\w.-]/g, '_')}.task.json`);
 }
 
 /** The memory of one chat. Undefined without a workspace or a chat. */

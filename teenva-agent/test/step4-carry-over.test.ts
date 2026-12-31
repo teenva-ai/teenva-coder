@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { ACTIVITY_MAX_AGE_MS, activityDraft, appendActivity, cleanupActivityLogs, readActivityLog } from '../src/activity-log.ts';
+import { workspaceSessionsDir } from '../src/workspace-state.ts';
 import { TaskState } from '../src/agent-memory/task-state.ts';
 import { asksHowWorkWasDone, carryFromSnapshot, fileHash, formatCarryOver, validityOf } from '../src/carry-over.ts';
 
@@ -93,7 +94,7 @@ describe('activity log', () => {
 		assert.match(draft, /Time spent: 5s/);
 		assert.equal(asksHowWorkWasDone('how was this work done?'), true);
 
-		const old = path.join(root, '.teenva', 'sessions', 'old.activity.jsonl');
+		const old = path.join(workspaceSessionsDir(root), 'old.activity.jsonl');
 		mkdirSync(path.dirname(old), { recursive: true });
 		writeFileSync(old, '{}\n');
 		const past = new Date(Date.now() - ACTIVITY_MAX_AGE_MS - 1000);

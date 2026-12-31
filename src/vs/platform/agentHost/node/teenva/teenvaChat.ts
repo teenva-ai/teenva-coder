@@ -367,7 +367,7 @@ export class TeenvaChat extends Disposable {
 		const host = new runtime.DiskHost(root, extra);
 		const write = host.writeFile.bind(host);
 		const remove = host.deleteFile.bind(host);
-		const logs = join(root, '.teenva', 'sessions');
+		const logs = runtime.workspaceSessionsDir?.(root) ?? join(root, '.teenva', 'sessions');
 		const tracked = async (path: string, change: () => Promise<void>) => {
 			const file = isAbsolute(path) ? path : resolve(root, path);
 			const inLogs = relative(logs, file);

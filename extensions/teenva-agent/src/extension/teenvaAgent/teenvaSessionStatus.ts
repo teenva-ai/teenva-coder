@@ -9,6 +9,7 @@ import * as vscode from 'vscode';
 import { fetchModelLimits, resolveModelLimits, type ModelLimits } from '../../../../../teenva-agent/src/model-limits.ts';
 import { sessionStatus } from '../../../../../teenva-agent/src/session-status.ts';
 import { formatMetricsSummary, parseMetricsJsonl, summarizeMetrics, type MetricsLine } from '../../../../../teenva-agent/src/turn-timing.ts';
+import { workspaceSessionsDir } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { onTurnMetrics } from './sessionStatusBus';
 import { teenvaContextWindowOverride } from './teenvaSettings';
 
@@ -51,7 +52,7 @@ async function refresh(): Promise<void> {
 
 /** Text of the report: one block per recent session, newest first. */
 export async function sessionMetricsReport(root: string, count = 5): Promise<string> {
-	const dir = path.join(root, '.teenva', 'sessions');
+	const dir = workspaceSessionsDir(root);
 	let names: string[] = [];
 	try {
 		names = (await readdir(dir)).filter(name => name.endsWith('.metrics.jsonl')).sort();

@@ -11,6 +11,7 @@ import { setBundledPack } from '../../../../../teenva-agent/src/knowledge/bundle
 
 export { needsBrowserTools } from '../../../../../teenva-agent/src/browser-need.ts';
 export { DiskHost } from '../../../../../teenva-agent/src/disk-host.ts';
+export { workspaceSessionsDir } from '../../../../../teenva-agent/src/workspace-state.ts';
 export { teenvaProfile } from '../../../../../teenva-agent/src/chat-completions.ts';
 export { runAgent } from '../../../../../teenva-agent/src/runtime.ts';
 export { SteerQueue } from '../../../../../teenva-agent/src/steer.ts';

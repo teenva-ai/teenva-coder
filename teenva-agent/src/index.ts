@@ -9,7 +9,7 @@ export type { KnowledgeBudgets, KnowledgeInjectionMode, SystemKnowledge } from '
 export { RulesLedger } from './knowledge/ledger.ts';
 export type { LedgerCounters, LedgerSnapshot, ShownVia } from './knowledge/ledger.ts';
 export { currentKnowledgeService, setKnowledgeService as setActiveKnowledgeService, setKnowledgeServiceFactory } from './knowledge/provider.ts';
-export { KnowledgeSession, classifyTool, fsStackInputs, knowledgeStateRelative } from './knowledge/session.ts';
+export { KnowledgeSession, classifyTool, fsStackInputs, knowledgeStatePath, knowledgeStateRelative } from './knowledge/session.ts';
 export type { KnowledgeSessionOptions, StackInputs, ToolKind, ToolResultInfo } from './knowledge/session.ts';
 export { attachGuidance, attachableFile } from './knowledge/attach.ts';
 export { TURN_HEADER, TurnKnowledge, classifyPhase, MIN_ROOM_TOKENS, preRetrievalCap, renderTurnBlock, shouldQueryTurn, startTurnQuery, turnRoom, TURN_WINDOW_SHARE } from './knowledge/turn.ts';
@@ -93,6 +93,9 @@ export {
 	localModelReady,
 	installModel,
 	installFromFolder,
+	ByteRate,
+	formatByteSize,
+	formatDownloadSpeed,
 	removeModel,
 	modelInstalled,
 	platformSupported,
@@ -165,7 +168,8 @@ export { createChatCompletionsModel, teenvaProfile } from './chat-completions.ts
 export { prepareCloudRun } from './cloud.ts';
 export { DiskHost } from './disk-host.ts';
 export { parseAllowlist, parseSchedule, scheduleBlockReason } from './schedule.ts';
-export { compactionBudget, estimateTokens, INPUT_WINDOW, parseCompactCommand, parseSessionLog, SESSION_SUMMARY_PREFIX, sessionLogRelative } from './compaction.ts';
+export { compactionBudget, estimateTokens, INPUT_WINDOW, parseCompactCommand, parseSessionLog, SESSION_SUMMARY_PREFIX, sessionLogPath, sessionLogRelative } from './compaction.ts';
+export { isWorkspaceStatePath, sessionMetricsPath, teenvaHome, workspaceIndexDir, workspaceSessionsDir, workspaceStateDir, workspaceStateId } from './workspace-state.ts';
 export { inspectRepeatedCall, toolCallSignature } from './loop-detection.ts';
 export { MemoryHost } from './memory-host.ts';
 export { goalFromPrompt, goalPrompt } from './goals.ts';

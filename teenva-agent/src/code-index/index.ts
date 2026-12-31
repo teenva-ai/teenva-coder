@@ -180,12 +180,14 @@ export {
 	platformSupported,
 	removeModel,
 } from './model-install.ts';
+export { ByteRate, formatByteSize, formatDownloadSpeed } from './download-status.ts';
 export { runEmbedQueue } from './embed-queue.ts';
 export { LANE_WEIGHTS, classifyQuery, normalizeActivePaths, resolveLaneWeights } from './query-class.ts';
 export type { ClassifiedQuery, LaneWeightOverrides, LaneWeights, QueryClass, RetrievalLane } from './query-class.ts';
 export { toFtsMatch, toFtsPhrase, type CodeIndexQueryOptions } from './store.ts';
 export {
 	CONTEXT_USAGE_FILE,
+	contextUsagePath,
 	ContextUsageTracker,
 	appendContextUsageSample,
 	appendContextUsageViaHost,

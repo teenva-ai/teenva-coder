@@ -6,6 +6,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { sessionMetricsPath } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const state = {
@@ -135,7 +136,7 @@ test('a failed check and a nudge turn reasoning on, and the choice is in the met
 	await failingTest(agent);
 	expect(next()).toBe('on');
 	await agent.appendTurnMetrics({ model: 'm', turn: 1, toolNames: [], stopReason: 'none', retryClass: 'none' });
-	const line = JSON.parse(readFileSync(path.join(state.root, '.teenva', 'sessions', `habits-${calls - 2}.metrics.jsonl`), 'utf8').trim());
+	const line = JSON.parse(readFileSync(sessionMetricsPath(state.root, `habits-${calls - 2}`), 'utf8').trim());
 	expect(line.reasoning).toBe('on');
 });
 

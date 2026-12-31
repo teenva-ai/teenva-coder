@@ -15,8 +15,13 @@
 
 import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { workspaceIndexDir } from '../workspace-state.ts';
 
-export const CONTEXT_USAGE_FILE = path.join('.teenva', 'index', 'context-usage.jsonl');
+export const CONTEXT_USAGE_FILE = 'context-usage.jsonl';
+
+export function contextUsagePath(workspaceRoot: string): string {
+	return path.join(workspaceIndexDir(workspaceRoot), CONTEXT_USAGE_FILE);
+}
 /** Lines kept in the JSONL. Older lines are dropped when it grows past this. */
 export const CONTEXT_USAGE_MAX_LINES = 500;
 const MAX_PER_QUERY_IN_LINE = 20;
@@ -472,12 +477,12 @@ function mentions(text: string, needle: string): boolean {
 
 // --- JSONL log -------------------------------------------------------------------------------------------
 
-/** Append one record to `.teenva/index/context-usage.jsonl`, keeping the last `CONTEXT_USAGE_MAX_LINES` lines. Errors are swallowed. */
+/** Append one record to the workspace context-usage log, keeping the last `CONTEXT_USAGE_MAX_LINES` lines. Errors are swallowed. */
 export async function appendContextUsageSample(workspaceRoot: string, record: Record<string, unknown>): Promise<void> {
 	if (typeof record.retrievals !== 'number' || record.retrievals <= 0) {
 		return;
 	}
-	const file = path.join(workspaceRoot, CONTEXT_USAGE_FILE);
+	const file = contextUsagePath(workspaceRoot);
 	const line = JSON.stringify(record);
 	try {
 		await mkdir(path.dirname(file), { recursive: true });
@@ -500,7 +505,7 @@ export async function appendContextUsageViaHost(
 	if (typeof record.retrievals !== 'number' || record.retrievals <= 0) {
 		return;
 	}
-	const file = path.join(host.workspaceRoot, CONTEXT_USAGE_FILE);
+	const file = contextUsagePath(host.workspaceRoot);
 	try {
 		const existing = (await host.fileExists(file)) ? (await host.readFile(file)).split('\n').filter(Boolean) : [];
 		existing.push(JSON.stringify(record));
@@ -521,7 +526,7 @@ export interface ContextUsageLogSummary {
 	unusedTokenShare: number;
 }
 
-/** Summarise `.teenva/index/context-usage.jsonl`. Bad lines are skipped. */
+/** Summarise the context-usage log. Bad lines are skipped. */
 export function summarizeContextUsageLog(text: string): ContextUsageLogSummary {
 	const rows: Array<Record<string, number>> = [];
 	for (const line of text.split('\n')) {
@@ -568,11 +573,11 @@ export function formatContextUsage(name: string, summary: ContextUsageLogSummary
 	].join('\n');
 }
 
-/** Read `<workspace>/.teenva/index/context-usage.jsonl` and format it. Empty string when the file is absent. */
+/** Read the workspace context-usage log and format it. Empty string when the file is absent. */
 export async function contextUsageReportSection(workspaceRoot: string): Promise<string> {
 	try {
-		const text = await readFile(path.join(workspaceRoot, CONTEXT_USAGE_FILE), 'utf8');
-		return formatContextUsage(CONTEXT_USAGE_FILE.replace(/\\/g, '/'), summarizeContextUsageLog(text));
+		const text = await readFile(contextUsagePath(workspaceRoot), 'utf8');
+		return formatContextUsage(CONTEXT_USAGE_FILE, summarizeContextUsageLog(text));
 	} catch {
 		return '';
 	}

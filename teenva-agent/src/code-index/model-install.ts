@@ -109,12 +109,16 @@ export async function installModel(options: InstallOptions = {}): Promise<Instal
 		await rm(staging, { recursive: true, force: true });
 		await mkdir(staging, { recursive: true });
 		let received = 0;
-		const bump = (file: string, bytes: number) => {
-			received += bytes;
+		const report = (file: string) => {
 			options.onProgress?.({ received, total, file });
+		};
+		const bump = (file: string, bytes: number) => {
+			received = Math.max(0, received + bytes);
+			report(file);
 		};
 		await downloadGroup(modelFiles, path.join(staging, 'model'), 'model', options, bump);
 		await downloadGroup(nativeFiles, path.join(staging, 'runtime'), 'runtime', options, bump, runtimeKey(platform, arch));
+		report('checking files');
 		await verifyGroup(path.join(staging, 'model'), modelFiles);
 		await verifyGroup(path.join(staging, 'runtime'), nativeFiles);
 		await selfTest(options);
@@ -169,27 +173,48 @@ async function downloadGroup(
 ): Promise<void> {
 	await mkdir(dest, { recursive: true });
 	for (const file of files) {
-		await downloadOne(file, path.join(dest, file.path), kind, options, platformKey);
-		bump(file.path, file.bytes);
+		await downloadOne(file, path.join(dest, file.path), kind, options, platformKey, bytes => bump(file.path, bytes));
 	}
 }
 
-async function downloadOne(file: ManifestFile, dest: string, kind: 'model' | 'runtime', options: InstallOptions, platformKey?: string): Promise<void> {
+async function downloadOne(
+	file: ManifestFile,
+	dest: string,
+	kind: 'model' | 'runtime',
+	options: InstallOptions,
+	platformKey: string | undefined,
+	onBytes: (bytes: number) => void,
+): Promise<void> {
 	await mkdir(path.dirname(dest), { recursive: true });
 	const part = `${dest}.part`;
 	const urls = sourcesFor(file, kind, options, platformKey);
 	let last = 'download';
 	for (const url of urls) {
 		for (let attempt = 0; attempt < 2; attempt++) {
+			let reported = 0;
+			const rewind = () => {
+				if (reported > 0) {
+					onBytes(-reported);
+					reported = 0;
+				}
+			};
 			try {
-				await fetchToPart(url, part, file.bytes, options);
+				await fetchToPart(url, part, file.bytes, options, bytes => {
+					const delta = bytes - reported;
+					if (delta !== 0) {
+						reported = bytes;
+						onBytes(delta);
+					}
+				});
 				if (await fileOk(part, file)) {
 					await rename(part, dest);
 					return;
 				}
+				rewind();
 				await rm(part, { force: true });
 				last = 'checksum';
 			} catch (error) {
+				rewind();
 				last = error instanceof Error ? error.message : 'download';
 				if (options.signal?.aborted) {
 					throw error;
@@ -207,7 +232,7 @@ function sourcesFor(file: ManifestFile, kind: 'model' | 'runtime', options: Inst
 	return [teenvaModelUrl(options.serverBase, kind, file, platformKey)];
 }
 
-async function fetchToPart(url: string, part: string, expected: number, options: InstallOptions): Promise<void> {
+async function fetchToPart(url: string, part: string, expected: number, options: InstallOptions, onBytes?: (received: number) => void): Promise<void> {
 	const fetchImpl = options.fetchImpl ?? fetch;
 	let start = 0;
 	try {
@@ -230,6 +255,8 @@ async function fetchToPart(url: string, part: string, expected: number, options:
 	if (!response.body) {
 		throw new Error('empty');
 	}
+	let received = start;
+	onBytes?.(received);
 	const handle = await open(part, start > 0 && response.status === 206 ? 'a' : 'w');
 	try {
 		const reader = response.body.getReader();
@@ -239,6 +266,8 @@ async function fetchToPart(url: string, part: string, expected: number, options:
 				break;
 			}
 			await handle.write(chunk.value);
+			received += chunk.value.byteLength;
+			onBytes?.(received);
 		}
 	} finally {
 		await handle.close();

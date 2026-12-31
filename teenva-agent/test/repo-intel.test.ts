@@ -17,6 +17,7 @@ import {
 	formatOutline,
 	generatedReason,
 	introspectSqlite,
+	codeIndexDbPath,
 	normalizeSymbolKind,
 	shouldExcludePath,
 	type AliasResolver,
@@ -103,7 +104,8 @@ describe('repository intelligence: symbols', () => {
 			const store = CodeIndexStore.openWorkspace(root);
 			try {
 				assert.equal(store.getContentHash('a.ts'), '', 'an old hash is blanked so the file is re-extracted');
-				const columns = (new DatabaseSync(path.join(dbDir, 'code.sqlite')).prepare('PRAGMA table_info(symbols)').all() as Array<{ name: string }>).map(row => row.name);
+				const columns = (new DatabaseSync(codeIndexDbPath(root)).prepare('PRAGMA table_info(symbols)').all() as Array<{ name: string }>).map(row => row.name);
+				assert.equal(codeIndexDbPath(root).includes(`${path.sep}.teenva${path.sep}`), false);
 				for (const column of ['parent', 'signature', 'doc', 'exported']) {
 					assert.ok(columns.includes(column), `${column} column exists`);
 				}

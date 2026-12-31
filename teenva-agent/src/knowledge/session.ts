@@ -23,6 +23,7 @@ import { BEST_PRACTICES_TOOL, buildSystemKnowledge, knowledgeBudgets, type Knowl
 import { currentKnowledgeService } from './provider.ts';
 import { renderTurnBlock, startTurnQuery, turnRoom, TurnKnowledge, type TurnBlock, type TurnQueryInput } from './turn.ts';
 import { canonicalToolName } from '../verification.ts';
+import { workspaceSessionsDir } from '../workspace-state.ts';
 
 export interface StackInputs {
 	files: string[];
@@ -31,9 +32,14 @@ export interface StackInputs {
 	signature: string;
 }
 
-/** Where a host keeps the ledger of a session: next to the history file `.teenva/sessions/<id>.jsonl`. */
+/** Where a host keeps the ledger of a session: next to the history file. */
+export function knowledgeStatePath(workspaceRoot: string, sessionId: string): string {
+	return path.join(workspaceSessionsDir(workspaceRoot), `${sessionId}.knowledge.json`);
+}
+
+/** @deprecated Use `knowledgeStatePath`. Kept so older call sites still name the ledger. */
 export function knowledgeStateRelative(sessionId: string): string {
-	return `.teenva/sessions/${sessionId}.knowledge.json`;
+	return `${sessionId}.knowledge.json`;
 }
 
 export type ToolKind = 'read' | 'edit' | 'search' | 'other';

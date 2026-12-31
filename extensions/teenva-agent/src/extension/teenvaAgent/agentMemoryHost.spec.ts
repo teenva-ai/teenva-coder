@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { workspaceIndexDir } from '../../../../../teenva-agent/src/workspace-state.ts';
 import { Raw } from '@vscode/prompt-tsx';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { CancellationToken } from 'vscode';
@@ -155,7 +156,7 @@ test('the task survives the turn and is freed with the chat', async () => {
 	await send(agent, start());
 	expect(await agent.ownToolResult('remember_task', JSON.stringify({ text: 'Keep one transaction', kind: 'decision' }))).toContain('saved');
 	await agent.archivePrompt(start(), 'Done.');
-	expect(existsSync(path.join(state.root, '.teenva', 'index', 'memory.sqlite'))).toBe(true);
+	expect(existsSync(path.join(workspaceIndexDir(state.root), 'memory.sqlite'))).toBe(true);
 	const memory = agentMemoryFor(state.root, `memory-${session}`)!;
 	expect(memory.task.decisions).toHaveLength(1);
 	releaseAgentMemory(`memory-${session}`);

@@ -1,9 +1,10 @@
 /**
- * Per-turn timing and token fields for `.teenva/sessions/<id>.metrics.jsonl`, plus a summary that
+ * Per-turn timing and token fields for the session metrics log, plus a summary that
  * says where a slow task spent its time: many turns, slow turns, a big prompt, or time outside the model.
  */
 
 import path from 'node:path';
+import { workspaceSessionsDir } from './workspace-state.ts';
 
 export interface UsageLike {
 	prompt_tokens?: number;
@@ -364,7 +365,7 @@ export function formatBuildRate(rate: BuildRate): string {
 }
 
 /**
- * Appends one turn line to `.teenva/sessions/<id>.metrics.jsonl` through the host.
+ * Appends one turn line to the session metrics log through the host.
  * Failures are ignored: the metrics file is a measurement aid, not part of the task.
  */
 export async function appendMetricsLine(
@@ -377,7 +378,7 @@ export async function appendMetricsLine(
 	sessionId: string,
 	line: MetricsLine,
 ): Promise<void> {
-	const filePath = path.join(host.workspaceRoot, '.teenva', 'sessions', `${sessionId}.metrics.jsonl`);
+	const filePath = path.join(workspaceSessionsDir(host.workspaceRoot), `${sessionId}.metrics.jsonl`);
 	const text = `${JSON.stringify(line)}\n`;
 	try {
 		let prior = '';

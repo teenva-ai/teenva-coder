@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { workspaceSessionsDir } from '../src/workspace-state.ts';
 import {
-	CONTEXT_USAGE_FILE,
+	contextUsagePath,
 	ContextUsageTracker,
 	appendContextUsageSample,
 	contextUsageEnabled,
@@ -115,7 +116,7 @@ describe('ContextUsageTracker (8.5.F1)', () => {
 			tracker.recordToolCall('read_file', { path: 'a.ts' });
 			await appendContextUsageSample(root, tracker.toRecord({ sessionId: 's1' }));
 			await appendContextUsageSample(root, new ContextUsageTracker().toRecord()); // no retrievals: skipped
-			const lines = readFileSync(path.join(root, CONTEXT_USAGE_FILE), 'utf8').trim().split('\n');
+			const lines = readFileSync(contextUsagePath(root), 'utf8').trim().split('\n');
 			assert.equal(lines.length, 1);
 			const row = JSON.parse(lines[0]) as Record<string, unknown>;
 			assert.equal(row.sessionId, 's1');
@@ -170,7 +171,7 @@ describe('runtime wiring of the context usage tracker', () => {
 
 	it('writes one context-usage line when the agent searched and then read a hit', async () => {
 		const host = await runWith();
-		const text = host.files.get(path.resolve('/repo', CONTEXT_USAGE_FILE));
+		const text = host.files.get(contextUsagePath('/repo'));
 		assert.ok(text, 'context-usage.jsonl was written');
 		const row = JSON.parse(text.trim().split('\n')[0]) as Record<string, number>;
 		assert.equal(row.retrievals, 1);
@@ -182,7 +183,7 @@ describe('runtime wiring of the context usage tracker', () => {
 
 	it('writes nothing when TEENVA_CONTEXT_USAGE=0', async () => {
 		const host = await runWith('0');
-		assert.equal(host.files.get(path.resolve('/repo', CONTEXT_USAGE_FILE)), undefined);
+		assert.equal(host.files.get(contextUsagePath('/repo')), undefined);
 	});
 });
 
@@ -325,13 +326,13 @@ describe('npm run metrics prints the context usage section', () => {
 		const write = process.stdout.write.bind(process.stdout);
 		let out = '';
 		try {
-			mkdirSync(path.join(root, '.teenva', 'sessions'), { recursive: true });
-			writeFileSync(path.join(root, '.teenva', 'sessions', 'a.metrics.jsonl'), '{"round":1,"ttftMs":10,"decodeMs":20,"outsideMs":5,"inputTokens":10,"outputTokens":5}\n');
+			mkdirSync(workspaceSessionsDir(root), { recursive: true });
+			writeFileSync(path.join(workspaceSessionsDir(root), 'a.metrics.jsonl'), '{"round":1,"ttftMs":10,"decodeMs":20,"outsideMs":5,"inputTokens":10,"outputTokens":5}\n');
 			const tracker = new ContextUsageTracker();
 			tracker.recordRetrieval({ queryId: 'q', query: 'x', hits: [{ path: 'a.ts', tokens: 10 }] });
 			await appendContextUsageSample(root, tracker.toRecord());
 			process.stdout.write = ((chunk: string) => { out += String(chunk); return true; }) as typeof process.stdout.write;
-			await metricsMain([path.join(root, '.teenva', 'sessions')]);
+			await metricsMain([workspaceSessionsDir(root)]);
 		} finally {
 			process.stdout.write = write;
 			rmSync(root, { recursive: true, force: true });

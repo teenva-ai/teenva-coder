@@ -2,13 +2,14 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { contextUsageReportSection } from './code-index/context-usage.ts';
 import { aggregateBuildRate, formatBuildRate, formatMetricsSummary, parseMetricsJsonl, summarizeMetrics, type MetricsSummary } from './turn-timing.ts';
+import { workspaceSessionsDir } from './workspace-state.ts';
 
 /**
  * `npm run metrics [-- <file-or-dir> ...]`
- * Summarizes `.teenva/sessions/*.metrics.jsonl`: where the time of each session went.
+ * Summarizes the session metrics logs: where the time of each session went.
  */
 export async function main(argv: string[] = process.argv.slice(2), write: (text: string) => void = text => { process.stdout.write(text); }): Promise<number> {
-	const targets = argv.length > 0 ? argv : [path.join('.teenva', 'sessions')];
+	const targets = argv.length > 0 ? argv : [workspaceSessionsDir(process.cwd())];
 	const files: string[] = [];
 	for (const target of targets) {
 		files.push(...await metricsFiles(path.resolve(target)));
@@ -25,7 +26,10 @@ export async function main(argv: string[] = process.argv.slice(2), write: (text:
 	}
 	write(`\n${formatBuildRate(aggregateBuildRate(summaries))}\n`);
 	// Aggregate lines of other sections (for example `formatContextUsage`) go here, after the compile rate.
-	const roots = new Set<string>([process.cwd(), ...targets.map(target => path.resolve(target)).map(target => { const at = target.indexOf(`${path.sep}.teenva${path.sep}`); return at >= 0 ? target.slice(0, at) : target; })]);
+	const roots = new Set<string>([process.cwd()]);
+	for (const target of targets) {
+		roots.add(await workspaceRootForMetrics(target));
+	}
 	for (const root of roots) {
 		const section = await contextUsageReportSection(root);
 		if (section) {
@@ -33,6 +37,21 @@ export async function main(argv: string[] = process.argv.slice(2), write: (text:
 		}
 	}
 	return 0;
+}
+
+async function workspaceRootForMetrics(target: string): Promise<string> {
+	const resolved = path.resolve(target);
+	const dir = resolved.endsWith('.metrics.jsonl') ? path.dirname(resolved) : resolved;
+	try {
+		const marker = JSON.parse(await readFile(path.join(path.dirname(dir), 'workspace.json'), 'utf8')) as { root?: string };
+		if (typeof marker.root === 'string' && marker.root) {
+			return marker.root;
+		}
+	} catch {
+		// Not a generated sessions folder.
+	}
+	const at = resolved.indexOf(`${path.sep}.teenva${path.sep}`);
+	return at >= 0 ? resolved.slice(0, at) : process.cwd();
 }
 
 export async function metricsFiles(target: string): Promise<string[]> {

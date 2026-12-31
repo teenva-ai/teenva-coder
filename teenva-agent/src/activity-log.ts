@@ -5,6 +5,7 @@
 import { mkdir, readdir, readFile, stat, unlink, appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { redactSecrets } from './secrets.ts';
+import { workspaceSessionsDir } from './workspace-state.ts';
 
 export const ACTIVITY_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -29,7 +30,7 @@ export function activitySessionId(sessionId: string): string {
 }
 
 export function activityLogPath(root: string, sessionId: string): string {
-	return path.join(root, '.teenva', 'sessions', `${activitySessionId(sessionId)}.activity.jsonl`);
+	return path.join(workspaceSessionsDir(root), `${activitySessionId(sessionId)}.activity.jsonl`);
 }
 
 export function phaseOf(tool: string): 'read' | 'search' | 'edit' | 'check' | 'command' | 'subagent' | 'other' {
@@ -92,7 +93,7 @@ export async function appendActivity(root: string, sessionId: string, line: Acti
 }
 
 export async function cleanupActivityLogs(root: string, now = Date.now()): Promise<string[]> {
-	const dir = path.join(root, '.teenva', 'sessions');
+	const dir = workspaceSessionsDir(root);
 	let names: string[] = [];
 	try {
 		names = await readdir(dir);

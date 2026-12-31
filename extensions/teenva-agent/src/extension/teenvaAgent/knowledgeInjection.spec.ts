@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { knowledgeStatePath } from '../../../../../teenva-agent/src/knowledge/session.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 /**
@@ -299,7 +300,7 @@ test('the ledger survives a restart of the session (state file next to the sessi
 	await agent.settleToolResult({ id: 'r1', name: 'read_file', arguments: JSON.stringify({ filePath: path.join(dir, 'app/db.py') }), isEdit: false, isSubagent: false }, 'file text', false, false);
 	expect(turn?.entry.session.ledger.shown('CC-ERR-003') || turn?.entry.session.ledger.shown('SEC-INJ-001')).toBe(true);
 	await flushKnowledgeSessions();
-	const file = path.join(dir, '.teenva', 'sessions', 'knowledge-session.knowledge.json');
+	const file = knowledgeStatePath(dir, 'knowledge-session');
 	expect(existsSync(file)).toBe(true);
 	const saved = JSON.parse(readFileSync(file, 'utf8')) as { ledger: { shown: Record<string, unknown> } };
 	expect(Object.keys(saved.ledger.shown).length).toBeGreaterThan(0);
