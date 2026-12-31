@@ -901,7 +901,7 @@ suite('Agents Window draft handoff and Copilot introduction', () => {
 			afterOpen,
 			nextTitle: h.notification?.message,
 		}, {
-			opened: ['https://aka.ms/vscode-copilot-harness'],
+			opened: ['https://coder.teenvaai.in/docs'],
 			enabled: false,
 			afterOpen: { id: 'chat.agentsParallelWork', title: 'You\'re using a new Copilot experience' },
 			nextTitle: 'You\'re using a new Copilot experience',
@@ -1206,7 +1206,7 @@ suite('Agents Window draft handoff and Copilot introduction', () => {
 				updates: h.configuration.updates,
 			}, {
 				hidden: { notification: undefined, triggers: [] },
-				opened: ['https://aka.ms/vscode-copilot-harness'],
+				opened: ['https://coder.teenvaai.in/docs'],
 				title: copies[0].title,
 				actions: 3,
 				updates: [],

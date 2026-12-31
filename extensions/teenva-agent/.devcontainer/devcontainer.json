@@ -22,7 +22,6 @@
 				"oxc.oxc-vscode",
 				"esbenp.prettier-vscode",
 				"connor4312.esbuild-problem-matchers",
-				"GitHub.copilot@prerelease",
 				"ms-vscode.extension-test-runner"
 			]
 		}

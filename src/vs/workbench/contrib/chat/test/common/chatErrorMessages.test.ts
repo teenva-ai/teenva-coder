@@ -76,7 +76,7 @@ suite('ChatErrorMessages', () => {
 			}));
 			assert.deepStrictEqual(details, {
 				code: ChatFetchResponseType.RateLimited,
-				message: 'You\'ve hit your session rate limit. Please upgrade your plan or wait 60 seconds for your limit to reset. [Learn More](https://aka.ms/github-copilot-rate-limit-error)',
+				message: 'You\'ve hit your session rate limit. Please upgrade your plan or wait 60 seconds for your limit to reset.',
 				level: ChatErrorLevel.Info,
 				isRateLimited: true,
 			});
@@ -159,7 +159,7 @@ suite('ChatErrorMessages', () => {
 			const details = getChatErrorDetailsFromFetchError({ type: ChatFetchResponseType.Filtered, category: FilterReason.Copyright }, undefined);
 			assert.deepStrictEqual(details, {
 				code: ChatFetchResponseType.Filtered,
-				message: 'Sorry, the response matched public code so it was blocked. Please rephrase your prompt. [Learn more](https://aka.ms/copilot-chat-filtered-docs).',
+				message: 'Sorry, the response matched public code so it was blocked. Please rephrase your prompt.',
 				responseIsFiltered: true,
 				level: ChatErrorLevel.Info,
 			});
@@ -208,10 +208,10 @@ suite('ChatErrorMessages', () => {
 				getChatErrorDetailsFromFetchError({ type: ChatFetchResponseType.RateLimited, retryAfter: 30 }, undefined).message,
 			];
 			assert.deepStrictEqual(messages, [
-				'Sorry, you have exceeded the agent mode rate limit. Please switch to ask mode and try again in 30 seconds. [Learn More](https://aka.ms/github-copilot-rate-limit-error)',
-				'Sorry, the upstream model provider is currently experiencing high demand. Please try again in 30 seconds. [Learn More](https://aka.ms/github-copilot-rate-limit-error)',
-				'Sorry, GitHub Copilot Chat is currently experiencing high demand. Please try again in 30 seconds. [Learn More](https://aka.ms/github-copilot-rate-limit-error)',
-				'Sorry, your request was rate-limited. Please wait 30 seconds before trying again or consider switching to Auto. [Learn More](https://aka.ms/github-copilot-rate-limit-error)',
+				'Sorry, you have exceeded the agent mode rate limit. Please switch to ask mode and try again in 30 seconds.',
+				'Sorry, the upstream model provider is currently experiencing high demand. Please try again in 30 seconds.',
+				'Sorry, Teenva AI Chat is currently experiencing high demand. Please try again in 30 seconds.',
+				'Sorry, your request was rate-limited. Please wait 30 seconds before trying again or consider switching to Auto.',
 			]);
 		});
 

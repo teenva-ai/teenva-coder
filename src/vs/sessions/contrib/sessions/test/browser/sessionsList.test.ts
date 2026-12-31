@@ -9412,7 +9412,7 @@ suite('Sessions - SessionsList', () => {
 					narrowIsTaller: true,
 					narrowRestored: true,
 					accessibility: {
-						message: 'Tell Inbox what matters to you. Write your priorities in ~/.copilot/inbox.md, and Inbox lists the sessions that match them first.',
+						message: 'Tell Inbox what matters to you. Write your priorities in ~/.teenva/inbox.md, and Inbox lists the sessions that match them first.',
 						action: 'Edit Priorities',
 						dismiss: 'Hide Inbox Priorities Hint',
 					},

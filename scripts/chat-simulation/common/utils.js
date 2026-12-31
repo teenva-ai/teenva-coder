@@ -121,7 +121,7 @@ async function resolveBuild(buildArg) {
 			&& fs.readdirSync(builtinExtDir).some(e => e === 'teenva-agent');
 
 		if (hasCopilotBuiltin) {
-			console.log(`[chat-simulation] Copilot is bundled as a built-in extension`);
+			console.log(`[chat-simulation] Teenva Agent is bundled as a built-in extension`);
 		} else {
 			// Install agent-chat from the marketplace into our shared
 			// extensions dir so it's available when we launch with

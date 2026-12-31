@@ -227,79 +227,39 @@ function getRateLimitMessage(fetchResult: ChatFetchError, copilotPlan: string | 
 	}
 	const retryAfterString = fetchResult.retryAfter ? secondsToHumanReadableTime(fetchResult.retryAfter) : 'a moment';
 	if (fetchResult.capiError?.code?.startsWith('agent_mode_limit_exceeded')) { // Rate limited in agent mode
-		return l10n.t({
-			message: 'Sorry, you have exceeded the agent mode rate limit. Please switch to ask mode and try again in {0}. [Learn More]({1})',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t('Sorry, you have exceeded the agent mode rate limit. Please switch to ask mode and try again in {0}.', retryAfterString);
 	}
 	if (fetchResult.capiError?.code?.startsWith('model_overloaded') || fetchResult.capiError?.code?.startsWith('upstream_provider_rate_limit')) {
-		return l10n.t({
-			message: 'Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0}. [Learn More]({1})',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t('Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0}.', retryAfterString);
 	}
 	if (fetchResult.capiError?.code?.startsWith('user_global_rate_limited')) {
 		if (copilotPlan === 'free' || copilotPlan === 'individual' || copilotPlan === 'individual_pro') {
-			return l10n.t({
-				message: 'You\'ve hit your session rate limit. Please upgrade your plan or wait {0} for your limit to reset. [Learn More]({1})',
-				args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-				comment: [`{Locked=']({'}`]
-			});
+			return l10n.t('You\'ve hit your session rate limit. Please upgrade your plan or wait {0} for your limit to reset.', retryAfterString);
 		}
 
-		return l10n.t({
-			message: 'You\'ve hit your session rate limit. Please wait {0} for your limit to reset. [Learn More]({1})',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t('You\'ve hit your session rate limit. Please wait {0} for your limit to reset.', retryAfterString);
 	}
 	if (fetchResult.capiError?.code?.startsWith('user_weekly_rate_limited')) {
 		if (fetchResult.retryAfter) {
 			const resetDate = new Date(Date.now() + fetchResult.retryAfter * 1000);
 			const resetDateString = resetDate.toLocaleString(undefined, { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-			return l10n.t({
-				message: 'You\'ve reached your weekly rate limit. Please wait for your limit to reset on {0}. [Learn More]({1})',
-				args: [resetDateString, 'https://aka.ms/github-copilot-rate-limit-error'],
-				comment: [`{Locked=']({'}`]
-			});
+			return l10n.t('You\'ve reached your weekly rate limit. Please wait for your limit to reset on {0}.', resetDateString);
 		}
 
-		return l10n.t({
-			message: 'You\'ve reached your weekly rate limit. Please wait {0} for your limit to reset. [Learn More]({1})',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t('You\'ve reached your weekly rate limit. Please wait {0} for your limit to reset.', retryAfterString);
 	}
 	if (fetchResult.capiError?.code?.startsWith('user_model_rate_limited')) {
-		return l10n.t({
-			message: 'You\'ve hit the rate limit for this model. Please try again in {0}. [Learn More]({1})',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t('You\'ve hit the rate limit for this model. Please try again in {0}.', retryAfterString);
 	}
 	if (fetchResult.capiError?.code?.startsWith('integration_rate_limited')) {
-		return l10n.t({
-			message: 'Sorry, Teenva AI Chat is currently experiencing high demand. Please try again in {0}. [Learn More]({1})',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t('Sorry, Teenva AI Chat is currently experiencing high demand. Please try again in {0}.', retryAfterString);
 	}
 
 	if (fetchResult?.capiError?.code && fetchResult?.capiError?.message) {
-		return l10n.t({
-			message: 'Sorry, you have been rate-limited. Please wait {0} before trying again. [Learn More]({1})\n\nServer Error: {2}\nError Code: {3}',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error', fetchResult.capiError.message, fetchResult.capiError.code],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t('Sorry, you have been rate-limited. Please wait {0} before trying again.\n\nServer Error: {1}\nError Code: {2}', retryAfterString, fetchResult.capiError.message, fetchResult.capiError.code);
 	}
 
-	return l10n.t({
-		message: 'Sorry, your request was rate-limited. Please wait {0} before trying again. [Learn More]({1})',
-		args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-		comment: [`{Locked=']({'}`]
-	});
+	return l10n.t('Sorry, your request was rate-limited. Please wait {0} before trying again.', retryAfterString);
 }
 
 export function getQuotaMessageForPlan(copilotPlan: string | undefined, isUsageBasedBilling?: boolean, quotaResetDate?: string): string {
@@ -369,11 +329,7 @@ function getQuotaHitMessage(fetchResult: ChatFetchError, copilotPlan: string | u
 		if (copilotPlan === 'business' || copilotPlan === 'enterprise') {
 			return l10n.t(`You've reached your additional usage limit for your plan. Please contact your admin.`);
 		}
-		return l10n.t({
-			message: `You've reached your additional usage limit for your plan. [Manage Budget]({0})`,
-			args: ['https://github.com/settings/copilot/features'],
-			comment: [`{Locked=']({'}`]
-		});
+		return l10n.t(`You've reached your additional usage limit for your plan.`);
 	} else if (fetchResult.capiError?.code === 'billing_not_configured' && fetchResult.capiError?.message) {
 		return fetchResult.capiError.message;
 	} else if (fetchResult.capiError?.code && fetchResult.capiError?.message) {
@@ -482,38 +438,14 @@ function getErrorDetailsFromChatFetchErrorInner(fetchResult: ChatFetchError, cop
 	return details;
 }
 
-export function getFilteredMessage(category: FilterReason, supportsMarkdown: boolean = true): string {
+export function getFilteredMessage(category: FilterReason): string {
 	switch (category) {
 		case FilterReason.Copyright:
-			if (supportsMarkdown) {
-				return l10n.t({
-					message:
-						`Sorry, the response matched public code so it was blocked. Please rephrase your prompt. [Learn more](https://aka.ms/copilot-chat-filtered-docs).`,
-					comment: [`{Locked='](https://aka.ms/copilot-chat-filtered-docs)'}`]
-				});
-			} else {
-				return l10n.t(`Sorry, the response matched public code so it was blocked. Please rephrase your prompt.`);
-			}
+			return l10n.t(`Sorry, the response matched public code so it was blocked. Please rephrase your prompt.`);
 		case FilterReason.Prompt:
-			if (supportsMarkdown) {
-				return l10n.t({
-					message:
-						`Sorry, your prompt was filtered by the Responsible AI Service. Please rephrase your prompt and try again. [Learn more](https://aka.ms/copilot-chat-filtered-docs).`,
-					comment: [`{Locked='](https://aka.ms/copilot-chat-filtered-docs)'}`]
-				});
-			} else {
-				return l10n.t(`Sorry, your prompt was filtered by the Responsible AI Service. Please rephrase your prompt and try again.`);
-			}
+			return l10n.t(`Sorry, your prompt was filtered by the Responsible AI Service. Please rephrase your prompt and try again.`);
 		default:
-			if (supportsMarkdown) {
-				return l10n.t({
-					message:
-						`Sorry, the response was filtered by the Responsible AI Service. Please rephrase your prompt and try again. [Learn more](https://aka.ms/copilot-chat-filtered-docs).`,
-					comment: [`{Locked='](https://aka.ms/copilot-chat-filtered-docs)'}`]
-				});
-			} else {
-				return l10n.t(`Sorry, the response was filtered by the Responsible AI Service. Please rephrase your prompt and try again.`);
-			}
+			return l10n.t(`Sorry, the response was filtered by the Responsible AI Service. Please rephrase your prompt and try again.`);
 	}
 }
 

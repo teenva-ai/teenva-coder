@@ -220,7 +220,7 @@ suite('ChatStatusBarEntry', () => {
 		});
 
 		assert.deepStrictEqual(actual, configurations.map(() => ({
-			text: '$(copilot)',
+			text: '$(robot)',
 			ariaLabel: 'Inline suggestions disabled',
 			command: ToggleTooltipCommand,
 		})));
@@ -254,7 +254,7 @@ suite('ChatStatusBarEntry', () => {
 		});
 
 		assert.deepStrictEqual(actual, sentiments.map(() => ({
-			text: '$(copilot-unavailable)',
+			text: '$(robot)',
 			ariaLabel: 'Teenva AI disabled',
 		})));
 	});
@@ -275,7 +275,7 @@ suite('ChatStatusBarEntry', () => {
 	test('renders the blocked quota state and persists it', () => {
 		const { statusbar, storageService } = createEntry({ entitlement: ChatEntitlement.Free, quotas: { premiumChat: exhausted } });
 
-		assert.strictEqual(statusbar.current?.text, '$(copilot-warning) Quota reached');
+		assert.strictEqual(statusbar.current?.text, '$(robot) Quota reached');
 		assert.strictEqual(persistedState(storageService), 'blocked');
 	});
 
@@ -285,7 +285,7 @@ suite('ChatStatusBarEntry', () => {
 		const whileDebugging = createEntry({ entitlement: ChatEntitlement.Unknown, updateTitleBar: true, inDebugMode: true });
 		const whileChatInProgress = createEntry({ entitlement: ChatEntitlement.Unknown, updateTitleBar: true, updateTitleBarChatInProgress: true });
 		const inZenMode = createEntry({ entitlement: ChatEntitlement.Unknown, updateTitleBar: true, inZenMode: true });
-		const defaultStatusText = isWeb ? '$(copilot) Sign In' : '$(copilot)';
+		const defaultStatusText = isWeb ? '$(robot) Sign In' : '$(robot)';
 
 		assert.deepStrictEqual({
 			text: {
@@ -305,10 +305,10 @@ suite('ChatStatusBarEntry', () => {
 		}, {
 			text: {
 				withoutUpdate: defaultStatusText,
-				withUpdate: '$(copilot) Sign In',
+				withUpdate: '$(robot) Sign In',
 				whileDebugging: defaultStatusText,
 				whileChatInProgress: defaultStatusText,
-				inZenMode: '$(copilot) Sign In',
+				inZenMode: '$(robot) Sign In',
 			},
 			visibility: {
 				withoutUpdate: false,
@@ -327,7 +327,7 @@ suite('ChatStatusBarEntry', () => {
 		svc.quotas = { premiumChat: available };
 		svc.fireQuotaExceeded();
 
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
+		assert.strictEqual(statusbar.current?.text, '$(robot) Teenva AI resumed');
 		assert.strictEqual(persistedState(storageService), 'resumed');
 	});
 
@@ -336,7 +336,7 @@ suite('ChatStatusBarEntry', () => {
 
 		await flushTimers();
 
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
+		assert.strictEqual(statusbar.current?.text, '$(robot) Teenva AI resumed');
 		assert.strictEqual(persistedState(storageService), 'resumed');
 	});
 
@@ -345,14 +345,14 @@ suite('ChatStatusBarEntry', () => {
 
 		await flushTimers();
 
-		assert.notStrictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
+		assert.notStrictEqual(statusbar.current?.text, '$(robot) Teenva AI resumed');
 		assert.strictEqual(persistedState(storageService), undefined);
 	});
 
 	test('clears resumed when the dashboard is opened', async () => {
 		const { statusbar, storageService } = createEntry({ entitlement: ChatEntitlement.Free, quotas: { premiumChat: available }, persisted: 'blocked' });
 		await flushTimers();
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
+		assert.strictEqual(statusbar.current?.text, '$(robot) Teenva AI resumed');
 
 		// Opening the dashboard happens through the status entry tooltip element factory.
 		const tooltip = statusbar.current?.tooltip as { element: (token: CancellationToken) => HTMLElement };
@@ -361,18 +361,18 @@ suite('ChatStatusBarEntry', () => {
 		await flushTimers();
 		cts.dispose(true);
 
-		assert.strictEqual(statusbar.current?.text, '$(copilot)');
+		assert.strictEqual(statusbar.current?.text, '$(robot)');
 		assert.strictEqual(persistedState(storageService), undefined);
 	});
 
 	test('resumed is overridden when the user becomes blocked again', () => {
 		const { svc, statusbar, storageService } = createEntry({ entitlement: ChatEntitlement.Free, quotas: { premiumChat: available }, persisted: 'resumed' });
-		assert.strictEqual(statusbar.current?.text, '$(copilot) Teenva AI resumed');
+		assert.strictEqual(statusbar.current?.text, '$(robot) Teenva AI resumed');
 
 		svc.quotas = { premiumChat: exhausted };
 		svc.fireQuotaExceeded();
 
-		assert.strictEqual(statusbar.current?.text, '$(copilot-warning) Quota reached');
+		assert.strictEqual(statusbar.current?.text, '$(robot) Quota reached');
 		assert.strictEqual(persistedState(storageService), 'blocked');
 	});
 });

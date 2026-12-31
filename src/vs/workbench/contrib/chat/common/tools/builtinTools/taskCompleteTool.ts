@@ -84,7 +84,7 @@ export class TaskCompleteTool implements IToolImpl {
 		const params = invocation.parameters as { summary?: string };
 		const summary = params?.summary ?? 'All done!';
 		// Same switch as useCopilotAgentLoop() in copilotLoopSetting.ts. The command applies that flag again.
-		if (this.configurationService.getValue<boolean>('teenva.agent.useCopilotLoop') !== true) {
+		if (this.configurationService.getValue<boolean>('teenva.agent.codingPolicies.enabled') !== true) {
 			return {
 				content: [{
 					kind: 'text',

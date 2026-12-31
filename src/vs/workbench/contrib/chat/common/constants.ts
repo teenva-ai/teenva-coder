@@ -58,8 +58,8 @@ export function isLocalChatSessionSubjectToManagedPolicy(sessionResource: URI, l
 	return location !== ChatAgentLocation.EditorInline && getChatSessionType(sessionResource) === localChatSessionType;
 }
 
-export const CONTINUE_CHAT_IN_COPILOT_ACTION_ID = 'workbench.action.chat.continueInCopilot';
-export const CONTINUE_AGENT_HOST_CHAT_IN_COPILOT_ACTION_ID = 'workbench.action.chat.continueAgentHostChatInCopilot';
+export const CONTINUE_CHAT_IN_COPILOT_ACTION_ID = 'workbench.action.chat.continueInTeenvaAi';
+export const CONTINUE_AGENT_HOST_CHAT_IN_COPILOT_ACTION_ID = 'workbench.action.chat.continueAgentHostChatInTeenvaAi';
 
 export { ChatAIDisabledSettingId } from '../../../../platform/chat/common/chatSettings.js';
 
@@ -177,7 +177,7 @@ export enum ChatConfiguration {
 	AgentsWindowBannerEnabled = 'chat.agentsWindowBanner.enabled',
 	AgentsWindowBannerDeveloperMode = 'chat.agentsWindowBanner.developerMode',
 	AgentsWindowBannerRevealCurrentSession = 'chat.agentsWindowBanner.revealCurrentSession',
-	CopilotHarnessIntroductionMode = 'chat.copilotHarnessIntroduction.mode',
+	CopilotHarnessIntroductionMode = 'chat.teenvaHarnessIntroduction.mode',
 	HarnessSwitchFeedbackSurveyEnabled = 'chat.harnessSwitchFeedbackSurvey.enabled',
 
 	ChatCustomizationsStructuredPreviewEnabled = 'chat.customizations.structuredPreview.enabled',
@@ -203,8 +203,8 @@ export enum ChatConfiguration {
 	ToolRiskAssessmentModel = 'chat.tools.riskAssessment.model',
 	DefaultNewSessionMode = 'chat.newSession.defaultMode',
 	AgentHostDebugLogsDefaultExportLocation = 'chat.agentHost.debugLogs.defaultExportLocation',
-	EditorPreferCopilotHarness = 'chat.editor.preferCopilotHarness',
-	DefaultToCopilotHarness = 'chat.defaultToCopilotHarness',
+	EditorPreferCopilotHarness = 'chat.editor.preferTeenvaHarness',
+	DefaultToCopilotHarness = 'chat.defaultToTeenvaHarness',
 	TemporaryDefaultToLocalHarness = 'chat.temporaryDefaultToLocalHarness',
 	EditorLocalAgentEnabled = 'chat.editor.localAgent.enabled',
 	AgentsHandoffTipMode = 'chat.agentsHandoffTip.mode',
@@ -244,7 +244,7 @@ export const enum WelcomeSignInStyle {
 	/** A button at the bottom of the page. The default. */
 	Button = 'button',
 	/** A card at the bottom of the page that lists what GitHub Copilot does once signed in. */
-	CopilotCard = 'copilotCard',
+	CopilotCard = 'teenvaCard',
 	/** A card at the bottom of the page that lists what working with GitHub brings: pull requests, issues, repositories and Copilot. */
 	GitHubCard = 'githubCard',
 	/** A card at the bottom of the page that sums up what signing in brings in one sentence. */
@@ -254,7 +254,7 @@ export const enum WelcomeSignInStyle {
 	/** Like {@link GitHubCard}, but its GitHub Copilot benefit names the AI models that GitHub Copilot offers. */
 	GitHubModelsCard = 'githubModelsCard',
 	/** Like {@link CopilotCard}, but it names the AI models that GitHub Copilot offers instead of its free features. */
-	CopilotModelsCard = 'copilotModelsCard',
+	CopilotModelsCard = 'teenvaModelsCard',
 	/** Like {@link CompactCard}, but its sentence names the AI models that GitHub Copilot offers. */
 	CompactModelsCard = 'compactModelsCard',
 }
@@ -557,7 +557,7 @@ export function isSupportedChatFileScheme(accessor: ServicesAccessor, scheme: st
  * Returns the effective default session type for a new chat in the VS Code
  * editor window.
  *
- * When the agent host is enabled and either `chat.defaultToCopilotHarness` is enabled or the
+ * When the agent host is enabled and either `chat.defaultToTeenvaHarness` is enabled or the
  * agent sandbox is enforced by policy, Agent Host Copilot CLI is the default. It falls back to
  * the local harness when enabled, or to the first visible non-local provider.
  */
@@ -769,7 +769,7 @@ export function recordUserSelectedSessionType(
 /**
  * Whether new editor and panel chats should default to the Agent Host Copilot SDK. Enterprises
  * whose managed settings mandate the SDK sandbox floor get this behavior regardless of
- * `chat.defaultToCopilotHarness`.
+ * `chat.defaultToTeenvaHarness`.
  */
 function isCopilotHarnessDefault(configurationService: IConfigurationService, managedSandboxEnforced = false): boolean {
 	return !isTemporaryDefaultToLocalHarnessEnabled(configurationService)

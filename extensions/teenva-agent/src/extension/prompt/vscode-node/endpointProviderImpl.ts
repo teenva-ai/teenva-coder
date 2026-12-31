@@ -264,16 +264,16 @@ export class ProductionEndpointProvider extends Disposable implements IEndpointP
 			try {
 				allModels = await this._modelFetcher.getAllChatModels();
 			} catch (err) {
-				this._logService.warn(`[ProductionEndpointProvider] Failed to fetch copilot models for ${configKey} override '${raw}'; falling back to default. Error: ${err}`);
+				this._logService.warn(`[ProductionEndpointProvider] Failed to fetch Teenva AI models for ${configKey} override '${raw}'; falling back to default. Error: ${err}`);
 				return undefined;
 			}
 			const matches = allModels.filter(m => m.id === id);
 			if (matches.length === 0) {
-				this._logService.warn(`[ProductionEndpointProvider] No copilot model matched ${configKey} override '${raw}'; falling back to default.`);
+				this._logService.warn(`[ProductionEndpointProvider] No Teenva AI model matched ${configKey} override '${raw}'; falling back to default.`);
 				return undefined;
 			}
 			if (matches.length > 1) {
-				this._logService.warn(`[ProductionEndpointProvider] ${configKey} override '${raw}' matched ${matches.length} copilot models; ignoring (override is ambiguous).`);
+				this._logService.warn(`[ProductionEndpointProvider] ${configKey} override '${raw}' matched ${matches.length} Teenva AI models; ignoring (override is ambiguous).`);
 				return undefined;
 			}
 			const modelMetadata = matches[0];

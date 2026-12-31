@@ -4,9 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ModelSupportedEndpoint } from '../../../../platform/endpoint/common/endpointProvider';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
-import { azureSupportedEndpointsForUrl, resolveAzureUrl } from '../azureProvider';
+import { resolveAzureUrl } from '../azureProvider';
 
 describe('AzureBYOKModelProvider', () => {
 	const disposables = new DisposableStore();
@@ -68,26 +67,6 @@ describe('AzureBYOKModelProvider', () => {
 			for (const url of ['https://my-resource.openai.azure.com.example.com', 'https://example.com/my-resource.openai.azure.com', 'https://notmodels.ai.azure.com']) {
 				expect(() => resolveAzureUrl('gpt-4', url)).toThrow('Unrecognized Azure deployment URL');
 			}
-		});
-	});
-
-	describe('azureSupportedEndpointsForUrl', () => {
-		it('marks Responses (and Chat Completions) for /responses URLs and leaves Chat Completions URLs unmarked', () => {
-			expect({
-				responses: azureSupportedEndpointsForUrl('https://my-resource.openai.azure.com/openai/responses?api-version=2025-04-01-preview'),
-				apimResponses: azureSupportedEndpointsForUrl('https://my-apim.azure-api.net/openai/responses'),
-				mixedCaseResponses: azureSupportedEndpointsForUrl('https://my-apim.azure-api.net/openai/Responses'),
-				chatCompletions: azureSupportedEndpointsForUrl('https://my-resource.openai.azure.com/openai/deployments/gpt-4/chat/completions?api-version=2025-01-01-preview'),
-				deploymentNamedResponses: azureSupportedEndpointsForUrl('https://my-resource.openai.azure.com/openai/deployments/responses/chat/completions?api-version=2025-01-01-preview'),
-				malformed: azureSupportedEndpointsForUrl('not a url'),
-			}).toEqual({
-				responses: [ModelSupportedEndpoint.ChatCompletions, ModelSupportedEndpoint.Responses],
-				apimResponses: [ModelSupportedEndpoint.ChatCompletions, ModelSupportedEndpoint.Responses],
-				mixedCaseResponses: [ModelSupportedEndpoint.ChatCompletions, ModelSupportedEndpoint.Responses],
-				chatCompletions: undefined,
-				deploymentNamedResponses: undefined,
-				malformed: undefined,
-			});
 		});
 	});
 

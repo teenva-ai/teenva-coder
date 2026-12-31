@@ -423,7 +423,7 @@ pub struct AgentSandboxArgs {
 
 #[derive(Subcommand, Debug, Clone)]
 pub enum AgentSandboxSubcommand {
-	/// Manage the credential-proxy CA in this user's COPILOT_HOME.
+	/// Manage the credential-proxy CA in this user's agent home.
 	Ca(AgentCertificateArgs),
 }
 
@@ -522,7 +522,7 @@ pub struct AgentPsArgs {
 
 #[derive(Args, Debug, Clone)]
 pub struct AgentStopArgs {
-	/// Session URI to cancel the active turn of (e.g. copilot:/<uuid>).
+	/// Session URI to cancel the active turn of (e.g. teenva:/<uuid>).
 	pub session: String,
 
 	/// Discovery/connection target; see [`AgentDiscoveryArgs`].
@@ -532,7 +532,7 @@ pub struct AgentStopArgs {
 
 #[derive(Args, Debug, Clone)]
 pub struct AgentLogsArgs {
-	/// Session URI to stream events for (e.g. copilot:/<uuid>).
+	/// Session URI to stream events for (e.g. teenva:/<uuid>).
 	pub session: String,
 
 	/// Discovery/connection target; see [`AgentDiscoveryArgs`].

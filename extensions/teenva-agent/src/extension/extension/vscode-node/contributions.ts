@@ -28,7 +28,7 @@ import { FetcherTelemetryContribution, LoggingActionsContrib } from '../../log/v
 import { RequestLogTree } from '../../log/vscode-node/requestLogTree';
 import { McpSetupCommands } from '../../mcp/vscode-node/commands';
 import { NotebookFollowCommands } from '../../notebook/vscode-node/followActions';
-import { CopilotDebugCommandContribution } from '../../onboardDebug/vscode-node/copilotDebugCommandContribution';
+import { TeenvaDebugCommandContribution } from '../../onboardDebug/vscode-node/teenvaDebugCommandContribution';
 import { OnboardTerminalTestsContribution } from '../../onboardDebug/vscode-node/onboardTerminalTestsContribution';
 import { PowerStateLogger } from '../../power/vscode-node/powerStateLogger';
 import { DebugCommandsContribution } from '../../prompt/vscode-node/debugCommands';
@@ -62,7 +62,7 @@ export const vscodeNodeContributions: IExtensionContributionFactory[] = [
 	asContributionFactory(PowerStateLogger),
 	asContributionFactory(ContextKeysContribution),
 	asContributionFactory(ByokUtilityModelNotificationContribution),
-	asContributionFactory(CopilotDebugCommandContribution),
+	asContributionFactory(TeenvaDebugCommandContribution),
 	asContributionFactory(DebugCommandsContribution),
 	asContributionFactory(InlineEditProviderFeatureContribution),
 	asContributionFactory(CompletionsCoreContribution),

@@ -183,9 +183,6 @@
 		],
 		"github-enterprise": [
 			"Teenva.agent-chat"
-		],
-		"microsoft": [
-			"vscode.github-authentication"
 		]
 	},
 	"onboardingKeymaps": [

@@ -587,13 +587,13 @@
             }
         },
         {
-            "key": "chat.editor.preferCopilotHarness",
+            "key": "chat.editor.preferTeenvaHarness",
             "name": "ChatEditorPreferCopilotHarness",
             "category": "InteractiveSession",
             "minimumVersion": "1.134",
             "localization": {
                 "description": {
-                    "key": "chat.editor.preferCopilotHarness.policy",
+                    "key": "chat.editor.preferTeenvaHarness.policy",
                     "value": "Configure whether VS Code uses the Agent Host Copilot SDK instead of the local harness for new editor chat sessions."
                 }
             },

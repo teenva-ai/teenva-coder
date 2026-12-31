@@ -1,6 +1,6 @@
 # Agent Host OTel Pipeline
 
-The **agent host** is a separate utility process (under `src/vs/platform/agentHost/`) that hosts native Copilot, Claude, and Codex runtimes instead of using the extension's in-process harnesses. The agent host has its own OTel pipeline so provider-native traces can be exported to a collector or persisted locally for inspection.
+The **agent host** is a separate utility process (under `src/vs/platform/agentHost/`) that hosts native Teenva AI, Claude, and Codex runtimes instead of using the extension's in-process harnesses. The agent host has its own OTel pipeline so provider-native traces can be exported to a collector or persisted locally for inspection.
 
 This is the architecture and integration reference for OTel in Agent Host sessions. It lives next to `IAgentHostOTelService` in [node/otel/agentHostOTelService.ts](node/otel/agentHostOTelService.ts) because Agent Host runs outside the extension host.
 
@@ -10,16 +10,14 @@ Product telemetry event `agentHost.userMessageSent` includes `isOtelEnabled`, a 
 
 Host-wide diagnostic logs can be subscribed to over local Agent Host ingress, but are not advertised on Mission Control relay connections. Those logs must not contend with session operations on the bounded relay publisher. This is separate from provider-native OTel logs and their configured exporter destinations.
 
-Copilot MCP server output is a separate, optional per-server diagnostic channel advertised in customization metadata. Capture follows the most verbose active subscription or the host Debug/Trace level; each subscriber has an independent retained-history cursor. These records can contain protocol payloads and stderr: they are delivered only to the subscribing client, never to the host log service, host-wide OTLP log emitter, telemetry, or configured OTel exporters.
-
-<!-- (Written by Copilot) -->
+MCP server output is a separate, optional per-server diagnostic channel advertised in customization metadata. Capture follows the most verbose active subscription or the host Debug/Trace level; each subscriber has an independent retained-history cursor. These records can contain protocol payloads and stderr: they are delivered only to the subscribing client, never to the host log service, host-wide OTLP log emitter, telemetry, or configured OTel exporters.
 
 | Property | Agent Host OTel |
 |---|---|
 | Process | Separate utility process (`src/vs/platform/agentHost/node/`) |
 | Settings prefix | `chat.agentHost.otel.*` |
 | Service | `IAgentHostOTelService` (`node/otel/agentHostOTelService.ts`) |
-| SDK | Copilot `TelemetryConfig`, Claude environment, and Codex `otel.*` launch overrides |
+| SDK | Agent runtime `TelemetryConfig`, Claude environment, and Codex `otel.*` launch overrides |
 | Persistence | `<userData>/agent-host/otel/agent-host-traces.db` |
 
 ## User-perceived first progress
@@ -75,7 +73,7 @@ Session anchor spans advertise `vscode.agent_host.timingSchemaVersion=1`. Eval c
 | Host `sendStageWorkingDirectoryMs`, `sendStageModelSelectionMs`, `sendStageAttachmentsMs`, `sendStageContributionsMs` | Elapsed time in each existing pre-send stage that ran; an interrupted open stage retains its partial duration |
 | Host `sendStageCheckpointMs` | **Residual critical-path wait** for the checkpoint after overlap with earlier preparation, not the entire checkpoint operation |
 | Host `sendStageProviderPreparationMs` | **Residual critical-path wait** for provider turn preparation (`IAgentChats.prepareTurn`, enabled by `chat.agentHost.experimental.overlapProviderPreparation`) after it overlapped the earlier pre-send stages and the checkpoint capture; absent when preparation did not run. Provider stage marks made during preparation precede dispatch and are not reported as `providerStage*Ms` |
-| Host `providerStageQueueMs`, `providerStageClientMs`, `providerStageSnapshotMs`, `providerStageConfigMs`, `providerStageCreateMs`, `providerStageFinalizeMs`, `providerStagePersistMs`, `providerStageRefreshMs`, `providerStageTurnPrepareMs`, `providerStageModelResponseMs` | Sequential provider-marked stages between provider dispatch and first progress (chat queue wait, SDK client acquisition, customization snapshot, session config, SDK create/resume, post-create setup, session registration/persistence, live-session refresh, per-turn preparation, and SDK send until first progress). Only stages the provider ran are present; a turn ending before first progress retains its partial open stage. Copilot marks all of them; other providers currently mark none |
+| Host `providerStageQueueMs`, `providerStageClientMs`, `providerStageSnapshotMs`, `providerStageConfigMs`, `providerStageCreateMs`, `providerStageFinalizeMs`, `providerStagePersistMs`, `providerStageRefreshMs`, `providerStageTurnPrepareMs`, `providerStageModelResponseMs` | Sequential provider-marked stages between provider dispatch and first progress (chat queue wait, SDK client acquisition, customization snapshot, session config, SDK create/resume, post-create setup, session registration/persistence, live-session refresh, per-turn preparation, and SDK send until first progress). Only stages the provider ran are present; a turn ending before first progress retains its partial open stage. The earlier SDK provider marks all of them; other providers currently mark none |
 | Host `hostRootTurnOrdinal`, `hostProcessAgeMs`, `titleGenerationStrategy` | Existing root ordinal and process age captured at turn start, and effective `activeAgent`, `utility`, `deferred`, or `agentReview` strategy when observed |
 | Renderer `requestId` | Exact client request ID, duplicated as `turnId` for joins |
 | Renderer `connectionKind` | Existing bounded `AgentHostClientConnectionKind`, captured from the client connection at invocation start; `unknown` when unavailable, absent in older diagnostic payloads |
@@ -94,7 +92,7 @@ File export writes these spans to the configured JSONL file (commonly `agent-hos
 
 ### VS Code provider preparation and progress diagnostics
 
-Copilot sends also export `vscode.agent_host.provider_timing` metadata spans and `agentHost.providerTiming` product events. They use the existing independent OTel and product-telemetry consent paths, with no new setting or protocol change. `[AgentHostProviderTiming]` logs contain the same bounded measurements at Debug level. The log-level check precedes JSON serialization; normal Info logging does not construct or write this payload. Filter product events by `initiatorConnectionKind == 'local'` for local-host analysis; do not infer the host OS from a remote client's OS.
+Sends of the earlier SDK provider also export `vscode.agent_host.provider_timing` metadata spans and `agentHost.providerTiming` product events. They use the existing independent OTel and product-telemetry consent paths, with no new setting or protocol change. `[AgentHostProviderTiming]` logs contain the same bounded measurements at Debug level. The log-level check precedes JSON serialization; normal Info logging does not construct or write this payload. Filter product events by `initiatorConnectionKind == 'local'` for local-host analysis; do not infer the host OS from a remote client's OS.
 
 Each terminal turn emits at most one OTel span per observed `kind`/`name` pair. The existing turn span and provider spans are queued and exported as one batch, with one shared resource envelope for OTLP JSON. Individual spans and SQLite rows remain available; `flush()` drains the batch through the existing queue. Disabled OTel diagnostics return before inspecting provider rows. Names are allowlisted in `common/agentHostProviderTiming.ts`; no prompts, commands, paths, tool names, MCP server names or credentials are recorded. An absent operation did not run with this recorder; an observed zero is retained. The additional records are correlated by provider/session/chat/turn, not by their export timestamps. The OTel spans have zero duration: read measurements, not span durations. Existing coarse `providerStage*Ms` semantics are unchanged.
 
@@ -121,7 +119,7 @@ Records are emitted at terminal observation, including errors/cancellation. Pend
 
 ### Existing product telemetry and logs
 
-`agentHost.copilot.runtimeRestart` counts configuration-driven SDK session relaunches and MCP servers returning to `pending` after stopping, with a bounded cause, whether the chat has a completed turn, and the turn-preparation/in-turn/idle phase; MCP attribution uses host-mutation ordering rather than time windows and never includes server names.
+The runtime restart event counts configuration-driven SDK session relaunches and MCP servers returning to `pending` after stopping, with a bounded cause, whether the chat has a completed turn, and the turn-preparation/in-turn/idle phase; MCP attribution uses host-mutation ordering rather than time windows and never includes server names.
 
 The renderer reports `agentHost.firstResponse` and writes a content-free `[AgentHostFirstResponse]` JSON record to its existing log. Schema version 1 contains `requestId`, `provider`, `connectionKind`, optional backend `agentSessionId` / `chatId`, `sessionTurnKind` (`first`, `later`, or `unknown`), `outcome` (`success`, `cancelled`, `error`, or `notDispatched`), `hasResponseText`, optional `firstResponseTextMs` and `firstResponseOrReasoningMs`, and `totalElapsedMs`. The log additionally retains `sessionId`, identical to `agentSessionId`, for compatibility, and includes `turnId`, identical to `requestId`, for AHP joins. The telemetry property uses `agentSessionId` to avoid colliding with the common VS Code `sessionID` property. Durations use a local monotonic clock starting at agent invocation, before trust/authentication/session preparation. `sessionTurnKind` describes the default chat of the session: turns in its other chats, such as added, forked or side chats, report `unknown`, as do invocations that end before their chat is resolved. `invocationKind` is `newTurn`, `existingTurn`, `subagent`, or `unknown` before hydration. Exclude `existingTurn` and `subagent` records from first-response comparisons rather than treating them as successful turns without an answer. The `firstResponseTextMs` endpoint is the first nonwhitespace live root markdown emission, including final-only responses, not physical submit, paint, or a semantic guarantee of an answer. Reasoning, tool output, restored history and server-initiated observation do not qualify for `firstResponseTextMs`. The optional `firstResponseOrReasoningMs` uses the same start and ends at the first nonwhitespace live root markdown or reasoning emission, whichever comes first, so it is never later than `firstResponseTextMs`. Tool output, subagent output, restored history and server-initiated observation do not qualify for it either, and it is absent when neither text nor reasoning was emitted. It is an optional addition to schema version 1, so older builds omit it. It is on the telemetry event and the `[AgentHostFirstResponse]` log record, but not on the `vscode.agent_host.first_response` span. Existing first-progress measurements are unchanged.
 
@@ -222,11 +220,11 @@ A timeline should deduplicate by `eventId`, sort by `observedAtUnixMs` with repo
 
 Agent Host owns transport routing, optional interception and persistence, resource normalization, and cross-provider trace context. Each provider owns the telemetry it produces:
 
-- **Copilot:** the Rust-native OTel lifecycle in `github/copilot-agent-runtime`. Its `docs/developer-docs/monitor.md` is the exhaustive signal and configuration reference. Audit it at the `copilotRuntimeVersion` pinned in the root `package.json`, not at an arbitrary runtime `main`; cite an immutable commit permalink in the resulting issue or pull request.
+- **Earlier SDK provider:** the Rust-native OTel lifecycle of its agent runtime. The runtime's own monitoring documentation is the exhaustive signal and configuration reference. Audit it at the runtime version that was pinned, not at an arbitrary runtime `main`; cite an immutable commit permalink in the resulting issue or pull request.
 - **Claude:** the Claude runtime's native OTel implementation and launch environment.
 - **Codex:** the Codex app-server's native OTel implementation and launch overrides.
 
-Do not copy provider-native span, event, metric, or environment-variable catalogs into this document. Keep this reference focused on the VS Code-owned integration boundary. The extension-host Copilot CLI bridge under `extensions/teenva-agent/src/extension/chatSessions/teenva/` is a deprecated compatibility path and is not the Agent Host architecture.
+Do not copy provider-native span, event, metric, or environment-variable catalogs into this document. Keep this reference focused on the VS Code-owned integration boundary.
 
 ## Two Modes
 
@@ -239,11 +237,11 @@ Do not copy provider-native span, event, metric, or environment-variable catalog
 flowchart LR
     settings["chat.agentHost.otel settings"] --> starter["Agent Host starter<br/>settings to spawn environment"]
     starter --> host["Agent Host process"]
-    host --> copilot["Copilot native runtime"]
+    host --> runtime["Native agent runtime"]
     host --> claude["Claude runtime"]
     host --> codex["Codex app-server"]
 
-    copilot --> mode{Trace routing mode}
+    runtime --> mode{Trace routing mode}
     claude --> mode
     codex --> mode
 
@@ -252,13 +250,13 @@ flowchart LR
     receiver --> sqlite[(SQLite span store)]
     receiver -->|Optional compatible fan-out| sink
 
-    copilot -. Native metrics .-> sink
+    runtime -. Native metrics .-> sink
     claude -. Native logs and metrics .-> sink
     codex -. Native logs and metrics .-> sink
 ```
 
 This routing overview describes the ordinary unmanaged configuration. When the
-native Copilot runtime receives and enforces a managed endpoint/protocol or
+native agent runtime receives and enforces a managed endpoint/protocol or
 file destination, its native traces go directly to that administrator-selected
 destination rather than through the loopback; DB mode does not create a native
 SQLite copy.
@@ -272,7 +270,7 @@ Only traces enter the Agent Host loopback and SQLite database. When an external 
 
 | Provider | Trace configuration | Direct external signals |
 |---|---|---|
-| Copilot | SDK configuration consumed by the Rust-native OTel lifecycle | Metrics |
+| Earlier SDK provider | SDK configuration consumed by the Rust-native OTel lifecycle | Metrics |
 | Claude | `OTEL_TRACES_EXPORTER` and trace-specific endpoint | Logs and metrics |
 | Codex | `otel.trace_exporter` launch override | Logs and metrics |
 
@@ -293,7 +291,6 @@ Agent Host is one logical system with several native OTel producers. Agent Host-
 | Producer | `service.name` |
 |---|---|
 | Host session/title metadata | `vscode-agent-host` (unless the host has an explicit service-name override) |
-| Copilot runtime | `github-copilot` |
 | Claude runtime | `claude-code` |
 | Codex app-server | `codex-app-server` |
 
@@ -303,7 +300,7 @@ Claude honors these standard resource variables for traces, logs, and metrics wh
 
 ## Distributed Trace Context
 
-The host emits a zero-duration `vscode.agent_host.session` anchor and passes its W3C `traceparent`/`tracestate` to native runtimes. Copilot reads the context through `CopilotClientOptions.onGetTraceContext`, Claude receives it in its session subprocess environment, and Codex receives it on session-scoped JSON-RPC request envelopes. Provider-native traces can therefore share one trace id while retaining their provider conversation attributes.
+The host emits a zero-duration `vscode.agent_host.session` anchor and passes its W3C `traceparent`/`tracestate` to native runtimes. The earlier SDK provider reads the context through an SDK client callback, Claude receives it in its session subprocess environment, and Codex receives it on session-scoped JSON-RPC request envelopes. Provider-native traces can therefore share one trace id while retaining their provider conversation attributes.
 
 Sessions created by Run Multiple Agents add bounded correlation attributes to this anchor:
 
@@ -318,11 +315,11 @@ These attributes contain no prompt, title, path, model label, or tool content an
 
 ## Session Title Metadata
 
-When content capture is enabled, the agent host emits a zero-duration `vscode.agent_host.session.title_changed` span whenever an authoritative Copilot, Claude, or Codex session title changes. This includes fallback, generated, refined, and manually renamed titles; assigning the same title again does not emit another span. Downstream consumers can use the latest span for a conversation to display its current title.
+When content capture is enabled, the agent host emits a zero-duration `vscode.agent_host.session.title_changed` span whenever an authoritative Teenva AI, Claude, or Codex session title changes. This includes fallback, generated, refined, and manually renamed titles; assigning the same title again does not emit another span. Downstream consumers can use the latest span for a conversation to display its current title.
 
 | Attribute | Description |
 |---|---|
-| `gen_ai.conversation.id` | Provider conversation identifier (Copilot conversation ID, Claude SDK session ID, or Codex agent host session ID). |
+| `gen_ai.conversation.id` | Provider conversation identifier (Teenva AI conversation ID, Claude SDK session ID, or Codex agent host session ID). |
 | `vscode.agent_host.session.title` | Latest session title, bounded to 200 characters. |
 | `vscode.agent_host.session.uri` | Agent Host protocol URI for the session. |
 
@@ -336,7 +333,7 @@ Open **Settings** (`Ctrl+,`) and search for `agentHost otel`:
 | Setting | Type | Default | Description |
 |---|---|---|---|
 | `chat.agentHost.otel.enabled` | boolean | `false` | Enable OTel emission from the agent host. |
-| `chat.agentHost.otel.exporterType` | string | `"otlp-http"` | `otlp-http`, `otlp-grpc`, `console`, or `file`. Provider support differs; for Copilot, `otlp-grpc` is downgraded to `otlp-http` because the runtime supports OTLP/HTTP JSON and protobuf only. |
+| `chat.agentHost.otel.exporterType` | string | `"otlp-http"` | `otlp-http`, `otlp-grpc`, `console`, or `file`. Provider support differs; for the earlier SDK provider, `otlp-grpc` is downgraded to `otlp-http` because its runtime supports OTLP/HTTP JSON and protobuf only. |
 | `chat.agentHost.otel.otlpEndpoint` | string | `""` | OTLP endpoint URL. Accepts a bare base URL (`http://localhost:4318`) — `/v1/traces` is appended automatically when needed, matching the standard `OTEL_EXPORTER_OTLP_ENDPOINT` convention. A full signal-specific URL (`http://host:4318/v1/traces`) is used verbatim. |
 | `chat.agentHost.otel.captureContent` | boolean | `false` | Capture prompt/response content in span attributes. Privacy-sensitive — do not enable in environments that ship spans to shared sinks. |
 | `chat.agentHost.otel.outfile` | string | `""` | Output path for JSON-lines spans when `exporterType` is `file`. |
@@ -357,10 +354,10 @@ The workbench-side starter translates the settings above into the following env 
 | `COPILOT_OTEL_DB_SPAN_EXPORTER_ENABLED` | `chat.agentHost.otel.dbSpanExporter.enabled` | |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | (inherited or enterprise policy) | `grpc` and `http/grpc` select gRPC; `http/protobuf` selects HTTP protobuf; other values use HTTP JSON. Set from the managed `telemetry.protocol` when configured. |
 | `COPILOT_OTEL_PROTOCOL` | (inherited) | Alternate protocol used only when `OTEL_EXPORTER_OTLP_PROTOCOL` is unset. |
-| `COPILOT_OTEL_SOURCE_NAME` | (inherited) | Instrumentation scope name used by Copilot and host-produced metadata spans. |
+| `COPILOT_OTEL_SOURCE_NAME` | (inherited) | Instrumentation scope name used by the agent runtime and host-produced metadata spans. |
 | `OTEL_SERVICE_NAME` | (inherited or enterprise policy) | `service.name` resource attribute; set from the managed `telemetry.serviceName`. |
 | `OTEL_RESOURCE_ATTRIBUTES` | (inherited or enterprise policy) | Extra resource attributes (`k=v,k2=v2`); set from the managed `telemetry.resourceAttributes`. |
-| `OTEL_EXPORTER_OTLP_HEADERS` | (inherited) | Auth headers (for example, `Authorization=<value>`). **Not** delivered from managed settings — env delivery would leak the secret to tool subprocesses; managed headers apply to the Copilot Chat extension only. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | (inherited) | Auth headers (for example, `Authorization=<value>`). **Not** delivered from managed settings — env delivery would leak the secret to tool subprocesses; managed headers apply to the Teenva Agent extension only. |
 
 Inside Agent Host, OTel activates when `COPILOT_OTEL_ENABLED` or `COPILOT_OTEL_DB_SPAN_EXPORTER_ENABLED` is truthy, or when an OTLP endpoint or file-exporter path is non-empty. This allows inherited environment configuration to enable OTel without a local VS Code setting.
 
@@ -400,10 +397,10 @@ Only managed paths receive the additional validation and expansion:
 
 - `~/...` is expanded from `HOME` on Unix and `USERPROFILE` on Windows;
   `~\...` is also accepted. Absolute paths are unchanged. For the native
-  Copilot runtime and VS Code Agent Host writer, a managed relative path is
-  resolved under Copilot home: a nonempty `COPILOT_HOME` is used verbatim and
+  agent runtime and VS Code Agent Host writer, a managed relative path is
+  resolved under the runtime home: a nonempty `COPILOT_HOME` is used verbatim and
   must be absolute. An empty or unset `COPILOT_HOME` uses
-  `<user-home>/.copilot`. Normal platform `..` semantics apply; Copilot home is
+  `<user-home>/.copilot`. Normal platform `..` semantics apply; the runtime home is
   an anchor, not a containment boundary. Personal or inherited relative paths
   retain their existing base.
 - After a file path has been selected, an empty path, NUL, unsupported home
@@ -422,17 +419,17 @@ Only managed paths receive the additional validation and expansion:
   parent, it reports the failed write and produces no output until the parent
   exists. Native runtime file-export behavior is unchanged.
 
-The managed path is a shared field consumed by the native Copilot runtime and
+The managed path is a shared field consumed by the native agent runtime and
 the VS Code Agent Host writer on each executing host. This relative-path rule
 is scoped to those consumers and does not claim client-wide or extension-host
 behavior. Producer-specific JSONL formats remain unchanged.
 
 > **Managed-routing parity and integration status.** The following describes
-> the intended routing only when the native Copilot runtime receives and
+> the intended routing only when the native agent runtime receives and
 > applies the managed setting; it is not a shipped-version or
 > policy-delivery claim.
 >
-> | Effective configuration, with DB recording enabled | Native Copilot traces | SQLite |
+> | Effective configuration, with DB recording enabled | Native runtime traces | SQLite |
 > |---|---|---|
 > | Managed endpoint and protocol | Direct to the administrator's collector | Existing Agent Host-owned records only |
 > | Managed `filePath` | Direct to the administrator's file | Existing Agent Host-owned records only |
@@ -510,7 +507,7 @@ src/vs/platform/otel/
 
 `buildAgentHostOTelEnv()` ([common/agentService.ts](common/agentService.ts)) is the single translation point. The starter (`electronAgentHostStarter.ts` / `nodeAgentHostStarter.ts`) reads settings, calls `buildAgentHostOTelEnv(settings, parentEnv, policySettings, shellEnv)`, and merges the result into the spawned process's environment. Parent-process env values win over the local `chat.agentHost.otel.*` settings (developer override); **enterprise managed-policy values win over inherited env**. For identity capture, resolved login-shell env also wins over personal settings. Other OTel keys retain their existing precedence: shell-only values do not override the settings overlay.
 
-The policy-readiness diagnostic evaluates this local Copilot/VS Code registered-policy composition only. Managed `enabled: false` is enforced locally; managed `exporterType: file` has no inherited-protocol gap only when a managed outfile is also present. A clear result does not certify remote hosts, independently fetched runtime policy, or unrelated telemetry consumers.
+The policy-readiness diagnostic evaluates this local managed-settings/VS Code registered-policy composition only. Managed `enabled: false` is enforced locally; managed `exporterType: file` has no inherited-protocol gap only when a managed outfile is also present. A clear result does not certify remote hosts, independently fetched runtime policy, or unrelated telemetry consumers.
 
 | Setting | Env var |
 |---|---|
@@ -532,7 +529,7 @@ When identity capture is off, `user.name`, `process.user.name`, and `host.name` 
 
 Settled identity-policy changes, including denial, re-enablement, and withdrawal, use the shared local host's automatic replacement described below. The new process re-resolves the effective value; withdrawal restores the environment or personal preference. The old process retains its startup configuration until replacement, including in-flight exports. Previously exported or persisted data cannot be recalled. Personal changes and standalone/remote host deployments without the desktop policy-restart path require an explicit restart.
 
-This is **not** enforcement of every native runtime's direct exports. Native Copilot resolves its own managed identity policy; the SDK `TelemetryConfig` has no identity override. Provider-native traces that bypass the loopback, and directly exported logs/metrics, remain governed by their runtime. No authenticated account or detected OS/host identity is injected into the SDK resource configuration. The shared policy also remains the legacy Local extension's policy reference; these are separate pipelines, not interchangeable setting aliases. See the [Local harness documentation](../../../../extensions/teenva-agent/docs/monitoring/agent_monitoring.md#governed-identity-capture) for the extension-host implementation.
+This is **not** enforcement of every native runtime's direct exports. The native agent runtime resolves its own managed identity policy; the SDK `TelemetryConfig` has no identity override. Provider-native traces that bypass the loopback, and directly exported logs/metrics, remain governed by their runtime. No authenticated account or detected OS/host identity is injected into the SDK resource configuration. The shared policy also remains the legacy Local extension's policy reference; these are separate pipelines, not interchangeable setting aliases. See the [Local harness documentation](../../../../extensions/teenva-agent/docs/monitoring/agent_monitoring.md#governed-identity-capture) for the extension-host implementation.
 
 `readAgentHostOTelEnv()` ([node/otel/agentHostOTelService.ts](node/otel/agentHostOTelService.ts)) is the inverse: it reads `process.env` inside the agent host and produces the `ResolvedConfig` that drives mode selection and outbound forwarding.
 

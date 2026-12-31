@@ -6,18 +6,17 @@ New to LLM tools? Here are some starting resources
 - https://platform.openai.com/docs/guides/function-calling?api-mode=chat
 - https://www.anthropic.com/engineering/building-effective-agents
 
-This is aimed at adding tools to vscode-copilot-chat, but much of it would apply to tools in other extensions or MCP servers as well.
+This is aimed at adding tools to the Teenva Agent extension, but much of it would apply to tools in other extensions or MCP servers as well.
 
 ### Do we need a new tool?
 
-First, consider whether a new built-in tool is needed. Tools should be built-in if they are related to core VS Code functionality or the core search/edit/terminal agent loop and are needed for common OOB scenarios. Consider whether the tool can be contributed from another extension instead. If the task can be done through normal terminal commands, then it may not need its own tool.
+First, consider whether a new built-in tool is needed. Tools should be built-in if they are related to core Teenva Coder functionality or the core search/edit/terminal agent loop and are needed for common OOB scenarios. Consider whether the tool can be contributed from another extension instead. If the task can be done through normal terminal commands, then it may not need its own tool.
 
 ### Static part
 
-First, add an entry in vscode-copilot's package.json under `contributes.languageModelTools`:
-- ~~Give it a name that starts with `copilot_`- this pattern is protected for our use only~~
-  - This is obsolete- new tools can use any name, I think matching `toolReferenceName` might be a good idea.
-  - The existing `copilot_` tools will be renamed later.
+First, add an entry in the extension's `package.json` under `contributes.languageModelTools`:
+- Give it a name. New tools can use any name; matching `toolReferenceName` is a good default.
+  - Older tools use the `copilot_` prefix. That prefix is obsolete, so don't use it for new tools.
 - Give it a reasonable `toolReferenceName` and a localized `userDescription`.
   - `toolReferenceName` is the name used in the tool picker, and to reference the tool with `#`, and to add the tool to a mode or toolset.
   - Add it to a toolset in `contributes.languageModelToolSets`- new tools should be part of a toolset.
@@ -67,7 +66,7 @@ If the tool has a potentially dangerous side-effect (e.g. the terminal tool), it
 
 ### Testing
 
-Consider writing a unit test for your tool. One example to copy is [`readFile.spec.tsx`](https://github.com/microsoft/vscode-copilot/blob/a2b8af8b8e7286d4da77ff4108b6bcdeb1441d79/src/extension/tools/node/test/readFile.spec.tsx#L40-L59). This test invokes the tool with some hardcoded arguments and checks the result against a snapshot.
+Consider writing a unit test for your tool. One example to copy is [`readFile.spec.tsx`](../src/extension/tools/node/test/readFile.spec.tsx). This test invokes the tool with some hardcoded arguments and checks the result against a snapshot.
 
 ## Model-Specific Tools
 

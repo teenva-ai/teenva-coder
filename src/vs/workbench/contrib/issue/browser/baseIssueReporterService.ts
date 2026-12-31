@@ -302,7 +302,7 @@ export class BaseIssueReporterService extends Disposable {
 			container.appendChild(filingNote);
 		}
 
-		filingNote.textContent = escape(localize('internalPreviewMessage', 'If your copilot debug logs contain private information:'));
+		filingNote.textContent = escape(localize('internalPreviewMessage', 'If your Teenva AI debug logs contain private information:'));
 	}
 
 	private updatePublicGithubButton(container: HTMLElement): void {

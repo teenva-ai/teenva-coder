@@ -15,7 +15,7 @@ Rules:
 
 ## Retired sandbox device policies
 
-`ChatAgentSandboxEnabled`, `ChatAgentSandboxAllowNetwork`, and `ChatAgentSandboxAllowUnsandboxedCommands` are deprecated, not removed. Keep their settings, defaults, Local behavior, and catalog descriptions. Their forwarded values are overridable root defaults, never a session policy floor; mandatory sandboxing uses runtime-native `sandbox.enabled`. Their support status is `notApplicable` by explicit scope decision, not because forwarding has no effect. Admins migrate to [Copilot managed settings](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/get-started).
+`ChatAgentSandboxEnabled`, `ChatAgentSandboxAllowNetwork`, and `ChatAgentSandboxAllowUnsandboxedCommands` are deprecated, not removed. Keep their settings, defaults, Local behavior, and catalog descriptions. Their forwarded values are overridable root defaults, never a session policy floor; mandatory sandboxing uses runtime-native `sandbox.enabled`. Their support status is `notApplicable` by explicit scope decision, not because forwarding has no effect. Admins migrate to [GitHub Copilot managed settings](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/get-started).
 
 ## Facts to reverify before relying on them
 

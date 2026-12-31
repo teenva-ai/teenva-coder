@@ -8,10 +8,10 @@ import { codiconsLibrary } from './codiconsLibrary.js';
 
 
 /**
- * Only to be used by the iconRegistry.
+ * The icons offered in icon lists. The `copilot*` ids are left out because they only alias the robot icon.
  */
 export function getAllCodicons(): ThemeIcon[] {
-	return Object.values(Codicon);
+	return Object.values(Codicon).filter(icon => !icon.id.startsWith('copilot'));
 }
 
 /**

@@ -33,7 +33,7 @@ The main implementation layers are:
 Account selection and sign-in UX belong to the caller or host binding, not the engine. The [workbench service](../../workbench/services/github/common/githubService.ts) offers:
 
 - `acquireAccountApiClient(providerId, session, cancellationToken)`: capture the exact provider/session/account/scopes/issuer grant from an existing authentication session, without forwarding its credential or choosing another session.
-- `acquireDefaultAccountApiClient(cancellationToken)`: use the selected default account's existing repository grant: the default GitHub account, or, while the default account is not a GitHub account, the person's GitHub account for repository data; not for Copilot features.
+- `acquireDefaultAccountApiClient(cancellationToken)`: use the selected default account's existing repository grant: the default GitHub account, or, while the default account is not a GitHub account, the person's GitHub account for repository data only; not for AI features.
 - `acquireAnonymousApiClient(cancellationToken)`: read GitHub.com data without selecting an account or obtaining credentials.
 
 Callers retaining a grant for cache keys or comparisons can use `toGitHubAuthorizationContext(providerId, session)`, which shares the session-based acquisition's token-free conversion.
@@ -183,4 +183,4 @@ pnpm run build-fast --client-only
 
 On macOS/Linux, use `./scripts/test.sh` with forward-slash paths. Select tests nearest the change: [schemas](test/common/schema.test.ts), [API compatibility](test/common/apiCompatibility.test.ts), [IPC](test/common/githubChannel.test.ts), or [transport](test/node/githubTransport.test.ts). Changes to the internal module also have [main-thread](../../workbench/api/test/browser/mainThreadGitHub.test.ts), [extension-host](../../workbench/api/test/common/extHostGitHub.test.ts), and [profile integration](../../../../extensions/configuration-editing/src/test/importExportProfiles.test.ts) tests.
 
-Use targeted lint/type checks appropriate to the change; see the [contributor instructions](../../../../.github/copilot-instructions.md) for the repository's validation workflow.
+Use targeted lint/type checks appropriate to the change; see the [contributor instructions](../../../../.github/agent-instructions.md) for the repository's validation workflow.

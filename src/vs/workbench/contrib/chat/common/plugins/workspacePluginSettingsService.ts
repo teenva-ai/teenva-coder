@@ -221,7 +221,7 @@ export class WorkspacePluginSettingsService extends Disposable implements IWorks
 		));
 
 		const copilotReader = this._register(new WorkspaceSettingsReader(
-			COPILOT_CONFIG_FOLDER, '[CopilotPluginSettings]',
+			COPILOT_CONFIG_FOLDER, '[PluginSettings]',
 			fileService, workspaceContextService, logService,
 		));
 

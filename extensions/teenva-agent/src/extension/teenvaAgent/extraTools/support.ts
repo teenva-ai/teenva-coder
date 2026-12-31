@@ -43,7 +43,7 @@ export function toolOff(name: string): LanguageModelToolResult | undefined {
 	if (useCopilotAgentLoop()) {
 		return undefined;
 	}
-	return textResult(`${name} is off unless teenva.agent.useCopilotLoop is enabled.`);
+	return textResult(`${name} is off unless teenva.agent.codingPolicies.enabled is enabled.`);
 }
 
 export function workspaceRoot(): string | undefined {

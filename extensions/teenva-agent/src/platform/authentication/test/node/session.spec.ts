@@ -57,9 +57,6 @@ class TestAuthenticationApi {
 
 	async getSession(providerId: string, scopes: readonly string[], options: AuthenticationGetSessionOptions = {}): Promise<AuthenticationSession | undefined> {
 		this.calls.push({ providerId, scopes, options });
-		if (providerId === AuthProviderId.Microsoft) {
-			return undefined;
-		}
 		const accounts = this.sessions.filter(session =>
 			(!options.account || options.account.id === session.account.id)
 			&& (!options.authorizationServer || options.authorizationServer.toString() === session.authorizationServer?.toString()));

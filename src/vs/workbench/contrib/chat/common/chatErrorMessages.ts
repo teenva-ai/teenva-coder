@@ -81,8 +81,6 @@ export interface IForwardedChatError {
 	readonly quotaResetDate?: string;
 }
 
-const RATE_LIMIT_LEARN_MORE_URL = 'https://aka.ms/github-copilot-rate-limit-error';
-const FILTERED_DOCS_URL = 'https://aka.ms/copilot-chat-filtered-docs';
 const GITHUB_SUPPORT_URL = 'https://support.github.com/contact';
 
 /**
@@ -121,55 +119,55 @@ function getRateLimitMessage(fetchError: IChatFetchErrorPayload, copilotPlan: st
 	const retryAfterString = fetchError.retryAfter ? secondsToHumanReadableTime(fetchError.retryAfter) : localize('chatError.aMoment', "a moment");
 	const code = fetchError.capiError?.code;
 	if (code?.startsWith('agent_mode_limit_exceeded')) { // Rate limited in agent mode
-		return localize({ key: 'chatError.rateLimit.agentMode', comment: [`{Locked=']({'}`] }, "Sorry, you have exceeded the agent mode rate limit. Please switch to ask mode and try again in {0}. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+		return localize('chatError.rateLimit.agentMode', "Sorry, you have exceeded the agent mode rate limit. Please switch to ask mode and try again in {0}.", retryAfterString);
 	}
 	if (code?.startsWith('model_overloaded') || code?.startsWith('upstream_provider_rate_limit')) {
 		if (fetchError.isAuto) {
-			return localize({ key: 'chatError.rateLimit.overloadedAuto', comment: [`{Locked=']({'}`] }, "Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0}. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+			return localize('chatError.rateLimit.overloadedAuto', "Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0}.", retryAfterString);
 		}
-		return localize({ key: 'chatError.rateLimit.overloaded', comment: [`{Locked=']({'}`] }, "Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0} or consider switching to Auto. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+		return localize('chatError.rateLimit.overloaded', "Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0} or consider switching to Auto.", retryAfterString);
 	}
 	if (code?.startsWith('user_global_rate_limited')) {
 		if (copilotPlan === 'free' || copilotPlan === 'individual' || copilotPlan === 'individual_pro' || copilotPlan === 'edu') {
-			return localize({ key: 'chatError.rateLimit.sessionUpgrade', comment: [`{Locked=']({'}`] }, "You've hit your session rate limit. Please upgrade your plan or wait {0} for your limit to reset. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+			return localize('chatError.rateLimit.sessionUpgrade', "You've hit your session rate limit. Please upgrade your plan or wait {0} for your limit to reset.", retryAfterString);
 		}
-		return localize({ key: 'chatError.rateLimit.session', comment: [`{Locked=']({'}`] }, "You've hit your session rate limit. Please wait {0} for your limit to reset. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+		return localize('chatError.rateLimit.session', "You've hit your session rate limit. Please wait {0} for your limit to reset.", retryAfterString);
 	}
 	if (code?.startsWith('user_weekly_rate_limited')) {
 		if (fetchError.retryAfter) {
 			const resetDate = new Date(Date.now() + fetchError.retryAfter * 1000);
 			const resetDateString = resetDate.toLocaleString(undefined, { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 			if (fetchError.isAuto) {
-				return localize({ key: 'chatError.rateLimit.weeklyDateAuto', comment: [`{Locked=']({'}`] }, "You've reached your weekly rate limit. Please wait for your limit to reset on {0}. [Learn More]({1})", resetDateString, RATE_LIMIT_LEARN_MORE_URL);
+				return localize('chatError.rateLimit.weeklyDateAuto', "You've reached your weekly rate limit. Please wait for your limit to reset on {0}.", resetDateString);
 			}
-			return localize({ key: 'chatError.rateLimit.weeklyDate', comment: [`{Locked=']({'}`] }, "You've reached your weekly rate limit. Please switch to the Auto model to continue working or wait for your limit to reset on {0}. [Learn More]({1})", resetDateString, RATE_LIMIT_LEARN_MORE_URL);
+			return localize('chatError.rateLimit.weeklyDate', "You've reached your weekly rate limit. Please switch to the Auto model to continue working or wait for your limit to reset on {0}.", resetDateString);
 		}
 		if (fetchError.isAuto) {
-			return localize({ key: 'chatError.rateLimit.weeklyAuto', comment: [`{Locked=']({'}`] }, "You've reached your weekly rate limit. Please wait {0} for your limit to reset. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+			return localize('chatError.rateLimit.weeklyAuto', "You've reached your weekly rate limit. Please wait {0} for your limit to reset.", retryAfterString);
 		}
-		return localize({ key: 'chatError.rateLimit.weekly', comment: [`{Locked=']({'}`] }, "You've reached your weekly rate limit. Please switch to the Auto model to continue working or wait {0} for your limit to reset. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+		return localize('chatError.rateLimit.weekly', "You've reached your weekly rate limit. Please switch to the Auto model to continue working or wait {0} for your limit to reset.", retryAfterString);
 	}
 	if (code?.startsWith('user_model_rate_limited')) {
 		if (fetchError.isAuto) {
-			return localize({ key: 'chatError.rateLimit.modelAuto', comment: [`{Locked=']({'}`] }, "You've hit the rate limit for this model. Please try again in {0}. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+			return localize('chatError.rateLimit.modelAuto', "You've hit the rate limit for this model. Please try again in {0}.", retryAfterString);
 		}
-		return localize({ key: 'chatError.rateLimit.model', comment: [`{Locked=']({'}`] }, "You've hit the rate limit for this model. Please try switching to Auto or try again in {0}. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+		return localize('chatError.rateLimit.model', "You've hit the rate limit for this model. Please try switching to Auto or try again in {0}.", retryAfterString);
 	}
 	if (code?.startsWith('integration_rate_limited')) {
-		return localize({ key: 'chatError.rateLimit.integration', comment: [`{Locked=']({'}`] }, "Sorry, Teenva AI Chat is currently experiencing high demand. Please try again in {0}. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+		return localize('chatError.rateLimit.integration', "Sorry, Teenva AI Chat is currently experiencing high demand. Please try again in {0}.", retryAfterString);
 	}
 
 	if (fetchError.capiError?.code && fetchError.capiError?.message) {
 		if (fetchError.isAuto) {
-			return localize({ key: 'chatError.rateLimit.serverAuto', comment: [`{Locked=']({'}`] }, "Sorry, you have been rate-limited. Please wait {0} before trying again. [Learn More]({1})\n\nServer Error: {2}\nError Code: {3}", retryAfterString, RATE_LIMIT_LEARN_MORE_URL, fetchError.capiError.message, fetchError.capiError.code);
+			return localize('chatError.rateLimit.serverAuto', "Sorry, you have been rate-limited. Please wait {0} before trying again.\n\nServer Error: {1}\nError Code: {2}", retryAfterString, fetchError.capiError.message, fetchError.capiError.code);
 		}
-		return localize({ key: 'chatError.rateLimit.server', comment: [`{Locked=']({'}`] }, "Sorry, you have been rate-limited. Please wait {0} before trying again or consider switching to Auto. [Learn More]({1})\n\nServer Error: {2}\nError Code: {3}", retryAfterString, RATE_LIMIT_LEARN_MORE_URL, fetchError.capiError.message, fetchError.capiError.code);
+		return localize('chatError.rateLimit.server', "Sorry, you have been rate-limited. Please wait {0} before trying again or consider switching to Auto.\n\nServer Error: {1}\nError Code: {2}", retryAfterString, fetchError.capiError.message, fetchError.capiError.code);
 	}
 
 	if (fetchError.isAuto) {
-		return localize({ key: 'chatError.rateLimit.genericAuto', comment: [`{Locked=']({'}`] }, "Sorry, your request was rate-limited. Please wait {0} before trying again. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+		return localize('chatError.rateLimit.genericAuto', "Sorry, your request was rate-limited. Please wait {0} before trying again.", retryAfterString);
 	}
-	return localize({ key: 'chatError.rateLimit.generic', comment: [`{Locked=']({'}`] }, "Sorry, your request was rate-limited. Please wait {0} before trying again or consider switching to Auto. [Learn More]({1})", retryAfterString, RATE_LIMIT_LEARN_MORE_URL);
+	return localize('chatError.rateLimit.generic', "Sorry, your request was rate-limited. Please wait {0} before trying again or consider switching to Auto.", retryAfterString);
 }
 
 export function getQuotaMessageForPlan(copilotPlan: string | undefined, isUsageBasedBilling?: boolean, quotaResetDate?: string): string {
@@ -246,22 +244,13 @@ function getQuotaHitMessage(fetchError: IChatFetchErrorPayload, copilotPlan: str
 	}
 }
 
-export function getFilteredMessage(category: FilterReason | string, supportsMarkdown: boolean = true): string {
+export function getFilteredMessage(category: FilterReason | string): string {
 	switch (category) {
 		case FilterReason.Copyright:
-			if (supportsMarkdown) {
-				return localize({ key: 'chatError.filtered.copyrightMd', comment: [`{Locked='](https://aka.ms/copilot-chat-filtered-docs)'}`] }, "Sorry, the response matched public code so it was blocked. Please rephrase your prompt. [Learn more]({0}).", FILTERED_DOCS_URL);
-			}
 			return localize('chatError.filtered.copyright', "Sorry, the response matched public code so it was blocked. Please rephrase your prompt.");
 		case FilterReason.Prompt:
-			if (supportsMarkdown) {
-				return localize({ key: 'chatError.filtered.promptMd', comment: [`{Locked='](https://aka.ms/copilot-chat-filtered-docs)'}`] }, "Sorry, your prompt was filtered by the Responsible AI Service. Please rephrase your prompt and try again. [Learn more]({0}).", FILTERED_DOCS_URL);
-			}
 			return localize('chatError.filtered.prompt', "Sorry, your prompt was filtered by the Responsible AI Service. Please rephrase your prompt and try again.");
 		default:
-			if (supportsMarkdown) {
-				return localize({ key: 'chatError.filtered.defaultMd', comment: [`{Locked='](https://aka.ms/copilot-chat-filtered-docs)'}`] }, "Sorry, the response was filtered by the Responsible AI Service. Please rephrase your prompt and try again. [Learn more]({0}).", FILTERED_DOCS_URL);
-			}
 			return localize('chatError.filtered.default', "Sorry, the response was filtered by the Responsible AI Service. Please rephrase your prompt and try again.");
 	}
 }

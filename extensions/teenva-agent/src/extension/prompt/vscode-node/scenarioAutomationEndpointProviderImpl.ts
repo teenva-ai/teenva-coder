@@ -34,7 +34,7 @@ export class ScenarioAutomationEndpointProviderImpl extends ProductionEndpointPr
 					this._logService.trace(`ScenarioAutomation: using BYOK model ${firstNonCopilotModel.vendor}/${firstNonCopilotModel.id}`);
 					return this._instantiationService.createInstance(ExtensionContributedChatEndpoint, firstNonCopilotModel);
 				} else {
-					this._logService.error(`ScenarioAutomation: no non-copilot models registered`);
+					this._logService.error(`ScenarioAutomation: no BYOK models registered`);
 					throw new Error('No custom contributed chat models found.');
 				}
 			};
@@ -48,7 +48,7 @@ export class ScenarioAutomationEndpointProviderImpl extends ProductionEndpointPr
 			// Check if a copilot model was explicitly requested in the picker
 			const model = 'model' in requestOrFamilyOrModel ? requestOrFamilyOrModel.model : requestOrFamilyOrModel;
 			if (model.vendor === 'copilot') {
-				this._logService.trace(`ScenarioAutomation: redirecting copilot model '${model.id}' to BYOK`);
+				this._logService.trace(`ScenarioAutomation: redirecting built-in model '${model.id}' to BYOK`);
 				return getFirstNonCopilotModel();
 			}
 		}

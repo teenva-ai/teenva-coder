@@ -644,7 +644,7 @@ export class RequestLogger extends AbstractRequestLogger {
 			result.push(`usage            : ${JSON.stringify(entry.usage)}`);
 			if (typeof entry.usage?.copilot_usage?.total_nano_aiu === 'number') {
 				const aic = entry.usage.copilot_usage.total_nano_aiu / 1_000_000_000;
-				result.push(`copilotUsage    : ${aic.toFixed(2)} AIC (${entry.usage.copilot_usage.total_nano_aiu} nano-AIU)`);
+				result.push(`aiUsage          : ${aic.toFixed(2)} AIC (${entry.usage.copilot_usage.total_nano_aiu} nano-AIU)`);
 			}
 		} else if (entry.type === LoggedRequestKind.ChatMLFailure) {
 			result.push(`requestId        : ${entry.result.requestId}`);

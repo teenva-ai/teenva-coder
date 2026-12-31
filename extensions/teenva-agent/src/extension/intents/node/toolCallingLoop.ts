@@ -232,7 +232,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 
 	/**
 	 * Output-limit nudges appended in this turn. The turn stops after three.
-	 * Stays at 0 when `teenva.agent.useCopilotLoop` is off.
+	 * Stays at 0 when `teenva.agent.codingPolicies.enabled` is off.
 	 */
 	public codingAgentOutputLimitNudges = 0;
 	private static readonly maxCodingAgentOutputLimitNudges = 3;
@@ -2391,7 +2391,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		};
 	}
 
-	/** Coding-agent policies for this turn. Undefined while `teenva.agent.useCopilotLoop` is off. */
+	/** Coding-agent policies for this turn. Undefined while `teenva.agent.codingPolicies.enabled` is off. */
 	protected codingAgentPolicies(): CodingAgentTurn | undefined {
 		if (!useCopilotAgentLoop()) {
 			return undefined;

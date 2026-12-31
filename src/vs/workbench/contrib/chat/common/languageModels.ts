@@ -412,7 +412,7 @@ export namespace ILanguageModelChatMetadata {
 	 * Documentation link explaining how Auto model selection works.
 	 * NOTE: Also defined in extensions/teenva-agent/src/extension/conversation/common/languageModelAccess.ts — keep in sync.
 	 */
-	export const autoModelSelectionDocsUrl = 'https://docs.github.com/en/copilot/concepts/models/auto-model-selection';
+	export const autoModelSelectionDocsUrl = 'https://coder.teenvaai.in/docs';
 
 	/**
 	 * Builds the shared description shown for the Auto model, rendered as Markdown

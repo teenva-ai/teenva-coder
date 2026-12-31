@@ -78,7 +78,7 @@ export class LoggingActionsContrib {
 			const nodeFetchConfig = getShadowedConfig<boolean>(this.configurationService, this.experimentationService, ConfigKey.Shared.DebugUseNodeFetchFetcher, ConfigKey.TeamInternal.DebugExpUseNodeFetchFetcher);
 			const ext = vscode.extensions.getExtension(EXTENSION_ID);
 			const product = require(path.join(vscode.env.appRoot, 'product.json'));
-			await appendText(editor, `## GitHub Copilot Chat
+			await appendText(editor, `## Teenva AI Chat
 
 - Extension: ${this.envService.getVersion()} (${this.envService.getBuildType()})
 - VS Code: ${vscode.version} (${product.commit || 'out-of-source'})
@@ -289,7 +289,6 @@ User Settings:
 			if (proxySupport !== 'override') {
 				notes.push(`- The \`"http.proxySupport"\` setting is set to \`"${proxySupport}"\`. The recommended default is \`"override"\`, which generally works best.`);
 			}
-			notes.push(`- For corporate networks also see: [Troubleshooting firewall settings for Teenva AI](https://docs.github.com/en/copilot/troubleshooting-github-copilot/troubleshooting-firewall-settings-for-github-copilot).`);
 			await appendText(editor, `
 ## Notes
 
@@ -700,7 +699,7 @@ async function sendRawTelemetry(fetcher: IFetcher, envService: IEnvService, url:
 		'time-delta-to-apply-millis': 'use-collector-delta',
 		'cache-control': 'no-cache, no-store',
 		'content-type': 'application/x-json-stream',
-		'User-Agent': `GitHubCopilotChat/${envService.getVersion()}`,
+		'User-Agent': `TeenvaAgent/${envService.getVersion()}`,
 		[userAgentLibraryHeader]: fetcher.getUserAgentLibrary(),
 	};
 	if (fetcher.getUserAgentLibrary() === NodeFetcher.ID) {
@@ -724,7 +723,7 @@ async function sendRawAITelemetry(fetcher: IFetcher, envService: IEnvService, ur
 	const body = '[]';
 	const headers: Record<string, string> = {
 		'Content-Type': 'application/json',
-		'User-Agent': `GitHubCopilotChat/${envService.getVersion()}`,
+		'User-Agent': `TeenvaAgent/${envService.getVersion()}`,
 		[userAgentLibraryHeader]: fetcher.getUserAgentLibrary(),
 	};
 	if (fetcher.getUserAgentLibrary() === NodeFetcher.ID) {

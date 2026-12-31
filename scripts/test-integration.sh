@@ -98,7 +98,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Known suite names (used for help text and validation)
-KNOWN_SUITES="api-folder api-workspace colorize terminal-suggest typescript markdown emmet git git-base ipynb notebook-renderers configuration-editing github-authentication copilot css html json"
+KNOWN_SUITES="api-folder api-workspace colorize terminal-suggest typescript markdown emmet git git-base ipynb notebook-renderers configuration-editing github-authentication teenva-agent css html json"
 
 if $HELP; then
 	echo "Usage: $0 [options]"
@@ -345,8 +345,8 @@ suite_github_authentication() {
 	kill_app
 }
 
-suite_copilot() {
-	pnpm run test-extension -l copilot "${GREP_ARGS[@]}"
+suite_teenva_agent() {
+	pnpm run test-extension -l teenva-agent "${GREP_ARGS[@]}"
 	kill_app
 }
 
@@ -384,7 +384,7 @@ should_run_suite ipynb && add_suite ipynb ipynb 5 "Ipynb tests" suite_ipynb
 should_run_suite notebook-renderers && add_suite notebook-renderers notebook-renderers 6 "Notebook Output tests" suite_notebook_renderers
 should_run_suite configuration-editing && add_suite configuration-editing configuration-editing 6 "Configuration editing tests" suite_configuration_editing
 should_run_suite github-authentication && add_suite github-authentication github-authentication 6 "GitHub Authentication tests" suite_github_authentication
-should_run_suite copilot && add_suite copilot copilot 5 "Copilot tests" suite_copilot
+should_run_suite teenva-agent && add_suite teenva-agent teenva-agent 5 "Teenva Agent tests" suite_teenva_agent
 should_run_suite css && add_suite css css 5 "CSS tests" suite_css
 should_run_suite html && add_suite html html 8 "HTML tests" suite_html
 should_run_suite json && add_suite json json 5 "JSON tests" suite_json

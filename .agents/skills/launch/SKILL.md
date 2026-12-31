@@ -1,20 +1,20 @@
 ---
 name: launch
-description: "Launch Code OSS (VS Code from sources) into an isolated throwaway profile with unique debug ports so you can drive it with @playwright/cli AND attach a Node debugger via dap-cli in the same session. Use when working on VS Code itself and you want to interact with the running workbench, automate chat or UI flows, test UI features, take screenshots, set breakpoints in the renderer / extension host / main process, or combine UI driving with debugging."
+description: "Launch a local Teenva Coder build from sources into an isolated throwaway profile with unique debug ports so you can drive it with @playwright/cli AND attach a Node debugger via dap-cli in the same session. Use when working on Teenva Coder itself and you want to interact with the running workbench, automate chat or UI flows, test UI features, take screenshots, set breakpoints in the renderer / extension host / main process, or combine UI driving with debugging."
 ---
 
-# Code OSS Dev - Launch + Debug
+# Teenva Coder Dev - Launch + Debug
 
-You're working on VS Code itself and you want to:
+You're working on Teenva Coder itself and you want to:
 
-1. Launch a Code OSS build from sources that is **already signed in** (Copilot, GitHub, etc.) so chat / agent flows work end-to-end.
+1. Launch a Teenva Coder build from sources that **already has Teenva AI set up**, so chat / agent flows work end-to-end.
 2. Drive it with `@playwright/cli` over CDP (UI automation).
 3. Optionally attach a debugger via **dap-cli** to set breakpoints in the renderer, extension host, or main process.
 4. Run multiple instances at once without port conflicts.
 
-This skill provides a launcher that clones an authenticated user-data-dir to a throwaway temp folder, picks free ports for every debug surface, and prints them as JSON so you can pick them up programmatically.
+This skill provides a launcher that clones a configured user-data-dir to a throwaway temp folder, picks free ports for every debug surface, and prints them as JSON so you can pick them up programmatically.
 
-The clone is **slim**: workspace storage, browser caches, file history, cached VSIX backups, and old logs are excluded by default. On macOS, auth tokens live in the OS keychain plus small files inside `User/globalStorage` - both of which *are* preserved. On Windows the GitHub session lives in the **shared-data-dir** instead, which the launcher seeds separately (see [Windows authentication](#windows-authentication)).
+The clone is **slim**: workspace storage, browser caches, file history, cached VSIX backups, and old logs are excluded by default. The model configuration in `User/chatLanguageModels.json` and the encrypted API key in `User/globalStorage/state.vscdb` *are* preserved. On Windows the launcher also seeds the **shared-data-dir** (see [Windows shared data](#windows-shared-data)).
 
 ## Prerequisites
 
@@ -25,18 +25,18 @@ The clone is **slim**: workspace storage, browser caches, file history, cached V
     fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression
     fnm use   # picks up the repo's .nvmrc
     ```
-- A VS Code checkout with `node_modules/` installed (`pnpm install` if missing — do **not** symlink from a sibling worktree; that breaks builds in subtle ways).
-- A VS Code checkout with sources built. Run `pnpm run compile` once (one-shot) or `pnpm run watch` for incremental rebuilds. Both build the full client **and** all built-in extensions under `extensions/`. You must build the full product to run successfully, building just the client is not enough.
+- A Teenva Coder checkout with `node_modules/` installed (`pnpm install` if missing — do **not** symlink from a sibling worktree; that breaks builds in subtle ways).
+- A Teenva Coder checkout with sources built. Run `pnpm run compile` once (one-shot) or `pnpm run watch` for incremental rebuilds. Both build the full client **and** all built-in extensions under `extensions/`. You must build the full product to run successfully, building just the client is not enough.
   - The launcher compiles only when outputs are missing; it does **not** detect stale dependencies or `out/` files. After pulling, switching branches, or changing dependency manifests, run `pnpm install` when needed and rebuild before launching.
-- An authenticated Code OSS profile is recommended but not required. By default the launcher tries to seed from `~/.vscode-oss-dev` on macOS/Linux or `$env:USERPROFILE\.vscode-oss-dev` on Windows, which is the user-data-dir the repo's `launch.json` configs use. Only pass `--source-user-data-dir <path>` (or set `$CODE_OSS_DEV_AUTHED_USER_DATA_DIR`) when you specifically want to seed from a different profile (e.g. your regular `~/Library/Application Support/Code` install). If the source profile is missing, the launcher continues with an empty isolated profile.
-- `@playwright/cli` available (it's a devDependency in the vscode repo - `pnpm install` then use `npx @playwright/cli`).
+- A development profile with Teenva AI already set up is recommended but not required. By default the launcher tries to seed from `~/.vscode-oss-dev` on macOS/Linux or `$env:USERPROFILE\.vscode-oss-dev` on Windows, which is the user-data-dir the repo's `launch.json` configs use. Only pass `--source-user-data-dir <path>` (or set `$CODE_OSS_DEV_AUTHED_USER_DATA_DIR`) when you specifically want to seed from a different profile (e.g. your regular `~/Library/Application Support/Teenva Coder` install). If the source profile is missing, the launcher continues with an empty isolated profile.
+- `@playwright/cli` available (it's a devDependency in this repo - `pnpm install` then use `npx @playwright/cli`).
 - For debugger work: `dap-cli` on `PATH`. If debugger support would be useful but the `dap-cli` skill is not present, prompt the user to install it from https://github.com/roblourens/dap-cli.
 - CSS selectors are internal implementation details. If a selector-based `eval` stops working, take a fresh `snapshot`, inspect the current DOM, and update the selector rather than assuming an old one still applies.
-- Code OSS cannot be launched or driven from a sandboxed agent terminal. On Windows the sandbox either cannot start without local network access or the launcher fails with `[launch.ps1] Access is denied`; enabling local network access alone is not enough. If your shell tool can request unsandboxed execution, use that for the launcher, `@playwright/cli`, and cleanup. Otherwise, before launching, ask the user once to turn off terminal sandboxing for this session (Permissions picker → "Sandboxing for terminal") and continue after they confirm.
+- Teenva Coder cannot be launched or driven from a sandboxed agent terminal. On Windows the sandbox either cannot start without local network access or the launcher fails with `[launch.ps1] Access is denied`; enabling local network access alone is not enough. If your shell tool can request unsandboxed execution, use that for the launcher, `@playwright/cli`, and cleanup. Otherwise, before launching, ask the user once to turn off terminal sandboxing for this session (Permissions picker → "Sandboxing for terminal") and continue after they confirm.
 
 > The launcher **copies** the source profile to a temp dir and never mutates the original. Each launch gets its own isolated `--user-data-dir` and `--extensions-dir`.
 
-> The launcher always sets `files.simpleDialog.enable: true` in the launched profile's `User/settings.json`. This is required for automation: VS Code's native OS file dialogs cannot be driven via `@playwright/cli` over CDP and are completely unreachable over SSH on headless macOS. The simple (quick-input) dialog can be navigated with `press` and clipboard paste. The override is per-launch and only affects throwaway profiles.
+> The launcher always sets `files.simpleDialog.enable: true` in the launched profile's `User/settings.json`. This is required for automation: The native OS file dialogs cannot be driven via `@playwright/cli` over CDP and are completely unreachable over SSH on headless macOS. The simple (quick-input) dialog can be navigated with `press` and clipboard paste. The override is per-launch and only affects throwaway profiles.
 
 > Before launching from an agent session, call `get_current_session` and pass its `title` as `--session-title`. For a regular editor window, the launcher writes that title into the throwaway profile's `window.title` setting. For an Agents window, it passes the title to the Command Center. This never modifies the source profile.
 
@@ -52,8 +52,8 @@ SESSION_TITLE=<title-from-get_current_session>
 "$LAUNCH" --session-title "$SESSION_TITLE"   # default: workbench
 "$LAUNCH" --agents --session-title "$SESSION_TITLE"
 "$LAUNCH" -- <workspace-path>                # forward extra args to code.sh
-"$LAUNCH" --source-user-data-dir <path>      # pick a specific authed profile
-"$LAUNCH" --repo <vscode-repo-root>          # if not run from the repo
+"$LAUNCH" --source-user-data-dir <path>      # pick a specific source profile
+"$LAUNCH" --repo <repo-root>          # if not run from the repo
 "$LAUNCH" --clone-extensions                 # start with a copy of the source extensions/ (~few seconds)
 "$LAUNCH" --full                             # skip slim excludes; copy everything
 "$LAUNCH" --skip-prelaunch                   # reuse already-current build outputs
@@ -70,7 +70,7 @@ $sessionTitle = '<title-from-get_current_session>'
 & $launch --agents --session-title $sessionTitle
 & $launch -- --use-mock-keychain               # forward extra args to code.bat
 & $launch --source-user-data-dir C:\path\to\profile
-& $launch --repo C:\path\to\vscode
+& $launch --repo C:\path\to\teenva-coder
 & $launch --clone-extensions
 & $launch --full
 & $launch --skip-prelaunch
@@ -79,30 +79,30 @@ $sessionTitle = '<title-from-get_current_session>'
 
 If the local execution policy blocks scripts, invoke it with `powershell -ExecutionPolicy Bypass -File <path-to-launch.ps1>`. The Windows implementation has the same profile isolation, slim-copy excludes, settings merge, port allocation, foreground pre-launch, and CDP-ready contract as the bash launcher; only the shell commands and path syntax differ.
 
-### Handle a missing sign-in
+### Handle a missing Teenva AI API key
 
-If the source profile is missing or has no stored GitHub session, **do not stop and do not ask before launching**. Continue until the isolated Code OSS window reaches the normal GitHub/Copilot sign-in UI. Don't give up when Code OSS needs a sign-in.
+Teenva AI needs an API key and no sign-in. If the source profile is missing or has no key, **do not stop and do not ask before launching**. Continue until the isolated window is up. If the scenario needs a model and none is configured, Teenva Coder shows the "Set up Teenva AI" form when a chat message is sent. The same form opens from the Command Palette with **Teenva AI: Set Up Model**.
 
-At that point, use the questions tool with these choices:
+At that point, ask the user to enter the API key in that window themselves. Never ask for the key in chat, type it through automation, or write it to logs. Use the questions tool with these choices:
 
-- **I have signed in**
-- **Bootstrap profile to pre-authenticate future launches**
+- **I have set up Teenva AI**
+- **Bootstrap profile to keep this setup for future launches**
 
-If the user has signed in, continue with the current isolated launch. If they choose to bootstrap, clean up the current isolated launch and run the platform bootstrap script:
+If the user has set up Teenva AI, continue with the current isolated launch. If they choose to bootstrap, clean up the current isolated launch and run the platform bootstrap script:
 
 ```bash
 BOOTSTRAP=<dir-of-this-SKILL.md>/scripts/bootstrap/bootstrap-profile.sh
-"$BOOTSTRAP" --repo <vscode-repo-root>
+"$BOOTSTRAP" --repo <repo-root>
 ```
 
 ```powershell
 $bootstrap = Join-Path $skillDir 'scripts\bootstrap\bootstrap-profile.ps1'
-& $bootstrap -Repo <vscode-repo-root>
+& $bootstrap -Repo <repo-root>
 ```
 
 If the failed launch used a custom `--source-user-data-dir`, pass the same path as `--user-data-dir <path>` on macOS/Linux or `-UserDataDir <path>` on Windows.
 
-The bootstrap script returns only after the persistent Code OSS window's CDP endpoint is ready. It reports a log path and fails with the log tail if the window cannot become usable. Ask the user to sign in to GitHub/Copilot in that window and close it, using **I have signed in** as the acknowledgement choice. On macOS, the user must quit Code OSS completely with Cmd+Q; closing its last window does not stop the application.
+The bootstrap script returns only after the persistent Teenva Coder window's CDP endpoint is ready. It reports a log path and fails with the log tail if the window cannot become usable. Ask the user to run **Teenva AI: Set Up Model** in that window, save their API key and close the window, using **I have set up Teenva AI** as the acknowledgement choice. On macOS, the user must quit Teenva Coder completely with Cmd+Q; closing its last window does not stop the application.
 
 After the user acknowledges, wait for the bootstrap process tree to release the persistent profile before launching again:
 
@@ -114,30 +114,21 @@ After the user acknowledges, wait for the bootstrap process tree to release the 
 & $bootstrap -WaitForExit -ExitMarker <exitMarker-from-bootstrap-json>
 ```
 
-Use the same profile path that bootstrap reported; omit the explicit path only when using the default profile. Once the wait succeeds, run the normal launcher again. Its isolated copy will inherit the stored authentication without racing files still held by the bootstrap window.
+Use the same profile path that bootstrap reported; omit the explicit path only when using the default profile. Once the wait succeeds, run the normal launcher again. Its isolated copy will inherit the saved model setup without racing files still held by the bootstrap window.
 
-Do not bootstrap without the user's explicit choice. The bootstrap window uses persistent profile and shared-authentication storage, unlike normal isolated launches.
+Do not bootstrap without the user's explicit choice. The bootstrap window uses persistent profile storage, unlike normal isolated launches.
 
 ### What gets copied (slim mode, the default)
 
-The exclude list mirrors the one used by VS Code's own perf-test skill (`.github/skills/auto-perf-optimize`), which is known to keep Copilot auth and language-model availability working. Specifically `WebStorage/`, `Service Worker/`, `Local Storage/`, `Cookies`, `Network Persistent State`, `TransportSecurity`, `Trust Tokens`, `Preferences`, `machineid`, and the entire `User/globalStorage/` (which holds `state.vscdb`) are all preserved.
+The exclude list mirrors the one used by the repo's perf-test skill (`.github/skills/auto-perf-optimize`) and keeps the files that hold the model setup and stored secrets. Specifically `WebStorage/`, `Service Worker/`, `Local Storage/`, `Cookies`, `Network Persistent State`, `TransportSecurity`, `Trust Tokens`, `Preferences`, `machineid`, `User/chatLanguageModels.json`, and the entire `User/globalStorage/` (which holds `state.vscdb`) are all preserved.
 
-#### Windows authentication
+#### Windows shared data
 
-Windows has no shared per-app keychain for these secrets, so they live in files on disk - but **not all in the user-data-dir**. The GitHub session is stored at `StorageScope.APPLICATION_SHARED` *only on Windows* (see `useSharedStorage` and `CROSS_APP_SHARED_SECRET_KEYS` in `src/vs/platform/secrets/common/secrets.ts`), which puts the two halves of the credential in **different directories**:
+The Teenva AI API key is stored like other secrets, encrypted in `<user-data-dir>/User/globalStorage/state.vscdb`. The DPAPI-wrapped key that decrypts it (`os_crypt.encrypted_key`) lives in `<user-data-dir>/Local State`. The profile copy includes both.
 
-| Piece | Location |
-|---|---|
-| Encrypted GitHub session blob | `<shared-data-dir>/sharedStorage/state.vscdb` |
-| DPAPI-wrapped decryption key (`os_crypt.encrypted_key`) | `<user-data-dir>/Local State` |
+Some other secrets are stored at `StorageScope.APPLICATION_SHARED` on Windows (see `useSharedStorage` and `CROSS_APP_SHARED_SECRET_KEYS` in `src/vs/platform/secrets/common/secrets.ts`), which puts them in `<shared-data-dir>/sharedStorage/state.vscdb`. The Windows launcher therefore also copies the source shared-data-dir into the run's throwaway `shared-data` dir. The source resolves the same way `IEnvironmentService.appSharedDataHome` does - `$env:CODE_OSS_DEV_AUTHED_SHARED_DATA_DIR` if set, else `$env:VSCODE_PORTABLE\shared-data` when running portable, else `~/<product.sharedDataFolderName>` (i.e. `%USERPROFILE%\.teenvacoder-shared`). The macOS/Linux launcher starts with an empty `shared-data` dir.
 
-The launcher therefore seeds **both**: it copies the source profile *and* copies the source shared-data-dir into the run's throwaway `shared-data` dir. The source resolves the same way `IEnvironmentService.appSharedDataHome` does - `$env:CODE_OSS_DEV_AUTHED_SHARED_DATA_DIR` if set, else `$env:VSCODE_PORTABLE\shared-data` when running portable, else `~/<product.sharedDataFolderName>` (i.e. `%USERPROFILE%\.vscode-oss-shared`). It also verifies `Local State`, `machineid`, and `Network` survived the profile copy, and warns on stderr if neither database holds a GitHub session.
-
-> This asymmetry is invisible on macOS/Linux, where the same token lands inside the profile. A Windows-only "always signed out" symptom is a shared-data-dir problem, **not** a profile problem: signing in against the source profile writes a perfectly good session, but before this seeding existed every launch handed Code OSS an empty shared dir and threw it away.
-
-The bootstrap script writes the session blob to `%USERPROFILE%\.vscode-oss-shared` and the key to the profile's `Local State`; later launches copy both and inherit the session.
-
-> Profiles that predate the `APPLICATION_SHARED` migration can still hold the secret in `User/globalStorage/state.vscdb`. `ApplicationSharedStorageMain` registers application storage as a read fallback, so those profiles authenticate even with no shared-data-dir present - which is why a missing shared dir is reported as a fact rather than assumed fatal.
+The Windows launcher prints a warning on stderr when the source profile has no stored model API key.
 
 Excluded (transient, regenerable, or known-not-needed):
 - `User/workspaceStorage/` - per-workspace state, **including stored chat sessions** (often multi-GB)
@@ -154,7 +145,7 @@ The persistent integrated-browser partition keeps website state such as cookies,
 
 > **Why never share the source `extensions/` dir directly?** The extension management service writes a shared `.obsolete` file; two concurrent writers crash each other's shared background process. The launcher always uses an isolated extensions dir for the same reason it uses `--shared-data-dir` (see below).
 
-The script runs pre-launch (electron download, compile-if-missing, built-in extensions) **in the foreground**, then starts Code OSS detached and **blocks until the renderer's CDP endpoint is responding** (up to ~90s) before printing the JSON line on stdout. If anything fails — preLaunch errors, code.sh exits early, CDP never opens — the script exits non-zero and dumps the relevant log tail to stderr.
+The script runs pre-launch (electron download, compile-if-missing, built-in extensions) **in the foreground**, then starts Teenva Coder detached and **blocks until the renderer's CDP endpoint is responding** (up to ~90s) before printing the JSON line on stdout. If anything fails — preLaunch errors, code.sh exits early, CDP never opens — the script exits non-zero and dumps the relevant log tail to stderr.
 
 For repeated launches of the same prepared build, pass `--skip-prelaunch` after one successful normal launch. Only use it while a watch task keeps all output current or neither sources nor build outputs have changed; otherwise the new instance may run stale or incomplete code.
 
@@ -162,7 +153,7 @@ For repeated launches of the same prepared build, pass `--skip-prelaunch` after 
 {"pid":12345,"cdpPort":53111,"extHostPort":53112,"mainPort":53113,"agentHostPort":53114,"userDataDir":".../user-data","extensionsDir":".../extensions","sharedDataDir":".../shared-data","runDir":"...","logFile":".../code.log","repo":"...","agents":false,"timings":{"profileMs":231,"preLaunchMs":251,"cdpReadyMs":459,"totalMs":941}}
 ```
 
-The additive `timings` object uses monotonic elapsed time to identify time spent preparing the isolated profile, running pre-launch, and starting Code OSS through CDP readiness. `totalMs` covers the complete launcher operation through readiness.
+The additive `timings` object uses monotonic elapsed time to identify time spent preparing the isolated profile, running pre-launch, and starting Teenva Coder through CDP readiness. `totalMs` covers the complete launcher operation through readiness.
 
 Capture it with Node, which is already a launcher prerequisite. No retry loop is needed because CDP is already up when the JSON is printed:
 
@@ -231,7 +222,7 @@ If a target looks stale after relaunching, run `npx @playwright/cli -s=$PW_SESSI
 
 ### Inspect the launched window before proceeding
 
-After every launch or relaunch, once the intended window has rendered, take a screenshot and open it with an image-viewing tool. Visually check that the expected surface, text, icons, and layout are intact **before interacting with the app or asking the user to sign in**. Saving a screenshot without inspecting it, reading a DOM/accessibility snapshot, or reaching the CDP endpoint does not satisfy this check.
+After every launch or relaunch, once the intended window has rendered, take a screenshot and open it with an image-viewing tool. Visually check that the expected surface, text, icons, and layout are intact **before interacting with the app or asking the user to set up Teenva AI**. Saving a screenshot without inspecting it, reading a DOM/accessibility snapshot, or reaching the CDP endpoint does not satisfy this check.
 
 If the screenshot shows missing icons, blank content, or visibly broken layout, stop the scenario and investigate the observed problem before proceeding. After repair, relaunch and inspect again; do not wait for the user to point out the broken UI.
 
@@ -261,7 +252,7 @@ The script returns `{ focused, focusChanged, focusInvoked, shortcutInvoked, comm
 
 ### Typing into Monaco (chat input, editors)
 
-`fill` and `type` **silently fail** on Code OSS — Monaco's `native-edit-context` element doesn't react to Playwright's default input pipeline. Use one of these alternatives:
+`fill` and `type` **silently fail** on Teenva Coder — Monaco's `native-edit-context` element doesn't react to Playwright's default input pipeline. Use one of these alternatives:
 
 - **`scripts/monaco-paste.ts` helper** (recommended — cross-platform, fast, no system clipboard, parallel-safe). Reads text from a positional arg or stdin and dispatches a `ClipboardEvent('paste')` with a `DataTransfer` payload into the focused chat-input Monaco editor. Honors `--session NAME` or `PW_SESSION` so it stays inside the same `-s=` session as everything else. The Bash wrapper `scripts/monaco-paste.sh` remains available for compatibility.
 
@@ -322,7 +313,7 @@ The script returns `{ focused, focusChanged, focusInvoked, shortcutInvoked, comm
 
 ### Parallel multi-instance pattern
 
-Because the launch skill is built around isolation, the natural workload is **many agents on one machine, each driving their own Code OSS**. The pattern boils down to giving each agent a unique `PW_SESSION` and passing it everywhere:
+Because the launch skill is built around isolation, the natural workload is **many agents on one machine, each driving their own Teenva Coder instance**. The pattern boils down to giving each agent a unique `PW_SESSION` and passing it everywhere:
 
 ```bash
 LAUNCH_DIR=<dir-of-this-SKILL.md>
@@ -347,9 +338,9 @@ npx @playwright/cli -s=$PW_SESSION run-code --filename="$FOCUS_CHAT"
 node "$PASTE" "prompt for B"
 ```
 
-Each agent gets its own `cliDaemon` bound to its own CDP, so the pastes / clicks / snapshots don't cross-contaminate. Verified live with two concurrent instances. **macOS Mach-ports caveat:** on macOS, beyond ~2–3 concurrent Code OSS instances Crashpad's exception handler tends to die with `mach_port_request_notification: invalid capability`. That's a separate, OS-level limit; it's not affected by the session name.
+Each agent gets its own `cliDaemon` bound to its own CDP, so the pastes / clicks / snapshots don't cross-contaminate. Verified live with two concurrent instances. **macOS Mach-ports caveat:** on macOS, beyond ~2–3 concurrent Teenva Coder instances Crashpad's exception handler tends to die with `mach_port_request_notification: invalid capability`. That's a separate, OS-level limit; it's not affected by the session name.
 
-> **Cleanup for `cliDaemon` processes:** stop your session's daemon with `npx @playwright/cli -s=$PW_SESSION close`, or nuke all stale daemons (after killing all the Code OSS windows) with `npx @playwright/cli kill-all`. Session daemons live under `~/Library/Caches/ms-playwright/daemon/<hash>/`.
+> **Cleanup for `cliDaemon` processes:** stop your session's daemon with `npx @playwright/cli -s=$PW_SESSION close`, or nuke all stale daemons (after killing all the Teenva Coder windows) with `npx @playwright/cli kill-all`. Session daemons live under `~/Library/Caches/ms-playwright/daemon/<hash>/`.
 
 ### Agents window selector differences
 
@@ -422,26 +413,26 @@ To record a demo video, use the attached session as the Playwright `page` for a 
 
 ## Debug with dap-cli
 
-To set breakpoints in VS Code source while the window is running, attach `dap-cli` to one of the ports. If `dap-cli` would help but the corresponding skill is unavailable, prompt the user to install it from https://github.com/roblourens/dap-cli before continuing with debugger-specific steps.
+To set breakpoints in Teenva Coder source while the window is running, attach `dap-cli` to one of the ports. If `dap-cli` would help but the corresponding skill is unavailable, prompt the user to install it from https://github.com/roblourens/dap-cli before continuing with debugger-specific steps.
 
 **Read the `dap-cli` skill for the full attach/breakpoint/inspect workflow when it is available** - this skill only tells you which port to point it at:
 
-- **Extension host** (most common - Copilot Chat extension, built-in extensions, your own extension under development) -> `extHostPort`
+- **Extension host** (most common - Teenva Agent extension, other built-in extensions, your own extension under development) -> `extHostPort`
 - **Main process** (Electron lifecycle, window/menu wiring, IPC) -> `mainPort`
-- **Local agent host** (`src/vs/platform/agentHost/node/...`, agent session lifecycle, AHP wiring, Claude/Copilot agent providers) -> `agentHostPort`
+- **Local agent host** (`src/vs/platform/agentHost/node/...`, agent session lifecycle, AHP wiring, the Teenva AI agent provider) -> `agentHostPort`
 - **Renderer** (the workbench itself, `src/vs/workbench/...`) -> `cdpPort`
 
 You can run `@playwright/cli` and `dap-cli` against the **same window simultaneously** - drive the UI with one terminal, hit a breakpoint and inspect state in another.
 
 ## Multiple instances
 
-Every launch picks fresh ports and a fresh temp `runDir`, so you can run as many concurrent Code OSS windows as your machine can handle. Each one's ports come back in its own JSON blob - keep them separate.
+Every launch picks fresh ports and a fresh temp `runDir`, so you can run as many concurrent Teenva Coder windows as your machine can handle. Each one's ports come back in its own JSON blob - keep them separate.
 
-The launcher also passes `--shared-data-dir=<runDir>/shared-data`. This is **required** for multi-instance isolation: Code OSS keeps a fixed-path SQLite DB at `~/.<dataFolderName>-shared/sharedStorage/state.vscdb` that is *not* covered by `--user-data-dir`. Without overriding it, two concurrent instances would fight over the same file and one would die with "shared background process terminated unexpectedly". Each launch gets its own `shared-data` dir, **seeded from the source shared-data-dir** so the Windows GitHub session survives - see [Windows authentication](#windows-authentication) for why that copy matters.
+The launcher also passes `--shared-data-dir=<runDir>/shared-data`. This is **required** for multi-instance isolation: Teenva Coder keeps a fixed-path SQLite DB at `~/.teenvacoder-shared/sharedStorage/state.vscdb` that is *not* covered by `--user-data-dir`. Without overriding it, two concurrent instances would fight over the same file and one would die with "shared background process terminated unexpectedly". Each launch gets its own `shared-data` dir. On Windows it is seeded from the source shared-data-dir - see [Windows shared data](#windows-shared-data).
 
 ## Restart after source changes
 
-Workbench code is loaded when the Code OSS window starts; source changes are not hot-reloaded into an already-running instance. After the build output is current, kill the launched process, launch again, and reattach to the new `cdpPort` from the new JSON blob.
+Workbench code is loaded when the Teenva Coder window starts; source changes are not hot-reloaded into an already-running instance. After the build output is current, kill the launched process, launch again, and reattach to the new `cdpPort` from the new JSON blob.
 
 ```bash
 kill "$PID" 2>/dev/null || true
@@ -466,30 +457,30 @@ npx @playwright/cli -s=$PW_SESSION close
 # Or nuke any stale daemons left behind by crashed callers across all sessions:
 # npx @playwright/cli kill-all
 
-# Kill the Code OSS instance
+# Kill the Teenva Coder instance
 kill "$PID" 2>/dev/null || true
 # Remove the throwaway profile
 rm -rf "$(dirname "$LOG")"
 ```
 
-On Windows, use the cleanup helper. The PID returned by `code.bat` can be a short-lived wrapper, so the helper finds and terminates only `Code - OSS.exe` processes whose `--user-data-dir` references this launch's exact `runDir`, then removes the throwaway profile:
+On Windows, use the cleanup helper. The PID returned by `code.bat` can be a short-lived wrapper, so the helper looks for app processes whose `--user-data-dir` references this launch's exact `runDir`, terminates them, then removes the throwaway profile:
 
 ```powershell
 $cleanup = Join-Path $skillDir 'scripts\cleanup\cleanup.ps1'
 & $cleanup -RunDir $info.runDir -PlaywrightSession $pwSession
 ```
 
-Code OSS is a full Electron app and easily eats 1-4 GB. Always clean up.
+Teenva Coder is a full Electron app and easily eats 1-4 GB. Always clean up.
 
 ## Troubleshooting
 
 - **pnpm bootstrap fails on Windows** - check the actual Node/pnpm paths (`Get-Command node, pnpm -All`): stale shims can bypass fnm, and Corepack's bootstrap registry can differ from npm's configured registry. Select the Node version from `.nvmrc`; if Corepack remains blocked, install the pinned pnpm through the existing registry as described in [Contributing Fixes](../../../CONTRIBUTING.md#contributing-fixes).
 - **`Daemon pid=...: listen EINVAL` from `@playwright/cli`** - the daemon's socket path (`TMPDIR` + a fixed ~33-char prefix + the `-s=` session name) exceeded the ~103-byte unix socket limit. macOS's default `TMPDIR` leaves only ~16 characters for the session name, so shorten `-s=` first. If you need a longer name, scope the override to the single command (`TMPDIR=/tmp npx @playwright/cli ...`) rather than `export`ing it, so the launcher keeps using your private per-user temp dir.
-- **"Sent env to running instance. Terminating..."** - The dynamic `--user-data-dir` should prevent this. If you see it, another Code OSS is using the same profile path; pass `--source-user-data-dir` to a different source or check that the temp copy actually happened (`ls "$(node -p 'JSON.parse(process.argv[1]).userDataDir' "$INFO")"`).
+- **"Sent env to running instance. Terminating..."** - The dynamic `--user-data-dir` should prevent this. If you see it, another Teenva Coder instance is using the same profile path; pass `--source-user-data-dir` to a different source or check that the temp copy actually happened (`ls "$(node -p 'JSON.parse(process.argv[1]).userDataDir' "$INFO")"`).
 - **Renderer ESM errors / `import { Menu } from 'electron'`** - `ELECTRON_RUN_AS_NODE` is set in your env. The launcher unsets it for the child, but if you spawn `code.sh` yourself, do the same.
-- **`missing config value GIT_CONFIG_VALUE_*` from Git** - indexed Git configuration inherited from an agent runtime lost an empty value while the app processes were launched. The launcher unsets `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS` so host-only Git overrides do not affect Code OSS; do the same when invoking `code.sh` directly from such a runtime.
+- **`missing config value GIT_CONFIG_VALUE_*` from Git** - indexed Git configuration inherited from an agent runtime lost an empty value while the app processes were launched. The launcher unsets `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS` so host-only Git overrides do not affect Teenva Coder; do the same when invoking `code.sh` directly from such a runtime.
 - **Built-in extension fails to load (`Cannot find module .../extensions/.../out/extension.js`)** - extensions weren't compiled. Run `pnpm run compile` (one-shot, also rebuilds all built-in extensions) or `pnpm run watch` (incremental). A common cause: you built only client output for unit tests (`pnpm run build-fast --client-only`), which populated `out/` but not `extensions/*/out/`, so preLaunch's "is `out/` missing?" check skipped the compile.
 - **`launch.sh` exits non-zero with a log tail** - either pre-launch failed, `code.sh` died before CDP came up, or CDP never opened within 90s. The tail printed to stderr is from `runDir/code.log` - read it to diagnose.
 - **Snapshot shows the wrong page or no expected controls** - use `tab-list`, switch with `tab-select <index>` if needed, then re-snapshot before interacting.
 - **CLI typing commands complete but the input stays empty** - run `playwrightScripts/focus-chat-input.ts`, use `press` or clipboard paste rather than `fill` / `type`, and verify the input state before sending.
-- **Auth missing in the launched window** - use the [missing sign-in flow](#handle-a-missing-sign-in) so the user can either finish signing into the current isolated window or choose to bootstrap the persistent source profile. **On Windows, check the shared-data-dir first**: the GitHub session blob lives in `%USERPROFILE%\.vscode-oss-shared\sharedStorage\state.vscdb`, not in the profile. The launcher logs `copying shared data: <src> -> <dst>` on stderr when it finds it, and warns `no shared-data-dir at <path>` when it doesn't.
+- **Teenva AI asks for an API key in the launched window** - use the [missing API key flow](#handle-a-missing-teenva-ai-api-key) so the user can either finish setup in the current isolated window or choose to bootstrap the persistent source profile. If a configured source profile still asks for a key on macOS, relaunch without `--use-mock-keychain`, because the bootstrap script saves secrets with the real keychain.

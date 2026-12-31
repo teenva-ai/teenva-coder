@@ -72,7 +72,7 @@ Discoveries are registered into the global `agentPluginDiscoveryRegistry` single
 
 Shared base class that handles:
 
-1. **Format detection** — recognizes strict Agent Plugins v1 by its root schema, then falls back to the Copilot, Claude, and Open Plugin path conventions.
+1. **Format detection** — recognizes strict Agent Plugins v1 by its root schema, then falls back to the default legacy, Claude, and Open Plugin path conventions.
 2. **Content reading** — reads commands, skills, agents, hooks, and MCP server definitions from the filesystem.
 3. **File watching** — by default, watches plugin directories for changes and re-reads their contents. Sources that own atomic replacement of plugin directories can opt out and rebuild entries from discovery-level events instead.
 4. **Observable propagation** — sets the `plugins` observable on each refresh cycle.
@@ -81,37 +81,37 @@ Subclasses implement `_discoverPluginSources()` to determine *which* plugin URIs
 
 ### Discovery Implementations
 
-**ConfiguredAgentPluginDiscovery** — resolves `chat.pluginLocations` configuration entries (absolute, tilde-expanded, or workspace-relative paths) and watches for config changes. Redundant paths into the Copilot CLI-owned cache are ignored; committed CLI installations are owned by `CopilotCliAgentPluginDiscovery`.
+**ConfiguredAgentPluginDiscovery** — resolves `chat.pluginLocations` configuration entries (absolute, tilde-expanded, or workspace-relative paths) and watches for config changes. Redundant paths into the runtime-owned cache are ignored; committed runtime installations are owned by `CopilotCliAgentPluginDiscovery`.
 
 **MarketplaceAgentPluginDiscovery** — resolves entries from `IPluginMarketplaceService.installedPlugins`, publishes only targets that still exist as directories, and delegates exact-URI removal and source cleanup to `IPluginInstallService`.
 
-**CopilotCliAgentPluginDiscovery** — lists the plugins that the Copilot runtime installed, using the local Agent Host's plugin inventory, and refreshes when the host starts or reports changed customizations. Their installed folders are read without watchers inside them, so the runtime can replace them atomically on Windows. Enablement and uninstall go through the runtime, which owns the complete transaction; direct installs carry the runtime-compatible opaque source ID needed to disambiguate same-name sources, and VS Code never deletes the runtime's cache directories directly. These plugins serve Local chat and are never forwarded to other harnesses' sessions; Copilot sessions discover them natively.
+**CopilotCliAgentPluginDiscovery** — lists the plugins that the agent runtime installed, using the local Agent Host's plugin inventory, and refreshes when the host starts or reports changed customizations. Their installed folders are read without watchers inside them, so the runtime can replace them atomically on Windows. Enablement and uninstall go through the runtime, which owns the complete transaction; direct installs carry the runtime-compatible opaque source ID needed to disambiguate same-name sources, and VS Code never deletes the runtime's cache directories directly. These plugins serve Local chat and are never forwarded to other harnesses' sessions; sessions of the owning harness discover them natively.
 
 ### Plugin Formats
 
 Four format adapters share the discovery surface:
 
-| | Agent Plugins v1 | Copilot | Claude | Open Plugin |
+| | Agent Plugins v1 | Default legacy | Claude | Open Plugin |
 |-|------------------|---------|--------|-------------|
 | Manifest | `plugin.json` with the exact Agent Plugins v1 schema | `plugin.json` | `.claude-plugin/plugin.json` | `.plugin/plugin.json` |
 | Portable components | `skills/*/SKILL.md`, `mcp.json` | Host-specific components | Host-specific components | Open Plugin components |
 | Hooks config | `com.github.copilot/hooks/hooks.json` client extension | `hooks.json` | `hooks/hooks.json` | `hooks/hooks.json` |
-| Special handling | Compatible schema recognition, portable fixed paths, Copilot client extensions, package containment, `${PLUGIN_ROOT}` in Copilot hooks, and Agent Plugin MCP path semantics | Legacy permissive behavior and `${PLUGIN_ROOT}` hook replacement | `${CLAUDE_PLUGIN_ROOT}` token replacement | `${PLUGIN_ROOT}` token replacement |
+| Special handling | Compatible schema recognition, portable fixed paths, client extensions, package containment, `${PLUGIN_ROOT}` in client extension hooks, and Agent Plugin MCP path semantics | Legacy permissive behavior and `${PLUGIN_ROOT}` hook replacement | `${CLAUDE_PLUGIN_ROOT}` token replacement | `${PLUGIN_ROOT}` token replacement |
 
-Auto-detection first reads root `plugin.json`. The Agent adapter is selected when `$schema` uses the `agent-plugins.org` plugin schema namespace. Compatible schema revisions are accepted and known usable fields are read without rejecting unknown or malformed optional metadata. An Agent manifest wins over coexisting legacy metadata. Otherwise `.plugin/plugin.json` selects Open Plugin, a Claude path or manifest selects Claude, and the remaining packages use the Copilot adapter.
+Auto-detection first reads root `plugin.json`. The Agent adapter is selected when `$schema` uses the `agent-plugins.org` plugin schema namespace. Compatible schema revisions are accepted and known usable fields are read without rejecting unknown or malformed optional metadata. An Agent manifest wins over coexisting legacy metadata. Otherwise `.plugin/plugin.json` selects Open Plugin, a Claude path or manifest selects Claude, and the remaining packages use the default legacy adapter.
 
-Agent Plugins use the shared plugin discovery pipeline and permissive component readers. Portable discovery scans only immediate children of `skills/` and root `mcp.json`. Copilot-specific commands, agents, rules, and hooks use the sanctioned `com.github.copilot` client extension namespace in both the manifest and filesystem. Their defaults are `com.github.copilot/commands/`, `com.github.copilot/agents/`, `com.github.copilot/rules/`, and `com.github.copilot/hooks/hooks.json`. Component path configuration under `extensions["com.github.copilot"]` resolves relative to the matching extension directory and supports the same string, string array, and `{ paths, exclusive }` forms as legacy plugin manifests. Inline hook and MCP definitions are also accepted there. Other extension namespaces and malformed optional metadata are ignored.
+Agent Plugins use the shared plugin discovery pipeline and permissive component readers. Portable discovery scans only immediate children of `skills/` and root `mcp.json`. Host-specific commands, agents, rules, and hooks use the sanctioned `com.github.copilot` client extension namespace in both the manifest and filesystem. Their defaults are `com.github.copilot/commands/`, `com.github.copilot/agents/`, `com.github.copilot/rules/`, and `com.github.copilot/hooks/hooks.json`. Component path configuration under `extensions["com.github.copilot"]` resolves relative to the matching extension directory and supports the same string, string array, and `{ paths, exclusive }` forms as legacy plugin manifests. Inline hook and MCP definitions are also accepted there. Other extension namespaces and malformed optional metadata are ignored.
 
 ### Plugin Contents (Filesystem Layout)
 
 ```
 <plugin-root>/
-├── plugin.json                                    # Agent Plugins v1 or Copilot manifest
+├── plugin.json                                    # Agent Plugins v1 or default legacy manifest
 ├── .claude-plugin/plugin.json                     # Claude manifest
 ├── .plugin/plugin.json                            # Open Plugin manifest
 ├── hooks.json   OR  hooks/hooks.json              # hook definitions
 ├── mcp.json                                       # Agent Plugins v1 MCP definitions
-├── com.github.copilot/                            # Copilot Agent Plugin client extension
+├── com.github.copilot/                            # Agent Plugin client extension
 │   ├── commands/
 │   │   └── do-thing.md
 │   ├── agents/
@@ -165,7 +165,7 @@ Orchestrates install and update workflows:
 
 ### Plugin Source Strategies (IPluginSource)
 
-Supported `PluginSourceKind` values have a strategy that knows how to compute cache paths, provision files, update, and clean up. Archive entries are retained for discovery so that Local harness install and content-resolution attempts can report that installation requires the Copilot harness. They have no workbench install or update strategy, and the workbench does not download or extract archives. If a Git marketplace's only entry switches to an archive, Local can still load the existing installation from its on-disk plugin manifest.
+Supported `PluginSourceKind` values have a strategy that knows how to compute cache paths, provision files, update, and clean up. Archive entries are retained for discovery so that Local harness install and content-resolution attempts can report that installation requires the Teenva AI harness. They have no workbench install or update strategy, and the workbench does not download or extract archives. If a Git marketplace's only entry switches to an archive, Local can still load the existing installation from its on-disk plugin manifest.
 
 | Kind | Provisioning | Cache path |
 |------|-------------|------------|
@@ -191,13 +191,13 @@ GitHub marketplace repositories use `<cacheRoot>/<host>/<path>` when unpinned an
 The managed customization controls are complementary:
 
 - `strictKnownMarketplaces` restricts which marketplace sources may provide plugins.
-- `strictPluginOnlyCustomization` blocks standalone user and workspace skills, agents, hooks, instructions, and MCP servers, plus executable Copilot extensions from user, workspace/project, and session directories. Eligible plugin contributions remain available.
+- `strictPluginOnlyCustomization` blocks standalone user and workspace skills, agents, hooks, instructions, and MCP servers, plus executable runtime extensions from user, workspace/project, and session directories. Eligible plugin contributions remain available.
 - `allowManagedMcpServersOnly` makes the managed MCP allowlist authoritative; lower-layer allow entries cannot broaden it and deny entries remain restrictive.
 - `allowManagedHooksOnly` permits plugin hooks only when managed `enabledPlugins` force-enables the plugin. User/workspace hooks and hooks from otherwise user-enabled plugins do not load.
 
 `strictPluginOnlyCustomization` does not replace strict marketplace enforcement. Hardened deployments apply both controls when plugin source and standalone customization provenance must both be constrained.
 
-In Copilot Agent Host sessions, the runtime reads `strictPluginOnlyCustomization` from Copilot managed settings, including its array form, and applies it to the customizations it discovers. The user and workspace skills and agents that VS Code forwards (for example, from configured skill locations), and every MCP server it forwards (for example, from VS Code's `mcp.json` or an extension), are bundled separately from other synced content. The host passes them through the SDK's `skillDirectories`, `customAgents`, and session `mcpServers` instead of `pluginDirectories`, so the runtime treats them as standalone customizations rather than plugin content. Extension and built-in skills and agents stay in the synced plugin, matching the workbench lockdown, which blocks only standalone prompt files. Executable Copilot extensions remain runtime-owned: the runtime filters standalone roots, verifies eligible plugin provenance, and enforces current policy before invoking VS Code's launch resolver.
+For Agent Host sessions, the user and workspace skills and agents that VS Code forwards (for example, from configured skill locations), and every MCP server it forwards (for example, from VS Code's `mcp.json` or an extension), are bundled separately from other synced content. This standalone bundle lets the host treat them as standalone customizations rather than plugin content. Extension and built-in skills and agents stay in the synced plugin, matching the workbench lockdown, which blocks only standalone prompt files.
 
 ### Storage (ApplicationScope, MachineTarget)
 | Key | Description |
@@ -244,6 +244,6 @@ The entire system is built on `IObservable`:
 
 Synthetic `.plugin/plugin.json` plus `.mcp.json` bundles created by customization synchronization remain legacy Open Plugin packages. Root Agent Plugin recognition is also used for direct standalone installs, but `MarketplaceType.OpenPlugin` and the existing marketplace protocol remain unchanged because Agent Plugins v1 defines no marketplace format.
 
-The synced bundle can also contain client-authored instruction rules without source files. Remote Copilot sessions receive an always-applied image rule through this path: use an absolute Markdown image path, and call `view` once only if no tool has already returned the image. The client resolves matching paths from raster image bytes in that chat's tool results, including restored history, without requiring the original sandbox file. Path inference accepts common path arguments and avoids ambiguous multi-image or multi-path results; stable host-provided resource identities remain the long-term solution.
+The synced bundle can also contain client-authored instruction rules without source files. Remote sessions of the `copilot` provider receive an always-applied image rule through this path: use an absolute Markdown image path, and call `view` once only if no tool has already returned the image. The client resolves matching paths from raster image bytes in that chat's tool results, including restored history, without requiring the original sandbox file. Path inference accepts common path arguments and avoids ambiguous multi-image or multi-path results; stable host-provided resource identities remain the long-term solution.
 
-Provider adapters do not delegate strict packages to legacy SDK plugin discovery. Copilot explicitly receives skills and MCP, Codex explicitly receives skills and MCP, and Claude explicitly receives remote MCP. Remote MCP transport selection remains the responsibility of each provider's existing auto-detection. The Claude SDK currently has no external skill-directory API or per-server stdio working-directory option, so strict Claude skills and stdio MCP are skipped rather than reinterpreted.
+Provider adapters do not delegate strict packages to legacy SDK plugin discovery. The Teenva AI provider reads skills, agents, and rules through the shared plugin parser, Codex explicitly receives skills and MCP, and Claude explicitly receives remote MCP. Remote MCP transport selection remains the responsibility of each provider's existing auto-detection. The Claude SDK currently has no external skill-directory API or per-server stdio working-directory option, so strict Claude skills and stdio MCP are skipped rather than reinterpreted.

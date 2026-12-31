@@ -1,6 +1,6 @@
 # Trajectory Logging Architecture
 
-This document explains the architecture of trajectory logging in VS Code Copilot Chat, 
+This document explains the architecture of trajectory logging in the Teenva Agent extension,
 including how it relates to the existing request logging system.
 
 ## Overview
@@ -371,7 +371,7 @@ src/
   "schema_version": "ATIF-v1.5",
   "session_id": "chat-session-abc123",
   "agent": {
-    "name": "GitHub Copilot Chat",
+    "name": "Teenva AI",
     "version": "1.0.0",
     "tool_definitions": [...]
   },

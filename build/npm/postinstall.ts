@@ -165,6 +165,11 @@ function ensureAgentHarnessLink(sourceRelativePath: string, linkPath: string): '
 	const isDirectory = fs.statSync(sourcePath).isDirectory();
 
 	try {
+		// A link left over from a renamed source no longer resolves.
+		if (fs.lstatSync(linkPath, { throwIfNoEntry: false })?.isSymbolicLink()) {
+			fs.unlinkSync(linkPath);
+		}
+
 		if (process.platform === 'win32' && isDirectory) {
 			fs.symlinkSync(sourcePath, linkPath, 'junction');
 			return 'junction';
@@ -282,9 +287,9 @@ async function main() {
 	fs.mkdirSync(claudeDir, { recursive: true });
 
 	const claudeMdLink = path.join(claudeDir, 'CLAUDE.md');
-	const claudeMdLinkType = ensureAgentHarnessLink(path.join('..', '.github', 'copilot-instructions.md'), claudeMdLink);
+	const claudeMdLinkType = ensureAgentHarnessLink(path.join('..', '.github', 'agent-instructions.md'), claudeMdLink);
 	if (claudeMdLinkType !== 'existing') {
-		log('.', `Created ${claudeMdLinkType} .claude/CLAUDE.md -> .github/copilot-instructions.md`);
+		log('.', `Created ${claudeMdLinkType} .claude/CLAUDE.md -> .github/agent-instructions.md`);
 	}
 
 	const claudeSkillsLink = path.join(claudeDir, 'skills');

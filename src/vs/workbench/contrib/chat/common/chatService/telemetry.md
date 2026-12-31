@@ -11,16 +11,16 @@ constructed, before invoking the provider:
 
 | Field | Meaning |
 | --- | --- |
-| `requestStartCopilotSku` | The workbench's Copilot entitlement SKU, if known at request start. This does not identify the account or credential used by a remote host. |
+| `requestStartCopilotSku` | The workbench's chat entitlement SKU, if known at request start. This does not identify the account or credential used by a remote host. |
 | `selectedModelSource` | `copilot`, `byok`, `other`, or `unknown`, based on the selected model's registered metadata at request start. |
 
 Explicit BYOK metadata, including a present Agent Host BYOK bridge identifier (even an empty string), takes
-precedence over the catalog's vendor. A resolved Copilot catalog model or model
+precedence over the catalog's vendor. A resolved built-in catalog model or model
 targeting a registered `teenva` host provider is `copilot`. A resolved model
-from another non-host catalog or a known non-Copilot host provider is `other`.
+from another non-host catalog or any other known host provider is `other`.
 Missing selection, unresolved metadata, and unresolved session providers are
 `unknown`. Neither `other` nor `unknown` proves non-BYOK credentials; use `copilot`
-to select the Copilot-classified population.
+to select the population classified as built-in.
 Only the category is emitted, not custom vendor names or BYOK bridge identifiers.
 
 This is selection context, not an assertion about every model call: Auto,

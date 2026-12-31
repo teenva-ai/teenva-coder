@@ -20,7 +20,7 @@ vi.mock('vscode', async importOriginal => {
 					if (key === 'teenva.agent.trimPrompt') {
 						return state.trimPrompt;
 					}
-					if (key === 'teenva.agent.useCopilotLoop') {
+					if (key === 'teenva.agent.codingPolicies.enabled') {
 						return true;
 					}
 					return undefined;

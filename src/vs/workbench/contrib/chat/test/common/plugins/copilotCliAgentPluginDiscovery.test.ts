@@ -243,7 +243,7 @@ suite('CopilotCliAgentPluginDiscovery', () => {
 		discovery.start(enablementModel);
 		await waitForState(discovery.plugins, plugins => plugins?.length === 0);
 		const failedPlugins = discovery.plugins.get();
-		const logged = warning.calledWith('[CopilotCliAgentPluginDiscovery] Failed to read runtime plugin inventory', failure);
+		const logged = warning.calledWith('[AgentPluginDiscovery] Failed to read runtime plugin inventory', failure);
 		fail = false;
 		await waitForState(discovery.plugins, plugins => plugins?.length === 1);
 		assert.deepStrictEqual({
@@ -303,7 +303,7 @@ suite('CopilotCliAgentPluginDiscovery', () => {
 		assert.deepStrictEqual({
 			attempts,
 			attemptsAfterLimit,
-			loggedLimit: warning.calledWith('[CopilotCliAgentPluginDiscovery] Runtime plugin inventory retry limit reached.'),
+			loggedLimit: warning.calledWith('[AgentPluginDiscovery] Runtime plugin inventory retry limit reached.'),
 			disposedAttempts: disposableDiscovery.discoveryCount,
 		}, { attempts: 4, attemptsAfterLimit: 4, loggedLimit: true, disposedAttempts: 1 });
 	}));

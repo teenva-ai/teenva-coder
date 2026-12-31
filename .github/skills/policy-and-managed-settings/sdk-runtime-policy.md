@@ -1,6 +1,6 @@
 # SDK/Runtime Managed Setting
 
-For behavior executed inside the Copilot runtime: tools, shell, files, URLs, MCP, plugins, subagents, permissions, approvals, sandboxing, and runtime model/telemetry/remote-agent behavior.
+For behavior executed inside the agent runtime: tools, shell, files, URLs, MCP, plugins, subagents, permissions, approvals, sandboxing, and runtime model/telemetry/remote-agent behavior.
 
 ## Contract
 
@@ -10,32 +10,32 @@ The runtime owns the schema and rule grammar, restrictive composition across sou
 
 - Managed `deny`/`ask`/`allow` are runtime policy. AHP `{ allow, deny }` holds client tool-name preferences, not the managed DSL. VS Code transports managed rules opaquely and never parses or matches them.
 - `managedApprovalRequired` forbids reusable grants and host auto-approval shortcuts. Explicit managed `ask` rules require one-time human approval, including in Assisted mode. Default approval requests remain eligible for the judge; never reuse verdicts cached per tool call.
-- In Default mode, the Copilot runtime can delegate a shell request whose remaining work it classified as read-only. The Agent Host uses that classification as a fallback after its shell rules, not as permission to override asks, denials, sandbox escalation, or other confirmation requirements.
+- In Default mode, the agent runtime can delegate a shell request whose remaining work it classified as read-only. The Agent Host uses that classification as a fallback after its shell rules, not as permission to override asks, denials, sandbox escalation, or other confirmation requirements.
 - Authorization never widens sandbox access. Validate grammar through the real SDK boundary.
 
 ## Harness eligibility
 
-A non-empty managed `permissions.deny` or managed `sandbox.enabled: true` requires Copilot Agent Host (`requiresCopilotAgentHost` is the single routing decision). Empty deny arrays, other `permissions.*`/sandbox keys, legacy `ChatToolsAutoApprove`, and personal sandbox preferences do not. VS Code only checks deny-list emptiness.
+A non-empty managed `permissions.deny` or managed `sandbox.enabled: true` requires the Teenva AI harness on Agent Host (`requiresCopilotAgentHost` is the single routing decision). Empty deny arrays, other `permissions.*`/sandbox keys, legacy `ChatToolsAutoApprove`, and personal sandbox preferences do not. VS Code only checks deny-list emptiness.
 
 When Agent Host is required:
 
-- Resolve account policy before activating Local. New chats use Copilot, overriding explicit/remembered Local; an unavailable host is an actionable error, never a Local fallback (including virtual workspaces).
-- Displaying an existing Local chat moves its transcript and unsent draft to Copilot (no model/permission settings copied) and archives the original after the destination opens. On failure the original stays read-only with **Move to Copilot**; sends and queues stay blocked. Background history loads do not migrate.
+- Resolve account policy before activating Local. New chats use Teenva AI, overriding explicit/remembered Local; an unavailable host is an actionable error, never a Local fallback (including virtual workspaces).
+- Displaying an existing Local chat moves its transcript and unsent draft to Teenva AI (no model/permission settings copied) and archives the original after the destination opens. On failure the original stays read-only with **Move to Teenva AI**; sends and queues stay blocked. Background history loads do not migrate.
 - Local stays visible but disabled in the picker with a policy explanation. Editor inline chat's limited read/edit flow is exempt.
 - Removing the requirement restores Local eligibility without rewriting preferences.
 
 Temporary managed-only controls (per-key MDM > server > file):
 
 - `vscode.temporaryAllowLocalHarness: false` prohibits Local and disables Claude/Codex, using the flow above. Only effective boolean `false` acts.
-- `vscode.temporaryDefaultToLocalHarness: true` projects to policy-only `chat.temporaryDefaultToLocalHarness`: keeps Local available and suppresses Copilot-default/preference rollout and managed-policy routing. Explicit choices and existing chats are unchanged; runtime rules still apply to Copilot sessions. `temporaryAllowLocalHarness: false` wins.
+- `vscode.temporaryDefaultToLocalHarness: true` projects to policy-only `chat.temporaryDefaultToLocalHarness`: keeps Local available and suppresses Teenva AI default/preference rollout and managed-policy routing. Explicit choices and existing chats are unchanged; runtime rules still apply to Teenva AI harness sessions. `temporaryAllowLocalHarness: false` wins.
 
 `vscode.allowedHarnesses` (whole list, MDM > server > file) permits the named third-party harnesses (`claude`, `codex`) despite managed-settings presence; a present list denies the unnamed ones. It grants no enforcement: those harnesses still ignore runtime managed settings. `temporaryAllowLocalHarness: false` wins. See [github-managed-settings.md](./github-managed-settings.md#permitting-claude-and-codex-vscodeallowedharnesses).
 
-`ChatEditorPreferCopilotHarness` is a preference, not a lock: `false` does not prohibit Copilot.
+`ChatEditorPreferCopilotHarness` is a preference, not a lock: `false` does not prohibit the Teenva AI harness.
 
 ## Approval modes
 
-The Copilot host resolves native mode restrictions before the legacy `ChatToolsAutoApprove` fallback: an explicitly configured valid new-mode restriction replaces the legacy blanket restriction; `defaultMode` alone does not. Other bridged restrictions (per-tool bypass lock, terminal asks) still apply.
+The Agent Host resolves native mode restrictions before the legacy `ChatToolsAutoApprove` fallback: an explicitly configured valid new-mode restriction replaces the legacy blanket restriction; `defaultMode` alone does not. Other bridged restrictions (per-tool bypass lock, terminal asks) still apply.
 
 - The host publishes selectable modes and the starting mode, validates client writes, and reconciles runtime refusals. Desktop and remote hosts use the same path, but native settings resolve where the host runs.
 - Pickers show supported-but-withheld modes disabled. Show the managed-policy reason only when client-known policy explains it **and** the host is the same-machine desktop host; otherwise use a neutral reason. Hide modes absent from the schema enum. Never reapply the legacy clamp to host-reported choices.
@@ -63,7 +63,7 @@ The Copilot host resolves native mode restrictions before the legacy `ChatToolsA
 
 ## Legacy-setting bridge
 
-A declarative table in Agent Host that turns **existing** VS Code settings into `managedSettings.permissions` restrictions. It is unconditional (the old `chat.agentHost.copilot.mapLegacySettingsToManagedSettings` gate is removed). Never add a setting for it.
+A declarative table in Agent Host that turns **existing** VS Code settings into `managedSettings.permissions` restrictions. It is unconditional (the old opt-in gate is removed). Never add a setting for it.
 
 - Contribute only restrictions (`disable`, `deny`, `ask`, hostname `limitTo`); never flatten `allow` lists into grants. Aggregate restrictively without parsing grammar.
 - Approval mappings read only enterprise `policyValue`. Personal approval settings stay on the root-config path where Allow All overrides them. Admin terminal approval restrictions become managed asks that still prompt under Allow All/Assisted.
@@ -83,4 +83,4 @@ Cover runtime schema/matching/composition and pre-side-effect deny; SDK create/r
 
 - `github/copilot-agent-runtime`: `schema/managed-settings-schema.json`, `src/runtime/src/permissions/managed.rs`, `orchestrator.rs`
 - `github/copilot-sdk`: `nodejs/src/types.ts`
-- VS Code: `src/vs/platform/agentHost/common/agentHostManagedSettings.ts`, `src/vs/platform/agentHost/node/copilot/copilotSessionLauncher.ts`
+- VS Code: `src/vs/platform/agentHost/common/agentHostManagedSettings.ts`, `src/vs/platform/agentHost/node/agentHostManagedSettingsService.ts`

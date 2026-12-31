@@ -6,7 +6,7 @@
 import * as vscode from 'vscode';
 
 /** On by default. Chat always uses Copilot's loop. This setting turns Teenva policies on. */
-export const TEENVA_USE_COPILOT_LOOP = 'teenva.agent.useCopilotLoop';
+export const TEENVA_USE_COPILOT_LOOP = 'teenva.agent.codingPolicies.enabled';
 
 export function useCopilotAgentLoop(): boolean {
 	const configuration = vscode.workspace?.getConfiguration?.();

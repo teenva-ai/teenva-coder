@@ -309,7 +309,7 @@ export class ChatImplicitContextContribution extends Disposable implements IWork
 		const uri = newValue instanceof URI ? newValue : (isStringImplicitContextValue(newValue) ? undefined : newValue?.uri);
 		if (uri && (
 			await this.ignoredFilesService.fileIsIgnored(uri, cancelTokenSource.token) ||
-			uri.path.endsWith('.copilotmd'))
+			uri.path.endsWith('.teenvamd'))
 		) {
 			newValue = undefined;
 		}

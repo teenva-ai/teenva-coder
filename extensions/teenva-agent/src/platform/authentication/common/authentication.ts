@@ -174,23 +174,6 @@ export interface IAuthenticationService {
 	 */
 	resetCopilotToken(httpError?: number): void;
 
-	/**
-	 * Fired when the authentication state changes for ado.
-	 */
-	readonly onDidAdoAuthenticationChange: Event<void>;
-
-	/**
-	 * Checks if there is currently any Azure DevOps session available in the cache. Does not make any network
-	 * requests and does not call out to the underlying authentication provider.
-	 *
-	 * @note For best practice of handling of the user's authentication state, you should react to {@link onDidAdoAuthenticationChange}.
-	 */
-	readonly anyAdoSession: AuthenticationSession | undefined;
-
-	/**
-	 * Returns a valid Azure DevOps session for the user
-	 */
-	getAdoAccessTokenBase64(options?: AuthenticationGetSessionOptions): Promise<string | undefined>;
 }
 
 export abstract class BaseAuthenticationService extends Disposable implements IAuthenticationService {
@@ -216,9 +199,6 @@ export abstract class BaseAuthenticationService extends Disposable implements IA
 	protected readonly _onDidAccessTokenChange = this._register(new Emitter<void>());
 	readonly onDidAccessTokenChange: Event<void> = this._onDidAccessTokenChange.event;
 
-	protected readonly _onDidAdoAuthenticationChange = this._register(new Emitter<void>());
-	readonly onDidAdoAuthenticationChange: Event<void> = this._onDidAdoAuthenticationChange.event;
-
 	constructor(
 		@ILogService protected readonly _logService: ILogService,
 		@ICopilotTokenStore protected readonly _tokenStore: ICopilotTokenStore,
@@ -227,7 +207,7 @@ export abstract class BaseAuthenticationService extends Disposable implements IA
 	) {
 		super();
 		this._register(_tokenManager.onDidCopilotTokenRefresh(() => {
-			this._logService.debug('Handling CopilotToken refresh.');
+			this._logService.debug('Handling Teenva AI token refresh.');
 			void this._handleAuthChangeEvent();
 		}));
 	}
@@ -275,16 +255,6 @@ export abstract class BaseAuthenticationService extends Disposable implements IA
 
 	//#endregion
 
-	//#region Ado
-
-	protected _anyAdoSession: AuthenticationSession | undefined;
-	get anyAdoSession(): AuthenticationSession | undefined {
-		return this._anyAdoSession;
-	}
-	protected abstract getAnyAdoSession(options?: AuthenticationGetSessionOptions): Promise<AuthenticationSession | undefined>;
-
-	//#endregion
-
 	//#region Copilot Token
 
 	get copilotToken(): CopilotToken | undefined {
@@ -325,20 +295,14 @@ export abstract class BaseAuthenticationService extends Disposable implements IA
 	public speculativeDecodingEndpointToken: string | undefined;
 	// #endregion
 
-	//#region ADO Token
-	abstract getAdoAccessTokenBase64(options?: AuthenticationGetSessionOptions): Promise<string | undefined>;
-	//#endregion
-
 	protected async _handleAuthChangeEvent(): Promise<void> {
 		const anyGitHubSessionBefore = this._anyGitHubSession;
 		const permissiveGitHubSessionBefore = this._permissiveGitHubSession;
-		const anyAdoSessionBefore = this._anyAdoSession;
 
 		// Update caches
 		const resolved = await Promise.allSettled([
 			this.getGitHubSession('any', { silent: true }),
 			this.getGitHubSession('permissive', { silent: true }),
-			this.getAnyAdoSession({ silent: true }),
 		]);
 		for (const res of resolved) {
 			if (res.status === 'rejected') {
@@ -353,21 +317,16 @@ export abstract class BaseAuthenticationService extends Disposable implements IA
 			!authenticationSessionIdentityEquals(permissiveGitHubSessionBefore, this._permissiveGitHubSession)
 		) {
 			this._onDidAccessTokenChange.fire();
-			this._logService.debug('Auth state changed (identity change), minting a new CopilotToken...');
+			this._logService.debug('Auth state changed (identity change), minting a new Teenva AI token...');
 			// The identity has changed, so mint a new Copilot token and fire the identity change event
 			try {
 				await this.getCopilotToken(true);
 			} catch (e) {
 				// Ignore errors
 			}
-			this._logService.debug('Minted a new CopilotToken.');
+			this._logService.debug('Minted a new Teenva AI token.');
 			this.fireAuthenticationChange('handleAuthChangeEvent identity change');
 			return;
-		}
-
-		if (anyAdoSessionBefore?.accessToken !== this._anyAdoSession?.accessToken) {
-			this._logService.debug(`Ado auth state changed, firing event. Had token before: ${!!anyAdoSessionBefore?.accessToken}. Has token now: ${!!this._anyAdoSession?.accessToken}.`);
-			this._onDidAdoAuthenticationChange.fire();
 		}
 
 		// Identity hasn't changed, but the Copilot token might have refreshed

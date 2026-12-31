@@ -79,7 +79,7 @@ export class ConversationFeature implements IExtensionContribution {
 			const hasToken = !!authenticationService.copilotToken;
 			const shouldActivate = hasToken || hasByokModels;
 			if (hasToken) {
-				this.logService.info(`copilot token sku: ${authenticationService.copilotToken?.sku ?? ''}`);
+				this.logService.info(`Teenva AI token sku: ${authenticationService.copilotToken?.sku ?? ''}`);
 			}
 			this.enabled = shouldActivate;
 			this.activated = shouldActivate;
@@ -95,7 +95,7 @@ export class ConversationFeature implements IExtensionContribution {
 			this.logService.info(`ConversationFeature: Teenva AI token already available`);
 		} else {
 			markChatExtGlobal(ChatExtGlobalPerfMark.WillWaitForCopilotToken);
-			this.logService.info(`ConversationFeature: Waiting for copilot token or BYOK model to activate conversation feature`);
+			this.logService.info(`ConversationFeature: Waiting for Teenva AI token or BYOK model to activate conversation feature`);
 		}
 
 		const refreshHasByokModels = async () => {
@@ -296,7 +296,7 @@ export class ConversationFeature implements IExtensionContribution {
 	private registerTerminalQuickFixProviders() {
 		const isEnabled = () => this.enabled;
 		return combinedDisposable(
-			vscode.window.registerTerminalQuickFixProvider('agent-chat.fixWithCopilot', {
+			vscode.window.registerTerminalQuickFixProvider('agent-chat.fixWithTeenva', {
 				provideTerminalQuickFixes(commandMatchResult, token) {
 					if (!isEnabled() || commandMatchResult.commandLine.endsWith('^C')) {
 						return [];

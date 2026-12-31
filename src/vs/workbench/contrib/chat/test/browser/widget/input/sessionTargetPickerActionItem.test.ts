@@ -178,7 +178,7 @@ suite('SessionTypePickerActionItem', () => {
 				tabIndex: link.tabIndex, focused: document.activeElement === link,
 				disabled: widget.domNode.querySelector('.monaco-list-row')?.classList.contains('option-disabled'),
 			}, {
-				opened: ['https://aka.ms/vscode-copilot-harness-policy'], selections: 0, hides: 0,
+				opened: ['https://coder.teenvaai.in/docs'], selections: 0, hides: 0,
 				text: 'Learn why', tabIndex: 0, focused: true, disabled: true,
 			});
 		});
@@ -283,8 +283,8 @@ suite('SessionTypePickerActionItem', () => {
 				fixture.selectLocal();
 				assert.deepStrictEqual({ snapshots, removed: fixture.getLocal()?.disabled, commands: fixture.commands }, {
 					snapshots: Array.from({ length: 6 }, () => ({
-						label: 'Local', disabled: true, description: '$(briefcase) Disabled by your organization · [Learn why](https://aka.ms/vscode-copilot-harness-policy)',
-						hover: 'Your organization requires the Copilot harness. [Learn why Local is disabled](https://aka.ms/vscode-copilot-harness-policy).',
+						label: 'Local', disabled: true, description: '$(briefcase) Disabled by your organization · [Learn why](https://coder.teenvaai.in/docs)',
+						hover: 'Your organization requires the Copilot harness. [Learn why Local is disabled](https://coder.teenvaai.in/docs).',
 						ariaDescription: 'Disabled by your organization · Learn why. Your organization requires the Copilot harness. Learn why Local is disabled.',
 					})),
 					removed: false, commands: ['workbench.action.chat.openNewChatSessionInPlace.local'],
@@ -462,7 +462,7 @@ suite('SessionTypePickerActionItem', () => {
 				}
 			}(),
 			configurationService: new TestConfigurationService({
-				'chat.copilotHarnessIntroduction.mode': CopilotHarnessIntroductionMode.AfterRequest,
+				'chat.teenvaHarnessIntroduction.mode': CopilotHarnessIntroductionMode.AfterRequest,
 			}),
 			telemetryService: {
 				publicLog2: (name?: string, data?: unknown) => {
@@ -524,7 +524,7 @@ suite('SessionTypePickerActionItem', () => {
 				}
 			}(),
 			configurationService: new TestConfigurationService({
-				'chat.copilotHarnessIntroduction.mode': CopilotHarnessIntroductionMode.AfterRequest,
+				'chat.teenvaHarnessIntroduction.mode': CopilotHarnessIntroductionMode.AfterRequest,
 			}),
 			harnessSwitchFeedbackSurveyService: {
 				prompt: (surveyInputUri, context) => prompts.push({ inputUri: surveyInputUri.toString(), context }),

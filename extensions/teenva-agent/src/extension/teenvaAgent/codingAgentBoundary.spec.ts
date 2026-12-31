@@ -30,7 +30,7 @@ vi.mock('vscode', async importOriginal => {
 					if (key === 'teenva.agent.guards.scriptScan') {
 						return undefined;
 					}
-					if (key === 'teenva.agent.useCopilotLoop') {
+					if (key === 'teenva.agent.codingPolicies.enabled') {
 						return state.loop;
 					}
 					return undefined;

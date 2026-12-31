@@ -22,7 +22,6 @@ it('renders isolated progress widgets with live checkbox/source updates, localiz
 		['dark', '../../theme-defaults/themes/dark_modern.json', 'vscode-dark', 'Dark Modern', 'dark'],
 		['light', '../../theme-defaults/themes/light_modern.json', 'vscode-light', 'Light Modern', 'light'],
 		['dark2026', '../../theme-defaults/themes/2026-dark.json', 'vscode-dark', 'Dark 2026', 'dark'],
-		['abyss', '../../theme-abyss/themes/abyss-color-theme.json', 'vscode-dark', 'Abyss', 'dark'],
 	] as const) {
 		const theme = JSON5.parse(await readFile(fileURLToPath(new URL(relPath, import.meta.url)), 'utf8')) as { colors: Record<string, string> };
 		const tokens = ['editor.foreground', 'editor.background', 'descriptionForeground', 'button.background', 'progressBar.background', 'focusBorder']
@@ -184,10 +183,6 @@ it('renders isolated progress widgets with live checkbox/source updates, localiz
 		await page.waitForFunction(() => Array.from(document.querySelectorAll('iframe')).every(frame =>
 			frame.contentDocument?.body.dataset.themeTest === 'same-document'
 			&& getComputedStyle(frame.contentDocument.getElementById('fill')!).backgroundColor === 'rgb(41, 122, 160)'));
-		await page.evaluate('window.taskProgressTest.setTheme("abyss")');
-		await page.waitForFunction(() => Array.from(document.querySelectorAll('iframe')).every(frame =>
-			frame.contentDocument?.body.dataset.themeTest === 'same-document'
-			&& getComputedStyle(frame.contentDocument.getElementById('fill')!).backgroundColor === 'rgb(0, 99, 165)'));
 		await page.evaluate('window.taskProgressTest.setTheme("hcDark")');
 		await page.waitForFunction(() => Array.from(document.querySelectorAll('iframe')).every(frame =>
 			frame.contentDocument?.body.dataset.themeTest === 'same-document'

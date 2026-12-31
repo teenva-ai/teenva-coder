@@ -66,11 +66,11 @@ export class VSCodeCopilotTokenManager extends BaseCopilotTokenManager {
 
 		if (!this.copilotToken || this.copilotToken.expires_at - (60 * 5 /* 5min */) < nowSeconds() || force) {
 			try {
-				this._logService.debug(`Getting CopilotToken (force: ${force})...`);
+				this._logService.debug(`Getting Teenva AI token (force: ${force})...`);
 				this.copilotToken = await this._authShowWarnings();
-				this._logService.debug(`Got CopilotToken (force: ${force}).`);
+				this._logService.debug(`Got Teenva AI token (force: ${force}).`);
 			} catch (e) {
-				this._logService.debug(`Getting CopilotToken (force: ${force}) threw error: ${e}`);
+				this._logService.debug(`Getting Teenva AI token (force: ${force}) threw error: ${e}`);
 				this.copilotToken = undefined;
 				throw e;
 			}
@@ -168,7 +168,7 @@ export class VSCodeCopilotTokenManager extends BaseCopilotTokenManager {
 		}
 
 		if (tokenResult.kind === 'failure') {
-			throw Error('Failed to get copilot token. reason: ' + tokenResult.reason);
+			throw Error('Failed to get Teenva AI token. reason: ' + tokenResult.reason);
 		}
 
 		return tokenResult;

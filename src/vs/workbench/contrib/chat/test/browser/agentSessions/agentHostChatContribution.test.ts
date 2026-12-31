@@ -2588,7 +2588,7 @@ suite('AgentHostChatContribution', () => {
 		};
 		const vscodeError: IChatResponseErrorDetails = {
 			code: 'rateLimited',
-			message: 'Sorry, your request was rate-limited. Please wait 60 seconds before trying again or consider switching to Auto. [Learn More](https://aka.ms/github-copilot-rate-limit-error)',
+			message: 'Sorry, your request was rate-limited. Please wait 60 seconds before trying again or consider switching to Auto.',
 			level: ChatErrorLevel.Info,
 			isRateLimited: true,
 		};

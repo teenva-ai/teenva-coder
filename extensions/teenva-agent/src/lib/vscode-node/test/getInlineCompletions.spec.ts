@@ -112,7 +112,6 @@ class TestAuthService extends Disposable implements IAuthenticationService {
 	readonly isMinimalMode = true;
 	readonly anyGitHubSession = undefined;
 	readonly permissiveGitHubSession = undefined;
-	readonly anyAdoSession = undefined;
 	readonly hasCopilotTokenSource = true;
 	readonly copilotToken = createTestCopilotToken();
 	speculativeDecodingEndpointToken: string | undefined;
@@ -126,9 +125,6 @@ class TestAuthService extends Disposable implements IAuthenticationService {
 	private readonly _onDidAccessTokenChange = this._register(new Emitter<void>());
 	readonly onDidAccessTokenChange = this._onDidAccessTokenChange.event;
 
-	private readonly _onDidAdoAuthenticationChange = this._register(new Emitter<void>());
-	readonly onDidAdoAuthenticationChange = this._onDidAdoAuthenticationChange.event;
-
 	async getGitHubSession(kind: 'permissive' | 'any', options?: AuthenticationGetSessionOptions): Promise<AuthenticationSession> {
 		throw new Error('Method not implemented.');
 	}
@@ -139,9 +135,6 @@ class TestAuthService extends Disposable implements IAuthenticationService {
 
 	resetCopilotToken(httpError?: number): void { }
 
-	async getAdoAccessTokenBase64(options?: AuthenticationGetSessionOptions): Promise<string | undefined> {
-		return undefined;
-	}
 }
 
 class TestTelemetrySender implements ITelemetrySender {

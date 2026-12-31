@@ -7,7 +7,7 @@
 	"author": "Microsoft Corporation",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/microsoft/vscode-copilot-chat.git"
+		"url": "https://github.com/Teenva-Team/teenvacoder.git"
 	},
 	"license": "SEE LICENSE IN LICENSE.txt",
 	"engines": {
@@ -45,7 +45,7 @@
 		"ai",
 		"sdk",
 		"vscode",
-		"copilot"
+		"teenva"
 	],
 	"files": [
 		"dist/src",

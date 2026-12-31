@@ -1,13 +1,13 @@
 ---
 name: create-canvas
-description: 'Create a Copilot extension canvas at user, workspace, or plugin scope.'
+description: 'Create an agent extension canvas at user, workspace, or plugin scope.'
 argument-hint: What should the canvas show or let users do?
 user-invocable: true
 ---
 
 Create a working canvas extension at the user's chosen scope. Do the implementation rather than only returning a sample.
 
-Any Copilot host may load the extension. Build on the Copilot SDK contract described here; do not require environment variables, paths, APIs, or UI behavior specific to one host. Only use optional VS Code commands when the user asks for VS Code-specific actions, and degrade cleanly when absent; see [Optional VS Code commands](#optional-vs-code-commands).
+Any agent host may load the extension. Build on the SDK contract described here; do not require environment variables, paths, APIs, or UI behavior specific to one host. Only use optional VS Code commands when the user asks for VS Code-specific actions, and degrade cleanly when absent; see [Optional VS Code commands](#optional-vs-code-commands).
 
 ## Choose the scope
 
@@ -15,11 +15,11 @@ Before writing any files, use `ask_user` to offer all three scopes unless the us
 
 | Scope | Entry point | Availability |
 | --- | --- | --- |
-| User | `<copilot-home>/extensions/<name>/extension.mjs` | Personal canvas available across the user's workspaces. |
+| User | `<agent-home>/extensions/<name>/extension.mjs` | Personal canvas available across the user's workspaces. |
 | Workspace | `<workspace-root>/.github/extensions/<name>/extension.mjs` | Repository-owned canvas shared with users of that workspace when checked in. |
 | Plugin | `<plugin-root>/extensions/<name>/extension.mjs` | Canvas bundled in an installable plugin that can be shared with teammates across workspaces. |
 
-Resolve `<copilot-home>` using `process.env.COPILOT_HOME` exactly as given whenever it is non-empty, otherwise `path.join(os.homedir(), '.copilot')`.
+Resolve `<agent-home>` using `process.env.COPILOT_HOME` exactly as given whenever it is non-empty, otherwise `path.join(os.homedir(), '.copilot')`.
 
 For plugin scope, ask whether to use an existing plugin or create a new one, and where its source lives, unless already specified. Work in the plugin source, not an installed cache. For a new plugin, create `.plugin/plugin.json` with `name`, `version`, `description`, and `"extensions": "extensions/"`. For an existing plugin, preserve its metadata and components, honor its configured extension directory, or add the `extensions` field if missing.
 
@@ -49,7 +49,7 @@ Create `<extension-dir>/extension.mjs`. When the extension only contributes canv
 - Treat `open()` as idempotent. Reopening the same `instanceId` must reuse or safely replace its live server and reload state from the stable domain identity.
 - For user and plugin scopes, do not hard-code the current workspace's path. Accept workspace-specific resources through canvas inputs or actions.
 - Store repo-owned artifacts at a sensible workspace path when the user expects them to be versioned or directly editable.
-- Store private durable data outside the repository, in `extension-data/<canvas-id>/` under the resolved Copilot home that every Copilot host shares, regardless of extension scope. Create directories on first use.
+- Store private durable data outside the repository, in `extension-data/<canvas-id>/` under the resolved agent home that every agent host shares, regardless of extension scope. Create directories on first use.
 - Several sessions, workspaces, and hosts may run the extension at the same time, so:
   - key records by their domain identity so workspaces do not overwrite each other's state;
   - write each file atomically: write a uniquely named temporary file in the same directory, then rename it over the target;

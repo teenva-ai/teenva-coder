@@ -68,7 +68,7 @@ export async function openAgentHostStateFile(
  */
 export class OpenAgentHostStateFileAction extends Action2 {
 
-	static readonly ID = 'workbench.action.chat.openCopilotCliStateFile';
+	static readonly ID = 'workbench.action.chat.openAgentHostStateFile';
 
 	constructor() {
 		super({

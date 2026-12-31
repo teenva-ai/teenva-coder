@@ -1,5 +1,7 @@
 # NES Expected Edit Capture Feature
 
+> **Note:** The implementation described here is no longer part of the Teenva Agent extension. Only its two settings remain declared in `configurationService.ts`.
+
 ## Overview
 
 A feature that allows users to record/capture their "expected suggestion" when a Next Edit Suggestion (NES) was rejected or failed to appear. The captured data is saved in `.recording.w.json` format (compatible with stest infrastructure) for analysis and model improvement.
@@ -7,7 +9,7 @@ A feature that allows users to record/capture their "expected suggestion" when a
 ## Getting Started
 
 ### 1. Enable the Feature
-Add this setting to your VS Code `settings.json`:
+Add this setting to your `settings.json`:
 
 ```json
 {
@@ -32,7 +34,7 @@ That's it! Auto-capture on rejection is enabled by default. To disable it (you c
 4. Press **Cmd+Enter** (Mac) / **Ctrl+Enter** (Windows/Linux) to save, or **Esc** to cancel
 
 **When NES didn't appear but should have:**
-1. Open the Command Palette (**Cmd+Shift+P** / **Ctrl+Shift+P**) and run **"Copilot: Record Expected Edit (NES)"**
+1. Open the Command Palette (**Cmd+Shift+P** / **Ctrl+Shift+P**) and run **"Teenva AI: Record Expected Edit (NES)"**
 2. Type the code you expected NES to suggest
 3. Press **Cmd+Enter** / **Ctrl+Enter** to save
 
@@ -41,7 +43,7 @@ That's it! Auto-capture on rejection is enabled by default. To disable it (you c
 ### 3. Submit Your Feedback
 Once you've captured some edits:
 1. Open Command Palette (**Cmd+Shift+P** / **Ctrl+Shift+P**)
-2. Run **"Copilot: Submit NES Captures"**
+2. Run **"Teenva AI: Submit NES Captures"**
 3. Review the files to be included (you can exclude sensitive files)
 4. Click **Submit Feedback** to create a PR
 
@@ -49,21 +51,21 @@ Once you've captured some edits:
 
 | Action | Keybinding |
 |--------|------------|
-| Start capture manually | Command Palette → **Copilot: Record Expected Edit (NES)** |
+| Start capture manually | Command Palette → **Teenva AI: Record Expected Edit (NES)** |
 | Save capture | **Cmd+Enter** / **Ctrl+Enter** |
 | Save as "no edit expected" | **Cmd+Enter** / **Ctrl+Enter** with no edits made |
 | Cancel capture | **Esc** |
 
 | Command | Description |
 |---------|-------------|
-| Copilot: Record Expected Edit (NES) | Start a capture session |
-| Copilot: Submit NES Captures | Upload feedback to internal repo |
+| Teenva AI: Record Expected Edit (NES) | Start a capture session |
+| Teenva AI: Submit NES Captures | Upload feedback to the feedback repo |
 
 ## How It Works
 
 ### Trigger Points
 - **Automatic**: Capture starts when you reject an NES suggestion (if `onReject` setting is enabled)
-- **Manual**: Run **"Copilot: Record Expected Edit (NES)"** from the Command Palette when NES didn't appear but should have
+- **Manual**: Run **"Teenva AI: Record Expected Edit (NES)"** from the Command Palette when NES didn't appear but should have
 
 ### Capture Session
 When capture mode is active:
@@ -72,7 +74,7 @@ When capture mode is active:
 3. Press **Cmd+Enter** / **Ctrl+Enter** to save (saving with no edits records "no edit expected"), or **Esc** to cancel
 
 ### Where Captures Are Saved
-Recordings are stored in your workspace under `.copilot/nes-feedback/`:
+Recordings are stored in your workspace under `nes-feedback/`:
 - `capture-<timestamp>.recording.w.json` — The edit recording
 - `capture-<timestamp>.metadata.json` — Context about the capture
 
@@ -87,7 +89,7 @@ Recordings are stored in your workspace under `.copilot/nes-feedback/`:
 | `teenva.agent.nes.captureExpected.start` | Start capture manually |
 | `teenva.agent.nes.captureExpected.confirm` | Confirm and save |
 | `teenva.agent.nes.captureExpected.abort` | Cancel capture |
-| `teenva.agent.nes.captureExpected.submit` | Submit to `microsoft/copilot-nes-feedback` |
+| `teenva.agent.nes.captureExpected.submit` | Submit to the feedback repo |
 
 ### Architecture
 
@@ -118,7 +120,7 @@ The capture controller maintains minimal state:
 
 The capture flow leverages **DebugRecorder**, which already tracks all document edits automatically—no custom event listeners or manual diff computation needed.
 
-1. **Start Capture**: Create a bookmark in DebugRecorder, store the current document ID, set context key `copilotNesCaptureMode` to enable keybindings, and show status bar indicator.
+1. **Start Capture**: Create a bookmark in DebugRecorder, store the current document ID, set the capture mode context key to enable keybindings, and show status bar indicator.
 
 2. **User Edits**: User types their expected edit naturally in the editor. DebugRecorder automatically tracks all changes in the background.
 
@@ -131,11 +133,11 @@ See `ExpectedEditCaptureController` in [vscode-node/components/expectedEditCaptu
 ### File Output
 
 #### Location
-Recordings are stored in the **first workspace folder** under the `.copilot/nes-feedback/` directory:
+Recordings are stored in the **first workspace folder** under the `nes-feedback/` directory:
 
-- **Full path**: `<workspaceFolder>/.copilot/nes-feedback/capture-<timestamp>.recording.w.json`
+- **Full path**: `<workspaceFolder>/.../nes-feedback/capture-<timestamp>.recording.w.json`
 - **Timestamp format**: ISO 8601 with colons/periods replaced by hyphens (e.g., `2025-12-04T14-30-45`)
-- **Example**: `.copilot/nes-feedback/capture-2025-12-04T14-30-45.recording.w.json`
+- **Example**: `nes-feedback/capture-2025-12-04T14-30-45.recording.w.json`
 - The folder is automatically created if it doesn't exist
 
 Each recording generates two files:
@@ -215,21 +217,21 @@ A metadata file is saved alongside each recording with capture context:
 
 ## Feedback Submission
 
-When you run **"Copilot: Submit NES Captures"**:
+When you run **"Teenva AI: Submit NES Captures"**:
 
-1. All captures from `.copilot/nes-feedback/` are collected
+1. All captures from `nes-feedback/` are collected
 2. A preview dialog shows which files will be included
 3. You can exclude specific files if needed
-4. A pull request is created in `microsoft/copilot-nes-feedback`
+4. A pull request is created in the feedback repo
 
 ### Privacy & Filtering
 Sensitive files are **automatically excluded** from submissions:
-- VS Code settings (`settings.json`, `launch.json`)
+- Editor settings (`settings.json`, `launch.json`)
 - Credentials (`.npmrc`, `.env`, `.gitconfig`, etc.)
 - Private keys (`.pem`, `.key`, `id_rsa`, etc.)
 - Sensitive directories (`.aws/`, `.ssh/`, `.gnupg/`)
 
-**Requirements:** GitHub authentication with repo access to `microsoft/copilot-nes-feedback`
+**Requirements:** GitHub authentication with access to the feedback repo
 
 ---
 

@@ -596,7 +596,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 	async models(githubToken: string, options?: ICopilotApiServiceRequestOptions): Promise<CCAModel[]> {
 		const capiClient = await this._getClientForToken(githubToken);
 
-		this._logService.debug('[CopilotApiService] GET models');
+		this._logService.debug('[ModelApiService] GET models');
 
 		const response = await capiClient.makeRequest<Response>(
 			{
@@ -640,7 +640,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 			const parsed = JSON.parse(body);
 			requestModel = parsed.model ?? '<none>';
 		} catch { /* ignore parse errors */ }
-		this._logService.info(`[CopilotApiService] POST responses: requestId=${requestId}, model=${requestModel}`);
+		this._logService.info(`[ModelApiService] POST responses: requestId=${requestId}, model=${requestModel}`);
 
 		const response = await capiClient.makeRequest<Response>(
 			{
@@ -661,7 +661,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 			{ type: RequestType.ChatResponses },
 		);
 
-		this._logService.info(`[CopilotApiService] responses status=${response.status}, requestId=${requestId}`);
+		this._logService.info(`[ModelApiService] responses status=${response.status}, requestId=${requestId}`);
 
 		if (!response.ok) {
 			if (response.status === 401 || response.status === 403) {
@@ -689,8 +689,8 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 
 	private async _buildCapiBase(): Promise<ICapiBase> {
 		const [machineId, deviceId] = await Promise.all([
-			getMachineId(err => this._logService.warn('[CopilotApiService] getMachineId failed', err)),
-			getDevDeviceId(err => this._logService.warn('[CopilotApiService] getDevDeviceId failed', err)),
+			getMachineId(err => this._logService.warn('[ModelApiService] getMachineId failed', err)),
+			getDevDeviceId(err => this._logService.warn('[ModelApiService] getDevDeviceId failed', err)),
 		]);
 
 		const extensionInfo: IExtensionInformation = {
@@ -750,7 +750,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 		const capiClient = await this._getClientForToken(githubToken);
 		const requestId = generateUuid();
 
-		this._logService.debug('[CopilotApiService] POST messages', `model=${request.model} stream=${stream} requestId=${requestId}`);
+		this._logService.debug('[ModelApiService] POST messages', `model=${request.model} stream=${stream} requestId=${requestId}`);
 
 		const { system, ...rest } = request;
 		const body = JSON.stringify({
@@ -1066,7 +1066,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 			}),
 		});
 
-		this._logService.debug('[CopilotApiService] Discovering CAPI endpoints via /copilot_internal/user');
+		this._logService.debug('[ModelApiService] Discovering CAPI endpoints via /copilot_internal/user');
 
 		// Test/debug override: skip api.github.com discovery for an allowed local
 		// or smoke-proxy URL. Every other non-loopback value is ignored because
@@ -1074,7 +1074,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 		const overrideApi = process.env[CAPI_URL_OVERRIDE_ENV];
 		if (overrideApi) {
 			if (isAllowedCapiUrlOverride(overrideApi)) {
-				this._logService.info(`[CopilotApiService] Using CAPI URL override ${overrideApi}; skipping endpoint discovery`);
+				this._logService.info(`[ModelApiService] Using CAPI URL override ${overrideApi}; skipping endpoint discovery`);
 				capiClient.updateDomains({ endpoints: { api: overrideApi, proxy: overrideApi }, sku: '' }, undefined);
 				return {
 					capiClient,
@@ -1085,7 +1085,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 					isVscodeTeamMember: false,
 				};
 			}
-			this._logService.warn(`[CopilotApiService] Ignoring non-loopback CAPI URL override ${overrideApi}; falling back to normal endpoint discovery`);
+			this._logService.warn(`[ModelApiService] Ignoring non-loopback CAPI URL override ${overrideApi}; falling back to normal endpoint discovery`);
 		}
 
 		attempt.startedAt = Date.now();
@@ -1118,7 +1118,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 			enterpriseUri,
 		);
 
-		this._logService.debug('[CopilotApiService] CAPI endpoint discovered, api=', envelope.endpoints?.api);
+		this._logService.debug('[ModelApiService] CAPI endpoint discovered, api=', envelope.endpoints?.api);
 
 		const isInternal = isInternalAccount(envelope.is_staff, envelope.organization_login_list);
 		const isVscodeTeamMember = internalOrganization === 'vscode';
@@ -1212,7 +1212,7 @@ export class CopilotApiService extends Disposable implements ICopilotApiService 
 		try {
 			parsed = JSON.parse(data);
 		} catch {
-			this._logService.warn('[CopilotApiService] Failed to parse SSE data:', data);
+			this._logService.warn('[ModelApiService] Failed to parse SSE data:', data);
 			return undefined;
 		}
 

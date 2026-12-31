@@ -142,7 +142,7 @@ export async function runBuildFast(repoRoot: string, force: boolean, clientOnly 
 			tasks.push(runPnpm(repoRoot, EXTENSION_BUILD_ARGS, 'extensions'));
 		}
 		if (plan.copilot === 'full') {
-			tasks.push(runPnpm(repoRoot, COPILOT_BUILD_ARGS, 'copilot'));
+			tasks.push(runPnpm(repoRoot, COPILOT_BUILD_ARGS, 'teenva-agent'));
 		}
 
 		await waitForTasks(tasks);
@@ -404,7 +404,7 @@ function validateSelectedOutputs(plan: BuildFastPlan, outputs: OutputStatus): vo
 		throw new Error('Extension build completed without producing the expected configuration-editing output.');
 	}
 	if (plan.copilot !== 'skip' && !outputs.copilot) {
-		throw new Error('Copilot build completed without producing dist/extension.js.');
+		throw new Error('Teenva Agent build completed without producing dist/extension.js.');
 	}
 }
 
@@ -420,7 +420,7 @@ async function runAllFull(repoRoot: string, clientOnly: boolean): Promise<void> 
 		runCommand(repoRoot, process.execPath, [path.join(repoRoot, 'build', 'next', 'index.ts'), 'transpile'], 'client'),
 		...(!clientOnly ? [
 			runPnpm(repoRoot, EXTENSION_BUILD_ARGS, 'extensions'),
-			runPnpm(repoRoot, COPILOT_BUILD_ARGS, 'copilot'),
+			runPnpm(repoRoot, COPILOT_BUILD_ARGS, 'teenva-agent'),
 		] : []),
 	]);
 }
@@ -460,7 +460,7 @@ async function runTimed(label: string, task: () => Promise<void>): Promise<void>
 
 function logPlan(plan: BuildFastPlan): void {
 	console.log(`[build-fast] ${plan.reason}`);
-	console.log(`[build-fast] client=${plan.client}, extensions=${plan.extensions}, copilot=${plan.copilot}`);
+	console.log(`[build-fast] client=${plan.client}, extensions=${plan.extensions}, teenva-agent=${plan.copilot}`);
 }
 
 function readEnvironment(repoRoot: string): string {

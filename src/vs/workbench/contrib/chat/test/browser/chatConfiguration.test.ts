@@ -248,47 +248,8 @@ suite('Chat configuration', () => {
 		assert.deepStrictEqual(registeredAgentSessionsSettings, [true, true]);
 	});
 
-	test('registers one default-off, restart-required Copilot M365 rollout setting', () => {
-		assert.deepStrictEqual({
-			keys: Object.keys(configurationProperties).filter(key => key.startsWith('chat.agentHost.copilot.m365.')),
-			type: copilotM365Setting.type,
-			default: copilotM365Setting.default,
-			scope: copilotM365Setting.scope,
-			tags: copilotM365Setting.tags?.filter(tag => tag !== 'onExP'),
-			experiment: copilotM365Setting.experiment,
-			treatment: getConfigurationExperimentName(AgentHostCopilotM365EnabledSettingId, copilotM365Setting.experiment!),
-			restartRequired: copilotM365Setting.markdownDescription?.includes('requires restarting VS Code'),
-			agentHost: copilotM365Setting.agentHost,
-			policy: copilotM365Setting.policy,
-		}, {
-			keys: ['chat.agentHost.copilot.m365.enabled'],
-			type: 'boolean',
-			default: false,
-			scope: ConfigurationScope.APPLICATION,
-			tags: ['experimental', 'advanced'],
-			experiment: { mode: 'startup' },
-			treatment: 'config.chat.agentHost.copilot.m365.enabled',
-			restartRequired: true,
-			agentHost: { key: CopilotCliConfigKey.M365Enabled },
-			policy: undefined,
-		});
-	});
-
-	test('mirrors the configured Copilot M365 flag to Agent Host root configuration', () => {
-		const targets = [
-			AgentHostConfigurationSyncTarget.Local,
-			AgentHostConfigurationSyncTarget.RemoteExtensionHost,
-			AgentHostConfigurationSyncTarget.Remote,
-		];
-		assert.deepStrictEqual([undefined, true, false, 'invalid'].map(value => {
-			const configurationService = new TestConfigurationService({ [AgentHostCopilotM365EnabledSettingId]: value });
-			return targets.map(target => resolveAgentHostConfigurationSyncPatch(configurationService, target)[CopilotCliConfigKey.M365Enabled]);
-		}), [
-			[false, false, false],
-			[true, true, true],
-			[false, false, false],
-			[false, false, false],
-		]);
+	test('keeps the Microsoft 365 rollout setting out of the Settings UI', () => {
+		assert.strictEqual(copilotM365Setting, undefined);
 	});
 
 	test('registers the existing Agent picker setting for both editor and Agents windows', () => {

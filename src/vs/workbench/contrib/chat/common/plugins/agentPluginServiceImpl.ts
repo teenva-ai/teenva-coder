@@ -966,14 +966,14 @@ export class CopilotCliAgentPluginDiscovery extends AbstractAgentPluginDiscovery
 			inventory = await this._agentHostService.listPluginInstallations(COPILOT_CLI_AGENT_PROVIDER_ID);
 		} catch (error) {
 			if (isCurrent()) {
-				this._logService.warn('[CopilotCliAgentPluginDiscovery] Failed to read runtime plugin inventory', error);
+				this._logService.warn('[AgentPluginDiscovery] Failed to read runtime plugin inventory', error);
 				this._runtimePlugins.set([], undefined);
 				if (this._runtimeInventoryRetryCount < 3) {
 					const delay = 1000 * 2 ** this._runtimeInventoryRetryCount++;
-					this._logService.debug(`[CopilotCliAgentPluginDiscovery] Retrying runtime plugin inventory in ${delay}ms (attempt ${this._runtimeInventoryRetryCount}/3).`);
+					this._logService.debug(`[AgentPluginDiscovery] Retrying runtime plugin inventory in ${delay}ms (attempt ${this._runtimeInventoryRetryCount}/3).`);
 					this._runtimeInventoryRetryScheduler.schedule(delay);
 				} else {
-					this._logService.warn('[CopilotCliAgentPluginDiscovery] Runtime plugin inventory retry limit reached.');
+					this._logService.warn('[AgentPluginDiscovery] Runtime plugin inventory retry limit reached.');
 				}
 			}
 			return sources;
@@ -986,11 +986,11 @@ export class CopilotCliAgentPluginDiscovery extends AbstractAgentPluginDiscovery
 		this._runtimePlugins.set(inventory, undefined);
 		for (const runtime of [...inventory].sort((a, b) => (a.resource?.toString() ?? '').localeCompare(b.resource?.toString() ?? ''))) {
 			if (!runtime.resource) {
-				this._logService.warn(`[CopilotCliAgentPluginDiscovery] Installed content is unavailable for plugin '${runtime.name}'.`);
+				this._logService.warn(`[AgentPluginDiscovery] Installed content is unavailable for plugin '${runtime.name}'.`);
 				continue;
 			}
 			if (runtime.enabled === undefined) {
-				this._logService.warn(`[CopilotCliAgentPluginDiscovery] Runtime enablement is unavailable for plugin '${runtime.name}'.`);
+				this._logService.warn(`[AgentPluginDiscovery] Runtime enablement is unavailable for plugin '${runtime.name}'.`);
 				continue;
 			}
 			try {
@@ -1030,7 +1030,7 @@ export class CopilotCliAgentPluginDiscovery extends AbstractAgentPluginDiscovery
 					} : undefined,
 				});
 			} catch (error) {
-				this._logService.warn(`[CopilotCliAgentPluginDiscovery] Failed to read plugin '${runtime.resource.toString()}'`, error);
+				this._logService.warn(`[AgentPluginDiscovery] Failed to read plugin '${runtime.resource.toString()}'`, error);
 				continue;
 			}
 		}

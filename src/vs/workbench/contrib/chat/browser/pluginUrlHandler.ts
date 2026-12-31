@@ -38,7 +38,7 @@ import { isDefaultPluginMarketplace } from './aiCustomization/pluginCustomizatio
 const awesomeCopilotCatalogIdentityPrefix = 'urn:air:github.com:github:awesome-copilot:';
 const defaultPluginMarketplaceReference = parseProviderMarketplaceReference(DEFAULT_PLUGIN_MARKETPLACE)!;
 
-type PluginLinkHarness = 'copilot' | 'vscode';
+type PluginLinkHarness = 'teenva' | 'vscode';
 
 interface IPluginLinkHarnessPick extends IQuickPickItem {
 	readonly harness: PluginLinkHarness;
@@ -89,8 +89,8 @@ export class PluginUrlHandler extends Disposable implements IWorkbenchContributi
 				throw new Error(localize('invalidPluginLinkName', "The plugin link must specify a plugin name."));
 			}
 			const hint = params.get('harness');
-			if (params.getAll('harness').length > 1 || (hint !== null && hint !== 'copilot' && hint !== 'vscode')) {
-				throw new Error(localize('invalidPluginLinkHarness', "The plugin link must specify at most one harness: 'copilot' or 'vscode'."));
+			if (params.getAll('harness').length > 1 || (hint !== null && hint !== 'teenva' && hint !== 'vscode')) {
+				throw new Error(localize('invalidPluginLinkHarness', "The plugin link must specify at most one harness: 'teenva' or 'vscode'."));
 			}
 			if (isWeb || this.environmentService.remoteAuthority) {
 				throw new Error(localize('pluginLinkLocalWindowRequired', "Open this plugin link in a local Teenva Coder desktop window. Plugin links do not install into a remote workspace or web environment."));
@@ -101,7 +101,7 @@ export class PluginUrlHandler extends Disposable implements IWorkbenchContributi
 			if (!harness) {
 				return true;
 			}
-			const owner = harness === 'copilot'
+			const owner = harness === 'teenva'
 				? localize('copilotPluginLinkOwner', "Teenva AI's user installation on this machine")
 				: localize('vscodePluginLinkOwner', "Teenva Coder's shared plugin installation on this machine");
 			const { confirmed } = await this.dialogService.confirm({
@@ -122,7 +122,7 @@ export class PluginUrlHandler extends Disposable implements IWorkbenchContributi
 			}
 			this.ensureLinksEnabled();
 
-			if (harness === 'copilot') {
+			if (harness === 'teenva') {
 				await this.installForCopilot(ref, pluginName ?? undefined);
 			} else if (!await this.installForVSCode(ref, pluginName ?? undefined)) {
 				return true;
@@ -130,7 +130,7 @@ export class PluginUrlHandler extends Disposable implements IWorkbenchContributi
 
 			await this.commandService.executeCommand(AICustomizationManagementCommands.OpenEditor, {
 				showDiscover: true,
-				sessionType: harness === 'copilot' ? SessionType.AgentHostCopilot : SessionType.Local,
+				sessionType: harness === 'teenva' ? SessionType.AgentHostCopilot : SessionType.Local,
 				searchQuery: pluginName ?? '',
 			});
 		} catch (error) {
@@ -237,7 +237,7 @@ export class PluginUrlHandler extends Disposable implements IWorkbenchContributi
 
 	private async selectHarness(): Promise<PluginLinkHarness | undefined> {
 		const picks: IPluginLinkHarnessPick[] = [{
-			harness: 'copilot',
+			harness: 'teenva',
 			label: localize('pluginLinkCopilot', "Teenva AI"),
 			description: localize('pluginLinkCopilotDescription', "Native Teenva AI plugins on this machine"),
 			detail: localize('pluginLinkCopilotDetail', "No chat session is required. Does not install for Claude or Codex."),

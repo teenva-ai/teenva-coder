@@ -9,9 +9,9 @@ import { Action2, MenuId, registerAction2 } from '../../../../platform/actions/c
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
 import { FileOperationResult, IFileService, toFileOperationResult } from '../../../../platform/files/common/files.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
+import { IPathService } from '../../../../platform/path/common/pathService.js';
 import { DEFAULT_EDITOR_ASSOCIATION } from '../../../common/editor.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
-import { ICopilotHomeService } from '../../../services/environment/common/copilotHomeService.js';
 import { ChatContextKeys } from '../../chat/common/actions/chatContextKeys.js';
 import { SessionsCategories } from '../common/categories.js';
 import { SESSIONS_LIST_INBOX_ENABLED_SETTING, SESSIONS_LIST_INBOX_PRIORITIES_HINT_SETTING, SESSIONS_LIST_INBOX_PRIORITIES_SETTING } from '../common/sessionConfig.js';
@@ -64,7 +64,7 @@ registerAction2(class EditInboxPrioritiesAction extends Action2 {
 	async run(accessor: ServicesAccessor): Promise<void> {
 		const fileService = accessor.get(IFileService);
 		const editorService = accessor.get(IEditorService);
-		const file = getInboxPrioritiesFile(accessor.get(ICopilotHomeService).home);
+		const file = getInboxPrioritiesFile(accessor.get(IPathService).userHome({ preferLocal: true }));
 		accessor.get(ISessionInboxDecisionsService).dismissPrioritiesHint();
 		try {
 			await fileService.createFile(file, VSBuffer.fromString(getNewInboxPrioritiesFileContent()), { overwrite: false });

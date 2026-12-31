@@ -555,7 +555,7 @@ export class CopilotCanvasesWidget extends Disposable implements IAICustomizatio
 		description.appendChild(document.createTextNode(' '));
 		const learnMore = DOM.append(description, $<HTMLAnchorElement>('a.section-title-link'));
 		learnMore.textContent = localize('copilotCanvases.learnMore', "Learn more about canvases");
-		learnMore.href = 'https://code.visualstudio.com/docs/agents/run/agent-harnesses#_use-canvases-with-the-copilot-harness';
+		learnMore.href = 'https://coder.teenvaai.in/docs';
 		this._register(DOM.addDisposableListener(learnMore, DOM.EventType.CLICK, event => {
 			event.preventDefault();
 			void openerService.open(URI.parse(learnMore.href));
@@ -1009,7 +1009,7 @@ export class CopilotCanvasesWidget extends Disposable implements IAICustomizatio
 			const frontendSessionResource = this.canvasContextService.getFrontendSessionResource(context.owner);
 			const inventoryPromise = frontendSessionResource
 				? this.extensionsService.listExtensions(frontendSessionResource, CancellationToken.None).catch(error => {
-					this.logService.warn(`[CopilotCanvasesWidget] Could not list extensions for ${ownerKey}: ${getErrorMessage(error)}`);
+					this.logService.warn(`[CanvasesWidget] Could not list extensions for ${ownerKey}: ${getErrorMessage(error)}`);
 					return undefined;
 				})
 				: Promise.resolve(undefined);

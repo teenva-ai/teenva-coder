@@ -1938,7 +1938,7 @@ export class RunInTerminalTool extends Disposable implements IToolImpl {
 		}
 		const notifyOn = notifyOnCheck;
 		// Same switch as useCopilotAgentLoop() in copilotLoopSetting.ts. The command applies that flag again.
-		if (this._configurationService.getValue<boolean>('teenva.agent.useCopilotLoop') === true) {
+		if (this._configurationService.getValue<boolean>('teenva.agent.codingPolicies.enabled') === true) {
 			const session = this._chatService.getSession(invocation.context.sessionResource);
 			const requests = session?.getRequests() ?? [];
 			const requestId = invocation.context.requestId ?? invocation.chatRequestId;

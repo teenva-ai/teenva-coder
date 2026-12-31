@@ -2502,7 +2502,7 @@ export default [
 						},
 						{
 							'group': ['**/agentSessions/agentSessionsService', '**/agentSessions/agentSessionsService.js'],
-							'message': 'IAgentSessionsService is provider-internal to Copilot. Only contrib/providers/copilotChatSessions may import it; the rest of the Agents window must stay provider-agnostic. See src/vs/sessions/SESSIONS.md.'
+							'message': 'IAgentSessionsService is provider-internal to Teenva AI. Only contrib/providers/copilotChatSessions may import it; the rest of the Agents window must stay provider-agnostic. See src/vs/sessions/SESSIONS.md.'
 						}
 					]
 				}
@@ -2868,9 +2868,9 @@ export default [
 			'extensions/teenva-agent/src/extension/mcp/test/vscode-node/util.ts',
 			'extensions/teenva-agent/src/extension/mcp/vscode-node/commands.ts',
 			'extensions/teenva-agent/src/extension/mcp/vscode-node/nuget.ts',
-			'extensions/teenva-agent/src/extension/onboardDebug/node/copilotDebugWorker/rpc.ts',
+			'extensions/teenva-agent/src/extension/onboardDebug/node/teenvaDebugWorker/rpc.ts',
 			'extensions/teenva-agent/src/extension/onboardDebug/node/parseLaunchConfigFromResponse.ts',
-			'extensions/teenva-agent/src/extension/onboardDebug/vscode-node/copilotDebugCommandHandle.ts',
+			'extensions/teenva-agent/src/extension/onboardDebug/vscode-node/teenvaDebugCommandHandle.ts',
 			'extensions/teenva-agent/src/extension/prompt/common/toolCallRound.ts',
 			'extensions/teenva-agent/src/extension/prompt/node/chatMLFetcher.ts',
 			'extensions/teenva-agent/src/extension/prompt/node/chatParticipantTelemetry.ts',

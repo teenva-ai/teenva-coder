@@ -116,7 +116,7 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 		if (httpError !== undefined) {
 			this._telemetryService.sendGHTelemetryEvent('auth.reset_token_' + httpError);
 		}
-		this._logService.debug(`Resetting copilot token on HTTP error ${httpError || 'unknown'}`);
+		this._logService.debug(`Resetting Teenva AI token on HTTP error ${httpError || 'unknown'}`);
 		this.copilotToken = undefined;
 	}
 
@@ -159,13 +159,13 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 				result = await this.fetchCopilotTokenFromDevDeviceId(context.devDeviceId);
 			}
 		} catch (e) {
-			this._logService.warn('Failed to get copilot token due to fetch throwing: ' + (e.message || String(e)));
+			this._logService.warn('Failed to get Teenva AI token due to fetch throwing: ' + (e.message || String(e)));
 			return { kind: 'failure', reason: 'RequestFailed', message: e.message || String(e) };
 		}
 
 		// Handle HTTP errors
 		if (!result.ok) {
-			this._logService.warn(`Failed to get copilot token due to status ${result.status} ${result.statusText}`);
+			this._logService.warn(`Failed to get Teenva AI token due to status ${result.status} ${result.statusText}`);
 			if (result.status === 429) {
 				this._telemetryService.sendGHTelemetryErrorEvent('auth.rate_limited');
 				return { kind: 'failure', reason: 'RateLimited', retryAfterMs: result.retryAfterMs };
@@ -178,7 +178,7 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 			// TODO: Look at telemetry to see if this even happens
 			// because looking at the backend code, 401s aren't expected here
 			if (result.status === 401) {
-				this._logService.warn('Failed to get copilot token due to 401 status');
+				this._logService.warn('Failed to get Teenva AI token due to 401 status');
 				this._telemetryService.sendGHTelemetryErrorEvent('auth.unknown_401');
 				return { kind: 'failure', reason: 'HTTP401' };
 			}
@@ -186,7 +186,7 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 
 		// Copilot Errors
 		if (result.kind === 'error-envelope') {
-			this._logService.warn(`Failed to get copilot token due to: ${result.body.error_details.message}`);
+			this._logService.warn(`Failed to get Teenva AI token due to: ${result.body.error_details.message}`);
 			this._telemetryService.sendGHTelemetryErrorEvent('auth.request_read_failed');
 			return { kind: 'failure', reason: 'NotAuthorized', ...result.body.error_details };
 		}
@@ -194,17 +194,17 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 		// Standard Errors like rate limiting
 		if (result.kind === 'error') {
 			if (result.body.message?.startsWith('API rate limit exceeded')) {
-				this._logService.warn('Failed to get copilot token due to exceeding API rate limit');
+				this._logService.warn('Failed to get Teenva AI token due to exceeding API rate limit');
 				this._telemetryService.sendGHTelemetryErrorEvent('auth.rate_limited');
 				return { kind: 'failure', reason: 'RateLimited', retryAfterMs: result.retryAfterMs };
 			}
-			this._logService.warn(`Failed to get copilot token due to: ${result.body.message}`);
+			this._logService.warn(`Failed to get Teenva AI token due to: ${result.body.message}`);
 			return { kind: 'failure', reason: 'NotAuthorized' };
 		}
 
 		// Parse errors
 		if (result.kind === 'parse-failed') {
-			this._logService.warn(`Failed to get copilot token due to: ${result.parseError}`);
+			this._logService.warn(`Failed to get Teenva AI token due to: ${result.parseError}`);
 			this._telemetryService.sendGHTelemetryErrorEvent('auth.request_read_failed');
 			return { kind: 'failure', reason: 'ParseFailed', message: result.parseError };
 		}
@@ -453,7 +453,7 @@ export abstract class RefreshableCopilotTokenManager extends BaseCopilotTokenMan
 			const tokenResult = await this.authenticateAndGetToken();
 			if (tokenResult.kind === 'failure') {
 				throw Error(
-					`Failed to get copilot token: ${tokenResult.reason.toString()} ${tokenResult.message ?? ''}`
+					`Failed to get Teenva AI token: ${tokenResult.reason.toString()} ${tokenResult.message ?? ''}`
 				);
 			}
 			this.copilotToken = { ...tokenResult };

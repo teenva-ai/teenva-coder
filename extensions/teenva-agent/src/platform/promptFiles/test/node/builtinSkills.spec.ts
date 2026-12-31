@@ -43,7 +43,7 @@ suite('built-in skills', () => {
 			'user-invocable: true',
 			'## Choose the scope',
 			'Before writing any files, use `ask_user` to offer all three scopes unless the user already specified a scope.',
-			'<copilot-home>/extensions/<name>/extension.mjs',
+			'<agent-home>/extensions/<name>/extension.mjs',
 			'<workspace-root>/.github/extensions/<name>/extension.mjs',
 			'<plugin-root>/extensions/<name>/extension.mjs',
 			'.plugin/plugin.json',

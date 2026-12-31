@@ -15,7 +15,7 @@ import { createInMemoryFileService } from '../../../../../platform/files/test/co
 import { TestInstantiationService } from '../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
 import { isResourceEditorInput } from '../../../../common/editor.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
-import { ICopilotHomeService } from '../../../../services/environment/common/copilotHomeService.js';
+import { IPathService } from '../../../../../platform/path/common/pathService.js';
 import '../../browser/sessionInboxPrioritiesActions.js';
 import { EDIT_INBOX_PRIORITIES_COMMAND_ID, getInboxPrioritiesFile, ISessionInboxDecisionsService, parseInboxFocusAreas } from '../../common/sessionInboxDecisions.js';
 
@@ -24,13 +24,13 @@ suite('Inbox priorities actions', () => {
 
 	test('creates commented examples without overwriting existing priorities', async () => {
 		const fileService = createInMemoryFileService(store);
-		const home = URI.from({ scheme: Schemas.inMemory, path: '/copilot' });
+		const home = URI.from({ scheme: Schemas.inMemory, path: '/home' });
 		const file = getInboxPrioritiesFile(home);
 		const opened: string[] = [];
 		let dismissals = 0;
 		const instantiationService = store.add(new TestInstantiationService());
 		instantiationService.stub(IFileService, fileService);
-		instantiationService.stub(ICopilotHomeService, upcastPartial<ICopilotHomeService>({ home }));
+		instantiationService.stub(IPathService, upcastPartial<IPathService>({ userHome: () => home } as unknown as Partial<IPathService>));
 		instantiationService.stub(ISessionInboxDecisionsService, upcastPartial<ISessionInboxDecisionsService>({ dismissPrioritiesHint: () => { dismissals++; } }));
 		instantiationService.stub(IEditorService, upcastPartial<IEditorService>({
 			openEditor: async editor => {
@@ -62,7 +62,7 @@ suite('Inbox priorities actions', () => {
 				{ name: 'Fix sign-in issues', description: 'Investigate authentication errors, expired sessions, and blocked sign-ins.' },
 			],
 			existing,
-			opened: ['/copilot/inbox.md', '/copilot/inbox.md'],
+			opened: ['/home/.teenva/inbox.md', '/home/.teenva/inbox.md'],
 			dismissals: 2,
 		});
 	});

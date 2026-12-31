@@ -25,7 +25,7 @@ import { InMemoryStorageService, IStorageService, StorageScope, StorageTarget } 
 import { IUserDataProfile } from '../../../../../platform/userDataProfile/common/userDataProfile.js';
 import { TestExperimentTriggerTelemetryService } from '../../../../../platform/telemetry/test/common/experimentTriggerTestUtils.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../../services/chat/common/chatEntitlementService.js';
-import { ICopilotHomeService } from '../../../../services/environment/common/copilotHomeService.js';
+import { IPathService } from '../../../../../platform/path/common/pathService.js';
 import { IFocusedSessionHostService, ISessionHost } from '../../../../services/sessions/browser/sessionHost.js';
 import { IChat, ISession, SessionStatus } from '../../../../services/sessions/common/session.js';
 import { IChatModelReference, IChatService } from '../../../chat/common/chatService/chatService.js';
@@ -201,7 +201,7 @@ suite('SessionInboxDecisionsService', () => {
 				},
 				createWatcher: () => upcastPartial<IFileSystemWatcher>({ onDidChange: fileChanged.event, dispose: () => { } }),
 			}),
-			upcastPartial<ICopilotHomeService>({ home: URI.file('/home/.copilot') }),
+			upcastPartial<IPathService>({ userHome: () => URI.file('/home') } as unknown as Partial<IPathService>),
 			settings.storage ?? store.add(new InMemoryStorageService()),
 			profileService,
 			new NullLogService(),

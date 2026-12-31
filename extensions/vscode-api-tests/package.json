@@ -77,7 +77,7 @@
       },
       {
         "vendor": "copilot",
-        "displayName": "Test Copilot LM Vendor"
+        "displayName": "Test LM Vendor"
       }
     ],
     "chatParticipants": [

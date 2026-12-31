@@ -95,7 +95,7 @@ export function getAgentFileContext(target: AgentFileTarget, modelNames: readonl
 				'    agent: agent',
 				'    prompt: Implement the plan',
 				'    send: true',
-				`    model: ${qualifiedModels[0] || 'GPT-4.1 (copilot)'}`,
+				`    model: ${qualifiedModels[0] || 'Teenva AI (customendpoint)'}`,
 			].join('\n'),
 		});
 	} else if (target === 'github-copilot') {
@@ -121,7 +121,7 @@ export function getAgentFileContext(target: AgentFileTarget, modelNames: readonl
 		'description: Research and plan new features.',
 		...(target ? [`target: ${target}`] : []),
 		...(target === 'vscode' ? [
-			`model: ${modelNames[0] ? `${modelNames[0]} (copilot)` : 'GPT-4.1 (copilot)'}`,
+			`model: ${modelNames[0] ? `${modelNames[0]} (copilot)` : 'Teenva AI (customendpoint)'}`,
 			`tools: [${agentToolAliases.join(', ')}]`,
 		] : []),
 		...(target === 'github-copilot' ? [

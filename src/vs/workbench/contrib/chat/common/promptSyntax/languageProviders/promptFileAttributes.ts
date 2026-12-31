@@ -151,7 +151,7 @@ export const customAgentAttributes: Record<string, IAttributeDefinition> = {
 	},
 	[PromptHeaderAttributes.target]: {
 		type: 'scalar',
-		description: localize('promptHeader.agent.target', 'The target to which the header attributes like tools apply to. Possible values are `github-copilot` and `vscode`.'),
+		description: localize('promptHeader.agent.target', 'The target to which the header attributes like tools apply, such as `vscode`.'),
 		enums: targetAttributeEnumValues,
 	},
 	[PromptHeaderAttributes.infer]: {

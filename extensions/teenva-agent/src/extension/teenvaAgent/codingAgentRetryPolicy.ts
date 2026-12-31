@@ -26,7 +26,7 @@ export interface RetryInput {
 	attempts: number;
 	/** The editor is in auto-approve or autopilot mode (these always retried before). */
 	autoMode: boolean;
-	/** The Teenva coding-agent policies are on (`teenva.agent.useCopilotLoop`). */
+	/** The Teenva coding-agent policies are on (`teenva.agent.codingPolicies.enabled`). */
 	policiesOn: boolean;
 	max?: number;
 	/** Raw `Retry-After` header when the provider sent one (seconds or HTTP-date). */

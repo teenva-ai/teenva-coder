@@ -54,7 +54,7 @@ Re-record when you add a test, or when a bundled SDK/CLI bump changes its wire b
    AGENT_HOST_REPLAY_RECORD=1 ./scripts/test-integration.sh --run \
      src/vs/platform/agentHost/test/node/e2e/providers/claudeAgentHostE2E.integrationTest.ts
    ```
-   Repeat for `copilotAgentHostE2E` / `codexAgentHostE2E` as needed.
+   Repeat for `codexAgentHostE2E` and any other provider as needed.
 3. **Review `git diff` on the fixtures**: no local usernames/absolute paths, no tokens, no unreleased model ids. If something leaked, the fix is to extend normalization/redaction in `capiReplayProxy.ts` (`_normalize` + the `*_RE` redactors) and re-record — not to edit the fixture.
 4. Run plain replay (no env var) to confirm green, then commit.
 
@@ -75,5 +75,5 @@ Always add a comment explaining *why* the gate exists. Also add or update the co
 
 - Run a single provider in replay: `./scripts/test-integration.sh --run <path>` (no env var).
 - Filter to one test: add `--grep "<test title fragment>"`.
-- **On a hang / timeout, read the runtime log first.** For the **Copilot** provider, a failed test tails the most recent Copilot runtime (`copilot-runtime` from `@microsoft/copilot-sdk-<platform>`) `process-*.log` into the test output (`[agent-host-e2e] # …` lines) — the SDK/CLI's own account of startup, auth, the model request, and the turn lifecycle. It runs at `--log trace`. A turn that never produced a model response, a panic, or an out-of-order/protocol error points at the SDK/CLI (re-record if a bump left the fixture stale; otherwise it's a real regression). Claude/Codex use their own runtimes and are not captured here. See the README's "A turn hangs or times out with no OS pattern".
+- **On a hang / timeout, read the runtime log first.** Look for the runtime's own account of startup, auth, the model request, and the turn lifecycle. A turn that never produced a model response, a panic, or an out-of-order/protocol error points at the runtime (re-record if an update left the fixture stale; otherwise it's a real regression). See the README's "A turn hangs or times out with no OS pattern".
 - For any failure (`cache miss`, missing fixture, per-OS timeout, leaked PII, subagent staleness, accidental real-CAPI contact), go to the **Troubleshooting** section of the README — it maps each symptom to its cause and fix.

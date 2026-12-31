@@ -307,7 +307,7 @@ export class ToggleOpenInAgentsWindowTitleBarAction extends ToggleTitleBarConfig
 }
 
 export class ResetCopilotHarnessIntroductionAction extends Action2 {
-	static readonly ID = 'workbench.action.chat.resetCopilotHarnessIntroduction';
+	static readonly ID = 'workbench.action.chat.resetTeenvaHarnessIntroduction';
 
 	constructor() {
 		super({
@@ -711,7 +711,7 @@ export class CopilotHarnessIntroductionContribution extends Disposable implement
 		super();
 		this._register(CommandsRegistry.registerCommand(copilotHarnessIntroductionLearnMoreCommandId, (_accessor, inputUri: URI, resource: URI) => {
 			if (this.isCurrent(inputUri, resource)) {
-				return openerService.open('https://aka.ms/vscode-copilot-harness', { openExternal: true });
+				return openerService.open('https://coder.teenvaai.in/docs', { openExternal: true });
 			}
 			return undefined;
 		}));
@@ -759,10 +759,10 @@ export class CopilotHarnessIntroductionContribution extends Disposable implement
 				const copyVariant = copilotHarnessIntroductionCopyVariants.find(variant => variant === copy);
 				const buttonVariant = copilotHarnessIntroductionButtonVariants.find(variant => variant === buttons);
 				if (copy !== undefined && !copyVariant) {
-					logService.warn(`[CopilotHarnessIntroduction] Ignoring invalid ${CopilotHarnessIntroductionContribution.COPY_TREATMENT} treatment`);
+					logService.warn(`[TeenvaHarnessIntroduction] Ignoring invalid ${CopilotHarnessIntroductionContribution.COPY_TREATMENT} treatment`);
 				}
 				if (buttons !== undefined && !buttonVariant) {
-					logService.warn(`[CopilotHarnessIntroduction] Ignoring invalid ${CopilotHarnessIntroductionContribution.BUTTONS_TREATMENT} treatment`);
+					logService.warn(`[TeenvaHarnessIntroduction] Ignoring invalid ${CopilotHarnessIntroductionContribution.BUTTONS_TREATMENT} treatment`);
 				}
 				this.copy = copyVariant ?? 'current';
 				this.buttons = buttonVariant ?? 'dismiss';
@@ -867,7 +867,7 @@ export class CopilotHarnessIntroductionContribution extends Disposable implement
 					shown = true;
 					this.logLifecycle('shown', widget, resource, mode);
 					void this.editorActivity.recordCopilotHarnessIntroductionShown()
-						.catch(error => this.logService.error('[CopilotHarnessIntroduction] Failed to record impression', error));
+						.catch(error => this.logService.error('[TeenvaHarnessIntroduction] Failed to record impression', error));
 				},
 				autoDismissOnMessage: false,
 				actions: content.actions.map(action => ({ ...action, commandArgs: [inputUri, resource, ...(action.commandArgs ?? [])] })),

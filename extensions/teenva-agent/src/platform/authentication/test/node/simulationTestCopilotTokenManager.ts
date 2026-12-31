@@ -85,12 +85,12 @@ class SimulationTestCopilotTokenManagerFromGitHubToken {
 			} else {
 				errAsString = safeStringify(err);
 			}
-			throw new Error(`Failed to get copilot token: ${errAsString}`);
+			throw new Error(`Failed to get Teenva AI token: ${errAsString}`);
 		}
 
 		const tokenInfo: undefined | TokenEnvelope = await response.json() as any;
 		if (!response.ok || response.status === 401 || response.status === 403 || !tokenInfo || !tokenInfo.token) {
-			throw new Error(`Failed to get copilot token: ${response.status} ${response.statusText}`);
+			throw new Error(`Failed to get Teenva AI token: ${response.status} ${response.statusText}`);
 		}
 
 		// some users have clocks adjusted ahead, expires_at will immediately be less than current clock time;

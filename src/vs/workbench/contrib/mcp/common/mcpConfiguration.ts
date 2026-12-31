@@ -68,14 +68,14 @@ export function isDiscoverySourceEnabled(value: unknown, discoverySource: Extern
 
 export const discoverySourceLabel: Record<ExternalDiscoverySource, string> = {
 	[ExternalDiscoverySource.ClaudeDesktop]: localize('mcp.discovery.source.claude-desktop', "Claude Desktop"),
-	[ExternalDiscoverySource.Copilot]: localize('mcp.discovery.source.copilot', "Teenva AI CLI"),
+	[ExternalDiscoverySource.Copilot]: localize('mcp.discovery.source.copilot', "Agent user configuration"),
 	[ExternalDiscoverySource.Windsurf]: localize('mcp.discovery.source.windsurf', "Windsurf"),
 	[ExternalDiscoverySource.CursorGlobal]: localize('mcp.discovery.source.cursor-global', "Cursor (Global)"),
 	[ExternalDiscoverySource.CursorWorkspace]: localize('mcp.discovery.source.cursor-workspace', "Cursor (Workspace)"),
 };
 export const discoverySourceSettingsLabel: Record<ExternalDiscoverySource, string> = {
 	[ExternalDiscoverySource.ClaudeDesktop]: localize('mcp.discovery.source.claude-desktop.config', "Claude Desktop configuration (`claude_desktop_config.json`)"),
-	[ExternalDiscoverySource.Copilot]: localize('mcp.discovery.source.copilot.config', "Teenva AI CLI configuration (`mcp-config.json` in `COPILOT_HOME`, or `~/.copilot/mcp-config.json` when unset)"),
+	[ExternalDiscoverySource.Copilot]: localize('mcp.discovery.source.copilot.config', "Agent user configuration (`mcp-config.json` in the agent home folder)"),
 	[ExternalDiscoverySource.Windsurf]: localize('mcp.discovery.source.windsurf.config', "Windsurf configurations (`~/.codeium/windsurf/mcp_config.json`)"),
 	[ExternalDiscoverySource.CursorGlobal]: localize('mcp.discovery.source.cursor-global.config', "Cursor global configuration (`~/.cursor/mcp.json`)"),
 	[ExternalDiscoverySource.CursorWorkspace]: localize('mcp.discovery.source.cursor-workspace.config', "Cursor workspace configuration (`.cursor/mcp.json`)"),

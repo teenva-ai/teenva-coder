@@ -943,7 +943,7 @@ export const codeTunnelSubcommands: Fig.Subcommand[] = [
 				description: 'Cancel the active turn of a session',
 				args: {
 					name: 'session',
-					description: 'Session URI to cancel the active turn of (e.g. copilot:/<uuid>)',
+					description: 'Session URI to cancel the active turn of (e.g. teenva:/<uuid>)',
 				},
 				options: [...agentConnectionOptions, ...globalTunnelOptions, ...tunnelHelpOptions],
 			},
@@ -957,7 +957,7 @@ export const codeTunnelSubcommands: Fig.Subcommand[] = [
 				description: 'Stream live session events',
 				args: {
 					name: 'session',
-					description: 'Session URI to stream events for (e.g. copilot:/<uuid>)',
+					description: 'Session URI to stream events for (e.g. teenva:/<uuid>)',
 				},
 				options: [...agentConnectionOptions, ...globalTunnelOptions, ...tunnelHelpOptions],
 			},

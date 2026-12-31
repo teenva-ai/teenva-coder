@@ -9,7 +9,7 @@ import { ChatEntitlement, IChatEntitlementService } from '../../../../services/c
 import { IChatSessionsService, SessionType } from '../../common/chatSessionsService.js';
 import { ILanguageModelsService } from '../../common/languageModels.js';
 
-const copilotHarnessPolicyUrl = 'https://aka.ms/vscode-copilot-harness-policy';
+const copilotHarnessPolicyUrl = 'https://coder.teenvaai.in/docs';
 
 /**
  * Why a session type cannot currently be selected, or

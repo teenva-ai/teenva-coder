@@ -2,7 +2,7 @@
 
 Use only for editor/workbench-owned behavior (editor UI, updates, extension management, etc.).
 
-Policy values reach configuration through `MultiplexPolicyService` from OS policy (`NativePolicyService` on Windows/macOS, `FilePolicyService` on Linux), legacy GitHub account data (`AccountPolicyService`, closed to new fields), and projected Copilot managed settings ([github-managed-settings.md](./github-managed-settings.md)).
+Policy values reach configuration through `MultiplexPolicyService` from OS policy (`NativePolicyService` on Windows/macOS, `FilePolicyService` on Linux), legacy GitHub account data (`AccountPolicyService`, closed to new fields), and projected GitHub managed settings ([github-managed-settings.md](./github-managed-settings.md)).
 
 ## Declaration
 

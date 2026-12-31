@@ -47,7 +47,7 @@ function quickSuggestionsDisabled() {
 	return qs.get('other') !== 'on' && qs.get('comments') !== 'on' && qs.get('strings') !== 'on';
 }
 
-const myLogger = new Logger('CopilotInlineCompletionItemProvider');
+const myLogger = new Logger('InlineCompletionItemProvider');
 
 export function exception(accessor: ServicesAccessor, error: unknown, origin: string, logger?: Logger) {
 	if (error instanceof Error && error.name === 'Canceled') {
@@ -85,7 +85,7 @@ export class CopilotInlineCompletionItemProvider extends Disposable implements I
 		this.ghostTextProvider = this.instantiationService.createInstance(GhostTextProvider);
 		this.inlineEditLogger = this.instantiationService.createInstance(InlineEditLogger);
 		this.telemetrySender = this.instantiationService.createInstance(TelemetrySender, undefined);
-		this.logger = logService.createSubLogger(['Ghost', 'CopilotInlineCompletionItemProvider']);
+		this.logger = logService.createSubLogger(['Ghost', 'InlineCompletionItemProvider']);
 	}
 
 	async provideInlineCompletionItems(

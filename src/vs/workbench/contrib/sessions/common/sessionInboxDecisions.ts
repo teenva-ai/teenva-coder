@@ -35,9 +35,9 @@ export interface ISessionInboxDecisionsService {
 export const EDIT_INBOX_PRIORITIES_COMMAND_ID = 'sessions.inbox.editPriorities';
 export const HIDE_INBOX_PRIORITIES_HINT_COMMAND_ID = 'sessions.inbox.hidePrioritiesHint';
 
-/** The file whose headings are the user's Inbox priorities, in the local Copilot home (`~/.copilot` or `COPILOT_HOME`). */
-export function getInboxPrioritiesFile(copilotHome: URI): URI {
-	return joinPath(copilotHome, 'inbox.md');
+/** The file whose headings are the user's Inbox priorities, in `~/.teenva`. */
+export function getInboxPrioritiesFile(userHome: URI): URI {
+	return joinPath(userHome, '.teenva', 'inbox.md');
 }
 
 /** Why a decision moved the session up, for its hover and accessible label. */

@@ -75,15 +75,6 @@ export class StaticGitHubAuthenticationService extends BaseAuthenticationService
 		this._tokenStore.copilotToken = token;
 		this.fireCopilotTokenChange('setCopilotToken');
 	}
-
-
-	override getAnyAdoSession(_options?: AuthenticationGetSessionOptions): Promise<AuthenticationSession | undefined> {
-		return Promise.resolve(undefined);
-	}
-
-	override getAdoAccessTokenBase64(options?: AuthenticationGetSessionOptions): Promise<string | undefined> {
-		return Promise.resolve(undefined);
-	}
 }
 
 export function setCopilotToken(authenticationService: IAuthenticationService, token: CopilotToken): void {

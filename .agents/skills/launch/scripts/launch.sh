@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Launch Code OSS (VS Code from sources) with:
-#   - a fresh, slimmed copy of the authenticated user-data-dir (so Copilot/GitHub auth works)
+#   - a fresh, slimmed copy of the authenticated user-data-dir (so the Teenva AI setup and other stored credentials work)
 #   - an isolated --shared-data-dir (otherwise two instances share ~/.vscode-oss-shared and crash each other)
 #   - unique debug ports for renderer (CDP), extension host, main process, and agent host
 #
@@ -92,7 +92,7 @@ SOURCE_UDD=$(node -e 'process.stdout.write(require("path").resolve(process.argv[
 SOURCE_PROFILE_EXISTS=1
 if [[ ! -d "$SOURCE_UDD" ]]; then
 	SOURCE_PROFILE_EXISTS=0
-	echo "[launch.sh] no source profile at $SOURCE_UDD; launching with an empty isolated profile so the user can sign in." >&2
+	echo "[launch.sh] no source profile at $SOURCE_UDD; launching with an empty isolated profile so the user can set up Teenva AI." >&2
 else
 	SOURCE_UDD=$(cd "$SOURCE_UDD" && pwd -P)
 fi

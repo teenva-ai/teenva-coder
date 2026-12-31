@@ -195,7 +195,7 @@ suite('PromptHoverProvider', () => {
 				'---',
 			].join('\n');
 			const hover = await getHover(content, 3, 1, PromptsType.agent);
-			assert.strictEqual(hover, 'The target to which the header attributes like tools apply to. Possible values are `github-copilot` and `vscode`.');
+			assert.strictEqual(hover, 'The target to which the header attributes like tools apply, such as `vscode`.');
 		});
 
 		test('hover on model attribute with github-copilot target shows supported model guidance', async () => {

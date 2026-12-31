@@ -14,7 +14,6 @@ const repoRoot = path.resolve(__dirname, '../..');
 const isStaticComponentExplorerBuild = process.env['COMPONENT_EXPLORER_STATIC_BUILD'] === '1';
 const builtInFileIconThemeDirectories = [
 	'extensions/theme-defaults/fileicons',
-	'extensions/theme-modern-icons/fileicons',
 	'extensions/theme-seti/icons',
 ];
 

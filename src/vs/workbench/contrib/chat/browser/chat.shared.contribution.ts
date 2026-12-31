@@ -69,7 +69,7 @@ import { chatNetworkDomainConfigurationMigrations, chatNetworkDomainConfiguratio
 import { IChatSessionsService } from '../common/chatSessionsService.js';
 import { ChatSideChatService, IChatSideChatService } from '../common/chatSideChatService.js';
 import { AgentsWindowGraphicVariant, AgentsWindowSectionStyle, BYOKUtilityModelDefault, ChatAIDisabledSettingId, ChatAgentLocation, ChatConfiguration, ChatDefaultPermissionLevel, ChatNotificationMode, ChatPermissionLevel, WelcomePageCardSurface, WelcomeSignInStyle } from '../common/constants.js';
-import { agentsWindowHandoffConfigurationProperties } from './agentSessionsConfiguration.js';
+import { agentsWindowHandoffConfigurationProperties, hideSettings } from './agentSessionsConfiguration.js';
 import { chatProgressConfigurationProperties, legacyChatThinkingConfigurationProperties } from './chatProgressConfiguration.js';
 import { chatCustomizationsConfigurationMigrations, chatCustomizationsConfigurationProperties } from './aiCustomization/chatCustomizations.contribution.js';
 import { customizationMarketplaceConfigurationProperties } from './aiCustomization/customizationMarketplaceConfiguration.js';
@@ -433,6 +433,7 @@ configurationRegistry.registerConfiguration({
 			}
 		},
 		'dictation.experimental.llmCleanupModel': {
+			included: false,
 			type: 'string',
 			enum: ['auto', 'copilot-utility-small', 'gpt-5.6-luna'],
 			markdownDescription: nls.localize('dictation.experimental.llmCleanupModel', "Controls the language model used for experimental dictation cleanup. `auto` follows the experiment-provided default."),
@@ -1617,7 +1618,9 @@ configurationRegistry.registerConfiguration({
 			tags: ['experimental', 'advanced'],
 			scope: ConfigurationScope.APPLICATION,
 		},
+		// Settings of the removed runtime. Nothing in the agent host reads them.
 		[AgentHostCopilotSdkLogLevelSettingId]: {
+			included: false,
 			type: 'string',
 			enum: [...copilotSdkLogLevelSettingValues],
 			enumDescriptions: [
@@ -1642,8 +1645,9 @@ configurationRegistry.registerConfiguration({
 				scope: AgentHostConfigurationSyncScope.Local,
 			},
 		},
-		...copilotPolicyHelperConfigurationProperties,
+		...hideSettings(copilotPolicyHelperConfigurationProperties),
 		[CopilotClaudeAdvisorEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.claudeAdvisor.enabled', "When enabled, Teenva AI Agent Host sessions using a supported Claude model can call the provider-native Advisor tool. Changing this setting restarts the Teenva AI SDK client after active turns finish."),
 			default: false,
@@ -1651,6 +1655,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotSearchSubagentEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.searchSubagent.enabled', "When enabled, local Teenva AI Agent Host sessions are offered the Teenva AI runtime's search subagent tool for codebase search. Applies to sessions when they launch or resume."),
 			default: false,
@@ -1659,6 +1664,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotSearchSubagentGrepNudgeSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.searchSubagent.grepNudge.enabled', "When enabled, Teenva AI Agent Host defers at most one grep search per user message during the first two user messages when the search subagent is enabled and available. Further grep calls proceed through normal permissions without another nudge. Does not affect searches inside subagents."),
 			default: false,
@@ -1667,6 +1673,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotSearchSubagentModelSettingId]: {
+			included: false,
 			type: 'string',
 			markdownDescription: nls.localize('chat.copilot.searchSubagent.model', "CAPI model ID to use for the search subagent in local Teenva AI Agent Host sessions when `#chat.copilot.searchSubagent.enabled#` is enabled. Empty uses the runtime default. An unavailable model makes the search tool unavailable. Changing this setting restarts the Teenva AI SDK client after active turns finish."),
 			default: '',
@@ -1675,6 +1682,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotExploreAgentEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.exploreAgent.enabled', "When enabled, local Teenva AI Agent Host sessions can use the runtime's built-in Explore agent, independently of `#chat.copilot.searchSubagent.enabled#`. Applies to sessions when they launch or resume. Does not disable custom agents named Explore."),
 			default: true,
@@ -1683,6 +1691,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[AgentHostCopilotExecutionSubagentEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.agentHost.copilot.executionSubagent.enabled', "When enabled, local Teenva AI Agent Host sessions opt into the Teenva AI runtime's execution subagent. The runtime's experiment assignments may override this default. When the runtime implementation is available, the extension-native execution tool is excluded from that session. This is independent of `#teenva.agent.chat.executionSubagent.enabled#`, which controls the extension-native implementation. Changing this setting restarts the Teenva AI runtime after active turns finish."),
 			default: false,
@@ -1691,6 +1700,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[AgentHostCopilotExecutionSubagentModelSettingId]: {
+			included: false,
 			type: 'string',
 			markdownDescription: nls.localize('chat.agentHost.copilot.executionSubagent.model', "Default model ID for the Teenva AI runtime's execution subagent. Empty inherits the parent session model. The runtime's experiment assignments may override this default. This does not affect the extension-native execution subagent's model. An unavailable model disables the runtime execution subagent. Changing this setting restarts the Teenva AI runtime after active turns finish."),
 			default: DEFAULT_COPILOT_EXECUTION_SUBAGENT_MODEL,
@@ -1705,6 +1715,7 @@ configurationRegistry.registerConfiguration({
 			tags: ['experimental', 'advanced'],
 		},
 		[CopilotAdaptivePromptCacheVariantSettingId]: {
+			included: false,
 			type: 'string',
 			enum: ['', ...copilotAdaptivePromptCacheVariants],
 			markdownEnumDescriptions: [
@@ -1721,6 +1732,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotCompactionAtRunEndEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			description: nls.localize('chat.copilot.compactionAtRunEnd.enabled', "When enabled, Teenva AI SDK sessions start a due conversation compaction as soon as the agent finishes its reply, while the prompt cache is still warm, instead of when the next message is sent. Applies to new and resumed sessions."),
 			default: false,
@@ -1729,6 +1741,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotContextManagementVariantSettingId]: {
+			included: false,
 			type: 'string',
 			description: nls.localize('chat.copilot.contextManagement.variant', "Selects an experimental context management variant for Teenva AI SDK sessions."),
 			default: '',
@@ -1737,6 +1750,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotSecurityReviewSecretDetectionEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.securityReview.secretDetection.enabled', "When enabled, `/security-review` in Teenva AI SDK sessions also runs a purpose-built secret detection model alongside the existing analysis to find unstructured credentials, such as passwords without a recognizable token format. Requires preview features to be allowed by your organization. Applies to new and resumed sessions."),
 			default: false,
@@ -1744,6 +1758,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[CopilotProgrammaticToolCallingEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.programmaticToolCalling.enabled', "Let Teenva AI write and run a short, sandboxed program to chain multiple tool calls and return only the final result, reducing round trips and context noise. Every tool call still follows your normal permissions. Applies to new and resumed sessions."),
 			default: false,
@@ -1752,6 +1767,7 @@ configurationRegistry.registerConfiguration({
 			agentHost: { key: CopilotCliConfigKey.ProgrammaticToolCalling },
 		},
 		[CopilotCodeReviewAgentEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.codeReviewAgent.enabled', "When enabled, `/review` in Teenva AI SDK sessions hands off to the built-in Teenva AI code review agent, which reviews local changes with several independent reviewers, the way Teenva AI code review reviews pull requests. Requires preview features to be allowed by your organization. Applies to new and resumed sessions."),
 			default: false,
@@ -1760,6 +1776,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[AgentHostCopilotProgressUpdatesPromptSettingId]: {
+			included: false,
 			type: 'boolean',
 			description: nls.localize('chat.agentHost.copilot.progressUpdatesPrompt.enabled', "When enabled, Teenva AI SDK sessions running a GPT model or Auto are asked to send a brief user-visible update before their first tool call and while they work. Applies to new and resumed sessions."),
 			default: false,
@@ -1768,6 +1785,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[AgentHostCopilotIncludeCoAuthoredBySettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.agentHost.copilot.includeCoAuthoredBy', "Controls whether Teenva AI Agent Host sessions, such as those in the Agents window, add a `Co-authored-by: Teenva AI` trailer to the commits they create. Takes effect when a session starts or resumes."),
 			default: true,
@@ -1775,6 +1793,7 @@ configurationRegistry.registerConfiguration({
 			agentHost: { key: CopilotCliConfigKey.IncludeCoAuthoredBy },
 		},
 		[AgentHostCopilotShellAuthenticationEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.agentHost.copilot.shellAuthentication.enabled', "Controls whether Teenva AI Agent Host sessions ask in chat for the passwords, passphrases, and confirmations that `sudo -A`, `ssh`, and `git` request. The answer goes only to that program and isn't sent to the model. Takes effect when a session starts or resumes."),
 			default: true,
@@ -1783,6 +1802,7 @@ configurationRegistry.registerConfiguration({
 			agentHost: { key: CopilotCliConfigKey.ShellAuthentication },
 		},
 		[CopilotSkillCharBudgetSettingId]: {
+			included: false,
 			type: 'number',
 			description: nls.localize('chat.copilot.skillCharBudget', "Maximum number of characters available for skill descriptions in the Teenva AI SDK system message."),
 			default: DEFAULT_COPILOT_SKILL_CHAR_BUDGET,
@@ -1796,8 +1816,9 @@ configurationRegistry.registerConfiguration({
 				scope: AgentHostConfigurationSyncScope.Local,
 			},
 		},
-		...imageGenerationConfigurationProperties,
+		...hideSettings(imageGenerationConfigurationProperties),
 		[AgentHostCopilotLocalMemoryEnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.copilot.memory.local.enabled', "When enabled, local Teenva AI Agent Host sessions store [Teenva AI Memory](https://docs.github.com/en/copilot/concepts/agents/copilot-memory) in the repository's `.github/copilot-memories.jsonl` file instead of GitHub's cloud memory service. The file is part of the working tree, so commits made by the agent or the Agents window can include it. Requires a GitHub-hosted repository. **Note:** your Teenva AI Memory settings and organization policies on GitHub don't apply, and user-scoped memories are unavailable. Changing this setting restarts the Teenva AI SDK client after active turns finish."),
 			default: false,
@@ -1805,6 +1826,7 @@ configurationRegistry.registerConfiguration({
 			tags: ['preview', 'experimental'],
 		},
 		[AgentHostCopilotMemoryModeSettingId]: {
+			included: false,
 			type: 'string',
 			enum: [...copilotMemoryModeValues],
 			enumDescriptions: [
@@ -1818,6 +1840,7 @@ configurationRegistry.registerConfiguration({
 			scope: ConfigurationScope.APPLICATION,
 		},
 		[AgentHostCopilotModelCapabilityOverridesSettingId]: {
+			included: false,
 			type: 'object',
 			markdownDescription: nls.localize('chat.agentHost.copilot.modelCapabilityOverrides', "Per-model overrides for Teenva AI Agent Host sessions. Use `*` to match every model. Supports model family, reasoning effort, tool filters, model capabilities, and YAML prompt overrides."),
 			additionalProperties: {
@@ -1876,6 +1899,7 @@ configurationRegistry.registerConfiguration({
 			},
 		},
 		[ChatConfiguration.ToolRiskAssessmentModel]: {
+			included: false,
 			type: 'string',
 			description: nls.localize('chat.tools.riskAssessment.model', "The language model id used to generate tool risk assessments. Should be a small, fast model."),
 			default: 'copilot-utility-small',
@@ -2274,7 +2298,7 @@ configurationRegistry.registerConfiguration({
 		[PromptsConfig.USE_CHAT_HOOKS]: {
 			type: 'boolean',
 			title: nls.localize('chat.useHooks.title', "Use Chat Hooks",),
-			markdownDescription: nls.localize('chat.useHooks.description', "Controls whether chat hooks are executed at strategic points during an agent's workflow. The Local agent harness loads hooks from the files configured in `#chat.hookFilesLocations#`. In Teenva AI sessions, turning this off stops repository hooks, user hooks in `~/.copilot`, plugin hooks and hooks in custom agents from the next message. Hooks set by your organization's policy, and hooks of plugins it requires, still run. Teenva AI sessions use this setting from user settings or policy, not from workspace settings.",),
+			markdownDescription: nls.localize('chat.useHooks.description', "Controls whether chat hooks are executed at strategic points during an agent's workflow. The Local agent harness loads hooks from the files configured in `#chat.hookFilesLocations#`. In Teenva AI sessions, turning this off stops repository hooks, user hooks, plugin hooks and hooks in custom agents from the next message. Hooks set by your organization's policy, and hooks of plugins it requires, still run. Teenva AI sessions use this setting from user settings or policy, not from workspace settings.",),
 			default: true,
 			restricted: true,
 			disallowConfigurationDefault: true,
@@ -2288,7 +2312,7 @@ configurationRegistry.registerConfiguration({
 				localization: {
 					description: {
 						key: 'chat.useHooks.description',
-						value: nls.localize('chat.useHooks.description', "Controls whether chat hooks are executed at strategic points during an agent's workflow. The Local agent harness loads hooks from the files configured in `#chat.hookFilesLocations#`. In Teenva AI sessions, turning this off stops repository hooks, user hooks in `~/.copilot`, plugin hooks and hooks in custom agents from the next message. Hooks set by your organization's policy, and hooks of plugins it requires, still run. Teenva AI sessions use this setting from user settings or policy, not from workspace settings.",)
+						value: nls.localize('chat.useHooks.description', "Controls whether chat hooks are executed at strategic points during an agent's workflow. The Local agent harness loads hooks from the files configured in `#chat.hookFilesLocations#`. In Teenva AI sessions, turning this off stops repository hooks, user hooks, plugin hooks and hooks in custom agents from the next message. Hooks set by your organization's policy, and hooks of plugins it requires, still run. Teenva AI sessions use this setting from user settings or policy, not from workspace settings.",)
 					}
 				},
 			}

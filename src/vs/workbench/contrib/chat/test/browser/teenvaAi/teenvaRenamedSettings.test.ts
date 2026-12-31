@@ -30,6 +30,14 @@ suite('Data from before the agent was renamed', () => {
 		});
 	});
 
+	test('settings with a name of their own move to it', async () => {
+		const migrations = createRenamedSettingsMigrations(['teenva.agent.codingPolicies.enabled', 'chat.defaultToTeenvaHarness']);
+		assert.deepStrictEqual(await Promise.all(migrations.map(async migration => [migration.key, await migration.migrateFn(false, () => undefined)])), [
+			['teenva.agent.useCopilotLoop', [['teenva.agent.codingPolicies.enabled', { value: false }], ['teenva.agent.useCopilotLoop', { value: undefined }]]],
+			['chat.defaultToCopilotHarness', [['chat.defaultToTeenvaHarness', { value: false }], ['chat.defaultToCopilotHarness', { value: undefined }]]],
+		]);
+	});
+
 	test('stored data of the extension moves to its new ID', () => {
 		const storage = store.add(new InMemoryStorageService());
 		const service = store.add(new ExtensionStorageService(storage, { _serviceBrand: undefined, ...product } as IProductService, new NullLogService()));

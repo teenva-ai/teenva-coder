@@ -155,13 +155,13 @@ export class RequestLogTree extends Disposable implements IExtensionContribution
 				case LoggedInfoKind.Request: {
 					const requestEntry = logEntry as ILoggedRequestInfo;
 					const debugName = requestEntry.entry.debugName.replace(/\W/g, '_');
-					defaultFilename = `${debugName}_${logEntry.id}.copilotmd`;
+					defaultFilename = `${debugName}_${logEntry.id}.teenvamd`;
 					break;
 				}
 				case LoggedInfoKind.ToolCall: {
 					const toolEntry = logEntry as ILoggedToolCall;
 					const toolName = toolEntry.name.replace(/\W/g, '_');
-					defaultFilename = `tool_${toolName}_${logEntry.id}.copilotmd`;
+					defaultFilename = `tool_${toolName}_${logEntry.id}.teenvamd`;
 					break;
 				}
 			}
@@ -174,7 +174,7 @@ export class RequestLogTree extends Disposable implements IExtensionContribution
 			const saveUri = await vscode.window.showSaveDialog({
 				defaultUri: vscode.Uri.file(path.join(os.homedir(), defaultFilename)),
 				filters: {
-					'Teenva AI Markdown': ['copilotmd'],
+					'Teenva AI Markdown': ['teenvamd'],
 					'Markdown': ['md'],
 					'All Files': ['*']
 				},
@@ -209,7 +209,7 @@ export class RequestLogTree extends Disposable implements IExtensionContribution
 			}
 		}));
 
-		// Save the currently opened chat log (ccreq:*.copilotmd) to a file
+		// Save the currently opened chat log (ccreq:*.teenvamd) to a file
 		this._register(vscode.commands.registerCommand(saveCurrentMarkdownCommand, async (...args: any[]) => {
 			// Accept resource from menu invocation (editor/title passes the resource)
 			let resource: vscode.Uri | undefined;
@@ -245,7 +245,7 @@ export class RequestLogTree extends Disposable implements IExtensionContribution
 				defaultUri: vscode.Uri.file(path.join(os.homedir(), defaultFilename)),
 				filters: {
 					'Markdown': ['md'],
-					'Teenva AI Markdown': ['copilotmd'],
+					'Teenva AI Markdown': ['teenvamd'],
 					'All Files': ['*']
 				},
 				title: 'Save Markdown As'
@@ -315,13 +315,13 @@ export class RequestLogTree extends Disposable implements IExtensionContribution
 						case LoggedInfoKind.Request: {
 							const requestEntry = logEntry as ILoggedRequestInfo;
 							const debugName = requestEntry.entry.debugName.replace(/\W/g, '_');
-							filename = `${debugName}_${logEntry.id}.copilotmd`;
+							filename = `${debugName}_${logEntry.id}.teenvamd`;
 							break;
 						}
 						case LoggedInfoKind.ToolCall: {
 							const toolEntry = logEntry as ILoggedToolCall;
 							const toolName = toolEntry.name.replace(/\W/g, '_');
-							filename = `tool_${toolName}_${logEntry.id}.copilotmd`;
+							filename = `tool_${toolName}_${logEntry.id}.teenvamd`;
 							break;
 						}
 						default:
@@ -854,7 +854,7 @@ class ChatRequestItem extends vscode.TreeItem {
 			title: '',
 			arguments: [vscode.Uri.parse(ChatRequestScheme.buildUri({ kind: 'request', id: info.id }))]
 		};
-		this.iconPath ??= new vscode.ThemeIcon('copilot');
+		this.iconPath ??= new vscode.ThemeIcon('robot');
 	}
 }
 

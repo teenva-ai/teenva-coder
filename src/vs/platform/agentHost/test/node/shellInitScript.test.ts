@@ -133,7 +133,7 @@ suite('shellInitScript', () => {
 			assert.deepStrictEqual(
 				await run('', 'source /definitely/not/here/activate', 'builtin echo "command-ran status=$?"'),
 				[
-					'copilot shell init: Python activation failed; continuing without the selected environment.',
+					'agent shell init: Python activation failed; continuing without the selected environment.',
 					'command-ran status=0',
 				],
 			);
@@ -179,7 +179,7 @@ suite('shellInitScript', () => {
 			const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command]);
 
 			assert.deepStrictEqual(stdout.trim().split(/\r?\n/), [
-				'copilot shell init: loading the PowerShell profile failed; continuing.',
+				'agent shell init: loading the PowerShell profile failed; continuing.',
 				'profiles=loaded,loaded activation=loaded exit=0',
 			]);
 		}).timeout(10_000);

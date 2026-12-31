@@ -13,14 +13,13 @@
   "license": "SEE LICENSE IN LICENSE.txt",
   "repository": {
     "type": "git",
-    "url": "https://github.com/microsoft/vscode-copilot-chat"
+    "url": "https://github.com/Teenva-Team/teenvacoder.git"
   },
   "bugs": {
-    "url": "https://github.com/microsoft/vscode/issues"
+    "url": "https://github.com/Teenva-Team/teenvacoder/issues"
   },
   "qna": "https://coder.teenvaai.in/support",
-  "icon": "assets/copilot.png",
-  "pricing": "Trial",
+  "icon": "assets/teenva-agent.png",
   "engines": {
     "vscode": "^1.152.0",
     "npm": ">=9.0.0",
@@ -36,7 +35,7 @@
     "ai",
     "openai",
     "codex",
-    "pilot",
+    "teenva",
     "snippets",
     "documentation",
     "autocomplete",
@@ -52,8 +51,7 @@
     "c++",
     "c#",
     "java",
-    "kotlin",
-    "co-pilot"
+    "kotlin"
   ],
   "activationEvents": [
     "onStartupFinished",
@@ -140,9 +138,9 @@
       {
         "name": "execution_subagent",
         "toolReferenceName": "executionSubagent",
-        "displayName": "%copilot.tools.executionSubagent.name%",
+        "displayName": "%teenva.agent.tools.executionSubagent.name%",
         "icon": "$(play)",
-        "userDescription": "%copilot.tools.executionSubagent.description%",
+        "userDescription": "%teenva.agent.tools.executionSubagent.description%",
         "modelDescription": "Launch an iterative execution-focused subagent that performs an execution-based task.\nUSE THIS INSTEAD OF RUNNING INDIVIDUAL COMMANDS WITH run_in_terminal EXCEPT IN THE RARE CASES THAT YOU NEED THE FULL OUTPUT OF A COMMAND.\nHere are some examples of how it can be used:\n- Run tests and filter the output to summarize which tests failed and why.\n- Install all dependencies of a project.\nReturns: A list of commands that were run, along with relevant excerpts of each command's output.\nInput fields:\n- query: What to execute, and what to look for in the output. Can include exact commands to run, or a description of an execution task.\n- description: Short user-visible invocation message.\nNOTE: In the subagent query, make sure to specify any restrictions or guidelines on running commands provided by the user earlier in the conversation.\nFor example, if the user instructs the agent to not edit files in a particular directory, make sure to include that instruction in the subagent query when relevant.",
         "when": "config.teenva.agent.chat.executionSubagent.enabled",
         "inputSchema": {
@@ -166,9 +164,9 @@
       {
         "name": "search_subagent",
         "toolReferenceName": "searchSubagent",
-        "displayName": "%copilot.tools.searchSubagent.name%",
+        "displayName": "%teenva.agent.tools.searchSubagent.name%",
         "icon": "$(search)",
-        "userDescription": "%copilot.tools.searchSubagent.description%",
+        "userDescription": "%teenva.agent.tools.searchSubagent.description%",
         "modelDescription": "Launch a fast agent specialized for exploring codebases. Use this when you need to quickly find files by patterns (eg. \"src/components/**/*.tsx\"), search code for keywords (eg. \"API endpoints\"), or answer questions about the codebase (eg. \"how do API endpoints work?\").\nReturns: A list of relevant files/snippet locations in the workspace.\n\nInput fields:\n- query: Natural language description of what to search for.\n- description: Short user-visible invocation message. \n- details: 2-3 sentences detailing the objective of the search agent.",
         "when": "config.teenva.agent.chat.searchSubagent.enabled && config.teenva.agent.chat.exploreAgent.enabled",
         "tags": [
@@ -200,9 +198,9 @@
       {
         "name": "explore_subagent",
         "toolReferenceName": "exploreSubagent",
-        "displayName": "%copilot.tools.searchSubagent.name%",
+        "displayName": "%teenva.agent.tools.searchSubagent.name%",
         "icon": "$(search)",
-        "userDescription": "%copilot.tools.searchSubagent.description%",
+        "userDescription": "%teenva.agent.tools.searchSubagent.description%",
         "modelDescription": "Launch a fast agent specialized for exploring codebases. Use this when you need to quickly find files by patterns (eg. \"src/components/**/*.tsx\"), search code for keywords (eg. \"API endpoints\"), or answer questions about the codebase (eg. \"how do API endpoints work?\").\nReturns: A list of relevant files/snippet locations in the workspace.\n\nInput fields:\n- query: Natural language description of what to search for.\n- description: Short user-visible invocation message. \n- details: 2-3 sentences detailing the objective of the search agent.",
         "when": "config.teenva.agent.chat.searchSubagent.enabled && !config.teenva.agent.chat.exploreAgent.enabled",
         "tags": [
@@ -234,9 +232,9 @@
       {
         "name": "skill",
         "toolReferenceName": "skill",
-        "displayName": "%copilot.tools.skill.name%",
+        "displayName": "%teenva.agent.tools.skill.name%",
         "icon": "$(book)",
-        "userDescription": "%copilot.tools.skill.description%",
+        "userDescription": "%teenva.agent.tools.skill.description%",
         "modelDescription": "Load a skill: instructions for one kind of task. The available skills are listed in the system prompt.\n\nCall it before you start the work when a listed skill clearly matches the task, or when the user types its name as a slash command such as /deploy. Small tasks usually need no skill. Pass only the exact skill name in `skill`. Follow the instructions it returns; some skills run on their own and return a finished result instead.\n\nDo not load a skill that is already loaded in this conversation. Do not use this tool for built-in commands such as /help or /clear.",
         "when": "config.teenva.agent.chat.skillTool.enabled",
         "inputSchema": {
@@ -255,9 +253,9 @@
       {
         "name": "copilot_searchWorkspaceSymbols",
         "toolReferenceName": "symbols",
-        "displayName": "%copilot.tools.searchWorkspaceSymbols.name%",
+        "displayName": "%teenva.agent.tools.searchWorkspaceSymbols.name%",
         "icon": "$(symbol)",
-        "userDescription": "%copilot.workspaceSymbols.tool.description%",
+        "userDescription": "%teenva.agent.workspaceSymbols.tool.description%",
         "modelDescription": "Search the user's workspace for code symbols using language services. Use this tool when the user is looking for a specific symbol in their workspace.",
         "tags": [
           "vscode_codesearch"
@@ -278,8 +276,8 @@
       {
         "name": "copilot_findFiles",
         "toolReferenceName": "fileSearch",
-        "displayName": "%copilot.tools.findFiles.name%",
-        "userDescription": "%copilot.tools.findFiles.userDescription%",
+        "displayName": "%teenva.agent.tools.findFiles.name%",
+        "userDescription": "%teenva.agent.tools.findFiles.userDescription%",
         "modelDescription": "Search for files in the workspace by glob pattern. This only returns the paths of matching files. Use this tool when you know the exact filename pattern of the files you're searching for. Glob patterns match from the root of the workspace folder. Examples:\n- **/*.{js,ts} to match all js/ts files in the workspace.\n- src/** to match all files under the top-level src folder.\n- **/foo/**/*.js to match all js files under any foo folder in the workspace.\n\nIn a multi-root workspace, you can scope the search to a specific workspace folder by using the absolute path to the folder as the query, e.g. /path/to/folder/**/*.ts.",
         "tags": [
           "vscode_codesearch"
@@ -304,8 +302,8 @@
       {
         "name": "copilot_findTextInFiles",
         "toolReferenceName": "textSearch",
-        "displayName": "%copilot.tools.findTextInFiles.name%",
-        "userDescription": "%copilot.tools.findTextInFiles.userDescription%",
+        "displayName": "%teenva.agent.tools.findTextInFiles.name%",
+        "userDescription": "%teenva.agent.tools.findTextInFiles.userDescription%",
         "modelDescription": "Do a fast text search in the workspace. Use this tool when you want to search with an exact string or regex. If you are not sure what words will appear in the workspace, prefer using regex patterns with alternation (|) or character classes to search for multiple potential words at once instead of making separate searches. For example, use 'function|method|procedure' to look for all of those words at once. Use includePattern to search within files matching a specific pattern, or in a specific file, using a relative path. Use 'includeIgnoredFiles' to include files normally ignored by .gitignore, other ignore files, and `files.exclude` and `search.exclude` settings. Warning: using this may cause the search to be slower, only set it when you want to search in ignored folders like node_modules or build outputs. Use this tool when you want to see an overview of a particular file, instead of using read_file many times to look for code within a file.\n\nIn a multi-root workspace, you can scope the search to a specific workspace folder by using the absolute path to the folder as the includePattern, e.g. /path/to/folder.",
         "tags": [
           "vscode_codesearch"
@@ -341,9 +339,9 @@
       },
       {
         "name": "copilot_applyPatch",
-        "displayName": "%copilot.tools.applyPatch.name%",
+        "displayName": "%teenva.agent.tools.applyPatch.name%",
         "toolReferenceName": "applyPatch",
-        "userDescription": "%copilot.tools.applyPatch.description%",
+        "userDescription": "%teenva.agent.tools.applyPatch.description%",
         "modelDescription": "Edit text files. Do not use this tool to edit Jupyter notebooks. `apply_patch` allows you to execute a diff/patch against a text file, but the format of the diff specification is unique to this task, so pay careful attention to these instructions. To use the `apply_patch` command, you should pass a message of the following structure as \"input\":\n\n*** Begin Patch\n[YOUR_PATCH]\n*** End Patch\n\nWhere [YOUR_PATCH] is the actual content of your patch, specified in the following V4A diff format.\n\n*** [ACTION] File: [/absolute/path/to/file] -> ACTION can be one of Add, Update, or Delete.\nAn example of a message that you might pass as \"input\" to this function, in order to apply a patch, is shown below.\n\n*** Begin Patch\n*** Update File: /Users/someone/pygorithm/searching/binary_search.py\n@@class BaseClass\n@@    def search():\n-        pass\n+        raise NotImplementedError()\n\n@@class Subclass\n@@    def search():\n-        pass\n+        raise NotImplementedError()\n\n*** End Patch\nDo not use line numbers in this diff format.",
         "inputSchema": {
           "type": "object",
@@ -369,8 +367,8 @@
         "legacyToolReferenceFullNames": [
           "search/readFile"
         ],
-        "displayName": "%copilot.tools.readFile.name%",
-        "userDescription": "%copilot.tools.readFile.userDescription%",
+        "displayName": "%teenva.agent.tools.readFile.name%",
+        "userDescription": "%teenva.agent.tools.readFile.userDescription%",
         "modelDescription": "Read the contents of a file.\n\nYou must specify the line range you're interested in. Line numbers are 1-indexed. If the file contents returned are insufficient for your task, you may call this tool again to retrieve more content. Prefer reading larger ranges over doing many small reads. Binary files use startLine/endLine as byte offsets.",
         "tags": [
           "vscode_codesearch"
@@ -411,8 +409,8 @@
       {
         "name": "copilot_viewImage",
         "toolReferenceName": "viewImage",
-        "displayName": "%copilot.tools.viewImage.name%",
-        "userDescription": "%copilot.tools.viewImage.userDescription%",
+        "displayName": "%teenva.agent.tools.viewImage.name%",
+        "userDescription": "%teenva.agent.tools.viewImage.userDescription%",
         "when": "config.teenva.agent.chat.tools.viewImage.enabled",
         "modelDescription": "View the contents of an image file. Use this instead of read_file for supported image files such as png, jpg, jpeg, gif, and webp. The tool returns the image directly to multimodal models and does not take line ranges or offsets.",
         "inputSchema": {
@@ -431,8 +429,8 @@
       {
         "name": "copilot_listDirectory",
         "toolReferenceName": "listDirectory",
-        "displayName": "%copilot.tools.listDirectory.name%",
-        "userDescription": "%copilot.tools.listDirectory.userDescription%",
+        "displayName": "%teenva.agent.tools.listDirectory.name%",
+        "userDescription": "%teenva.agent.tools.listDirectory.userDescription%",
         "modelDescription": "List the contents of a directory. Result will have the name of the child. If the name ends in /, it's a folder, otherwise a file",
         "tags": [
           "vscode_codesearch"
@@ -452,13 +450,13 @@
       },
       {
         "name": "copilot_getErrors",
-        "displayName": "%copilot.tools.getErrors.name%",
+        "displayName": "%teenva.agent.tools.getErrors.name%",
         "toolReferenceName": "problems",
         "legacyToolReferenceFullNames": [
           "problems"
         ],
         "icon": "$(error)",
-        "userDescription": "%copilot.tools.errors.description%",
+        "userDescription": "%teenva.agent.tools.errors.description%",
         "modelDescription": "Get any compile or lint errors in a specific file or across all files. If the user mentions errors or problems in a file, they may be referring to these. Use the tool to see the same errors that the user is seeing. If the user asks you to analyze all errors, or does not specify a file, use this tool to gather errors for all files. Also use this tool after editing a file to validate the change.",
         "tags": [],
         "inputSchema": {
@@ -476,19 +474,19 @@
       },
       {
         "name": "copilot_readProjectStructure",
-        "displayName": "%copilot.tools.readProjectStructure.name%",
+        "displayName": "%teenva.agent.tools.readProjectStructure.name%",
         "modelDescription": "Get a file tree representation of the workspace.",
         "tags": []
       },
       {
         "name": "copilot_getChangedFiles",
-        "displayName": "%copilot.tools.getChangedFiles.name%",
+        "displayName": "%teenva.agent.tools.getChangedFiles.name%",
         "toolReferenceName": "changes",
         "legacyToolReferenceFullNames": [
           "changes"
         ],
         "icon": "$(diff)",
-        "userDescription": "%copilot.tools.changes.description%",
+        "userDescription": "%teenva.agent.tools.changes.description%",
         "modelDescription": "Get git diffs of current file changes in a git repository. Don't forget that you can use run_in_terminal to run git commands in a terminal as well.",
         "when": "config.teenva.agent.chat.getChangedFilesTool.enabled",
         "tags": [
@@ -525,7 +523,7 @@
           "newJupyterNotebook"
         ],
         "modelDescription": "Generates a new Jupyter Notebook (.ipynb) in VS Code. Jupyter Notebooks are interactive documents commonly used for data exploration, analysis, visualization, and combining code with narrative text. Prefer creating plain Python files or similar unless a user explicitly requests creating a new Jupyter Notebook or already has a Jupyter Notebook opened or exists in the workspace.",
-        "userDescription": "%copilot.tools.newJupyterNotebook.description%",
+        "userDescription": "%teenva.agent.tools.newJupyterNotebook.description%",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -543,7 +541,7 @@
       {
         "name": "copilot_insertEdit",
         "toolReferenceName": "insertEdit",
-        "displayName": "%copilot.tools.insertEdit.name%",
+        "displayName": "%teenva.agent.tools.insertEdit.name%",
         "modelDescription": "Insert new code into an existing file in the workspace. Use this tool once per file that needs to be modified, even if there are multiple changes for a file. Generate the \"explanation\" property first.\nThe system is very smart and can understand how to apply your edits to the files, you just need to provide minimal hints.\nAvoid repeating existing code, instead use comments to represent regions of unchanged code. Be as concise as possible. For example:\n// ...existing code...\n{ changed code }\n// ...existing code...\n{ changed code }\n// ...existing code...\n\nHere is an example of how you should use format an edit to an existing Person class:\nclass Person {\n\t// ...existing code...\n\tage: number;\n\t// ...existing code...\n\tgetAge() {\n\treturn this.age;\n\t}\n}",
         "tags": [],
         "inputSchema": {
@@ -575,8 +573,8 @@
         "legacyToolReferenceFullNames": [
           "createFile"
         ],
-        "displayName": "%copilot.tools.createFile.name%",
-        "userDescription": "%copilot.tools.createFile.description%",
+        "displayName": "%teenva.agent.tools.createFile.name%",
+        "userDescription": "%teenva.agent.tools.createFile.description%",
         "modelDescription": "This is a tool for creating a new file in the workspace. The file will be created with the specified content. The directory will be created if it does not already exist. Never use this tool to edit a file that already exists.",
         "tags": [],
         "inputSchema": {
@@ -603,8 +601,8 @@
         "legacyToolReferenceFullNames": [
           "createDirectory"
         ],
-        "displayName": "%copilot.tools.createDirectory.name%",
-        "userDescription": "%copilot.tools.createDirectory.description%",
+        "displayName": "%teenva.agent.tools.createDirectory.name%",
+        "userDescription": "%teenva.agent.tools.createDirectory.description%",
         "modelDescription": "Create a new directory structure in the workspace. Will recursively create all directories in the path, like mkdir -p. You do not need to use this tool before using create_file, that tool will automatically create the needed directories.",
         "tags": [],
         "inputSchema": {
@@ -623,7 +621,7 @@
       {
         "name": "copilot_replaceString",
         "toolReferenceName": "replaceString",
-        "displayName": "%copilot.tools.replaceString.name%",
+        "displayName": "%teenva.agent.tools.replaceString.name%",
         "modelDescription": "This is a tool for making edits in an existing file in the workspace. For moving or renaming files, use run in terminal tool with the 'mv' command instead. For larger edits, split them into smaller edits and call the edit tool multiple times to ensure accuracy. Before editing, always ensure you have the context to understand the file's contents and context. To edit a file, provide: 1) filePath (absolute path), 2) oldString (MUST be the exact literal text to replace including all whitespace, indentation, newlines, and surrounding code etc), and 3) newString (MUST be the exact literal text to replace \\`oldString\\` with (also including all whitespace, indentation, newlines, and surrounding code etc.). Ensure the resulting code is correct and idiomatic.). Each use of this tool replaces exactly ONE occurrence of oldString.\n\nCRITICAL for \\`oldString\\`: Must uniquely identify the single instance to change. Include at least 3 lines of context BEFORE and AFTER the target text, matching whitespace and indentation precisely. If this string matches multiple locations, or does not match exactly, the tool will fail. Never use 'Lines 123-456 omitted' from summarized documents or ...existing code... comments in the oldString or newString.",
         "when": "!config.teenva.agent.chat.disableReplaceTool",
         "inputSchema": {
@@ -652,7 +650,7 @@
       {
         "name": "copilot_multiReplaceString",
         "toolReferenceName": "multiReplaceString",
-        "displayName": "%copilot.tools.multiReplaceString.name%",
+        "displayName": "%teenva.agent.tools.multiReplaceString.name%",
         "modelDescription": "This tool allows you to apply multiple replace_string_in_file operations in a single call, which is more efficient than calling replace_string_in_file multiple times. It takes an array of replacement operations and applies them sequentially. Each replacement operation has the same parameters as replace_string_in_file: filePath, oldString, newString, and explanation. This tool is ideal when you need to make multiple edits across different files or multiple edits in the same file. The tool will provide a summary of successful and failed operations.",
         "when": "!config.teenva.agent.chat.disableReplaceTool",
         "inputSchema": {
@@ -700,8 +698,8 @@
         "name": "copilot_editNotebook",
         "toolReferenceName": "editNotebook",
         "icon": "$(pencil)",
-        "displayName": "%copilot.tools.editNotebook.name%",
-        "userDescription": "%copilot.tools.editNotebook.userDescription%",
+        "displayName": "%teenva.agent.tools.editNotebook.name%",
+        "userDescription": "%teenva.agent.tools.editNotebook.userDescription%",
         "modelDescription": "This is a tool for editing an existing Notebook file in the workspace. Generate the \"explanation\" property first.\nThe system is very smart and can understand how to apply your edits to the notebooks.\nWhen updating the content of an existing cell, ensure newCode preserves whitespace and indentation exactly and does NOT include any code markers such as (...existing code...).",
         "tags": [
           "enable_other_tool_copilot_getNotebookSummary"
@@ -755,14 +753,14 @@
       },
       {
         "name": "copilot_runNotebookCell",
-        "displayName": "%copilot.tools.runNotebookCell.name%",
+        "displayName": "%teenva.agent.tools.runNotebookCell.name%",
         "toolReferenceName": "runNotebookCell",
         "legacyToolReferenceFullNames": [
           "runNotebooks/runCell"
         ],
         "icon": "$(play)",
         "modelDescription": "This is a tool for running a code cell in a notebook file directly in the notebook editor. The output from the execution will be returned. Code cells should be run as they are added or edited when working through a problem to bring the kernel state up to date and ensure the code executes successfully. Code cells are ready to run and don't require any pre-processing. If asked to run the first cell in a notebook, you should run the first code cell since markdown cells cannot be executed. NOTE: Avoid executing Markdown cells or providing Markdown cell IDs, as Markdown cells cannot be  executed.",
-        "userDescription": "%copilot.tools.runNotebookCell.description%",
+        "userDescription": "%teenva.agent.tools.runNotebookCell.description%",
         "tags": [
           "enable_other_tool_copilot_getNotebookSummary"
         ],
@@ -816,14 +814,14 @@
       },
       {
         "name": "copilot_readNotebookCellOutput",
-        "displayName": "%copilot.tools.getNotebookCellOutput.name%",
+        "displayName": "%teenva.agent.tools.getNotebookCellOutput.name%",
         "toolReferenceName": "readNotebookCellOutput",
         "legacyToolReferenceFullNames": [
           "runNotebooks/readNotebookCellOutput"
         ],
         "icon": "$(notebook-render-output)",
         "modelDescription": "This tool will retrieve the output for a notebook cell from its most recent execution or restored from disk. The cell may have output even when it has not been run in the current kernel session. This tool has a higher token limit for output length than the runNotebookCell tool.",
-        "userDescription": "%copilot.tools.getNotebookCellOutput.description%",
+        "userDescription": "%teenva.agent.tools.getNotebookCellOutput.description%",
         "tags": [],
         "inputSchema": {
           "type": "object",
@@ -845,14 +843,14 @@
       },
       {
         "name": "copilot_fetchWebPage",
-        "displayName": "%copilot.tools.fetchWebPage.name%",
+        "displayName": "%teenva.agent.tools.fetchWebPage.name%",
         "toolReferenceName": "fetch",
         "legacyToolReferenceFullNames": [
           "fetch"
         ],
         "when": "!isWeb",
         "icon": "$(globe)",
-        "userDescription": "%copilot.tools.fetchWebPage.description%",
+        "userDescription": "%teenva.agent.tools.fetchWebPage.description%",
         "modelDescription": "Fetches the main content from a web page. This tool is useful for summarizing or analyzing the content of a webpage. You should use this tool when you think the user is looking for information from a specific webpage.",
         "tags": [],
         "inputSchema": {
@@ -878,11 +876,11 @@
       },
       {
         "name": "copilot_findTestFiles",
-        "displayName": "%copilot.tools.findTestFiles.name%",
+        "displayName": "%teenva.agent.tools.findTestFiles.name%",
         "icon": "$(beaker)",
         "canBeReferencedInPrompt": false,
         "toolReferenceName": "findTestFiles",
-        "userDescription": "%copilot.tools.findTestFiles.description%",
+        "userDescription": "%teenva.agent.tools.findTestFiles.description%",
         "modelDescription": "For a source code file, find the file that contains the tests. For a test file find the file that contains the code under test.",
         "tags": [],
         "inputSchema": {
@@ -903,8 +901,8 @@
       {
         "name": "copilot_switchAgent",
         "toolReferenceName": "switchAgent",
-        "displayName": "%copilot.tools.switchAgent.name%",
-        "userDescription": "%copilot.tools.switchAgent.description%",
+        "displayName": "%teenva.agent.tools.switchAgent.name%",
+        "userDescription": "%teenva.agent.tools.switchAgent.description%",
         "modelDescription": "Switch this chat to the Plan agent, which researches the workspace and writes a plan for the user to approve before any edit. Pass \"Plan\" as `agentName`; no other agent is supported.\n\nUse it only when the user asks for a plan first, or when the work is large and the user must choose between different designs before it can start. Otherwise do the work in the current mode. Do not switch after you have started editing, when the user already gave a plan or clear steps, or in Autopilot.",
         "when": "config.teenva.agent.chat.switchAgent.enabled",
         "icon": "$(arrow-swap)",
@@ -1028,7 +1026,7 @@
         "toolReferenceName": "web_search",
         "displayName": "Web Search",
         "icon": "$(globe)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Search the public web through the Teenva API",
         "modelDescription": "Search the public web. Returns titles, links and snippets. To read a full page, pass its link to fetch_webpage if you have that tool.",
@@ -1055,7 +1053,7 @@
         "toolReferenceName": "ocr_image",
         "displayName": "OCR Image",
         "icon": "$(file-media)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Extract text from an image with server OCR",
         "modelDescription": "Extract text from one image with the server OCR library. This does not use the GPU vision model. Pass a workspace path to a png, jpg, gif, or webp file. A 503 means the tesseract binary is not installed on the server.",
@@ -1078,7 +1076,7 @@
         "toolReferenceName": "transcribe_audio",
         "displayName": "Transcribe Audio",
         "icon": "$(unmute)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Transcribe a workspace audio file on the server",
         "modelDescription": "Transcribe one workspace audio file on the server CPU. Returns text. Does not put the audio bytes into the conversation.",
@@ -1101,7 +1099,7 @@
         "toolReferenceName": "speak",
         "displayName": "Speak",
         "icon": "$(megaphone)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Synthesize speech and write it under .teenva/audio",
         "modelDescription": "Synthesize speech on the server CPU and write the audio under .teenva/audio/. Returns the file path. Does not put the audio bytes into the conversation or send them to the GPU.",
@@ -1124,7 +1122,7 @@
         "toolReferenceName": "best_of_n",
         "displayName": "Best of N",
         "icon": "$(git-branch)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Create isolated git worktrees for 2 or 3 attempts",
         "modelDescription": "Run 2 or 3 attempts of one prompt, each in its own detached git worktree. Use only for a hard task with several plausible fixes that a test can compare. The attempts do not edit this workspace. Refuses when the folder is not a git repository. Does not push.",
@@ -1151,7 +1149,7 @@
         "toolReferenceName": "create_pull_request",
         "displayName": "Create Pull Request",
         "icon": "$(git-pull-request)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Open a pull request with gh. Requires approval and does not push.",
         "modelDescription": "GitHub forge. Open a pull request with gh for the current branch. Requires approval. Does not push. The branch must already be on the remote. title and body are arguments, not shell text. Output is capped.",
@@ -1183,7 +1181,7 @@
         "toolReferenceName": "failing_checks",
         "displayName": "Failing Checks",
         "icon": "$(github)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "List failing GitHub checks on the current pull request. Read-only.",
         "modelDescription": "GitHub forge. List failing checks on the current pull request. Passing checks are omitted. Read-only. Output is capped. Use this instead of gh pr checks in the shell.",
@@ -1198,7 +1196,7 @@
         "toolReferenceName": "get_symbol_outline",
         "displayName": "Symbol Outline",
         "icon": "$(symbol-class)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "List the classes, functions and methods in a file with signatures",
         "modelDescription": "List every class, function, method and type in one workspace file, with line ranges, signatures, doc comments, parent class and whether it is exported. Reads the code index, so it is much cheaper than read_file for a first look at a big file. Read-only.",
@@ -1221,7 +1219,7 @@
         "toolReferenceName": "go_to_definition",
         "displayName": "Go To Definition",
         "icon": "$(go-to-file)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Find where a symbol is defined",
         "modelDescription": "Find where a function, class, type or variable is defined. Pass a symbol name to search the code index (definitions in the calling file or in files it imports rank first). Pass path plus line (and optionally column) of a use to ask the language server for the exact definition. Read-only.",
@@ -1253,7 +1251,7 @@
         "toolReferenceName": "find_references",
         "displayName": "Find References",
         "icon": "$(references)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Find where a symbol is used",
         "modelDescription": "Find every use of a function, class, type or variable. With path and line of the symbol, the language server returns exact references. With only a symbol name, the code index returns uses ranked by whether the file imports a defining file. Use this before renaming or changing a signature. Read-only.",
@@ -1285,7 +1283,7 @@
         "toolReferenceName": "dependency_graph",
         "displayName": "Dependency Graph",
         "icon": "$(type-hierarchy)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Show what imports a file, what it imports, or the import path between two files",
         "modelDescription": "Query the import graph. mode \"dependents\" (default) is the blast radius: files that import this file directly or through others, up to depth hops. mode \"dependencies\" lists what this file imports and what it re-exports. mode \"path\" finds the shortest import chain from path to \"to\". Use it before changing a widely imported file. Read-only.",
@@ -1325,7 +1323,7 @@
         "toolReferenceName": "call_graph",
         "displayName": "Call Graph",
         "icon": "$(call-incoming)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Show which functions use a symbol, or which symbols a function uses",
         "modelDescription": "Link references to definitions across files. direction \"callers\" (default) lists the functions that contain each use of the symbol. direction \"callees\" lists the indexed symbols the function uses in its body. Names are matched, not type-checked, so pass path to narrow an ambiguous name. Read-only.",
@@ -1360,7 +1358,7 @@
         "toolReferenceName": "repo_intel",
         "displayName": "Repository Intelligence",
         "icon": "$(graph)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Architecture, HTTP endpoints, database schema, dependencies and environment variables",
         "modelDescription": "Get a read-only view of the project from the code index. Use it when you need the overall picture, not to read one file. Set `kind` to one of these:\n- \"architecture\": modules, layers, entry points, hub files and circular imports.\n- \"endpoints\": HTTP routes with their handler, models and frontend callers. Narrow with `filter` (route text) and `method`.\n- \"schema\": database tables, columns and foreign keys defined in the code. `filter` takes a table name.\n- \"packages\": declared dependencies and versions. `filter` takes a name.\n- \"env\": environment variables, where they are defined and where they are read. `filter` takes a name.\n- \"sqlite\": the structure of the SQLite file at `path`.\n- \"database\": the live structure of a configured Postgres or MySQL database. `filter` takes a table name. Pass `connection` if more than one is configured.\n- \"quality\": code that is too long or too complex, in `path` or `paths`. After an edit it reports only what got worse.\n- \"docs_sync\": docs that still name something removed or renamed, and new public items without docs. Needs `paths`, the files you changed.\n- \"refactor\": duplicate files, oversized files, hub files and unused exports in the whole project.\n\nDatabase rows are never read. The user configures connections, so never ask for a password or connection string.",
@@ -1418,7 +1416,7 @@
         "toolReferenceName": "best_practices",
         "displayName": "Best Practices",
         "icon": "$(book)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Short engineering guidance cards: design, security, performance, testing, docs and debugging",
         "modelDescription": "Look up Teenva engineering rules on security, accessibility, API design, performance, testing, architecture, databases and similar topics. Use it when a design or security decision is not covered by the rules you already have, or when the user asks for best practices. Skip it for small or routine changes.\n\nPass one of these:\n- `query`: the concern in a few words, for example \"n+1 queries in a loop\".\n- `id`: one rule id, such as SEC-INJ-001, to read that rule in full with examples.\n\nOptional with `query`: `topics` and `phase` narrow the search, `detail` adds the reason and examples for the top rule, and `limit` sets how many rules you get (default 4, at most 8).\n\nIt returns short rules marked MUST, SHOULD or MAY. Apply the ones that fit. Where a rule is marked defer-to-project, follow the project's own way.",
@@ -1507,7 +1505,7 @@
         "toolReferenceName": "explore_code",
         "displayName": "Explore Code",
         "icon": "$(search)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Find the code that answers a question, following the symbols it uses",
         "modelDescription": "Answer \"where / how is X done\" with real source, in one call. Searches the code index for the question (symbols, text, imports, optional embeddings), prints the best matching code with line numbers within a token budget, then automatically follows the project symbols that code uses (up to two rounds, three symbols per round) and prints their definitions too. The result ends with Next steps: files and symbols not shown yet. To go deeper, call again with the same question and \"follow\" set to symbol names from Next steps. Prefer this over several grep and read_file calls when you need to understand how a feature works. It reads the index, so a file changed a moment ago may be slightly out of date: read_file before editing. Read-only.",
@@ -1537,7 +1535,7 @@
         "toolReferenceName": "find_components",
         "displayName": "Find Components",
         "icon": "$(symbol-class)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "List the UI components in the workspace with props and importer counts. Read-only.",
         "modelDescription": "Read-only. List the UI components in the workspace (React/Solid, Svelte, Vue, Angular) with their props and how many files import each, most imported first. Shared components (under components/ui, common, shared, primitives, atoms, or imported by 3 or more files) are marked. query filters by name, path or prop; dir limits to a directory such as components/ui. Call it before creating a new component, and reuse or extend what exists instead of adding a look-alike.",
@@ -1566,7 +1564,7 @@
         "toolReferenceName": "ui_lint",
         "displayName": "UI Lint",
         "icon": "$(checklist)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Check a stylesheet, component or snippet against the workspace design tokens. Read-only.",
         "modelDescription": "Read-only. Check a stylesheet, component or snippet against the workspace design tokens. Reports raw hex or rgb colors, px or rem spacing and font sizes, arbitrary Tailwind values such as p-[13px] and inline style literals, names the token or class to use, and flags values off the spacing or type scale. Pass path (a workspace file) or text. kind is css, tailwind or jsx and is inferred from the extension. Run it on UI files you changed.",
@@ -1600,7 +1598,7 @@
         "toolReferenceName": "teenva_agent",
         "displayName": "Custom Agent",
         "icon": "$(person)",
-        "when": "config.teenva.agent.useCopilotLoop",
+        "when": "config.teenva.agent.codingPolicies.enabled",
         "canBeReferencedInPrompt": true,
         "userDescription": "Run a custom agent from .teenva/agents",
         "modelDescription": "Run a custom agent defined by the user in .teenva/agents/<name>.md or ~/.teenva/agents/<name>.md. Pass its exact `name` from the custom agents list and a `prompt`. The agent does not see this conversation, so put the full task, the relevant paths and what to report back in `prompt`. For general exploration or review, use runSubagent instead.",
@@ -1627,7 +1625,7 @@
     "languageModelToolSets": [
       {
         "name": "edit",
-        "description": "%copilot.toolSet.editing.description%",
+        "description": "%teenva.agent.toolSet.editing.description%",
         "icon": "$(pencil)",
         "tools": [
           "createDirectory",
@@ -1648,7 +1646,7 @@
       },
       {
         "name": "read",
-        "description": "%copilot.toolSet.read.description%",
+        "description": "%teenva.agent.toolSet.read.description%",
         "icon": "$(eye)",
         "tools": [
           "getNotebookSummary",
@@ -1661,7 +1659,7 @@
       },
       {
         "name": "search",
-        "description": "%copilot.toolSet.search.description%",
+        "description": "%teenva.agent.toolSet.search.description%",
         "icon": "$(search)",
         "tools": [
           "changes",
@@ -1683,7 +1681,7 @@
       },
       {
         "name": "web",
-        "description": "%copilot.toolSet.web.description%",
+        "description": "%teenva.agent.toolSet.web.description%",
         "icon": "$(globe)",
         "tools": [
           "fetch"
@@ -1693,9 +1691,9 @@
     "chatParticipants": [
       {
         "id": "teenva.agent.default",
-        "name": "GitHubCopilot",
+        "name": "teenva",
         "fullName": "Teenva AI",
-        "description": "%copilot.description%",
+        "description": "%teenva.agent.description%",
         "isDefault": true,
         "locations": [
           "panel"
@@ -1729,11 +1727,11 @@
         "commands": [
           {
             "name": "explain",
-            "description": "%copilot.workspace.explain.description%"
+            "description": "%teenva.agent.workspace.explain.description%"
           },
           {
             "name": "tests",
-            "description": "%copilot.workspace.tests.description%",
+            "description": "%teenva.agent.workspace.tests.description%",
             "disambiguation": [
               {
                 "category": "create_tests",
@@ -1746,13 +1744,13 @@
           },
           {
             "name": "fix",
-            "description": "%copilot.workspace.fix.description%",
-            "sampleRequest": "%copilot.workspace.fix.sampleRequest%"
+            "description": "%teenva.agent.workspace.fix.description%",
+            "sampleRequest": "%teenva.agent.workspace.fix.sampleRequest%"
           },
           {
             "name": "newNotebook",
-            "description": "%copilot.workspace.newNotebook.description%",
-            "sampleRequest": "%copilot.workspace.newNotebook.sampleRequest%",
+            "description": "%teenva.agent.workspace.newNotebook.description%",
+            "sampleRequest": "%teenva.agent.workspace.newNotebook.sampleRequest%",
             "disambiguation": [
               {
                 "category": "create_jupyter_notebook",
@@ -1765,8 +1763,8 @@
           },
           {
             "name": "setupTests",
-            "description": "%copilot.vscode.setupTests.description%",
-            "sampleRequest": "%copilot.vscode.setupTests.sampleRequest%",
+            "description": "%teenva.agent.vscode.setupTests.description%",
+            "sampleRequest": "%teenva.agent.vscode.setupTests.sampleRequest%",
             "when": "config.teenva.agent.chat.setupTests.enabled",
             "disambiguation": [
               {
@@ -1782,9 +1780,9 @@
       },
       {
         "id": "teenva.agent.editingSession",
-        "name": "GitHubCopilot",
+        "name": "teenva",
         "fullName": "Teenva AI",
-        "description": "%copilot.edits.description%",
+        "description": "%teenva.agent.edits.description%",
         "isDefault": true,
         "locations": [
           "panel"
@@ -1795,9 +1793,9 @@
       },
       {
         "id": "teenva.agent.editingSessionEditor",
-        "name": "GitHubCopilot",
+        "name": "teenva",
         "fullName": "Teenva AI",
-        "description": "%copilot.edits.description%",
+        "description": "%teenva.agent.edits.description%",
         "isDefault": true,
         "locations": [
           "editor"
@@ -1808,7 +1806,7 @@
         "id": "teenva.agent.editsAgent",
         "name": "agent",
         "fullName": "Teenva AI",
-        "description": "%copilot.agent.description%",
+        "description": "%teenva.agent.agent.description%",
         "locations": [
           "panel"
         ],
@@ -1827,15 +1825,15 @@
           },
           {
             "name": "compact",
-            "description": "%copilot.agent.compact.description%"
+            "description": "%teenva.agent.agent.compact.description%"
           },
           {
             "name": "explain",
-            "description": "%copilot.workspace.explain.description%"
+            "description": "%teenva.agent.workspace.explain.description%"
           },
           {
             "name": "tests",
-            "description": "%copilot.workspace.tests.description%",
+            "description": "%teenva.agent.workspace.tests.description%",
             "disambiguation": [
               {
                 "category": "create_tests",
@@ -1848,13 +1846,13 @@
           },
           {
             "name": "fix",
-            "description": "%copilot.workspace.fix.description%",
-            "sampleRequest": "%copilot.workspace.fix.sampleRequest%"
+            "description": "%teenva.agent.workspace.fix.description%",
+            "sampleRequest": "%teenva.agent.workspace.fix.sampleRequest%"
           },
           {
             "name": "newNotebook",
-            "description": "%copilot.workspace.newNotebook.description%",
-            "sampleRequest": "%copilot.workspace.newNotebook.sampleRequest%",
+            "description": "%teenva.agent.workspace.newNotebook.description%",
+            "sampleRequest": "%teenva.agent.workspace.newNotebook.sampleRequest%",
             "disambiguation": [
               {
                 "category": "create_jupyter_notebook",
@@ -1867,8 +1865,8 @@
           },
           {
             "name": "setupTests",
-            "description": "%copilot.vscode.setupTests.description%",
-            "sampleRequest": "%copilot.vscode.setupTests.sampleRequest%",
+            "description": "%teenva.agent.vscode.setupTests.description%",
+            "sampleRequest": "%teenva.agent.vscode.setupTests.sampleRequest%",
             "when": "config.teenva.agent.chat.setupTests.enabled",
             "disambiguation": [
               {
@@ -1884,9 +1882,9 @@
       },
       {
         "id": "teenva.agent.notebook",
-        "name": "GitHubCopilot",
+        "name": "teenva",
         "fullName": "Teenva AI",
-        "description": "%copilot.description%",
+        "description": "%teenva.agent.description%",
         "isDefault": true,
         "locations": [
           "notebook"
@@ -1895,19 +1893,19 @@
         "commands": [
           {
             "name": "fix",
-            "description": "%copilot.workspace.fix.description%"
+            "description": "%teenva.agent.workspace.fix.description%"
           },
           {
             "name": "explain",
-            "description": "%copilot.workspace.explain.description%"
+            "description": "%teenva.agent.workspace.explain.description%"
           }
         ]
       },
       {
         "id": "teenva.agent.notebookEditorAgent",
-        "name": "GitHubCopilot",
+        "name": "teenva",
         "fullName": "Teenva AI",
-        "description": "%copilot.description%",
+        "description": "%teenva.agent.description%",
         "isDefault": true,
         "locations": [
           "notebook"
@@ -1916,11 +1914,11 @@
         "commands": [
           {
             "name": "fix",
-            "description": "%copilot.workspace.fix.description%"
+            "description": "%teenva.agent.workspace.fix.description%"
           },
           {
             "name": "explain",
-            "description": "%copilot.workspace.explain.description%"
+            "description": "%teenva.agent.workspace.explain.description%"
           }
         ]
       },
@@ -1928,9 +1926,9 @@
         "id": "teenva.agent.vscode",
         "name": "vscode",
         "fullName": "VS Code",
-        "description": "%copilot.vscode.description%",
+        "description": "%teenva.agent.vscode.description%",
         "when": "!teenva.agent.interactiveSession.disabled",
-        "sampleRequest": "%copilot.vscode.sampleRequest%",
+        "sampleRequest": "%teenva.agent.vscode.sampleRequest%",
         "locations": [
           "panel"
         ],
@@ -1956,8 +1954,8 @@
         "commands": [
           {
             "name": "search",
-            "description": "%copilot.vscode.search.description%",
-            "sampleRequest": "%copilot.vscode.search.sampleRequest%"
+            "description": "%teenva.agent.vscode.search.description%",
+            "sampleRequest": "%teenva.agent.vscode.search.sampleRequest%"
           }
         ]
       },
@@ -1965,9 +1963,9 @@
         "id": "teenva.agent.terminal",
         "name": "terminal",
         "fullName": "Terminal",
-        "description": "%copilot.terminal.description%",
+        "description": "%teenva.agent.terminal.description%",
         "when": "!teenva.agent.interactiveSession.disabled",
-        "sampleRequest": "%copilot.terminal.sampleRequest%",
+        "sampleRequest": "%teenva.agent.terminal.sampleRequest%",
         "isDefault": true,
         "locations": [
           "terminal"
@@ -1975,8 +1973,8 @@
         "commands": [
           {
             "name": "explain",
-            "description": "%copilot.terminal.explain.description%",
-            "sampleRequest": "%copilot.terminal.explain.sampleRequest%"
+            "description": "%teenva.agent.terminal.explain.description%",
+            "sampleRequest": "%teenva.agent.terminal.explain.sampleRequest%"
           }
         ]
       },
@@ -1984,17 +1982,17 @@
         "id": "teenva.agent.terminalPanel",
         "name": "terminal",
         "fullName": "Terminal",
-        "description": "%copilot.terminalPanel.description%",
+        "description": "%teenva.agent.terminalPanel.description%",
         "when": "!teenva.agent.interactiveSession.disabled",
-        "sampleRequest": "%copilot.terminal.sampleRequest%",
+        "sampleRequest": "%teenva.agent.terminal.sampleRequest%",
         "locations": [
           "panel"
         ],
         "commands": [
           {
             "name": "explain",
-            "description": "%copilot.terminal.explain.description%",
-            "sampleRequest": "%copilot.terminal.explain.sampleRequest%",
+            "description": "%teenva.agent.terminal.explain.description%",
+            "sampleRequest": "%teenva.agent.terminal.explain.sampleRequest%",
             "disambiguation": [
               {
                 "category": "terminal_state_questions",
@@ -2515,7 +2513,7 @@
             "apiKey": {
               "type": "string",
               "secret": true,
-              "description": "API key for the models. If not set then Entra ID (Azure AD) authentication with your Microsoft account credentials will be used.",
+              "description": "API key for the models.",
               "title": "API Key"
             },
             "models": {
@@ -2637,14 +2635,6 @@
         }
       }
     ],
-    "interactiveSession": [
-      {
-        "label": "Teenva AI",
-        "id": "copilot",
-        "icon": "",
-        "when": "!teenva.agent.interactiveSession.disabled"
-      }
-    ],
     "viewsWelcome": [
       {
         "view": "debug",
@@ -2655,55 +2645,55 @@
     "chatViewsWelcome": [
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.individual.expired%",
         "when": "teenva.agent.interactiveSession.individual.expired && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.enterprise%",
         "when": "teenva.agent.interactiveSession.enterprise.disabled && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.offline%",
         "when": "teenva.agent.offline && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.invalidToken%",
         "when": "teenva.agent.interactiveSession.invalidToken && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.rateLimited%",
         "when": "teenva.agent.interactiveSession.rateLimited && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.gitHubLoginFailed%",
         "when": "teenva.agent.interactiveSession.gitHubLoginFailed && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.contactSupport%",
         "when": "teenva.agent.interactiveSession.contactSupport && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.chatDisabled%",
         "when": "teenva.agent.interactiveSession.chatDisabled && !teenva.agent.hasByokModels"
       },
       {
         "icon": "$(chat-sparkle)",
-        "title": "%copilot.title%",
+        "title": "%teenva.agent.title%",
         "content": "%teenva.agent.viewsWelcome.switchToReleaseChannel%",
         "when": "teenva.agent.interactiveSession.switchToReleaseChannel"
       }
@@ -2912,12 +2902,12 @@
         "category": "Chat"
       },
       {
-        "command": "teenva.agent.chat.rerunWithCopilotDebug",
-        "title": "%teenva.agent.command.rerunWithCopilotDebug%",
+        "command": "teenva.agent.chat.rerunWithTeenvaDebug",
+        "title": "%teenva.agent.command.rerunWithTeenvaDebug%",
         "category": "Chat"
       },
       {
-        "command": "teenva.agent.chat.startCopilotDebugCommand",
+        "command": "teenva.agent.chat.startTeenvaDebugCommand",
         "title": "Start Teenva AI Debug"
       },
       {
@@ -3044,7 +3034,7 @@
       {
         "title": "Teenva AI",
         "properties": {
-          "teenva.agent.useCopilotLoop": {
+          "teenva.agent.codingPolicies.enabled": {
             "type": "boolean",
             "default": true,
             "description": "Apply the Teenva coding-agent policies in the agent loop, whichever model is selected."
@@ -3474,13 +3464,13 @@
       {
         "id": "preview",
         "properties": {
-          "teenva.agent.chat.copilotDebugCommand.enabled": {
+          "teenva.agent.chat.teenvaDebugCommand.enabled": {
             "type": "boolean",
             "default": true,
             "tags": [
               "preview"
             ],
-            "description": "%teenva.agent.chat.copilotDebugCommand.enabled%"
+            "description": "%teenva.agent.chat.teenvaDebugCommand.enabled%"
           },
           "teenva.agent.chat.tools.viewImage.enabled": {
             "type": "boolean",
@@ -3526,7 +3516,7 @@
                     "file": {
                       "type": "string",
                       "examples": [
-                        ".copilot-codeGeneration-instructions.md"
+                        ".teenva-codeGeneration-instructions.md"
                       ]
                     },
                     "language": {
@@ -3535,7 +3525,7 @@
                   },
                   "examples": [
                     {
-                      "file": ".copilot-codeGeneration-instructions.md"
+                      "file": ".teenva-codeGeneration-instructions.md"
                     }
                   ],
                   "required": [
@@ -3575,7 +3565,7 @@
             "examples": [
               [
                 {
-                  "file": ".copilot-codeGeneration-instructions.md"
+                  "file": ".teenva-codeGeneration-instructions.md"
                 },
                 {
                   "text": "Always add a comment: 'Generated by Teenva AI'."
@@ -3598,7 +3588,7 @@
                     "file": {
                       "type": "string",
                       "examples": [
-                        ".copilot-test-instructions.md"
+                        ".teenva-test-instructions.md"
                       ]
                     },
                     "language": {
@@ -3607,7 +3597,7 @@
                   },
                   "examples": [
                     {
-                      "file": ".copilot-test-instructions.md"
+                      "file": ".teenva-test-instructions.md"
                     }
                   ],
                   "required": [
@@ -3644,7 +3634,7 @@
             "examples": [
               [
                 {
-                  "file": ".copilot-test-instructions.md"
+                  "file": ".teenva-test-instructions.md"
                 },
                 {
                   "text": "Always try uniting related tests in a suite."
@@ -3666,13 +3656,13 @@
                     "file": {
                       "type": "string",
                       "examples": [
-                        ".copilot-commit-message-instructions.md"
+                        ".teenva-commit-message-instructions.md"
                       ]
                     }
                   },
                   "examples": [
                     {
-                      "file": ".copilot-commit-message-instructions.md"
+                      "file": ".teenva-commit-message-instructions.md"
                     }
                   ],
                   "required": [
@@ -3706,7 +3696,7 @@
             "examples": [
               [
                 {
-                  "file": ".copilot-commit-message-instructions.md"
+                  "file": ".teenva-commit-message-instructions.md"
                 },
                 {
                   "text": "Use conventional commit message format."
@@ -3728,13 +3718,13 @@
                     "file": {
                       "type": "string",
                       "examples": [
-                        ".copilot-pull-request-description-instructions.md"
+                        ".teenva-pull-request-description-instructions.md"
                       ]
                     }
                   },
                   "examples": [
                     {
-                      "file": ".copilot-pull-request-description-instructions.md"
+                      "file": ".teenva-pull-request-description-instructions.md"
                     }
                   ],
                   "required": [
@@ -3768,7 +3758,7 @@
             "examples": [
               [
                 {
-                  "file": ".copilot-pull-request-description-instructions.md"
+                  "file": ".teenva-pull-request-description-instructions.md"
                 },
                 {
                   "text": "Use conventional commit message format."
@@ -4935,11 +4925,11 @@
           "when": "teenva.agent-chat.activated && !teenva.agent.interactiveSession.disabled"
         },
         {
-          "command": "teenva.agent.chat.rerunWithCopilotDebug",
+          "command": "teenva.agent.chat.rerunWithTeenvaDebug",
           "when": "false"
         },
         {
-          "command": "teenva.agent.chat.startCopilotDebugCommand",
+          "command": "teenva.agent.chat.startTeenvaDebugCommand",
           "when": "false"
         },
         {
@@ -5172,43 +5162,9 @@
         }
       ]
     },
-    "icons": {
-      "copilot-logo": {
-        "description": "%teenva.agent.icon%",
-        "default": {
-          "fontPath": "assets/copilot.woff",
-          "fontCharacter": "\\0041"
-        }
-      },
-      "copilot-warning": {
-        "description": "%teenva.agent.icon%",
-        "default": {
-          "fontPath": "assets/copilot.woff",
-          "fontCharacter": "\\0042"
-        }
-      },
-      "copilot-notconnected": {
-        "description": "%teenva.agent.icon%",
-        "default": {
-          "fontPath": "assets/copilot.woff",
-          "fontCharacter": "\\0043"
-        }
-      }
-    },
-    "iconFonts": [
-      {
-        "id": "copilot-font",
-        "src": [
-          {
-            "path": "assets/copilot.woff",
-            "format": "woff"
-          }
-        ]
-      }
-    ],
     "terminalQuickFixes": [
       {
-        "id": "agent-chat.fixWithCopilot",
+        "id": "agent-chat.fixWithTeenva",
         "commandLineMatcher": ".+",
         "commandExitResult": "error",
         "outputMatcher": {
@@ -5267,7 +5223,7 @@
       {
         "id": "markdown",
         "extensions": [
-          ".copilotmd"
+          ".teenvamd"
         ]
       }
     ],
@@ -5305,12 +5261,12 @@
     },
     "configurationDefaults": {
       "workbench.editorAssociations": {
-        "*.copilotmd": "vscode.markdown.preview.editor"
+        "*.teenvamd": "vscode.markdown.preview.editor"
       }
     },
     "keybindings": [
       {
-        "command": "teenva.agent.chat.rerunWithCopilotDebug",
+        "command": "teenva.agent.chat.rerunWithTeenvaDebug",
         "key": "ctrl+alt+.",
         "mac": "cmd+alt+.",
         "when": "teenva.agent-chat.activated && terminalShellIntegrationEnabled && terminalFocus && !terminalAltBufferActive"
@@ -5318,114 +5274,72 @@
     ],
     "walkthroughs": [
       {
-        "id": "copilotWelcome",
+        "id": "teenvaWelcome",
         "title": "%teenva.agent.walkthrough.title%",
         "description": "%teenva.agent.walkthrough.description%",
         "when": "!isWeb && !config.chat.levelUp.enabled",
         "steps": [
           {
-            "id": "copilot.setup.signIn",
+            "id": "teenva.setup.signIn",
             "title": "%teenva.agent.walkthrough.setup.signIn.title%",
             "description": "%teenva.agent.walkthrough.setup.signIn.description%",
             "when": "!teenva.agent.hasByokModels",
             "media": {
-              "video": {
-                "dark": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace.mp4",
-                "light": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace-light.mp4",
-                "hc": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace-hc.mp4",
-                "hcLight": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace-hclight.mp4"
-              },
-              "altText": "%teenva.agent.walkthrough.panelChat.media.altText%"
+              "markdown": "assets/walkthroughs/setup.md"
             }
           },
           {
-            "id": "copilot.panelChat",
+            "id": "teenva.panelChat",
             "title": "%teenva.agent.walkthrough.panelChat.title%",
             "description": "%teenva.agent.walkthrough.panelChat.description%",
             "when": "!chatEntitlementSignedOut || chatIsEnabled || teenva.agent.hasByokModels",
             "media": {
-              "video": {
-                "dark": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace.mp4",
-                "light": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace-light.mp4",
-                "hc": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace-hc.mp4",
-                "hcLight": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/workspace-hclight.mp4"
-              },
-              "altText": "%teenva.agent.walkthrough.panelChat.media.altText%"
+              "markdown": "assets/walkthroughs/chat.md"
             }
           },
           {
-            "id": "copilot.edits",
+            "id": "teenva.edits",
             "title": "%teenva.agent.walkthrough.edits.title%",
             "description": "%teenva.agent.walkthrough.edits.description%",
             "when": "!chatEntitlementSignedOut || chatIsEnabled || teenva.agent.hasByokModels",
             "media": {
-              "video": {
-                "dark": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/edits.mp4",
-                "light": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/edits-light.mp4",
-                "hc": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/edits-hc.mp4",
-                "hcLight": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/edits-hclight.mp4"
-              },
-              "altText": "%teenva.agent.walkthrough.edits.media.altText%"
+              "markdown": "assets/walkthroughs/edits.md"
             }
           },
           {
-            "id": "copilot.firstSuggest",
+            "id": "teenva.firstSuggest",
             "title": "%teenva.agent.walkthrough.firstSuggest.title%",
             "description": "%teenva.agent.walkthrough.firstSuggest.description%",
             "when": "!chatEntitlementSignedOut || chatIsEnabled || teenva.agent.hasByokModels",
             "media": {
-              "video": {
-                "dark": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/ghost-text.mp4",
-                "light": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/ghost-text-light.mp4",
-                "hc": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/ghost-text-hc.mp4",
-                "hcLight": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/ghost-text-hclight.mp4"
-              },
-              "altText": "%teenva.agent.walkthrough.firstSuggest.media.altText%"
+              "markdown": "assets/walkthroughs/suggestions.md"
             }
           },
           {
-            "id": "copilot.inlineChatNotMac",
+            "id": "teenva.inlineChatNotMac",
             "title": "%teenva.agent.walkthrough.inlineChatNotMac.title%",
             "description": "%teenva.agent.walkthrough.inlineChatNotMac.description%",
             "when": "!isMac && (!chatEntitlementSignedOut || chatIsEnabled || teenva.agent.hasByokModels)",
             "media": {
-              "video": {
-                "dark": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline.mp4",
-                "light": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline-light.mp4",
-                "hc": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline-hc.mp4",
-                "hcLight": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline-hclight.mp4"
-              },
-              "altText": "%teenva.agent.walkthrough.inlineChatNotMac.media.altText%"
+              "markdown": "assets/walkthroughs/inline-chat.md"
             }
           },
           {
-            "id": "copilot.inlineChatMac",
+            "id": "teenva.inlineChatMac",
             "title": "%teenva.agent.walkthrough.inlineChatMac.title%",
             "description": "%teenva.agent.walkthrough.inlineChatMac.description%",
             "when": "isMac && (!chatEntitlementSignedOut || chatIsEnabled || teenva.agent.hasByokModels)",
             "media": {
-              "video": {
-                "dark": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline.mp4",
-                "light": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline-light.mp4",
-                "hc": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline-hc.mp4",
-                "hcLight": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/inline-hclight.mp4"
-              },
-              "altText": "%teenva.agent.walkthrough.inlineChatMac.media.altText%"
+              "markdown": "assets/walkthroughs/inline-chat.md"
             }
           },
           {
-            "id": "copilot.sparkle",
+            "id": "teenva.sparkle",
             "title": "%teenva.agent.walkthrough.sparkle.title%",
             "description": "%teenva.agent.walkthrough.sparkle.description%",
             "when": "!chatEntitlementSignedOut || chatIsEnabled || teenva.agent.hasByokModels",
             "media": {
-              "video": {
-                "dark": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/git-commit.mp4",
-                "light": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/git-commit-light.mp4",
-                "hc": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/git-commit-hc.mp4",
-                "hcLight": "https://vscodewalkthroughs.z1.web.core.windows.net/v0.26/git-commit-hclight.mp4"
-              },
-              "altText": "%teenva.agent.walkthrough.sparkle.media.altText%"
+              "markdown": "assets/walkthroughs/smart-actions.md"
             }
           }
         ]

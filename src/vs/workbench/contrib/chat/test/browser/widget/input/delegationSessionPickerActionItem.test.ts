@@ -75,7 +75,7 @@ suite('DelegationSessionPickerActionItem', () => {
 		const instantiationService = store.add(new TestInstantiationService());
 		instantiationService.stub(IManagedSettingsService, new NullManagedSettingsService());
 		const configurationService = new TestConfigurationService({
-			'chat.copilotHarnessIntroduction.mode': CopilotHarnessIntroductionMode.AfterRequest,
+			'chat.teenvaHarnessIntroduction.mode': CopilotHarnessIntroductionMode.AfterRequest,
 		});
 		const contextKeyService = store.add(new ContextKeyService(configurationService));
 		const availabilityChanged = store.add(new Emitter<void>());

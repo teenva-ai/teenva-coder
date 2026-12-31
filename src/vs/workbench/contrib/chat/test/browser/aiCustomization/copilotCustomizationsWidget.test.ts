@@ -422,8 +422,8 @@ suite('CopilotCanvasesWidget', () => {
 		}, {
 			description: 'Canvases are interactive visual surfaces shared by you and the agent.',
 			label: 'Learn more about canvases',
-			href: 'https://code.visualstudio.com/docs/agents/run/agent-harnesses#_use-canvases-with-the-copilot-harness',
-			openedLinks: ['https://code.visualstudio.com/docs/agents/run/agent-harnesses#_use-canvases-with-the-copilot-harness'],
+			href: 'https://coder.teenvaai.in/docs',
+			openedLinks: ['https://coder.teenvaai.in/docs'],
 		});
 	});
 

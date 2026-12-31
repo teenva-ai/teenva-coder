@@ -67,7 +67,7 @@ export const agentsWindowHandoffConfigurationProperties = {
 			nls.localize('chat.copilotHarnessIntroduction.newSession', "Show the introduction when a new Teenva AI harness session starts."),
 			nls.localize('chat.copilotHarnessIntroduction.afterRequest', "Show the introduction after the first request is submitted in a new Teenva AI harness session."),
 		],
-		description: nls.localize('chat.copilotHarnessIntroduction.mode', "Controls when the introduction to the new Teenva AI experience is shown."),
+		description: nls.localize('chat.teenvaHarnessIntroduction.mode', "Controls when the introduction to the new Teenva AI experience is shown."),
 		default: product.quality === 'insider' ? CopilotHarnessIntroductionMode.NewSession : CopilotHarnessIntroductionMode.Off,
 		tags: ['experimental'],
 		experiment: { mode: 'auto' },
@@ -109,10 +109,16 @@ for (const key of [ChatConfiguration.AgentsParallelWorkBannerEnabled, ChatConfig
 	}]);
 }
 
+/** Keeps settings out of the Settings UI. */
+export function hideSettings(properties: Record<string, IConfigurationPropertySchema>): Record<string, IConfigurationPropertySchema> {
+	return Object.fromEntries(Object.entries(properties).map(([key, property]) => [key, { ...property, included: false }]));
+}
+
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
 	id: 'chat',
 	properties: {
 		[AgentHostCopilotM365EnabledSettingId]: {
+			included: false,
 			type: 'boolean',
 			markdownDescription: nls.localize('chat.agentHost.copilot.m365.enabled', "Enable Microsoft 365 Teenva AI access and account choice for Teenva AI Agent Host sessions. When disabled, Microsoft sign-in continues to use Teenva AI only.\n\nChanging this setting requires restarting VS Code. It does not switch your active account or service; sign out and sign back in to change accounts."),
 			default: false,

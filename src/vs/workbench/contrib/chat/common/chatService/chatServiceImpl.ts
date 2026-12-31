@@ -1718,7 +1718,7 @@ export class ChatService extends Disposable implements IChatService {
 				if (isCopilotAgentHostProvider(provider)) {
 					// Copilot harness submissions bypass the extension's legacy usage signal, including queued sends in either window.
 					this.commandService.executeCommand('teenva.agent.survey.signalUsage', 'agent.copilot')
-						.catch(error => this.logService.warn('[CopilotSurvey] Failed to signal Teenva AI harness usage', error));
+						.catch(error => this.logService.warn('[HarnessSurvey] Failed to signal Teenva AI harness usage', error));
 				}
 			}
 		};

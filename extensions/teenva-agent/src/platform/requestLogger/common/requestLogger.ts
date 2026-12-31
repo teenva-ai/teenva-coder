@@ -26,7 +26,7 @@ export class ChatRequestScheme {
 	public static buildUri(data: UriData, format: 'markdown' | 'json' | 'rawrequest' = 'markdown'): string {
 		let extension: string;
 		if (format === 'markdown') {
-			extension = 'copilotmd';
+			extension = 'teenvamd';
 		} else if (format === 'json') {
 			extension = 'json';
 		} else { // rawrequest
@@ -54,7 +54,7 @@ export class ChatRequestScheme {
 		}
 
 		// Check for specific request markdown
-		const mdMatch = uri.match(/ccreq:([^\s]+)\.copilotmd/);
+		const mdMatch = uri.match(/ccreq:([^\s]+)\.teenvamd/);
 		if (mdMatch) {
 			return { data: { kind: 'request', id: mdMatch[1] }, format: 'markdown' };
 		}
@@ -75,7 +75,7 @@ export class ChatRequestScheme {
 	}
 
 	public static findAllUris(text: string): { uri: string; range: OffsetRange }[] {
-		const linkRE = /(ccreq:[^\s]+\.(copilotmd|json|request\.json))/g;
+		const linkRE = /(ccreq:[^\s]+\.(teenvamd|json|request\.json))/g;
 		return [...text.matchAll(linkRE)].map(
 			(m) => {
 				const identifier = m[1];

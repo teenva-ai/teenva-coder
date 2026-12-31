@@ -69,7 +69,7 @@ function createBashInitScript(pythonActivation: string | undefined): IShellInitS
 	if (pythonActivation?.trim()) {
 		lines.push(
 			`if ! builtin eval ${quoteBash(pythonActivation)}; then`,
-			`\tprintf '%s\\n' 'copilot shell init: Python activation failed; continuing without the selected environment.'`,
+			`\tprintf '%s\\n' 'agent shell init: Python activation failed; continuing without the selected environment.'`,
 			`fi`,
 		);
 	}
@@ -93,14 +93,14 @@ function createPowerShellInitScript(pythonActivation: string | undefined): IShel
 		`\t\t\t. $__vscodeProfile`,
 		`\t\t}`,
 		`\t} catch {`,
-		`\t\tWrite-Output 'copilot shell init: loading the PowerShell profile failed; continuing.'`,
+		`\t\tWrite-Output 'agent shell init: loading the PowerShell profile failed; continuing.'`,
 		`\t}`,
 		`}`,
 	];
 	if (pythonActivation?.trim()) {
 		lines.push(...powerShellBlock(
 			[`\tInvoke-Expression (${encodedPowerShellExpression(pythonActivation)})`],
-			'copilot shell init: Python activation failed; continuing without the selected environment.',
+			'agent shell init: Python activation failed; continuing without the selected environment.',
 		));
 	}
 	lines.push(`$global:LASTEXITCODE = 0`, ``);

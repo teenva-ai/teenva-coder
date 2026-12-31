@@ -12,7 +12,7 @@ Read this before changing anything in:
 - `src/vs/platform/agentHost/node/agentHostCustomizationEnablementService.ts`
 - `src/vs/platform/agentHost/node/shared/customizationEnablementGate.ts`
 - `src/vs/platform/agentHost/common/customizationEnablement.ts`
-- the per-provider customization paths under `node/copilot/`, `node/claude/`, `node/codex/`
+- the per-provider customization paths under `node/teenva/` (`teenvaCustomizations.ts`), `node/claude/`, `node/codex/`
 
 ## The mental model
 
@@ -70,7 +70,7 @@ A pending child MCP server also marks its **containing plugin** pending, because
 
 > **Every publication, emit and SDK-handoff path must go through resolution.**
 
-Three separate production bugs on this feature came from paths that skipped it (four sites in `copilotAgent`, one in `mcpCustomizationController`, plus the post-startup reconcile). When you add a new place that publishes a customization or hands one to a provider, route it through `resolveCustomizationEnablement()` — do not read a stored snapshot.
+Three separate production bugs on this feature came from paths that skipped it (four sites in a provider implementation, one in `mcpCustomizationController`, plus the post-startup reconcile). When you add a new place that publishes a customization or hands one to a provider, route it through `resolveCustomizationEnablement()` — do not read a stored snapshot.
 
 The corollary: **state computed once must be rebuilt when its inputs change.** Merged per-client enablement maps that are only appended to will leak stale decisions onto a newly parsed plugin with the same URI.
 
@@ -78,7 +78,7 @@ The corollary: **state computed once must be rebuilt when its inputs change.** M
 
 | Provider | Launch | Mid-session |
 |---|---|---|
-| Copilot | `disabledMcpServers` on `SessionConfig` at open/resume | `rpc.mcp.enable` / `rpc.mcp.disable` |
+| Teenva AI | `TeenvaCustomizations.resolve()` passes only enabled plugins to the agent loop; plugin hooks and MCP servers are not used | enablement is resolved again for every message |
 | Claude | session options at materialize | live reconcile |
 | Codex | MCP servers supplied only at `thread/start` / resume | **not possible** — documented limitation |
 
@@ -86,7 +86,7 @@ Enforcement traps:
 
 - The post-startup reconcile runs ~800 ms after launch. Anything gated *only* there can still start, and request authentication, during the launch window. Gate at launch too.
 - The SDK's `not_configured` status must **not** be translated as `enabled: true`. That bug made a correct "skip this disabled server" decision look like "enable it".
-- Copilot launch gating must include names from user `mcp.config.list`, not only the client snapshot. Reconcile and authentication also resolve newly discovered names before the host retains them; later publication must not turn an inherited enabled default into explicit intent to enable an SDK-configured-disabled server.
+- Launch gating must include names from the user's runtime MCP configuration, not only the client snapshot. Reconcile and authentication also resolve newly discovered names before the host retains them; later publication must not turn an inherited enabled default into explicit intent to enable an SDK-configured-disabled server.
 - Root MCP customization IDs use the owning AHP session ID, not its SDK backing ID. On restoration, derive declared MCP names from the applied root/plugin definitions, never from the retained host-published runtime inventory.
 - Connection lifecycle (`pending`, `connected`, `stopped`) is not enablement intent. Confirm external toggles against passive `mcp.listConfigured` enablement, ignoring stale asynchronous snapshots and host-requested changes.
 

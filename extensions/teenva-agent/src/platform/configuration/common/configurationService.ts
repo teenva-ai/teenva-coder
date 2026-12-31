@@ -667,7 +667,6 @@ export const enum CHAT_MODEL {
 export enum AuthProviderId {
 	GitHub = 'github',
 	GitHubEnterprise = 'github-enterprise',
-	Microsoft = 'microsoft',
 }
 
 export enum AuthPermissionMode {
@@ -678,13 +677,6 @@ export enum AuthPermissionMode {
 export enum AzureAuthMode {
 	EntraId = 'entraId',
 	ApiKey = 'apiKey'
-}
-
-export namespace AzureAuthMode {
-	/** Microsoft authentication provider ID for VS Code authentication API */
-	export const MICROSOFT_AUTH_PROVIDER = 'microsoft';
-	/** Azure Cognitive Services scope for Entra ID authentication */
-	export const COGNITIVE_SERVICES_SCOPE = 'https://cognitiveservices.azure.com/.default';
 }
 
 export type CodeGenerationImportInstruction = { language?: string; file: string };
@@ -1078,7 +1070,7 @@ export namespace ConfigKey {
 	export const LocaleOverride = defineSetting('chat.localeOverride', ConfigType.Simple, 'auto');
 	export const TerminalChatLocation = defineSetting('chat.terminalChatLocation', ConfigType.Simple, 'chatView');
 	export const AutomaticRenameSuggestions = defineSetting('renameSuggestions.triggerAutomatically', ConfigType.Simple, true);
-	export const TerminalToDebuggerEnabled = defineSetting('chat.copilotDebugCommand.enabled', ConfigType.Simple, true);
+	export const TerminalToDebuggerEnabled = defineSetting('chat.teenvaDebugCommand.enabled', ConfigType.Simple, true);
 	export const InlineEditsEnabled = defineSetting<boolean>('nextEditSuggestions.enabled', ConfigType.ExperimentBased, true);
 	export const CompletionsInChatEnabled = defineSetting<boolean>('completions.chat.enabled', ConfigType.Simple, false);
 	export const InlineEditsEnableDiagnosticsProvider = defineSetting<boolean>('nextEditSuggestions.fixes', ConfigType.ExperimentBased, true);

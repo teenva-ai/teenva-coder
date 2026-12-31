@@ -13,16 +13,16 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { editorRuler, ghostTextForeground } from '../../../../../editor/common/core/editorColorRegistry.js';
 import { IExtensionResourceLoaderService } from '../../../../../platform/extensionResourceLoader/common/extensionResourceLoader.js';
 import { editorBackground, editorFindMatch, editorFindMatchForeground, editorFindMatchHighlight, editorFindMatchHighlightBorder, editorFindMatchHighlightForeground, listHoverBackground, minimapFindMatch, overviewRulerFindMatchForeground, quickInputBackground, quickInputListFocusBackground, quickInputListFocusForeground, quickInputListFocusHighlightForeground, quickInputListFocusIconForeground } from '../../../../../platform/theme/common/colorRegistry.js';
-import { ACTIVITY_BAR_BADGE_BACKGROUND, BANNER_BACKGROUND, BANNER_FOREGROUND, BANNER_ICON_FOREGROUND, EDITOR_GROUP_HEADER_CONNECTED_TABS_BACKGROUND, STATUS_BAR_ERROR_ITEM_BACKGROUND, STATUS_BAR_ERROR_ITEM_FOREGROUND, STATUS_BAR_ERROR_ITEM_HOVER_BACKGROUND, STATUS_BAR_ERROR_ITEM_HOVER_FOREGROUND, STATUS_BAR_ITEM_COMPACT_HOVER_BACKGROUND, STATUS_BAR_REMOTE_ITEM_BACKGROUND, STATUS_BAR_REMOTE_ITEM_FOREGROUND, STATUS_BAR_REMOTE_ITEM_HOVER_BACKGROUND, STATUS_BAR_REMOTE_ITEM_HOVER_FOREGROUND, TAB_BORDER, TAB_DIVIDER, TAB_INACTIVE_FOREGROUND } from '../../../../common/theme.js';
+import { ACTIVITY_BAR_BADGE_BACKGROUND, EDITOR_GROUP_HEADER_CONNECTED_TABS_BACKGROUND, STATUS_BAR_ERROR_ITEM_BACKGROUND, STATUS_BAR_ERROR_ITEM_FOREGROUND, STATUS_BAR_ERROR_ITEM_HOVER_BACKGROUND, STATUS_BAR_ERROR_ITEM_HOVER_FOREGROUND, STATUS_BAR_ITEM_COMPACT_HOVER_BACKGROUND, STATUS_BAR_REMOTE_ITEM_BACKGROUND, STATUS_BAR_REMOTE_ITEM_FOREGROUND, STATUS_BAR_REMOTE_ITEM_HOVER_BACKGROUND, STATUS_BAR_REMOTE_ITEM_HOVER_FOREGROUND, TAB_BORDER, TAB_DIVIDER, TAB_INACTIVE_FOREGROUND } from '../../../../common/theme.js';
 import { ColorThemeData } from '../../../../services/themes/common/colorThemeData.js';
 import { resolveTabDividerBorderCustomization } from '../../../../services/themes/common/tabDividerColor.js';
 
 suite('Default theme colors', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	async function loadDefaultTheme(name: string, selector: 'vs' | 'vs-dark' | 'hc-black' | 'hc-light', extension = 'theme-defaults'): Promise<ColorThemeData> {
+	async function loadDefaultTheme(name: string, selector: 'vs' | 'vs-dark' | 'hc-black' | 'hc-light'): Promise<ColorThemeData> {
 		const theme = ColorThemeData.createUnloadedTheme(selector);
-		theme.location = FileAccess.asFileUri(`vs/../../extensions/${extension}/themes/${name}`);
+		theme.location = FileAccess.asFileUri(`vs/../../extensions/theme-defaults/themes/${name}`);
 		await theme.ensureLoaded(new class extends mock<IExtensionResourceLoaderService>() {
 			override async readExtensionResource(resource: URI): Promise<string> {
 				return fs.promises.readFile(resource.fsPath, 'utf8');
@@ -297,21 +297,6 @@ suite('Default theme colors', () => {
 		assert.deepStrictEqual({ inherited, customized }, {
 			inherited: new RGBA(82, 163, 112, 0.8),
 			customized: customColors.map(color => Color.fromHex(color).rgba),
-		});
-	});
-
-	test('Quiet Light banner text, links and icon remain readable', async () => {
-		const theme = await loadDefaultTheme('quietlight-color-theme.json', 'vs', 'theme-quietlight');
-		const background = theme.getColor(BANNER_BACKGROUND)!;
-		const foreground = theme.getColor(BANNER_FOREGROUND)!;
-		const icon = theme.getColor(BANNER_ICON_FOREGROUND)!;
-
-		assert.deepStrictEqual({
-			readableTextAndLinks: foreground.makeOpaque(background).getContrastRatio(background) >= 4.5,
-			distinctIcon: icon.makeOpaque(background).getContrastRatio(background) >= 3,
-		}, {
-			readableTextAndLinks: true,
-			distinctIcon: true,
 		});
 	});
 

@@ -101,8 +101,6 @@
     "perf:css": "node .github/skills/auto-perf-optimize/scripts/workbench-css-performance.mts",
     "perf:chat": "node scripts/chat-simulation/test-chat-perf-regression.js",
     "perf:chat-leak": "node scripts/chat-simulation/test-chat-mem-leaks.js",
-    "copilot:setup": "pnpm -C extensions/teenva-agent run setup",
-    "copilot:get_token": "pnpm -C extensions/teenva-agent run get_token",
     "update-build-ts-version": "pnpm add -w -D typescript@npm:@typescript/typescript6@^6.0.2 && pnpm add -w -D @typescript/native@npm:typescript@next && pnpm -C build run typecheck",
     "install-local-component-explorer": "node build/npm/installWithoutSaving.ts . ../vscode-packages/js-component-explorer/dist/vscode-component-explorer-0.1.0.tgz ../vscode-packages/js-component-explorer/dist/vscode-component-explorer-cli-0.1.0.tgz -- build/rspack ../../../vscode-packages/js-component-explorer/dist/vscode-component-explorer-webpack-plugin-0.1.0.tgz -- build/vite ../../../vscode-packages/js-component-explorer/dist/vscode-component-explorer-vite-plugin-0.1.0.tgz",
     "symlink-local-component-explorer": "node build/npm/installWithoutSaving.ts . ../vscode-packages/js-component-explorer/packages/explorer ../vscode-packages/js-component-explorer/packages/cli -- build/rspack ../../../vscode-packages/js-component-explorer/packages/webpack-plugin ../../../vscode-packages/js-component-explorer/packages/explorer -- build/vite ../../../vscode-packages/js-component-explorer/packages/vite-plugin ../../../vscode-packages/js-component-explorer/packages/explorer",

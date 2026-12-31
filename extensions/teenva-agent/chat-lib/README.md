@@ -1,6 +1,6 @@
 # @vscode/chat-lib
 
-Chat SDK extracted from VS Code Copilot Chat.
+Chat SDK extracted from the Teenva Agent extension.
 
 ## Installation
 

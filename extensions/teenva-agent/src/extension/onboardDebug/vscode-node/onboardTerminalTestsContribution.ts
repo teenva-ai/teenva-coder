@@ -6,7 +6,7 @@
 import * as vscode from 'vscode';
 import { Disposable } from '../../../util/vs/base/common/lifecycle';
 import { IDebuggableCommandIdentifier } from '../node/debuggableCommandIdentifier';
-import { COPILOT_DEBUG_COMMAND } from './copilotDebugCommandContribution';
+import { TEENVA_DEBUG_COMMAND } from './teenvaDebugCommandContribution';
 
 const PROVIDER_ID = 'agent-chat.terminalToDebugging';
 const PROVIDER_ID2 = 'agent-chat.terminalToDebuggingSuccess';
@@ -30,14 +30,14 @@ export class OnboardTerminalTestsContribution extends Disposable implements vsco
 		this._register(vscode.window.onDidStartTerminalShellExecution(e => {
 			this.lastExecutionFor.set(e.terminal, e);
 		}));
-		this._register(vscode.commands.registerCommand('teenva.agent.chat.rerunWithCopilotDebug', () => {
+		this._register(vscode.commands.registerCommand('teenva.agent.chat.rerunWithTeenvaDebug', () => {
 			const terminal = vscode.window.activeTerminal;
 			const execution = terminal && this.lastExecutionFor.get(terminal);
 			if (!execution) {
 				return;
 			}
 
-			terminal.sendText(`${COPILOT_DEBUG_COMMAND} ${execution.execution.commandLine.value}`, true);
+			terminal.sendText(`${TEENVA_DEBUG_COMMAND} ${execution.execution.commandLine.value}`, true);
 		}));
 	}
 
@@ -54,7 +54,7 @@ export class OnboardTerminalTestsContribution extends Disposable implements vsco
 		// todo@connor4312: try to parse stack trace and shell intergation and
 		// set a breakpoint on any failure position
 		return {
-			terminalCommand: `${COPILOT_DEBUG_COMMAND} ${commandMatchResult.commandLine}`,
+			terminalCommand: `${TEENVA_DEBUG_COMMAND} ${commandMatchResult.commandLine}`,
 			shouldExecute: false,
 		};
 	}

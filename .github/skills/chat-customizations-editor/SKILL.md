@@ -7,7 +7,7 @@ metadata:
 
 # Chat Customizations Editor
 
-Split-view management pane for AI customization items across workspace, user, extension, and plugin storage. Supports harness-based filtering (Local, Copilot CLI, Claude).
+Split-view management pane for AI customization items across workspace, user, extension, and plugin storage. Supports harness-based filtering (Local, Teenva AI, Claude).
 
 ## Spec
 
@@ -102,10 +102,10 @@ All test data lives in `allFiles` (prompt-based items) and the `mcpWorkspace/Use
 
 ### Exercising scope grouping
 
-Items are grouped by scope: User, Workspace (one group per folder in a multi-root workspace), and Built-in. Items supplied by a plugin, an extension, or an organization are nested under one row per supplier inside the scope they apply to (extensions and organizations under User); the row is tagged Plugin, Extension, or Organization and links to the plugin or extension details. In Built-in, items the agent provides are tagged with the agent's name (for example Copilot). The MCP Servers, Plugins, and Tools pages follow the same model. `aiCustomizationOrganization.fixture.ts` covers these states for the local harness (prompts-service discovery) and a remote Agent Host harness (the real `AgentCustomizationItemProvider` over an in-memory file system), including synced items, multi-root workspaces, many plugins, search, and narrow layouts.
+Items are grouped by scope: User, Workspace (one group per folder in a multi-root workspace), and Built-in. Items supplied by a plugin, an extension, or an organization are nested under one row per supplier inside the scope they apply to (extensions and organizations under User); the row is tagged Plugin, Extension, or Organization and links to the plugin or extension details. In Built-in, items the agent provides are tagged with the agent's name (for example Teenva AI). The MCP Servers, Plugins, and Tools pages follow the same model. `aiCustomizationOrganization.fixture.ts` covers these states for the local harness (prompts-service discovery) and a remote Agent Host harness (the real `AgentCustomizationItemProvider` over an in-memory file system), including synced items, multi-root workspaces, many plugins, search, and narrow layouts.
 
 Items from the default chat extension appear in the Built-in group, and its organization files (`…/github/<org>/…`) under Account. For fixtures to exercise this:
-1. Mock `IProductService.defaultChatAgent.chatExtensionId` (e.g., `'GitHub.copilot-chat'`)
+1. Mock `IProductService.defaultChatAgent.chatExtensionId` (e.g., `'Teenva.agent-chat'`)
 2. Give mock items extension provenance via `extensionId` / `extensionDisplayName` matching that ID
 
 Without both, these items fall back to the generic extension origin.

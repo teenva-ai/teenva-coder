@@ -110,7 +110,7 @@ export class CopilotUtilityModelService implements ICopilotUtilityModelService {
 		const startTime = Date.now();
 		// Attribute the call to the account whose credential sends it, even if the signed-in account changes meanwhile.
 		const gitHubTelemetry = this._copilotApiService.resolveRestrictedTelemetryContext(githubToken).then(toUtilityModelCallGitHubTelemetry, error => {
-			this._logService.trace(`[CopilotUtilityModelService] Teenva AI account unavailable for utility telemetry: ${error instanceof Error ? error.message : String(error)}`);
+			this._logService.trace(`[UtilityModelService] Teenva AI account unavailable for utility telemetry: ${error instanceof Error ? error.message : String(error)}`);
 			return undefined;
 		});
 		const report = (outcome: AgentHostUtilityModelCallOutcome, result?: IAgentUtilityModelCompletionResult, error?: AgentCompletionRequestError) => {

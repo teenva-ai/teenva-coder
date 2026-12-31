@@ -419,7 +419,7 @@ class CloudSandboxConnectionFactory extends Disposable implements IRemoteAgentHo
 			throw new InitialAuthenticationError(new Error(`Mission Control returned no sealed token for ${address}; the session cannot make authenticated requests.`));
 		}
 		if (!isSealedEnvironmentToken(sealedToken)) {
-			throw new InitialAuthenticationError(new Error(`Refusing to forward a non-sealed token to ${address}; Mission Control did not return a copilot-sealed envelope.`));
+			throw new InitialAuthenticationError(new Error(`Refusing to forward a non-sealed token to ${address}; Mission Control did not return a sealed envelope.`));
 		}
 		staged.lastAuthenticationToken = sealedToken;
 		return { resource: GITHUB_COPILOT_PROTECTED_RESOURCE.resource, token: sealedToken };

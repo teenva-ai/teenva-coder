@@ -72,7 +72,7 @@ Handle only items reported under `configuredLocations` and not already handled u
 
 ## Hooks
 
-A Local-format hook file uses capitalised event names (for example `PreToolUse` or `Stop`). The destination harness accepts those names but sends such hooks a different input and reads a different answer than the Local harness did, so a hook can load and silently do nothing. Migrate it to the native format described in the [GitHub Copilot hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference).
+A Local-format hook file uses capitalised event names (for example `PreToolUse` or `Stop`). The destination harness accepts those names but sends such hooks a different input and reads a different answer than the Local harness did, so a hook can load and silently do nothing. Migrate it to the native format described in the [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference).
 
 Work on one hook file at a time:
 

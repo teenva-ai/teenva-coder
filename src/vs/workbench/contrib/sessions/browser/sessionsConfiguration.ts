@@ -88,7 +88,7 @@ export const sessionsListConfigurationProperties = {
 	[SESSIONS_LIST_INBOX_PRIORITIES_SETTING]: {
 		type: 'boolean',
 		tags: ['experimental', 'advanced'],
-		markdownDescription: localize('sessions.list.inboxPriorities.enabled', "In Inbox Mode (`#sessions.list.inboxEnabled#`), asks a Teenva AI decision model which of your priorities in `~/.copilot/inbox.md` each session in Inbox matches, including working sessions and ones you put on hold or acknowledged. Write each priority as a heading, optionally followed by a description. Matching sessions are listed first in their Inbox section, ahead of sessions with notifications, and their hover names the priority. Sends each session's title and last message, and your priorities, to the decision model with your Teenva AI account."),
+		markdownDescription: localize('sessions.list.inboxPriorities.enabled', "In Inbox Mode (`#sessions.list.inboxEnabled#`), asks a Teenva AI decision model which of your priorities in `~/.teenva/inbox.md` each session in Inbox matches, including working sessions and ones you put on hold or acknowledged. Write each priority as a heading, optionally followed by a description. Matching sessions are listed first in their Inbox section, ahead of sessions with notifications, and their hover names the priority. Sends each session's title and last message, and your priorities, to the decision model with your Teenva AI account."),
 		default: false,
 		scope: ConfigurationScope.APPLICATION,
 		experiment: { mode: 'auto' },
@@ -98,7 +98,7 @@ export const sessionsListConfigurationProperties = {
 	[SESSIONS_LIST_INBOX_PRIORITIES_HINT_SETTING]: {
 		type: 'boolean',
 		tags: ['experimental'],
-		markdownDescription: localize('sessions.list.inboxPrioritiesHint.enabled', "In Inbox Mode, while `#sessions.list.inboxPriorities.enabled#` is on and `~/.copilot/inbox.md` lists no priorities, shows a notification at the top of Inbox with an action to open the file so you can write them."),
+		markdownDescription: localize('sessions.list.inboxPrioritiesHint.enabled', "In Inbox Mode, while `#sessions.list.inboxPriorities.enabled#` is on and `~/.teenva/inbox.md` lists no priorities, shows a notification at the top of Inbox with an action to open the file so you can write them."),
 		default: false,
 		experiment: { mode: 'auto' },
 	},

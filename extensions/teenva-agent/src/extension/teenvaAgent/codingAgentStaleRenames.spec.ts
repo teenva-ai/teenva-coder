@@ -39,7 +39,7 @@ vi.mock('vscode', async importOriginal => {
 			getConfiguration: () => ({
 				get: (key: string) => {
 					switch (key) {
-						case 'teenva.agent.useCopilotLoop': return state.loop;
+						case 'teenva.agent.codingPolicies.enabled': return state.loop;
 						case 'teenva.agent.guards.staleRenames': return state.staleRenames;
 						case 'teenva.agent.guards.finishChecks': return state.finishChecks;
 						default: return undefined;

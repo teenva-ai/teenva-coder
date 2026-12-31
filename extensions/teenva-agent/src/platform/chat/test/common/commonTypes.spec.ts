@@ -30,8 +30,6 @@ describe('getErrorDetailsFromChatFetchError', () => {
 			expect(result.isQuotaExceeded).toBe(true);
 			expect(result.code).toBe('additional_spend_limit_reached');
 			expect(result.message).toContain('additional usage limit');
-			expect(result.message).toContain('Manage Budget');
-			expect(result.message).toContain('https://github.com/settings/copilot/features');
 		});
 
 		test('returns contact admin message for business plan', () => {

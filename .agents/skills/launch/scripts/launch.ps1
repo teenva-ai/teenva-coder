@@ -219,7 +219,7 @@ function Assert-AuthCriticalProfileFiles([string]$destination) {
 	}
 }
 
-function Test-DbHasGitHubAuthenticationSecret([string]$node, [string]$db, [string]$temporaryDb) {
+function Test-DbHasModelSecret([string]$node, [string]$db, [string]$temporaryDb) {
 	if (-not (Test-Path -LiteralPath $db -PathType Leaf)) {
 		return $false
 	}
@@ -231,7 +231,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const db = new DatabaseSync(process.argv[1], { readOnly: true });
 try {
-	const row = db.prepare('SELECT 1 FROM ItemTable WHERE key LIKE ? LIMIT 1').get('secret://%github-authentication%');
+	const row = db.prepare('SELECT 1 FROM ItemTable WHERE key LIKE ? LIMIT 1').get('secret://chat.lm.secret.%');
 	process.stdout.write(row ? 'present' : 'absent');
 } finally {
 	db.close();
@@ -253,7 +253,7 @@ try {
 	}
 }
 
-function Test-SourceHasGitHubAuthenticationSecret([string]$node, [string]$source, [string]$sharedSource, [string]$temporaryDb) {
+function Test-SourceHasModelSecret([string]$node, [string]$source, [string]$sharedSource, [string]$temporaryDb) {
 	# On Windows the GitHub session is APPLICATION_SHARED scoped, so it lives in
 	# the shared-data-dir rather than the profile - see useSharedStorage in
 	# src/vs/platform/secrets/common/secrets.ts. Older profiles may still hold it
@@ -265,7 +265,7 @@ function Test-SourceHasGitHubAuthenticationSecret([string]$node, [string]$source
 
 	$undetermined = $false
 	foreach ($db in $databases) {
-		$result = Test-DbHasGitHubAuthenticationSecret $node $db $temporaryDb
+		$result = Test-DbHasModelSecret $node $db $temporaryDb
 		if ($result -eq $true) {
 			return $true
 		}
@@ -429,7 +429,7 @@ try {
 	$sourceUserDataDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($sourceUserDataDir)
 	$sourceProfileExists = Test-Path -LiteralPath $sourceUserDataDir -PathType Container
 	if (-not $sourceProfileExists) {
-		Write-LaunchError "[launch.ps1] no source profile at $sourceUserDataDir; launching with an empty isolated profile so the user can sign in."
+		Write-LaunchError "[launch.ps1] no source profile at $sourceUserDataDir; launching with an empty isolated profile so the user can set up Teenva AI."
 	}
 
 	$node = Get-UsableNode $repo
@@ -463,15 +463,15 @@ try {
 		# below decide whether a sign-in is actually coming.
 		Write-LaunchError "[launch.ps1] no shared-data-dir at $sourceSharedDataDir; nothing to seed"
 	}
-	$hasGitHubAuthenticationSecret = if ($sourceProfileExists) {
-		Test-SourceHasGitHubAuthenticationSecret $node $sourceUserDataDir $sourceSharedDataDir (Join-Path $runDir 'auth-preflight.vscdb')
+	$hasModelSecret = if ($sourceProfileExists) {
+		Test-SourceHasModelSecret $node $sourceUserDataDir $sourceSharedDataDir (Join-Path $runDir 'auth-preflight.vscdb')
 	} else {
 		$false
 	}
-	if ($hasGitHubAuthenticationSecret -eq $false) {
-		Write-LaunchError "[launch.ps1] WARNING: source profile $sourceUserDataDir has no stored GitHub session; the launched instance will prompt you to sign in."
-		Write-LaunchError 'To pre-authenticate future launches, use .agents\skills\launch\scripts\bootstrap\bootstrap-profile.ps1 after the user chooses the bootstrap option.'
-		Write-LaunchError 'Every future launch copies that profile and inherits the session.'
+	if ($hasModelSecret -eq $false) {
+		Write-LaunchError "[launch.ps1] WARNING: source profile $sourceUserDataDir has no stored model API key; set up Teenva AI in the launched instance."
+		Write-LaunchError 'To prepare future launches, use .agents\skills\launch\scripts\bootstrap\bootstrap-profile.ps1 after the user chooses the bootstrap option.'
+		Write-LaunchError 'Every future launch copies that profile and inherits the setup.'
 	}
 
 	if (-not $sourceProfileExists) {
@@ -483,7 +483,7 @@ try {
 		Write-LaunchError "[launch.ps1] slim copy: $sourceUserDataDir -> $destinationUdd"
 		Copy-ProfileDirectory $sourceUserDataDir $destinationUdd $true
 	}
-	if ($sourceProfileExists -and $hasGitHubAuthenticationSecret -ne $false) {
+	if ($sourceProfileExists -and $hasModelSecret -ne $false) {
 		Assert-AuthCriticalProfileFiles $destinationUdd
 	}
 

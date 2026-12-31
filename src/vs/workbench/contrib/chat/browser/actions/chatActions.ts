@@ -1402,7 +1402,7 @@ export function registerChatActions() {
 
 		constructor() {
 			super({
-				id: 'workbench.action.chat.showExtensionsUsingCopilot',
+				id: 'workbench.action.chat.showExtensionsUsingTeenvaAi',
 				title: localize2('showCopilotUsageExtensions', "Show Extensions using Teenva AI"),
 				f1: true,
 				category: EXTENSIONS_CATEGORY,

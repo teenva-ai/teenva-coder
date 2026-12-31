@@ -23,8 +23,8 @@ The sessions layer sits above `vs/workbench` in the VS Code source code hierarch
 │ contrib/*  │  │ contrib/   │  │                │
 │ (chat,     │  │ providers/ │  │  services/*    │
 │  sessions, │  │ (agentHost,│  │                │
-│  changes,  │  │  copilot,  │  │                │
-│  ...)      │  │  remote)   │  │                │
+│  changes,  │  │  remote)   │  │                │
+│  ...)      │  │            │  │                │
 └─────┬──────┘  └─────┬──────┘  └───────┬────────┘
       │               │                │
       │               │                │

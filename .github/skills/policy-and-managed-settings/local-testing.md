@@ -16,6 +16,6 @@ pnpm run mock-policy-server   # http://127.0.0.1:3000
 
 To test **Agent Runtime Resolution** in **Developer: Policy Diagnostics**, the runtime must fetch the mock itself. Launch Code OSS with `COPILOT_DEBUG_GITHUB_API_URL=http://127.0.0.1:<port>`, a fresh `COPILOT_CACHE_HOME`, and `COPILOT_MANAGED_SETTINGS_CACHE=0`. This does not redirect the workbench's own account-policy fetch (use the proxy setup for both), and the GUI's proxy indicator may stay red; check the live request log instead.
 
-With a preset such as `disable-bypass-permissions`, a new report should show an account, `serverManaged: true`, the preset in the `server` layer, and `source: mixed` when device policy is also set. This verifies diagnostics, not enforcement. The model-free regression is `copilotManagedSettingsAgentHostE2E.integrationTest.ts`.
+With a preset such as `disable-bypass-permissions`, a new report should show an account, `serverManaged: true`, the preset in the `server` layer, and `source: mixed` when device policy is also set. This verifies diagnostics, not enforcement.
 
 Commit only presets known to be valid; edit the body directly for experiments.

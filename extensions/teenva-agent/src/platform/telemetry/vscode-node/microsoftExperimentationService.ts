@@ -134,7 +134,7 @@ class CopilotExtensionsFilterProvider implements IExperimentationFilterProvider 
 		const copilotChatExtensionVersion = packageJson.version;
 		const completionsCoreVersion = packageJson.completionsCoreVersion;
 
-		this._logService.trace(`[CopilotExtensionsFilterProvider]::getFilters Teenva AI Extension Version: ${copilotExtensionversion}, Teenva AI Chat Extension Version: ${copilotChatExtensionVersion}, Completions Core Version: ${completionsCoreVersion}`);
+		this._logService.trace(`[ExtensionsFilterProvider]::getFilters Teenva AI Extension Version: ${copilotExtensionversion}, Teenva AI Chat Extension Version: ${copilotChatExtensionVersion}, Completions Core Version: ${completionsCoreVersion}`);
 		const filters = new Map<string, string>();
 		filters.set(RelatedExtensionsFilter.CopilotRelatedPluginVersionCopilot, copilotExtensionversion);
 		filters.set(RelatedExtensionsFilter.CopilotRelatedPluginVersionCopilotChat, copilotChatExtensionVersion);
@@ -153,7 +153,7 @@ class CopilotCompletionsFilterProvider implements IExperimentationFilterProvider
 				filters.set(key, value);
 			}
 		}
-		this._logService.trace(`[CopilotCompletionsFilterProvider]::getFilters Filters: ${JSON.stringify(Array.from(filters.entries()))}`);
+		this._logService.trace(`[CompletionsFilterProvider]::getFilters Filters: ${JSON.stringify(Array.from(filters.entries()))}`);
 		return filters;
 	}
 }
@@ -239,7 +239,7 @@ export class CopilotAssignmentsFilterProvider implements IExperimentationFilterP
 		private readonly _copilotTokenStore: ICopilotTokenStore,
 		private readonly _logService: ILogService
 	) {
-		this._releaseDate = readReleaseDate(_logService, '[CopilotAssignmentsFilterProvider]::readReleaseDate');
+		this._releaseDate = readReleaseDate(_logService, '[AssignmentsFilterProvider]::readReleaseDate');
 	}
 
 	getFilters(): Map<string, string | undefined> {
@@ -269,7 +269,7 @@ export class CopilotAssignmentsFilterProvider implements IExperimentationFilterP
 		filters.set('github_core_isproxima', token?.isProxima() ? '1' : '0');
 		filters.set('vscode_core_copilotchatextensionversion', trimVersionSuffix(packageJson.version));
 
-		this._logService.trace(`[CopilotAssignmentsFilterProvider]::getFilters Filters: ${JSON.stringify(Array.from(filters.entries()))}`);
+		this._logService.trace(`[AssignmentsFilterProvider]::getFilters Filters: ${JSON.stringify(Array.from(filters.entries()))}`);
 		return filters;
 	}
 }

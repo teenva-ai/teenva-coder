@@ -747,8 +747,8 @@ document.addEventListener('dblclick', event => {
 		return;
 	}
 
-	// Disable double-click to switch editor for .copilotmd files
-	if (documentResource.endsWith('.copilotmd')) {
+	// Disable double-click to switch editor for .teenvamd files
+	if (documentResource.endsWith('.teenvamd')) {
 		return;
 	}
 

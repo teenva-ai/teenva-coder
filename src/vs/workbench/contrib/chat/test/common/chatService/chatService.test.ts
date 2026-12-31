@@ -770,7 +770,7 @@ suite('ChatService', () => {
 		await sent.data.responseCompletePromise;
 		assert.deepStrictEqual({
 			calls: commands.callCount,
-			logged: warning.calledWith('[CopilotSurvey] Failed to signal Copilot harness usage', error),
+			logged: warning.calledWith('[HarnessSurvey] Failed to signal Teenva AI harness usage', error),
 		}, { calls: 1, logged: true });
 	});
 
@@ -3896,10 +3896,10 @@ suite('ChatService', () => {
 
 		instantiationService.stub(IWorkspaceContextService, new TestContextService(testWorkspace(URI.from({ scheme: 'vscode-vfs', authority: 'test', path: '/workspace' }))));
 		instantiationService.stub(IConfigurationService, new TestConfigurationService({
-			'chat.defaultToCopilotHarness': true,
-			'chat.editor.preferCopilotHarness': true,
+			'chat.defaultToTeenvaHarness': true,
+			'chat.editor.preferTeenvaHarness': true,
 			'chat.editor.localAgent.enabled': false,
-			'chat.copilotHarnessIntroduction.mode': 'afterRequest',
+			'chat.teenvaHarnessIntroduction.mode': 'afterRequest',
 		}));
 
 		testDisposables.add(chatAgentService.registerAgent(sessionType, { ...getAgentData(sessionType), isDefault: true }));

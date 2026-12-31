@@ -20,7 +20,7 @@ vi.mock('vscode', async importOriginal => {
 			get workspaceFolders() { return [{ uri: { fsPath: state.root } }]; },
 			get textDocuments() { return state.documents; },
 			fs: {},
-			getConfiguration: () => ({ get: (key: string) => key === 'teenva.agent.useCopilotLoop' ? true : undefined }),
+			getConfiguration: () => ({ get: (key: string) => key === 'teenva.agent.codingPolicies.enabled' ? true : undefined }),
 		},
 		commands: { registerCommand: () => ({ dispose() { } }) },
 	} as Record<string, unknown>;

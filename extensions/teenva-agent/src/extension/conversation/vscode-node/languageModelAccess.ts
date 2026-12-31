@@ -165,7 +165,7 @@ export class CopilotLanguageModelWrapper extends Disposable {
 		const parentTraceContext = internalModelOptions?._otelTraceContext ?? undefined;
 
 		const makeRequest = () => endpoint.makeChatRequest2({
-			debugName: requestPurpose ? `copilotLanguageModelWrapper/${requestPurpose}` : 'copilotLanguageModelWrapper',
+			debugName: requestPurpose ? `languageModelWrapper/${requestPurpose}` : 'languageModelWrapper',
 			messages,
 			finishedCb: callback,
 			location: ChatLocation.Other,

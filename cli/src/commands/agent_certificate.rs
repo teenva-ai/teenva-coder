@@ -24,11 +24,11 @@ pub async fn run(ctx: CommandContext, args: AgentSandboxArgs) -> Result<i32, Any
 		AgentCertificateSubcommand::Status => ("status", None),
 		AgentCertificateSubcommand::Trust { yes } => (
 			"trust",
-			(!yes).then_some("Trust the sandbox CA in this OS user's COPILOT_HOME on this computer? On Windows this changes machine-wide trust. OS authorization may be required."),
+			(!yes).then_some("Trust the sandbox CA in this OS user's agent home on this computer? On Windows this changes machine-wide trust. OS authorization may be required."),
 		),
 		AgentCertificateSubcommand::Remove { yes } => (
 			"remove",
-			(!yes).then_some("Remove OS trust for the sandbox CA in this OS user's COPILOT_HOME on this computer? The stored CA and private key will remain. Proxy connections may fail. On Windows this changes machine-wide trust. OS authorization may be required."),
+			(!yes).then_some("Remove OS trust for the sandbox CA in this OS user's agent home on this computer? The stored CA and private key will remain. Proxy connections may fail. On Windows this changes machine-wide trust. OS authorization may be required."),
 		),
 	};
 	if let Some(confirmation) = confirmation {

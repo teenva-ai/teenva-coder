@@ -4,7 +4,7 @@
 
 ## Scope and authority
 
-Automations schedule or manually start agent sessions through their selected provider. Local and remote Agent Hosts execute through AHP; the opt-in Copilot Cloud provider dispatches user-owned and repository-owned GitHub automations through the Copilot gateway.
+Automations schedule or manually start agent sessions through their selected provider. Local and remote Agent Hosts execute through AHP; an opt-in cloud provider dispatches user-owned and repository-owned GitHub automations through its cloud gateway.
 
 The Agents and editor windows manage definitions, request manual execution, and observe authoritative state through shared chat tools. The Automations catalogue UI remains in the Agents window. Neither window evaluates schedules, elects a window leader, claims runs in browser storage, creates run sessions, sends their first prompts, or recovers their lifecycle. An unavailable or unsupported provider never falls back to browser execution or to another provider.
 
@@ -31,8 +31,8 @@ The Sessions layer direction remains defined by [LAYERS.md](LAYERS.md). Non-prov
 | One provider's Automation interface and observable capabilities | [`ISessionsProviderAutomations`](../workbench/contrib/sessions/common/sessionsProvider.ts) |
 | Injected, multi-provider Automation API | [`IAutomationService`](../workbench/contrib/chat/common/automations/automationService.ts) |
 | Unified catalogue and concrete-provider routing | [`ProviderAutomationService`](../workbench/contrib/sessions/browser/automations/providerAutomationService.ts) |
-| Cloud gate, shared-contract adaptation, and account-scoped identity | [`CloudAutomationStore`](../workbench/contrib/sessions/providers/copilotChatSessions/browser/cloudAutomationStore.ts) |
-| Cloud repository discovery, mutation serialization, and bounded history reads | [`GitHubCloudAutomationStore`](../workbench/contrib/sessions/providers/copilotChatSessions/browser/githubCloudAutomationStore.ts) |
+| Cloud gate, shared-contract adaptation, and account-scoped identity | Cloud provider automation store |
+| Cloud repository discovery, mutation serialization, and bounded history reads | Cloud provider repository store |
 | Connection, feature enablement, and negotiated capability | [`ReconnectableAgentHostAutomationStore`](../workbench/contrib/sessions/providers/agentHost/browser/reconnectableAgentHostAutomationStore.ts) |
 | Definition commands, manual dispatch, and AHP state projection | [`AgentHostAutomationStore`](../workbench/contrib/sessions/providers/agentHost/browser/agentHostAutomationStore.ts) |
 | Manual invocation feedback and observation | [`IAutomationRunner`](../workbench/contrib/chat/common/automations/automationRunner.ts), implemented by [`AutomationRunner`](../workbench/contrib/sessions/browser/automations/automationRunner.ts) |
@@ -191,7 +191,7 @@ To use a different host, explicitly duplicate the definition there. The original
 
 `AgentHostAutomationService` is authoritative as soon as durable host storage is readable. Execution is gated by host feature enablement and current provider availability, not renderer startup or migration flags. Host configuration restores saved Automation enablement before authority initialization, without restoring client-owned approval grants.
 
-Providers may expose model-dependent readiness for unattended execution. While required credentials are missing, the host leaves due schedule cursors unchanged and resumes scheduling when readiness changes. Copilot's readiness covers initially missing credentials and preserves explicitly selected BYOK models when signed-out operation is supported; it does not persist credentials or bypass runtime authorization.
+Providers may expose model-dependent readiness for unattended execution. While required credentials are missing, the host leaves due schedule cursors unchanged and resumes scheduling when readiness changes. The Teenva AI provider is ready once at least one model is available. Readiness checks do not persist credentials or bypass runtime authorization.
 
 The host likewise leaves due schedules and pending scheduled runs waiting while the machine is not fully awake, because work started during sleep or a background (macOS dark) wake stalls when the machine sleeps again. The VS Code main process reports macOS sleep and full wakes to its local host; on a full wake, missed occurrences follow the trigger's misfire policy. After a full wake, scheduled work also waits about 15 seconds for the network to reconnect, and longer while Electron's `net.isOnline()` reports the network offline, but no more than 2 minutes after the wake so an offline machine still runs and fails visibly. The host logs `Scheduled work held after wake` and `released` transitions with their reason. Run Now is never held. Hosts without a wake reporter, such as remote hosts, treat the machine as always fully awake and ready.
 

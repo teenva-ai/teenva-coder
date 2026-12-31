@@ -326,7 +326,7 @@ describe('OpenAIEndpoint - Reasoning Properties', () => {
 				endpoint.interceptBody(body);
 				return body;
 			};
-			const loopOn = { 'teenva.agent.useCopilotLoop': true };
+			const loopOn = { 'teenva.agent.codingPolicies.enabled': true };
 
 			it('sends its earlier reasoning back once and keeps the temperature the user set', () => {
 				const body = bodyFor('teenva-ai', { ...loopOn, 'teenva.agent.temperature': 0.4 });
@@ -337,7 +337,7 @@ describe('OpenAIEndpoint - Reasoning Properties', () => {
 			it.each([
 				['another model', 'test-model', loopOn],
 				['the setting off', 'teenva-ai', { ...loopOn, 'teenva.agent.replayReasoning': false }],
-				['the coding-agent loop off', 'teenva-ai', { 'teenva.agent.useCopilotLoop': false }],
+				['the coding-agent loop off', 'teenva-ai', { 'teenva.agent.codingPolicies.enabled': false }],
 			])('sends no reasoning for %s', (_name, id, settings) => {
 				const [message] = bodyFor(id, settings).messages as ThinkingDataInMessage[];
 				expect(message.reasoning_content).toBeUndefined();

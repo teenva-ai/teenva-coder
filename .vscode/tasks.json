@@ -24,7 +24,7 @@
 		},
 		{
 			"label": "Install & Watch (All)",
-			"detail": "Install dependencies and watch all of VS Code (core, extensions and copilot).",
+			"detail": "Install dependencies and watch all of VS Code (core, extensions and Teenva Agent).",
 			"dependsOn": [
 				"Install Dependencies",
 				"Watch"
@@ -206,7 +206,7 @@
 		{
 			"type": "shell",
 			"command": "pnpm run watch-agentd",
-			"label": "Copilot - Build",
+			"label": "Teenva Agent - Build",
 			"isBackground": true,
 			"presentation": {
 				"reveal": "never",
@@ -241,7 +241,7 @@
 				"Core - Transpile",
 				"Core - Typecheck",
 				"Ext - Build",
-				"Copilot - Build"
+				"Teenva Agent - Build"
 			],
 			"group": {
 				"kind": "build",
@@ -288,7 +288,7 @@
 		{
 			"type": "shell",
 			"command": "pnpm run kill-watch-agentd",
-			"label": "Kill Copilot - Build",
+			"label": "Kill Teenva Agent - Build",
 			"group": "build",
 			"presentation": {
 				"reveal": "never",
@@ -303,7 +303,7 @@
 				"Kill Core - Transpile",
 				"Kill Core - Typecheck",
 				"Kill Ext - Build",
-				"Kill Copilot - Build"
+				"Kill Teenva Agent - Build"
 			],
 			"group": "build",
 			"problemMatcher": []

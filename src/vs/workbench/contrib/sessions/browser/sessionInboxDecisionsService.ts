@@ -23,7 +23,7 @@ import { IStorageService, StorageScope, StorageTarget } from '../../../../platfo
 import { logUnconfiguredSettingExperimentTrigger } from '../../../../platform/telemetry/common/experimentTrigger.js';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../services/chat/common/chatEntitlementService.js';
-import { ICopilotHomeService } from '../../../services/environment/common/copilotHomeService.js';
+import { IPathService } from '../../../../platform/path/common/pathService.js';
 import { IUserDataProfileService } from '../../../services/userDataProfile/common/userDataProfile.js';
 import { IFocusedSessionHostService } from '../../../services/sessions/browser/sessionHost.js';
 import { IChat, ISession, SessionStatus } from '../../../services/sessions/common/session.js';
@@ -141,7 +141,7 @@ export class SessionInboxDecisionsService extends Disposable implements ISession
 		@ISessionsListModelService private readonly sessionsListModelService: ISessionsListModelService,
 		@IChatService private readonly chatService: IChatService,
 		@IFileService private readonly fileService: IFileService,
-		@ICopilotHomeService private readonly copilotHomeService: ICopilotHomeService,
+		@IPathService private readonly pathService: IPathService,
 		@IStorageService private readonly storageService: IStorageService,
 		@IUserDataProfileService private readonly userDataProfileService: IUserDataProfileService,
 		@ILogService private readonly logService: ILogService,
@@ -557,7 +557,7 @@ export class SessionInboxDecisionsService extends Disposable implements ISession
 	private watchInboxFile(reader: IReaderWithStore): void {
 		const store = reader.store.add(new DisposableStore());
 		const token = cancelOnDispose(store);
-		const file = getInboxPrioritiesFile(this.copilotHomeService.home);
+		const file = getInboxPrioritiesFile(this.pathService.userHome({ preferLocal: true }));
 		const watcher = store.add(this.fileService.createWatcher(dirname(file), { recursive: false, excludes: [] }));
 		store.add(watcher.onDidChange(event => {
 			if (event.affects(file)) {

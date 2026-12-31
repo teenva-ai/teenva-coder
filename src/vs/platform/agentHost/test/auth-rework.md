@@ -136,7 +136,7 @@ interface IAuthScheme {
 	 * server to require multiple independent tokens (e.g. one
 	 * per agent provider).
 	 *
-	 * Example: "github" for GitHub Copilot auth.
+	 * Example: "github" for GitHub auth.
 	 */
 	id: string;
 
@@ -281,14 +281,14 @@ interface IAuthStateNotification {
 
 This replaces the implicit "push a token whenever you see an account change" model with an explicit server-driven signal.
 
-## Concrete Example: GitHub Copilot Auth
+## Concrete Example: GitHub Auth
 
-### Server-side (CopilotAgent)
+### Server-side (agent provider)
 
-When the Copilot agent registers, it publishes an auth scheme:
+When an agent provider that needs GitHub registers, it publishes an auth scheme:
 
 ```typescript
-// In CopilotAgent.getAuthSchemes():
+// In the provider's getAuthSchemes():
 [{
 	scheme: 'bearer',
 	id: 'github',
@@ -447,7 +447,7 @@ A future extension could add an `IAuthScheme` with `scheme: 'device_code'` that 
 
 1. **Token validation**: Should the server validate tokens eagerly on `authenticate` (e.g. call a GitHub API endpoint), or defer validation to when a command actually needs it? Eager validation gives better error messages; deferred is simpler and avoids extra network calls.
 
-2. **Per-agent vs. global auth**: The current design has one `resourceMetadata` for the whole server. Should auth schemes be per-agent-provider instead? Per-agent gives finer control (e.g. "Copilot needs GitHub, MockAgent needs nothing") but complicates the protocol. The current proposal uses global metadata with `schemeId` correlation, which the server can internally route to the right agent.
+2. **Per-agent vs. global auth**: The current design has one `resourceMetadata` for the whole server. Should auth schemes be per-agent-provider instead? Per-agent gives finer control (e.g. "one provider needs GitHub, MockAgent needs nothing") but complicates the protocol. The current proposal uses global metadata with `schemeId` correlation, which the server can internally route to the right agent.
 
 3. **Token refresh**: Should the server expose token expiry information so clients can proactively refresh, or rely on `notify/authRequired` to signal when a refresh is needed? Proactive refresh avoids interruptions but requires the server to parse tokens (which it shouldn't have to for opaque tokens).
 

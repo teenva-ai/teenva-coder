@@ -271,7 +271,7 @@ suite('PluginUrlHandler', () => {
 
 	(isWeb ? test : test.skip)('rejects web plugin links before selection, consent, or mutation', async () => {
 		const fixture = createHandler();
-		await fixture.handler.handleURL(uri('/install', 'source=acme/plugins&plugin=my-plugin&harness=copilot'));
+		await fixture.handler.handleURL(uri('/install', 'source=acme/plugins&plugin=my-plugin&harness=teenva'));
 		assert.deepStrictEqual({ picks: fixture.picks.length, dialogs: fixture.dialogs.length, calls: fixture.calls, commands: fixture.commands, errors: fixture.errors }, {
 			picks: 0,
 			dialogs: 0,
@@ -312,7 +312,7 @@ suite('PluginUrlHandler', () => {
 			}
 		}));
 
-		await fixture.handler.handleURL(uri('/add-marketplace', 'ref=acme/plugins&harness=copilot'));
+		await fixture.handler.handleURL(uri('/add-marketplace', 'ref=acme/plugins&harness=teenva'));
 		await refreshed.p;
 		assert.deepStrictEqual({
 			before,
@@ -357,7 +357,7 @@ suite('PluginUrlHandler', () => {
 	for (const isSessionsWindow of [false, true]) {
 		desktopTest(`installs the exact Copilot plugin without a session in a restricted workspace (Agents window: ${isSessionsWindow})`, async () => {
 			const fixture = createHandler({ isSessionsWindow });
-			await fixture.handler.handleURL(uri('/install', 'source=acme%2Fplugins%23feature%2Fbeta&plugin=my-plugin&harness=copilot'));
+			await fixture.handler.handleURL(uri('/install', 'source=acme%2Fplugins%23feature%2Fbeta&plugin=my-plugin&harness=teenva'));
 			assert.deepStrictEqual({ calls: fixture.calls, dialogs: fixture.dialogs.length, errors: fixture.errors }, {
 				calls: [
 					['list', 'teenva', undefined, undefined],
@@ -444,7 +444,7 @@ suite('PluginUrlHandler', () => {
 
 	desktopTest('adds an Awesome Copilot marketplace without using Agent Finder or creating a session', async () => {
 		const fixture = createHandler({ agentFinderAvailable: true });
-		await fixture.handler.handleURL(uri('/add-marketplace', 'ref=github%2Fawesome-copilot&harness=copilot'));
+		await fixture.handler.handleURL(uri('/add-marketplace', 'ref=github%2Fawesome-copilot&harness=teenva'));
 		assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors }, {
 			calls: [
 				['list', 'teenva', undefined, undefined],
@@ -667,7 +667,7 @@ suite('PluginUrlHandler', () => {
 					agentFinderAvailable: true,
 					failure: 'add',
 				});
-				await fixture.handler.handleURL(uri(path, 'source=github%2Fawesome-copilot%23marketplace&ref=github%2Fawesome-copilot%23marketplace&plugin=my-plugin&harness=copilot'));
+				await fixture.handler.handleURL(uri(path, 'source=github%2Fawesome-copilot%23marketplace&ref=github%2Fawesome-copilot%23marketplace&plugin=my-plugin&harness=teenva'));
 				assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors }, {
 					calls: [
 						['list', 'teenva', undefined, undefined],
@@ -690,7 +690,7 @@ suite('PluginUrlHandler', () => {
 	] as const) {
 		desktopTest(`does not substitute ${source} for revision ${revision} (default: ${isDefault}, managed: ${managed})`, async () => {
 			const fixture = createHandler({ existingMarketplaceSource: source, existingMarketplaceIsDefault: isDefault, existingMarketplaceManaged: managed, failure: 'add' });
-			await fixture.handler.handleURL(uri('/install', `source=${encodeURIComponent(`github/awesome-copilot#${revision}`)}&plugin=my-plugin&harness=copilot`));
+			await fixture.handler.handleURL(uri('/install', `source=${encodeURIComponent(`github/awesome-copilot#${revision}`)}&plugin=my-plugin&harness=teenva`));
 			assert.deepStrictEqual({ calls: fixture.calls, errors: fixture.errors.length }, {
 				calls: [
 					['list', 'teenva', undefined, undefined],
@@ -757,7 +757,7 @@ suite('PluginUrlHandler', () => {
 		});
 	}
 
-	for (const query of ['', 'ref=invalid', 'ref=file:///local/repo', 'ref=acme/plugins&ref=evil/plugins', 'ref=acme/plugins&harness=', 'ref=acme/plugins&harness=claude', 'ref=acme/plugins&harness=copilot&harness=vscode']) {
+	for (const query of ['', 'ref=invalid', 'ref=file:///local/repo', 'ref=acme/plugins&ref=evil/plugins', 'ref=acme/plugins&harness=', 'ref=acme/plugins&harness=claude', 'ref=acme/plugins&harness=teenva&harness=vscode']) {
 		test(`rejects invalid marketplace or harness input: ${query}`, async () => {
 			const fixture = createHandler();
 			await fixture.handler.handleURL(uri('/add-marketplace', query));

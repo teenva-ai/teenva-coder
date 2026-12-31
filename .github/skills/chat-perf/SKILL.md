@@ -236,7 +236,7 @@ Launches one VS Code session, sends N messages sequentially, forces GC between e
 ```
 scripts/chat-simulation/
 ├── common/
-│   ├── mock-llm-server.js    # Mock CAPI server matching @vscode/copilot-api URL structure
+│   ├── mock-llm-server.js    # Mock model API server matching the CAPI URL structure
 │   ├── perf-scenarios.js     # Built-in scenario definitions (content, tool-call, multi-turn)
 │   └── utils.js              # Shared: paths, env setup, stats, launch helpers
 ├── config.jsonc              # Default config (baseline version, runs, thresholds)
@@ -255,7 +255,7 @@ The mock LLM server (`common/mock-llm-server.js`) implements the full CAPI URL s
 - `POST /chat/completions` — SSE streaming response matching the scenario
 - Agent, session, telemetry, and token endpoints
 
-The copilot extension connects to this server via `IS_SCENARIO_AUTOMATION=1` mode with `overrideCapiUrl` and `overrideProxyUrl` settings. The `vscode-api-tests` extension must be disabled (`--disable-extension=vscode.vscode-api-tests`) because it contributes a duplicate `copilot` vendor that blocks the real extension's language model provider registration.
+The Teenva Agent extension connects to this server via `IS_SCENARIO_AUTOMATION=1` mode with `overrideCapiUrl` and `overrideProxyUrl` settings. The `vscode-api-tests` extension must be disabled (`--disable-extension=vscode.vscode-api-tests`) because it contributes a duplicate `copilot` vendor that blocks the real extension's language model provider registration.
 
 ### Adding a scenario
 

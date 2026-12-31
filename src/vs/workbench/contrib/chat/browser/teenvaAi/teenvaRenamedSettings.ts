@@ -13,23 +13,42 @@ import { IExtensionService } from '../../../../services/extensions/common/extens
 const PREFIX = 'teenva.agent.';
 const PREFIX_BEFORE_RENAME = 'github.copilot.';
 
+/** Settings that got a new name of their own, mapped from the old name to the new one. */
+const RENAMED_SETTINGS: readonly (readonly [string, string])[] = [
+	['teenva.agent.useCopilotLoop', 'teenva.agent.codingPolicies.enabled'],
+	['teenva.agent.chat.copilotDebugCommand.enabled', 'teenva.agent.chat.teenvaDebugCommand.enabled'],
+	[PREFIX_BEFORE_RENAME + 'chat.copilotDebugCommand.enabled', 'teenva.agent.chat.teenvaDebugCommand.enabled'],
+	['chat.editor.preferCopilotHarness', 'chat.editor.preferTeenvaHarness'],
+	['chat.defaultToCopilotHarness', 'chat.defaultToTeenvaHarness'],
+	['chat.copilotHarnessIntroduction.mode', 'chat.teenvaHarnessIntroduction.mode'],
+];
+
+function createMigration(oldId: string, id: string): ConfigurationMigration {
+	return {
+		key: oldId,
+		migrateFn: (value, valueAccessor) => valueAccessor(id) === undefined
+			? [[id, { value }], [oldId, { value: undefined }]]
+			: [[oldId, { value: undefined }]],
+	};
+}
+
 /**
  * The migrations that move the values of settings from their name before the agent was renamed. A value that
  * is already set under the new name wins.
  */
 export function createRenamedSettingsMigrations(settingIds: Iterable<string>): ConfigurationMigration[] {
 	const migrations: ConfigurationMigration[] = [];
-	for (const id of settingIds) {
-		if (!id.startsWith(PREFIX)) {
-			continue;
+	const renamed = new Set(RENAMED_SETTINGS.map(([, id]) => id));
+	const registered = new Set(settingIds);
+	for (const id of registered) {
+		if (id.startsWith(PREFIX) && !renamed.has(id)) {
+			migrations.push(createMigration(PREFIX_BEFORE_RENAME + id.substring(PREFIX.length), id));
 		}
-		const oldId = PREFIX_BEFORE_RENAME + id.substring(PREFIX.length);
-		migrations.push({
-			key: oldId,
-			migrateFn: (value, valueAccessor) => valueAccessor(id) === undefined
-				? [[id, { value }], [oldId, { value: undefined }]]
-				: [[oldId, { value: undefined }]],
-		});
+	}
+	for (const [oldId, id] of RENAMED_SETTINGS) {
+		if (registered.has(id)) {
+			migrations.push(createMigration(oldId, id));
+		}
 	}
 	return migrations;
 }

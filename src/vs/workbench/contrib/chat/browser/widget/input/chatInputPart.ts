@@ -1598,7 +1598,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 			this._applyProgrammaticLanguageModel(model);
 			return true;
 		}
-		this.logService.warn(`[chat] None of the models "${qualifiedModelNames.join(', ')}" found. Use a model ID or "<name> (<vendor>)", e.g. "GPT-4o (copilot)".`);
+		this.logService.warn(`[chat] None of the models "${qualifiedModelNames.join(', ')}" found. Use a model ID or "<name> (<vendor>)", e.g. "Teenva AI (customendpoint)".`);
 		return false;
 	}
 

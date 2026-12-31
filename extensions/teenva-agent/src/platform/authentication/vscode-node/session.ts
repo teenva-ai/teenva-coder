@@ -20,7 +20,7 @@ async function getAuthSession(providerId: AuthProviderId, defaultScopes: string[
 	} else if (options.forceNewSession) {
 		session = await authentication.getSession(providerId, defaultScopes, {
 			...options,
-			forceNewSession: mixin({ learnMore: URI.parse('https://aka.ms/copilotRepoScope') }, options.forceNewSession),
+			forceNewSession: mixin({ learnMore: URI.parse('https://coder.teenvaai.in/docs') }, options.forceNewSession),
 			clearSessionPreference: true
 		});
 	} else {

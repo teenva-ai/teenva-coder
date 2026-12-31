@@ -181,7 +181,7 @@ const nodeExtHostBuildOptions = {
 		{ in: './src/platform/parser/node/parserWorker.ts', out: 'worker2' },
 		{ in: './src/platform/tokenizer/node/tikTokenizerWorker.ts', out: 'tikTokenizerWorker' },
 		{ in: './src/platform/diff/node/diffWorkerMain.ts', out: 'diffWorker' },
-		{ in: './src/extension/onboardDebug/node/copilotDebugWorker/index.ts', out: 'copilotDebugCommand' },
+		{ in: './src/extension/onboardDebug/node/teenvaDebugWorker/index.ts', out: 'teenvaDebugCommand' },
 		...(shippedBundlesOnly ? [] : [
 			{ in: './src/test-extension.ts', out: 'test-extension' },
 			{ in: './src/sanity-test-extension.ts', out: 'sanity-test-extension' },

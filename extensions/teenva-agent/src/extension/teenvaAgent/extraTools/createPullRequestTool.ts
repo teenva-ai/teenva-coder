@@ -26,7 +26,7 @@ class CreatePullRequestTool implements ICopilotTool<ICreatePullRequestParams> {
 
 	prepareInvocation(options: LanguageModelToolInvocationPrepareOptions<ICreatePullRequestParams>, _token: CancellationToken): ProviderResult<PreparedToolInvocation> {
 		if (!useCopilotAgentLoop()) {
-			return { invocationMessage: 'create_pull_request is off unless teenva.agent.useCopilotLoop is enabled.' };
+			return { invocationMessage: 'create_pull_request is off unless teenva.agent.codingPolicies.enabled is enabled.' };
 		}
 		const blocked = blockedChatMode(options, 'create_pull_request');
 		if (blocked) {

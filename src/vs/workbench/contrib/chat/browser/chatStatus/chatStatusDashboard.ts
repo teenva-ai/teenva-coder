@@ -175,7 +175,7 @@ export class ChatStatusDashboard extends DomWidget {
 			const planName = getChatPlanName(this.chatEntitlementService.entitlement);
 			const headerHost = this.options?.titleHeaderContainer ?? this.element;
 			const header = this.renderHeader(headerHost, this._store, planName, toAction({
-				id: 'workbench.action.manageCopilot',
+				id: 'workbench.action.manageTeenvaAi',
 				label: localize('quotaLabel', "Teenva AI Settings"),
 				tooltip: localize('quotaTooltip', "Teenva AI Settings"),
 				class: ThemeIcon.asClassName(Codicon.settings),

@@ -51,7 +51,7 @@ pnpm run sanity-test --commit 19228f26df517fecbfda96c20956f7c521e072be --quality
 ### Testing Unpublished Builds
 
 By default targets are resolved through `update.code.visualstudio.com`, which only serves published
-builds. Validation builds that never publish — such as the Copilot SDK canary runs — can be tested by
+builds. Validation builds that never publish — such as canary runs — can be tested by
 passing `--artifacts-dir`, which resolves each target from downloaded build pipeline artifacts laid out
 as `<artifacts-dir>/<artifact-name>/<file>`:
 

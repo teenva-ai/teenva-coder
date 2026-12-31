@@ -68,9 +68,9 @@ configurationRegistry.registerConfiguration({
 				},
 			},
 		},
-		'chat.editor.preferCopilotHarness': {
+		'chat.editor.preferTeenvaHarness': {
 			type: 'boolean',
-			description: nls.localize('chat.editor.preferCopilotHarness', "When enabled, uses the Agent Host Teenva AI SDK whenever the local harness would otherwise be selected for a new editor chat session. Claude and Codex selections are unaffected."),
+			description: nls.localize('chat.editor.preferTeenvaHarness', "When enabled, uses the Agent Host Teenva AI SDK whenever the local harness would otherwise be selected for a new editor chat session. Claude and Codex selections are unaffected."),
 			default: false,
 			policy: {
 				name: 'ChatEditorPreferCopilotHarness',
@@ -78,15 +78,15 @@ configurationRegistry.registerConfiguration({
 				minimumVersion: '1.134',
 				localization: {
 					description: {
-						key: 'chat.editor.preferCopilotHarness.policy',
-						value: nls.localize('chat.editor.preferCopilotHarness.policy', "Configure whether Teenva Coder uses the Agent Host Teenva AI SDK instead of the local harness for new editor chat sessions."),
+						key: 'chat.editor.preferTeenvaHarness.policy',
+						value: nls.localize('chat.editor.preferTeenvaHarness.policy', "Configure whether Teenva Coder uses the Agent Host Teenva AI SDK instead of the local harness for new editor chat sessions."),
 					},
 				},
 			},
 		},
-		'chat.defaultToCopilotHarness': {
+		'chat.defaultToTeenvaHarness': {
 			type: 'boolean',
-			description: nls.localize('chat.defaultToCopilotHarness', "When enabled, new editor and panel chat sessions default to the Agent Host Teenva AI SDK instead of the local harness."),
+			description: nls.localize('chat.defaultToTeenvaHarness', "When enabled, new editor and panel chat sessions default to the Agent Host Teenva AI SDK instead of the local harness."),
 			default: false,
 		},
 		'chat.editor.localAgent.enabled': {

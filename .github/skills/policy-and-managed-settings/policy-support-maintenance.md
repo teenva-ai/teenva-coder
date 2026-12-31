@@ -2,7 +2,7 @@
 
 A classification describes enforcement; adding one does not implement enforcement.
 
-- Inventory: `src/vs/platform/agentHost/common/agentHostPolicySupport.ts`, covering Copilot Agent Host on this machine only (not remote hosts, Claude, or Codex).
+- Inventory: `src/vs/platform/agentHost/common/agentHostPolicySupport.ts`, covering the Teenva AI harness on this machine's Agent Host only (not remote hosts, Claude, or Codex).
 - Readiness: `src/vs/platform/agentHost/common/agentHostPolicyReadiness.ts`, which evaluates applied `policyValue` only.
 
 ## Gather evidence
@@ -14,7 +14,7 @@ For each control, trace registration (name, schema, defaults, `policyReference`)
 - **enforced**: honored for all relevant sources and paths in scope.
 - **partial**: name covered and uncovered paths; separate confirmed gaps from unverified runtime enforcement.
 - **notEnforced**: proven not enforced, not merely unaudited.
-- **notApplicable**: outside the Copilot Agent Host contract by explicit scope decision (third-party providers, the retired legacy sandbox device policies). Deprecation alone is not enough.
+- **notApplicable**: outside the Teenva AI harness's Agent Host contract by explicit scope decision (third-party providers, the retired legacy sandbox device policies). Deprecation alone is not enough.
 
 If evidence is insufficient, report it as unverified rather than guessing. Update the inventory, readiness predicates, impacts, report, and tests together.
 
@@ -40,4 +40,4 @@ Readiness is appended after the existing diagnostic sections (`policyDiagnostics
 
 ## Validation
 
-Test absent, permissive, restrictive, partial, and removed values; Local/Copilot rollout with and without gaps; remembered/explicit choices without storage mutation; policy-over-user precedence with real layering; and inventory graduation to enforced. For bridge changes, exercise the bundled runtime with isolated homes and a synthetic model. Run `pnpm run export-policy-data` after inventory or policy changes.
+Test absent, permissive, restrictive, partial, and removed values; Local/Teenva AI harness rollout with and without gaps; remembered/explicit choices without storage mutation; policy-over-user precedence with real layering; and inventory graduation to enforced. For bridge changes, exercise the bundled runtime with isolated homes and a synthetic model. Run `pnpm run export-policy-data` after inventory or policy changes.

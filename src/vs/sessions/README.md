@@ -40,8 +40,8 @@ Do not turn those files into general Sessions guidance.
 | System-wide keybinding ownership in the Agents Window | [SYSTEM_WIDE_KEYBINDING.md](SYSTEM_WIDE_KEYBINDING.md) |
 | Phone layout and mobile components | [MOBILE.md](MOBILE.md) |
 | AI customizations | [AI_CUSTOMIZATIONS.md](AI_CUSTOMIZATIONS.md) |
-| Copilot customizations | [copilot-customizations-spec.md](copilot-customizations-spec.md) |
-| Copilot Chat provider | [COPILOT_CHAT_SESSIONS_PROVIDER.md](../workbench/contrib/sessions/providers/copilotChatSessions/COPILOT_CHAT_SESSIONS_PROVIDER.md) |
+| Agent runtime customization discovery | [agent-customizations-spec.md](agent-customizations-spec.md) |
+| Chat sessions provider | [CHAT_SESSIONS_PROVIDER.md](../workbench/contrib/sessions/providers/copilotChatSessions/CHAT_SESSIONS_PROVIDER.md) |
 | Agent Host provider | [AGENT_HOST_SESSIONS_PROVIDER.md](../workbench/contrib/sessions/providers/agentHost/AGENT_HOST_SESSIONS_PROVIDER.md) |
 | Remote Agent Host provider | [REMOTE_AGENT_HOST_SESSIONS_PROVIDER.md](../workbench/contrib/sessions/providers/remoteAgentHost/REMOTE_AGENT_HOST_SESSIONS_PROVIDER.md) |
 

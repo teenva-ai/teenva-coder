@@ -40,7 +40,7 @@ export class ExtensionStateCommandContribution extends Disposable implements IEx
 		const hasAnySession = !!this._authenticationService.anyGitHubSession;
 		const hasPermissiveSession = !!this._authenticationService.permissiveGitHubSession;
 		const hasCopilotToken = !!this._authenticationService.copilotToken;
-		lines.push(`  Auth: anyGitHubSession=${hasAnySession}, repoGitHubSession=${hasPermissiveSession}, copilotToken=${hasCopilotToken}`);
+		lines.push(`  Auth: anyGitHubSession=${hasAnySession}, repoGitHubSession=${hasPermissiveSession}, aiToken=${hasCopilotToken}`);
 
 		// Username
 		const session = this._authenticationService.anyGitHubSession;

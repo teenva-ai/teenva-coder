@@ -316,7 +316,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 	//#endregion
 
 	private getEntryProps(): IStatusbarEntry {
-		let text = '$(copilot)';
+		let text = '$(robot)';
 		let ariaLabel = localize('chatStatusAria', "Teenva AI status");
 		let kind: StatusbarEntryKind | undefined;
 		const tooltip = this.dashboardTooltip;
@@ -338,7 +338,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 
 			// Disabled
 			if (this.chatEntitlementService.sentiment.disabled || this.chatEntitlementService.sentiment.untrusted) {
-				text = '$(copilot-unavailable)';
+				text = '$(robot)';
 				ariaLabel = localize('copilotDisabledStatus', "Teenva AI disabled");
 			}
 
@@ -351,7 +351,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 			// Quota Exceeded (all tracked plans share the premium chat quota)
 			else if (isTrackedEntitlement(this.chatEntitlementService.entitlement) && isQuotaBlocked(quotas)) {
 				const quotaWarning = localize('chatQuotaExceededStatus', "Quota reached");
-				text = `$(copilot-warning) ${quotaWarning}`;
+				text = `$(robot) ${quotaWarning}`;
 				ariaLabel = quotaWarning;
 				kind = 'prominent';
 			}
@@ -359,7 +359,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 			// Copilot Resumed (limit reset after the user was previously blocked)
 			else if (this.quotaResumeState === 'resumed') {
 				const resumedLabel = localize('chatResumedStatus', "Teenva AI resumed");
-				text = `$(copilot) ${resumedLabel}`;
+				text = `$(robot) ${resumedLabel}`;
 				ariaLabel = resumedLabel;
 				kind = 'prominent';
 			}
@@ -371,7 +371,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 
 			// Completions Snoozed
 			else if (this.completionsService.isSnoozing()) {
-				text = '$(copilot-snooze)';
+				text = '$(robot)';
 				ariaLabel = localize('completionsSnoozedStatus', "Inline suggestions snoozed");
 			}
 		}
@@ -394,7 +394,7 @@ export class ChatStatusBarEntry extends Disposable implements IWorkbenchContribu
 		const signInLabel = localize('signIn', "Sign In");
 		return {
 			name: localize('chatStatus', "Teenva AI Status"),
-			text: showSignInLabel ? `$(copilot) ${signInLabel}` : '$(copilot)',
+			text: showSignInLabel ? `$(robot) ${signInLabel}` : '$(robot)',
 			ariaLabel: showSignInLabel ? signInLabel : localize('chatStatusAria', "Teenva AI status"),
 			command: CHAT_SETUP_ACTION_ID,
 			showInAllWindows: true,

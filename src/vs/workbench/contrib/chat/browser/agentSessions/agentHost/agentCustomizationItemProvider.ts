@@ -735,8 +735,8 @@ export class AgentCustomizationItemProvider extends Disposable implements ICusto
 				continue;
 			}
 			const reason = promptPath.source === PromptFileSource.ConfigWorkspace || promptPath.source === PromptFileSource.ConfigPersonal
-				? localize('hookFromConfiguredLocationNotRunning', "Teenva AI doesn't read hooks from folders added in {0}. Move the file to .github/hooks or ~/.copilot/hooks, and check that its scripts work with Teenva AI.", 'chat.hookFilesLocations')
-				: localize('hookFromUnsupportedLocationNotRunning', "Teenva AI doesn't read hooks from this location. Move the file to .github/hooks or ~/.copilot/hooks, and check that its scripts work with Teenva AI.");
+				? localize('hookFromConfiguredLocationNotRunning', "Teenva AI doesn't read hooks from folders added in {0}. Move the file to .github/hooks or the hooks folder in the agent home, and check that its scripts work with Teenva AI.", 'chat.hookFilesLocations')
+				: localize('hookFromUnsupportedLocationNotRunning', "Teenva AI doesn't read hooks from this location. Move the file to .github/hooks or the hooks folder in the agent home, and check that its scripts work with Teenva AI.");
 			result.push({
 				itemKey: `hook-not-running:${promptPath.uri.toString()}`,
 				uri: promptPath.uri,

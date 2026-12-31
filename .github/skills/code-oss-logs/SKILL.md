@@ -35,7 +35,7 @@ Each timestamped log folder has this structure:
 ```text
 <timestamp>/
 ├── main.log                    # Electron main process (app lifecycle, window management)
-├── agenthost.log               # Agent host process (Copilot agent, model listing, agent sessions)
+├── agenthost.log               # Agent host process (Teenva AI agent, model listing, agent sessions)
 ├── sharedprocess.log           # Shared process (extensions gallery, global services)
 ├── telemetry.log               # Telemetry events
 ├── terminal.log                # Terminal/pty activity
@@ -82,7 +82,7 @@ Follow the returned `clientId` through `[WebPubSubRelayTransport]` and `[RemoteA
 |------------------|-------------------|
 | App startup / crashes | `main.log`, `window1/renderer.log` |
 | Extension issues | `window1/exthost/exthost.log`, `window1/exthost/<publisher.ext>/` |
-| Copilot / agent issues | `agenthost.log`, `window1/exthost/GitHub.copilot-chat/` |
+| Teenva AI / agent issues | `agenthost.log`, `window1/exthost/Teenva.agent-chat/` |
 | Agent host IPC (Agents app) | `window1/output_<timestamp>/agenthost.*.log` |
 | MCP server problems | `window1/mcpServer.*.log` |
 | Terminal problems | `terminal.log`, `ptyhost.log` |
