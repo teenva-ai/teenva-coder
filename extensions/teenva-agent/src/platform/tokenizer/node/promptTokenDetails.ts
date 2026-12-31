@@ -47,10 +47,8 @@ const tagToLabelMapping: Record<string, { category: string; label: string }> = {
 	fileLinkification: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
 	replaceStringInstructions: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
 	applyPatchInstructions: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
-	codebaseToolInstructions: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
 	codeSearchInstructions: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
 	codeSearchToolUseInstructions: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
-	vscodeAPIToolUseInstructions: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
 	searchExtensionToolUseInstructions: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
 	extensionSearchResponseRules: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
 	grounding: { category: PromptTokenCategory.System, label: PromptTokenLabel.SystemInstructions },
@@ -184,8 +182,6 @@ const tagToLabelMapping: Record<string, { category: string; label: string }> = {
 	Response: { category: PromptTokenCategory.UserContext, label: PromptTokenLabel.Messages },
 	request: { category: PromptTokenCategory.UserContext, label: PromptTokenLabel.Messages },
 	// VS Code specific context
-	settings: { category: PromptTokenCategory.UserContext, label: PromptTokenLabel.Messages },
-	command: { category: PromptTokenCategory.UserContext, label: PromptTokenLabel.Messages },
 	currentVSCodeVersion: { category: PromptTokenCategory.UserContext, label: PromptTokenLabel.Messages },
 	releaseNotes: { category: PromptTokenCategory.UserContext, label: PromptTokenLabel.Messages },
 	// Example tags for VS Code participant

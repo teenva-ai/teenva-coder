@@ -7,14 +7,11 @@ import type { Disposable } from 'vscode';
 import * as l10n from '@vscode/l10n';
 import { IExtensionsService } from '../../../platform/extensions/common/extensionsService';
 import { ILogService } from '../../../platform/log/common/logService';
-import { IReviewService } from '../../../platform/review/common/reviewService';
 import { DisposableStore } from '../../../util/vs/base/common/lifecycle';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
 import { Extension } from '../../../vscodeTypes';
 import { API } from '../../githubPullRequest';
 import { GitHubPullRequestTitleAndDescriptionGenerator } from '../../prompt/node/githubPullRequestTitleAndDescriptionGenerator';
-import { GitHubPullRequestReviewerCommentsProvider } from '../../review/node/githubPullRequestReviewerCommentsProvider';
-import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 
 export class GitHubPullRequestProviders implements Disposable {
 	private gitHubExtensionApi: API | undefined;
@@ -23,9 +20,7 @@ export class GitHubPullRequestProviders implements Disposable {
 	constructor(
 		@ILogService protected readonly logService: ILogService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
-		@IReviewService private readonly reviewService: IReviewService,
 		@IExtensionsService private readonly extensionService: IExtensionsService,
-		@IConfigurationService private _configurationService: IConfigurationService,
 	) {
 		this.initializeGitHubPRExtensionApi();
 	}
@@ -47,7 +42,6 @@ export class GitHubPullRequestProviders implements Disposable {
 
 				this.gitHubExtensionApi = extension;
 				this.registerTitleAndDescriptionProvider();
-				this.registerReviewerCommentsProvider();
 			}
 		};
 
@@ -65,12 +59,6 @@ export class GitHubPullRequestProviders implements Disposable {
 			});
 			this.disposables.add(listener);
 		}
-
-		this.disposables.add(this._configurationService.onDidChangeConfiguration(e => {
-			if (e.affectsConfiguration(ConfigKey.ReviewAgent.fullyQualifiedId)) {
-				this.registerReviewerCommentsProvider();
-			}
-		}));
 	}
 
 	private titleAndDescriptionProvider: GitHubPullRequestTitleAndDescriptionGenerator | undefined;
@@ -85,37 +73,6 @@ export class GitHubPullRequestProviders implements Disposable {
 			// This string "Teenva AI" needs to be in here. It's how we an tell which provider to use in the PR extension.
 			this.disposables.add(this.gitHubExtensionApi.registerTitleAndDescriptionProvider(l10n.t('Generate with Teenva AI'), this.titleAndDescriptionProvider));
 			this.logService.info('Successfully registered GitHub PR title and description provider.');
-		} catch (e) {
-			// Catch errors in case there's a breaking API change.
-		}
-	}
-
-	private reviewerCommentsProvider: GitHubPullRequestReviewerCommentsProvider | undefined;
-	private reviewerCommentsRegistration: Disposable | undefined;
-	private async registerReviewerCommentsProvider() {
-		if (!this.gitHubExtensionApi) {
-			return;
-		}
-
-		if (!this.reviewService.isReviewDiffEnabled()) {
-			if (this.reviewerCommentsRegistration) {
-				this.disposables.delete(this.reviewerCommentsRegistration);
-				this.reviewerCommentsRegistration = undefined;
-			}
-			return;
-		}
-
-		if (this.reviewerCommentsRegistration) {
-			return;
-		}
-
-		try {
-			if (!this.reviewerCommentsProvider) {
-				this.reviewerCommentsProvider = this.instantiationService.createInstance(GitHubPullRequestReviewerCommentsProvider);
-			}
-			this.reviewerCommentsRegistration = this.gitHubExtensionApi.registerReviewerCommentsProvider(l10n.t('Teenva AI'), this.reviewerCommentsProvider);
-			this.disposables.add(this.reviewerCommentsRegistration);
-			this.logService.info('Successfully registered GitHub PR reviewer comments provider.');
 		} catch (e) {
 			// Catch errors in case there's a breaking API change.
 		}

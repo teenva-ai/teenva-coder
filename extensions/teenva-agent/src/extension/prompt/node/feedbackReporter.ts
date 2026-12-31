@@ -6,7 +6,6 @@
 import { createServiceIdentifier } from '../../../util/common/services';
 import { constObservable, IObservable } from '../../../util/vs/base/common/observableInternal';
 import { InteractionOutcome, PromptQuery } from '../../inlineChat/node/promptCraftingTypes';
-import { SearchFeedbackKind } from '../../workspaceSemanticSearch/node/semanticSearchTextSearchProvider';
 import { Conversation, Turn } from '../common/conversation';
 
 export const IFeedbackReporter = createServiceIdentifier<IFeedbackReporter>('IFeedbackReporter');
@@ -18,7 +17,6 @@ export interface IFeedbackReporter {
 
 	reportInline(conversation: Conversation, promptQuery: PromptQuery, interactionOutcome: InteractionOutcome): Promise<void>;
 	reportChat(turn: Turn): Promise<void>;
-	reportSearch(kind: SearchFeedbackKind): Promise<void>;
 }
 
 
@@ -32,10 +30,6 @@ export class NullFeedbackReporterImpl implements IFeedbackReporter {
 	}
 
 	async reportChat(turn: Turn): Promise<void> {
-		// nothing
-	}
-
-	async reportSearch(): Promise<void> {
 		// nothing
 	}
 }

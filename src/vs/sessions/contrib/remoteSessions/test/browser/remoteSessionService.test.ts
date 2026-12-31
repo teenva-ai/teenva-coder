@@ -30,7 +30,6 @@ import { PolicyState, RootState } from '../../../../../platform/agentHost/common
 import type { ResolveSessionConfigResult } from '../../../../../platform/agentHost/common/state/protocol/commands.js';
 import { IAgentSubscription } from '../../../../../platform/agentHost/common/state/agentSubscription.js';
 import { ActiveTurn, buildChatUri, ChatState, ChatSummary, ComponentToState, MessageKind, ModelSelection, readSessionSpawnDepth, SessionState, StateComponents, UsageInfo, withSessionSpawnDepth } from '../../../../../platform/agentHost/common/state/sessionState.js';
-import { modelRouterModelId } from '../../../../../platform/agentHost/common/modelRouter.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IFileService, IFileStatWithMetadata } from '../../../../../platform/files/common/files.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
@@ -633,20 +632,6 @@ suite('RemoteSessionService', () => {
 			{ sessionType: 'copilot', modelId: `${offering.sessionTypes[1].chatSessionType}:test-model`, modelConfiguration: config, reported: { provider: 'copilot', id: 'test-model' } },
 			{ sessionType: 'copilot', modelId: undefined, modelConfiguration: undefined, reported: { provider: 'copilot', id: null } },
 		]);
-	});
-
-	test('a source chat on a model router continues on the model the router chose', async () => {
-		const host = new RemoteProvider('host');
-		host.supportsModelConfigurationForCreation = true;
-		const { create, calls, state } = setup([host]);
-		state.sourceChatModel = { id: modelRouterModelId('fast') };
-		state.sourceChatUsage = upcastPartial<UsageInfo>({ _meta: { modelRouted: { router: 'fast', chosenModel: 'test-model', effort: 'high', contextSize: 'long', contextTokens: 1_000_000 } } });
-		const result = await create();
-		assert.deepStrictEqual({ modelId: calls[0].options?.modelId, modelConfiguration: calls[0].options?.modelConfiguration, reported: result.model }, {
-			modelId: `${host.sessionTypes[0].chatSessionType}:test-model`,
-			modelConfiguration: { [ReasoningEffortConfigKey]: 'high', [ContextSizeConfigKey]: 1_000_000 },
-			reported: { provider: 'copilot', id: 'test-model' },
-		});
 	});
 
 	test('a source turn on the host default does not hand on the model of the chat\'s draft', async () => {

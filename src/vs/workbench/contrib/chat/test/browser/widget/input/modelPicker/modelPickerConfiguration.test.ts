@@ -118,7 +118,7 @@ suite('ModelPickerConfiguration', () => {
 		const writes: Record<string, unknown>[] = [];
 		const properties = {
 			reasoningEffort: { type: 'string', group: 'navigation', enum: ['low', 'high'] },
-			autoTier: { type: 'string', group: 'navigation', enum: ['default', 'efficiency', 'balance', 'intelligence', 'fast'] },
+			thinkingLevel: { type: 'string', group: 'navigation', enum: ['low', 'high'] },
 			tier: { type: 'string', group: 'navigation', enum: ['efficiency', 'balance', 'intelligence'] },
 			contextTier: { type: 'string', group: 'tokens', enum: ['default', 'long_context'] },
 			contextSize: { type: 'number', group: 'tokens', enum: [32000, 64000] },
@@ -127,35 +127,16 @@ suite('ModelPickerConfiguration', () => {
 		for (const entries of [Object.entries(properties), Object.entries(properties).reverse()]) {
 			const access: IModelConfigurationAccess = {
 				getModelConfigurationSchema: () => ({ properties: Object.fromEntries(entries) }),
-				getModelConfiguration: () => ({ autoTier: 'fast', tier: 'efficiency' }),
+				getModelConfiguration: () => ({ reasoningEffort: 'low', thinkingLevel: 'high' }),
 				setModelConfiguration: async (_id, values) => { writes.push(values); },
 				getModelConfigurationActions: () => [],
 			};
 			snapshots.push(['navigation', 'tokens'].map(group => getModelConfigProperty(model, access, group)?.key));
-			await setModelConfigValues(model, access, { tier: 'intelligence' });
+			await setModelConfigValues(model, access, { thinkingLevel: 'low' });
 		}
 		assert.deepStrictEqual({ snapshots, writes }, {
-			snapshots: [['tier', 'contextSize'], ['tier', 'contextSize']],
-			writes: [{ tier: 'intelligence' }, { tier: 'intelligence' }],
-		});
-	});
-
-	test('native autoTier keeps fast and omission distinct, without balance or null reset', async () => {
-		const model = createTierModel();
-		const writes: Record<string, unknown>[] = [];
-		let configuration: Record<string, unknown> = {};
-		const access: IModelConfigurationAccess = {
-			getModelConfigurationSchema: () => ({ properties: { autoTier: { type: 'string', group: 'navigation', enum: ['default', 'efficiency', 'balance', 'intelligence', 'fast'] } } }),
-			getModelConfiguration: () => configuration,
-			setModelConfiguration: async (_id, values) => { writes.push(values); configuration = { ...configuration, ...values }; },
-			getModelConfigurationActions: () => [],
-		};
-		const omitted = getModelConfigProperty(model, access, 'navigation')?.value;
-		await setModelConfigValues(model, access, { autoTier: 'fast' });
-		const fast = getModelConfigProperty(model, access, 'navigation')?.value;
-		await setModelConfigValues(model, access, { autoTier: 'default' });
-		assert.deepStrictEqual({ omitted, fast, reset: getModelConfigProperty(model, access, 'navigation')?.value, writes }, {
-			omitted: undefined, fast: 'fast', reset: 'default', writes: [{ autoTier: 'fast' }, { autoTier: 'default' }],
+			snapshots: [['thinkingLevel', 'contextSize'], ['thinkingLevel', 'contextSize']],
+			writes: [{ thinkingLevel: 'low' }, { thinkingLevel: 'low' }],
 		});
 	});
 
@@ -165,8 +146,8 @@ suite('ModelPickerConfiguration', () => {
 			value: 64000,
 			schema: { type: 'number', enum: [32000, 64000], enumDescriptions: ['Standard', 'Extended'], default: 32000, readOnly: true },
 		}), [
-			{ index: 0, value: 32000, label: '32K', description: 'Standard', checked: false, isDefault: true, readOnly: true, unavailable: false },
-			{ index: 1, value: 64000, label: '64K', description: 'Extended', checked: true, isDefault: false, readOnly: true, unavailable: false },
+			{ index: 0, value: 32000, label: '32K', description: 'Standard', checked: false, isDefault: true, readOnly: true },
+			{ index: 1, value: 64000, label: '64K', description: 'Extended', checked: true, isDefault: false, readOnly: true },
 		]);
 	});
 
@@ -250,19 +231,4 @@ suite('ModelPickerConfiguration', () => {
 		});
 	});
 
-	test('a saved tier the routing model no longer offers reads as its default', () => {
-		const model = createTierModel();
-		const original = model.metadata.configurationSchema!;
-		const schema = { ...original, properties: { ...original.properties, tier: { ...original.properties!.tier, enum: ['balanced', 'max'], enumItemLabels: ['Balance', 'Intelligence'] } } };
-		const valueFor = (saved: unknown) => getModelConfigProperty(model, createAccess({ tier: saved }, schema), 'navigation')?.value;
-		assert.deepStrictEqual({ dropped: valueFor('eco'), offered: valueFor('max') }, { dropped: 'balanced', offered: 'max' });
-	});
-
-	test('a saved tier the provider now lists as unavailable reads as its default', () => {
-		const model = createTierModel();
-		const original = model.metadata.configurationSchema!;
-		const schema = { ...original, properties: { ...original.properties, tier: { ...original.properties!.tier, enum: ['balanced', 'max'], enumItemLabels: ['Balance', 'Max'], enumItemDisabled: [false, true] } } };
-		const valueFor = (saved: unknown) => getModelConfigProperty(model, createAccess({ tier: saved }, schema), 'navigation')?.value;
-		assert.deepStrictEqual({ unavailable: valueFor('max'), available: valueFor('balanced') }, { unavailable: 'balanced', available: 'balanced' });
-	});
 });

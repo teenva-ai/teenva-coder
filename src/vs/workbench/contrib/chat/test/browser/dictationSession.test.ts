@@ -54,7 +54,6 @@ suite('DictationSession', () => {
 			get isPreparingModel() { return false; },
 			get isDownloadingModel() { return false; },
 			get modelDownloadProgress() { return undefined; },
-			get currentBackend() { return 'mai' as const; },
 			async switchMicrophone() { return undefined; },
 			async start(_window, surface = 'chat') {
 				currentSurface = surface;

@@ -5,15 +5,12 @@
 
 import { randomUUID } from 'crypto';
 import type { CancellationToken, ChatRequest, ChatResponseStream, LanguageModelToolInformation, Progress } from 'vscode';
-import { IAuthenticationChatUpgradeService } from '../../../platform/authentication/common/authenticationUpgrade';
 import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
 import { IChatHookService } from '../../../platform/chat/common/chatHookService';
 import { ChatFetchResponseType, ChatLocation, ChatResponse } from '../../../platform/chat/common/commonTypes';
 import { ISessionTranscriptService } from '../../../platform/chat/common/sessionTranscriptService';
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
-import { ChatEndpoint } from '../../../platform/endpoint/node/chatEndpoint';
-import { SEARCH_AGENT_FAMILY, SearchAgentChatEndpoint } from '../../../platform/endpoint/node/searchAgentChatEndpoint';
 import { IGitService } from '../../../platform/git/common/gitService';
 import { ILogService } from '../../../platform/log/common/logService';
 import { IChatEndpoint } from '../../../platform/networking/common/networking';
@@ -69,7 +66,6 @@ export class SearchSubagentToolCallingLoop extends ToolCallingLoop<ISearchSubage
 		@IRequestLogger requestLogger: IRequestLogger,
 		@IEndpointProvider private readonly endpointProvider: IEndpointProvider,
 		@IToolsService private readonly toolsService: IToolsService,
-		@IAuthenticationChatUpgradeService authenticationChatUpgradeService: IAuthenticationChatUpgradeService,
 		@ITelemetryService telemetryService: ITelemetryService,
 		@IConfigurationService configurationService: IConfigurationService,
 		@IExperimentationService experimentationService: IExperimentationService,
@@ -79,7 +75,7 @@ export class SearchSubagentToolCallingLoop extends ToolCallingLoop<ISearchSubage
 		@IGitService gitService: IGitService,
 		@IAuthenticationService authenticationService: IAuthenticationService,
 	) {
-		super(options, instantiationService, endpointProvider, logService, requestLogger, authenticationChatUpgradeService, telemetryService, configurationService, experimentationService, chatHookService, sessionTranscriptService, otelService, gitService, authenticationService);
+		super(options, instantiationService, endpointProvider, logService, requestLogger, telemetryService, configurationService, experimentationService, chatHookService, sessionTranscriptService, otelService, gitService, authenticationService);
 	}
 
 	protected override createPromptContext(availableTools: LanguageModelToolInformation[], outputStream: ChatResponseStream | undefined): IBuildPromptContext {
@@ -110,30 +106,6 @@ export class SearchSubagentToolCallingLoop extends ToolCallingLoop<ISearchSubage
 
 	private async resolveEndpoint(): Promise<IChatEndpoint> {
 		const modelName = this._configurationService.getExperimentBasedConfig(ConfigKey.Advanced.SearchSubagentModel, this._experimentationService);
-		const useAgenticProxy = this._configurationService.getExperimentBasedConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, this._experimentationService);
-
-		if (useAgenticProxy) {
-			// Primary gating lives in getAgentTools, which is hidden
-			// when CAPI doesn't advertise the search-agent family. This fallback handles
-			// the secondary cases: races between gating and execution, transient CAPI
-			// errors, and any future caller that invokes the loop without the agent gate
-			try {
-				const allEndpoints = await this.endpointProvider.getAllChatEndpoints();
-				const searchAgentEndpoints = allEndpoints.filter(e => e.family === SEARCH_AGENT_FAMILY);
-				const searchAgentEndpoint = modelName
-					? (searchAgentEndpoints.find(e => e.model === modelName) ?? searchAgentEndpoints[0])
-					: searchAgentEndpoints[0];
-				if (searchAgentEndpoint instanceof ChatEndpoint) {
-					return this.instantiationService.createInstance(SearchAgentChatEndpoint, searchAgentEndpoint.modelMetadata);
-				}
-				this._logService.warn(`Search-agent model not available in CAPI, falling back to main agent endpoint`);
-			} catch (error) {
-				const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-				this._logService.warn(`Failed to get search-agent endpoint from CAPI, falling back to main agent: ${message}`);
-			}
-			return await this.endpointProvider.getChatEndpoint(this.options.request);
-		}
-
 		if (modelName) {
 			try {
 				// The setting is model-name based, so prefer an exact model-id match.
@@ -202,10 +174,6 @@ export class SearchSubagentToolCallingLoop extends ToolCallingLoop<ISearchSubage
 			ToolName.FindTextInFiles,
 			ToolName.ReadFile
 		]);
-		const semanticSearchEnabled = this._configurationService.getExperimentBasedConfig(ConfigKey.Advanced.SubagentSemanticSearchEnabled, this._experimentationService);
-		if (semanticSearchEnabled) {
-			allowedSearchTools.add(ToolName.Codebase);
-		}
 
 		return allTools.filter(tool => allowedSearchTools.has(tool.name as ToolName));
 	}

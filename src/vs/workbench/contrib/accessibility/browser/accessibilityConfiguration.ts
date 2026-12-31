@@ -96,9 +96,6 @@ export const enum AccessibilityVerbositySettingId {
 	SessionDesktop = 'accessibility.verbosity.sessionDesktop',
 	BrowserElementCommenting = 'accessibility.verbosity.browserElementCommenting',
 	ScreenshotTool = 'accessibility.verbosity.screenshotTool',
-	ChatPetAchievements = 'accessibility.verbosity.chatPetAchievements',
-	ChatPetJumpGame = 'accessibility.verbosity.chatPetJumpGame',
-	ChatPlanNudge = 'accessibility.verbosity.chatPlanNudge'
 }
 
 const baseVerbosityProperty: IConfigurationPropertySchema = {
@@ -346,18 +343,6 @@ const configuration: IConfigurationNode = {
 		},
 		[AccessibilityVerbositySettingId.ScreenshotTool]: {
 			description: localize('verbosity.screenshotTool', "Provide information about how to access the screenshot tool accessibility help when the screenshot tool opens."),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ChatPetAchievements]: {
-			description: localize('verbosity.chatPetAchievements', 'Provide information about how to access chat pet achievements accessibility help when the Achievements modal is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ChatPlanNudge]: {
-			description: localize('verbosity.chatPlanNudge', 'Provide information about how to access the Teenva AI plan suggestion accessibility help menu when a suggestion is focused.'),
-			...baseVerbosityProperty
-		},
-		[AccessibilityVerbositySettingId.ChatPetJumpGame]: {
-			description: localize('verbosity.chatPetJumpGame', "Provide information about how to access accessibility help when Blobby's jump game is focused."),
 			...baseVerbosityProperty
 		},
 		'accessibility.signalOptions.volume': {
@@ -811,24 +796,6 @@ const configuration: IConfigurationNode = {
 				'sound': 'on'
 			}
 		},
-		'accessibility.signals.voiceModeStarted': {
-			...signalFeatureBase,
-			'description': localize('accessibility.signals.voiceModeStarted', "Plays a signal - sound (audio cue) and/or announcement (alert) - when voice mode has started."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.voiceModeStarted.sound', "Plays a sound when voice mode has started."),
-					...soundFeatureBase,
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.voiceModeStarted.announcement', "Announces when voice mode has started."),
-					...announcementFeatureBase,
-				}
-			},
-			'default': {
-				'sound': 'on',
-				'announcement': 'auto'
-			}
-		},
 		'accessibility.signals.voiceRecordingStopped': {
 			...defaultNoAnnouncement,
 			'description': localize('accessibility.signals.voiceRecordingStopped', "Plays a sound / audio cue when the voice recording has stopped."),
@@ -840,24 +807,6 @@ const configuration: IConfigurationNode = {
 			},
 			'default': {
 				'sound': 'on'
-			}
-		},
-		'accessibility.signals.voiceModeStopped': {
-			...signalFeatureBase,
-			'description': localize('accessibility.signals.voiceModeStopped', "Plays a signal - sound (audio cue) and/or announcement (alert) - when voice mode has stopped."),
-			'properties': {
-				'sound': {
-					'description': localize('accessibility.signals.voiceModeStopped.sound', "Plays a sound when voice mode has stopped."),
-					...soundFeatureBase,
-				},
-				'announcement': {
-					'description': localize('accessibility.signals.voiceModeStopped.announcement', "Announces when voice mode has stopped."),
-					...announcementFeatureBase,
-				}
-			},
-			'default': {
-				'sound': 'on',
-				'announcement': 'auto'
 			}
 		},
 		'accessibility.signals.dictationDisconnected': {

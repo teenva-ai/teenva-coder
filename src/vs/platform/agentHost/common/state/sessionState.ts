@@ -264,40 +264,6 @@ export interface ITurnTokenTotal {
 	readonly outputTokens: number;
 }
 
-export interface IModelRoutedInfo {
-	/** The key of the router in its model id: its name, for a router in the host's folders. */
-	readonly router: string;
-	/** What the router is shown as, when that is not {@link router}: its display name, or the name of a router a client registered. */
-	readonly routerLabel?: string;
-	/** The chosen route's name, when it has one. A chat stays on a named route by this name. */
-	readonly routeName?: string;
-	readonly chosenModel: string;
-	/**
-	 * The entry of the route's `model` that matched, when it is not the chosen model's id: a family
-	 * such as `opus`, or a model on the user's own key. A chat stays on a route without a name by it,
-	 * so the route can move to a newer model.
-	 */
-	readonly routeReference?: string;
-	/** The user's note on the chosen model, when it decided the pick. */
-	readonly preference?: string;
-	/** The thinking effort the router chose for this turn. */
-	readonly effort?: string;
-	/** The context window the router asked for, when its file sets one and the model offers a choice. */
-	readonly contextSize?: 'default' | 'long';
-	/** That context window in tokens. */
-	readonly contextTokens?: number;
-	/** The turn ran on the model's larger context window, whether the router asked for it or the model defaults to it. */
-	readonly longContext?: boolean;
-	/** The model the router moved off on this turn. */
-	readonly switchedFrom?: string;
-	/** The router had no confident pick and used the user's first model. */
-	readonly defaulted?: boolean;
-	/** The chat stayed on the model it was already running. */
-	readonly kept?: boolean;
-	/** The router routes only a chat's first turn, so later turns keep this pick without being routed. */
-	readonly firstTurnOnly?: boolean;
-}
-
 export interface IAutoModeResolvedInfo {
 	readonly chosenModel: string;
 	readonly reasoningBucket?: 'low' | 'medium' | 'high';

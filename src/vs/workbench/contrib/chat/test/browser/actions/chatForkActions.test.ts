@@ -28,7 +28,6 @@ import { IAgentHostUntitledProvisionalSessionService } from '../../../browser/ag
 import { IAgentSessionsService } from '../../../browser/agentSessions/agentSessionsService.js';
 import { captureForkPromptSourceInput, ForkConversationAction, IForkConversationOptions } from '../../../browser/actions/chatForkActions.js';
 import { ChatViewPaneTarget, IChatWidget, IChatWidgetService } from '../../../browser/chat.js';
-import { IChatPetService } from '../../../browser/chatPetService.js';
 import { ChatSlashCommandsContribution } from '../../../browser/chatSlashCommands.js';
 import { IChatEditorOptions } from '../../../browser/widgetHosts/editor/chatEditor.js';
 import { IChatModelReference, IChatService } from '../../../common/chatService/chatService.js';
@@ -107,7 +106,7 @@ suite('ForkConversationAction', () => {
 			new class extends mock<IChatService>() { }(), configurationService, new class extends mock<IChatWidgetService>() { }(),
 			new class extends mock<IAgentHostService>() { }(), new class extends mock<IAgentHostUntitledProvisionalSessionService>() { }(),
 			new class extends mock<IAgentHostSessionWorkingDirectoryResolver>() { }(), new class extends mock<IWorkspaceContextService>() { }(),
-			new class extends mock<IChatPetService>() { }(), new class extends mock<IWorkbenchEnvironmentService>() { override readonly isSessionsWindow = false; }(),
+			new class extends mock<IWorkbenchEnvironmentService>() { override readonly isSessionsWindow = false; }(),
 			new class extends mock<IAgentHostConnectionsService>() { }(),
 		));
 		assert.deepStrictEqual(forkData?.completionVariants?.map(variant => [variant.label, variant.insertText, variant.argumentHint, variant.executeImmediately, variant.detail ?? forkData?.detail]), [
@@ -350,7 +349,6 @@ suite('ForkConversationAction', () => {
 			new class extends mock<IAgentHostUntitledProvisionalSessionService>() { }(),
 			new class extends mock<IAgentHostSessionWorkingDirectoryResolver>() { }(),
 			new class extends mock<IWorkspaceContextService>() { }(),
-			new class extends mock<IChatPetService>() { }(),
 			new class extends mock<IWorkbenchEnvironmentService>() { override readonly isSessionsWindow = false; }(),
 			new class extends mock<IAgentHostConnectionsService>() { }(),
 		));

@@ -35,7 +35,7 @@ suite('SCM input layout', () => {
 		container.style.width = '300px';
 		container.style.height = '240px';
 
-		type Element = 'repository' | 'input' | 'button' | 'notice';
+		type Element = 'repository' | 'input' | 'button';
 		const delegate: IListVirtualDelegate<Element> = {
 			getHeight: () => 40,
 			getTemplateId: () => 'row'
@@ -44,11 +44,11 @@ suite('SCM input layout', () => {
 			templateId: 'row',
 			renderTemplate: element => append(element, $('div')),
 			renderElement: (node: ITreeNode<Element, void>, _index, element) => {
-				element.className = node.element === 'input' ? 'scm-input' : node.element === 'button' ? 'button-container' : node.element === 'notice' ? 'scm-repository-notice-container' : 'repository';
+				element.className = node.element === 'input' ? 'scm-input' : node.element === 'button' ? 'button-container' : 'repository';
 				element.replaceChildren();
 				if (node.element !== 'repository') {
 					const control = append(element, $('div'));
-					control.className = node.element === 'input' ? 'scm-editor' : node.element === 'button' ? 'monaco-button-dropdown' : 'scm-repository-notice';
+					control.className = node.element === 'input' ? 'scm-editor' : 'monaco-button-dropdown';
 					control.style.width = '100%';
 				}
 			},
@@ -60,8 +60,8 @@ suite('SCM input layout', () => {
 			twistieAdditionalCssClass: element => element === 'repository' ? undefined : 'force-no-twistie'
 		}));
 		tree.layout(240, 300);
-		const children = [{ element: 'input' as const }, { element: 'button' as const }, { element: 'notice' as const }];
-		const insets = () => [...container.querySelectorAll<HTMLElement>('.scm-input, .button-container, .scm-repository-notice-container')].map(element => {
+		const children = [{ element: 'input' as const }, { element: 'button' as const }];
+		const insets = () => [...container.querySelectorAll<HTMLElement>('.scm-input, .button-container')].map(element => {
 			const row = element.closest('.monaco-list-row')!.getBoundingClientRect();
 			const control = element.firstElementChild!.getBoundingClientRect();
 			return [control.left - row.left, row.right - control.right];
@@ -69,11 +69,11 @@ suite('SCM input layout', () => {
 
 		tree.setChildren(null, children);
 		await retry(() => {
-			assert.deepStrictEqual(insets(), [[8, 8], [8, 8], [8, 8]]);
+			assert.deepStrictEqual(insets(), [[8, 8], [8, 8]]);
 			return Promise.resolve();
 		}, 10, 100);
 		tree.setChildren(null, [{ element: 'repository', children }]);
-		assert.deepStrictEqual(insets(), [[23, 4], [23, 4], [23, 4]]);
+		assert.deepStrictEqual(insets(), [[23, 4], [23, 4]]);
 	});
 
 	test('resizes the embedded editor when modern UI changes the input width', async () => {

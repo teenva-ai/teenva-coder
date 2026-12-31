@@ -22,18 +22,14 @@ import { isEqual } from '../../../../../base/common/resources.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { localize } from '../../../../../nls.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
-import { IContextKey, IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
+import { IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
-import { IKeybindingService } from '../../../../../platform/keybinding/common/keybinding.js';
 import { scrollbarShadow } from '../../../../../platform/theme/common/colorRegistry.js';
 import { IThemeService } from '../../../../../platform/theme/common/themeService.js';
 import { IAccessibilityService } from '../../../../../platform/accessibility/common/accessibility.js';
 import { ILogService } from '../../../../../platform/log/common/log.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IWorkbenchLayoutService } from '../../../../services/layout/browser/layoutService.js';
-import { IMicCaptureService } from '../../../chat/browser/voiceClient/micCaptureService.js';
-import { ITtsPlaybackService } from '../../../chat/browser/voiceClient/ttsPlaybackService.js';
-import { IVoiceSessionController, isVoiceSessionActiveForInput } from '../../../chat/browser/voiceClient/voiceSessionController.js';
 import { ServiceCollection } from '../../../../../platform/instantiation/common/serviceCollection.js';
 import { EDITOR_DRAG_AND_DROP_BACKGROUND } from '../../../../common/theme.js';
 import { ChatContentMarkdownRenderer } from '../../../chat/browser/widget/chatContentMarkdownRenderer.js';
@@ -75,8 +71,6 @@ import { ITelemetryService } from '../../../../../platform/telemetry/common/tele
 import { ISessionChatPillsDebugService } from './sessionChatInputToolbarDebug.js';
 import { AGENT_SESSIONS_SCOPED_INPUT_HISTORY_SETTING } from './sessionsChatHistory.js';
 import { activeSessionViewBackground, activeSessionViewForeground, agentsPanelBackground, inactiveSessionViewBackground, inactiveSessionViewForeground } from '../../common/theme.js';
-import { setupVoiceInputDecorations } from './voiceInputDecorations.js';
-import { INewChatVoiceTargetService } from './newChatVoice.js';
 import { ISessionsChatViewStateService } from './chatViewStateService.js';
 import { ExternalSessionBanner } from './externalSessionBanner.js';
 import { ISessionOpenTelemetryService } from '../sessionOpenTelemetryService.js';
@@ -223,7 +217,7 @@ export class NewChatView extends AbstractChatView {
 
 		this.element.classList.add('chat-view-new');
 		this.kind = isNewChatInSession ? 'newChatInSession' : 'newSession';
-		const widgetOptions = { ...options, inputVisible: this._isVisibleObs, petHostPreferred: this._isVisibleObs };
+		const widgetOptions = { ...options, inputVisible: this._isVisibleObs };
 		this._widget = this._register(isNewChatInSession
 			? instantiationService.createInstance(NewChatInSessionWidget, widgetOptions)
 			: instantiationService.createInstance(NewChatWidget, widgetOptions));
@@ -457,30 +451,15 @@ export class ChatView extends AbstractChatView {
 	/** Whether this view occupies the first group in the session's chat grid. */
 	private readonly _isPrimaryObs = observableValue(this, false);
 	private _isSplit = false;
-	/** Observable mirror of {@link _isActive} so the voice overlay can react. */
+	/** Observable mirror of {@link _isActive}. */
 	private readonly _isActiveObs = observableValue<boolean>(this, true);
 
 	/** Whether this view is currently visible. `undefined` so the first push always reaches the widget. */
 	private _isVisible: boolean | undefined;
 	private readonly _isVisibleObs = observableValue(this, false);
 	private _lastLayout: { width: number; height: number } | undefined;
-	private readonly _ownsVoiceSession = derived(this, reader => {
-		const current = this._currentChatResourceObs.read(reader);
-		return isVoiceSessionActiveForInput(
-			this._isActiveObs.read(reader) && !!current && isEqual(current, this.newChatVoiceTargetService.currentVoiceInputResource.read(reader)),
-			this.voiceSessionController.targetSession.read(reader),
-			this.voiceSessionController.hasDraftTarget.read(reader),
-			current,
-		);
-	});
 	private _chatItemHorizontalPadding: number;
 	private readonly _composerOnly: boolean;
-
-	/**
-	 * Per-view mirror of `agentsVoiceInitiatedHere`, scoped above the chat widget.
-	 * Keeps post-connect voice controls anchored to the active session view.
-	 */
-	private readonly _voiceInitiatedHereKey: IContextKey<boolean>;
 
 	constructor(
 		options: IChatViewOptions = {},
@@ -490,14 +469,9 @@ export class ChatView extends AbstractChatView {
 		@IChatSessionsService private readonly chatSessionsService: IChatSessionsService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@ILogService private readonly logService: ILogService,
-		@IKeybindingService private readonly keybindingService: IKeybindingService,
 		@IThemeService private readonly themeService: IThemeService,
 		@IAccessibilityService private readonly accessibilityService: IAccessibilityService,
-		@IVoiceSessionController private readonly voiceSessionController: IVoiceSessionController,
-		@IMicCaptureService private readonly micCaptureService: IMicCaptureService,
-		@ITtsPlaybackService private readonly ttsPlaybackService: ITtsPlaybackService,
 		@ISessionChatPillsDebugService private readonly chatPillsDebugService: ISessionChatPillsDebugService,
-		@INewChatVoiceTargetService private readonly newChatVoiceTargetService: INewChatVoiceTargetService,
 		@ISessionsChatViewStateService private readonly viewStateService: ISessionsChatViewStateService,
 		@ISessionOpenTelemetryService private readonly sessionOpenTelemetryService: ISessionOpenTelemetryService,
 		@IChatOpenDiagnosticsService private readonly chatOpenDiagnosticsService: IChatOpenDiagnosticsService,
@@ -528,15 +502,11 @@ export class ChatView extends AbstractChatView {
 			new ServiceCollection([IContextKeyService, scopedContextKeyService])
 		));
 
-		// Matches `AGENTS_VOICE_INITIATED_HERE` in agentsVoice.contribution.ts.
-		this._voiceInitiatedHereKey = scopedContextKeyService.createKey<boolean>('agentsVoiceInitiatedHere', false);
-
 		this._widget = this._register(scopedInstantiationService.createInstance(
 			ChatWidget,
 			ChatAgentLocation.Chat,
 			undefined,
 			{
-				renderChatPet: options.renderChatPet,
 				filter: options.inputOnly ? () => false : undefined,
 				autoScroll: mode => mode !== ChatModeKind.Ask,
 				renderFollowups: true,
@@ -590,7 +560,7 @@ export class ChatView extends AbstractChatView {
 			sessionResource, completion: getChatRequestOutcome(result),
 		}));
 		this._widget.setMaximumWidth(AGENTS_CENTERED_CONTENT_MAX_WIDTH);
-		this._widget.render(this._widgetContainer, undefined, this._isActiveObs);
+		this._widget.render(this._widgetContainer);
 		const translucentBackground = observeTranslucentSessionViewBackground(this.themeService, this._isActiveObs);
 		this._register(autorun(reader => {
 			this.element.classList.toggle(TRANSLUCENT_SESSION_VIEW_BACKGROUND_CLASS, translucentBackground.read(reader));
@@ -756,10 +726,6 @@ export class ChatView extends AbstractChatView {
 		this._showPills = options.input?.showPills ?? true;
 		this._register(this._chatPills.onDidChangeVisibility(() => this._updateChatPillsVisibility()));
 		this._updateChatPillsVisibility();
-		this._register(this._widget.inputPart.registerChatPetHorizontalPlatformProvider({
-			onDidChange: this._chatPills.onDidChangeChatPetPlatform,
-			getElements: () => this._chatPills.getChatPetPlatformElements(),
-		}));
 		this._register(chatPillsDebugService.register(this._chatPills, this._banners, this._isActiveObs));
 		this._ensureBannersMounted();
 		this._register(this.chatSessionsService.onDidChangeContentProviderSchemes(({ added, removed }) => {
@@ -776,16 +742,6 @@ export class ChatView extends AbstractChatView {
 			if (e.affectsConfiguration(AGENT_SESSIONS_RESPONSE_SELECTION_MENU_SETTING)) {
 				this._selectionSideChatController.setShowOnSelection(this.configurationService.getValue<boolean>(AGENT_SESSIONS_RESPONSE_SELECTION_MENU_SETTING) !== false);
 			}
-		}));
-
-		// Voice transcript overlay + input glow.
-		this._setupVoiceOverlay();
-
-		// An explicit target can own voice in an unfocused, visible split group.
-		this._register(autorun(reader => {
-			const voiceActive = this.voiceSessionController.isConnected.read(reader)
-				|| this.voiceSessionController.isConnecting.read(reader);
-			this._voiceInitiatedHereKey.set(this._isVisibleObs.read(reader) && voiceActive && this._ownsVoiceSession.read(reader));
 		}));
 	}
 
@@ -1525,34 +1481,6 @@ export class ChatView extends AbstractChatView {
 			inputPartElement.insertBefore(comparisonResultNode, bannersNode.nextSibling);
 		}
 	}
-
-	//#region Voice overlay
-
-	/**
-	 * Sets up this view's transcript overlay and input glow, mirroring `ChatViewPane`.
-	 * Shows only while voice is connected and targeting this active session.
-	 */
-	private _setupVoiceOverlay(): void {
-		const inputContainerEl = this._widget.inputPart.inputContainerElement;
-		if (!inputContainerEl) {
-			return;
-		}
-		this._register(setupVoiceInputDecorations({
-			voiceSessionController: this.voiceSessionController,
-			ttsPlaybackService: this.ttsPlaybackService,
-			micCaptureService: this.micCaptureService,
-			configurationService: this.configurationService,
-			keybindingService: this.keybindingService,
-			themeService: this.themeService,
-			accessibilityService: this.accessibilityService,
-		}, {
-			inputContainer: inputContainerEl,
-			isActive: this._isVisibleObs,
-			isOwner: this._ownsVoiceSession,
-		}));
-	}
-
-	//#endregion
 
 	override focus(): void {
 		this._widget.focusInput();

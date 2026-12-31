@@ -46,7 +46,7 @@ suite('Copilot app tool presentation compatibility', () => {
 		{ names: ['show_file'], kind: undefined, completed: 'Showed file' },
 		{ names: ['web_search'], kind: undefined, completed: 'Searched the web' },
 		{ names: ['web_fetch'], kind: undefined, completed: 'Fetched webpage' },
-		{ names: ['sql', 'session_store_sql'], kind: undefined, completed: 'Ran SQL' },
+		{ names: ['sql'], kind: undefined, completed: 'Ran SQL' },
 		{ names: ['tool_search_tool_regex'], kind: undefined, completed: 'Searched tools' },
 		{ names: ['update_todo', 'todowrite'], kind: undefined, completed: 'Updated todo list' },
 		{ names: ['update_profile'], kind: undefined, completed: 'Updated profile' },

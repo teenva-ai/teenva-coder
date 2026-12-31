@@ -26,7 +26,6 @@ import { mainWindow } from '../../../../base/browser/window.js';
 import { ActionBar, ActionsOrientation } from '../../../../base/browser/ui/actionbar/actionbar.js';
 import { BaseActionViewItem, IBaseActionViewItemOptions } from '../../../../base/browser/ui/actionbar/actionViewItems.js';
 import { Action, IAction, Separator, toAction } from '../../../../base/common/actions.js';
-import { equals } from '../../../../base/common/arrays.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
 import { Codicon } from '../../../../base/common/codicons.js';
 import { IHoverService } from '../../../../platform/hover/browser/hover.js';
@@ -35,7 +34,6 @@ import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { registerUpdateTitleBarMenuPlacement } from '../../../../workbench/contrib/update/browser/updateTitleBarEntry.js';
 import { ChatEntitlement, ChatEntitlementService, getChatPlanName, getQuotaReset, getQuotaUsage, IChatEntitlementService, IQuotaSnapshot, QuotaUsageKind } from '../../../../workbench/services/chat/common/chatEntitlementService.js';
 import { ChatStatusDashboard, IChatStatusDashboardOptions } from '../../../../workbench/contrib/chat/browser/chatStatus/chatStatusDashboard.js';
-import { getCodexRateLimitLabel, getCodexRateLimits } from '../../../../workbench/contrib/chat/browser/chatStatus/codexStatusDashboard.js';
 import { HoverPosition } from '../../../../base/browser/ui/hover/hoverWidget.js';
 import { ThemeIcon } from '../../../../base/common/themables.js';
 import { getAccountProfileImageUrl, getAccountTitleBarBadgeKey, getAccountTitleBarState, IAccountTitleBarState, resolveAccountInfo, showsGitHubCopilotDetails } from '../../../browser/accountTitleBarState.js';
@@ -45,19 +43,12 @@ import { ACCOUNTS_AVATAR_SETTING, IAuthenticationService } from '../../../../wor
 import { URI } from '../../../../base/common/uri.js';
 import { IChatDashboardService } from '../../../browser/chatDashboardService.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
-import { createCodexAccountMenuActions, getCodexAccountPlanName, hasSignedInCodexChatGPTAccount, ICodexAccountService, shouldShowCodexAccount, type ICodexAccountViewInfo } from '../../../../workbench/services/agentHost/browser/codexAccountService.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { MANAGE_CHAT_COMMAND_ID } from '../../../../workbench/contrib/chat/common/constants.js';
-import { fromNow, safeIntl } from '../../../../base/common/date.js';
+import { safeIntl } from '../../../../base/common/date.js';
 import { language } from '../../../../base/common/platform.js';
-import { AgentHostCodexAgentEnabledSettingId } from '../../../../platform/agentHost/common/agentService.js';
-import { ICodexAccountRateLimitInfo } from '../../../../platform/agentHost/common/codexAccount.js';
-import { ChatAIDisabledSettingId } from '../../../../platform/chat/common/chatSettings.js';
 import { CHAT_SETUP_ACTION_ID } from '../../../../workbench/contrib/chat/browser/actions/chatActions.js';
 import { AGENTIC_SIGN_IN_COMMAND_ID } from '../../../../workbench/contrib/sessions/common/sessionCommands.js';
-import { SessionsChatPetAchievementBadges } from './chatPetAchievementBadges.js';
-import { CHAT_PET_OPEN_ACHIEVEMENTS_COMMAND_ID } from '../../../../workbench/contrib/chat/browser/chatPetAchievements.js';
-import { CHAT_PET_CHANGE_COLOR_COMMAND_ID } from '../../../../workbench/contrib/chat/browser/chatPetColors.js';
 
 // --- Account Menu Items --- //
 const AccountMenu = AgentsWindowMenus.AccountMenu;
@@ -69,27 +60,10 @@ const PERSONALIZE_ACTION_IDS: readonly string[] = [
 ];
 const SIGN_OUT_ACTION_ID = 'workbench.action.agenticSignOut';
 const accountDateFormatter = safeIntl.DateTimeFormat(language, { month: 'short', day: 'numeric' });
-const accountFullDateFormatter = safeIntl.DateTimeFormat(language, { month: 'short', day: 'numeric', year: 'numeric' });
 const accountTimeFormatter = safeIntl.DateTimeFormat(language, { hour: 'numeric', minute: 'numeric' });
 
 export function shouldShowAccountPanelSummary(state: Pick<IAccountTitleBarState, 'source' | 'kind'>, hasCopilotDashboard: boolean, isAccountLoading: boolean): boolean {
 	return !hasCopilotDashboard && !isAccountLoading && !(state.source === 'copilot' && state.kind === 'prominent');
-}
-
-export function getChatGPTRateLimitResetHover(rateLimit: ICodexAccountRateLimitInfo): string | undefined {
-	if (!rateLimit.resetsAt) {
-		return undefined;
-	}
-	const resetDate = new Date(rateLimit.resetsAt * 1000);
-	if (rateLimit.windowDurationMins !== undefined && rateLimit.windowDurationMins < 24 * 60) {
-		return localize('chatGPTShortLimitResetExact', "Resets at {0}", accountTimeFormatter.value.format(resetDate));
-	}
-	return localize(
-		'chatGPTLongLimitResetExact',
-		"Resets on {0} at {1}",
-		accountFullDateFormatter.value.format(resetDate),
-		accountTimeFormatter.value.format(resetDate),
-	);
 }
 
 // Register the shared VS Code update entry in the Agents left titlebar actions.
@@ -194,8 +168,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 	private container: HTMLElement | undefined;
 	private avatarElement: HTMLImageElement | undefined;
 	private iconElement: HTMLElement | undefined;
-	private codexPanelAvatarElement: HTMLImageElement | undefined;
-	private codexPanelIconElement: HTMLElement | undefined;
 	private labelElement: HTMLElement | undefined;
 	private badgeElement: HTMLElement | undefined;
 	private accountName: string | undefined;
@@ -207,10 +179,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 	private avatarRequestCounter = 0;
 	private currentAvatarUrl: string | undefined;
 	private loadedAvatarUrl: string | undefined;
-	private codexAvatarRequestCounter = 0;
-	private currentCodexAvatarUrl: string | undefined;
-	private loadedCodexAvatarUrl: string | undefined;
-	private lastCodexAccount: ICodexAccountViewInfo;
 	private lastState: ReturnType<typeof getAccountTitleBarState>;
 	private isMenuVisible = false;
 	private lastBadgeKey: string | undefined;
@@ -218,7 +186,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 	private readonly copilotDashboardStore = this._register(new MutableDisposable<DisposableStore>());
 	private readonly clickPanelDisposable = this._register(new MutableDisposable<DisposableStore>());
 	private readonly avatarLoadDisposable = this._register(new MutableDisposable());
-	private readonly codexAvatarLoadDisposable = this._register(new MutableDisposable());
 
 	constructor(
 		action: IAction,
@@ -230,12 +197,10 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 		@IHoverService private readonly hoverService: IHoverService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
 		@IChatEntitlementService private readonly chatEntitlementService: ChatEntitlementService,
-		@ICodexAccountService private readonly codexAccountService: ICodexAccountService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@ICommandService private readonly commandService: ICommandService,
 	) {
 		super(undefined, action, options);
-		this.lastCodexAccount = this.codexAccountService.account;
 		this.lastState = getAccountTitleBarState({
 			isAccountLoading: true,
 			entitlement: this.chatEntitlementService.entitlement,
@@ -249,26 +214,12 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 		this._register(this.chatEntitlementService.onDidChangeSentiment(() => this.renderState()));
 		this._register(this.chatEntitlementService.onDidChangeQuotaExceeded(() => this.renderState()));
 		this._register(this.chatEntitlementService.onDidChangeQuotaRemaining(() => this.renderState()));
-		this._register(this.codexAccountService.onDidChangeAccount(account => {
-			if (hasCodexAccountPanelContentChanged(this.lastCodexAccount, account)) {
-				this.clickPanelDisposable.clear();
-			}
-			this.lastCodexAccount = account;
-			this.refreshCodexAvatar();
-			this.renderState();
-		}));
 		this._register(this.configurationService.onDidChangeConfiguration(event => {
-			if (event.affectsConfiguration(AgentHostCodexAgentEnabledSettingId) || event.affectsConfiguration(ChatAIDisabledSettingId)) {
-				this.clickPanelDisposable.clear();
-				this.renderState();
-			}
 			if (event.affectsConfiguration(ACCOUNTS_AVATAR_SETTING)) {
 				this.refreshAvatar();
-				this.refreshCodexAvatar();
 			}
 		}));
 		this.refreshAccount();
-		this.refreshCodexAvatar();
 	}
 
 	override setFocusable(_focusable: boolean): void {
@@ -384,7 +335,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 		this.badgeElement.classList.toggle('dot-badge-warning', shouldShowDotBadge && state.dotBadge === 'warning');
 		this.badgeElement.classList.toggle('dot-badge-error', shouldShowDotBadge && state.dotBadge === 'error');
 		this.badgeElement.style.display = shouldShowDotBadge ? '' : 'none';
-		this.renderCodexPanelAvatar();
 	}
 
 	private getAvatarAltText(hasLoadedAvatar: boolean): string {
@@ -393,29 +343,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 		}
 
 		return localize('accountAvatarAltFallback', "Account profile image");
-	}
-
-	private getCodexAvatarAltText(): string {
-		return this.codexAccountService.account.email
-			? localize('chatGPTAvatarAlt', "ChatGPT profile image for {0}", this.codexAccountService.account.email)
-			: localize('chatGPTAvatarAltFallback', "ChatGPT profile image");
-	}
-
-	private renderCodexPanelAvatar(): void {
-		if (!this.codexPanelAvatarElement || !this.codexPanelIconElement) {
-			return;
-		}
-		const avatarUrl = this.loadedCodexAvatarUrl;
-		this.codexPanelAvatarElement.classList.toggle('hidden', !avatarUrl);
-		this.codexPanelIconElement.classList.toggle('hidden', !!avatarUrl);
-		this.codexPanelAvatarElement.alt = this.getCodexAvatarAltText();
-		if (avatarUrl) {
-			if (this.codexPanelAvatarElement.src !== avatarUrl) {
-				this.codexPanelAvatarElement.src = avatarUrl;
-			}
-		} else {
-			this.codexPanelAvatarElement.removeAttribute('src');
-		}
 	}
 
 	private refreshAvatar(): void {
@@ -461,57 +388,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 			clearHandlers();
 		};
 		this.avatarLoadDisposable.value = toDisposable(() => {
-			clearHandlers();
-			image.src = '';
-		});
-		image.src = avatarUrl;
-		this.renderState();
-	}
-
-	private refreshCodexAvatar(): void {
-		const account = this.codexAccountService.account;
-		const avatarUrl = this.configurationService.getValue<boolean>(ACCOUNTS_AVATAR_SETTING) && account.status === 'signedIn'
-			? account.profileImageDataUri
-			: undefined;
-		if (avatarUrl === this.currentCodexAvatarUrl) {
-			return;
-		}
-
-		this.currentCodexAvatarUrl = avatarUrl;
-		this.loadedCodexAvatarUrl = undefined;
-		this.codexAvatarLoadDisposable.clear();
-		const requestId = ++this.codexAvatarRequestCounter;
-
-		if (!avatarUrl) {
-			this.renderState();
-			return;
-		}
-
-		const image = new Image();
-		image.referrerPolicy = 'no-referrer';
-		const clearHandlers = () => {
-			image.onload = null;
-			image.onerror = null;
-		};
-		image.onload = () => {
-			if (requestId !== this.codexAvatarRequestCounter) {
-				return;
-			}
-
-			this.loadedCodexAvatarUrl = avatarUrl;
-			this.renderState();
-			clearHandlers();
-		};
-		image.onerror = () => {
-			if (requestId !== this.codexAvatarRequestCounter) {
-				return;
-			}
-
-			this.loadedCodexAvatarUrl = undefined;
-			this.renderState();
-			clearHandlers();
-		};
-		this.codexAvatarLoadDisposable.value = toDisposable(() => {
 			clearHandlers();
 			image.src = '';
 		});
@@ -643,9 +519,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 		const rawActions: IAction[] = [];
 		fillInActionBarActions(menu.getActions(), rawActions);
 		menu.dispose();
-		const codexAccount = this.codexAccountService.account;
-		// Keep agent-specific accounts hidden until the shared account resolves.
-		const codexAccountVisible = !this.isAccountLoading && shouldShowCodexAccount(this.configurationService, true);
 		const partitioned = this.partitionMenuActions(rawActions);
 
 		const identities = append(panel, $('.sessions-account-titlebar-panel-identities'));
@@ -708,88 +581,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 				this.clickPanelDisposable.clear();
 			}));
 			signInActionBar.push(partitioned.signIn, { icon: false, label: true });
-		}
-
-		if (hasSignedInCodexChatGPTAccount(codexAccount, codexAccountVisible)) {
-			const accountSection = append(identities, $('section.sessions-account-titlebar-panel-provider-account', {
-				'aria-label': localize('chatGPTAccountSectionLabel', "ChatGPT account")
-			}));
-			const accountIdentity = append(accountSection, $('.sessions-account-titlebar-panel-provider-identity'));
-			const avatar = append(accountIdentity, $('img.sessions-account-titlebar-panel-provider-avatar', {
-				alt: this.getCodexAvatarAltText(),
-				draggable: 'false',
-			})) as HTMLImageElement;
-			avatar.decoding = 'async';
-			avatar.referrerPolicy = 'no-referrer';
-			const accountIcon = append(accountIdentity, $('span.sessions-account-titlebar-panel-provider-icon', { 'aria-hidden': 'true' }));
-			accountIcon.classList.add(...ThemeIcon.asClassNameArray(Codicon.openai));
-			this.codexPanelAvatarElement = avatar;
-			this.codexPanelIconElement = accountIcon;
-			this.renderCodexPanelAvatar();
-			panelStore.add(toDisposable(() => {
-				if (this.codexPanelAvatarElement === avatar) {
-					this.codexPanelAvatarElement = undefined;
-				}
-				if (this.codexPanelIconElement === accountIcon) {
-					this.codexPanelIconElement = undefined;
-				}
-			}));
-			const accountName = append(accountIdentity, $('.sessions-account-titlebar-panel-provider-name'));
-			accountName.textContent = codexAccount.email ?? localize('chatGPTAccountName', "ChatGPT");
-			const accountActions = append(accountIdentity, $('.sessions-account-titlebar-panel-provider-actions'));
-			const accountActionBar = panelStore.add(new ActionBar(accountActions));
-			actionBars.push(accountActionBar);
-			setupKeyboardActionHover(accountActions, accountActionBar);
-			panelStore.add(accountActionBar.onWillRun(() => {
-				this.hoverService.hideHover(true);
-				this.clickPanelDisposable.clear();
-			}));
-			accountActionBar.push(panelStore.add(new Action(
-				'codex.manageChatGPTModels',
-				localize('manageChatGPTModels', "Manage ChatGPT Models"),
-				ThemeIcon.asClassName(Codicon.openai),
-				true,
-				() => this.commandService.executeCommand(MANAGE_CHAT_COMMAND_ID, '@provider:"ChatGPT"'),
-			)), { icon: true, label: false });
-			for (const action of partitioned.personalize) {
-				accountActionBar.push(action, { icon: true, label: false });
-			}
-			accountActionBar.push(panelStore.add(new Action(
-				'codex.signOutOfChatGPT',
-				localize('signOutOfChatGPT', "Sign Out"),
-				ThemeIcon.asClassName(Codicon.signOut),
-				true,
-				() => this.codexAccountService.signOut(),
-			)), { icon: true, label: false });
-			this.appendChatGPTUsage(accountSection, panelStore);
-		} else {
-			const codexAccountActions = createCodexAccountMenuActions(this.codexAccountService, codexAccountVisible);
-			if (codexAccountActions.length) {
-				const accountSection = append(identities, $('section.sessions-account-titlebar-panel-provider-account.signed-out', {
-					'aria-label': localize('chatGPTAccountSectionLabel', "ChatGPT account")
-				}));
-				const accountIdentity = append(accountSection, $('.sessions-account-titlebar-panel-provider-identity'));
-				const accountIcon = append(accountIdentity, $('span.sessions-account-titlebar-panel-provider-icon', { 'aria-hidden': 'true' }));
-				accountIcon.classList.add(...ThemeIcon.asClassNameArray(Codicon.openai));
-				const signInActions = append(accountIdentity, $('.sessions-account-titlebar-panel-provider-sign-in-actions'));
-				const signInActionBar = panelStore.add(new ActionBar(signInActions));
-				actionBars.push(signInActionBar);
-				panelStore.add(signInActionBar.onWillRun(() => {
-					this.hoverService.hideHover(true);
-					this.clickPanelDisposable.clear();
-				}));
-				for (const action of codexAccountActions) {
-					signInActionBar.push(action instanceof Action ? panelStore.add(action) : action, { icon: false, label: true });
-				}
-			}
-		}
-
-		if (!this.chatEntitlementService.sentiment.hidden) {
-			panelStore.add(this.instantiationService.createInstance(SessionsChatPetAchievementBadges, panel, tab => {
-				this.hoverService.hideHover(true);
-				this.clickPanelDisposable.clear();
-				void this.commandService.executeCommand(tab === 'color' ? CHAT_PET_CHANGE_COLOR_COMMAND_ID : CHAT_PET_OPEN_ACHIEVEMENTS_COMMAND_ID);
-			}));
 		}
 
 		if (this.shouldShowCopilotDashboardHover()) {
@@ -917,33 +708,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 		append(detailRow, $('span.sessions-account-titlebar-panel-provider-usage-label', undefined, localize('copilotCreditsUsedLabel', "Credits used")));
 	}
 
-	private appendChatGPTUsage(accountSection: HTMLElement, panelStore: DisposableStore): void {
-		const account = this.codexAccountService.account;
-		const usage = append(accountSection, $('.sessions-account-titlebar-panel-provider-usage'));
-		const planRow = append(usage, $('.sessions-account-titlebar-panel-provider-metric-row.primary'));
-		append(planRow, $('span.sessions-account-titlebar-panel-provider-plan', undefined, getCodexAccountPlanName(account)));
-		const percentageFormatter = safeIntl.NumberFormat(language, { maximumFractionDigits: 0 });
-		for (const rateLimit of getCodexRateLimits(account)) {
-			const limitLabel = getCodexRateLimitLabel(rateLimit.windowDurationMins);
-			const usedPercentage = percentageFormatter.value.format(rateLimit.usedPercent);
-			const detailRow = append(usage, $('.sessions-account-titlebar-panel-provider-metric-row.secondary'));
-			const description = rateLimit.resetsAt
-				? localize('chatGPTLimitReset', "{0} resets {1}", limitLabel, fromNow(rateLimit.resetsAt * 1000, false, true))
-				: limitLabel;
-			append(detailRow, $('span.sessions-account-titlebar-panel-provider-reset', undefined, description));
-			append(detailRow, $('span.sessions-account-titlebar-panel-provider-usage-value', {
-				'aria-label': localize('chatGPTWindowLimitUsedPercentage', "{0}: {1}% used", limitLabel, usedPercentage),
-			}, localize('chatGPTLimitUsedPercentage', "{0}% used", usedPercentage)));
-
-			const resetHover = getChatGPTRateLimitResetHover(rateLimit);
-			if (resetHover) {
-				detailRow.tabIndex = 0;
-				detailRow.setAttribute('aria-label', localize('chatGPTLimitResetAria', "{0}, {1}% used. {2}", description, usedPercentage, resetHover));
-				panelStore.add(this.hoverService.setupDelayedHover(detailRow, { content: resetHover }, { setupKeyboardEvents: true }));
-			}
-		}
-	}
-
 	private getCopilotResetLabel(quota: IQuotaSnapshot | undefined): string | undefined {
 		const reset = getQuotaReset(quota, this.chatEntitlementService.quotas);
 		if (!reset) {
@@ -1060,18 +824,6 @@ export class TitleBarAccountWidget extends BaseActionViewItem {
 
 		return dashboardElement;
 	}
-}
-
-function hasCodexAccountPanelContentChanged(previous: ICodexAccountViewInfo, current: ICodexAccountViewInfo): boolean {
-	const previousRateLimits = getCodexRateLimits(previous);
-	const currentRateLimits = getCodexRateLimits(current);
-	return previous.status !== current.status
-		|| previous.email !== current.email
-		|| previous.planType !== current.planType
-		|| previous.requiresOpenaiAuth !== current.requiresOpenaiAuth
-		|| previous.authUrl !== current.authUrl
-		|| previous.authUrlNonce !== current.authUrlNonce
-		|| !equals(previousRateLimits, currentRateLimits, (a, b) => a.usedPercent === b.usedPercent && a.windowDurationMins === b.windowDurationMins && a.resetsAt === b.resetsAt);
 }
 
 // --- Register custom view item --- //

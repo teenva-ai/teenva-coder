@@ -327,13 +327,11 @@ function toolCallConfirmation(part: IChatToolInvocation | IChatToolInvocationSer
  * result text seeds the output when the generic result details carry neither.
  * The sub-agent's own turn-by-turn transcript lives in a separate worker chat
  * that has no backend counterpart after import, so only the summary is carried.
- * Phase presentations retain their textual output without a child-chat identity.
  */
 function toolCallResponsePart(part: IChatToolInvocation | IChatToolInvocationSerialized, resourceUris: IAgentHostResourceUriMapper, stats: IImportedConversationStats | undefined): ResponsePart {
 	const invocationMessage = toolMessage(part.invocationMessage, resourceUris);
 	const resultDetails = IChatToolInvocation.resultDetails(part);
 	const subagentData = part.toolSpecificData?.kind === 'subagent' ? part.toolSpecificData : undefined;
-	const phaseStatus = subagentData?.presentation === 'phase' ? subagentData.phaseStatus : undefined;
 
 	let outputText = '';
 	const outputContent: ToolResultContent[] = [];
@@ -364,7 +362,6 @@ function toolCallResponsePart(part: IChatToolInvocation | IChatToolInvocationSer
 			stats.droppedToolOutputs++;
 		}
 	}
-	isError ||= phaseStatus === 'failed' || phaseStatus === 'cancelled';
 	// Fall back to the sub-agent summary when the generic result details are empty.
 	if (!outputText && subagentData?.result) {
 		outputText = subagentData.result;
@@ -402,7 +399,7 @@ function toolCallResponsePart(part: IChatToolInvocation | IChatToolInvocationSer
 		content.push({ type: ToolResultContentType.Text, text: outputText });
 	}
 	content.push(...outputContent);
-	if (subagentData && subagentData.presentation !== 'phase') {
+	if (subagentData) {
 		// Preserve the sub-agent identity as structured content so it renders as a
 		// sub-agent tool call (matching native sessions) and survives the events
 		// round-trip — `buildSessionEventsFromTurns` emits a matching
@@ -432,7 +429,6 @@ function toolCallResponsePart(part: IChatToolInvocation | IChatToolInvocationSer
 			...(isError ? {
 				error: {
 					message: outputText || localize('chat.importConversation.toolFailed', "Tool failed."),
-					...(phaseStatus === 'cancelled' ? { code: 'cancelled' } : {}),
 				}
 			} : {}),
 		} satisfies ToolCallCompletedState,

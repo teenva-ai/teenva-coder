@@ -16,7 +16,7 @@ suite('AI Customization Management Section Registry', () => {
 	test('resolves contributions by active harness', () => {
 		const registrations = store.add(new DisposableStore());
 		const codex = {
-			id: AICustomizationManagementSection.HarnessSettings,
+			id: AICustomizationManagementSection.Extensions,
 			label: 'Codex',
 			icon: Codicon.openai,
 			description: 'Codex settings',
@@ -31,14 +31,10 @@ suite('AI Customization Management Section Registry', () => {
 		registrations.add(aiCustomizationManagementSectionRegistry.register(codex));
 		registrations.add(aiCustomizationManagementSectionRegistry.register(claude));
 
-		assert.strictEqual(aiCustomizationManagementSectionRegistry.get(AICustomizationManagementSection.HarnessSettings, 'codex'), codex);
-		assert.strictEqual(aiCustomizationManagementSectionRegistry.get(AICustomizationManagementSection.HarnessSettings, 'claude'), claude);
-		assert.strictEqual(aiCustomizationManagementSectionRegistry.get(AICustomizationManagementSection.HarnessSettings, 'other'), undefined);
+		assert.strictEqual(aiCustomizationManagementSectionRegistry.get(AICustomizationManagementSection.Extensions, 'codex'), codex);
+		assert.strictEqual(aiCustomizationManagementSectionRegistry.get(AICustomizationManagementSection.Extensions, 'claude'), claude);
+		assert.strictEqual(aiCustomizationManagementSectionRegistry.get(AICustomizationManagementSection.Extensions, 'other'), undefined);
 
 		registrations.dispose();
-	});
-
-	test('keeps pet achievements outside AI Customizations', () => {
-		assert.strictEqual(new Set<string>(Object.values(AICustomizationManagementSection)).has('achievements'), false);
 	});
 });

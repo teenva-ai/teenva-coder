@@ -5,14 +5,12 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { IChatModelInformation } from '../../../../platform/endpoint/common/endpointProvider';
-import { BlockedExtensionService, IBlockedExtensionService } from '../../../../platform/chat/common/blockedExtensionService';
 import { IFetcherService } from '../../../../platform/networking/common/fetcherService';
 import { createFakeResponse } from '../../../../platform/test/node/fetcher';
 import { mock } from '../../../../util/common/test/simpleMock';
 import { TokenizerType } from '../../../../util/common/tokenizer';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
-import { SyncDescriptor } from '../../../../util/vs/platform/instantiation/common/descriptors';
 import { createExtensionUnitTestingServices } from '../../../test/node/services';
 import { OpenAICompatibleLanguageModelChatInformation } from '../abstractLanguageModelChatProvider';
 import { IBYOKStorageService } from '../byokStorageService';
@@ -26,7 +24,6 @@ class TestOpenAIProvider extends OAIBYOKLMProvider {
 
 function createProvider(store: DisposableStore, fetcher: IFetcherService): TestOpenAIProvider {
 	const services = store.add(createExtensionUnitTestingServices());
-	services.define(IBlockedExtensionService, new SyncDescriptor(BlockedExtensionService));
 	services.set(IFetcherService, fetcher);
 	const accessor = store.add(services.createTestingAccessor());
 	return accessor.get(IInstantiationService).createInstance(TestOpenAIProvider, {}, new class extends mock<IBYOKStorageService>() {
@@ -82,22 +79,7 @@ describe('applyOpenAIProviderConfig', () => {
 	});
 });
 
-describe('OpenAI voice credential lifecycle', () => {
-	it('forgets a removed key instead of retaining its live-session authority', async () => {
-		const store = new DisposableStore();
-		try {
-			const provider = createProvider(store, new class extends mock<IFetcherService>() {
-				override async fetch() { return createFakeResponse(200, { data: [] }); }
-			}());
-			await provider.discover('old-key');
-			const configured = provider.apiKey;
-			await provider.discover(undefined);
-			expect({ configured, removed: provider.apiKey }).toEqual({ configured: 'old-key', removed: undefined });
-		} finally {
-			store.dispose();
-		}
-	});
-
+describe('OpenAI model discovery cache', () => {
 	it('reuses silent discovery across default-group probes but refreshes for expiry, a new key, explicit discovery, or updated metadata', async () => {
 		const store = new DisposableStore();
 		vi.useFakeTimers({ toFake: ['Date'] });
@@ -122,7 +104,7 @@ describe('OpenAI voice credential lifecycle', () => {
 			await provider.discover(undefined);
 			await provider.discover('second-key');
 			counts.push(fetcher.fetch.mock.calls.length);
-			expect({ counts, apiKey: provider.apiKey }).toEqual({ counts: [1, 1, 2, 3, 3, 4, 5, 5], apiKey: 'second-key' });
+			expect(counts).toEqual([1, 1, 2, 3, 3, 4, 5, 5]);
 		} finally {
 			vi.useRealTimers();
 			store.dispose();

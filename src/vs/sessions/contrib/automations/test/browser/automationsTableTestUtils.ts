@@ -26,7 +26,6 @@ import { AutomationCatalogueState, IAutomationProviderConfiguration, IAutomation
 import { IChatService } from '../../../../../workbench/contrib/chat/common/chatService/chatService.js';
 import { IAgentPluginService } from '../../../../../workbench/contrib/chat/common/plugins/agentPluginService.js';
 import { IChatModel } from '../../../../../workbench/contrib/chat/common/model/chatModel.js';
-import { IVoicePlaybackService } from '../../../../../workbench/contrib/chat/common/voicePlaybackService.js';
 import { IChatSessionAttentionService } from '../../../../../workbench/contrib/chat/common/sessionObserver/chatSessionObserver.js';
 import { Menus } from '../../../../../workbench/contrib/sessions/browser/menus.js';
 import { ISessionsListModelService } from '../../../../../workbench/contrib/sessions/browser/sessionsListModelService.js';
@@ -88,10 +87,6 @@ export function setupModalHistoryServices(instantiationService: TestInstantiatio
 		override getProviders() { return []; }
 	}());
 	instantiationService.stub(IChatSessionAttentionService, new class extends mock<IChatSessionAttentionService>() { override readonly onDidChangeAttention = Event.None; override getAttention() { return undefined; } }());
-	instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-		override readonly pendingResponseVersion = constObservable(0);
-		override hasPendingResponse() { return false; }
-	}());
 	instantiationService.stub(IAgentHostConnectionsService, new class extends mock<IAgentHostConnectionsService>() { }());
 	instantiationService.stub(createDecorator<object>('agentSessions'), { model: { observeSession: () => constObservable(undefined) } });
 	const opened: { resource: string; options: OpenOptions | undefined }[] = [];

@@ -4,10 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 import { BasePromptElementProps, Chunk, PromptElement, PromptSizing, TextChunk, useKeepWith } from '@vscode/prompt-tsx';
 import { CancellationToken, LanguageModelDataPart, LanguageModelPromptTsxPart, LanguageModelTextPart, LanguageModelToolInvocationOptions, LanguageModelToolInvocationPrepareOptions, LanguageModelToolResult, lm, PreparedToolInvocation, ProviderResult } from 'vscode';
-import { FileChunkAndScore } from '../../../platform/chunking/common/chunk';
 import { ILogService } from '../../../platform/log/common/logService';
-import { UrlChunkEmbeddingsIndex } from '../../../platform/urlChunkSearch/node/urlChunkEmbeddingsIndex';
-import { Lazy } from '../../../util/vs/base/common/lazy';
 import { URI } from '../../../util/vs/base/common/uri';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
 import { isImageDataPart } from '../../conversation/common/languageModelChatMessageHelpers';
@@ -27,12 +24,6 @@ interface IFetchWebPageParams {
  */
 const internalToolName = 'vscode_fetchWebPage_internal';
 
-interface WebPageChunkResult {
-	uri: URI;
-	chunks: FileChunkAndScore[];
-	sumScore: number;
-}
-
 interface WebPageRawResult {
 	uri: URI;
 	content: string;
@@ -44,18 +35,14 @@ interface WebPageImageResult {
 }
 
 /**
- * A thin wrapper tool to provide indexing & prompt-tsx priority on top of the internal tool.
+ * A thin wrapper tool to provide prompt-tsx priority on top of the internal tool.
  */
 class FetchWebPageTool implements ICopilotTool<IFetchWebPageParams> {
-
-	private readonly _index: Lazy<UrlChunkEmbeddingsIndex>;
 
 	constructor(
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 		@ILogService private readonly _logService: ILogService
-	) {
-		this._index = new Lazy(() => _instantiationService.createInstance(UrlChunkEmbeddingsIndex));
-	}
+	) { }
 
 	public static readonly toolName = ToolName.FetchWebPage;
 	public static readonly nonDeferred = true;
@@ -85,7 +72,7 @@ class FetchWebPageTool implements ICopilotTool<IFetchWebPageParams> {
 		}
 
 		const invalidUrls: string[] = [];
-		const validTextContent: Array<{ readonly uri: URI; readonly content: string }> = [];
+		const unrankedWebPages: WebPageRawResult[] = [];
 		const imageResults: WebPageImageResult[] = [];
 
 		for (let i = 0; i < encodedUrls.length; i++) {
@@ -94,16 +81,16 @@ class FetchWebPageTool implements ICopilotTool<IFetchWebPageParams> {
 				const contentPart = content[i];
 
 				if (options.model?.capabilities.supportsImageToText && isImageDataPart(contentPart)) {
-					// Handle image data - don't chunk it, just pass it through
+					// Handle image data - just pass it through
 					imageResults.push({ uri, imagePart: contentPart });
 				} else if (contentPart instanceof LanguageModelTextPart) {
-					// Handle text content - this will be chunked
-					validTextContent.push({ uri, content: contentPart.value });
+					// Handle text content
+					unrankedWebPages.push({ uri, content: contentPart.value });
 				} else {
 					// Handle other data parts as text if they have a value property
 					const textValue = (contentPart as any).value;
 					if (typeof textValue === 'string') {
-						validTextContent.push({ uri, content: textValue });
+						unrankedWebPages.push({ uri, content: textValue });
 					} else {
 						this._logService.warn(`Unsupported content type at index ${i}: ${encodedUrls[i]}`);
 						invalidUrls.push(encodedUrls[i]);
@@ -115,36 +102,10 @@ class FetchWebPageTool implements ICopilotTool<IFetchWebPageParams> {
 			}
 		}
 
-		const filesAndTheirChunks = await this._index.value.findInUrls(
-			validTextContent,
-			options.input.query ?? '',
-			token
-		);
-
-		const webPageResults = new Array<WebPageChunkResult>();
-		const unrankedWebPages = new Array<WebPageRawResult>();
-		if (filesAndTheirChunks) {
-			for (let i = 0; i < validTextContent.length; i++) {
-				const file = validTextContent[i];
-				const chunks = filesAndTheirChunks[i];
-				const sumScore = chunks.reduce((acc, chunk) => acc + (chunk.distance?.value ?? 0), 0);
-				webPageResults.push({ uri: file.uri, chunks, sumScore });
-			}
-			// Sort by sumScore descending
-			webPageResults.sort((a, b) => b.sumScore - a.sumScore);
-		} else {
-			// Embeddings unavailable (e.g. user has no GitHub session). Fall back to
-			// returning the raw fetched content so the user still gets value from the
-			// already-completed fetch (see https://github.com/microsoft/vscode/issues/320070).
-			for (const file of validTextContent) {
-				unrankedWebPages.push({ uri: file.uri, content: file.content });
-			}
-		}
-
 		const element = await renderPromptElementJSON(
 			this._instantiationService,
 			WebPageResults,
-			{ webPageResults, unrankedWebPages, imageResults, invalidUrls },
+			{ unrankedWebPages, imageResults, invalidUrls },
 			options.tokenizationOptions,
 			token
 		);
@@ -156,7 +117,6 @@ class FetchWebPageTool implements ICopilotTool<IFetchWebPageParams> {
 ToolRegistry.registerTool(FetchWebPageTool);
 
 interface WebPageResultsProps extends BasePromptElementProps {
-	webPageResults: WebPageChunkResult[];
 	unrankedWebPages: WebPageRawResult[];
 	imageResults: WebPageImageResult[];
 	invalidUrls: string[];
@@ -165,9 +125,6 @@ interface WebPageResultsProps extends BasePromptElementProps {
 class WebPageResults extends PromptElement<WebPageResultsProps, void> {
 	render(_state: void, _sizing: PromptSizing) {
 		return <>
-			{
-				this.props.webPageResults.map(result => <WebPageContentChunks uri={result.uri} chunks={result.chunks} passPriority />)
-			}
 			{
 				this.props.unrankedWebPages.map(result => <WebPageRawContent uri={result.uri} content={result.content} passPriority />)
 			}
@@ -181,56 +138,9 @@ class WebPageResults extends PromptElement<WebPageResultsProps, void> {
 	}
 }
 
-interface WebPageContentChunksProps extends BasePromptElementProps {
-	uri: URI;
-	chunks: FileChunkAndScore[];
-}
-
 interface WebPageImageProps extends BasePromptElementProps {
 	uri: URI;
 	imagePart: LanguageModelDataPart;
-}
-
-class WebPageContentChunks extends PromptElement<WebPageContentChunksProps, void> {
-	private static readonly PRIORITY_BASE = 1000;
-	private static readonly DEFAULT_SCORE = 0;
-
-	render(_state: void, _sizing: PromptSizing) {
-
-		// First, create a sorted array of scores to determine ranks
-		const scores = this.props.chunks.map(chunk => chunk.distance?.value ?? WebPageContentChunks.DEFAULT_SCORE);
-		scores.sort((a, b) => b - a);
-
-		// Create map of score to rank
-		const scoreToRank = new Map<number, number>();
-		scores.forEach((score, index) => {
-			if (!scoreToRank.has(score)) {
-				scoreToRank.set(score, index);
-			}
-		});
-
-		// Assign rank-based priorities without changing chunk order
-		const chunksWithRankPriorities = this.props.chunks.map(chunk => {
-			const score = chunk.distance?.value ?? WebPageContentChunks.DEFAULT_SCORE;
-			const rank = scoreToRank.get(score) ?? WebPageContentChunks.PRIORITY_BASE;
-			return {
-				...chunk,
-				rankPriority: WebPageContentChunks.PRIORITY_BASE - rank // Higher rank (lower index) gets higher priority
-			};
-		});
-
-		const KeepWith = useKeepWith();
-		return <Chunk passPriority>
-			<KeepWith>
-				<TextChunk>Here is some relevant context from the web page {this.props.uri.toString()}:</TextChunk>
-			</KeepWith>
-			<KeepWith passPriority>
-				{
-					chunksWithRankPriorities.map(c => <TextChunk priority={c.rankPriority}>{c.chunk.text}</TextChunk>)
-				}
-			</KeepWith>
-		</Chunk>;
-	}
 }
 
 class WebPageImage extends PromptElement<WebPageImageProps, void> {

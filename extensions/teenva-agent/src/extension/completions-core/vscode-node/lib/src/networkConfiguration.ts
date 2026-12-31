@@ -6,7 +6,7 @@ import { IAuthenticationService } from '../../../../../platform/authentication/c
 import { ICAPIClientService } from '../../../../../platform/endpoint/common/capiClient';
 import { ServicesAccessor } from '../../../../../util/vs/platform/instantiation/common/instantiation';
 import { CopilotToken } from './auth/copilotTokenManager';
-import { BuildInfo, ConfigKey, ConfigKeyType, getConfig } from './config';
+import { ConfigKey, ConfigKeyType, getConfig } from './config';
 import { ICompletionsRuntimeModeService } from './util/runtimeMode';
 import { joinPath } from './util/uri';
 
@@ -56,10 +56,6 @@ function getEndpointOverrideUrl(accessor: ServicesAccessor, endpoint: keyof Serv
 				[ConfigKey.DebugOverrideProxyUrl, ConfigKey.DebugOverrideProxyUrlLegacy],
 				[ConfigKey.DebugTestOverrideProxyUrl, ConfigKey.DebugTestOverrideProxyUrlLegacy]
 			);
-		case 'origin-tracker':
-			if (!BuildInfo.isProduction()) {
-				return urlConfigOverride(accessor, [ConfigKey.DebugSnippyOverrideUrl]);
-			}
 	}
 }
 

@@ -10,7 +10,6 @@ import { URI } from '../../../../../base/common/uri.js';
 import { migrateLegacyTerminalToolSpecificData } from '../../common/chat.js';
 import { IChatModel, IChatResponseModel } from '../../common/model/chatModel.js';
 import { ConfirmedReason, IChatService, IChatTerminalToolInvocationData, IChatToolInvocation, ToolConfirmKind } from '../../common/chatService/chatService.js';
-import { ConfirmationOptionKind } from '../../../../../platform/agentHost/common/state/protocol/channels-chat/state.js';
 import { ILanguageService } from '../../../../../editor/common/languages/language.js';
 
 /**
@@ -161,13 +160,7 @@ export class AgentSessionApprovalModel extends Disposable {
 						}
 
 						const selectedButton = part.toolSpecificData?.kind === 'modifiedFilesConfirmation' ? part.toolSpecificData.options[0] : undefined;
-						// A connector suggestion only connects when its Connect option is chosen, which Allow stands for here.
-						const approveOption = part.toolSpecificData?.kind === 'connectorSuggestion'
-							? IChatToolInvocation.getConfirmationMessages(part)?.customOptions?.find(option => option.kind === ConfirmationOptionKind.Approve)
-							: undefined;
-						const reason: ConfirmedReason = approveOption
-							? { type: ToolConfirmKind.UserAction, selectedButton: approveOption.id, selectedButtonKind: approveOption.kind }
-							: { type: ToolConfirmKind.UserAction, ...(selectedButton ? { selectedButton } : {}) };
+						const reason: ConfirmedReason = { type: ToolConfirmKind.UserAction, ...(selectedButton ? { selectedButton } : {}) };
 						setIfChanged({
 							approvalId: part.toolCallId,
 							kind,

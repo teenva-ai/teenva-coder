@@ -82,7 +82,7 @@ describe('createResponsesRequestBody tools', () => {
 	beforeEach(() => {
 		disposables = new DisposableStore();
 		services = createPlatformServices(disposables);
-		const coreNonDeferred = new Set(['read_file', 'list_dir', 'grep_search', 'semantic_search', 'file_search',
+		const coreNonDeferred = new Set(['read_file', 'list_dir', 'grep_search', 'file_search',
 			'replace_string_in_file', 'create_file', 'run_in_terminal', 'get_terminal_output',
 			'get_errors', 'manage_todo_list', 'runSubagent', 'search_subagent', 'execution_subagent',
 			'runTests', 'tool_search', 'view_image', 'fetch_webpage']);

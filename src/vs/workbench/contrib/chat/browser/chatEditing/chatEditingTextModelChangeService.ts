@@ -29,9 +29,8 @@ import { AccessibilitySignal, IAccessibilitySignalService } from '../../../../..
 import { editorSelectionBackground } from '../../../../../platform/theme/common/colorRegistry.js';
 import { ICellEditOperation } from '../../../notebook/common/notebookCommon.js';
 import { ModifiedFileEntryState } from '../../common/editing/chatEditingService.js';
-import { IChatEditMetadata, IChatResponseModel } from '../../common/model/chatModel.js';
+import { IChatResponseModel } from '../../common/model/chatModel.js';
 import { ChatAgentLocation } from '../../common/constants.js';
-import { getAutoModelTier } from '../../common/languageModels.js';
 import { IDocumentDiff2 } from './chatEditingCodeEditorIntegration.js';
 import { pendingRewriteMinimap } from './chatEditingModifiedFileEntry.js';
 import { chatSessionResourceToId } from '../../common/model/chatUri.js';
@@ -187,7 +186,7 @@ export class ChatEditingTextModelChangeService extends Disposable {
 		return diff ? diff.identical : false;
 	}
 
-	async acceptAgentEdits(resource: URI, textEdits: (TextEdit | ICellEditOperation)[], isLastEdits: boolean, responseModel: IChatResponseModel | undefined, metadata: IChatEditMetadata): Promise<{ rewriteRatio: number; maxLineNumber: number }> {
+	async acceptAgentEdits(resource: URI, textEdits: (TextEdit | ICellEditOperation)[], isLastEdits: boolean, responseModel: IChatResponseModel | undefined): Promise<{ rewriteRatio: number; maxLineNumber: number }> {
 
 		assertType(textEdits.every(TextEdit.isTextEdit), 'INVALID args, can only handle text edits');
 		assert(isEqual(resource, this.modifiedModel.uri), ' INVALID args, can only edit THIS document');
@@ -196,7 +195,7 @@ export class ChatEditingTextModelChangeService extends Disposable {
 		let maxLineNumber = 0;
 		let rewriteRatio = 0;
 
-		const source = this._createEditSource(responseModel, metadata);
+		const source = this._createEditSource(responseModel);
 
 		if (isAtomicEdits) {
 			// EDIT and DONE
@@ -269,7 +268,7 @@ export class ChatEditingTextModelChangeService extends Disposable {
 		return { rewriteRatio, maxLineNumber };
 	}
 
-	private _createEditSource(responseModel: IChatResponseModel | undefined, metadata: IChatEditMetadata) {
+	private _createEditSource(responseModel: IChatResponseModel | undefined) {
 
 		if (!responseModel) {
 			return EditSources.unknown({ name: 'editSessionUndoRedo' });
@@ -279,7 +278,6 @@ export class ChatEditingTextModelChangeService extends Disposable {
 		const agent = responseModel.agent;
 		const data = {
 			modelId: request?.modelId,
-			autoTier: getAutoModelTier(request?.modelId, metadata.autoTier),
 			requestId: responseModel.requestId,
 			sessionId: chatSessionResourceToId(responseModel.session.sessionResource),
 			languageId: this.modifiedModel.getLanguageId(),

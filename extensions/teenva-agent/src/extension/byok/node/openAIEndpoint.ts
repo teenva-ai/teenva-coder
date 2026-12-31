@@ -20,7 +20,6 @@ import { hostPlatformForMetadata } from '../../teenvaAgent/terminalPlatform';
 import { teenvaPromptAddendum, teenvaReasoning, teenvaReplaysReasoning, teenvaTemperature } from '../../teenvaAgent/teenvaSettings';
 import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
 import { RawMessageConversionCallback } from '../../../platform/networking/common/openai';
-import { IChatWebSocketManager } from '../../../platform/networking/node/chatWebSocketManager';
 import { IExperimentationService } from '../../../platform/telemetry/common/nullExperimentationService';
 import { ITokenizerProvider } from '../../../platform/tokenizer/node/tokenizer';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
@@ -43,7 +42,6 @@ function hydrateBYOKErrorMessages(response: ChatResponse): ChatResponse {
 			reason: response.capiError ? 'Rate limit exceeded\n\n' + JSON.stringify(response.capiError) : 'Rate limit exceeded',
 			rateLimitKey: '',
 			retryAfter: undefined,
-			isAuto: false,
 			capiError: response.capiError
 		};
 	}
@@ -130,7 +128,6 @@ export class OpenAIEndpoint extends ChatEndpoint {
 		@IInstantiationService protected instantiationService: IInstantiationService,
 		@IConfigurationService configurationService: IConfigurationService,
 		@IExperimentationService expService: IExperimentationService,
-		@IChatWebSocketManager chatWebSocketService: IChatWebSocketManager,
 		@ILogService protected logService: ILogService
 	) {
 		super(
@@ -141,7 +138,6 @@ export class OpenAIEndpoint extends ChatEndpoint {
 			instantiationService,
 			configurationService,
 			expService,
-			chatWebSocketService,
 			logService
 		);
 		this._customHeaders = this._sanitizeCustomHeaders(_modelMetadata.requestHeaders);

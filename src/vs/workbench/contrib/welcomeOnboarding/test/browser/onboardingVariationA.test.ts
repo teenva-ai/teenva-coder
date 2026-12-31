@@ -10,7 +10,6 @@ import { mainWindow } from '../../../../../base/browser/window.js';
 import { DeferredPromise, timeout } from '../../../../../base/common/async.js';
 import { StopWatch } from '../../../../../base/common/stopwatch.js';
 import { toDisposable } from '../../../../../base/common/lifecycle.js';
-import { constObservable, observableValue } from '../../../../../base/common/observable.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { AgentHostCopilotM365EnabledSettingId } from '../../../../../platform/chat/common/chatSettings.js';
@@ -29,7 +28,6 @@ import { ColorThemeData } from '../../../../services/themes/common/colorThemeDat
 import { IWorkbenchThemeService } from '../../../../services/themes/common/workbenchThemeService.js';
 import { workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
 import { OnboardingVariationA } from '../../browser/onboardingVariationA.js';
-import { IChatMicrosoftSignInProbeService } from '../../../chat/browser/chatSetup/chatSetupMicrosoftProbe.js';
 import { ChatSetupStrategy, IChatSetupResult, IChatSetupRunOptions } from '../../../chat/browser/chatSetup/chatSetup.js';
 import { gitHubEnterpriseUrisSetting } from '../../../../services/accounts/common/githubEnterprise.js';
 
@@ -37,7 +35,7 @@ suite('OnboardingVariationA', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 	teardown(() => sinon.restore());
 
-	function createOnboarding(configuration = new TestConfigurationService(), settingsUrl?: string, trusted = true, microsoftSignIn: IChatMicrosoftSignInProbeService = { _serviceBrand: undefined, offerMicrosoftSignIn: constObservable(false), notifySignInShown() { } }) {
+	function createOnboarding(configuration = new TestConfigurationService(), settingsUrl?: string, trusted = true) {
 		const container = mainWindow.document.body.appendChild($('div'));
 		store.add(toDisposable(() => container.remove()));
 		store.add(configuration.onDidChangeConfigurationEmitter);
@@ -49,7 +47,6 @@ suite('OnboardingVariationA', () => {
 		instantiationService.stub(IDefaultAccountService, { resolveGitHubUrl: () => settingsUrl });
 		instantiationService.stub(IConfigurationService, configuration);
 		instantiationService.stub(IWorkspaceTrustManagementService, { isWorkspaceTrusted: () => trusted });
-		instantiationService.stub(IChatMicrosoftSignInProbeService, microsoftSignIn);
 		const logged: string[] = [];
 		instantiationService.stub(ITelemetryService, {
 			...NullTelemetryService,
@@ -95,7 +92,7 @@ suite('OnboardingVariationA', () => {
 
 	/** The welcome dialog where the agent host signs a Microsoft account in to Copilot; the setup command answers with the given results in turn. */
 	function createMicrosoftOnboarding(...results: (IChatSetupResult | Promise<IChatSetupResult>)[]) {
-		const f = createOnboarding(new TestConfigurationService({ [AgentHostCopilotM365EnabledSettingId]: true }), undefined, true, { _serviceBrand: undefined, offerMicrosoftSignIn: constObservable(true), notifySignInShown() { } });
+		const f = createOnboarding(new TestConfigurationService({ [AgentHostCopilotM365EnabledSettingId]: true }), undefined, true);
 		results.forEach((result, call) => f.executeCommand.onCall(call).returns(Promise.resolve(result)));
 		const button = (label: string) => Array.from(f.container.querySelectorAll<HTMLButtonElement>('button')).find(candidate => (candidate.getAttribute('aria-label') ?? candidate.textContent) === label && candidate.style.display !== 'none');
 		const click = async (label: string) => {
@@ -132,7 +129,7 @@ suite('OnboardingVariationA', () => {
 	}
 
 	test('default sign-in shows Teenva setup actions and Microsoft setup can still run', async () => {
-		const f = createOnboarding(undefined, undefined, true, { _serviceBrand: undefined, offerMicrosoftSignIn: constObservable(true), notifySignInShown() { } });
+		const f = createOnboarding(undefined, undefined, true);
 		f.executeCommand.resolves(false);
 		assert.deepStrictEqual({
 			...signInStepFromContainer(f.container),
@@ -361,26 +358,12 @@ suite('OnboardingVariationA', () => {
 		});
 	}
 
-	test('default sign-in focus is stable when Microsoft availability changes', () => {
-		const observed = [];
-		for (const externalFocus of [false, true]) {
-			const offered = observableValue('offerMicrosoft', false);
-			const { container } = createOnboarding(undefined, undefined, true, { _serviceBrand: undefined, offerMicrosoftSignIn: offered, notifySignInShown() { } });
-			const externalButton = mainWindow.document.body.appendChild($('button'));
-			store.add(toDisposable(() => externalButton.remove()));
-			const original = container.querySelector<HTMLButtonElement>('[aria-label="Set up Teenva AI"]')!;
-			(externalFocus ? externalButton : original).focus();
-			offered.set(true, undefined);
-			observed.push({ externalFocus, correctFocus: mainWindow.document.activeElement === (externalFocus ? externalButton : original) });
-			if (!externalFocus) {
-				mainWindow.document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
-				container.querySelector('.onboarding-a-overlay.exiting')?.dispatchEvent(new mainWindow.Event('transitionend'));
-				observed.push({ dismissedByEscape: !container.querySelector('.onboarding-a-overlay') });
-			}
-		}
-		assert.deepStrictEqual(observed, [
-			{ externalFocus: false, correctFocus: true }, { dismissedByEscape: true }, { externalFocus: true, correctFocus: true },
-		]);
+	test('Escape dismisses the default sign-in step', () => {
+		const { container } = createOnboarding(undefined, undefined, true);
+		container.querySelector<HTMLButtonElement>('[aria-label="Set up Teenva AI"]')!.focus();
+		mainWindow.document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+		container.querySelector('.onboarding-a-overlay.exiting')?.dispatchEvent(new mainWindow.Event('transitionend'));
+		assert.strictEqual(container.querySelector('.onboarding-a-overlay'), null);
 	});
 
 	test('default sign-in step has no Copilot terms disclaimer', () => {
@@ -390,20 +373,10 @@ suite('OnboardingVariationA', () => {
 	});
 
 	test('default sign-in step does not surface Microsoft sign-in controls', () => {
-		const offered = observableValue('offerMicrosoftSignIn', false);
-		let shown = 0;
-		const { container } = createOnboarding(undefined, undefined, true, {
-			_serviceBrand: undefined,
-			offerMicrosoftSignIn: offered,
-			notifySignInShown: () => { shown++; },
-		});
+		const { container } = createOnboarding(undefined, undefined, true);
 		const microsoftButton = () => container.querySelector<HTMLElement>('.onboarding-a-signin-actions button[aria-label="Continue with Microsoft"]');
-		offered.set(true, undefined);
 
-		assert.deepStrictEqual({ shown, exists: !!microsoftButton() }, {
-			shown: 0,
-			exists: false,
-		});
+		assert.strictEqual(microsoftButton(), null);
 	});
 
 	for (const uris of [['https://a.ghe.com', 'https://b.ghe.com'], ['https://b.ghe.com', 'https://a.ghe.com']]) {

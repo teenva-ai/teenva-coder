@@ -43,7 +43,7 @@ export class ModelsManagementEditorInput extends EditorInput implements IModalEd
 		return ModelsManagementEditorIcon;
 	}
 
-	/** In a modal, the header lists this editor and what opens beside it, such as Model Routers or the models file, as tabs. */
+	/** In a modal, the header lists this editor and what opens beside it, such as the models file, as tabs. */
 	getModalEditorOptions(): IModalEditorOptions {
 		return { showEditorsInHeader: true };
 	}

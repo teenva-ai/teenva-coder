@@ -13,9 +13,8 @@ import { IConfigurationService } from '../../../../../../platform/configuration/
 import { TestConfigurationService } from '../../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { TestInstantiationService } from '../../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
-import { AGENT_SDK_SETUP_DOWNLOAD_COMMAND_ID, AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID, AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID, AGENT_SDK_SETUP_RELOAD_COMMAND_ID, AGENT_SDK_SETUP_SIGN_IN_COMMAND_ID, AgentHostSdkSetupNotificationContribution, agentSdkSetupNotificationId, createAgentSdkSetupNotification, getAgentDisplayNames, getAgentSdkSetupState, getAgentSdkSetupStateToReport, hasAgentSdkSetupForSessionType, type IAgentSdkSetupStateInputs } from '../../../browser/agentSessions/agentHost/agentHostSdkSetupNotification.js';
+import { AGENT_SDK_SETUP_DOWNLOAD_COMMAND_ID, AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID, AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID, AGENT_SDK_SETUP_RELOAD_COMMAND_ID, AgentHostSdkSetupNotificationContribution, agentSdkSetupNotificationId, createAgentSdkSetupNotification, getAgentDisplayNames, getAgentSdkSetupState, getAgentSdkSetupStateToReport, hasAgentSdkSetupForSessionType, type IAgentSdkSetupStateInputs } from '../../../browser/agentSessions/agentHost/agentHostSdkSetupNotification.js';
 import { IAgentSdkSetupService, type AgentSdkSetupState } from '../../../../../services/agentHost/browser/agentSdkSetupService.js';
-import { ICodexAccountService } from '../../../../../services/agentHost/browser/codexAccountService.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../../../services/chat/common/chatEntitlementService.js';
 import { ChatInputNotificationActionKind, IChatInputNotificationService, type IChatInputNotification, type IChatInputNotificationAction } from '../../../browser/widget/input/chatInputNotificationService.js';
 import { SessionType } from '../../../common/chatSessionsService.js';
@@ -50,9 +49,6 @@ suite('Agent SDK setup banner', () => {
 			{ name: 'models are the honest end state, whatever the status says', inputs: { ...BLOCKED_USER, download: 'ready', hasModels: true }, expected: 'resolved' },
 			{ name: 'nothing shows until entitlement settles, since "signed out" is not yet a fact', inputs: { ...BLOCKED_USER, download: 'ready', entitlementResolved: false }, expected: undefined },
 			{ name: 'a signed-in user is never told they have no account', inputs: { ...BLOCKED_USER, download: 'ready', signedIn: true }, expected: undefined },
-			{ name: 'a signed-in user can be offered an unresolved agent-owned account', inputs: { ...BLOCKED_USER, download: 'ready', signedIn: true, agentAccountState: 'needsSignIn' }, expected: 'noAccount' },
-			{ name: 'an agent-owned account is not guessed while discovery is unresolved', inputs: { ...BLOCKED_USER, download: 'ready', agentAccountState: 'unresolved' }, expected: undefined },
-			{ name: 'an agent-owned account with no models is not called signed out', inputs: { ...BLOCKED_USER, download: 'ready', signedIn: true, agentAccountState: 'available' }, expected: undefined },
 			{ name: 'a signed-in user mid-download is still shown nothing', inputs: { ...BLOCKED_USER, signedIn: true, download: 'downloading' }, expected: undefined },
 
 			// The download is offered to everyone: each of these users can work
@@ -95,7 +91,7 @@ suite('Agent SDK setup banner', () => {
 		});
 
 		test('every noun comes from the agent, so a second agent needs no entry here', () => {
-			const codex: IAgentSdkSetupInfo = { agent: 'codex', download: 'notDownloaded', signInProviderName: 'ChatGPT' };
+			const codex: IAgentSdkSetupInfo = { agent: 'codex', download: 'notDownloaded' };
 
 			assert.deepStrictEqual({
 				sessionTypes: createAgentSdkSetupNotification(codex, 'Codex', 'downloadOffered')?.sessionTypes,
@@ -108,60 +104,34 @@ suite('Agent SDK setup banner', () => {
 			});
 		});
 
-		test('a missing account offers every route the agent declared, GitHub sign-in last', () => {
-			// Last is the primary button in the widget, and GitHub is the route that
-			// works whatever the user has (or has not) set up elsewhere.
-			const codex: IAgentSdkSetupInfo = { agent: 'codex', download: 'ready', setupDocsUrl: 'https://example.test/codex', signInProviderName: 'ChatGPT' };
+		test('a missing account offers GitHub sign-in', () => {
 			const buttons = (setup: IAgentSdkSetupInfo, displayName: string) =>
 				commandIds(createAgentSdkSetupNotification(setup, displayName, 'noAccount')?.actions ?? []);
 
 			assert.deepStrictEqual({
 				docsOnly: buttons({ ...claude, download: 'ready' }, 'Claude'),
-				signInOnly: buttons({ ...codex, setupDocsUrl: undefined }, 'Codex'),
-				both: buttons(codex, 'Codex'),
 				neither: buttons({ agent: 'some-future-agent', download: 'ready' }, 'Future'),
 			}, {
 				// Docs are a link in the description, never a button — so declaring a
 				// docs URL and declaring nothing produce the same row of buttons.
 				docsOnly: [AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID],
-				signInOnly: [AGENT_SDK_SETUP_SIGN_IN_COMMAND_ID, AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID],
-				both: [AGENT_SDK_SETUP_SIGN_IN_COMMAND_ID, AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID],
 				neither: [AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID],
 			});
 		});
 
-		test('every button is addressed to the agent, and the sign-in one is labelled by its provider', () => {
-			const notification = createAgentSdkSetupNotification({ agent: 'codex', download: 'ready', signInProviderName: 'ChatGPT' }, 'Codex', 'noAccount');
+		test('every button is addressed to the agent', () => {
+			const notification = createAgentSdkSetupNotification({ agent: 'codex', download: 'ready' }, 'Codex', 'noAccount');
 
 			assert.ok(notification);
 			// The agent id, not the URL or the provider: each command resolves what it
 			// needs from the agent's own declaration rather than trusting the banner.
-			assert.deepStrictEqual(notification.actions.map(action => action.kind === ChatInputNotificationActionKind.Command ? action.commandArgs : undefined), [['codex'], ['codex']]);
-			assert.deepStrictEqual(notification.actions.map(action => action.label), ['Sign in to ChatGPT', 'Sign in to GitHub']);
-		});
-
-		test('an already signed-in GitHub user is only offered the agent-owned route', () => {
-			const notification = createAgentSdkSetupNotification(
-				{ agent: 'codex', download: 'ready', setupDocsUrl: 'https://example.test/codex', signInProviderName: 'ChatGPT' },
-				'Codex',
-				'noAccount',
-				false,
-				false,
-			);
-			const description = notification?.description;
-
-			assert.deepStrictEqual({
-				actions: notification?.actions.map(action => action.label),
-				description: typeof description === 'string' ? description : description?.value,
-			}, {
-				actions: ['Sign in to ChatGPT'],
-				description: `Sign in to ChatGPT to use your ChatGPT subscription, or [reload the configuration](command:${AGENT_SDK_SETUP_RELOAD_COMMAND_ID}?%255B%2522codex%2522%255D) if you have set up Codex elsewhere. For other ways to set up Codex, [learn more](command:${AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID}?%255B%2522codex%2522%255D) on their docs.`,
-			});
+			assert.deepStrictEqual(notification.actions.map(action => action.kind === ChatInputNotificationActionKind.Command ? action.commandArgs : undefined), [['codex']]);
+			assert.deepStrictEqual(notification.actions.map(action => action.label), ['Sign in to GitHub']);
 		});
 
 		test('the routes named in the copy are the ones the agent declared, ranked as the buttons rank them', () => {
 			// One whole sentence per combination rather than joined clauses, since a
-			// translator reorders them freely. GitHub appears in all four: every agent
+			// translator reorders them freely. GitHub appears in both: every agent
 			// behind this banner reaches models through our proxy once signed in.
 			const noAccount = (setup: Omit<IAgentSdkSetupInfo, 'agent' | 'download'>) => {
 				const description = createAgentSdkSetupNotification({ agent: 'claude', download: 'ready', ...setup }, 'Claude', 'noAccount')?.description;
@@ -179,29 +149,25 @@ suite('Agent SDK setup banner', () => {
 			assert.deepStrictEqual({
 				gitHubOnly: noAccount({}),
 				docs: noAccount({ setupDocsUrl: 'https://example.test/claude' }),
-				signIn: noAccount({ signInProviderName: 'ChatGPT' }),
-				both: noAccount({ setupDocsUrl: 'https://example.test/claude', signInProviderName: 'ChatGPT' }),
 			}, {
 				gitHubOnly: `${gitHub} or ${reload}`,
 				docs: `${gitHub} or ${reload} ${docs}`,
-				signIn: `${gitHub}, sign in to ChatGPT to use your ChatGPT subscription, or ${reload}`,
-				both: `${gitHub}, sign in to ChatGPT to use your ChatGPT subscription, or ${reload} ${docs}`,
 			});
 		});
 
 		test('a name carrying markdown is escaped, so the host cannot forge a third link', () => {
-			// Both nouns arrive from the host, and this description is trusted for two
-			// commands — an unescaped `[]()` in either would render as a link to one of
+			// The noun arrives from the host, and this description is trusted for two
+			// commands — an unescaped `[]()` in it would render as a link to one of
 			// them instead of as the name.
 			const description = createAgentSdkSetupNotification(
-				{ agent: 'claude', download: 'ready', setupDocsUrl: 'https://example.test/claude', signInProviderName: 'Chat[G]PT' },
+				{ agent: 'claude', download: 'ready', setupDocsUrl: 'https://example.test/claude' },
 				'Claude [x](command:evil)',
 				'noAccount',
 			)?.description;
 			const name = 'Claude \\[x\\]\\(command:evil\\)';
 
 			assert.strictEqual(typeof description === 'string' ? description : description?.value,
-				`Sign in to GitHub to use GitHub Copilot models, sign in to Chat\\[G\\]PT to use your Chat\\[G\\]PT subscription, or [reload the configuration](command:${AGENT_SDK_SETUP_RELOAD_COMMAND_ID}?%255B%2522claude%2522%255D) if you have set up ${name} elsewhere. For other ways to set up ${name}, [learn more](command:${AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID}?%255B%2522claude%2522%255D) on their docs.`);
+				`Sign in to GitHub to use GitHub Copilot models or [reload the configuration](command:${AGENT_SDK_SETUP_RELOAD_COMMAND_ID}?%255B%2522claude%2522%255D) if you have set up ${name} elsewhere. For other ways to set up ${name}, [learn more](command:${AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID}?%255B%2522claude%2522%255D) on their docs.`);
 		});
 
 		test('the copy is trusted for its own two commands alone, so its links render and reach nothing else', () => {
@@ -271,11 +237,6 @@ suite('Agent SDK setup banner', () => {
 			instantiationService.stub(IChatEntitlementService, {
 				entitlement: ChatEntitlement.Pro,
 				onDidChangeEntitlement: Event.None,
-			});
-			instantiationService.stub(ICodexAccountService, {
-				agent: 'codex',
-				account: { status: 'unknown' },
-				onDidChangeAccount: Event.None,
 			});
 			instantiationService.stub(IAgentHostService, {
 				onAgentHostStart: Event.None,

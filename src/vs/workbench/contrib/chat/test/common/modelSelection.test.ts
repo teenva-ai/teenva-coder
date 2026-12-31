@@ -38,32 +38,32 @@ suite('ModelSelection', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
 	test('explains an organization default by the model it selects, without mentioning a saved preference', () => {
-		const nameModel = (value: string) => value === 'auto' ? 'Copilot Fusion' : undefined;
+		const nameModel = (value: string) => value === 'auto' ? 'Smart Auto' : undefined;
 		assert.deepStrictEqual({
 			unnamed: getDefaultModelPolicyDescription(' opus '),
 			named: getDefaultModelPolicyDescription('auto', nameModel),
 			unpublished: getDefaultModelPolicyDescription('opus', nameModel),
 		}, {
 			unnamed: 'Your organization sets "opus" as the default for new conversations. You can choose another model for each conversation.',
-			named: 'Your organization sets "Copilot Fusion" as the default for new conversations. You can choose another model for each conversation.',
+			named: 'Your organization sets "Smart Auto" as the default for new conversations. You can choose another model for each conversation.',
 			unpublished: 'Your organization sets "opus" as the default for new conversations. You can choose another model for each conversation.',
 		});
 	});
 
-	test('names a configured value by the model it selects in each harness, presenting Auto as Copilot Fusion', () => {
+	test('names a configured value by the model it selects in each harness', () => {
 		const named = (base: ILanguageModelChatMetadataAndIdentifier, name: string, metadata: Partial<ILanguageModelChatMetadataAndIdentifier['metadata']> = {}): ILanguageModelChatMetadataAndIdentifier => {
 			return { ...base, metadata: { ...base.metadata, name, ...metadata } };
 		};
 		const models = [
 			named(model('general:auto', 'auto'), 'Auto'),
-			named(model('host:auto', 'auto'), 'Copilot Fusion', { targetChatSessionType: 'host', autoModelFusion: true }),
+			named(model('host:auto', 'auto'), 'Auto (host)', { targetChatSessionType: 'host' }),
 			named(model('general:opus-4.5', 'claude-opus-4.5', 'opus', '4.5'), 'Claude Opus 4.5'),
 			named(model('general:opus-4.6', 'claude-opus-4.6', 'opus', '4.6'), 'Claude Opus 4.6'),
 			named(model('host:opus-4.6', 'claude-opus-4.6', 'opus', '4.6'), 'Claude Opus 4.6 (host)', { targetChatSessionType: 'host' }),
 			named(model('host:sol', 'gpt-sol'), 'GPT Sol', { targetChatSessionType: 'host' }),
 		];
 		assert.deepStrictEqual(['auto', 'OPUS', 'claude-opus-4.5', 'gpt-sol', 'missing'].map(value => getConfiguredModelDisplayName(value, models)), [
-			'Copilot Fusion', 'Claude Opus 4.6', 'Claude Opus 4.5', 'GPT Sol', undefined,
+			'Auto', 'Claude Opus 4.6', 'Claude Opus 4.5', 'GPT Sol', undefined,
 		]);
 	});
 

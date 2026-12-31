@@ -264,8 +264,8 @@ suite('ChatInputTipPresenter', () => {
 		store.add(fixture.presenter);
 
 		fixture.setTip({
-			id: 'connectorRecommendation.linear',
-			content: { value: 'A connector tip' },
+			id: 'contextualTip.linear',
+			content: { value: 'A contextual tip' },
 			icon: URI.parse('https://example.com/linear.png'),
 		} as IChatTip);
 
@@ -275,7 +275,7 @@ suite('ChatInputTipPresenter', () => {
 			welcomeTipCalls: fixture.welcomeTipCalls(),
 			focusable: noticeHost.hasFocusableNotice(),
 		}, {
-			text: 'A connector tip',
+			text: 'A contextual tip',
 			icon: '<img class="chat-tip-icon" src="https://example.com/linear.png" alt="" aria-hidden="true">',
 			welcomeTipCalls: 2,
 			focusable: true,

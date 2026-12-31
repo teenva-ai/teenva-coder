@@ -137,122 +137,6 @@ suite('Edit Source Tracking Windows', () => {
 		context.disposables.dispose();
 	}));
 
-	test('Chat.applyEdits reports generated and retained characters by Auto tier', () => runWithFakedTimers({}, async () => {
-		const context = setup();
-		try {
-			await timeout(10);
-			const edits = [
-				{ text: 'aaaaaa', autoTier: 'efficiency' },
-				{ text: 'bbb', autoTier: 'efficiency' },
-				{ text: 'ccccc', autoTier: 'balance' },
-				{ text: 'dddd', autoTier: 'intelligence' },
-				{ text: 'ee', autoTier: 'fast' },
-				{ text: 'fff', autoTier: undefined },
-				{ text: 'hh', autoTier: undefined, modelId: 'copilot/gpt-5' },
-			];
-			for (const [index, edit] of edits.entries()) {
-				context.document.applyEdit(StringEditWithReason.replace(
-					OffsetRange.emptyAt(context.document.value.get().value.length),
-					edit.text,
-					EditSources.chatApplyEdits({
-						modelId: edit.modelId ?? 'copilot/auto',
-						autoTier: edit.autoTier,
-						sessionId: 'session',
-						requestId: `request-${index}`,
-						languageId: 'typescript',
-						mode: 'agent',
-						extensionId: { extensionId: 'teenva.agent-chat', version: '1.0.0' },
-						codeBlockSuggestionId: undefined,
-					}),
-				));
-				await timeout(1500);
-			}
-			for (const text of ['aaa', 'ccccc']) {
-				context.document.applyEdit(StringEditWithReason.replace(context.document.findRange(text), '', EditSources.cursor({ kind: 'type' })));
-				await timeout(10);
-			}
-			context.document.dispose();
-			await timeout(10);
-
-			assert.deepStrictEqual(context.allDetails.filter(event => event.mode === 'longterm' && event.sourceKey.startsWith('source:Chat.applyEdits')).map(event => ({
-				sourceKey: event.sourceKey,
-				sourceKeyCleaned: event.sourceKeyCleaned,
-				modelId: event.modelId,
-				autoTier: event.autoTier,
-				modifiedCount: event.modifiedCount,
-				deltaModifiedCount: event.deltaModifiedCount,
-				totalModifiedCount: event.totalModifiedCount,
-			})), [
-				{ autoTier: 'efficiency', modifiedCount: 6, deltaModifiedCount: 9 },
-				{ autoTier: 'balance', modifiedCount: 0, deltaModifiedCount: 5 },
-				{ autoTier: 'intelligence', modifiedCount: 4, deltaModifiedCount: 4 },
-				{ autoTier: 'fast', modifiedCount: 2, deltaModifiedCount: 2 },
-				{ autoTier: undefined, modifiedCount: 3, deltaModifiedCount: 3 },
-				{ autoTier: undefined, modifiedCount: 2, deltaModifiedCount: 2, modelId: 'copilot|gpt-5' },
-			].map(entry => ({
-				...entry,
-				modelId: entry.modelId ?? 'copilot|auto',
-				sourceKey: `source:Chat.applyEdits-$modelId:${entry.modelId ?? 'copilot|auto'}${entry.autoTier ? `-$autoTier:${entry.autoTier}` : ''}-$extensionId:teenva.agent-chat-$extensionVersion:1.0.0`,
-				sourceKeyCleaned: 'source:Chat.applyEdits',
-				totalModifiedCount: 17,
-			})));
-		} finally {
-			context.disposables.dispose();
-		}
-	}));
-
-	test('Chat.applyEdits reports HydraFusion models as separate rows after applying the source cap', () => runWithFakedTimers({}, async () => {
-		const context = setup();
-		try {
-			await timeout(10);
-			const models = Array.from({ length: 16 }, (_, index) => `model-${index}`);
-			const fusionModels = ['hydrafusion', 'hydrafusion-max'];
-			let index = 0;
-			for (const modelId of models) {
-				for (const fusionModel of fusionModels) {
-					context.document.applyEdit(StringEditWithReason.replace(
-						OffsetRange.emptyAt(context.document.value.get().value.length),
-						'x',
-						EditSources.chatApplyEdits({
-							modelId,
-							fusionModel,
-							sessionId: 'session',
-							requestId: `request-${index++}`,
-							languageId: 'typescript',
-							mode: 'agent',
-							extensionId: undefined,
-							codeBlockSuggestionId: undefined,
-							origin: 'agentHost',
-							harness: 'teenva',
-						}),
-					));
-					await timeout(1500);
-				}
-			}
-			context.document.dispose();
-			await timeout(10);
-
-			const rows = context.allDetails.filter(event => event.mode === 'longterm' && event.sourceKey.startsWith('source:Chat.applyEdits'));
-			assert.deepStrictEqual({
-				count: rows.length,
-				sample: rows.filter(event => event.modelId === 'model-0').map(event => ({
-					sourceKey: event.sourceKey,
-					sourceKeyCleaned: event.sourceKeyCleaned,
-					fusionModel: event.fusionModel,
-				})).sort((a, b) => a.sourceKey.localeCompare(b.sourceKey)),
-			}, {
-				count: models.length * fusionModels.length,
-				sample: fusionModels.map(fusionModel => ({
-					sourceKey: `source:Chat.applyEdits-$modelId:model-0-$fusionModel:${fusionModel}-$harness:teenva-$origin:agentHost`,
-					sourceKeyCleaned: 'source:Chat.applyEdits-$harness:teenva-$origin:agentHost',
-					fusionModel,
-				})),
-			});
-		} finally {
-			context.disposables.dispose();
-		}
-	}));
-
 	test('starts after first visibility and keeps only the long-term tracker while hidden', () => runWithFakedTimers({}, async () => {
 		const visible = observableValue('visible', false);
 		const context = setup(visible);
@@ -1582,8 +1466,6 @@ function setup(
 		origin: string | undefined;
 		provider: string | undefined;
 		modelId: string | undefined;
-		autoTier?: string;
-		fusionModel?: string;
 		conversationId: string | undefined;
 		chatSessionId?: string;
 		agentSessionId?: string;

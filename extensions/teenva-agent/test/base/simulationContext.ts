@@ -5,7 +5,6 @@
 
 import * as fs from 'fs';
 import path from 'path';
-import { ApiEmbeddingsIndex, IApiEmbeddingsIndex } from '../../src/extension/context/node/resolvers/extensionApi';
 import { ConversationStore, IConversationStore } from '../../src/extension/conversationStore/node/conversationStore';
 import { IIntentService, IntentService } from '../../src/extension/intents/node/intentService';
 import { ILinkifyService, LinkifyService } from '../../src/extension/linkify/common/linkifyService';
@@ -13,32 +12,19 @@ import { ChatMLFetcherImpl } from '../../src/extension/prompt/node/chatMLFetcher
 import { createExtensionUnitTestingServices, ISimulationModelConfig } from '../../src/extension/test/node/services';
 import { IChatMLFetcher } from '../../src/platform/chat/common/chatMLFetcher';
 import { ChatFetchResponseType, ChatResponses } from '../../src/platform/chat/common/commonTypes';
-import { IChunkingEndpointClient } from '../../src/platform/chunking/common/chunkingEndpointClient';
-import { ChunkingEndpointClientImpl } from '../../src/platform/chunking/common/chunkingEndpointClientImpl';
-import { INaiveChunkingService, NaiveChunkingService } from '../../src/platform/chunking/node/naiveChunkerService';
 import { CHAT_MODEL, Config, ExperimentBasedConfig, ExperimentBasedConfigType, globalConfigRegistry, IConfigurationService } from '../../src/platform/configuration/common/configurationService';
 import { DefaultsOnlyConfigurationService } from '../../src/platform/configuration/common/defaultsOnlyConfigurationService';
 import { InMemoryConfigurationService } from '../../src/platform/configuration/test/common/inMemoryConfigurationService';
-import { IEmbeddingsComputer } from '../../src/platform/embeddings/common/embeddingsComputer';
-import { RemoteEmbeddingsComputer } from '../../src/platform/embeddings/common/remoteEmbeddingsComputer';
-import { ICombinedEmbeddingIndex, VSCodeCombinedIndexImpl } from '../../src/platform/embeddings/common/vscodeIndex';
 import { IVSCodeExtensionContext } from '../../src/platform/extContext/common/extensionContext';
 import { IGitExtensionService } from '../../src/platform/git/common/gitExtensionService';
 import { NullGitExtensionService } from '../../src/platform/git/common/nullGitExtensionService';
 import { ICompletionsFetchService } from '../../src/platform/nesFetch/common/completionsFetchService';
 import { CompletionsFetchService } from '../../src/platform/nesFetch/node/completionsFetchServiceImpl';
-import { IReleaseNotesService } from '../../src/platform/releaseNotes/common/releaseNotesService';
-import { ReleaseNotesService } from '../../src/platform/releaseNotes/vscode/releaseNotesServiceImpl';
-import { IReviewService } from '../../src/platform/review/common/reviewService';
 import { constructGlobalStateMemento, MockExtensionContext } from '../../src/platform/test/node/extensionContext';
 import { TestingServiceCollection } from '../../src/platform/test/node/services';
-import { SimulationReviewService } from '../../src/platform/test/node/simulationWorkspaceServices';
 import { NullTestProvider } from '../../src/platform/testing/common/nullTestProvider';
 import { ITestProvider } from '../../src/platform/testing/common/testProvider';
 import { ITokenizerProvider, TokenizerProvider } from '../../src/platform/tokenizer/node/tokenizer';
-import { IGithubAvailableEmbeddingTypesService, MockGithubAvailableEmbeddingTypesService } from '../../src/platform/workspaceChunkSearch/common/githubAvailableEmbeddingTypes';
-import { IWorkspaceChunkSearchService, WorkspaceChunkSearchService } from '../../src/platform/workspaceChunkSearch/node/workspaceChunkSearchService';
-import { IWorkspaceFileIndex, WorkspaceFileIndex } from '../../src/platform/workspaceChunkSearch/node/workspaceFileIndex';
 import { createServiceIdentifier } from '../../src/util/common/services';
 import { SyncDescriptor } from '../../src/util/vs/platform/instantiation/common/descriptors';
 import { IJSONOutputPrinter, NoopJSONOutputPrinter } from '../jsonOutputPrinter';
@@ -225,24 +211,11 @@ export async function createSimulationAccessor(
 		);
 	}
 
-	testingServiceCollection.define(IEmbeddingsComputer, new SyncDescriptor(RemoteEmbeddingsComputer));
-	testingServiceCollection.define(IChunkingEndpointClient, new SyncDescriptor(ChunkingEndpointClientImpl));
-
-	const useRemoteEmbeddingsIndexCache = opts.languageModelCacheMode === CacheMode.Disable;
-	testingServiceCollection.define(ICombinedEmbeddingIndex, new SyncDescriptor(VSCodeCombinedIndexImpl, [useRemoteEmbeddingsIndexCache]));
-	testingServiceCollection.define(IApiEmbeddingsIndex, new SyncDescriptor(ApiEmbeddingsIndex, [useRemoteEmbeddingsIndexCache]));
-
-	testingServiceCollection.define(INaiveChunkingService, new SyncDescriptor(NaiveChunkingService));
 	testingServiceCollection.define(ILinkifyService, new SyncDescriptor(LinkifyService));
 	testingServiceCollection.define(ITestProvider, new SyncDescriptor(NullTestProvider));
 	testingServiceCollection.define(IConversationStore, new SyncDescriptor(ConversationStore));
-	testingServiceCollection.define(IReviewService, new SyncDescriptor(SimulationReviewService));
 	testingServiceCollection.define(IGitExtensionService, new SyncDescriptor(NullGitExtensionService));
-	testingServiceCollection.define(IReleaseNotesService, new SyncDescriptor(ReleaseNotesService));
-	testingServiceCollection.define(IWorkspaceFileIndex, new SyncDescriptor(WorkspaceFileIndex));
-	testingServiceCollection.define(IGithubAvailableEmbeddingTypesService, new SyncDescriptor(MockGithubAvailableEmbeddingTypesService));
 
-	testingServiceCollection.define(IWorkspaceChunkSearchService, new SyncDescriptor(WorkspaceChunkSearchService));
 
 	return testingServiceCollection;
 }

@@ -939,12 +939,5 @@
     "passCount": 10,
     "failCount": 0,
     "score": 1
-  },
-  {
-    "name": "settingsEditorSearchResultsSelector [external] - Selects expected agent mode setting",
-    "contentFilterCount": 0,
-    "passCount": 10,
-    "failCount": 0,
-    "score": 1
   }
 ]

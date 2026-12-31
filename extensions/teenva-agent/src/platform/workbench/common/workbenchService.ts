@@ -5,7 +5,19 @@
 
 import type * as vscode from 'vscode';
 import { createServiceIdentifier } from '../../../util/common/services';
-import { SettingListItem } from '../../embeddings/common/vscodeIndex';
+
+export type SettingListItem = {
+	key: string;
+	type: string;
+	default?: unknown;
+	description?: string;
+	deprecationMessage?: string;
+	markdownDeprecationMessage?: string;
+	markdownDescription?: string;
+	enum?: unknown[];
+	enumDescriptions?: string[];
+	source?: { id: string; displayName: string };
+};
 
 export const IWorkbenchService = createServiceIdentifier<IWorkbenchService>('IWorkbenchService');
 

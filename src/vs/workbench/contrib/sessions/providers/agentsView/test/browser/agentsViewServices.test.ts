@@ -78,16 +78,16 @@ import { AgentFeedbackOverviewRulerContribution } from '../../../../browser/agen
 const CORE_SERVICES = new Set([
 	'accessibilityService', 'accessibilitySignalService', 'accountPolicyGateService', 'actionWidgetService', 'actionViewItemService', 'agentHostConnectionsService',
 	'agentHostEnablementService', 'agentHostService', 'agentPluginService', 'agentSessions', 'agentsModeService', 'assignmentService', 'chatAgentNameService', 'chatAgentService', 'chatAttachmentResolveService', 'chatAttachmentWidgetRegistry', 'IContextPickService',
-	'chatEditingService', 'chatEntitlementService', 'chatModeService', 'chatSessionAttentionService', 'chatOpenDiagnosticsService', 'chatPetService', 'chatService', 'chatSessionsService', 'chatSideChatService',
+	'chatEditingService', 'chatEntitlementService', 'chatModeService', 'chatSessionAttentionService', 'chatOpenDiagnosticsService', 'chatService', 'chatSessionsService', 'chatSideChatService',
 	'chatSlashCommandService', 'chatSubmitRequestHandlerService', 'chatTipService', 'chatViewHostService', 'chatViewSessionsListService', 'chatWidgetHistoryService',
 	'chatWidgetService', 'clipboardService', 'codeEditorService', 'commandService', 'commentService', 'configurationService', 'contextKeyService', 'contextMenuService', 'contextService',
 	'contextViewService', 'defaultAccountService', 'dialogService', 'editorGroupsService', 'editorService', 'environmentService', 'extensionService', 'externalUriOpenerService',
 	'fileDialogService', 'fileService', 'IFileDecorationsService', 'hostService', 'hoverService', 'IAuthenticationService', 'IChatService', 'IChatWidgetHistoryService',
 	'ILanguageModelsService', 'ILanguageModelToolsService', 'instantiationService', 'IPromptsService', 'IUriIdentityService', 'IUserDataProfileService', 'IUserDataProfilesService', 'keybindingService',
 	'labelService', 'languageModelsService', 'languageModelToolsService', 'languageService', 'layoutService', 'lifecycleService', 'listService', 'loggerService', 'logService',
-	'managedSettingsService', 'markdownRendererService', 'menuService', 'micCaptureService', 'modelService', 'notificationService', 'onboardingScenarioService', 'openerService', 'paneCompositePartService', 'pathService', 'productService', 'progressService',
+	'managedSettingsService', 'markdownRendererService', 'menuService', 'modelService', 'notificationService', 'onboardingScenarioService', 'openerService', 'paneCompositePartService', 'pathService', 'productService', 'progressService',
 	'quickInputService', 'remoteAgentHostService', 'remoteAgentService', 'requestService', 'sessionChatPillVisibilityService', 'speechService', 'storageService', 'telemetryService', 'textModelService',
-	'themeService', 'ttsPlaybackService', 'uriIdentityService', 'viewDescriptorService', 'viewsService', 'voiceClientService', 'voicePlaybackService', 'voiceSessionController', 'workingCopyService',
+	'themeService', 'uriIdentityService', 'viewDescriptorService', 'viewsService', 'workingCopyService',
 	'workspaceContextService', 'workspacesService', 'workspaceTrustManagementService', 'workspaceTrustRequestService',
 ]);
 

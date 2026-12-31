@@ -64,12 +64,3 @@
 .interactive-session .chat-used-context.show-checkmarks .chat-used-context-label .monaco-button > .chat-model-provider-logo {
 	display: none;
 }
-
-/* Inside a sentence, the logo leads the model's name, and the two stay on one line. */
-.interactive-session .chat-model-provider-name {
-	white-space: nowrap;
-}
-
-.interactive-session .chat-model-provider-name > span.chat-model-provider-logo.codicon {
-	margin: 0 var(--vscode-spacing-size40) 0 0;
-}

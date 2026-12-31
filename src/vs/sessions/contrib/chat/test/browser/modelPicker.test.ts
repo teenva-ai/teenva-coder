@@ -19,7 +19,6 @@ import { KeybindingsRegistry } from '../../../../../platform/keybinding/common/k
 import { TestInstantiationService } from '../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IWorkspaceTrustManagementService } from '../../../../../platform/workspace/common/workspaceTrust.js';
-import { IChatPetService } from '../../../../../workbench/contrib/chat/browser/chatPetService.js';
 import { ModelPickerActionItem } from '../../../../../workbench/contrib/chat/browser/widget/input/modelPicker/modelPickerActionItem.js';
 import { IChatPhoneInputPresenter } from '../../../../../workbench/contrib/chat/browser/widget/input/chatPhoneInputPresenter.js';
 import { ChatContextKeys } from '../../../../../workbench/contrib/chat/common/actions/chatContextKeys.js';
@@ -208,7 +207,6 @@ suite('ModelPicker controls', () => {
 			selectModel: id => { selectedModels.push(id); return true; },
 		});
 		instantiationService.stub(ITelemetryService, {});
-		instantiationService.stub(IChatPetService, {});
 		instantiationService.stub(INewChatModelPickerService, modelPickers);
 		instantiationService.stub(IWorkspaceTrustManagementService, {
 			onDidChangeTrust: Event.None,

@@ -8,13 +8,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { ConfigKey, IConfigurationService } from '../../../../platform/configuration/common/configurationService';
 import { IEndpointProvider } from '../../../../platform/endpoint/common/endpointProvider';
 import { MockEndpoint } from '../../../../platform/endpoint/test/node/mockEndpoint';
-import { SEARCH_AGENT_FAMILY } from '../../../../platform/endpoint/node/searchAgentChatEndpoint';
 import { IChatEndpoint } from '../../../../platform/networking/common/networking';
 import { ITestingServicesAccessor } from '../../../../platform/test/node/services';
 import { TestWorkspaceService } from '../../../../platform/test/node/testWorkspaceService';
 import { IWorkspaceService } from '../../../../platform/workspace/common/workspaceService';
-import { NullWorkspaceFileIndex } from '../../../../platform/workspaceChunkSearch/node/nullWorkspaceFileIndex';
-import { IWorkspaceFileIndex } from '../../../../platform/workspaceChunkSearch/node/workspaceFileIndex';
 import { Event } from '../../../../util/vs/base/common/event';
 import { URI } from '../../../../util/vs/base/common/uri';
 import { SyncDescriptor } from '../../../../util/vs/platform/instantiation/common/descriptors';
@@ -31,7 +28,6 @@ class StubEndpointProvider implements IEndpointProvider {
 	getAllChatEndpointsCallCount = 0;
 	readonly onDidModelsRefresh = Event.None;
 	async getChatEndpoint(): Promise<IChatEndpoint> { return this.endpoints[0]; }
-	async getEmbeddingsEndpoint(): Promise<never> { throw new Error('not implemented'); }
 	async getAllChatEndpoints(): Promise<IChatEndpoint[]> {
 		this.getAllChatEndpointsCallCount++;
 		if (this.failGetAllChatEndpoints) {
@@ -52,7 +48,6 @@ describe('getAgentTools search subagent gating', () => {
 
 	beforeAll(() => {
 		const services = createExtensionUnitTestingServices();
-		services.define(IWorkspaceFileIndex, new SyncDescriptor(NullWorkspaceFileIndex));
 		services.define(IWorkspaceService, new SyncDescriptor(
 			TestWorkspaceService,
 			[
@@ -70,7 +65,7 @@ describe('getAgentTools search subagent gating', () => {
 		userEndpoint = instantiationService.createInstance(MockEndpoint, 'gemini-3-pro');
 		(userEndpoint as { family: string }).family = 'gemini-3-pro';
 		(userEndpoint as { urlOrRequestMetadata: RequestMetadata }).urlOrRequestMetadata = { type: RequestType.ChatCompletions };
-		searchAgentEndpoint = instantiationService.createInstance(MockEndpoint, SEARCH_AGENT_FAMILY);
+		searchAgentEndpoint = instantiationService.createInstance(MockEndpoint, 'search-agent');
 	});
 
 	afterAll(() => {
@@ -136,20 +131,5 @@ describe('getAgentTools search subagent gating', () => {
 		const tools = await instantiationService.invokeFunction(getAgentTools, request, userEndpoint);
 		expect(hasTool(tools, ToolName.SearchSubagent)).toBe(false);
 		expect(hasTool(tools, ToolName.ExploreSubagent)).toBe(false);
-	});
-
-	test('exposes semantic_search when the model is a CAPI endpoint', async () => {
-		const request = new TestChatRequest('how does foo work');
-		const tools = await instantiationService.invokeFunction(getAgentTools, request, userEndpoint);
-		expect(hasTool(tools, ToolName.Codebase)).toBe(true);
-	});
-
-	test('hides semantic_search when the model is a BYOK / custom endpoint', async () => {
-		// A BYOK / custom endpoint is identified by a string URL rather than CAPI request metadata.
-		const byokEndpoint = instantiationService.createInstance(MockEndpoint, 'gpt-5');
-		(byokEndpoint as { urlOrRequestMetadata: string }).urlOrRequestMetadata = 'https://localhost:8080/v1/chat/completions';
-		const request = new TestChatRequest('how does foo work');
-		const tools = await instantiationService.invokeFunction(getAgentTools, request, byokEndpoint);
-		expect(hasTool(tools, ToolName.Codebase)).toBe(false);
 	});
 });

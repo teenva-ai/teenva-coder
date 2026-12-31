@@ -11,7 +11,6 @@ import { getTextPart, roleToString } from '../../../platform/chat/common/globalS
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { IEditLogService } from '../../../platform/multiFileEdit/common/editLogService';
 import { ILoggedPendingRequest, IRequestLogger, LoggedInfoKind, LoggedRequestKind } from '../../../platform/requestLogger/common/requestLogger';
-import { ITelemetryService } from '../../../platform/telemetry/common/telemetry';
 import { Disposable } from '../../../util/vs/base/common/lifecycle';
 import { IObservable } from '../../../util/vs/base/common/observableInternal';
 import { basename } from '../../../util/vs/base/common/resources';
@@ -20,7 +19,6 @@ import { InteractionOutcome, PromptQuery } from '../../inlineChat/node/promptCra
 import { Conversation, RequestDebugInformation, Turn } from '../../prompt/common/conversation';
 import { IntentInvocationMetadata } from '../../prompt/node/conversation';
 import { IFeedbackReporter } from '../../prompt/node/feedbackReporter';
-import { SearchFeedbackKind, SemanticSearchTextSearchProvider } from '../../workspaceSemanticSearch/node/semanticSearchTextSearchProvider';
 
 const SEPARATOR = '---------------------------------';
 
@@ -33,7 +31,6 @@ export class FeedbackReporter extends Disposable implements IFeedbackReporter {
 	constructor(
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IRequestLogger private readonly _requestLogger: IRequestLogger,
-		@ITelemetryService private readonly telemetryService: ITelemetryService,
 		@IEditLogService private readonly _editLogService: IEditLogService,
 	) {
 		super();
@@ -142,32 +139,6 @@ export class FeedbackReporter extends Disposable implements IFeedbackReporter {
 		await appendSTestSection(output, turn);
 
 		await this._reportIssue('Feedback for sidebar chat', output.join('\n'));
-	}
-
-	async reportSearch(kind: SearchFeedbackKind): Promise<void> {
-		/* __GDPR__
-			"copilot.search.feedback" : {
-				"owner": "osortega",
-				"comment": "Feedback telemetry for copilot search",
-				"kind": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Feedback provided by the user." },
-				"chunkCount": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "isMeasurement": true, "comment": "Count of copilot search code chunks." },
-				"rankResult": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Result of the copilot search ranking." },
-				"rankResultsCount": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "isMeasurement": true, "comment": "Count of the results from copilot search ranking." },
-				"combinedResultsCount": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "isMeasurement": true, "comment": "Count of combined results from copilot search." },
-				"chunkSearchDuration": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "isMeasurement": true, "comment": "Duration of the chunk search" },
-				"llmFilteringDuration": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "isMeasurement": true, "comment": "Duration of the LLM filtering" }
-			}
-		*/
-		this.telemetryService.sendMSFTTelemetryEvent('copilot.search.feedback', {
-			kind,
-			rankResult: SemanticSearchTextSearchProvider.feedBackTelemetry.rankResult,
-		}, {
-			chunkCount: SemanticSearchTextSearchProvider.feedBackTelemetry.chunkCount,
-			rankResultsCount: SemanticSearchTextSearchProvider.feedBackTelemetry.rankResultsCount,
-			combinedResultsCount: SemanticSearchTextSearchProvider.feedBackTelemetry.combinedResultsCount,
-			chunkSearchDuration: SemanticSearchTextSearchProvider.feedBackTelemetry.chunkSearchDuration,
-			llmFilteringDuration: SemanticSearchTextSearchProvider.feedBackTelemetry.llmFilteringDuration,
-		});
 	}
 
 	private _embedCodeblock(header: string, text: string) {

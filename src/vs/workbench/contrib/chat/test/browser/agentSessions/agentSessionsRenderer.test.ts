@@ -18,7 +18,6 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/
 import { HoverPosition } from '../../../../../../base/browser/ui/hover/hoverWidget.js';
 import { ITreeNode } from '../../../../../../base/browser/ui/tree/tree.js';
 import { IChatSessionsService } from '../../../common/chatSessionsService.js';
-import { IVoicePlaybackService } from '../../../common/voicePlaybackService.js';
 import { AgentSessionChatRenderer, AgentSessionRenderer, AgentSessionSectionRenderer } from '../../../browser/agentSessions/agentSessionsViewer.js';
 import { AgentSessionStatus, IAgentSession } from '../../../browser/agentSessions/agentSessionsModel.js';
 import { AgentSessionProviders } from '../../../browser/agentSessions/agentSessions.js';
@@ -63,7 +62,6 @@ suite('AgentSessionsRenderer', () => {
 	test('adds item classes to a normal tree row', () => {
 		const instantiationService = workbenchInstantiationService(undefined, store);
 		instantiationService.stub(IChatSessionsService, new class extends mock<IChatSessionsService>() { });
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() { });
 		const renderer = store.add(instantiationService.createInstance(
 			AgentSessionRenderer,
 			{ disableHover: true, getHoverPosition: () => HoverPosition.BELOW },
@@ -114,7 +112,6 @@ suite('AgentSessionsRenderer', () => {
 		store.add(registerAction2(MarkAgentSessionDoneAction));
 		store.add(registerAction2(RestoreAgentSessionAction));
 		instantiationService.stub(IChatSessionsService, new class extends mock<IChatSessionsService>() { });
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() { });
 		const attention = store.add(instantiationService.createInstance(ChatSessionAttentionService));
 		instantiationService.stub(IChatSessionAttentionService, attention);
 		const sessionRenderer = store.add(instantiationService.createInstance(
@@ -220,10 +217,6 @@ suite('AgentSessionsRenderer', () => {
 		const instantiationService = workbenchInstantiationService(undefined, store);
 		instantiationService.stub(IChatSessionsService, new class extends mock<IChatSessionsService>() {
 			override async resolveChatSessionItem() { return undefined; }
-		});
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue<number>('pendingResponseVersion', 0);
-			override hasPendingResponse() { return false; }
 		});
 		const renderer = store.add(instantiationService.createInstance(
 			AgentSessionRenderer,

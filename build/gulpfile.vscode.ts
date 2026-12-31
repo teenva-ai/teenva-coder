@@ -22,6 +22,7 @@ import * as crypto from 'crypto';
 import * as cp from 'child_process';
 import * as i18n from './lib/i18n.ts';
 import { getProductionDependencies, toPackagedLayout } from './lib/dependencies.ts';
+import { isPackagedDesktopDependency, isPackagedDesktopSource, isPackagedElectronFile } from './lib/desktopPackaging.ts';
 import { config } from './lib/electron.ts';
 import { createAsar } from './lib/asar.ts';
 import minimist from 'minimist';
@@ -154,9 +155,8 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 		const extensions = gulp.src(['.build/extensions/**', ...platformSpecificBuiltInExtensionsExclusions], { base: '.build', dot: true });
 
 		// The app ships without source maps: they stay in the bundle folder (`out-vscode-min`) for debugging.
-		const sourceFilterPattern = ['**', '!**/*.{js,css}.map'];
 		const sources = merge(src, extensions)
-			.pipe(filter(sourceFilterPattern, { dot: true }));
+			.pipe(filter(file => isPackagedDesktopSource(file.relative.split(path.sep).join('/'))));
 
 		let version = packageJson.version;
 		const quality = (product as { quality?: string }).quality;
@@ -214,11 +214,13 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 		const productionDependencies = getProductionDependencies(root);
 		const dependenciesSrc = productionDependencies.map(d => path.relative(root, d.source)).map(d => [`${d}/**`, `!${d}/**/{test,tests}/**`]).flat().concat('!**/*.mk');
 
-		const depFilterPattern = ['**', `!**/${config.version}/**`, '!**/bin/darwin-arm64-87/**', '!**/package-lock.json', '!**/yarn.lock', '!**/*.{js,css}.map'];
+		const depFilterPattern = ['**', `!**/${config.version}/**`, '!**/bin/darwin-arm64-87/**', '!**/package-lock.json', '!**/yarn.lock'];
+		const telemetryEnabled = !!(product as { enableTelemetry?: boolean }).enableTelemetry;
 
 		const cleanedDeps = gulp.src(dependenciesSrc, { base: '.', dot: true })
 			.pipe(toPackagedLayout(productionDependencies))
 			.pipe(filter(depFilterPattern))
+			.pipe(filter(file => isPackagedDesktopDependency(file.relative.split(path.sep).join('/'), telemetryEnabled)))
 			.pipe(util.cleanNodeModules(path.join(import.meta.dirname, '.moduleignore')))
 			.pipe(util.cleanNodeModules(path.join(import.meta.dirname, `.moduleignore.${process.platform}`)));
 		ensureOSProxyResolverPlatformPackage(platform, arch);
@@ -341,7 +343,8 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 				'!version',
 				...(platform === 'darwin' ? ['!**/Contents/Applications', '!**/Contents/Applications/**'] : []),
 				...(platform === 'win32' ? ['!**/electron_proxy.exe'] : []),
-			], { dot: true }));
+			], { dot: true }))
+			.pipe(filter(file => isPackagedElectronFile(file.relative.split(path.sep).join('/'))));
 
 		if (platform === 'linux') {
 			result = merge(result, gulp.src('resources/completions/bash/code', { base: '.' })

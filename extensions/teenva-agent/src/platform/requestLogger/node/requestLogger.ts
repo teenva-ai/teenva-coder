@@ -92,14 +92,6 @@ export abstract class AbstractRequestLogger extends Disposable implements IReque
 	public abstract getRequestById(id: string): LoggedInfo | undefined;
 	abstract onDidChangeRequests: Event<void>;
 
-	public enableWorkspaceEditTracing(): void {
-		// no-op by default; concrete implementations can override
-	}
-
-	public disableWorkspaceEditTracing(): void {
-		// no-op by default; concrete implementations can override
-	}
-
 	/** Current request being made to the LM. */
 	protected get currentRequest() {
 		return requestLogStorage.getStore();

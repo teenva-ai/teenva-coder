@@ -12,7 +12,6 @@ import { IEnvService } from '../../../env/common/envService';
 import { ILogService } from '../../../log/common/logService';
 import { IFetcherService } from '../../../networking/common/fetcherService';
 import { IEndpointBody } from '../../../networking/common/networking';
-import { IChatWebSocketManager } from '../../../networking/node/chatWebSocketManager';
 import { IExperimentationService } from '../../../telemetry/common/nullExperimentationService';
 import { ITelemetryService } from '../../../telemetry/common/telemetry';
 import { ITokenizerProvider } from '../../../tokenizer/node/tokenizer';
@@ -34,7 +33,6 @@ export class CustomNesEndpoint extends ChatEndpoint {
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IConfigurationService configurationService: IConfigurationService,
 		@IExperimentationService experimentationService: IExperimentationService,
-		@IChatWebSocketManager chatWebSocketService: IChatWebSocketManager,
 		@ILogService logService: ILogService
 	) {
 		const modelInfo: IChatModelInformation = {
@@ -71,7 +69,6 @@ export class CustomNesEndpoint extends ChatEndpoint {
 			instantiationService,
 			configurationService,
 			experimentationService,
-			chatWebSocketService,
 			logService
 		);
 	}

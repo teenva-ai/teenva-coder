@@ -17,7 +17,6 @@ suite('ChatHistoryMenu', () => {
 		const sessionResource = LocalChatSessionUri.forSession('local-delete-1');
 		const removed: URI[] = [];
 		const cleared: URI[] = [];
-		const commands: string[] = [];
 
 		await deleteChatSession(sessionResource, {
 			chatService: {
@@ -31,15 +30,11 @@ suite('ChatHistoryMenu', () => {
 					clear: async () => { cleared.push(resource); },
 				}),
 			} as never,
-			commandService: {
-				executeCommand: async (id: string) => { commands.push(id); return undefined; },
-			} as never,
 		});
 
 		assert.strictEqual(removed.length, 1);
 		assert.strictEqual(removed[0].toString(), sessionResource.toString());
 		assert.strictEqual(cleared.length, 1);
-		assert.ok(commands.some(c => c.includes('deleteSessionFromCloud')));
 	});
 
 	test('deleteChatSession deletes contributed session items', async () => {
@@ -55,9 +50,6 @@ suite('ChatHistoryMenu', () => {
 			} as never,
 			chatWidgetService: {
 				getWidgetBySessionResource: () => undefined,
-			} as never,
-			commandService: {
-				executeCommand: async () => undefined,
 			} as never,
 		});
 

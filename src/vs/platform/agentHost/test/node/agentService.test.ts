@@ -60,8 +60,6 @@ import { buildMcpResourceUri, buildToolResultResourceUri } from '../../common/mc
 import type { CanvasState } from '../../common/state/protocol/channels-canvas/state.js';
 import type { TerminalState } from '../../common/state/protocol/channels-terminal/state.js';
 import { resolveAgentHostSession } from '../../common/agentHostSubscriptionService.js';
-import { ClaudeSessionConfigKey } from '../../common/claudeSessionConfigKeys.js';
-import { CodexSessionConfigKey } from '../../common/codexSessionConfigKeys.js';
 import { chatMoveFolderTransfers, readSessionBaseBranch, SessionStateDeletedError, SessionStateMirrorFlush, sessionStatePatch, type ISessionStateChatMoveFolders } from '../../common/agentHostSessionStateStore.js';
 import { readChatSandboxState, readSessionSandboxState } from '../../common/meta/agentSandboxStateMeta.js';
 import { CompletionItemKind } from '../../common/state/protocol/channels-session/commands.js';
@@ -85,7 +83,6 @@ import { isHostSnapshotAttachment, toHostSnapshotAttachmentMeta } from '../../co
 import { readAgentMessageDelegationMeta } from '../../common/meta/agentMessageDelegationMeta.js';
 import { readRemoteSessionDepth, readRemoteSessionOrigin, REMOTE_SESSION_ORIGIN_METADATA_KEY, withRemoteSessionOrigin } from '../../common/meta/agentRemoteSessionMeta.js';
 import { AH_META_DEV_CONTAINER_WORKTREE_DB_KEY } from '../../common/meta/agentDevContainerWorktreeMeta.js';
-import { readCodexSessionModel, withCodexSessionModel } from '../../common/meta/codexSessionModel.js';
 import { AgentSystemNotificationKind, AgentSystemNotificationWorkspaceKind, serializeAgentWorkspaceTransition, toAgentSystemNotificationMeta } from '../../common/meta/agentSystemNotificationMeta.js';
 import { readSessionMovable } from '../../common/meta/agentHostSessionMoveMeta.js';
 import { readArtifactIntegrationNotice } from '../../common/meta/agentHostArtifactIntegrationMeta.js';
@@ -2523,82 +2520,6 @@ suite('AgentService (node dispatcher)', () => {
 			});
 		});
 
-		test('a provisional Codex session seeds its provider-qualified model into live metadata', async () => {
-			const svc = disposables.add(createTestAgentService(new NullLogService(), fileService, createSessionDataService(new TestSessionDatabase()), { _serviceBrand: undefined } as IProductService, createNoopGitService()));
-			const agent = disposables.add(new MockAgent('codex'));
-			const model = { id: '@provider=openai:gpt-5.6-sol' };
-			agent.chatModel = model;
-			const createChat = agent.chats.createChat;
-			agent.chats.createChat = async (chat, context, options) => ({
-				...(await createChat(chat, context, options) ?? {}),
-				provisional: true,
-			});
-			registerTestAgentProvider(svc, agent);
-
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'codex', model });
-
-			assert.deepStrictEqual(readCodexSessionModel(getStateManager(svc).getSessionSummary(session.toString())), model);
-		});
-
-		test('live Codex catalog writes retain the current model through turn and read-state transitions', async () => {
-			const catalogDatabase = new TestAgentHostOrchestratorDatabase();
-			const svc = disposables.add(createTestAgentService(
-				new NullLogService(), fileService, createSessionDataService(new TestSessionDatabase()), { _serviceBrand: undefined } as IProductService, createNoopGitService(),
-				undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, catalogDatabase,
-			));
-			const agent = disposables.add(new MockAgent('codex'));
-			const initialModel = { id: '@provider=openai:gpt-5.6-sol' };
-			const nextModel = { id: '@provider=openai:gpt-6-astra' };
-			agent.chatModel = initialModel;
-			registerTestAgentProvider(svc, agent);
-			const session = await svc.createSession({ legacyChatUris: true, provider: 'codex', model: initialModel });
-			const chat = buildDefaultChatUri(session);
-			const stateManager = getStateManager(svc);
-			const nextSummaryChange = () => Event.toPromise(Event.filter(stateManager.onDidChangeSessionSummary, event => event.session === session.toString()));
-			const snapshots: Array<{ stage: string; state: string | undefined; catalog: string | undefined; listing: string | undefined }> = [];
-			const capture = async (stage: string) => {
-				await svc.whenCatalogReconciliationIdle();
-				const [listed] = await svc.listSessions();
-				snapshots.push({
-					stage,
-					state: readCodexSessionModel(stateManager.getSessionSummary(session.toString()))?.id,
-					catalog: readCodexSessionModel(catalogDataOf(await catalogDatabase.getSessionV2(session.toString())))?.id,
-					listing: listed.model?.id,
-				});
-			};
-
-			await capture('created');
-			agent.chatModel = nextModel;
-			const sent = Event.toPromise(agent.onDidSendMessage);
-			const turnStarted = nextSummaryChange();
-			svc.dispatchAction(chat, {
-				type: ActionType.ChatTurnStarted,
-				turnId: 'turn-1',
-				startedAt: '2025-01-01T00:00:00.000Z',
-				message: { text: 'hello', origin: { kind: MessageKind.User }, model: nextModel },
-			}, 'client-1', 1);
-			await Promise.all([sent, turnStarted]);
-			await capture('turnStarted');
-			const readChanged = nextSummaryChange();
-			svc.dispatchAction(session.toString(), { type: ActionType.SessionIsReadChanged, isRead: true }, 'client-1', 2);
-			await readChanged;
-			await capture('read');
-			const turnCompleted = nextSummaryChange();
-			stateManager.dispatchServerAction(chat, chatTurnComplete('turn-1', 1));
-			await turnCompleted;
-			await capture('turnCompleted');
-
-			assert.deepStrictEqual(snapshots, [
-				{ stage: 'created', state: initialModel.id, catalog: initialModel.id, listing: initialModel.id },
-				...['turnStarted', 'read', 'turnCompleted'].map(stage => ({
-					stage,
-					state: nextModel.id,
-					catalog: nextModel.id,
-					listing: nextModel.id,
-				})),
-			]);
-		});
-
 		test('restricted pull-request associations replace the central payload without restoring removed links', async () => {
 			const database = new TestSessionDatabase();
 			const catalogDatabase = new TestAgentHostOrchestratorDatabase();
@@ -3941,27 +3862,6 @@ suite('AgentService (node dispatcher)', () => {
 			}]);
 		});
 
-		test('refreshes Connector sessions through capable providers', async () => {
-			const calls: Array<[string, string | undefined]> = [];
-			const provider: IAgent = copilotAgent;
-			provider.refreshConnectorSessions = async name => { calls.push([provider.id, name]); };
-			const otherProvider = new MockAgent('other');
-			disposables.add(toDisposable(() => otherProvider.dispose()));
-			const otherProviderContract: IAgent = otherProvider;
-			otherProviderContract.refreshConnectorSessions = async name => { calls.push([otherProviderContract.id, name]); };
-			const unsupportedProvider = new MockAgent('unsupported');
-			disposables.add(toDisposable(() => unsupportedProvider.dispose()));
-			registerTestAgentProvider(service, provider);
-			registerTestAgentProvider(service, otherProvider);
-			registerTestAgentProvider(service, unsupportedProvider);
-			const managementService = new AgentHostManagementService(service, {} as IConnectionTrackerService, async () => { }, nullSessionDataService, new NullLogService(), disposables.add(new AgentHostSystemWakeService(new NullLogService())), new AgentHostMacAccessibilityTrustService(), NullTelemetryService, new class extends mock<IAgentHostAuthenticationController>() { }());
-
-			await managementService.refreshCopilotConnectorSessions();
-			await managementService.refreshCopilotConnectorSessions('mail');
-
-			assert.deepStrictEqual(calls, [['copilot', undefined], ['other', undefined], ['copilot', 'mail'], ['other', 'mail']]);
-		});
-
 		test('installs, toggles, and uninstalls plugins through the owning provider', async () => {
 			const calls: unknown[] = [];
 			const session = URI.parse('agent-host-teenva:/session');
@@ -4922,28 +4822,6 @@ suite('AgentService (node dispatcher)', () => {
 			readSessionFolderPickerDecision(getStateManager(localService).getSessionState(session.toString())?._meta),
 			{ hidden: false },
 		);
-	});
-
-	test('desktop session creation does not infer a sync workspace from a working directory', async () => {
-		const observed: IAgentCreateChatOptions['sessionSyncWorkspace'][] = [];
-		class SyncWorkspaceAgent extends MockAgent {
-			override readonly chats: IAgentChats = withChatOverrides(getChatSurface(this), base => ({
-				createChat: (chat, context, options) => {
-					observed.push(options?.sessionSyncWorkspace);
-					return base.createChat(chat, context, options);
-				},
-			}));
-		}
-		const agent = disposables.add(new SyncWorkspaceAgent('copilot'));
-		const localService = disposables.add(createTestAgentService(new NullLogService(), fileService, createSessionDataService(), { _serviceBrand: undefined } as IProductService, createNoopGitService(), undefined, undefined, undefined, undefined, undefined, undefined, AgentHostLaunchKind.VSCodeMainProcess));
-		registerTestAgentProvider(localService, agent);
-		const folder = URI.file('/workspace');
-		const workspace = { kind: 'workspace' as const, uri: URI.file('/team.code-workspace') };
-
-		await localService.createSession({ legacyChatUris: false, provider: agent.id, workingDirectories: [folder] });
-		await localService.createSession({ legacyChatUris: false, provider: agent.id, workingDirectories: [folder], sessionSyncWorkspace: workspace });
-
-		assert.deepStrictEqual(observed, [null, workspace]);
 	});
 
 	test('createSession seeds the harness-pinned folder-picker decision into session metadata', async () => {
@@ -21091,49 +20969,6 @@ suite('AgentService (node dispatcher)', () => {
 				});
 			});
 
-			test('ordinary Codex discovery backfills a missing catalog model without a recency change', async () => {
-				class CodexDiscoveryAgent extends DirectImportAgent {
-					latest: IAgentChatMetadata | undefined;
-
-					override async getChatMetadata(chat: URI, context: URI | IAgentChatContext): Promise<IAgentChatMetadata | undefined> {
-						return this.latest ?? super.getChatMetadata(chat, context);
-					}
-				}
-				const database = new TransientRegistryWriteDatabase();
-				const perSession = createPerSessionDataService();
-				const svc = createService(database, perSession.service);
-				const agent = disposables.add(new CodexDiscoveryAgent('codex'));
-				const session = AgentSession.uri('codex', 'model-metadata-backfill');
-				const modifiedTime = Date.now();
-				agent.catalog = [{ ...metadata(session), modifiedTime }];
-				registerTestAgentProvider(svc, agent);
-				await waitForInitialProviderMigration(svc, agent);
-				const before = readCodexSessionModel(catalogDataOf(await database.getSessionV2(session.toString())));
-
-				const latest = {
-					...metadata(session, withCodexSessionModel(undefined, { id: '@provider=openai:gpt-5.6-sol' })),
-					modifiedTime,
-				};
-				agent.latest = latest;
-				await (svc as unknown as {
-					_registerDiscoveredChats(provider: IAgent, chats: readonly IAgentDiscoveredChat[]): Promise<boolean>;
-				})._registerDiscoveredChats(agent, [{
-					...latest,
-					external: true,
-				}]);
-				await (svc as unknown as {
-					_catalogReconciliationService: { runPass(): Promise<unknown> };
-				})._catalogReconciliationService.runPass();
-
-				assert.deepStrictEqual({
-					before,
-					after: readCodexSessionModel(catalogDataOf(await database.getSessionV2(session.toString()))),
-				}, {
-					before: undefined,
-					after: { id: '@provider=openai:gpt-5.6-sol' },
-				});
-			});
-
 			test('fulfilled incomplete initial import retries provider-only candidates without another provider event', async () => {
 				const database = new TransientRegistryWriteDatabase();
 				const perSession = createPerSessionDataService();
@@ -30400,52 +30235,6 @@ suite('AgentService (node dispatcher)', () => {
 			});
 		});
 
-		test('pinning folders leaves out a chat the host only shows, and still saves the folders of any other chat', async () => {
-			const session = URI.parse('ahp-session:/shown-only-chat');
-			const defaultChat = buildDefaultChatUri(session);
-			// As a model router's decisions chat is: in the session's state, named by a tool call no agent ran, and never saved.
-			const decisions = buildSubagentChatUri(session.toString(), 'modelRouterDecisions');
-			const worker = buildSubagentChatUri(session.toString(), 'worker');
-			const folder = URI.file('/workspace/original').toString();
-			const database = disposables.add(new AgentHostDatabase(':memory:'));
-			await database.registerSessionV2(session.toString(), { provider: 'copilot', startTime: 1, source: 'explicit' }, { checkTombstone: false });
-			await database.updateSessionV2External([{ session: session.toString(), external: false }]);
-			await database.registerChatCatalogV2(session.toString(), { defaultChat: { chat: defaultChat, order: 0 }, peers: [], privateDescendants: [] });
-			const svc = disposables.add(createTestAgentService(
-				new NullLogService(), fileService, createPerSessionDataService().service, { _serviceBrand: undefined } as IProductService, createNoopGitService(),
-				undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, database,
-			));
-			registerTestAgentProvider(svc, disposables.add(new MockAgent('copilot')));
-			const now = new Date().toISOString();
-			getStateManager(svc).restoreSession({
-				resource: session.toString(), defaultChat, provider: 'copilot', title: 'Owner', status: SessionStatus.Idle, createdAt: now, modifiedAt: now, workingDirectories: [folder],
-			}, [], creationTimeChatStorageResource);
-			const addChat = (chat: string, toolCallId: string, shownOnly: boolean) => getStateManager(svc).addChat(session.toString(), chat, chat, {
-				turns: [{ id: toolCallId, state: TurnState.Complete, message: { text: 'fix the bug', origin: { kind: MessageKind.Tool } }, responseParts: [], usage: undefined }],
-				origin: { kind: ChatOriginKind.Tool, chat: defaultChat, toolCallId },
-				interactivity: ChatInteractivity.ReadOnly,
-				shownOnly,
-			});
-			const pin = () => (svc as unknown as { _pinInheritedChatWorkingDirectories(session: URI, workingDirectories: readonly string[]): Promise<void> })
-				._pinInheritedChatWorkingDirectories(session, [folder]);
-
-			addChat(decisions, 'modelRouterDecision:turn:0', true);
-			await pin();
-			const chats = getStateManager(svc).getSessionState(session.toString())?.chats;
-			// A chat an agent runs in is not left out for having no saved row yet: its folders are still sent to be saved.
-			addChat(worker, 'task', false);
-
-			assert.deepStrictEqual({
-				row: (await database.readChatV2(session.toString(), decisions)).chat,
-				folders: chats?.map(chat => [chat.resource === decisions ? 'decisions' : 'default', chat.workingDirectories]),
-				unsavedWorker: await pin().then(() => 'pinned', error => (error as Error).message.replace(worker, '<worker>')),
-			}, {
-				row: undefined,
-				folders: [['default', [folder]], ['decisions', undefined]],
-				unsavedWorker: 'Missing normalized chat <worker>',
-			});
-		});
-
 		test('retries historical subagent admission after legacy authority activation', async () => {
 			const session = AgentSession.uri('copilot', 'legacy-historical-subagent');
 			const defaultChat = buildDefaultChatUri(session);
@@ -33129,7 +32918,7 @@ suite('AgentService (node dispatcher)', () => {
 			});
 		});
 
-		test('createSession marks editor and terminal inline chat surfaces for the provider', async () => {
+		test('createSession marks editor inline chat surfaces for the provider', async () => {
 			class OptionsAgent extends MockAgent {
 				readonly createChatOptions: (IAgentCreateChatOptions | undefined)[] = [];
 				override readonly chats: IAgentChats = withChatOverrides(getChatSurface(this), base => ({
@@ -33151,10 +32940,10 @@ suite('AgentService (node dispatcher)', () => {
 				await svc.createSession({ legacyChatUris: true, provider: 'copilot', workingDirectories: [URI.file('/repo')], _meta });
 			}
 
-			assert.deepStrictEqual(agent.createChatOptions.map(options => ({ hasScopedEditSurface: options?.hasScopedEditSurface, isInlineChatSurface: options?.isInlineChatSurface })), [
-				{ hasScopedEditSurface: true, isInlineChatSurface: true },
-				{ hasScopedEditSurface: undefined, isInlineChatSurface: true },
-				{ hasScopedEditSurface: undefined, isInlineChatSurface: undefined },
+			assert.deepStrictEqual(agent.createChatOptions.map(options => ({ hasScopedEditSurface: options?.hasScopedEditSurface })), [
+				{ hasScopedEditSurface: true },
+				{ hasScopedEditSurface: undefined },
+				{ hasScopedEditSurface: undefined },
 			]);
 		});
 
@@ -37851,7 +37640,7 @@ suite('AgentService (node dispatcher)', () => {
 					Object.assign(this, {
 						getInheritedChatConfig: (config: Readonly<Record<string, unknown>> = {}): Record<string, unknown> | undefined => {
 							const inherited: Record<string, unknown> = {};
-							for (const key of [SessionConfigKey.AutoApprove, SessionConfigKey.Permissions, SessionConfigKey.SandboxSource, ClaudeSessionConfigKey.PermissionMode, CodexSessionConfigKey.PermissionsPreset]) {
+							for (const key of [SessionConfigKey.AutoApprove, SessionConfigKey.Permissions, SessionConfigKey.SandboxSource]) {
 								if (config[key] !== undefined) {
 									inherited[key] = config[key];
 								}
@@ -37932,8 +37721,6 @@ suite('AgentService (node dispatcher)', () => {
 					[SessionConfigKey.AutoApprove]: 'autoApprove',
 					[SessionConfigKey.Permissions]: { allow: ['shell'], deny: ['write'] },
 					[SessionConfigKey.SandboxSource]: 'src-parent',
-					[ClaudeSessionConfigKey.PermissionMode]: 'bypassPermissions',
-					[CodexSessionConfigKey.PermissionsPreset]: 'full-access',
 					[SessionConfigKey.Mode]: 'plan',
 					[SessionConfigKey.Isolation]: 'folder',
 				},
@@ -38021,8 +37808,6 @@ suite('AgentService (node dispatcher)', () => {
 						[SessionConfigKey.AutoApprove]: 'autoApprove',
 						[SessionConfigKey.Permissions]: { allow: ['shell'], deny: ['write'] },
 						[SessionConfigKey.SandboxSource]: 'src-parent',
-						[ClaudeSessionConfigKey.PermissionMode]: 'bypassPermissions',
-						[CodexSessionConfigKey.PermissionsPreset]: 'full-access',
 					},
 				},
 				chatOptions: { title: 'New Chat', model: { id: 'source-model' } },
@@ -38039,7 +37824,7 @@ suite('AgentService (node dispatcher)', () => {
 					Object.assign(this, {
 						getInheritedChatConfig: (config: Readonly<Record<string, unknown>> = {}): Record<string, unknown> | undefined => {
 							const inherited: Record<string, unknown> = {};
-							for (const key of [SessionConfigKey.AutoApprove, SessionConfigKey.Mode, ClaudeSessionConfigKey.PermissionMode, CodexSessionConfigKey.PermissionsPreset]) {
+							for (const key of [SessionConfigKey.AutoApprove, SessionConfigKey.Mode]) {
 								if (config[key] !== undefined) {
 									inherited[key] = config[key];
 								}
@@ -38078,21 +37863,15 @@ suite('AgentService (node dispatcher)', () => {
 							previous: {
 								[SessionConfigKey.AutoApprove]: 'default',
 								[SessionConfigKey.Mode]: 'interactive',
-								[ClaudeSessionConfigKey.PermissionMode]: 'acceptEdits',
-								[CodexSessionConfigKey.PermissionsPreset]: 'read-only',
 							},
 							applied: {
 								[SessionConfigKey.AutoApprove]: 'assisted',
 								[SessionConfigKey.Mode]: 'autopilot',
-								[ClaudeSessionConfigKey.PermissionMode]: 'auto',
-								[CodexSessionConfigKey.PermissionsPreset]: 'danger-full-access',
 							},
 						},
 					},
 					[SessionConfigKey.AutoApprove]: 'assisted',
 					[SessionConfigKey.Mode]: 'autopilot',
-					[ClaudeSessionConfigKey.PermissionMode]: 'auto',
-					[CodexSessionConfigKey.PermissionsPreset]: 'danger-full-access',
 				},
 			});
 			localService.dispatchAction(sourceChat, {
@@ -38112,8 +37891,6 @@ suite('AgentService (node dispatcher)', () => {
 			assert.deepStrictEqual(agent.createSessionConfigs.at(-1)?.config, {
 				[SessionConfigKey.AutoApprove]: 'default',
 				[SessionConfigKey.Mode]: 'interactive',
-				[ClaudeSessionConfigKey.PermissionMode]: 'acceptEdits',
-				[CodexSessionConfigKey.PermissionsPreset]: 'read-only',
 				[SessionConfigKey.Isolation]: 'worktree',
 			});
 		});
@@ -46866,14 +46643,12 @@ suite('AgentService (node dispatcher)', () => {
 
 			assert.deepStrictEqual({
 				draft: getStateManager(localService).getDefaultChatState(session.toString())?.draft,
-				sessionModel: readCodexSessionModel(getStateManager(localService).getSessionSummary(session.toString())),
 			}, {
 				draft: {
 					text: 'unsent text',
 					origin: { kind: MessageKind.User },
 					model,
 				},
-				sessionModel: model,
 			});
 		});
 

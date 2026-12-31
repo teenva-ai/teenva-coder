@@ -629,27 +629,6 @@ describe('CopilotToken class', function () {
 		expect(disabledToken.isCopilotCodeReviewEnabled).toBe(false);
 	});
 
-	it('isExpandedClientSideIndexingEnabled reflects token state', function () {
-		const enabledToken = new CopilotToken(createTestExtendedTokenInfo({ blackbird_clientside_indexing: true }));
-		const disabledToken = new CopilotToken(createTestExtendedTokenInfo({ blackbird_clientside_indexing: false }));
-		expect(enabledToken.isExpandedClientSideIndexingEnabled()).toBe(true);
-		expect(disabledToken.isExpandedClientSideIndexingEnabled()).toBe(false);
-	});
-
-	it('isBlackbirdExternalIndexingEnabled returns false when flag is absent', function () {
-		const token = new CopilotToken(createTestExtendedTokenInfo({ token: 'tid=test' }));
-		expect(token.isBlackbirdExternalIndexingEnabled()).toBe(false);
-	});
-
-	it('isBlackbirdExternalIndexingEnabled returns false when flag is 0', function () {
-		const token = new CopilotToken(createTestExtendedTokenInfo({ token: 'blackbird_external_indexing=0;tid=test' }));
-		expect(token.isBlackbirdExternalIndexingEnabled()).toBe(false);
-	});
-
-	it('isBlackbirdExternalIndexingEnabled returns true when flag is 1', function () {
-		const token = new CopilotToken(createTestExtendedTokenInfo({ token: 'blackbird_external_indexing=1;tid=test' }));
-		expect(token.isBlackbirdExternalIndexingEnabled()).toBe(true);
-	});
 });
 
 class StaticFetcherService implements IFetcherService {

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
 import { DefaultsOnlyConfigurationService } from '../../../../platform/configuration/common/defaultsOnlyConfigurationService';
 import { IToolDeferralService } from '../../../../platform/networking/common/toolDeferralService';
-import { CopilotChatAttr, GenAiAttr, NoopOTelService, resolveOTelConfig } from '../../../../platform/otel/common/index';
+import { CopilotChatAttr, createDefaultOTelConfig, GenAiAttr, NoopOTelService } from '../../../../platform/otel/common/index';
 import type { IOTelService } from '../../../../platform/otel/common/otelService';
 import { CapturingOTelService } from '../../../../platform/otel/common/test/capturingOTelService';
 import { CapturingToken } from '../../../../platform/requestLogger/common/capturingToken';
@@ -101,8 +101,6 @@ function createRequestLogger(): IRequestLogger {
 		addEntry: () => undefined,
 		onDidChangeRequests: didChangeEmitter.event,
 		getRequests: () => [],
-		enableWorkspaceEditTracing: () => undefined,
-		disableWorkspaceEditTracing: () => undefined,
 	} as unknown as IRequestLogger;
 }
 
@@ -152,7 +150,7 @@ async function runAnthropicRequest(options: { telemetryTurn?: number; otel?: IOT
 		new DefaultsOnlyConfigurationService(),
 		new NullExperimentationService(),
 		telemetry,
-		otel ?? new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+		otel ?? new NoopOTelService(createDefaultOTelConfig()),
 		{ _serviceBrand: undefined, isNonDeferredTool: () => true } satisfies IToolDeferralService,
 	);
 	const messages: vscode.LanguageModelChatMessage[] = [

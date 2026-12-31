@@ -14,24 +14,18 @@ import { StaticChatMLFetcher } from '../../../../platform/chat/test/common/stati
 import { MockEndpoint } from '../../../../platform/endpoint/test/node/mockEndpoint';
 import { IResponseDelta } from '../../../../platform/networking/common/fetch';
 import { IChatEndpoint } from '../../../../platform/networking/common/networking';
-import { IChatWebSocketManager } from '../../../../platform/networking/node/chatWebSocketManager';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry';
 import { SpyingTelemetryService } from '../../../../platform/telemetry/node/spyingTelemetryService';
 import { ITestingServicesAccessor } from '../../../../platform/test/node/services';
-import { NullWorkspaceFileIndex } from '../../../../platform/workspaceChunkSearch/node/nullWorkspaceFileIndex';
-import { IWorkspaceFileIndex } from '../../../../platform/workspaceChunkSearch/node/workspaceFileIndex';
 import { ChatResponseStreamImpl } from '../../../../util/common/chatResponseStreamImpl';
 import { CancellationToken } from '../../../../util/vs/base/common/cancellation';
 import { isObject, isUndefinedOrNull } from '../../../../util/vs/base/common/types';
 import { generateUuid } from '../../../../util/vs/base/common/uuid';
-import { SyncDescriptor } from '../../../../util/vs/platform/instantiation/common/descriptors';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
-import { ChatLocation, ChatResponseConfirmationPart, ChatResponseMarkdownPart, ChatResponseVoiceProgressPart, LanguageModelTextPart, LanguageModelToolResult, Uri } from '../../../../vscodeTypes';
-import { Intent } from '../../../common/constants';
+import { ChatLocation, ChatResponseConfirmationPart, ChatResponseMarkdownPart, LanguageModelTextPart, LanguageModelToolResult, Uri } from '../../../../vscodeTypes';
 import { ToolCallingLoop } from '../../../intents/node/toolCallingLoop';
 import { ToolResultMetadata } from '../../../prompts/node/panel/toolCalling';
 import { createExtensionUnitTestingServices } from '../../../test/node/services';
-import { ToolName } from '../../../tools/common/toolNames';
 import { Conversation, Turn } from '../../common/conversation';
 import { IBuildPromptContext } from '../../common/intents';
 import { ToolCallRound } from '../../common/toolCallRound';
@@ -61,7 +55,6 @@ suite('defaultIntentRequestHandler', () => {
 		fetcher = new StaticChatMLFetcher(chatResponse);
 		services.define(ITelemetryService, telemetry);
 		services.define(IChatMLFetcher, fetcher);
-		services.define(IWorkspaceFileIndex, new SyncDescriptor(NullWorkspaceFileIndex));
 
 		accessor = services.createTestingAccessor();
 		endpoint = accessor.get(IInstantiationService).createInstance(MockEndpoint, undefined);
@@ -136,7 +129,6 @@ suite('defaultIntentRequestHandler', () => {
 		attempt = 1;
 		enableCommandDetection = false;
 		isParticipantDetected = false;
-		isVoiceModeInput?: boolean;
 		location = ChatLocation.Panel;
 		location2 = undefined;
 		prompt = 'hello world!';
@@ -201,24 +193,6 @@ suite('defaultIntentRequestHandler', () => {
 		// Wait for event loop to finish as we often fire off telemetry without properly awaiting it as it doesn't matter when it is sent
 		await new Promise(setImmediate);
 		expect(getDerandomizedTelemetry()).toMatchSnapshot();
-	});
-
-	test('isolates and closes a subagent WebSocket connection', async () => {
-		const request = new TestChatRequest();
-		Object.assign(request, { subAgentInvocationId: 'subagent-1', subAgentName: 'Reviewer' });
-		const requestSpy = vi.spyOn(endpoint, 'makeChatRequest2');
-		const closeConnectionSpy = vi.spyOn(accessor.get(IChatWebSocketManager), 'closeConnection');
-		const handler = makeHandler({ request });
-		chatResponse[0] = 'some response here :)';
-		promptResult = {
-			...nullRenderPromptResult(),
-			messages: [{ role: Raw.ChatRole.User, content: [toTextPart('hello world!')] }],
-		};
-
-		await handler.getResult();
-
-		expect(requestSpy.mock.calls[0][0].webSocketConnectionId).toBe('subagent-1');
-		expect(closeConnectionSpy).toHaveBeenCalledWith(sessionId, 'subagent-1');
 	});
 
 	test('propagates resolvedModel into result metadata from a successful response', async () => {
@@ -339,47 +313,6 @@ suite('defaultIntentRequestHandler', () => {
 		] as const) {
 			expect(spy).toHaveBeenCalledWith(event, expect.objectContaining({ toolCounts: JSON.stringify(counts) }), expect.objectContaining({ totalToolCalls: 3 }));
 		}
-	});
-
-	test('voice editAgent emits investigating fallback through the actual handler', async () => {
-		const request = new TestChatRequest();
-		request.isVoiceModeInput = true;
-		availableTools = [{
-			name: ToolName.ReadFile,
-			description: 'Read a file.',
-			inputSchema: { type: 'object' },
-			tags: [],
-			source: undefined,
-		}];
-		const requestSpy = vi.spyOn(endpoint, 'makeChatRequest2');
-		const handler = makeHandler({ request, intent: new TestIntent(Intent.Agent) });
-		chatResponse[0] = [{
-			text: '',
-			copilotToolCalls: [{
-				arguments: '{}',
-				name: ToolName.ReadFile,
-				id: 'read_call',
-			}],
-		}];
-		chatResponse[1] = 'done';
-		const toolResult = new LanguageModelToolResult([new LanguageModelTextPart('read result')]);
-		promptResult = {
-			...nullRenderPromptResult(),
-			messages: [{ role: Raw.ChatRole.User, content: [toTextPart('hello world!')] }],
-			metadata: promptResultMetadata([new ToolResultMetadata('read_call__vscode-0', toolResult)]),
-		};
-
-		await handler.getResult();
-
-		expect({
-			availableTools: requestSpy.mock.calls.at(0)?.[0]?.requestOptions?.tools?.map(tool => tool.function.name),
-			voiceProgress: response
-				.filter(part => part instanceof ChatResponseVoiceProgressPart)
-				.map(part => ({ id: part.id, value: part.value })),
-		}).toEqual({
-			availableTools: [ToolName.ReadFile, 'report_voice_progress'],
-			voiceProgress: [expect.objectContaining({ id: 'investigating' })],
-		});
 	});
 
 	function fillWithToolCalls(insertN = 20) {

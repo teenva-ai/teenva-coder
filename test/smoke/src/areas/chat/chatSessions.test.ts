@@ -139,7 +139,6 @@ async function preseedChatSessionProfile(userDataDir: string | undefined, mockSe
 		'teenva.agent.advanced.debug.overrideCapiUrl': mockServerUrl,
 		'teenva.agent.advanced.debug.overrideAuthType': 'token',
 		'chat.allowAnonymousAccess': true,
-		'teenva.agent.chat.githubMcpServer.enabled': false,
 		'chat.mcp.discovery.enabled': false,
 		'chat.mcp.enabled': false,
 		'chat.disableAIFeatures': false,

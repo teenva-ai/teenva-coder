@@ -16,8 +16,6 @@ import { IChatMarkdownAnchorService } from '../../../../browser/widget/chatConte
 import { MarkdownString } from '../../../../../../../base/common/htmlContent.js';
 import { ChatQueryTitlePart } from '../../../../browser/widget/chatContentParts/chatConfirmationWidget.js';
 import { getChatMarkdownRenderOptions } from '../../../../browser/widget/chatContentMarkdownRenderer.js';
-import { ChatPetAchievementId, ChatPetAchievementIds } from '../../../../browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../browser/chatPetService.js';
 import { IHoverService } from '../../../../../../../platform/hover/browser/hover.js';
 import { NullHoverService } from '../../../../../../../platform/hover/test/browser/nullHoverService.js';
 import { ILabelService } from '../../../../../../../platform/label/common/label.js';
@@ -31,7 +29,6 @@ suite('ChatInlineAnchorWidget Metadata Validation', () => {
 	let disposables: DisposableStore;
 	let instantiationService: ReturnType<typeof workbenchInstantiationService>;
 	let mockAnchorService: IChatMarkdownAnchorService;
-	let attemptedUnlocks: ChatPetAchievementId[];
 
 	setup(() => {
 		disposables = store.add(new DisposableStore());
@@ -45,13 +42,6 @@ suite('ChatInlineAnchorWidget Metadata Validation', () => {
 		};
 
 		instantiationService.stub(IChatMarkdownAnchorService, mockAnchorService);
-		attemptedUnlocks = [];
-		instantiationService.stub(IChatPetService, new class extends mock<IChatPetService>() {
-			override unlockAchievement(id: ChatPetAchievementId): boolean {
-				attemptedUnlocks.push(id);
-				return true;
-			}
-		}());
 	});
 
 	function createTestElement(linkText: string, href: string = 'file:///test.txt'): HTMLElement {
@@ -184,8 +174,6 @@ suite('ChatInlineAnchorWidget Metadata Validation', () => {
 		element.querySelector<HTMLElement>('.chat-inline-anchor-widget')?.click();
 
 		assert.strictEqual((await opened.p).toString(), resource.toString());
-		await timeout(0);
-		assert.deepStrictEqual(attemptedUnlocks, [ChatPetAchievementIds.ChatReferenceOpened]);
 	});
 
 	test('wraps the resource opener in trackOpen', async () => {
@@ -232,7 +220,6 @@ suite('ChatInlineAnchorWidget Metadata Validation', () => {
 		element.querySelector<HTMLElement>('.chat-inline-anchor-widget')?.click();
 
 		assert.strictEqual(await failure.p, error);
-		assert.deepStrictEqual(attemptedUnlocks, []);
 	});
 
 	for (const href of [

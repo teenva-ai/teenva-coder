@@ -567,11 +567,7 @@ export class WindowsMainService extends Disposable implements IWindowsMainServic
 			return;
 		}
 
-		if (chatSessionToOpen.kind === 'copilotCli') {
-			window.sendWhenReady('vscode:openCopilotCliSession', CancellationToken.None, chatSessionToOpen.sessionId);
-		} else {
-			window.sendWhenReady('vscode:openChatSession', CancellationToken.None, chatSessionToOpen.resource);
-		}
+		window.sendWhenReady('vscode:openChatSession', CancellationToken.None, chatSessionToOpen.resource);
 	}
 
 	private async doOpen(

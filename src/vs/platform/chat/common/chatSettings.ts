@@ -13,37 +13,6 @@ export const AGENTS_WINDOW_SWITCHER_EXPAND_ON_HOVER_TREATMENT = 'sessionsOpenInE
  */
 export const AgentHostCopilotM365EnabledSettingId = 'chat.agentHost.copilot.m365.enabled';
 
-/**
- * Configuration key for the "Continue with Microsoft" sign-in choice. Choosing it exchanges a
- * Microsoft Entra sign-in for a GitHub token that is published as a process-lifetime GitHub
- * authentication session. See {@link ChatMicrosoftAuthenticationMode} for its values.
- */
-export const ChatMicrosoftAuthenticationEnabledSettingId = 'chat.microsoftAuthentication.enabled';
-
-/** When sign-in dialogs offer "Continue with Microsoft". */
-export const enum ChatMicrosoftAuthenticationMode {
-	/** Only when a Microsoft work or school account on this device is linked to a GitHub account. */
-	Auto = 'auto',
-	Always = 'always',
-	/** The default, until experimentation rolls out {@link Auto}. */
-	Never = 'never',
-}
-
-/**
- * Reads {@link ChatMicrosoftAuthenticationEnabledSettingId}. The setting was a boolean before it
- * gained {@link ChatMicrosoftAuthenticationMode.Auto}, so `true` and `false` keep their meaning, and
- * anything unrecognized is treated as {@link ChatMicrosoftAuthenticationMode.Never}.
- */
-export function toChatMicrosoftAuthenticationMode(value: unknown): ChatMicrosoftAuthenticationMode {
-	if (value === true || value === ChatMicrosoftAuthenticationMode.Always) {
-		return ChatMicrosoftAuthenticationMode.Always;
-	}
-	if (value === ChatMicrosoftAuthenticationMode.Auto) {
-		return ChatMicrosoftAuthenticationMode.Auto;
-	}
-	return ChatMicrosoftAuthenticationMode.Never;
-}
-
 export const ChatEditAutoApproveSettingId = 'chat.tools.edits.autoApprove';
 export const ChatAgentFilesLocationsSettingId = 'chat.agentFilesLocations';
 export const ChatHookFilesLocationsSettingId = 'chat.hookFilesLocations';

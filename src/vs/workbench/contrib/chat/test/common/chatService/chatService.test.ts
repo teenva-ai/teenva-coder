@@ -78,7 +78,7 @@ import { getChatSessionType, LocalChatSessionUri } from '../../../common/model/c
 import { ChatViewModel, isPendingDividerVM, isRequestVM, isResponseVM } from '../../../common/model/chatViewModel.js';
 import { ChatAgentService, IChatAgent, IChatAgentData, IChatAgentImplementation, IChatAgentRequest, IChatAgentService } from '../../../common/participants/chatAgents.js';
 import { ChatSlashCommandService, IChatSlashCommandService } from '../../../common/participants/chatSlashCommands.js';
-import { IConfiguredHooksInfo, ICustomAgent, IPromptsService } from '../../../common/promptSyntax/service/promptsService.js';
+import { ICustomAgent, IPromptsService } from '../../../common/promptSyntax/service/promptsService.js';
 import { ILanguageModelToolsService, ToolDataSource } from '../../../common/tools/languageModelToolsService.js';
 import { MockChatVariablesService } from '../mockChatVariables.js';
 import { MockPromptsService } from '../promptSyntax/service/mockPromptsService.js';
@@ -2086,70 +2086,7 @@ suite('ChatService', () => {
 		});
 	}
 
-	test('disabled Claude hooks hint is shown once per workspace (fix for #295079)', async () => {
-		// Set up a prompts service that reports disabled Claude hooks
-		const mockPromptsService = new class extends MockPromptsService {
-			override getHooks(_token: CancellationToken): Promise<IConfiguredHooksInfo> {
-				return Promise.resolve({ hooks: {}, hasDisabledClaudeHooks: true });
-			}
-		}();
-		instantiationService.stub(IPromptsService, mockPromptsService);
-
-		const storageService = instantiationService.get(IStorageService);
-		const disabledHintsKey = 'chat.disabledClaudeHooks.notification';
-
-		// Before any request, the storage key should not be set
-		assert.strictEqual(storageService.getBoolean(disabledHintsKey, StorageScope.WORKSPACE), undefined);
-
-		const testService = createChatService();
-		const modelRef = testDisposables.add(startSessionModel(testService));
-		const model = modelRef.object;
-
-		// Disabled hooks are reported for every request, but the hint should only be shown once per workspace.
-		const response = await testService.sendRequest(model.sessionResource, 'test request');
-		ChatSendResult.assertSent(response);
-		await response.data.responseCompletePromise;
-
-		// The hint should have been shown, and the key set to true
-		assert.strictEqual(storageService.getBoolean(disabledHintsKey, StorageScope.WORKSPACE), true, 'Flag should be set after showing the hint');
-
-		// Verify the response contains the disabledClaudeHooks part
-		const requests = model.getRequests();
-		assert.strictEqual(requests.length, 1);
-		const responseParts = requests[0].response?.response.value ?? [];
-		const hasHookHint = responseParts.some(part => part.kind === 'disabledClaudeHooks');
-		assert.ok(hasHookHint, 'Response should contain the disabledClaudeHooks hint');
-
-		// Sending another request should NOT show the hint again (shown only once per workspace)
-		const response2 = await testService.sendRequest(model.sessionResource, 'second request');
-		ChatSendResult.assertSent(response2);
-		await response2.data.responseCompletePromise;
-
-		const requests2 = model.getRequests();
-		assert.strictEqual(requests2.length, 2);
-		const responseParts2 = requests2[1].response?.response.value ?? [];
-		const hasHookHint2 = responseParts2.some(part => part.kind === 'disabledClaudeHooks');
-		assert.ok(!hasHookHint2, 'Response should NOT contain the disabledClaudeHooks hint on second request');
-	});
-
-	test('disabled Claude hooks hint is not consumed when no disabled hooks (fix for #295079)', async () => {
-		// Set up a prompts service that simulates the setup agent first pass (no disabled hooks)
-		// followed by the real resent request (with disabled hooks).
-		const mockPromptsService = new class extends MockPromptsService {
-			private _callCount = 0;
-			override getHooks(_token: CancellationToken): Promise<IConfiguredHooksInfo> {
-				this._callCount++;
-				// First call (setup agent): no disabled hooks
-				// Second call (real request after resend): disabled hooks present
-				return Promise.resolve({ hooks: {}, hasDisabledClaudeHooks: this._callCount > 1 });
-			}
-		}();
-		instantiationService.stub(IPromptsService, mockPromptsService);
-
-		const storageService = instantiationService.get(IStorageService);
-		const disabledHintsKey = 'chat.disabledClaudeHooks.notification';
-
-		// First request: no disabled hooks (simulates setup agent pass)
+	test('preserved resendRequest keeps the original request model', async () => {
 		const testService = createChatService();
 		const modelRef = testDisposables.add(startSessionModel(testService));
 		const model = modelRef.object;
@@ -2157,9 +2094,6 @@ suite('ChatService', () => {
 		const response = await testService.sendRequest(model.sessionResource, 'first request');
 		ChatSendResult.assertSent(response);
 		await response.data.responseCompletePromise;
-
-		// Flag should NOT be set because no hint was shown
-		assert.strictEqual(storageService.getBoolean(disabledHintsKey, StorageScope.WORKSPACE), undefined, 'Flag should not be set when no disabled hooks');
 
 		const firstRequest = model.getRequests()[0];
 		assert.ok(firstRequest, 'Expected the initial request to exist before resend');
@@ -2170,20 +2104,14 @@ suite('ChatService', () => {
 			}
 		}));
 
-		// Resend the original request: now disabled hooks are present (simulates resend after setup)
+		// Resend the original request, preserving it
 		await testService.resendRequest(firstRequest, undefined, true);
-
-		// Now the flag should be set and the hint shown
-		assert.strictEqual(storageService.getBoolean(disabledHintsKey, StorageScope.WORKSPACE), true, 'Flag should be set after showing the hint');
 
 		const requests = model.getRequests();
 		assert.strictEqual(requests.length, 1, 'Resend should replace the original request');
 		assert.strictEqual(requests[0].id, firstRequest.id, 'Preserved resend should keep the original request id');
 		assert.strictEqual(requests[0], firstRequest, 'Preserved resend should reuse the original request model');
 		assert.deepStrictEqual(structuralChanges, [], 'Preserved resend should not remove and recreate the transcript row');
-		const responseParts2 = requests[0].response?.response.value ?? [];
-		const hasHookHint2 = responseParts2.some(part => part.kind === 'disabledClaudeHooks');
-		assert.ok(hasHookHint2, 'Response should contain the disabledClaudeHooks hint on second request');
 	});
 
 	test('resendRequest honors an agent selected outside the parsed request', async () => {

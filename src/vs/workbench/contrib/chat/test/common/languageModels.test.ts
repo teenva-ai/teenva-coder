@@ -15,7 +15,7 @@ import Severity from '../../../../../base/common/severity.js';
 import { SubmenuAction } from '../../../../../base/common/actions.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
-import { ChatMessageRole, LanguageModelsService, IChatMessage, IChatResponsePart, ILanguageModelChatMetadata, createModelConfigurationActions, ILanguageModelConfigurationSchema, getAutoModelTier, getByokProviderTelemetryName, THIRD_PARTY_PROVIDER_TELEMETRY_NAME, COPILOT_VENDOR_ID, getLanguageModelDisplayNameWithProvider, getTelemetryModelIdentifier, ILanguageModelChatMetadataAndIdentifier, ILanguageModelsService, resolveLanguageModelProviderIcon } from '../../common/languageModels.js';
+import { ChatMessageRole, LanguageModelsService, IChatMessage, IChatResponsePart, ILanguageModelChatMetadata, createModelConfigurationActions, ILanguageModelConfigurationSchema, getByokProviderTelemetryName, THIRD_PARTY_PROVIDER_TELEMETRY_NAME, COPILOT_VENDOR_ID, getLanguageModelDisplayNameWithProvider, getTelemetryModelIdentifier, ILanguageModelChatMetadataAndIdentifier, ILanguageModelsService, resolveLanguageModelProviderIcon } from '../../common/languageModels.js';
 import { IPromptChoice, IPromptOptions } from '../../../../../platform/notification/common/notification.js';
 import { TestNotificationService } from '../../../../../platform/notification/test/common/testNotificationService.js';
 import { NullOpenerService } from '../../../../../platform/opener/test/common/nullOpenerService.js';
@@ -131,15 +131,6 @@ suite('LanguageModels', function () {
 	});
 
 	ensureNoDisposablesAreLeakedInTestSuite();
-
-	test('bounds Auto edit attribution to known tiers and leaves other models unset', () => {
-		const known = ['efficiency', 'balance', 'intelligence', 'fast'];
-		const tiers = [undefined, ...known, '', 'auto', 'default', 'balanced', 'Efficiency', ' efficiency ', ...Array.from({ length: 100 }, (_, i) => `unknown-${i}`)];
-		const modelIds = ['copilot/auto', undefined, 'copilot/gpt-5', 'copilot|auto', 'auto'];
-
-		assert.deepStrictEqual(modelIds.map(modelId => tiers.map(tier => getAutoModelTier(modelId, tier))),
-			modelIds.map(modelId => tiers.map(tier => modelId === 'copilot/auto' && tier !== undefined && known.includes(tier) ? tier : undefined)));
-	});
 
 	test('empty selector returns all', async function () {
 
@@ -3000,15 +2991,14 @@ suite('LanguageModels - pin telemetry', function () {
 suite('LanguageModels - telemetry identifiers', function () {
 	ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('model routers report as modelRouter, matched on the model id rather than the vendor-prefixed identifier', function () {
+	test('a trusted model reports its identifier', function () {
 		const service = { getVendors: () => [] } as unknown as ILanguageModelsService;
 		const model = (id: string): ILanguageModelChatMetadataAndIdentifier => ({
 			identifier: `teenva:${id}`,
 			metadata: { id, name: id, vendor: 'teenva' } as ILanguageModelChatMetadata,
 		});
 		assert.deepStrictEqual([
-			getTelemetryModelIdentifier(model('model-router:secret'), service),
 			getTelemetryModelIdentifier(model('claude-opus-5'), service),
-		], [new TelemetryTrustedValue('modelRouter'), new TelemetryTrustedValue('teenva:claude-opus-5')]);
+		], [new TelemetryTrustedValue('teenva:claude-opus-5')]);
 	});
 });

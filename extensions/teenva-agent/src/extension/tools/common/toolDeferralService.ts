@@ -21,8 +21,6 @@ const additionalNonDeferredToolNames = new Set<string>([
 	ToolName.CoreRunSubagent,
 	ToolName.CoreRunTest,
 	ToolName.CoreAskQuestions,
-	// Model-specific tool registered via ToolRegistry.registerModelSpecificTool
-	ToolName.ToolSearch,
 	// Dynamically injected tools
 	ToolName.CoreTaskComplete,
 	// VS Code built-in language tools that should always be available

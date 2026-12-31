@@ -19,7 +19,6 @@ import { getClientMcpToolName } from '../../../../../../platform/agentHost/commo
 import { isCopilotAgentHostSessionType, isRemoteAgentHostSessionType } from '../../../../../../platform/agentHost/common/agentHostSessionType.js';
 import type { AgentCustomization, SessionActiveClient, ToolDefinition } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
 import type { ClientPluginCustomization } from '../../../../../../platform/agentHost/common/state/sessionState.js';
-import { CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME, CLIENT_SEMANTIC_SEARCH_TOOL_ID, SEMANTIC_SEARCH_TOOL_NAME } from '../../../../../../platform/agentHost/common/semanticSearchConstants.js';
 import { IFileService } from '../../../../../../platform/files/common/files.js';
 import { InstantiationType, registerSingleton } from '../../../../../../platform/instantiation/common/extensions.js';
 import { createDecorator, IInstantiationService } from '../../../../../../platform/instantiation/common/instantiation.js';
@@ -36,7 +35,7 @@ import { IWorkbenchEnvironmentService } from '../../../../../services/environmen
 import { AgentCustomizationSyncProvider } from './agentCustomizationSyncProvider.js';
 import { resolveCustomizationRefs, resolveLocalCustomAgents } from './agentHostLocalCustomizations.js';
 import { IAgentHostClientCustomizationsService } from './agentHostClientCustomizationsService.js';
-import { COPILOT_AGENT_HOST_ONLY_TOOL_TAG, createAgentFileToolReferenceNameResolver, toolDataToDefinition } from './agentHostToolUtils.js';
+import { createAgentFileToolReferenceNameResolver, toolDataToDefinition } from './agentHostToolUtils.js';
 import { IAgentHostToolSetEnablementService, isCopilotCliSessionType, isToolEnabledInSet } from './agentHostToolSetEnablementService.js';
 import { AgentHostMcpServerSupportScope, IAgentHostMcpServerSupportScope } from './agentHostMcpServerSupportScope.js';
 import { type ISyncedCustomizationOrigin, SyncedCustomizationBundler } from './syncedCustomizationBundler.js';
@@ -510,9 +509,6 @@ export class AgentHostActiveClientService extends Disposable implements IAgentHo
 				const toolSets = this._allToolSetsObs.read(reader);
 				const enablement = this._toolSetEnablementService.observe(sessionType).read(reader);
 				const isCopilotSession = isCopilotAgentHostSessionType(sessionType);
-				const semanticSearchTool = isCopilotSession
-					? tools.find(tool => tool.id === CLIENT_SEMANTIC_SEARCH_TOOL_ID)
-					: undefined;
 				const enabledToolIds = new Set<string>();
 				// The tool set of an MCP server is a deprecated one, so MCP tools are on until a set switches them off.
 				const switchedOffToolIds = new Set<string>();
@@ -531,21 +527,7 @@ export class AgentHostActiveClientService extends Disposable implements IAgentHo
 				// This recomputes whenever tools, tool sets or their members change, so the full reference names are
 				// computed once per recompute rather than once per tool.
 				const getAgentFileToolReferenceName = createAgentFileToolReferenceNameResolver(this._toolsService);
-				const clientTools = coalesce(tools.filter(tool => tool.source.type !== 'mcp' && tool.id !== RenameToolId && (isCopilotSession || !tool.tags?.includes(COPILOT_AGENT_HOST_ONLY_TOOL_TAG)) && (enabledToolIds.has(tool.id) || tool === semanticSearchTool)).map(tool => {
-					if (!isCopilotSession) {
-						return toolDataToDefinition(tool, getAgentFileToolReferenceName(tool));
-					}
-					// Published under the SDK's built-in name so the session can override it.
-					if (tool === semanticSearchTool) {
-						return { ...toolDataToDefinition(tool, getAgentFileToolReferenceName(tool)), name: SEMANTIC_SEARCH_TOOL_NAME };
-					}
-					// Nothing else may claim the published name: two client tools cannot
-					// share one SDK registration.
-					if (tool.toolReferenceName === CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME || tool.toolReferenceName === SEMANTIC_SEARCH_TOOL_NAME) {
-						return undefined;
-					}
-					return toolDataToDefinition(tool, getAgentFileToolReferenceName(tool));
-				}));
+				const clientTools = coalesce(tools.filter(tool => tool.source.type !== 'mcp' && tool.id !== RenameToolId && enabledToolIds.has(tool.id)).map(tool => toolDataToDefinition(tool, getAgentFileToolReferenceName(tool))));
 				if (!isCopilotSession) {
 					return clientTools;
 				}

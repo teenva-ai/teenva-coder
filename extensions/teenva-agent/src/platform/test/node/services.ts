@@ -12,21 +12,16 @@ import { IInstantiationService } from '../../../util/vs/platform/instantiation/c
 import { InstantiationService } from '../../../util/vs/platform/instantiation/common/instantiationService';
 import { ServiceCollection } from '../../../util/vs/platform/instantiation/common/serviceCollection';
 import { IAuthenticationService } from '../../authentication/common/authentication';
-import { IAuthenticationChatUpgradeService } from '../../authentication/common/authenticationUpgrade';
-import { AuthenticationChatUpgradeService } from '../../authentication/common/authenticationUpgradeService';
 import { ICopilotTokenManager } from '../../authentication/common/copilotTokenManager';
 import { CopilotTokenStore, ICopilotTokenStore } from '../../authentication/common/copilotTokenStore';
 import { StaticGitHubAuthenticationService } from '../../authentication/common/staticGitHubAuthenticationService';
 import { createStaticGitHubTokenProvider } from '../../authentication/node/copilotTokenManager';
 import { SimulationTestCopilotTokenManager } from '../../authentication/test/node/simulationTestCopilotTokenManager';
 import { IChatAgentService } from '../../chat/common/chatAgents';
-import { IChatQuotaService } from '../../chat/common/chatQuotaService';
-import { ChatQuotaService } from '../../chat/common/chatQuotaServiceImpl';
 import { IChatSessionService } from '../../chat/common/chatSessionService';
 import { IConversationOptions } from '../../chat/common/conversationOptions';
 import { IInteractionService, InteractionService } from '../../chat/common/interactionService';
 import { TestChatSessionService } from '../../chat/test/common/testChatSessionService';
-import { INaiveChunkingService, NaiveChunkingService } from '../../chunking/node/naiveChunkerService';
 import { MockRunCommandExecutionService } from '../../commands/common/mockRunCommandExecutionService';
 import { IRunCommandExecutionService } from '../../commands/common/runCommandExecutionService';
 import { IConfigurationService } from '../../configuration/common/configurationService';
@@ -49,10 +44,8 @@ import { IFileSystemService } from '../../filesystem/common/fileSystemService';
 import { MockFileSystemService } from '../../filesystem/node/test/mockFileSystemService';
 import { IGitService } from '../../git/common/gitService';
 import { NullGitExtensionService } from '../../git/common/nullGitExtensionService';
-import { GithubApiFetcherService, IGithubApiFetcherService } from '../../github/common/githubApiFetcherService';
-import { IGithubRepositoryService, IOctoKitService } from '../../github/common/githubService';
+import { IOctoKitService } from '../../github/common/githubService';
 import { OctoKitService } from '../../github/common/octoKitServiceImpl';
-import { GithubRepositoryService } from '../../github/node/githubRepositoryService';
 import { IIgnoreService, NullIgnoreService } from '../../ignore/common/ignoreService';
 import { IImageService, nullImageService } from '../../image/common/imageService';
 import { IInteractiveSessionService } from '../../interactive/common/interactiveSessionService';
@@ -69,21 +62,18 @@ import { NodeFetcherService } from '../../networking/node/test/nodeFetcherServic
 import { INotificationService, NullNotificationService } from '../../notification/common/notificationService';
 import { IUrlOpener, NullUrlOpener } from '../../open/common/opener';
 import { NoopOTelService } from '../../otel/common/noopOtelService';
-import { resolveOTelConfig } from '../../otel/common/otelConfig';
+import { createDefaultOTelConfig } from '../../otel/common/otelConfig';
 import { IOTelService } from '../../otel/common/otelService';
 import { IParserService } from '../../parser/node/parserService';
 import { ParserServiceImpl } from '../../parser/node/parserServiceImpl';
 import { IPromptsService } from '../../promptFiles/common/promptsService';
 import { MockPromptsService } from '../../promptFiles/test/common/mockPromptsService';
 import { IPromptPathRepresentationService, TestPromptPathRepresentationService } from '../../prompts/common/promptPathRepresentationService';
-import { BasicCodeSearchAuthenticationService, ICodeSearchAuthenticationService } from '../../remoteCodeSearch/node/codeSearchRepoAuth';
 import { NullRequestLogger } from '../../requestLogger/node/nullRequestLogger';
 import { IRequestLogger } from '../../requestLogger/common/requestLogger';
 import { IScopeSelector } from '../../scopeSelection/common/scopeSelection';
 import { ISearchService } from '../../search/common/searchService';
 import { ISimulationTestContext, NulSimulationTestContext } from '../../simulationTestContext/common/simulationTestContext';
-import { ISnippyService, NullSnippyService } from '../../snippy/common/snippyService';
-import { IChatWebSocketManager, NullChatWebSocketManager } from '../../networking/node/chatWebSocketManager';
 import { ISurveyService, NullSurveyService } from '../../survey/common/surveyService';
 import { ITabsAndEditorsService } from '../../tabs/common/tabsAndEditorsService';
 import { ITasksService } from '../../tasks/common/tasksService';
@@ -95,7 +85,6 @@ import { ITerminalService, NullTerminalService } from '../../terminal/common/ter
 import { ITokenizerProvider, TokenizerProvider } from '../../tokenizer/node/tokenizer';
 import { IWorkbenchService } from '../../workbench/common/workbenchService';
 import { IWorkspaceService } from '../../workspace/common/workspaceService';
-import { IWorkspaceChunkSearchService, NullWorkspaceChunkSearchService } from '../../workspaceChunkSearch/node/workspaceChunkSearchService';
 import { TestExtensionsService } from '../common/testExtensionsService';
 import { MockExtensionContext } from './extensionContext';
 import { SnapshotSearchService, TestingTabsAndEditorsService } from './simulationWorkspaceServices';
@@ -196,7 +185,6 @@ export class TestingServicesAccessor implements ITestingServicesAccessor {
  */
 export function _createBaselineServices(): TestingServiceCollection {
 	const testingServiceCollection = new TestingServiceCollection();
-	testingServiceCollection.define(IChatQuotaService, new SyncDescriptor(ChatQuotaService));
 	testingServiceCollection.define(ICopilotTokenStore, new SyncDescriptor(CopilotTokenStore));
 	testingServiceCollection.define(IExperimentationService, new SyncDescriptor(NullExperimentationService));
 	testingServiceCollection.define(IDiffService, new SyncDescriptor(DiffServiceImpl));
@@ -220,18 +208,14 @@ export function _createBaselineServices(): TestingServiceCollection {
 	}));
 	testingServiceCollection.define(IChatAgentService, new SyncDescriptor(TestChatAgentService));
 	testingServiceCollection.define(IFileSystemService, new SyncDescriptor(MockFileSystemService));
-	testingServiceCollection.define(IGithubRepositoryService, new SyncDescriptor(GithubRepositoryService));
 	testingServiceCollection.define(IGitService, new SyncDescriptor(NullGitExtensionService));
-	testingServiceCollection.define(IAuthenticationChatUpgradeService, new SyncDescriptor(AuthenticationChatUpgradeService));
 	testingServiceCollection.define(IOctoKitService, new SyncDescriptor(OctoKitService));
 	testingServiceCollection.define(IInteractionService, new SyncDescriptor(InteractionService));
 	testingServiceCollection.define(IWorkbenchService, new SyncDescriptor(TestWorkbenchService));
 	testingServiceCollection.define(ICustomInstructionsService, new SyncDescriptor(CustomInstructionsService));
 	testingServiceCollection.define(ISurveyService, new SyncDescriptor(NullSurveyService));
 	testingServiceCollection.define(IEditSurvivalTrackerService, new SyncDescriptor(NullEditSurvivalTrackerService));
-	testingServiceCollection.define(IWorkspaceChunkSearchService, new SyncDescriptor(NullWorkspaceChunkSearchService));
-	testingServiceCollection.define(ICodeSearchAuthenticationService, new SyncDescriptor(BasicCodeSearchAuthenticationService));
-	testingServiceCollection.define(IOTelService, new SyncDescriptor(NoopOTelService, [resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'test' })]));
+	testingServiceCollection.define(IOTelService, new SyncDescriptor(NoopOTelService, [createDefaultOTelConfig()]));
 	return testingServiceCollection;
 }
 
@@ -253,7 +237,6 @@ export function createPlatformServices(disposables: Pick<DisposableStore, 'add'>
 	testingServiceCollection.define(IDomainService, new SyncDescriptor(DomainService));
 	testingServiceCollection.define(ICAPIClientService, new SyncDescriptor(CAPIClientImpl));
 	testingServiceCollection.define(INotificationService, new SyncDescriptor(NullNotificationService));
-	testingServiceCollection.define(IGithubApiFetcherService, new SyncDescriptor(GithubApiFetcherService));
 	testingServiceCollection.define(IVSCodeExtensionContext, new SyncDescriptor(MockExtensionContext));
 	testingServiceCollection.define(IIgnoreService, new SyncDescriptor(NullIgnoreService));
 	testingServiceCollection.define(ITerminalService, new SyncDescriptor(NullTerminalService));
@@ -268,7 +251,6 @@ export function createPlatformServices(disposables: Pick<DisposableStore, 'add'>
 	}));
 	testingServiceCollection.define(ILanguageFeaturesService, new SyncDescriptor(NoopLanguageFeaturesService));
 	testingServiceCollection.define(IRunCommandExecutionService, new SyncDescriptor(MockRunCommandExecutionService));
-	testingServiceCollection.define(INaiveChunkingService, new SyncDescriptor(NaiveChunkingService));
 	testingServiceCollection.define(IImageService, nullImageService);
 	testingServiceCollection.define(ILanguageContextService, NullLanguageContextService);
 	testingServiceCollection.define(ILanguageContextProviderService, new SyncDescriptor(NullLanguageContextProviderService));
@@ -286,8 +268,6 @@ export function createPlatformServices(disposables: Pick<DisposableStore, 'add'>
 			return undefined;
 		}
 	}));
-	testingServiceCollection.define(ISnippyService, new SyncDescriptor(NullSnippyService));
-	testingServiceCollection.define(IChatWebSocketManager, new SyncDescriptor(NullChatWebSocketManager));
 	testingServiceCollection.define(IInteractiveSessionService, new SyncDescriptor(class implements IInteractiveSessionService {
 		_serviceBrand: undefined;
 		async transferActiveChat(workspaceUri: Uri): Promise<void> {

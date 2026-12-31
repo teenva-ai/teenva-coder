@@ -43,7 +43,7 @@ import { isLocation, type Location } from '../../../../../../editor/common/langu
 import type { ITextModel } from '../../../../../../editor/common/model.js';
 import { IModelService } from '../../../../../../editor/common/services/model.js';
 import { localize } from '../../../../../../nls.js';
-import { AgentHostMcpToolRoutingEnabledSettingId, AgentProvider, AgentSession, CODEX_AGENT_PROVIDER_ID, COPILOT_CLI_AGENT_PROVIDER_ID, type IAgentConnection } from '../../../../../../platform/agentHost/common/agentService.js';
+import { AgentProvider, AgentSession, CODEX_AGENT_PROVIDER_ID, COPILOT_CLI_AGENT_PROVIDER_ID, type IAgentConnection } from '../../../../../../platform/agentHost/common/agentService.js';
 import { AgentHostCanvasCollection, getAgentHostCanvasDefinitionsChangedEvent } from '../../../../canvases/common/agentHostCanvas.js';
 import { ICanvasContext, isCanvasOwner } from '../../../../canvases/common/canvas.js';
 import { CanvasReference } from '../../../../../../platform/agentHost/common/state/protocol/channels-canvas/state.js';
@@ -70,7 +70,7 @@ import {
 	toTestResultAttachmentMeta,
 } from '../../../../../../platform/agentHost/common/meta/testingAttachments.js';
 import { readToolCallMeta, readAgentToolOutputDelta } from '../../../../../../platform/agentHost/common/meta/agentToolCallMeta.js';
-import { readMcpRoutingServers, readMcpServerConnectorName } from '../../../../../../platform/agentHost/common/meta/mcpCustomizationMeta.js';
+import { readMcpRoutingServers } from '../../../../../../platform/agentHost/common/meta/mcpCustomizationMeta.js';
 import { filterSessionConfigValues, getEffectiveSessionApprovalValue, getSessionApprovalProperty, readSessionApprovalLevel } from '../../../../../../platform/agentHost/common/sessionConfigProperties.js';
 import { readAttachmentDetail, withAttachmentDetail } from '../../../../../../platform/agentHost/common/meta/attachmentMeta.js';
 import { withHumanChatInputResponse } from '../../../../../../platform/agentHost/common/meta/agentChatInputResponseMeta.js';
@@ -83,7 +83,6 @@ import { AgentHostClientConnectionKind, agentHostClientConnectionKindValidator }
 import { SessionConfigKey } from '../../../../../../platform/agentHost/common/sessionConfigKeys.js';
 import { ChatAgentFilesLocationsSettingId, ChatHookFilesLocationsSettingId, getChatSensitiveEditLocations, mergeChatSensitiveEditLocations, readChatSensitiveEditLocations, type IChatSensitiveEditLocation } from '../../../../../../platform/chat/common/chatSettings.js';
 import { resolveAgentHostSessionTrustFolders } from '../../../../../../platform/agentHost/common/agentHostWorkspaceTrust.js';
-import { CLIENT_SEMANTIC_SEARCH_TOOL_ID, SEMANTIC_SEARCH_TOOL_NAME } from '../../../../../../platform/agentHost/common/semanticSearchConstants.js';
 import { CLIENT_TOOL_SEARCH_REFERENCE_NAME, RUNTIME_TOOL_SEARCH_TOOL_NAME } from '../../../../../../platform/agentHost/common/toolSearchConstants.js';
 import { readAgentPlanReview, type IAgentPlanReview } from '../../../../../../platform/agentHost/common/meta/agentPlanReview.js';
 import { readShellAuthentication, type IShellAuthenticationPrompt } from '../../../../../../platform/agentHost/common/meta/agentShellAuthenticationMeta.js';
@@ -162,7 +161,6 @@ import { AgentHostSandboxSource } from '../../../../../services/agentHost/common
 import { IChatEditingService } from '../../../common/editing/chatEditingService.js';
 import { IChatSessionReviewPreferencesService } from '../../../common/editing/chatSessionReviewPreferences.js';
 import { HIDE_AUTO_EXPLAINABILITY_TREATMENT } from '../../../common/chatAutoModeExplainability.js';
-import { isModelRouterModelId, modelRouterNameFromModelId } from '../../../../../../platform/agentHost/common/modelRouter.js';
 import { isByokLmAgentModelId, resolveByokLmReportedModelId } from '../../../../../../platform/agentHost/common/agentHostByokLm.js';
 import { AUTO_RAW_MODEL_ID, getLanguageModelDisplayNameWithProvider, ILanguageModelChatMetadata, ILanguageModelsService, LanguageModelPartAudience } from '../../../common/languageModels.js';
 import { getLanguageModelDisplayNameWithSubscriptionSource } from '../../../common/languageModelSourcePresentation.js';
@@ -175,7 +173,6 @@ import { ILanguageModelToolsService, isToolResultInputOutputDetails, IToolData, 
 import { IChatWidgetService } from '../../chat.js';
 import { ChatDynamicVariableModel } from '../../attachments/chatDynamicVariables.js';
 import { ChatRequestDynamicVariablePart } from '../../../common/requestParser/chatParserTypes.js';
-import { AgentHostLocalModelSupport } from './agentHostLocalModelSupport.js';
 import { resolveAgentHostToolResultImage } from './agentHostToolResultImages.js';
 import { getComputerUseActivationCardText, getComputerUseSetupCardText, IComputerUseSetupService } from './computerUseSetup.js';
 import { getAgentSessionProviderIcon } from '../agentSessions.js';
@@ -206,11 +203,8 @@ import { ICopilotHomeService } from '../../../../../services/environment/common/
 import { toolDataToDefinition } from './agentHostToolUtils.js';
 import { IAgentHostUntitledProvisionalSessionService } from './agentHostUntitledProvisionalSessionService.js';
 import { IAgentHostImportConversation, IAgentHostImportConversationStore } from './agentHostImportConversationStore.js';
-import { activeTurnToProgress, appendToolOutput, BOOLEAN_TRUE_OPTION_ID, canOwnSubagentChat, chatUsageToSessionCost, completedToolCallToEditParts, completedToolCallToSerialized, containsAutomaticReplyAnswer, convertProtocolAnswers, createInputRequestCarousel, createShellAuthenticationCarousel, getShellAuthenticationAnswer, createInputRequestPlanReview, finalizeToolInvocation, formatTurnResponseDetails, getAgentHostActivityProgressId, getElicitationInputRequestPresentation, getTerminalContent, isEmptyFormInputRequest, isModelRouterDecisionPart, isModelRouterPickSettled, previousModelRouted, readModelRouterDecision, isSubagentTool, makeAhpTerminalToolSessionId, messageAttachmentsToVariableData, messageToRequestOrigin, messageToRequestSource, messageToVariableData, parseAhpTerminalToolSessionId, reasoningPartToThinking, rewriteAgentHostLinkTarget, shouldObserveSubagentChat, stringOrMarkdownToString, systemNotificationToChatPart, toolCallAuthenticationServer, toolCallStateToInvocation, toolCallStateToPreparedInvocation, toolCallStateToStreamingInvocation, toolCallToResponseMarkdown, turnsToHistory, turnToResponseDetails, turnToResultMetadata, updateRunningToolSpecificData, updateStreamingToolInvocation, usageInfoToAutoModeResolution, usageInfoToChatUsage, usageInfoToQuotas, type IAgentHostToolInvocationOptions, type ITurnModelInfo, type TurnModelLookup } from './stateToProgressAdapter.js';
+import { activeTurnToProgress, appendToolOutput, BOOLEAN_TRUE_OPTION_ID, canOwnSubagentChat, chatUsageToSessionCost, completedToolCallToEditParts, completedToolCallToSerialized, containsAutomaticReplyAnswer, convertProtocolAnswers, createInputRequestCarousel, createShellAuthenticationCarousel, getShellAuthenticationAnswer, createInputRequestPlanReview, finalizeToolInvocation, formatTurnResponseDetails, getAgentHostActivityProgressId, getElicitationInputRequestPresentation, getTerminalContent, isEmptyFormInputRequest, isSubagentTool, makeAhpTerminalToolSessionId, messageAttachmentsToVariableData, messageToRequestOrigin, messageToRequestSource, messageToVariableData, parseAhpTerminalToolSessionId, reasoningPartToThinking, rewriteAgentHostLinkTarget, shouldObserveSubagentChat, stringOrMarkdownToString, systemNotificationToChatPart, toolCallAuthenticationServer, toolCallStateToInvocation, toolCallStateToPreparedInvocation, toolCallStateToStreamingInvocation, toolCallToResponseMarkdown, turnsToHistory, turnToResponseDetails, turnToResultMetadata, updateRunningToolSpecificData, updateStreamingToolInvocation, usageInfoToAutoModeResolution, usageInfoToChatUsage, usageInfoToQuotas, type IAgentHostToolInvocationOptions, type ITurnModelInfo, type TurnModelLookup } from './stateToProgressAdapter.js';
 import { ChatQuestionCarouselData } from '../../../common/model/chatProgressTypes/chatQuestionCarouselData.js';
-import { isCopilotHydraFusionModelId } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
-import { getFusionAutoModeTierLabel } from '../../../../../../platform/agentHost/common/autoModeTiers.js';
-import { getFusionTierLabel } from '../../widget/input/modelPicker/modelPickerPresentation.js';
 import { findSameModel } from '../../widget/input/chatInputModelUtils.js';
 import { autoAuthenticateMcpServer, agentHostMcpServerId, modelRequiresAgentAuthentication } from './agentHostAuth.js';
 import { AgentHostSubagentProgress, isUnstartedSubagent } from './agentHostSubagentProgress.js';
@@ -408,11 +402,7 @@ interface IOutputTerminalAttachment {
 	readonly disposable: MutableDisposable<IDisposable>;
 }
 
-interface IAgentHostMcpAuthenticationRequiredServer extends IChatMcpAuthenticationRequiredServer {
-	readonly connectorName?: string;
-}
-
-function getMcpAuthenticationRequiredServers(sessionResource: URI, backendSession: URI, state: ISessionWithDefaultChat | undefined): IAgentHostMcpAuthenticationRequiredServer[] {
+function getMcpAuthenticationRequiredServers(sessionResource: URI, backendSession: URI, state: ISessionWithDefaultChat | undefined): IChatMcpAuthenticationRequiredServer[] {
 	const servers = state?.customizations?.flatMap(c => c.type === CustomizationType.McpServer
 		? [c]
 		: c.children?.filter(c => c.type === CustomizationType.McpServer) ?? []) ?? [];
@@ -424,13 +414,12 @@ function getMcpAuthenticationRequiredServers(sessionResource: URI, backendSessio
 		.filter(id => id !== undefined));
 	return servers
 		.filter(server => isCustomizationEnabled(server) && server.state.kind === McpServerStatus.AuthRequired && !toolAuthServerIds.has(server.id))
-		.map((server): IAgentHostMcpAuthenticationRequiredServer => {
+		.map((server): IChatMcpAuthenticationRequiredServer => {
 			const state = server.state as McpServerAuthRequiredState;
 			return {
 				id: sessionResource.authority + '/' + server.id,
 				target: { kind: AuthenticateTargetKind.McpServer, session: backendSession.toString(), customizationId: server.id },
 				name: server.name,
-				connectorName: readMcpServerConnectorName(server),
 				resource: state.resource.resource,
 				oauthClient: state.oauthClient,
 				authorizationServers: state.resource.authorization_servers,
@@ -1618,8 +1607,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 	private readonly _hideAutoExplainability = observableValue<boolean | undefined>('hideAutoExplainability', undefined);
 	/** Settles once {@link _hideAutoExplainability} is known. */
 	private readonly _hideAutoExplainabilityReady: Promise<void>;
-	/** On-device models: the pre-send guard, turn attribution and the fallback notice. */
-	private readonly _localModels: AgentHostLocalModelSupport;
 
 	constructor(
 		config: IAgentHostSessionHandlerConfig,
@@ -1680,7 +1667,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			const provider = this._register(this._instantiationService.createInstance(AgentHostCanvasCollection, `${config.connectionAuthority}/${config.provider}`, config.connection));
 			this._canvases = { provider, available: config.supportsCanvasPresentation };
 		}
-		this._localModels = this._register(this._instantiationService.createInstance(AgentHostLocalModelSupport, config.connection, config.sessionType));
 		// Only the Copilot runtime predicts, on the host's custom channels.
 		this._nextActionPrediction = isCopilotAgentHostProvider(config.provider) && config.connection.subscribeCustomChannel && shipsAgentHostNextActionPrediction()
 			? this._register(this._instantiationService.createInstance(AgentHostNextActionPrediction, config.connection))
@@ -1793,22 +1779,14 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 	 * Resolves the signed-in user's plan context for chat error formatting.
 	 * The agent host does not know the user's plan, so quota/rate-limit
 	 * messages are personalized here from `IChatEntitlementService`.
-	 * @param sessionResource The chat whose Auto model rate-limit messages suggest switching to.
 	 */
-	private _chatErrorContext(sessionResource: URI | undefined): IChatErrorContext {
+	private _chatErrorContext(): IChatErrorContext {
 		const quotas = this._chatEntitlementService.quotas;
 		return {
 			copilotPlan: getCopilotPlanFromEntitlement(this._chatEntitlementService.entitlement),
 			isUsageBasedBilling: quotas.usageBasedBilling,
 			quotaResetDate: quotas.resetDate,
-			autoModelFusion: !!sessionResource && this._isAutoModelFusion(sessionResource),
 		};
-	}
-
-	/** Whether the Auto model of the chat `sessionResource` is presented as Copilot Fusion, as its host advertised. */
-	private _isAutoModelFusion(sessionResource: URI): boolean {
-		const autoModelId = this._toLanguageModelId(sessionResource, AUTO_RAW_MODEL_ID);
-		return !!autoModelId && !!this._languageModelsService.lookupLanguageModel(autoModelId)?.autoModelFusion;
 	}
 
 	async provideChatInputCompletions(sessionResource: URI, params: IChatInputCompletionsParams, token: CancellationToken): Promise<IChatInputCompletionsResult | undefined> {
@@ -2043,7 +2021,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 							this._config.agentId,
 							this._config.connectionAuthority,
 							lookup,
-							this._chatErrorContext(sessionResource),
+							this._chatErrorContext(),
 							this._config.connection.initializeResult.get()?.terminalCommandPrefix,
 							this._config.connection.resourceUris,
 							turn => this._getTurnErrorDetails(sessionResource, turn, allowTurnResume),
@@ -2422,15 +2400,11 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				return {};
 			}
 
-			// On-device models: a chat bound to an installed model that isn't loaded keeps its draft.
 			const sendsTurn = !this._isSubagentChat(this._resolveSessionUri(request.sessionResource).toString(), invocationChat) && !request.acceptedConfirmationData?.length && !request.rejectedConfirmationData?.length;
 			const selectedModelId = this._extractRawModelId(request.userSelectedModelId);
 			// Never run a turn on another model than the one selected: it can bill very differently.
 			if (sendsTurn && request.userSelectedModelId && !selectedModelId) {
 				return { errorDetails: { message: localize('agentHost.selectedModelUnavailable', "The selected model is not available in this session. Choose another model and try again."), isExpectedError: true } };
-			}
-			if (sendsTurn && !await this._localModels.checkBeforeSend(request, selectedModelId, this._isAutoModelFusion(request.sessionResource))) {
-				return {};
 			}
 
 			if (!existingState) {
@@ -2542,7 +2516,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			const completedTurn = await this._handleTurn(resolvedSession, request, measuredProgress, cancellationToken, stage => failureStage = stage,
 				timesFirstResponse ? text => firstResponse.observeText(text) : undefined,
 				timesFirstResponse ? text => firstResponse.observeReasoning(text) : undefined);
-			this._localModels.noteCompletedTurn(request.sessionResource, completedTurn?.usage, this._isAutoModelFusion(request.sessionResource));
 			outcome = completedTurn?.state === TurnState.Error ? 'error'
 				: completedTurn?.state === TurnState.Cancelled || cancellationToken.isCancellationRequested ? 'cancelled'
 					: completedTurn ? 'success' : 'notDispatched';
@@ -2613,8 +2586,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 
 	/**
 	 * Builds the {@link IChatResponseErrorDetails} for a failed turn so the
-	 * chat response renders a proper error (and, for quota errors, the upgrade
-	 * affordance via `ChatQuotaExceededPart`). Returns `undefined` for
+	 * chat response renders a proper error. Returns `undefined` for
 	 * non-error turns. Falls back to the raw error when no structured chat
 	 * error was forwarded in `_meta`.
 	 */
@@ -2634,7 +2606,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			};
 		}
 		const isExecutionInterrupted = error.errorType === 'executionInterrupted';
-		const forwardedDetails = getChatErrorDetailsFromMeta(error, this._chatErrorContext(sessionResource));
+		const forwardedDetails = getChatErrorDetailsFromMeta(error, this._chatErrorContext());
 		const details: IChatResponseErrorDetails = isExecutionInterrupted
 			? {
 				...forwardedDetails,
@@ -3206,7 +3178,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			lastWindow = chat.turns;
 			const allowTurnResume = !this._isChatReadOnly(sessionStr, chatURI);
 			const historyTurns = chatSession.reconcileHistory(chat, turns => turnsToHistory(backendSession, turns, this._config.agentId, this._config.connectionAuthority,
-				this._createTurnModelLookup(sessionResource, lastTurnModelSelection(state)?.id), this._chatErrorContext(sessionResource),
+				this._createTurnModelLookup(sessionResource, lastTurnModelSelection(state)?.id), this._chatErrorContext(),
 				this._config.connection.initializeResult.get()?.terminalCommandPrefix, this._config.connection.resourceUris,
 				turn => this._getTurnErrorDetails(sessionResource, turn, allowTurnResume),
 				turns.at(-1) === chat.turns.at(-1) ? readAgentContextUsage(state, chat.turns.at(-1)?.usage) : undefined,
@@ -3661,12 +3633,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			return appTool;
 		}
 		const isCopilotSession = isCopilotAgentHostSessionType(this._config.sessionType);
-		if (isCopilotSession && toolName === SEMANTIC_SEARCH_TOOL_NAME) {
-			const tool = this._toolsService.getTool(CLIENT_SEMANTIC_SEARCH_TOOL_ID);
-			if (tool) {
-				return tool;
-			}
-		}
 		if (isCopilotSession && isClientMcpToolName(toolName)) {
 			for (const tool of this._toolsService.getAllToolsIncludingDisabled()) {
 				if (getAgentMcpToolName(tool) === toolName) {
@@ -4572,9 +4538,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		});
 		const responseParts$ = derived(reader => turn$.read(reader)?.responseParts ?? []);
 		const usage$ = derived(reader => turn$.read(reader)?.usage);
-		const modelRouterDecision$ = derivedOpts({ equalsFn: equals }, reader => readModelRouterDecision(responseParts$.read(reader)));
-		const routerPickSettled$ = derived(reader => isModelRouterPickSettled(mergedState$.read(reader)?.turns ?? [], opts.turnId, modelRouterNameFromModelId(turn$.read(reader)?.message.model?.id)));
-		const previousRouted$ = derivedOpts({ equalsFn: equals }, reader => previousModelRouted(mergedState$.read(reader)?.turns ?? [], opts.turnId));
 		store.add(autorun(reader => {
 			const state = mergedState$.read(reader);
 			if (state?.turns.some(turn => turn.id === opts.turnId)) {
@@ -4699,8 +4662,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			// Surface the host's chat activity — e.g. the live "Creating
 			// isolated worktree (42%)" progress reported while the session's
 			// worktree is being created — instead of the generic working
-			// placeholder the widget would otherwise show. Fusion milestones
-			// still need a live activity row for the next phase. Real answer
+			// placeholder the widget would otherwise show. Real answer
 			// or tool content takes over from this progress display, and the
 			// row is removed when the activity ends before any content arrives
 			// so the generic working placeholder returns.
@@ -4734,9 +4696,8 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				const turn = turn$.read(reader);
 				const selectedModelId = turn?.message?.model?.id;
 				const resolution = this._createTurnModelLookup(opts.sessionResource, selectedModelId, this._hideAutoExplainability.read(reader))
-					.toAutoModeResolution?.(usage$.read(reader), lastAutoModeResolution !== undefined && !lastAutoModeResolution.resolved, previousRouted$.read(reader), modelRouterDecision$.read(reader));
-				// An unresolved row is skipped for a slash command, and for a model router that already picked for this chat.
-				const skipUnresolved = !resolution?.resolved && (turn?.message.text.startsWith('/') || routerPickSettled$.read(reader));
+					.toAutoModeResolution?.(usage$.read(reader));
+				const skipUnresolved = !resolution?.resolved && turn?.message.text.startsWith('/');
 				if (!resolution || skipUnresolved || equals(lastAutoModeResolution, resolution)) {
 					return;
 				}
@@ -4754,7 +4715,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				const MCP_STARTING_GRACE_MS = 5000;
 
 				let didAppend = false;
-				const hasContent$ = responseParts$.map(r => r.some(part => !isModelRouterDecisionPart(part)));
+				const hasContent$ = responseParts$.map(r => r.length > 0);
 				const hasServersStarting$ = mcpStarting$.map(s => s.length > 0);
 				const serversStartingInput = observableValue('mcpStartingServersInput', constObservable<IChatMcpStartingServer[]>([]));
 
@@ -4969,7 +4930,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 	}
 
 	private _setupMcpAuthPrompt(
-		mcpAuthRequired$: IObservable<readonly IAgentHostMcpAuthenticationRequiredServer[]>,
+		mcpAuthRequired$: IObservable<readonly IChatMcpAuthenticationRequiredServer[]>,
 		mcpRoutingServers$: IObservable<readonly string[]>,
 		store: DisposableStore,
 		opts: IObserveTurnOptions,
@@ -4981,9 +4942,8 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		store.add(autorun(reader => {
 			const pendingAuth = mcpAuthRequired$.read(reader);
 			const routingServers = mcpRoutingServers$.read(reader);
-			const routingEnabled = this._configurationService.getValue<boolean>(AgentHostMcpToolRoutingEnabledSettingId) === true;
 			const deferredServers = new Set(pendingAuth
-				.filter(server => routingServers.includes(server.name) || (routingEnabled && server.connectorName !== undefined))
+				.filter(server => routingServers.includes(server.name))
 				.map(server => server.id));
 			const surfaced = this._getSurfacedMcpAuthServers(opts.sessionResource);
 			for (const server of pendingAuth) {
@@ -5113,10 +5073,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 	}
 
 	private async _autoAuthenticateMcpServer(sessionResource: URI, server: IChatMcpAuthenticationRequiredServer): Promise<boolean> {
-		if (this._customizationService.getMcpServers(sessionResource).some(candidate => candidate.name === server.name && candidate.connectorName !== undefined)) {
-			// Connector-owned servers use the session credential; only an explicit Connector authorization helps.
-			return false;
-		}
 		const key = JSON.stringify([
 			extUriBiasedIgnorePathCase.getComparisonKey(sessionResource),
 			agentHostMcpServerId(sessionResource.authority, server.name, server.resource),
@@ -5203,9 +5159,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		opts: IObserveTurnOptions,
 		subagentContext: ISubagentContext,
 	): void {
-		if (isModelRouterDecisionPart(part$.get())) {
-			return;
-		}
 		const initial = part$.get().toolCall;
 		// The snapshot renders a settled tool call as a serialized part, which
 		// cannot be adopted. A live invocation for it would duplicate the card
@@ -5697,7 +5650,6 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			: currentData?.isChatAvailable === true || isSettledDeferred;
 		const description = protocolData.description ?? currentData?.description;
 		const agentName = protocolData.agentName ?? currentData?.agentName;
-		const isPhase = protocolData.presentation === 'phase';
 		if (!currentData
 			|| currentData.chatResource !== chatResource
 			|| currentData.isChatAvailable !== isChatAvailable
@@ -5711,7 +5663,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				isChatAvailable,
 				description,
 				agentName,
-				isActive: isPhase ? protocolData.isActive : currentData?.isActive ?? isObserved,
+				isActive: currentData?.isActive ?? isObserved,
 			};
 			invocation.notifyToolSpecificDataChanged();
 		}
@@ -5721,7 +5673,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 			markSettledSubagentOpenable(invocation.toolSpecificData, childChat.status);
 			invocation.notifyToolSpecificDataChanged();
 		}
-		if (isSettledDeferred && childChat && invocation.toolSpecificData?.kind === 'subagent' && !isPhase) {
+		if (isSettledDeferred && childChat && invocation.toolSpecificData?.kind === 'subagent') {
 			this._subagentPresentationChanged.read(reader);
 			const presentation = this._subagentPresentation.get(childChat.resource);
 			if (presentation?.modifiedAt === childChat.modifiedAt
@@ -5760,10 +5712,8 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		const observationStore = new SubagentChatObservation(childChatUri);
 		subagentContext.observations.set(toolCallId, observationStore);
 		observationStore.add(toDisposable(() => this._discardUnsettledSubagentSnapshot(subagentContext.snapshots, childChatUri)));
-		if (!isPhase) {
-			subagentData.isActive = true;
-			invocation.notifyToolSpecificDataChanged();
-		}
+		subagentData.isActive = true;
+		invocation.notifyToolSpecificDataChanged();
 
 		const perInvocationCredits = observableValue<number>('subagentInvocationCredits', 0);
 		observationStore.add(autorun(reader => {
@@ -6972,7 +6922,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		const cts = new CancellationTokenSource();
 		disposables.add(toDisposable(() => cts.dispose(true)));
 		disposables.add(toDisposable(() => {
-			if (parentInvocation.toolSpecificData?.kind === 'subagent' && parentInvocation.toolSpecificData.presentation !== 'phase' && parentInvocation.toolSpecificData.isActive) {
+			if (parentInvocation.toolSpecificData?.kind === 'subagent' && parentInvocation.toolSpecificData.isActive) {
 				parentInvocation.toolSpecificData.isActive = false;
 				parentInvocation.notifyToolSpecificDataChanged();
 			}
@@ -7036,8 +6986,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 				}
 				const isActive = !!state.activeTurn;
 				const isError = !isActive && state.turns.at(-1)?.state === TurnState.Error;
-				// A phase tile's status and timing come from the phase, not its child chat, which stays open until the workflow ends.
-				if (parentInvocation.toolSpecificData?.kind === 'subagent' && parentInvocation.toolSpecificData.presentation !== 'phase') {
+				if (parentInvocation.toolSpecificData?.kind === 'subagent') {
 					const timing = getSubagentTiming(state);
 					const lastResponsePart = state.activeTurn?.responseParts.at(-1);
 					const activity = lastResponsePart?.kind === ResponsePartKind.Markdown
@@ -8301,7 +8250,7 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		if (targetSessionType && languageModelIdentifier.startsWith(targetSessionType + ':')) {
 			return languageModelIdentifier.substring(targetSessionType.length + 1);
 		}
-		// Such a chat keeps naming its model while that model is not offered, as a model router yet to be registered again.
+		// Such a chat keeps naming its model while that model is not offered.
 		const { sessionType, provider } = this._config;
 		if (sessionType.endsWith(provider)) {
 			for (const agent of this._getRootState()?.agents ?? []) {
@@ -8411,108 +8360,47 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 		};
 		// Folds a routed pick back to Auto when explainability is hidden, so every
 		// readout tells the same story.
-		const resolveBilledModel = (rawModelId: string | undefined, usage: UsageInfo | undefined, responseModelId?: string) => {
+		const resolveBilledModel = (rawModelId: string | undefined, usage: UsageInfo | undefined) => {
 			// Keyed off the reported routing decision so restored history only
 			// rewrites turns that actually used Auto.
 			const routed = !!readUsageInfoMeta(usage).autoModeResolved;
-			const billedId = responseModelId ?? (routed && hideAutoExplainability ? AUTO_RAW_MODEL_ID : reported(rawModelId));
-			return { billedId, resolved: responseModelId ? lookupRawModel(responseModelId) : lookupModel(billedId) };
+			const billedId = routed && hideAutoExplainability ? AUTO_RAW_MODEL_ID : reported(rawModelId);
+			return { billedId, resolved: lookupModel(billedId) };
 		};
 		const displayName = (resolved: { identifier: string; model: ILanguageModelChatMetadata }) => {
 			const model = { identifier: resolved.identifier, metadata: resolved.model };
 			return getLanguageModelDisplayNameWithSubscriptionSource(model, getLanguageModelDisplayNameWithProvider(model, this._languageModelsService));
 		};
-		// A Copilot HydraFusion model is one of Copilot Fusion's effort levels; without its published row, it still reads as Fusion.
-		// Model ids are provider-scoped, so another provider's model of the same name keeps its own id.
-		const isCopilotFusionTier = (rawModelId: string | undefined) => this._config.provider === COPILOT_CLI_AGENT_PROVIDER_ID && isCopilotHydraFusionModelId(rawModelId);
-		const fusionModelName = (rawModelId: string) => localize({ key: 'agentHost.fusionTierResponseModelFallback', comment: ['{0} is an effort level of Teenva AI Fusion, e.g. Max'] }, "Teenva AI Fusion {0}", getFusionAutoModeTierLabel(rawModelId));
-		// Whether this chat's Auto is presented as Copilot Fusion, as its host advertised.
-		const isAutoFusion = () => !!lookupRawModel(AUTO_RAW_MODEL_ID)?.model.autoModelFusion;
-		// On-device attribution: what actually ran, from the turn's usage, named from host status.
-		const localTurn = (usage: UsageInfo | undefined) => this._localModels.getTurnPresentation(usage, fallbackRawModelId, rawModelId => {
-			const resolved = lookupRawModel(rawModelId);
-			return resolved && displayName(resolved);
-		}, hideAutoExplainability, isAutoFusion());
 		const lookup: TurnModelLookup = {
 			forTurn: selected => selected === selectedRawModelId ? lookup : this._createSelectedTurnModelLookup(sessionResource, selected ?? fallbackRawModelId, selected, hideAutoExplainability),
 			toLanguageModelId: (rawModelId) => this._toLanguageModelId(sessionResource, resolveRaw(rawModelId)),
-			isFusionModel: rawModelId => this._config.provider === COPILOT_CLI_AGENT_PROVIDER_ID && isCopilotHydraFusionModelId(rawModelId),
 			toActualModelId: rawModelId => lookupRawModel(reported(rawModelId))?.identifier ?? this._toLanguageModelId(sessionResource, reported(rawModelId)),
-			toModelDisplayName: rawModelId => lookupRawModel(reported(rawModelId))?.model.name ?? this._localModels.getDisplayName(rawModelId) ?? (isCopilotFusionTier(rawModelId) ? fusionModelName(rawModelId) : undefined),
-			toResponseDetails: (rawModelId, usage, responseModelId) => {
-				const local = responseModelId ? undefined : localTurn(usage);
-				if (local) {
-					return formatTurnResponseDetails({ name: local.name, pricing: local.pricing }, undefined, usage);
-				}
-				const { billedId, resolved } = resolveBilledModel(rawModelId, usage, responseModelId);
+			toModelDisplayName: rawModelId => lookupRawModel(reported(rawModelId))?.model.name,
+			toResponseDetails: (rawModelId, usage) => {
+				const { billedId, resolved } = resolveBilledModel(rawModelId, usage);
 				// resolvedFromRaw=false means we fell back to the picked model; surface billedModelId so
 				// e.g. an "Auto" pick reads "Auto (raptor-mini)".
 				const billedModelId = resolved && !resolved.resolvedFromRaw ? billedId : undefined;
-				const isFusionTier = isCopilotFusionTier(responseModelId);
-				const fusion = isFusionTier ? lookupRawModel(AUTO_RAW_MODEL_ID) : undefined;
-				const fusionTier = fusion && responseModelId ? getFusionTierLabel(fusion.model, responseModelId) : undefined;
 				// Token prices are model rates, not the credits consumed by this turn.
 				const pricing = resolved?.model.multiplierNumeric !== undefined ? resolved.model.pricing : undefined;
-				const responseModel = fusion && fusionTier ? {
-					name: localize({ key: 'agentHost.fusionTierResponseModel', comment: ['{0} is the routing model, e.g. Teenva AI Fusion, and {1} its tier, e.g. Max'] }, "{0} {1}", displayName(fusion), fusionTier),
-					pricing,
-				} : resolved ? {
+				const responseModel = resolved ? {
 					name: displayName(resolved),
 					pricing,
-				} : isFusionTier && responseModelId ? { name: fusionModelName(responseModelId) } : undefined;
+				} : undefined;
 				return formatTurnResponseDetails(responseModel, billedModelId, usage);
 			},
 			toBilledModelInfo: usage => {
 				const runtimeModelConfiguration = readAgentRuntimeModelConfiguration(usage);
-				const localBilled = localTurn(usage)?.billed;
-				if (localBilled) {
-					// A fallback bills to the cloud model that answered, not the `-local` id Auto chose.
-					const known = lookupRawModel(localBilled.rawModelId);
-					const localModelId = known?.identifier ?? this._toLanguageModelId(sessionResource, localBilled.rawModelId);
-					return localModelId ? { modelId: localModelId, modelName: known ? displayName(known) : localBilled.name, ...(runtimeModelConfiguration ? { runtimeModelConfiguration } : {}) } : undefined;
-				}
 				// Auto names the model it picked, which is the one worth showing.
 				const chosenModel = readUsageInfoMeta(usage).autoModeResolved?.chosenModel;
 				const { billedId, resolved } = resolveBilledModel(chosenModel ?? usage?.model, usage);
 				const knownModel = resolved && (resolved.resolvedFromRaw || !billedId) ? resolved : undefined;
 				const modelId = knownModel?.identifier ?? this._toLanguageModelId(sessionResource, billedId ?? fallbackRawModelId);
 				const rawBilledId = billedId ?? fallbackRawModelId;
-				const modelName = knownModel ? displayName(knownModel) : rawBilledId && isCopilotFusionTier(rawBilledId) ? fusionModelName(rawBilledId) : rawBilledId;
+				const modelName = knownModel ? displayName(knownModel) : rawBilledId;
 				return modelId && modelName ? { modelId, modelName, ...(runtimeModelConfiguration ? { runtimeModelConfiguration } : {}) } : undefined;
 			},
-			toAutoModeResolution: (usage, settlesPendingRow, previousRouted, decision) => {
-				const routed = readUsageInfoMeta(usage).modelRouted;
-				if (routed) {
-					// A chat keeps its route when the route moves to another model, such as a family's newer version or a fallback.
-					const switchedFrom = routed.kept && previousRouted && previousRouted.chosenModel !== routed.chosenModel ? previousRouted.chosenModel : routed.switchedFrom;
-					const kept = routed.kept && !switchedFrom;
-					// A turn with no effort ran on its model's default.
-					const effortChangedFrom = kept && previousRouted && previousRouted.effort !== routed.effort ? { effort: previousRouted.effort } : undefined;
-					// A turn that stayed on its model and effort has nothing new to report, but a row already showing "picking a model" still has to settle, and a decision still has its chat to open.
-					if (kept && !effortChangedFrom && !settlesPendingRow && !decision) {
-						return undefined;
-					}
-					const routedModel = lookupRawModel(routed.chosenModel);
-					const previousModel = switchedFrom ? lookupRawModel(switchedFrom) : undefined;
-					return {
-						kind: 'autoModeResolution',
-						resolved: { id: routed.chosenModel, name: routedModel ? displayName(routedModel) : routed.chosenModel },
-						router: routed.routerLabel ?? routed.router,
-						...(routed.routeName ? { routeName: routed.routeName } : {}),
-						preference: routed.preference,
-						effort: routed.effort,
-						...(routed.contextTokens ? { contextSize: routed.contextTokens } : {}),
-						switchedFrom: switchedFrom && (previousModel ? displayName(previousModel) : switchedFrom),
-						defaulted: routed.defaulted,
-						kept: kept || undefined,
-						...(effortChangedFrom ? { effortChangedFrom } : {}),
-						...(decision ? { decisionChat: decision.chat, decisionRequestId: decision.turnId } : {}),
-					};
-				}
-				if (isModelRouterModelId(fallbackRawModelId)) {
-					// The router's picker row carries its display name.
-					return { kind: 'autoModeResolution', router: lookupRawModel(fallbackRawModelId)?.model.name ?? modelRouterNameFromModelId(fallbackRawModelId) };
-				}
+			toAutoModeResolution: usage => {
 				const resolution = readUsageInfoMeta(usage).autoModeResolved;
 				const isAutoTurn = fallbackRawModelId === AUTO_RAW_MODEL_ID || !!resolution;
 				// Also suppressed while the treatment is unknown; see the field.
@@ -8520,19 +8408,13 @@ export class AgentHostSessionHandler extends Disposable implements IChatSessionC
 					return undefined;
 				}
 				if (!resolution) {
-					// Router has not answered yet; Fusion's HydraFusion tiers never do.
-					return lookupModel(fallbackRawModelId)?.model.autoModelFusion ? undefined : { kind: 'autoModeResolution' };
-				}
-				const fusion = isAutoFusion() ? { fusion: true } : {};
-				const localRouted = localTurn(usage)?.routed;
-				if (localRouted) {
-					return { kind: 'autoModeResolution', resolved: localRouted, ...fusion };
+					// Router has not answered yet.
+					return { kind: 'autoModeResolution' };
 				}
 				const resolved = lookupRawModel(resolution.chosenModel);
 				// Named the same way as the footer, so the two agree.
 				const name = resolved && displayName(resolved);
-				const resolutionPart = usageInfoToAutoModeResolution(usage, name);
-				return resolutionPart && { ...resolutionPart, ...fusion };
+				return usageInfoToAutoModeResolution(usage, name);
 			},
 		};
 		return lookup;

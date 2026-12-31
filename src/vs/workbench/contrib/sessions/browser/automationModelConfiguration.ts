@@ -8,7 +8,6 @@ import { IStringDictionary } from '../../../../base/common/collections.js';
 import { Emitter } from '../../../../base/common/event.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
 import { deepClone } from '../../../../base/common/objects.js';
-import { AutoTierSourceConfigKey } from '../../../../platform/agentHost/common/autoModeTiers.js';
 import { applyModelConfigurationDefaults, assertModelConfigurationWritable, extractSchemaDefaults, filterConfigurationToSchema, modelConfigurationPreferences, resolveModelConfiguration } from '../../chat/browser/widget/input/chatModelConfigurationLogic.js';
 import { assertAutomationSessionTemplate, IAutomationSessionTemplate, isAutomationModelConfiguration } from '../../chat/common/automations/automation.js';
 import { createModelConfigurationActions, ILanguageModelsService, type IModelConfigurationAccess } from '../../chat/common/languageModels.js';
@@ -41,11 +40,8 @@ export class AutomationModelConfiguration extends Disposable implements IModelCo
 		const defaults = extractSchemaDefaults(metadata?.configurationSchema);
 		let preferences = this.preferences.get(modelId);
 		if (!preferences) {
-			const auto = metadata?.id === 'auto' && !!metadata.configurationSchema?.properties?.tier;
-			const globalConfiguration = this.languageModelsService.getModelConfiguration(modelId, !auto && !metadata?.configurationDefaultKeys);
-			preferences = metadata?.configurationDefaultKeys ? { ...globalConfiguration } : auto
-				? { ...globalConfiguration, [AutoTierSourceConfigKey]: globalConfiguration?.tier !== undefined ? 'preference' : 'default' }
-				: resolveModelConfiguration(undefined, defaults, globalConfiguration);
+			const globalConfiguration = this.languageModelsService.getModelConfiguration(modelId, !metadata?.configurationDefaultKeys);
+			preferences = metadata?.configurationDefaultKeys ? { ...globalConfiguration } : resolveModelConfiguration(undefined, defaults, globalConfiguration);
 			if (metadata?.configurationSchema || Object.keys(preferences).length > 0) {
 				this.preferences.set(modelId, deepClone(preferences));
 			}
@@ -53,9 +49,6 @@ export class AutomationModelConfiguration extends Disposable implements IModelCo
 		let effective = metadata
 			? resolveModelConfiguration(filterConfigurationToSchema(preferences, metadata.configurationSchema), defaults, undefined)
 			: { ...preferences };
-		if (!metadata?.configurationDefaultKeys && metadata?.id === 'auto' && metadata.configurationSchema?.properties?.tier) {
-			effective[AutoTierSourceConfigKey] = preferences[AutoTierSourceConfigKey] ?? (preferences.tier !== undefined ? 'explicit' : 'default');
-		}
 		effective = applyModelConfigurationDefaults(effective, preferences, metadata?.configurationSchema, metadata?.configurationDefaultKeys,
 			metadata?.managedModelDefaults?.keys.filter(key => !this.ownKeys.get(modelId)?.has(key)));
 		return Object.keys(effective).length > 0 ? effective : undefined;
@@ -78,8 +71,6 @@ export class AutomationModelConfiguration extends Disposable implements IModelCo
 		this.ownKeys.set(modelId, ownKeys);
 		this.preferences.set(modelId, deepClone(Object.fromEntries(Object.entries({
 			...this.preferences.get(modelId), ...values,
-			...(Object.hasOwn(values, 'tier') && this.languageModelsService.lookupLanguageModel(modelId)?.id === 'auto'
-				? { [AutoTierSourceConfigKey]: 'explicit' } : {}),
 		}).filter(([, value]) => value !== undefined))));
 		this._onDidChange.fire([modelId]);
 		// Only an explicit picker change updates the defaults shared with ordinary New Session.

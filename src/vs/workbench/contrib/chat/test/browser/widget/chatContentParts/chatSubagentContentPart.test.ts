@@ -22,7 +22,7 @@ import { IChatWidget, IChatWidgetService } from '../../../../browser/chat.js';
 import { ChatSubagentContentPart } from '../../../../browser/widget/chatContentParts/chatSubagentContentPart.js';
 import { IChatHookPart, IChatMarkdownContent, IChatSubagentToolInvocationData, IChatToolInvocation, IChatToolInvocationSerialized, ToolConfirmKind } from '../../../../common/chatService/chatService.js';
 import { IChatContentPartRenderContext, InlineTextModelCollection } from '../../../../browser/widget/chatContentParts/chatContentParts.js';
-import { IChatResponseViewModel, IChatViewModel } from '../../../../common/model/chatViewModel.js';
+import { IChatResponseViewModel } from '../../../../common/model/chatViewModel.js';
 import { ChatRequestModel, ChatResponseModelChangeReason } from '../../../../common/model/chatModel.js';
 import { ChatToolInvocation } from '../../../../common/model/chatProgressTypes/chatToolInvocation.js';
 import { IChatMarkdownAnchorService } from '../../../../browser/widget/chatContentParts/chatMarkdownAnchorService.js';
@@ -47,11 +47,9 @@ import { IContextKeyService } from '../../../../../../../platform/contextkey/com
 import { CommandsRegistry, ICommandService } from '../../../../../../../platform/commands/common/commands.js';
 import { CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID, CHAT_SUBAGENT_RESOURCE_QUERY_PARAM, ChatConfiguration, ChatProgressAnimation } from '../../../../common/constants.js';
 import { formatCompactSubagentDuration, getSubagentEditorResource, IOpenSubagentChatContext, OpenSubagentChatActionViewItem, shouldAnimateSubagentToolTransition, shouldShowSubagentModel } from '../../../../browser/widget/chatContentParts/chatSubagentOpenChat.js';
-import { FusionPhasePillActionViewItem, ISubagentPhaseContext } from '../../../../browser/widget/chatContentParts/fusionPhasePillActionViewItem.js';
 import { ACTIVE_GROUP, SIDE_GROUP } from '../../../../../../services/editor/common/editorService.js';
 import { ActionBar } from '../../../../../../../base/browser/ui/actionbar/actionbar.js';
 import { IOpenerService, OpenOptions } from '../../../../../../../platform/opener/common/opener.js';
-import { IChatPetService } from '../../../../browser/chatPetService.js';
 import { ITextEditorOptions } from '../../../../../../../platform/editor/common/editor.js';
 
 function getPillButton(container: Element): HTMLElement {
@@ -62,12 +60,6 @@ function getPillButton(container: Element): HTMLElement {
 
 class TestOpenSubagentChatActionViewItem extends OpenSubagentChatActionViewItem {
 	get tooltip(): string | undefined {
-		return this.getTooltip();
-	}
-}
-
-class TestFusionPhasePillActionViewItem extends FusionPhasePillActionViewItem {
-	get tooltip(): string {
 		return this.getTooltip();
 	}
 }
@@ -479,336 +471,45 @@ suite('ChatSubagentContentPart', () => {
 			]);
 		});
 
-		test('renders a replayed Fusion phase in the compact pill without a chat link or action provider', () => {
-			actionViewItemService.setProviderAvailable(false);
-			const part = createPart(createMockSerializedToolInvocation({
-				toolId: 'hydrafusion_phase',
-				toolSpecificData: {
-					kind: 'subagent', presentation: 'phase', phaseStatus: 'succeeded', hasStarted: true, isActive: false,
-					description: 'Review pass', agentDisplayName: 'HydraFusion',
-					modelId: 'model-b', modelName: 'model-b', startedAt: 1000, duration: 2000,
-					isChatAvailable: false, result: 'Review requested changes.',
-				},
-			}), createMockRenderContext(true));
-			const pill = part.domNode.querySelector('.chat-subagent-pill-widget');
-			assert.deepStrictEqual({
-				compact: part.domNode.classList.contains('chat-subagent-open-chat-only'),
-				hasDropdown: !!part.domNode.querySelector('.chat-used-context-label > .monaco-button'),
-				title: pill?.querySelector('.chat-subagent-pill-label')?.textContent,
-				model: pill?.querySelector('.chat-subagent-pill-model')?.textContent,
-				duration: pill?.querySelector('.chat-subagent-pill-duration')?.textContent,
-				hidden: pill?.classList.contains('hidden'),
-				role: pill && getPillButton(pill).getAttribute('role'),
-				chatResource: getOpenChatContext(part)?.chatResource,
-			}, { compact: true, hasDropdown: false, title: 'Review pass', model: 'model-b', duration: '2s', hidden: false, role: 'group', chatResource: undefined });
-		});
-
-		test('updates the same compact Fusion pill when its model and execution state change', () => {
-			const data: IChatSubagentToolInvocationData = {
-				kind: 'subagent', presentation: 'phase', phaseStatus: 'running', hasStarted: true, isActive: true,
-				description: 'Main pass', modelId: 'model-a', modelName: 'model-a', startedAt: Date.now(),
-				activityDescription: 'Generating output',
-			};
-			const state = observableValue('phaseState', createState(IChatToolInvocation.StateKind.Executing));
-			const invocation = { ...createMockToolInvocation({ toolId: 'hydrafusion_phase', toolSpecificData: data }), state };
-			const part = createPart(invocation, createMockRenderContext());
-			const pill = part.domNode.querySelector('.chat-subagent-pill-widget');
-			assert.ok(pill);
-			const snapshot = () => ({
-				title: pill.querySelector('.chat-subagent-pill-label')?.textContent,
-				model: pill.querySelector('.chat-subagent-pill-model')?.textContent,
-				running: pill.classList.contains('chat-subagent-running'),
-			});
-			const initial = snapshot();
-			const activity = pill.querySelector('.chat-subagent-pill-active-tool-label')?.textContent?.replace(/\u00a0/g, ' ');
-			data.modelId = data.modelName = 'model-b';
-			state.set({ ...state.get() }, undefined);
-			const switched = snapshot();
-			data.phaseStatus = 'failed';
-			data.duration = 2000;
-			state.set(createState(IChatToolInvocation.StateKind.Completed), undefined);
-			assert.deepStrictEqual({
-				initial, switched, completed: snapshot(), activity,
-				samePill: part.domNode.querySelector('.chat-subagent-pill-widget') === pill,
-				failed: getPillButton(pill).getAttribute('aria-label')?.includes('Phase failed'),
-				duration: pill.querySelector('.chat-subagent-pill-duration')?.textContent,
-				activityHidden: pill.querySelector('.chat-subagent-pill-active-tool')?.classList.contains('hidden'),
-			}, {
-				initial: { title: 'Main pass', model: 'model-a', running: true },
-				switched: { title: 'Main pass', model: 'model-b', running: true },
-				completed: { title: 'Main pass', model: 'model-b', running: false },
-				activity: 'Generating output', samePill: true, failed: true, duration: '2s', activityHidden: true,
-			});
-		});
-
-		test('phase pills never open or drag a child chat and describe phases accessibly', async () => {
-			let opened = 0;
-			let tracked = 0;
-			let dragged = 0;
-			instantiationService.stub(IChatWidgetService, upcastPartial<IChatWidgetService>({
-				getWidgetBySessionResource: () => undefined,
-				openSession: async () => { opened++; return undefined; },
-			}));
-			const context: ISubagentPhaseContext = {
-				presentation: 'phase', phaseStatus: 'running', title: 'Main pass',
-				isActive: true, modelName: 'model-a', parentModelName: 'model-a',
-			};
-			const action = store.add(new Action('phase', 'Phase'));
-			const item = store.add(instantiationService.createInstance(TestFusionPhasePillActionViewItem, context, action, { draggable: true }, true));
-			const container = mainWindow.document.createElement('div');
-			item.render(container);
-			item.setFocusable(true);
-			item.focus();
-			item.trackEnabled(() => { tracked++; return { dispose() { } }; });
-			item.setDragDataProvider(() => { dragged++; return true; });
-			const content = container.querySelector<HTMLElement>('.chat-subagent-pill-content');
-			assert.ok(content);
-			content.click();
-			content.dispatchEvent(new MouseEvent('click', { altKey: true, bubbles: true, cancelable: true }));
-			for (const key of ['Enter', ' ']) {
-				content.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode: key === 'Enter' ? 13 : 32, bubbles: true, cancelable: true }));
-				content.dispatchEvent(new KeyboardEvent('keyup', { key, keyCode: key === 'Enter' ? 13 : 32, bubbles: true, cancelable: true }));
-			}
-			content.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, altKey: true, bubbles: true, cancelable: true }));
-			const drag = new DragEvent('dragstart', { bubbles: true, cancelable: true });
-			content.dispatchEvent(drag);
-			await item.actionRunner.run(item.action, context);
-			const cancelled = { ...context, phaseStatus: 'cancelled', isActive: false, startedAt: 1000, duration: 2000 } satisfies ISubagentPhaseContext;
-			item.setActionContext(cancelled);
-			assert.deepStrictEqual({
-				opened, tracked, dragged, dragPrevented: drag.defaultPrevented,
-				enabled: item.action.enabled, draggable: content.draggable,
-				tabIndex: content.tabIndex, focusable: content.hasAttribute('tabindex'), focused: item.isFocused(),
-				role: content.getAttribute('role'), ariaDisabled: content.getAttribute('aria-disabled'),
-				phaseTooltip: item.tooltip, model: container.querySelector('.chat-subagent-pill-model')?.textContent,
-				cancelled: content.getAttribute('aria-label')?.includes('Phase cancelled'),
-				cancelledIcon: !!container.querySelector('.codicon-circle-slash'),
-			}, {
-				opened: 0, tracked: 0, dragged: 0, dragPrevented: true,
-				enabled: false, draggable: false, role: 'group', ariaDisabled: null,
-				tabIndex: -1, focusable: false, focused: false,
-				phaseTooltip: 'Copilot Fusion phase: Main pass\nPhase cancelled\nModel: model-a', model: 'model-a',
-				cancelled: true, cancelledIcon: true,
-			});
-		});
-
-		test('a phase pill becomes a focusable button once its phase chat appears', () => {
-			const context: ISubagentPhaseContext = { presentation: 'phase', phaseStatus: 'succeeded', title: 'Critique pass' };
-			const action = store.add(new Action('phase', 'Phase'));
-			const item = store.add(instantiationService.createInstance(TestFusionPhasePillActionViewItem, context, action, {}, true));
-			const container = mainWindow.document.createElement('div');
-			item.render(container);
-			item.setFocusable(true);
-			const button = getPillButton(container);
-			const before = { role: button.getAttribute('role'), focusable: button.hasAttribute('tabindex') };
-			item.setActionContext({ ...context, chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/fusion%3Aphase', isChatAvailable: true } satisfies ISubagentPhaseContext);
-			assert.deepStrictEqual({ before, after: { role: button.getAttribute('role'), tabIndex: button.tabIndex } }, {
-				before: { role: 'group', focusable: false },
-				after: { role: 'button', tabIndex: 0 },
-			});
-		});
-
-		test('resolves phase model ids within their session provider and updates friendly names live', () => {
-			const sessionType = 'agent-host-teenva';
-			const models = new Map<string, ILanguageModelChatMetadata>([
-				['other:model-a', upcastPartial<ILanguageModelChatMetadata>({ id: 'model-a', name: 'Wrong provider', targetChatSessionType: 'other' })],
-				['registered-main-model', upcastPartial<ILanguageModelChatMetadata>({ id: 'model-a', name: 'Main Model', targetChatSessionType: sessionType })],
-				['registered-byok-model', upcastPartial<ILanguageModelChatMetadata>({
-					id: 'openrouter/model-b', name: 'Review Model', targetChatSessionType: sessionType,
-					byokModelIdentifier: 'openrouter/model-b', modelGroup: { id: 'openrouter' },
-				})],
-			]);
-			const changed = store.add(new Emitter<string>());
-			const vendorsChanged = store.add(new Emitter<readonly string[]>());
-			let vendorName = 'OpenRouter';
-			instantiationService.stub(ILanguageModelsService, {
-				getLanguageModelIds: () => [...models.keys()],
-				lookupLanguageModel: (identifier: string) => models.get(identifier),
-				getVendors: () => [{ vendor: 'openrouter', displayName: vendorName, isDefault: false, when: undefined, configuration: undefined, managementCommand: undefined }],
-				getLanguageModelGroups: () => [],
-				onDidChangeLanguageModels: changed.event,
-				onDidChangeLanguageModelVendors: vendorsChanged.event,
-			});
-			const context: ISubagentPhaseContext = {
-				presentation: 'phase', phaseStatus: 'running', title: 'Main pass',
-				modelId: 'model-a', modelName: 'model-a', parentSessionResource: `${sessionType}:/session`,
-			};
-			const action = store.add(new Action('phase', 'Phase'));
-			const item = store.add(instantiationService.createInstance(TestFusionPhasePillActionViewItem, context, action, {}, false));
-			const container = $('div');
-			item.render(container);
-			const snapshot = () => ({
-				model: container.querySelector('.chat-subagent-pill-model')?.textContent,
-				tooltip: item.tooltip,
-				ariaLabel: getPillButton(container).getAttribute('aria-label'),
-			});
-			const known = snapshot();
-			item.setActionContext({ ...context, modelId: 'openrouter/model-b', modelName: 'openrouter/model-b' });
-			const byok = snapshot();
-			vendorName = 'Renamed Router';
-			vendorsChanged.fire(['openrouter']);
-			const renamedVendor = snapshot();
-			item.setActionContext({ ...context, modelId: 'unregistered-model', modelName: 'unregistered-model' });
-			const unknown = snapshot();
-			models.set('newly-registered-model', upcastPartial<ILanguageModelChatMetadata>({ id: 'unregistered-model', name: 'New Model', targetChatSessionType: sessionType }));
-			changed.fire('newly-registered-model');
-			const expected = (model: string) => ({
-				model,
-				tooltip: `Copilot Fusion phase: Main pass\nPhase is running\nModel: ${model}`,
-				ariaLabel: `Copilot Fusion phase: Main pass. Phase is running. Model: ${model}. Working on it...`,
-			});
-			assert.deepStrictEqual({ known, byok, renamedVendor, unknown, registered: snapshot() }, {
-				known: expected('Main Model'), byok: expected('OpenRouter/Review Model'),
-				renamedVendor: expected('Renamed Router/Review Model'),
-				unknown: expected('unregistered-model'), registered: expected('New Model'),
-			});
-		});
-
-		test('a phase pill shows the logo of a model whose provider only its registration names', () => {
-			(instantiationService.get(IConfigurationService) as TestConfigurationService).setUserConfiguration(ChatConfiguration.ModelLogos, true);
-			const sessionType = 'agent-host-teenva';
-			const models = new Map<string, ILanguageModelChatMetadata>();
-			const changed = store.add(new Emitter<string>());
-			instantiationService.stub(ILanguageModelsService, {
-				getLanguageModelIds: () => [...models.keys()],
-				lookupLanguageModel: (identifier: string) => models.get(identifier),
-				getVendors: () => [],
-				getLanguageModelGroups: () => [],
-				onDidChangeLanguageModels: changed.event,
-				onDidChangeLanguageModelVendors: Event.None,
-			});
-			// A phase reports the id the host uses, which is not the id the model is registered under.
-			const context: ISubagentPhaseContext = {
-				presentation: 'phase', phaseStatus: 'running', title: 'Main pass',
-				modelId: 'preview-1', modelName: 'preview-1', parentSessionResource: `${sessionType}:/session`,
-			};
-			const action = store.add(new Action('phase', 'Phase'));
-			const item = store.add(instantiationService.createInstance(TestFusionPhasePillActionViewItem, context, action, {}, false));
-			const container = $('div');
-			item.render(container);
-			const snapshot = () => ({
-				logo: container.querySelector('.chat-subagent-pill-model > .chat-model-provider-logo')?.className,
-				label: container.querySelector('.chat-subagent-pill-model')?.textContent,
-			});
-			const unregistered = snapshot();
-			models.set(`${sessionType}:preview-1`, upcastPartial<ILanguageModelChatMetadata>({ id: 'preview-1', name: 'Preview 1', vendor: sessionType, family: 'claude', targetChatSessionType: sessionType }));
-			changed.fire(`${sessionType}:preview-1`);
-
-			assert.deepStrictEqual({ unregistered, registered: snapshot() }, {
-				unregistered: { logo: 'chat-model-provider-logo hidden', label: 'preview-1' },
-				registered: { logo: 'chat-model-provider-logo codicon codicon-chat-model-provider-claude', label: 'Preview 1' },
-			});
-		});
-
-		test('caches phase model lookups across context updates, hover and duration ticks', () => runWithFakedTimers({ startTime: 10000 }, async () => {
-			const sessionType = 'agent-host-teenva';
-			const otherSessionType = 'agent-host-codex';
-			const models = new Map<string, ILanguageModelChatMetadata>([
-				['main-a', upcastPartial<ILanguageModelChatMetadata>({ id: 'model-a', name: 'Model A', targetChatSessionType: sessionType })],
-				['main-b', upcastPartial<ILanguageModelChatMetadata>({ id: 'model-b', name: 'Model B', targetChatSessionType: sessionType })],
-				['other-b', upcastPartial<ILanguageModelChatMetadata>({ id: 'model-b', name: 'Other Model B', targetChatSessionType: otherSessionType })],
-			]);
-			const changed = store.add(new Emitter<string>());
-			let registryScans = 0;
-			instantiationService.stub(ILanguageModelsService, {
-				getLanguageModelIds: () => { registryScans++; return [...models.keys()]; },
-				lookupLanguageModel: identifier => models.get(identifier),
-				onDidChangeLanguageModels: changed.event,
-				onDidChangeLanguageModelVendors: Event.None,
-			});
-			const context: ISubagentPhaseContext = {
-				presentation: 'phase', phaseStatus: 'running', title: 'Main pass', startedAt: 8000,
-				modelId: 'model-a', modelName: 'Fallback A', parentSessionResource: `${sessionType}:/session`,
-			};
-			const action = store.add(new Action('phase', 'Phase'));
-			const item = store.add(instantiationService.createInstance(TestFusionPhasePillActionViewItem, context, action, {}, false));
-			const container = $('div');
-			item.render(container);
-			const snapshot = () => {
-				void item.tooltip;
-				return { registryScans, model: container.querySelector('.chat-subagent-pill-model')?.textContent };
-			};
-			const snapshots = [snapshot()];
-			for (let i = 0; i < 20; i++) {
-				item.setActionContext({ ...context, title: `Main pass ${i}` });
-				void item.tooltip;
-			}
-			await timeout(2100);
-			snapshots.push(snapshot());
-			item.setActionContext({ ...context, modelId: 'model-b' });
-			snapshots.push(snapshot());
-			item.setActionContext({ ...context, modelId: 'model-b', parentSessionResource: `${otherSessionType}:/session` });
-			snapshots.push(snapshot());
-			const unknown = { ...context, modelId: 'unknown', modelName: 'First fallback' };
-			item.setActionContext(unknown);
-			snapshots.push(snapshot());
-			item.setActionContext({ ...unknown, modelName: 'Updated fallback' });
-			snapshots.push(snapshot());
-			models.set('new-model', upcastPartial<ILanguageModelChatMetadata>({ id: 'unknown', name: 'Registered Model', targetChatSessionType: sessionType }));
-			changed.fire('new-model');
-			snapshots.push(snapshot());
-			models.delete('new-model');
-			changed.fire('new-model');
-			snapshots.push(snapshot());
-			item.dispose();
-
-			assert.deepStrictEqual(snapshots, [
-				{ registryScans: 1, model: 'Model A' },
-				{ registryScans: 1, model: 'Model A' },
-				{ registryScans: 2, model: 'Model B' },
-				{ registryScans: 3, model: 'Other Model B' },
-				{ registryScans: 4, model: 'First fallback' },
-				{ registryScans: 4, model: 'Updated fallback' },
-				{ registryScans: 5, model: 'Registered Model' },
-				{ registryScans: 6, model: 'Updated fallback' },
-			]);
-		}));
-
-		for (const phase of [false, true]) {
-			for (const reducedMotion of [false, true]) {
-				test(`does not rerender unchanged ${phase ? 'phase' : 'subagent'} activity (reduced motion: ${reducedMotion})`, () => {
-					instantiationService.stub(IMarkdownRendererService, {
-						render: (markdown, options, outElement) => mockMarkdownRenderer.render(markdown, options, outElement),
-					});
-					instantiationService.stub(IAccessibilityService, new class extends TestAccessibilityService {
-						override isMotionReduced(): boolean { return reducedMotion; }
-					}());
-					const context: ISubagentPhaseContext | IOpenSubagentChatContext = phase
-						? { presentation: 'phase', phaseStatus: 'running', title: 'Main pass', activityLabel: 'Reading files' }
-						: {
-							chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/tool-call',
-							parentSessionResource: 'agent-host-teenva:/session', title: 'Review code', isActive: true,
-							activeToolCallId: 'read-1', activeToolLabel: 'Reading files',
-						};
-					const action = store.add(new Action('activity', 'Activity'));
-					const item = store.add(phase
-						? instantiationService.createInstance(FusionPhasePillActionViewItem, context, action, {}, false)
-						: instantiationService.createInstance(OpenSubagentChatActionViewItem, context, action, {}, false));
-					const container = $('div');
-					item.render(container);
-					const label = container.querySelector('.chat-subagent-pill-active-tool-label');
-					const initialNode = label?.firstChild;
-					const counts = [markdownRenderCount];
-					for (let i = 0; i < 20; i++) {
-						item.setActionContext({ ...context, title: `Updated title ${i}` });
-					}
-					const retainedNode = label?.firstChild === initialNode;
-					counts.push(markdownRenderCount);
-					const changed = { ...context, ...(phase ? { activityLabel: 'Reading more files' } : { activeToolLabel: 'Reading more files' }) };
-					item.setActionContext(changed);
-					counts.push(markdownRenderCount);
-					item.setActionContext({ ...changed, activeToolIcon: Codicon.check });
-					counts.push(markdownRenderCount);
-					item.setActionContext({ ...context, ...(phase ? { phaseStatus: 'succeeded' } : { isActive: false }) });
-					counts.push(markdownRenderCount);
-					item.setActionContext(context);
-					counts.push(markdownRenderCount);
-
-					assert.deepStrictEqual({ counts, retainedNode, label: label?.textContent }, {
-						counts: [1, 1, 2, 3, 3, 4], retainedNode: true, label: 'Reading files',
-					});
+		for (const reducedMotion of [false, true]) {
+			test(`does not rerender unchanged subagent activity (reduced motion: ${reducedMotion})`, () => {
+				instantiationService.stub(IMarkdownRendererService, {
+					render: (markdown, options, outElement) => mockMarkdownRenderer.render(markdown, options, outElement),
 				});
-			}
+				instantiationService.stub(IAccessibilityService, new class extends TestAccessibilityService {
+					override isMotionReduced(): boolean { return reducedMotion; }
+				}());
+				const context: IOpenSubagentChatContext = {
+						chatResource: 'ahp-chat://subagent/dGVlbnZhOi9zZXNzaW9u/tool-call',
+						parentSessionResource: 'agent-host-teenva:/session', title: 'Review code', isActive: true,
+						activeToolCallId: 'read-1', activeToolLabel: 'Reading files',
+					};
+				const action = store.add(new Action('activity', 'Activity'));
+				const item = store.add(instantiationService.createInstance(OpenSubagentChatActionViewItem, context, action, {}, false));
+				const container = $('div');
+				item.render(container);
+				const label = container.querySelector('.chat-subagent-pill-active-tool-label');
+				const initialNode = label?.firstChild;
+				const counts = [markdownRenderCount];
+				for (let i = 0; i < 20; i++) {
+					item.setActionContext({ ...context, title: `Updated title ${i}` });
+				}
+				const retainedNode = label?.firstChild === initialNode;
+				counts.push(markdownRenderCount);
+				const changed = { ...context, activeToolLabel: 'Reading more files' };
+				item.setActionContext(changed);
+				counts.push(markdownRenderCount);
+				item.setActionContext({ ...changed, activeToolIcon: Codicon.check });
+				counts.push(markdownRenderCount);
+				item.setActionContext({ ...context, isActive: false });
+				counts.push(markdownRenderCount);
+				item.setActionContext(context);
+				counts.push(markdownRenderCount);
+
+				assert.deepStrictEqual({ counts, retainedNode, label: label?.textContent }, {
+					counts: [1, 1, 2, 3, 3, 4], retainedNode: true, label: 'Reading files',
+				});
+			});
 		}
 
 		test('rerenders identical activity text when tool identity or activity kind changes', () => {
@@ -839,83 +540,6 @@ suite('ChatSubagentContentPart', () => {
 				toolAnnounced: toolAria?.includes('Active tool Working on it...'),
 				activityAnnouncedAsTool: getPillButton(container).getAttribute('aria-label')?.includes('Active tool Working on it...'),
 			}, { counts: [1, 2, 3], toolAnnounced: true, activityAnnouncedAsTool: false });
-		});
-
-		test('preserves persisted interruption duration across recreated phase pills while running timers advance', () => runWithFakedTimers({ startTime: 10000 }, async () => {
-			const context: ISubagentPhaseContext = {
-				presentation: 'phase', phaseStatus: 'running', isActive: true, startedAt: 8000, title: 'Main pass',
-			};
-			const action = store.add(new Action('phase', 'Phase'));
-			const item = store.add(instantiationService.createInstance(FusionPhasePillActionViewItem, context, action, {}, true));
-			const container = mainWindow.document.createElement('div');
-			item.render(container);
-			const duration = () => container.querySelector('.chat-subagent-pill-duration')?.textContent;
-			const runningBefore = duration();
-			await timeout(1000);
-			const runningAfter = duration();
-			const cancelled = { ...context, phaseStatus: 'cancelled', duration: 3000 } satisfies ISubagentPhaseContext;
-			item.setActionContext(cancelled);
-			const before = duration();
-			await timeout(3000);
-			item.dispose();
-			const restoredItem = store.add(instantiationService.createInstance(FusionPhasePillActionViewItem, cancelled, action, {}, true));
-			const restoredContainer = mainWindow.document.createElement('div');
-			restoredItem.render(restoredContainer);
-			const restoredDuration = () => restoredContainer.querySelector('.chat-subagent-pill-duration')?.textContent;
-			const restored = restoredDuration();
-			await timeout(3000);
-			restoredItem.setActionContext({ ...cancelled });
-			assert.deepStrictEqual({
-				runningBefore, runningAfter, before, restored, after: restoredDuration(),
-				ariaDuration: getPillButton(restoredContainer).getAttribute('aria-label')?.includes('3s'),
-			}, { runningBefore: '2s', runningAfter: '3s', before: '3s', restored: '3s', after: '3s', ariaDuration: true });
-		}));
-
-		for (const phaseStatus of ['succeeded', 'failed', 'cancelled'] as const) {
-			test(`hides unknown ${phaseStatus} phase durations after a transition and recreation`, () => runWithFakedTimers({ startTime: 10000 }, async () => {
-				const context: ISubagentPhaseContext = {
-					presentation: 'phase', phaseStatus: 'running', startedAt: 8000, title: 'Main pass',
-				};
-				const action = store.add(new Action('phase', 'Phase'));
-				const item = store.add(instantiationService.createInstance(FusionPhasePillActionViewItem, context, action, {}, true));
-				const container = mainWindow.document.createElement('div');
-				item.render(container);
-				const terminal = { ...context, phaseStatus };
-				item.setActionContext(terminal);
-				const snapshot = (element: HTMLElement) => ({
-					hidden: element.querySelector('.chat-subagent-pill-duration')?.classList.contains('hidden'),
-					text: element.querySelector('.chat-subagent-pill-duration')?.textContent,
-					ariaLabel: getPillButton(element).getAttribute('aria-label'),
-				});
-				const before = snapshot(container);
-				await timeout(3000);
-				item.dispose();
-				const restoredItem = store.add(instantiationService.createInstance(FusionPhasePillActionViewItem, terminal, action, {}, true));
-				const restoredContainer = mainWindow.document.createElement('div');
-				restoredItem.render(restoredContainer);
-				const statusLabel = phaseStatus === 'succeeded' ? 'completed' : phaseStatus;
-				const expected = { hidden: true, text: '', ariaLabel: `Copilot Fusion phase: Main pass. Phase ${statusLabel}` };
-				assert.deepStrictEqual({ before, restored: snapshot(restoredContainer) }, { before: expected, restored: expected });
-			}));
-		}
-
-		test('hides invalid terminal durations but displays a persisted zero', () => {
-			const durations = [NaN, Infinity, -1, 0];
-			assert.deepStrictEqual(durations.map(duration => {
-				const context: ISubagentPhaseContext = {
-					presentation: 'phase', phaseStatus: 'cancelled', startedAt: 8000, duration, title: 'Main pass',
-				};
-				const action = store.add(new Action('phase', 'Phase'));
-				const item = store.add(instantiationService.createInstance(FusionPhasePillActionViewItem, context, action, {}, true));
-				const container = mainWindow.document.createElement('div');
-				item.render(container);
-				return {
-					hidden: container.querySelector('.chat-subagent-pill-duration')?.classList.contains('hidden'),
-					text: container.querySelector('.chat-subagent-pill-duration')?.textContent,
-				};
-			}), [
-				{ hidden: true, text: '' }, { hidden: true, text: '' }, { hidden: true, text: '' }, { hidden: false, text: '0s' },
-			]);
 		});
 
 		test('ordinary subagent pills retain navigation, focus, drag and model presentation', () => {
@@ -1773,56 +1397,25 @@ suite('ChatSubagentContentPart', () => {
 			});
 		}
 
-		test('a pill of a chat in a view opens the chat in the active group, or to the side when asked, at the request the pill is about', async () => {
+		test('a pill of a chat in a view opens the chat in the active group, or to the side when asked', async () => {
 			const opened: Parameters<IChatWidgetService['openSession']>[] = [];
-			const revealed: string[][] = [];
-			const shown = URI.parse('agent-host-teenva:/session?subagent=shown');
 			instantiationService.stub(IChatWidgetService, upcastPartial<IChatWidgetService>({
 				getWidgetBySessionResource: () => upcastPartial<IChatWidget>({ viewContext: { viewId: 'workbench.panel.chat.view.copilot' } }),
-				openSession: async (...args) => {
-					opened.push(args);
-					return upcastPartial<IChatWidget>({ viewModel: upcastPartial<IChatViewModel>({ sessionResource: shown }) });
-				},
-				revealRequest: (resource, requestId) => revealed.push([resource.toString(), requestId]),
-			}));
-			const context: IOpenSubagentChatContext = {
-				chatResource: 'vendor-chat:/routers/daily', parentSessionResource: 'agent-host-teenva:/session',
-				title: 'Daily picked its quick route', keepChatTitle: true, revealRequestId: 'turn-2',
-			};
-			const action = store.add(new Action('openSubagent', 'Open Subagent'));
-			const item = store.add(instantiationService.createInstance(OpenSubagentChatActionViewItem, context, action, {}, true));
-			await item.action.run(context);
-			await item.action.run({ ...context, toSide: true });
-
-			assert.deepStrictEqual({ groups: opened.map(([, group]) => group), revealed }, {
-				groups: [ACTIVE_GROUP, SIDE_GROUP],
-				revealed: [[shown.toString(), 'turn-2'], [shown.toString(), 'turn-2']],
-			});
-		});
-
-		test('a pill whose title only labels it opens the chat under the title the chat has', async () => {
-			const opened: Parameters<IChatWidgetService['openSession']>[] = [];
-			instantiationService.stub(IChatWidgetService, upcastPartial<IChatWidgetService>({
-				getWidgetBySessionResource: () => undefined,
 				openSession: async (...args) => {
 					opened.push(args);
 					return undefined;
 				},
 			}));
 			const context: IOpenSubagentChatContext = {
-				chatResource: 'vendor-chat:/routers/daily', parentSessionResource: 'agent-host-teenva:/session',
-				title: 'Daily picked its quick route', keepChatTitle: true,
+				chatResource: 'vendor-chat:/subagents/daily', parentSessionResource: 'agent-host-teenva:/session',
+				title: 'Daily',
 			};
 			const action = store.add(new Action('openSubagent', 'Open Subagent'));
-			await store.add(instantiationService.createInstance(OpenSubagentChatActionViewItem, context, action, {}, true)).action.run(context);
-			const command = CommandsRegistry.getCommand(CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID);
-			assert.ok(command);
-			await instantiationService.invokeFunction(command.handler, context);
+			const item = store.add(instantiationService.createInstance(OpenSubagentChatActionViewItem, context, action, {}, true));
+			await item.action.run(context);
+			await item.action.run({ ...context, toSide: true });
 
-			assert.deepStrictEqual(opened.map(([, , options]) => options), [
-				{ pinned: true, revealIfOpened: true, title: undefined },
-				{ pinned: true, revealIfOpened: true, title: undefined },
-			]);
+			assert.deepStrictEqual(opened.map(([, group]) => group), [ACTIVE_GROUP, SIDE_GROUP]);
 		});
 
 		for (const openInEditor of [false, true]) {
@@ -1938,7 +1531,6 @@ suite('ChatSubagentContentPart', () => {
 				},
 			});
 			instantiationService.stub(IMarkdownRendererService, instantiationService.createInstance(MarkdownRendererService));
-			instantiationService.stub(IChatPetService, { unlockAchievement: () => false });
 			let subagentOpened = 0;
 			const action = store.add(new Action('openSubagent', 'Open Subagent', undefined, true, () => { subagentOpened++; }));
 			const context: IOpenSubagentChatContext = {

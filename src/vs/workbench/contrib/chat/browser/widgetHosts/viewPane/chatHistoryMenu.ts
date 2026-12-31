@@ -474,14 +474,12 @@ export async function deleteChatSession(
 		readonly chatService: IChatService;
 		readonly chatSessionsService: IChatSessionsService;
 		readonly chatWidgetService: IChatWidgetService;
-		readonly commandService: ICommandService;
 	},
 ): Promise<void> {
 	const localId = LocalChatSessionUri.parseLocalSessionId(sessionResource);
 	if (localId) {
 		await services.chatWidgetService.getWidgetBySessionResource(sessionResource)?.clear();
 		await services.chatService.removeHistoryEntry(sessionResource);
-		services.commandService.executeCommand('teenva.agent.sessionSync.deleteSessionFromCloud', [localId]).catch(() => { /* best effort */ });
 		return;
 	}
 

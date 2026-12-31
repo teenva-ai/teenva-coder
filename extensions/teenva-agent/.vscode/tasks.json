@@ -11,9 +11,13 @@
 			}
 		},
 		{
-			"label": "Compile & Launch Extension Host",
+			"label": "Compile & Launch Teenva Coder",
 			"type": "shell",
-			"command": "pnpm run compile && COPILOT_LOG_TELEMETRY=true VSCODE_DEV_DEBUG=1 code-insiders --extensionDevelopmentPath=$(pwd)",
+			"command": "pnpm run compile && ../../scripts/code.sh",
+			"windows": {
+				"command": "cmd /c \"pnpm run compile && ..\\..\\scripts\\code.bat\""
+			},
+			"problemMatcher": [],
 			"inAgents": true
 		},
 		{
@@ -26,12 +30,7 @@
 			"label": "compile",
 			"type": "npm",
 			"script": "compile",
-			"problemMatcher": "$esbuild",
-		},
-		{
-			"type": "npm",
-			"script": "watch",
-			"label": "npm: watch - DO NOT USE", // The auto-discovered npm task is also called watch, so we change its name here. This is here until people clear their histories.
+			"problemMatcher": "$esbuild"
 		},
 		{
 			"label": "ensure-deps",
@@ -67,7 +66,6 @@
 			"dependsOn": [
 				"npm: watch:typecheck-extension",
 				"npm: watch:typecheck-extension-web",
-				"npm: watch:typecheck-simulation-workbench",
 				"npm: watch:esbuild"
 			],
 			"dependsOrder": "parallel",
@@ -80,11 +78,11 @@
 			"label": "watch",
 			"dependsOn": [
 				"ensure-deps",
-				"start-watch-tasks",
+				"start-watch-tasks"
 			],
 			"dependsOrder": "sequence",
 			"presentation": {
-				"reveal": "never",
+				"reveal": "never"
 			},
 			"group": {
 				"kind": "build",
@@ -120,18 +118,6 @@
 		},
 		{
 			"type": "npm",
-			"script": "watch:typecheck-simulation-workbench",
-			"group": "build",
-			"problemMatcher": "$tsc-watch",
-			"isBackground": true,
-			"label": "npm: watch:typecheck-simulation-workbench",
-			"presentation": {
-				"group": "watch",
-				"reveal": "never"
-			}
-		},
-		{
-			"type": "npm",
 			"script": "watch:esbuild",
 			"group": "build",
 			"problemMatcher": "$esbuild-watch",
@@ -143,19 +129,9 @@
 			}
 		},
 		{
-			"label": "simulate",
-			"type": "process",
-			"command": "${workspaceFolder}/script/simulate.sh",
-			"windows": {
-				"command": "powershell",
-				"args": [
-					"-ExecutionPolicy",
-					"Bypass",
-					"-File",
-					"${workspaceFolder}/script/simulate.ps1"
-				]
-			},
-			"args": [],
+			"label": "Unit tests",
+			"type": "npm",
+			"script": "test:unit",
 			"group": {
 				"kind": "test",
 				"isDefault": true

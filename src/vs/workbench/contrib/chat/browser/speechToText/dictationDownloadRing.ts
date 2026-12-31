@@ -79,14 +79,8 @@ export class DictationDownloadRing extends Disposable {
  * the user to click to cancel. The ring conveys live progress/activity, so the
  * text stays fixed to avoid churning on every tick.
  */
-export function getDictationDownloadHoverMarkdown(service: Pick<IChatSpeechToTextService, 'currentBackend'>): IMarkdownString {
+export function getDictationDownloadHoverMarkdown(): IMarkdownString {
 	const markdown = new MarkdownString('', { supportThemeIcons: true });
-	if (service.currentBackend === 'mai') {
-		markdown.appendMarkdown(localize('chatStt.hover.connectingTitle', "**Connecting to dictation service**"));
-		markdown.appendMarkdown('\n\n');
-		markdown.appendMarkdown(localize('chatStt.hover.connecting', "Establishing a connection. This happens each time you start cloud dictation. Click to cancel."));
-		return markdown;
-	}
 	markdown.appendMarkdown(localize('chatStt.hover.title', "**Downloading local model**"));
 	markdown.appendMarkdown('\n\n');
 	markdown.appendMarkdown(localize('chatStt.hover.preparing', "This happens only the first time you dictate. Click to cancel."));
@@ -97,8 +91,8 @@ export function getDictationDownloadHoverMarkdown(service: Pick<IChatSpeechToTex
  * Static hover explaining what the mic is doing while it prepares, wrapped as
  * managed hover content for toolbar affordances.
  */
-export function getDictationDownloadHoverContent(service: Pick<IChatSpeechToTextService, 'currentBackend'>): IManagedHoverContent {
-	const markdown = getDictationDownloadHoverMarkdown(service);
+export function getDictationDownloadHoverContent(): IManagedHoverContent {
+	const markdown = getDictationDownloadHoverMarkdown();
 	return { markdown, markdownNotSupportedFallback: markdown.value };
 }
 
@@ -109,11 +103,6 @@ export function getDictationDownloadHoverContent(service: Pick<IChatSpeechToText
  * message (indeterminate download or loading into memory).
  */
 export function getDictationPreparingLabel(service: IChatSpeechToTextService): string {
-	// The cloud backend connects rather than downloading a model, so describe it
-	// as connecting; there is no percentage to report.
-	if (service.currentBackend === 'mai') {
-		return localize('chatStt.preparing.connecting', "Connecting to dictation service…");
-	}
 	const progress = service.modelDownloadProgress;
 	if (typeof progress === 'number') {
 		const percent = Math.max(0, Math.min(100, Math.round(progress * 100)));

@@ -189,7 +189,6 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 				<MemoryInstructionsPrompt />
 			</SystemMessage>}
 		</>;
-		const isVoiceModeInput = this.props.promptContext.request?.isVoiceModeInput && !this.props.promptContext.request.subAgentInvocationId;
 		const sessionResource = this.props.promptContext.request?.sessionResource;
 		const sessionId = sessionResource ? sessionResourceToId(sessionResource) : undefined;
 		const debugTargetSessionIds = extractDebugTargetSessionIds([...this.props.promptContext.chatVariables].map(v => v.reference));
@@ -202,18 +201,6 @@ export class AgentPrompt extends PromptElement<AgentPromptProps> {
 			{useCopilotAgentLoop() && customAgentPrompt ? <SystemMessage>
 				<TeenvaCustomAgentPrompt text={customAgentPrompt} />
 			</SystemMessage> : undefined}
-			{isVoiceModeInput && <SystemMessage priority={80}>
-				Voice mode is on, so the user hears your replies. Keep the final reply short and easy to follow when read aloud.<br />
-				<br />
-				Call report_voice_progress together with your first work tool calls, and again only when the stage changes. The stages are:<br />
-				- investigating: reading or searching<br />
-				- planning: choosing the approach<br />
-				- editing: making changes<br />
-				- validating: running tests, builds or checks<br />
-				- recovering: after a failure or a change of approach<br />
-				<br />
-				Write each summary as one plain factual sentence of at most 240 characters. Leave out markdown, paths, commands, identifiers, secrets, reasoning and raw output. Do not use this tool for questions, confirmations or the final reply.
-			</SystemMessage>}
 			{templateVariablesContext.length > 0 && <SystemMessage>{templateVariablesContext}</SystemMessage>}
 			<UserMessage>
 				{await this.getOrCreateGlobalAgentContext(this.props.endpoint)}

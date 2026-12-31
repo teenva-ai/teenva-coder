@@ -291,64 +291,13 @@ suite('PromptsService', () => {
 		});
 	});
 
-	suite('voice instructions', () => {
-		test('combines user and trusted workspace voice.md files', async () => {
-			const rootFolderUri = URI.file('/workspace');
-			workspaceContextService.setWorkspace(testWorkspace(rootFolderUri));
-			await mockFiles(fileService, [
-				{ path: '/home/user/.copilot/voice.md', contents: ['Use short paragraphs.'] },
-				{ path: '/workspace/.github/voice.md', contents: ['Spell the product name as Contoso DB.'] },
-			]);
-
-			const instructions = await service.getVoiceInstructions(CancellationToken.None);
-
-			assert.strictEqual(instructions, 'Use short paragraphs.\n\nSpell the product name as Contoso DB.');
-		});
-
-		test('excludes workspace voice.md when the workspace is untrusted', async () => {
-			const rootFolderUri = URI.file('/workspace');
-			workspaceContextService.setWorkspace(testWorkspace(rootFolderUri));
-			await workspaceTrustService.setWorkspaceTrust(false);
-			await mockFiles(fileService, [
-				{ path: '/home/user/.copilot/voice.md', contents: ['Use short paragraphs.'] },
-				{ path: '/workspace/.github/voice.md', contents: ['Untrusted workspace guidance.'] },
-			]);
-
-			const instructions = await service.getVoiceInstructions(CancellationToken.None);
-
-			assert.strictEqual(instructions, 'Use short paragraphs.');
-		});
-
-		test('cancels in-flight voice instruction reads', async () => {
-			const cts = disposables.add(new CancellationTokenSource());
-			const readStarted = new DeferredPromise<void>();
-			const readFileStub = sinon.stub(fileService, 'readFile').callsFake(async (_resource, _options, token) => {
-				readStarted.complete();
-				await new Promise<void>(resolve => {
-					const listener = token!.onCancellationRequested(() => {
-						listener.dispose();
-						resolve();
-					});
-				});
-				throw new CancellationError();
-			});
-
-			disposables.add(toDisposable(() => readFileStub.restore()));
-			const instructions = service.getVoiceInstructions(cts.token);
-			await readStarted.p;
-			cts.cancel();
-			assert.strictEqual(await instructions, undefined);
-		});
-	});
-
 	suite('dictation instructions', () => {
-		test('combines user and trusted workspace dictation.md files separately from voice.md', async () => {
+		test('combines user and trusted workspace dictation.md files', async () => {
 			const rootFolderUri = URI.file('/workspace');
 			workspaceContextService.setWorkspace(testWorkspace(rootFolderUri));
 			await mockFiles(fileService, [
 				{ path: '/home/user/.copilot/dictation.md', contents: ['Use short paragraphs.'] },
 				{ path: '/workspace/.github/dictation.md', contents: ['Spell the product name as Contoso DB.'] },
-				{ path: '/home/user/.copilot/voice.md', contents: ['Keep spoken responses concise.'] },
 			]);
 
 			const instructions = await service.getDictationInstructions(CancellationToken.None);
@@ -6069,10 +6018,10 @@ suite('PromptsService', () => {
 			assert.strictEqual(result, undefined, 'Expected undefined hooks when workspace is untrusted, even with plugin hooks');
 		});
 
-		test('Claude hooks with disableAllHooks should not report hasDisabledClaudeHooks when Claude hooks setting is off', async function () {
+		test('Claude hooks with disableAllHooks should be skipped when Claude hooks setting is off', async function () {
 			// A Claude settings file that has disableAllHooks: true but defines hooks.
-			// When USE_CLAUDE_HOOKS is false, the old code skipped this file due to
-			// disabledAllHooks before reaching the Claude check, so hasDisabledClaudeHooks was false.
+			// When USE_CLAUDE_HOOKS is false, this file is skipped due to
+			// disableAllHooks before reaching the Claude check.
 			const workspaceUri = URI.file('/test-workspace');
 			workspaceContextService.setWorkspace(testWorkspace(workspaceUri));
 			testConfigService.setUserConfiguration(PromptsConfig.USE_CHAT_HOOKS, true);

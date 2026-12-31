@@ -19,15 +19,22 @@ When `PromptRegistry.resolveAllCustomizations()` is called:
 
 Registration order matters within each phase. Register broad provider defaults through `registerFallbackPrompt`, not `matchesModel` or `familyPrefixes`, so they never shadow a model-specific resolver or a family-prefix registration.
 
+### Teenva Prompt
+
+`teenvaPrompts.tsx` holds the shorter base prompt for `teenva-ai`. It applies when the `teenva.agent.shortPrompt` setting is on.
+
+- How to work (search, edit, check, finish, when to delegate) is in the working-style block from `src/extension/teenvaAgent/codingAgentContextPrompt.ts`. Do not repeat that guidance in the base prompt.
+- Keep the base prompt fixed for a given tool list, so the cached prompt prefix stays valid.
+- Cover changes in `test/teenvaPrompts.spec.tsx`.
+
 ### OpenAI Default
 
-Unrecognized GPT families and endpoints identified as OpenAI use the latest approved GPT prompt bundle. The single promotion point is the `LatestOpenAIPromptResolver` import in `openai/latestOpenAIPrompt.ts`, currently GPT-6 Astra. It reuses the entire resolver, including reminders, identity, safety, tool-reference hints, and user-query tag defaults, without copying prompt text.
+Unrecognized GPT families and endpoints identified as OpenAI use the latest approved GPT prompt bundle. The single promotion point is the `LatestOpenAIPromptResolver` import in `openai/latestOpenAIPrompt.ts`. It reuses the entire resolver without copying prompt text.
 
 - Do not add a prompt file just because a new OpenAI model ships. Add a dedicated resolver only when the model needs different instructions.
 - Existing specialized GPT/Codex resolvers and the explicitly retained legacy families in `defaultOpenAIPrompt.tsx` take precedence. Version matchers must distinguish `gpt-5.1` and its hyphenated variants from `gpt-5.10`.
-- OpenAI provider metadata can identify opaque preview names; an OpenAI-compatible API alone does not establish OpenAI model identity. Explicit family routing takes precedence over the provider fallback.
-- Prompt inheritance must not alias the endpoint family or enable GPT-6-specific API/tool capabilities. Rendering still respects the actual endpoint's capabilities and available tools.
-- Hidden model I is explicitly matched by the GPT-6 resolver and included alongside GPT-6 capability and instruction gates, independently of the provider fallback. Its model ID and family remain unchanged.
+- An OpenAI-compatible API alone does not establish OpenAI model identity. Explicit family routing takes precedence over the provider fallback.
+- Prompt inheritance must not alias the endpoint family or enable model-specific API/tool capabilities. Rendering still respects the actual endpoint's capabilities and available tools.
 - To promote a new default, update the resolver import in `latestOpenAIPrompt.ts` and the expected default in `test/openAIPrompts.spec.ts`. Run its routing/rendering tests and the existing agent prompt snapshots. Keep older specialized resolvers unchanged.
 
 ### Resolver Interface
@@ -39,15 +46,14 @@ The `IAgentPrompt` interface provides these customization methods:
 | `resolveSystemPrompt(endpoint)` | `SystemPrompt` | Main system prompt class |
 | `resolveReminderInstructions?(endpoint)` | `ReminderInstructionsConstructor` | Reminder instructions appended to user messages |
 | `resolveToolReferencesHint?(endpoint)` | `ToolReferencesHintConstructor` | Tool usage hints |
-| `resolveCopilotIdentityRules?(endpoint)` | `CopilotIdentityRulesConstructor` | Identity/role rules |
 | `resolveSafetyRules?(endpoint)` | `SafetyRulesConstructor` | Safety rules |
 | `resolveUserQueryTagName?(endpoint)` | `string` | Tag name wrapping user queries |
 
-All methods are optional except `resolveSystemPrompt`. Unimplemented methods fall back to defaults (`DefaultReminderInstructions`, `DefaultToolReferencesHint`, etc.).
+`IAgentPrompt` in `promptRegistry.ts` also has an optional method for identity and role rules. All methods are optional except `resolveSystemPrompt`. Unimplemented methods fall back to defaults (`DefaultReminderInstructions`, `DefaultToolReferencesHint`, etc.).
 
 ### Dependency Injection in Resolvers
 
-Resolvers are created via `instantiationService.createInstance()`, so they support full constructor DI. Inject `IConfigurationService`, `IExperimentationService`, etc. to read experiment flags or config values:
+Resolvers are created via `instantiationService.createInstance()`, so they support full constructor DI. Inject `IConfigurationService` or other services to read config values:
 
 ```typescript
 class MyProviderPromptResolver implements IAgentPrompt {
@@ -55,12 +61,10 @@ class MyProviderPromptResolver implements IAgentPrompt {
 
 	constructor(
 		@IConfigurationService private readonly configurationService: IConfigurationService,
-		@IExperimentationService private readonly experimentationService: IExperimentationService,
 	) { }
 
 	private getVariant(): string {
-		return this.configurationService.getExperimentBasedConfig(
-			ConfigKey.MyPromptVariant, this.experimentationService);
+		return this.configurationService.getConfig(ConfigKey.MyPromptVariant);
 	}
 
 	resolveSystemPrompt(endpoint: IChatEndpoint): SystemPrompt | undefined {
@@ -80,17 +84,13 @@ class MyProviderPromptResolver implements IAgentPrompt {
 		return MyDefaultReminderInstructions;
 	}
 
-	resolveCopilotIdentityRules(endpoint: IChatEndpoint): CopilotIdentityRulesConstructor | undefined {
-		return MyCopilotIdentityRules;
-	}
-
 	resolveSafetyRules(endpoint: IChatEndpoint): SafetyRulesConstructor | undefined {
 		return MySafetyRules;
 	}
 }
 ```
 
-See `AnthropicPromptResolver` in `anthropicPrompts.tsx` for a production example using config and experiment flags across multiple resolve methods.
+See `AnthropicPromptResolver` in `anthropicPrompts.tsx` for a production example that uses several resolve methods.
 
 ## Creating a New Model Prompt
 
@@ -111,13 +111,13 @@ export class MyProviderAgentPrompt extends PromptElement<DefaultAgentPromptProps
 
 ### 2. Create the resolver
 
-A resolver can match models by hash (via `matchesModel`) and/or by family prefix:
+A resolver can match models with custom logic (via `matchesModel`) and/or by family prefix:
 
 ```typescript
 class MyProviderPromptResolver implements IAgentPrompt {
 	static readonly familyPrefixes = ['my-model', 'provider-name'];
 
-	// Optional: hash-based matching for models that can't be identified by prefix
+	// Optional: custom matching for models that can't be identified by prefix
 	static async matchesModel(endpoint: IChatEndpoint): Promise<boolean> {
 		return isMyModel(endpoint);
 	}
@@ -142,7 +142,7 @@ Register at the bottom of the file:
 PromptRegistry.registerPrompt(MyProviderPromptResolver);
 ```
 
-Then add the import in `allAgentPrompts.ts`.
+Then add the import in `allAgentPrompts.ts`. Keep `teenvaPrompts` ahead of the broader resolvers.
 
 ### 4. Test
 
@@ -161,7 +161,7 @@ Run the model through test scenarios and check these categories before adding cu
 
 **1. Tool Usage Patterns**
 - Uses edit tools (`replace_string_in_file`, `apply_patch`, `insert_edit_into_file`) instead of code blocks
-- Uses code search tools (`read_file`, `semantic_search`, `grep_search`, `file_search`) to gather context
+- Uses code search tools (`read_file`, `grep_search`, `file_search`) to gather context
 - Uses terminal tool (`run_in_terminal`) instead of bash commands
 - Does NOT use terminal tools to create, edit, or update files — always uses dedicated edit tools
 - Uses planning tools (`manage_todo_list`) for complex tasks
@@ -182,9 +182,9 @@ Only add these if the model **consistently** fails the behavior. Target the spec
 
 ```tsx
 // Fix: Model shows code blocks instead of using edit tools
-{tools[ToolName.ReplaceStringInFile] && <>
+{tools[ToolName.ReplaceString] && <>
   NEVER print out a code block with file changes unless the user asked for it.
-  Use the appropriate edit tool (replace_string_in_file, apply_patch, or insert_into_file).
+  Use the appropriate edit tool (replace_string_in_file, apply_patch, or insert_edit_into_file).
 </>}
 
 // Fix: Model calls terminal tool in parallel

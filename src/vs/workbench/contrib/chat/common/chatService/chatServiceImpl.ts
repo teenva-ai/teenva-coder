@@ -31,7 +31,7 @@ import { ICommandService } from '../../../../../platform/commands/common/command
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { ILogService } from '../../../../../platform/log/common/log.js';
 import { Progress } from '../../../../../platform/progress/common/progress.js';
-import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
+import { IStorageService, StorageScope } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
 import { isVirtualWorkspace } from '../../../../../platform/workspace/common/virtualWorkspace.js';
@@ -2033,14 +2033,12 @@ export class ChatService extends Disposable implements IChatService {
 			}
 
 			// Collect hooks from hook .json files
-			const collectHooks = async (): Promise<{ hooks: ChatRequestHooks | undefined; hasDisabledClaudeHooks: boolean }> => {
+			const collectHooks = async (): Promise<ChatRequestHooks | undefined> => {
 				let collectedHooks: ChatRequestHooks | undefined;
-				let hasDisabledClaudeHooks = false;
 				try {
 					const hooksInfo = await this.promptsService.getHooks(token);
 					if (hooksInfo) {
 						collectedHooks = hooksInfo.hooks;
-						hasDisabledClaudeHooks = hooksInfo.hasDisabledClaudeHooks;
 					}
 				} catch (error) {
 					this.logService.warn('[ChatService] Failed to collect hooks:', error);
@@ -2059,7 +2057,7 @@ export class ChatService extends Disposable implements IChatService {
 						this.logService.warn('[ChatService] Failed to collect agent hooks:', error);
 					}
 				}
-				return { hooks: collectedHooks, hasDisabledClaudeHooks };
+				return collectedHooks;
 			};
 
 			// Collect automatic instructions (.instructions.md, skills, etc.)
@@ -2130,12 +2128,10 @@ export class ChatService extends Disposable implements IChatService {
 					completeResponseCreated();
 
 					// --- Step 2: Collect request context in parallel (after UI is shown) ---
-					const [hooksResult, instructionEntries] = await Promise.all([
+					const [collectedHooks, instructionEntries] = await Promise.all([
 						collectHooks(),
 						collectInstructions(),
 					]);
-					const collectedHooks = hooksResult.hooks;
-					const hasDisabledClaudeHooks = hooksResult.hasDisabledClaudeHooks;
 
 					// --- Step 3: Merge instructions and resolved variables into variableData ---
 					const allContext = this.prepareContext(request.attachedContext);
@@ -2272,15 +2268,6 @@ export class ChatService extends Disposable implements IChatService {
 						if (pendingRequest.requestId) {
 							this.telemetryService.publicLog2<ChatPendingRequestChangeEvent, ChatPendingRequestChangeClassification>(ChatPendingRequestChangeEventName, { action: 'add', source: 'sendRequestId', requestId: pendingRequest.requestId, ...getChatSessionTelemetryIds(sessionResource, this.agentHostConnectionsService) });
 						}
-					}
-
-					// Check for disabled Claude Code hooks and notify the user once per workspace.
-					// Only set the flag when actually showing the hint, so the setup agent flow
-					// (which may resend requests) doesn't consume the flag before the real request runs.
-					const disabledClaudeHooksDismissedKey = 'chat.disabledClaudeHooks.notification';
-					if (hasDisabledClaudeHooks && !this.storageService.getBoolean(disabledClaudeHooksDismissedKey, StorageScope.WORKSPACE)) {
-						this.storageService.store(disabledClaudeHooksDismissedKey, true, StorageScope.WORKSPACE, StorageTarget.USER);
-						progressCallback([{ kind: 'disabledClaudeHooks' }]);
 					}
 
 					if (isLocalChatSessionSubjectToManagedPolicy(sessionResource, model.initialLocation) && this.managedPolicy.get()) {

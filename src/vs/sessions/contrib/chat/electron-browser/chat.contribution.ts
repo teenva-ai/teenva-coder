@@ -22,7 +22,6 @@ import { IConfigurationService } from '../../../../platform/configuration/common
 import { AgentHostByokLmHandler } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostByokLmHandler.js';
 import { AgentHostClientByokLmService, AgentHostClientByokLmStatusContribution } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostClientByokLmService.js';
 import { AgentHostModelAccessService, IAgentHostModelAccessService, ManageAgentHostModelAccessAction } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostModelAccess.js';
-import { AgentHostModelRouterRegistrar } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostModelRouterRegistrar.js';
 import { AgentHostModelSourceRegistrar } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostModelSourceRegistrar.js';
 import { Extensions as WorkbenchExtensions, IWorkbenchContribution, IWorkbenchContributionsRegistry, registerWorkbenchContribution2, WorkbenchPhase } from '../../../../workbench/common/contributions.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
@@ -58,7 +57,6 @@ import { IChatService } from '../../../../workbench/contrib/chat/common/chatServ
 import { isAgentHostTarget, isLocalAgentHostTarget } from '../../../../workbench/contrib/chat/common/chatSessionsService.js';
 import { getChatSessionType } from '../../../../workbench/contrib/chat/common/model/chatUri.js';
 import '../../../../workbench/contrib/chat/browser/aiCustomization/copilotCanvases.contribution.js';
-import '../../../../workbench/contrib/chat/browser/chatManagement/modelRouters.contribution.js';
 import './chatBackgroundTool.contribution.js';
 import { ScreenshotWindowToolContribution } from '../browser/screenshotWindowTool.js';
 import { ISession, isSessionCreated } from '../../../../workbench/services/sessions/common/session.js';
@@ -649,5 +647,3 @@ registerAction2(ManageAgentHostModelAccessAction);
 registerWorkbenchContribution2(AgentHostClientByokLmStatusContribution.ID, AgentHostClientByokLmStatusContribution, WorkbenchPhase.AfterRestored);
 // Registers the window's BYOK provider groups with agent hosts as model sources, as the workbench does.
 registerWorkbenchContribution2(AgentHostModelSourceRegistrar.ID, AgentHostModelSourceRegistrar, WorkbenchPhase.AfterRestored);
-// Registers the model routers in the user's folders with remote agent hosts, as the workbench does.
-registerWorkbenchContribution2(AgentHostModelRouterRegistrar.ID, AgentHostModelRouterRegistrar, WorkbenchPhase.AfterRestored);

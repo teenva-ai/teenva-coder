@@ -54,13 +54,6 @@ export interface IAgentSdkSetupInfo {
 	 * outside the app (`claude login`, an exported API key).
 	 */
 	readonly setupDocsUrl?: string;
-	/**
-	 * Display name of the provider this agent can sign in to in-app, e.g.
-	 * `'ChatGPT'`; absent means it has no such flow. A proper noun the workbench
-	 * cannot invent, so it crosses the wire like `displayName` does and is
-	 * interpolated into a localized template rather than shown raw.
-	 */
-	readonly signInProviderName?: string;
 }
 
 /** A request the workbench addresses to one agent, made unique so a repeat press is not swallowed. */
@@ -89,7 +82,6 @@ function readOne(value: unknown, agent: string): IAgentSdkSetupInfo | undefined 
 		agent,
 		download: info.download,
 		setupDocsUrl: typeof info.setupDocsUrl === 'string' ? info.setupDocsUrl : undefined,
-		signInProviderName: typeof info.signInProviderName === 'string' && info.signInProviderName.length > 0 ? info.signInProviderName : undefined,
 	};
 }
 

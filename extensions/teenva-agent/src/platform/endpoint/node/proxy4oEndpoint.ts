@@ -12,15 +12,12 @@ import { IChatMLFetcher } from '../../chat/common/chatMLFetcher';
 import { ConfigKey, IConfigurationService } from '../../configuration/common/configurationService';
 import { ILogService } from '../../log/common/logService';
 import { IFetcherService } from '../../networking/common/fetcherService';
-import { IChatWebSocketManager } from '../../networking/node/chatWebSocketManager';
-import { IProxyModelsService } from '../../proxyModels/common/proxyModelsService';
 import { IExperimentationService } from '../../telemetry/common/nullExperimentationService';
 import { ITokenizerProvider } from '../../tokenizer/node/tokenizer';
 import { ICAPIClientService } from '../common/capiClient';
 import { IDomainService } from '../common/domainService';
 import { IChatModelInformation } from '../common/endpointProvider';
 import { ChatEndpoint } from './chatEndpoint';
-import { getInstantApplyModel } from './proxyModelHelper';
 
 export class Proxy4oEndpoint extends ChatEndpoint {
 
@@ -37,16 +34,9 @@ export class Proxy4oEndpoint extends ChatEndpoint {
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IConfigurationService configurationService: IConfigurationService,
 		@IExperimentationService experimentationService: IExperimentationService,
-		@IChatWebSocketManager chatWebSocketService: IChatWebSocketManager,
 		@ILogService logService: ILogService,
-		@IProxyModelsService proxyModelsService: IProxyModelsService,
 	) {
-		const model = getInstantApplyModel(
-			configurationService,
-			experimentationService,
-			proxyModelsService,
-			ConfigKey.TeamInternal.InstantApplyModelName,
-		);
+		const model = configurationService.getExperimentBasedConfig(ConfigKey.TeamInternal.InstantApplyModelName, experimentationService);
 
 		const modelInfo: IChatModelInformation = {
 			id: model,
@@ -75,7 +65,6 @@ export class Proxy4oEndpoint extends ChatEndpoint {
 			instantiationService,
 			configurationService,
 			experimentationService,
-			chatWebSocketService,
 			logService
 		);
 	}

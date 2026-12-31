@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { $ } from '../../../../../../base/browser/dom.js';
-import { Disposable, IDisposable, toDisposable } from '../../../../../../base/common/lifecycle.js';
 import { IObservable } from '../../../../../../base/common/observable.js';
 import { ThemeIcon } from '../../../../../../base/common/themables.js';
 import { IConfigurationService } from '../../../../../../platform/configuration/common/configuration.js';
@@ -40,32 +39,4 @@ export function createModelProviderLogo(logo?: ThemeIcon): HTMLElement {
 export function setModelProviderLogo(element: HTMLElement, logo: ThemeIcon | undefined): void {
 	element.className = logoClassName;
 	element.classList.add(...(logo ? ThemeIcon.asClassNameArray(logo) : ['hidden']));
-}
-
-/**
- * Leads the model's name with the logo of its provider where rendered text names the model.
- * The name stays on one line with its logo. Disposing restores the text.
- */
-export function insertModelProviderLogoBeforeName(container: HTMLElement, modelName: string, logo: ThemeIcon): IDisposable {
-	const texts = container.ownerDocument.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-	let match: { readonly node: Text; readonly offset: number } | undefined;
-	for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-		// Rendered markdown may hold its spaces as non-breaking spaces.
-		const offset = node.textContent?.replace(/\u00a0/g, ' ').lastIndexOf(modelName) ?? -1;
-		if (offset >= 0) {
-			match = { node: node as Text, offset };
-		}
-	}
-	if (!match) {
-		return Disposable.None;
-	}
-	const name = match.node.splitText(match.offset);
-	name.splitText(modelName.length);
-	const named = $('span.chat-model-provider-name');
-	name.replaceWith(named);
-	named.append(createModelProviderLogo(logo), name);
-	return toDisposable(() => {
-		named.replaceWith(name);
-		name.parentNode?.normalize();
-	});
 }

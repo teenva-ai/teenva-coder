@@ -11,17 +11,12 @@ import { URI } from '../../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { upcastPartial } from '../../../../../base/test/common/mock.js';
 import { CustomizationEnablementKind, McpServerStatus } from '../../../../../platform/agentHost/common/state/protocol/state.js';
-import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
-import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
-import { CustomizationMarketplaceConfiguration } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
 import { ICustomizationMarketplaceResource } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceService.js';
 import { TestInstantiationService } from '../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
-import { ILogService, NullLogService } from '../../../../../platform/log/common/log.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { EditorInput } from '../../../../../workbench/common/editor/editorInput.js';
 import { IAgentHostCustomizationService } from '../../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostCustomizationService.js';
 import { AICustomizationManagementEditor } from '../../../../../workbench/contrib/chat/browser/aiCustomization/aiCustomizationManagementEditor.js';
-import { ICopilotConnector, ICopilotConnectorsService } from '../../../../../workbench/contrib/chat/browser/aiCustomization/copilotConnectorsService.js';
 import { ICustomizationHarnessService, IHarnessDescriptor } from '../../../../../workbench/contrib/chat/common/customizationHarnessService.js';
 import { createCustomizationMarketplaceInstallationSnapshot, ICustomizationMarketplaceInstallService, IRecordedCustomizationMarketplaceResource } from '../../../../../workbench/contrib/chat/common/customizationMarketplaceInstallService.js';
 import { AICustomizationManagementSection, IAICustomizationWorkspaceService } from '../../../../../workbench/contrib/chat/common/aiCustomizationWorkspaceService.js';
@@ -40,7 +35,6 @@ suite('CustomizationsPanelDataSource', () => {
 		sessionType?: string;
 		servers?: readonly IAgentHostMcpServer[];
 		localServers?: readonly IMcpServer[];
-		connectors?: Partial<ICopilotConnectorsService>;
 		changed?: Event<void>;
 		installations?: readonly IRecordedCustomizationMarketplaceResource[];
 		customizations?: Partial<IAgentHostCustomizationService>;
@@ -77,9 +71,6 @@ suite('CustomizationsPanelDataSource', () => {
 		services.stub(IAICustomizationWorkspaceService, { activeProjectLabel: observableValue('project', 'Project') });
 		services.stub(IEditorService, { ...options.editorService });
 		services.stub(INotificationService, { error: (error: Error) => errors.push(error.message) });
-		services.stub(ICopilotConnectorsService, { onDidChange: Event.None, onDidChangeAccount: Event.None, connectors: [], ...options.connectors });
-		services.stub(IConfigurationService, new TestConfigurationService({ [CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true }));
-		services.stub(ILogService, new NullLogService());
 		const source = store.add(services.createInstance(CustomizationsPanelDataSource));
 		return { source, session, errors };
 	}
@@ -181,14 +172,13 @@ suite('CustomizationsPanelDataSource', () => {
 		});
 	});
 
-	test('routes row actions to the owning session and reveals a Connector by its server id and Connector name', async () => {
+	test('routes row actions to the owning session and reveals a server by its server id', async () => {
 		const calls: unknown[] = [];
 		const pane = Object.create(AICustomizationManagementEditor.prototype) as AICustomizationManagementEditor;
 		pane.revealInstalledCustomization = async target => { calls.push(target); };
 		pane.selectSectionById = section => { calls.push(section); return true; };
 		const { source, errors } = createDataSource({
-			servers: [upcastPartial<IAgentHostMcpServer>({ id: 'connector-mail', name: 'connector-mail', connectorName: 'mail', enabled: true, status: McpServerStatus.Error })],
-			connectors: { getConnectors: async () => [] },
+			servers: [upcastPartial<IAgentHostMcpServer>({ id: 'mail-server', name: 'mail-server', enabled: true, status: McpServerStatus.Error })],
 			customizations: {
 				authenticateMcpServer: async (session, id) => { calls.push(`signIn ${session} ${id}`); return true; },
 				showMcpServerLog: async (session, id) => { calls.push(`output ${session} ${id}`); },
@@ -205,10 +195,10 @@ suite('CustomizationsPanelDataSource', () => {
 
 		assert.deepStrictEqual({ calls, errors }, {
 			calls: [
-				'signIn agent-host-teenva:/session connector-mail',
-				'output agent-host-teenva:/session connector-mail',
+				'signIn agent-host-teenva:/session mail-server',
+				'output agent-host-teenva:/session mail-server',
 				'bind agent-host-teenva:/session',
-				{ section: AICustomizationManagementSection.McpServers, name: 'connector-mail', mcpServerId: 'connector-mail', mcpConnectorName: 'mail' },
+				{ section: AICustomizationManagementSection.McpServers, name: 'mail-server', mcpServerId: 'mail-server' },
 				'bind agent-host-teenva:/session',
 				AICustomizationManagementSection.McpServers,
 			],
@@ -226,49 +216,22 @@ suite('CustomizationsPanelDataSource', () => {
 		assert.deepStrictEqual(source.input.get(), { sessionResource: 'local:/session', mcpServers: [] });
 	});
 
-	test('updates connector artwork by catalog identity even for a server waiting for sign-in', () => {
-		const changed = store.add(new Emitter<void>());
-		const icon = URI.parse('https://example.org/work.png');
-		const servers = [
-			upcastPartial<IAgentHostMcpServer>({ id: 'opaque-id', name: 'runtime-name', connectorName: 'workiqmcp', displayName: 'Work IQ', enabled: true, status: McpServerStatus.AuthRequired }),
-			upcastPartial<IAgentHostMcpServer>({ id: 'user-id', name: 'workiqmcp', enabled: true, status: McpServerStatus.Ready }),
-		];
-		const catalog: ICopilotConnector[] = [];
-		let loads = 0;
-		const { source } = createDataSource({
-			servers,
-			connectors: {
-				connectors: catalog,
-				onDidChange: changed.event,
-				getConnectors: async () => { loads++; return catalog; },
-			},
-		});
-		const snapshots: (string | undefined)[][] = [];
-		store.add(autorun(reader => snapshots.push(source.input.read(reader).mcpServers.map(server => server.icon?.toString()))));
-		catalog.push(upcastPartial<ICopilotConnector>({ name: 'workiqmcp', icon, connectionStatus: 'unknown' }));
-		changed.fire();
-		catalog.length = 0;
-		changed.fire();
-		assert.deepStrictEqual({ loads, snapshots }, { loads: 1, snapshots: [[undefined, undefined], [icon.toString(), undefined], [undefined, undefined]] });
-	});
-
-	test('names an installed server by its catalog name, and a connector by its connector name', () => {
+	test('names an installed server by its catalog name, and a named server by its display name', () => {
 		const servers = [
 			upcastPartial<IAgentHostMcpServer>({ id: 'figma', name: 'com.figma.mcp/mcp', enabled: true, status: McpServerStatus.Ready, source: 'user' }),
-			upcastPartial<IAgentHostMcpServer>({ id: 'work', name: 'workiqmcp', connectorName: 'workiqmcp', displayName: 'Work IQ', enabled: true, status: McpServerStatus.Ready }),
+			upcastPartial<IAgentHostMcpServer>({ id: 'work', name: 'workiqmcp', displayName: 'Work IQ', enabled: true, status: McpServerStatus.Ready }),
 			upcastPartial<IAgentHostMcpServer>({ id: 'playwright', name: 'microsoft/playwright-mcp', enabled: true, status: McpServerStatus.Ready, source: 'user' }),
 		];
 		const resource = (identifier: string, displayName: string) => upcastPartial<ICustomizationMarketplaceResource>({ sourceId: 'catalog', identifier, displayName });
 		const { source } = createDataSource({
 			servers,
-			connectors: { getConnectors: async () => [] },
 			installations: [
 				{ resource: resource('figma', 'Figma MCP Server'), state: { kind: 'installed', target: { kind: 'mcp', id: 'figma' } } },
 				{ resource: resource('work', 'Work IQ catalog'), state: { kind: 'installed', target: { kind: 'mcp', id: 'work' } } },
 				{ resource: resource('microsoft/playwright-mcp', 'microsoft/playwright-mcp'), state: { kind: 'installed', target: { kind: 'mcp', id: 'playwright' } }, uncatalogued: true },
 			],
 		});
-		assert.deepStrictEqual(source.input.get().mcpServers.map(server => `${server.name} · ${server.source}`), ['Figma MCP Server · Marketplace', 'Work IQ (Connector) · Marketplace', 'microsoft/playwright-mcp · User']);
+		assert.deepStrictEqual(source.input.get().mcpServers.map(server => `${server.name} · ${server.source}`), ['Figma MCP Server · Marketplace', 'Work IQ · Marketplace', 'microsoft/playwright-mcp · User']);
 	});
 
 	test('keeps a failed server failed while the runtime retries it', () => {

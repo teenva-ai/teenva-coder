@@ -5,7 +5,6 @@
 import tidyTreeLayouts from '@mermaid-js/layout-tidy-tree';
 import zenuml from '@mermaid-js/mermaid-zenuml';
 import mermaid, { MermaidConfig } from 'mermaid';
-import { iconPacks } from './iconPackConfig';
 import { ClickDragMode, MermaidExtensionConfig, ShowControlsMode } from './config';
 import { subgraphTitleMargin } from './subgraphTitles';
 import { vsCodeMermaidTheme, VsCodeMermaidThemeTracker } from './vsCodeTheme';
@@ -153,7 +152,6 @@ export async function renderMermaidBlocksInElement(
 }
 
 export async function registerMermaidAddons() {
-	mermaid.registerIconPacks(iconPacks);
 	mermaid.registerLayoutLoaders(tidyTreeLayouts);
 	await mermaid.registerExternalDiagrams([zenuml]);
 }

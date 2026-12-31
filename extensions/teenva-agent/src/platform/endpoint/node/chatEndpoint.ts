@@ -10,7 +10,6 @@ import { AsyncIterableObject } from '../../../util/vs/base/common/async';
 import { deepClone, mixin } from '../../../util/vs/base/common/objects';
 import { generateUuid } from '../../../util/vs/base/common/uuid';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
-import { IAuthenticationService } from '../../authentication/common/authentication';
 import { IChatMLFetcher, Source } from '../../chat/common/chatMLFetcher';
 import { ChatFetchResponseType, ChatLocation, ChatResponse } from '../../chat/common/commonTypes';
 import { getTextPart } from '../../chat/common/globalStringUtils';
@@ -18,18 +17,16 @@ import { CHAT_MODEL, ConfigKey, IConfigurationService } from '../../configuratio
 import { ILogService } from '../../log/common/logService';
 import { isAnthropicContextEditingEnabled, isExtendedCacheTtlEnabled } from '../../networking/common/anthropic';
 import { FinishedCallback, getRequestId, gitHubCopilotRequestTeProperty, ICopilotToolCall, OptionalChatRequestParams } from '../../networking/common/fetch';
-import { IFetcherService, Response } from '../../networking/common/fetcherService';
+import { Response } from '../../networking/common/fetcherService';
 import { createCapiRequestBody, IChatEndpoint, IChatEndpointTokenPricing, ICreateEndpointBodyOptions, IEndpointBody, IMakeChatRequestOptions, InteractionTypeOverride, PENDING_DEPRECATION_CODE } from '../../networking/common/networking';
 import { CAPIChatMessage, ChatCompletion, FinishedCompletionReason, rawMessageToCAPI, RawMessageConversionCallback } from '../../networking/common/openai';
 import { prepareChatCompletionForReturn, sendEngineMessagesTelemetry } from '../../networking/node/chatStream';
-import { IChatWebSocketManager } from '../../networking/node/chatWebSocketManager';
 import { SSEProcessor } from '../../networking/node/stream';
 import { IExperimentationService } from '../../telemetry/common/nullExperimentationService';
 import { ITelemetryService, TelemetryProperties } from '../../telemetry/common/telemetry';
 import { TelemetryData } from '../../telemetry/common/telemetryData';
 import { ThinkingDataInMessage } from '../../thinking/common/thinking';
 import { ITokenizerProvider } from '../../tokenizer/node/tokenizer';
-import { ICAPIClientService } from '../common/capiClient';
 import { getModelCapabilityOverride, isAnthropicFamily, isGeminiFamily, isKimiFamily, isKimiK3PlusFamily, modelSupportsContextEditing, modelSupportsThinkingContentInHistory, modelSupportsToolSearch } from '../common/chatModelCapabilities';
 import { IDomainService } from '../common/domainService';
 import { CustomModel, IChatModelInformation, ModelSupportedEndpoint } from '../common/endpointProvider';
@@ -219,7 +216,6 @@ export class ChatEndpoint implements IChatEndpoint {
 	public readonly isPremium?: boolean | undefined;
 	public readonly multiplier?: number | undefined;
 	public readonly restrictedToSkus?: string[] | undefined;
-	public readonly autoDiscount?: number | undefined;
 	public readonly tokenPricing?: IChatEndpointTokenPricing | undefined;
 	public readonly priceCategory?: string | undefined;
 	public readonly modelPickerCategory?: string | undefined;
@@ -239,7 +235,6 @@ export class ChatEndpoint implements IChatEndpoint {
 		@IInstantiationService protected readonly _instantiationService: IInstantiationService,
 		@IConfigurationService protected readonly _configurationService: IConfigurationService,
 		@IExperimentationService private readonly _expService: IExperimentationService,
-		@IChatWebSocketManager private readonly _chatWebSocketService: IChatWebSocketManager,
 		@ILogService private readonly _logService: ILogService,
 	) {
 		// This metadata should always be present, but if not we will default to 8192 tokens
@@ -258,7 +253,6 @@ export class ChatEndpoint implements IChatEndpoint {
 		this.isPremium = modelMetadata.billing?.is_premium;
 		this.multiplier = modelMetadata.billing?.multiplier;
 		this.restrictedToSkus = modelMetadata.billing?.restricted_to;
-		this.autoDiscount = modelMetadata.billing?.auto_discount;
 		const normalized = normalizeTokenPrices(modelMetadata.billing?.token_prices);
 		this.tokenPricing = normalized ? {
 			default: { inputPrice: normalized.default.inputPrice, outputPrice: normalized.default.outputPrice, cacheReadTokenPrice: normalized.default.cachePrice, cacheWriteTokenPrice: normalized.default.cacheWritePrice, contextMax: normalized.default.contextMax },
@@ -359,10 +353,6 @@ export class ChatEndpoint implements IChatEndpoint {
 		}
 
 		return !!this.modelMetadata.supported_endpoints?.includes(ModelSupportedEndpoint.Responses);
-	}
-
-	protected get useWebSocketResponsesApi(): boolean {
-		return !!this.modelMetadata.supported_endpoints?.includes(ModelSupportedEndpoint.WebSocketResponses);
 	}
 
 	protected get useMessagesApi(): boolean {
@@ -557,27 +547,14 @@ export class ChatEndpoint implements IChatEndpoint {
 	}
 
 	public async makeChatRequest2(options: IMakeChatRequestOptions, token: CancellationToken): Promise<ChatResponse> {
-		const useWebSocket = options.useWebSocket ?? !!(
-			options.turnId
-			&& options.conversationId
-			&& this.useWebSocketResponsesApi
-			&& this._configurationService.getExperimentBasedConfig(ConfigKey.TeamInternal.ResponsesApiWebSocketEnabled, this._expService)
-		);
-		const ignoreStatefulMarker = options.ignoreStatefulMarker ?? !(
-			useWebSocket
-			&& options.conversationId
-			&& options.turnId
-			&& this._chatWebSocketService.hasActiveConnection({ conversationId: options.conversationId, modelId: this.model, connectionId: options.webSocketConnectionId })
-		);
+		const ignoreStatefulMarker = options.ignoreStatefulMarker ?? true;
 		const response = await this._makeChatRequest2({
 			...options,
-			useWebSocket,
 			ignoreStatefulMarker,
 		}, token);
 		if (response.type === ChatFetchResponseType.InvalidStatefulMarker) {
 			return this._makeChatRequest2({
 				...options,
-				useWebSocket,
 				ignoreStatefulMarker: true
 			}, token);
 		}
@@ -619,55 +596,5 @@ export class ChatEndpoint implements IChatEndpoint {
 		return this._instantiationService.createInstance(
 			ChatEndpoint,
 			mixin(deepClone(this.modelMetadata), { capabilities: { limits: { max_prompt_tokens: modelMaxPromptTokens } } }));
-	}
-}
-
-export class RemoteAgentChatEndpoint extends ChatEndpoint {
-	constructor(
-		modelMetadata: IChatModelInformation,
-		private readonly _requestMetadata: RequestMetadata,
-		@IDomainService domainService: IDomainService,
-		@ICAPIClientService capiClientService: ICAPIClientService,
-		@IFetcherService fetcherService: IFetcherService,
-		@ITelemetryService telemetryService: ITelemetryService,
-		@IAuthenticationService authService: IAuthenticationService,
-		@IChatMLFetcher chatMLFetcher: IChatMLFetcher,
-		@ITokenizerProvider tokenizerProvider: ITokenizerProvider,
-		@IInstantiationService instantiationService: IInstantiationService,
-		@IConfigurationService configService: IConfigurationService,
-		@IExperimentationService experimentService: IExperimentationService,
-		@IChatWebSocketManager chatWebSocketService: IChatWebSocketManager,
-		@ILogService logService: ILogService
-	) {
-		super(
-			modelMetadata,
-			domainService,
-			chatMLFetcher,
-			tokenizerProvider,
-			instantiationService,
-			configService,
-			experimentService,
-			chatWebSocketService,
-			logService
-		);
-	}
-
-	override processResponseFromChatEndpoint(
-		telemetryService: ITelemetryService,
-		logService: ILogService,
-		response: Response,
-		expectedNumChoices: number,
-		finishCallback: FinishedCallback,
-		telemetryData: TelemetryData,
-		cancellationToken?: CancellationToken | undefined,
-		_location?: ChatLocation,
-	): Promise<AsyncIterableObject<ChatCompletion>> {
-		// We must override this to a num choices > 1 because remote agents can do internal function calls which emit multiple completions even when N > 1
-		// It's awful that they do this, but we have to support it
-		return defaultChatResponseProcessor(telemetryService, logService, response, 2, finishCallback, telemetryData, cancellationToken);
-	}
-
-	public override get urlOrRequestMetadata() {
-		return this._requestMetadata;
 	}
 }

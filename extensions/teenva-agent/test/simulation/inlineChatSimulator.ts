@@ -9,7 +9,7 @@ import { CopilotInteractiveEditorResponse, InteractionOutcome, InteractionOutcom
 import { ICopilotChatResult } from '../../src/extension/prompt/common/conversation';
 import { ChatParticipantRequestHandler, IChatAgentArgs } from '../../src/extension/prompt/node/chatParticipantRequestHandler';
 import { guessFileIndentInfo } from '../../src/extension/prompt/node/indentationGuesser';
-import { IntentDetector } from '../../src/extension/prompt/node/intentDetector';
+import '../../src/extension/intents/node/allIntents';
 import { IIntent } from '../../src/extension/prompt/node/intents';
 import { WorkingCopyOriginalDocument } from '../../src/extension/prompts/node/inline/workingCopies';
 import { IToolsService } from '../../src/extension/tools/common/toolsService';
@@ -37,7 +37,6 @@ import { ChatLocation, ChatRequest, ChatRequestEditorData, ChatResponseMarkdownP
 import { SpyingChatMLFetcher } from '../base/spyingChatMLFetcher';
 import { ISimulationTestRuntime } from '../base/stest';
 import { createWorkingSetFileVariable, parseQueryForTest } from '../e2e/testHelper';
-import { readBuiltinIntents } from '../intent/intentTest';
 import { getDiagnostics } from './diagnosticProviders';
 import { convertTestToVSCodeDiagnostics } from './diagnosticProviders/utils';
 import { SimulationLanguageFeaturesService } from './language/simulationLanguageFeatureService';
@@ -278,7 +277,7 @@ export async function simulateEditingScenario(
 			references.push(...(host.contributeAdditionalReferences?.(accessor, references) ?? []));
 
 			const { location, location2 } = host.prepareChatRequestLocation(accessor, range);
-			let request: vscode.ChatRequest = {
+			const request: vscode.ChatRequest = {
 				location,
 				location2,
 				command,
@@ -296,16 +295,6 @@ export async function simulateEditingScenario(
 				sessionResource: Uri.parse('chat:/1'),
 				hasHooksEnabled: false,
 			};
-
-			// Run intent detection
-			if (!request.command) {
-				const intentDetector = instaService.createInstance(IntentDetector);
-				const participants = readBuiltinIntents(location);
-				const detectedParticipant = await intentDetector.provideParticipantDetection(request, { history, yieldRequested: false }, { participants, location: ChatLocation.Editor }, CancellationToken.None);
-				if (detectedParticipant?.command) {
-					request = { ...request, command: detectedParticipant.command };
-				}
-			}
 
 			const markdownChunks: string[] = [];
 			const changedDocuments = new ResourceMap<WorkingCopyOriginalDocument>();

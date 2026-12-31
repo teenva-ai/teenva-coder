@@ -102,7 +102,6 @@ describe('ExecutionSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', 
 	}
 
 	it('uses the exact model-id endpoint when it resolves and supports tool calls', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentModel, 'mai-code-1-flash-picker');
 		const { loop, probe } = createLoop({
 			allEndpoints: [
@@ -122,7 +121,6 @@ describe('ExecutionSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', 
 	});
 
 	it('falls back to the main agent endpoint when the exact model-id endpoint does not support tool calls', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentModel, 'mai-code-1-flash-picker');
 		const { loop, probe } = createLoop({
 			allEndpoints: [
@@ -139,7 +137,6 @@ describe('ExecutionSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', 
 	});
 
 	it('falls back to family resolution when there is no exact model-id match', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentModel, 'oswe-vscode-modelD');
 		const { loop, probe } = createLoop({
 			allEndpoints: [endpoint('lark-debug-picker', 'oswe-vscode-modelD', true)],
@@ -155,7 +152,6 @@ describe('ExecutionSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', 
 	});
 
 	it('falls back to the main agent endpoint when the family-resolved model does not support tool calls', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentModel, 'oswe-vscode-modelD');
 		const { loop, probe } = createLoop({
 			allEndpoints: [],
@@ -170,7 +166,6 @@ describe('ExecutionSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', 
 	});
 
 	it('falls back to the main agent endpoint when neither id nor family resolution succeeds', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentModel, 'does-not-exist');
 		const { loop, probe } = createLoop({ allEndpoints: [], familyThrows: true });
 
@@ -183,7 +178,6 @@ describe('ExecutionSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', 
 	});
 
 	it('uses the main agent endpoint without any lookups when no model is configured', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.ExecutionSubagentModel, '');
 		const { loop, probe } = createLoop({
 			allEndpoints: [endpoint('should-not-be-used', 'oswe-vscode-modelD', true)],

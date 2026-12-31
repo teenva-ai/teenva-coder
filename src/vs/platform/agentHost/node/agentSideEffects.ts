@@ -28,14 +28,10 @@ import { AgentHostClientType } from '../common/agentHostClientInfo.js';
 import { resolveAgentMessageProvenance } from '../common/agentMessageProvenance.js';
 import { getPendingSteeringMessages } from '../common/agentSessionMessage.js';
 import { isRenameChatTool } from '../common/serverToolNames.js';
-import { type AgentHostPrewarmSkipReason, type CodexModelProvider, AgentHostLaunchKind, createUnknownAgentHostClientTelemetryContext, type IAgentHostClientTelemetryContext } from '../common/agentHostTelemetry.js';
-import { AgentApprovalRequirement, AgentModelSourceUnavailableError, AgentPermissionKind, AgentSession, AgentSignal, CODEX_AGENT_PROVIDER_ID, IAgent, IAgentChatContext, IAgentToolPendingConfirmationSignal, resolveSubagentChatParent, type AgentSubagentKind, type IAgentTurnModelDecision, type AgentSubagentTaskModelSource, type IAgentModelCallCompletedSignal, type IAgentModelCallFinishedSignal, type IAgentPrewarmClaim, type IAgentSubagentStartedSignal } from '../common/agent.js';
-import { readCodexSessionModel, withCodexSessionModel } from '../common/meta/codexSessionModel.js';
-import { isPresentationOnlyToolCall, readToolCallMeta, toToolCallMeta } from '../common/meta/agentToolCallMeta.js';
+import { type AgentHostPrewarmSkipReason, AgentHostLaunchKind, createUnknownAgentHostClientTelemetryContext, type IAgentHostClientTelemetryContext } from '../common/agentHostTelemetry.js';
+import { AgentApprovalRequirement, AgentPermissionKind, AgentSession, AgentSignal, IAgent, IAgentChatContext, IAgentToolPendingConfirmationSignal, type AgentSubagentKind, type AgentSubagentTaskModelSource, type IAgentModelCallCompletedSignal, type IAgentModelCallFinishedSignal, type IAgentPrewarmClaim, type IAgentSubagentStartedSignal } from '../common/agent.js';
+import { readToolCallMeta, toToolCallMeta } from '../common/meta/agentToolCallMeta.js';
 import { isAgentMergeMessage } from '../common/meta/agentMergeMessageMeta.js';
-import { AgentSystemNotificationKind, readAgentSystemNotificationMeta, toAgentSystemNotificationMeta } from '../common/meta/agentSystemNotificationMeta.js';
-import { isModelRouterModelId, modelRouterNameFromModelId } from '../common/modelRouter.js';
-import { modelRouterWorkspaceSituation, summarizeModelRouterAttachments, type IModelRouterSituation } from '../common/modelRouterSituation.js';
 import { readAgentChatInputResponseMeta } from '../common/meta/agentChatInputResponseMeta.js';
 import { readAgentPermissionResponseMeta } from '../common/meta/agentPermissionResponseMeta.js';
 import { readMcpServerSource, type McpServerSource } from '../common/meta/mcpCustomizationMeta.js';
@@ -50,44 +46,10 @@ import { getEffectiveChatConfig, withChatSchemaDefaults } from '../common/sessio
 import { ChatProvidersConfigKey, chatProvidersRootConfigSchema } from '../common/agentHostChatProviders.js';
 import { resolveChatAttachment } from '../common/state/chatAttachmentContext.js';
 import { buildOpenSessionLinkForChat } from '../common/openSessionLink.js';
-import { McpServerStatus, ToolCallContributorKind, type AgentInfo, type AgentSelection, type ModelSelection, type SessionActiveClient } from '../common/state/protocol/state.js';
+import { McpServerStatus, ToolCallContributorKind, type AgentInfo, type SessionActiveClient } from '../common/state/protocol/state.js';
 import { CustomizationEnablementKind, type CustomizationEnablement } from '../common/state/protocol/channels-session/state.js';
 import { ActionType, isChatAction, StateAction, type ChatDeltaAction, type ChatReasoningAction, type ChatResponsePartAction, type ChatToolCallCompleteAction, type ChatToolCallResultConfirmedAction, type ChatToolCallStartAction, type ChatTurnStartedAction } from '../common/state/sessionActions.js';
-import {
-	createErrorResponsePart,
-	getErrorResponsePart,
-	getToolFileEdits,
-	getInlineToolInput,
-	isAhpChatChannel,
-	mergeLogicalTurnUsage,
-	MessageAttachmentKind,
-	MessageKind,
-	PendingMessageKind,
-	ResponsePartKind,
-	ROOT_STATE_URI,
-	SessionLifecycle,
-	CustomizationType,
-	ToolCallStatus,
-	ToolCallCancellationReason,
-	ToolCallConfirmationReason,
-	ToolResultContentType,
-	type ErrorInfo,
-	type ISessionWithDefaultChat,
-	type Message,
-	type MessageAttachment,
-	type URI as ProtocolURI,
-	type ResponsePart,
-	type ToolCallResult,
-	type ToolResultContent,
-	type Turn,
-	type UsageInfo,
-	type Customization,
-	type McpServerCustomization,
-	type PluginCustomization,
-	type SkillCustomization,
-	type ToolCallContributor,
-	type IModelRoutedInfo,
-} from '../common/state/sessionState.js';
+import { createErrorResponsePart, getErrorResponsePart, getToolFileEdits, getInlineToolInput, isAhpChatChannel, mergeLogicalTurnUsage, MessageAttachmentKind, MessageKind, PendingMessageKind, ResponsePartKind, ROOT_STATE_URI, SessionLifecycle, CustomizationType, ToolCallStatus, ToolCallCancellationReason, ToolCallConfirmationReason, ToolResultContentType, type ErrorInfo, type ISessionWithDefaultChat, type Message, type MessageAttachment, type URI as ProtocolURI, type ResponsePart, type ToolCallResult, type ToolResultContent, type Turn, type UsageInfo, type Customization, type McpServerCustomization, type PluginCustomization, type SkillCustomization, type ToolCallContributor } from '../common/state/sessionState.js';
 import { AhpErrorCodes } from '../common/state/sessionProtocol.js';
 import { AgentHostInputRequestTracker } from './agentHostInputRequestTracker.js';
 import { AgentHostLocalTurns } from './agentHostLocalTurns.js';
@@ -98,7 +60,7 @@ import { IAgentHostSessionStateStore } from '../common/agentHostSessionStateStor
 import { createAgentChatContext, getSessionChatsForFanOut } from './agentChatContext.js';
 import { IAgentHostAuthenticationService } from './agentHostAuthenticationService.js';
 import { IAgentHostManagedSettingsService } from './agentHostManagedSettingsService.js';
-import { AgentHostTelemetryReporter, getMessageOriginTelemetryKind, type ModelRouterOutcome, IAgentHostTelemetryReporter, type AgentHostMessageOriginTelemetryKind, type AgentHostTurnFailureStage, type AgentHostTurnResult, type IAgentHostTurnFailure } from './agentHostTelemetryReporter.js';
+import { AgentHostTelemetryReporter, getMessageOriginTelemetryKind, IAgentHostTelemetryReporter, type AgentHostMessageOriginTelemetryKind, type AgentHostTurnFailureStage, type AgentHostTurnResult, type IAgentHostTurnFailure } from './agentHostTelemetryReporter.js';
 import { AgentHostToolCallTracker, IAgentHostToolCallTracker } from './agentHostToolCallTracker.js';
 import { updateAgentHostTelemetryLevelFromConfig } from './agentHostTelemetryService.js';
 import { getApplicableTurnModel, getConfiguredSessionMode, getModelTelemetryContext, getTurnTelemetryContext } from './agentHostTurnTelemetryContext.js';
@@ -333,10 +295,6 @@ export class AgentSideEffects extends Disposable {
 	 * can gate work on real agent usage.
 	 */
 	readonly onDidStartTurn: Event<string>;
-	/** What a model router chose for recent turns, merged into every usage report so the choice persists with the turn. */
-	private readonly _routedTurns = new LRUCache<string, IModelRoutedInfo>(200);
-	/** The router of recent turns that asked for one and got no pick, kept with the turn's usage the same way. */
-	private readonly _unroutedTurns = new LRUCache<string, string>(200);
 	constructor(
 		private readonly _stateManager: AgentHostStateManager,
 		private readonly _customizationEnablementService: IAgentHostCustomizationEnablementService,
@@ -524,7 +482,7 @@ export class AgentSideEffects extends Disposable {
 					}
 				}
 			}
-			if (!envelope.origin && (envelope.action.type === ActionType.ChatToolCallComplete || envelope.action.type === ActionType.ChatToolCallResultConfirmed) && !isPresentationOnlyToolCall(envelope.action)) {
+			if (!envelope.origin && (envelope.action.type === ActionType.ChatToolCallComplete || envelope.action.type === ActionType.ChatToolCallResultConfirmed)) {
 				const action = envelope.action;
 				// Chat-action envelopes are emitted on the chat channel URI;
 				// agents are keyed by session URI, so resolve back to the
@@ -940,7 +898,7 @@ export class AgentSideEffects extends Disposable {
 			return;
 		}
 		if (signal.kind === 'action') {
-			const action = this._withModelRouted(sessionKey, signal.action);
+			const action = signal.action;
 			if (action.type === ActionType.ChatTurnComplete && this._cancelledTurnIds.get(sessionKey)?.has(action.turnId)) {
 				this._logService.trace(`[AgentSideEffects] Dropping completion for cancelled turn ${action.turnId} on ${sessionKey}`);
 				return;
@@ -965,15 +923,12 @@ export class AgentSideEffects extends Disposable {
 		if (session === undefined) {
 			return;
 		}
-		const { model, modelTelemetryKind, modelSelectionKind, autoTier, permissionLevel, interactionMode } = getTurnTelemetryContext(agent, channel, this._chatContext(session, channel), this._agentConfigService.getChatConfigState({ session, chat: channel }), getApplicableTurnModel(agent, this._stateManager.getSessionState(session)?.provider, action.message.model));
+		const { model, modelTelemetryKind, modelSelectionKind, permissionLevel, interactionMode } = getTurnTelemetryContext(agent, channel, this._chatContext(session, channel), this._agentConfigService.getChatConfigState({ session, chat: channel }), getApplicableTurnModel(agent, this._stateManager.getSessionState(session)?.provider, action.message.model));
 		const clientContext = {
 			...createUnknownAgentHostClientTelemetryContext(AgentHostClientType.Unknown),
 			hostLaunchKind: this._options.hostLaunchKind ?? AgentHostLaunchKind.Unknown,
 		};
 		this._turnTracker.turnStarted(agent, channel, session, action.turnId, model, modelTelemetryKind, modelSelectionKind, permissionLevel, interactionMode, clientContext, undefined, undefined, undefined, getMessageOriginTelemetryKind(action.message, this._stateManager.isEphemeralSession(session)), undefined, URI.parse(channel), this._chatOwnership.getChatParent(channel) !== undefined ? 'task' : undefined);
-		if (autoTier !== undefined) {
-			this._turnTracker.updateFusionTelemetry(channel, action.turnId, { autoTier });
-		}
 		if (startedWithSteering) {
 			this._turnTracker.markSteering(channel, action.turnId, 'started');
 		}
@@ -1013,20 +968,9 @@ export class AgentSideEffects extends Disposable {
 				action = { ...action, duration: resumedExecution.duration + action.duration };
 			}
 		}
-		action = this._withModelRouted(sessionKey, action);
-
 		if ((action.type === ActionType.ChatToolCallStart || (action.type === ActionType.ChatToolCallReady && action.confirmed === ToolCallConfirmationReason.NotNeeded))
 			&& this._permissionToolStarts.get(`${sessionKey}\0${action.toolCallId}`) === action.turnId) {
 			this._logService.trace(`[AgentSideEffects] Tool lifecycle already represented by its permission request: ${action.type}, ${action.toolCallId}`);
-			return;
-		}
-		if ((action.type === ActionType.ChatToolCallStart || action.type === ActionType.ChatToolCallReady || action.type === ActionType.ChatToolCallComplete)
-			&& isPresentationOnlyToolCall(action)) {
-			this._stateManager.dispatchServerAction(sessionKey, action);
-			this._turnTracker.markActivity(sessionKey, turnId, action.type);
-			if (action.type === ActionType.ChatToolCallStart) {
-				this._turnTracker.markFirstProgress(sessionKey, turnId);
-			}
 			return;
 		}
 		const toolCallOwner = action.type === ActionType.ChatToolCallStart ? this._sessionOf(sessionKey) : undefined;
@@ -1061,14 +1005,6 @@ export class AgentSideEffects extends Disposable {
 				this._updateTurnModel(agent, sessionKey, action.turnId, action.usage.model);
 			}
 		}
-		if (action.type === ActionType.ChatResponsePart && action.part.kind === ResponsePartKind.SystemNotification) {
-			// Fusion progress milestones name the HydraFusion model the runtime routed the turn with.
-			const { kind, fusionModel } = readAgentSystemNotificationMeta(action.part);
-			if (kind === AgentSystemNotificationKind.FusionProgress && fusionModel) {
-				this._turnTracker.updateFusionTelemetry(sessionKey, action.turnId, { fusionModel });
-			}
-		}
-
 		const sessionUri = this._sessionOf(sessionKey);
 		if (sessionUri === undefined) {
 			this._logService.trace(`[AgentSideEffects] No owner recorded for ${sessionKey}; dropping ${action.type}`);
@@ -1477,8 +1413,7 @@ export class AgentSideEffects extends Disposable {
 	}
 
 	private _getSubagentParentTurnTelemetryContext(immediateParentChatUri: ProtocolURI | undefined, fallbackParentChatUri: ProtocolURI): ISubagentParentTurnTelemetryContext {
-		immediateParentChatUri = immediateParentChatUri && this._turnOwningChat(immediateParentChatUri);
-		const parentChatUri = immediateParentChatUri ?? this._turnOwningChat(fallbackParentChatUri);
+		const parentChatUri = immediateParentChatUri ?? fallbackParentChatUri;
 		const parentTurnId = this._stateManager.getActiveTurnId(parentChatUri);
 		const parentSessionUri = this._chatOwnership.getChatOwner(parentChatUri);
 		const parentMessageOriginKind = parentTurnId ? this._turnTracker.getMessageOriginKind(parentChatUri, parentTurnId) : undefined;
@@ -1491,19 +1426,6 @@ export class AgentSideEffects extends Disposable {
 			correlatedParentTurnId: immediateParentChatUri ? parentTurnId : undefined,
 			initiatorClientId: parentTurnId ? this._turnTracker.getInitiatorClientId(parentChatUri, parentTurnId) : undefined,
 		};
-	}
-
-	/** A Fusion phase chat only presents part of its parent's turn, so that parent owns the work done in it. */
-	private _turnOwningChat(chatUri: ProtocolURI): ProtocolURI {
-		if (this._chatOwnership.getChatParent(chatUri) === undefined) {
-			return chatUri;
-		}
-		for (const subagent of this._subagentChats.values()) {
-			if (subagent.chatUri === chatUri && subagent.subagentKind === 'fusionPhase') {
-				return this._turnOwningChat(subagent.immediateParentChatUri ?? subagent.parentChatUri);
-			}
-		}
-		return chatUri;
 	}
 
 	/**
@@ -1840,7 +1762,7 @@ export class AgentSideEffects extends Disposable {
 			? await this._permissionManager.getPathConfirmationOptions(effective) : [];
 		const readyAction = this._permissionManager.createToolReadyAction(effective, sessionKey, turnId, pathOptions);
 		if (!toolCall && effective.state.confirmationTitle && activeTurn?.id === turnId) {
-			// Fusion can stage tool-start events, but an approval must be visible
+			// A tool-start event can be missing, but an approval must be visible
 			// immediately. Use the real request identity and the normal lifecycle.
 			this._dispatchActionForSession({
 				kind: 'action', resource: URI.parse(sessionKey),
@@ -1951,11 +1873,8 @@ export class AgentSideEffects extends Disposable {
 				if (!agent?.chats.resumeTurn) {
 					throw new Error(`ChatTurnResume reached side effects without provider support: ${sessionChannel}`);
 				}
-				const { model, modelTelemetryKind, modelSelectionKind, autoTier, permissionLevel, interactionMode } = getTurnTelemetryContext(agent, channel, this._chatContext(sessionChannel, channel), this._agentConfigService.getChatConfigState({ session: sessionChannel, chat: channel }), getApplicableTurnModel(agent, this._stateManager.getSessionState(sessionChannel)?.provider, resumedTurn.message.model));
+				const { model, modelTelemetryKind, modelSelectionKind, permissionLevel, interactionMode } = getTurnTelemetryContext(agent, channel, this._chatContext(sessionChannel, channel), this._agentConfigService.getChatConfigState({ session: sessionChannel, chat: channel }), getApplicableTurnModel(agent, this._stateManager.getSessionState(sessionChannel)?.provider, resumedTurn.message.model));
 				this._turnTracker.turnStarted(agent, channel, sessionChannel, action.turnId, model, modelTelemetryKind, modelSelectionKind, permissionLevel, interactionMode, clientContext, clientId, undefined, undefined, getMessageOriginTelemetryKind(resumedTurn.message, this._stateManager.isEphemeralSession(sessionChannel)), undefined, URI.parse(channel), this._chatOwnership.getChatParent(channel) !== undefined ? 'task' : undefined);
-				if (autoTier !== undefined) {
-					this._turnTracker.updateFusionTelemetry(channel, action.turnId, { autoTier });
-				}
 				this._turnTracker.setCurrentStage(channel, action.turnId, 'provider');
 				const key = this._resumedTurnExecutionKey(channel, action.turnId);
 				const execution: IResumedTurnExecution = {
@@ -2377,22 +2296,9 @@ export class AgentSideEffects extends Disposable {
 			const selectionUpdates: Promise<void>[] = [];
 			this._turnTracker.setCurrentStage(turnChannel, turnId, 'modelSelection');
 			this._turnTracker.markSendStage(turnChannel, turnId, 'modelSelection');
-			let model: ModelSelection | undefined;
-			let routed: IRoutedTurnModel | undefined;
-			if (message.model && isModelRouterModelId(message.model.id)) {
-				// A router that a client registered and that is gone fails the turn here.
-				failureStage = 'modelSelection';
-				routed = await this._resolveRoutedTurnModel(agent, chatUri, turnChannel, turnId, message.model, message.text, message.agent, this._modelRouterSituation(sessionChannel, turnChannel, message.attachments, resolvedWorkingDirectories), clientOperationContext);
-				if (this._cancelledTurnIds.get(turnChannel)?.has(turnId)) {
-					await this._discardPendingTurnStartCheckpoint(checkpointCapture, sessionChannel, chatUri, turnId);
-					return;
-				}
-				model = routed?.selection;
-			} else {
-				model = getApplicableTurnModel(agent, this._stateManager.getSessionState(sessionChannel)?.provider, message.model);
-				if (message.model && !model) {
-					this._logService.info(`[AgentSideEffects] Chat ${chat} keeps its model: its agent ${agent.id} does not offer the turn's model ${message.model.id}`);
-				}
+			const model = getApplicableTurnModel(agent, this._stateManager.getSessionState(sessionChannel)?.provider, message.model);
+			if (message.model && !model) {
+				this._logService.info(`[AgentSideEffects] Chat ${chat} keeps its model: its agent ${agent.id} does not offer the turn's model ${message.model.id}`);
 			}
 			if (model) {
 				failureStage = 'modelSelection';
@@ -2407,17 +2313,6 @@ export class AgentSideEffects extends Disposable {
 				await this._discardPendingTurnStartCheckpoint(checkpointCapture, sessionChannel, chatUri, turnId);
 				return;
 			}
-			routed?.publish?.();
-			if (agent.id === CODEX_AGENT_PROVIDER_ID) {
-				const state = this._stateManager.getSessionState(sessionChannel);
-				if (state?.defaultChat === chat) {
-					const codexModel = agent.chats.getModel?.(chatUri, clientOperationContext) ?? model;
-					if (codexModel && readCodexSessionModel(state)?.id !== codexModel.id) {
-						this._stateManager.setSessionMeta(sessionChannel, withCodexSessionModel(state._meta, codexModel));
-					}
-				}
-			}
-
 			// A provider can prepare the turn — e.g. materialize a deferred session
 			// with the selection applied above — while attachments, contributions
 			// and the checkpoint capture run. Dispatch waits for preparation; opted-in
@@ -2444,13 +2339,12 @@ export class AgentSideEffects extends Disposable {
 			this._turnTracker.markSendStage(turnChannel, turnId, 'attachments');
 			const resolvedAttachments = await this._resolveChatAttachments(message.attachments);
 			this._turnTracker.markSendStage(turnChannel, turnId, 'contributions');
-			const contribution = await this._chatContributions.outgoingTurn({ session: sessionChannel, chat, message, turnId, workingDirectories: resolvedWorkingDirectories, ...(routed?.decisions ? { modelDecisions: routed.decisions } : {}) });
+			const contribution = await this._chatContributions.outgoingTurn({ session: sessionChannel, chat, message, turnId, workingDirectories: resolvedWorkingDirectories });
 			const sendContext = {
 				...clientOperationContext,
 				originalMessageText: message.text,
 				messageProvenance: resolveAgentMessageProvenance(message, this._stateManager.getSessionState(sessionChannel)?.origin),
 				turnTelemetryCorrelation: { agentSessionId: AgentSession.id(sessionChannel), chatSessionId: getTelemetryChatSessionId(turnChannel), turnId },
-				reportCodexModelProvider: (provider: CodexModelProvider) => this._turnTracker.setCodexModelProvider(turnChannel, turnId, provider),
 				...prewarmReporters,
 				// Pre-tool runtime command hooks (e.g. SessionStart/UserPromptSubmit) may race the snapshot when opting in.
 				...(agent.chats.awaitsTurnStartCheckpoint && checkpointCapture ? { turnStartCheckpoint: checkpointCapture } : {}),
@@ -2527,114 +2421,6 @@ export class AgentSideEffects extends Disposable {
 				this._announceUnsentProvisionalSession(sessionChannel, resolvedWorkingDirectories);
 			}
 		}
-	}
-
-	/**
-	 * Lets the agent choose the model for a turn that selected a model router. The router id
-	 * itself never reaches `changeModel`: agents that can't route, subagents, a failed or
-	 * superseded resolution, and a resolution without a model all keep the chat's current model.
-	 * Only a router whose model source can't serve the turn fails it.
-	 * A chosen model's routing is published only once the model change succeeds, so a failed
-	 * change leaves no pick for the next turn to keep.
-	 */
-	private async _resolveRoutedTurnModel(agent: IAgent, chatUri: URI, turnChannel: ProtocolURI, turnId: string, selection: ModelSelection, text: string, customAgent: AgentSelection | undefined, situation: IModelRouterSituation, context: IAgentChatContext): Promise<IRoutedTurnModel | undefined> {
-		if (!agent.resolveTurnModel || resolveSubagentChatParent(context) !== undefined) {
-			this._logService.info(`[AgentSideEffects] Chat ${turnChannel} keeps its model: ${agent.id} does not route ${selection.id} here`);
-			return undefined;
-		}
-		// A turn that was cancelled or replaced while it was being prepared has nothing to route.
-		if (this._cancelledTurnIds.get(turnChannel)?.has(turnId) || this._stateManager.getChatState(turnChannel)?.activeTurn?.id !== turnId) {
-			return undefined;
-		}
-		let resolution;
-		try {
-			resolution = await agent.resolveTurnModel(chatUri, { turnId, selection, text, previousTurns: this._stateManager.getChatState(turnChannel)?.turns ?? [], situation, ...(customAgent ? { agent: customAgent } : {}) }, context, CancellationToken.None);
-		} catch (err) {
-			this._turnTracker.updateFusionTelemetry(turnChannel, turnId, { modelRouterOutcome: 'failed' satisfies ModelRouterOutcome });
-			// The router's model source can't serve the turn: it fails, as it does for any model of an unavailable source.
-			if (err instanceof AgentModelSourceUnavailableError) {
-				throw err;
-			}
-			this._logService.error(`[AgentSideEffects] Routing ${selection.id} failed for ${turnChannel}; keeping the chat's model`, err);
-			this._markUnrouted(turnChannel, turnId, selection);
-			return undefined;
-		}
-		if (this._cancelledTurnIds.get(turnChannel)?.has(turnId)) {
-			return undefined;
-		}
-		const chosen = resolution.selection && !isModelRouterModelId(resolution.selection.id) ? resolution.selection : undefined;
-		const publish = () => {
-			this._turnTracker.updateFusionTelemetry(turnChannel, turnId, { modelRouterOutcome: modelRouterOutcomeOf(resolution.routed) });
-			if (resolution.routed) {
-				this._routedTurns.set(this._routedTurnKey(turnChannel, turnId), resolution.routed);
-				// Name the pick now; the model's own usage report can arrive much later.
-				this._stateManager.dispatchServerAction(turnChannel, { type: ActionType.ChatUsage, turnId, usage: { _meta: { modelRouted: resolution.routed } } });
-			} else {
-				this._markUnrouted(turnChannel, turnId, selection);
-			}
-			for (const notice of resolution.notices) {
-				this._stateManager.dispatchServerAction(turnChannel, {
-					type: ActionType.ChatResponsePart,
-					turnId,
-					part: { kind: ResponsePartKind.SystemNotification, content: notice, _meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.ModelRouterSuggestion }) },
-				});
-			}
-			if (chosen) {
-				this._updateTurnModel(agent, turnChannel, turnId, chosen.id);
-			}
-		};
-		if (!chosen) {
-			publish();
-			return { decisions: resolution.decisions };
-		}
-		return { selection: chosen, publish, decisions: resolution.decisions };
-	}
-
-	private _routedTurnKey(channel: ProtocolURI, turnId: string): string {
-		return `${channel}\0${turnId}`;
-	}
-
-	/** Read from state the host already has. None of it is content. */
-	private _modelRouterSituation(sessionChannel: ProtocolURI, turnChannel: ProtocolURI, attachments: readonly MessageAttachment[] | undefined, resolvedWorkingDirectories: readonly URI[] | undefined): IModelRouterSituation {
-		const summary = summarizeModelRouterAttachments(attachments);
-		const mode = getConfiguredSessionMode(this._agentConfigService.getChatConfigState({ session: sessionChannel, chat: turnChannel }));
-		// The chat's own folders: a peer chat can work somewhere else than its session.
-		const workingDirectories = resolvedWorkingDirectories?.map(directory => directory.toString()) ?? this._agentConfigService.getEffectiveWorkingDirectories(turnChannel);
-		return {
-			...modelRouterWorkspaceSituation(this._stateManager.getSessionState(sessionChannel), workingDirectories, this._stateManager.isDefaultChat(sessionChannel, turnChannel)),
-			...(summary.length ? { attachments: summary } : {}),
-			...(mode && mode !== 'interactive' ? { mode } : {}),
-		};
-	}
-
-	/**
-	 * Records that a turn asked for a model router and ran on the chat's model instead. A restored
-	 * turn's own selection is the model it ran on, which would otherwise read as picked by hand.
-	 */
-	private _markUnrouted(turnChannel: ProtocolURI, turnId: string, selection: ModelSelection): void {
-		const router = modelRouterNameFromModelId(selection.id);
-		if (!router) {
-			return;
-		}
-		this._unroutedTurns.set(this._routedTurnKey(turnChannel, turnId), router);
-		this._stateManager.dispatchServerAction(turnChannel, { type: ActionType.ChatUsage, turnId, usage: { _meta: { modelRouterUnrouted: router } } });
-	}
-
-	/** Adds the router's choice, or that it made none, to a turn's usage, since each usage report replaces the last. */
-	private _withModelRouted<T extends StateAction>(channel: ProtocolURI, action: T): T {
-		if (action.type !== ActionType.ChatUsage) {
-			return action;
-		}
-		const activeTurn = this._stateManager.getChatState(channel)?.activeTurn;
-		const key = this._routedTurnKey(channel, action.turnId);
-		// The caches are bounded, so a long-paused turn falls back to what its usage already carries.
-		const carried = activeTurn?.id === action.turnId ? readUsageInfoMeta(activeTurn.usage) : undefined;
-		const modelRouted = this._routedTurns.get(key) ?? carried?.modelRouted;
-		if (modelRouted) {
-			return { ...action, usage: { ...action.usage, _meta: { ...action.usage._meta, modelRouted } } };
-		}
-		const modelRouterUnrouted = this._unroutedTurns.get(key) ?? carried?.modelRouterUnrouted;
-		return modelRouterUnrouted ? { ...action, usage: { ...action.usage, _meta: { ...action.usage._meta, modelRouterUnrouted } } } : action;
 	}
 
 	/**
@@ -2863,18 +2649,4 @@ function buildTurnFailureError(stage: AgentHostTurnFailureStage, err: unknown): 
 		return { errorType, ...errorCode, message: stripProxyErrorMarker(message), _meta: toChatErrorMeta(forwarded) };
 	}
 	return { errorType, ...errorCode, message };
-}
-
-/** A routed turn's model, and the routing to publish once the chat is on it. A turn that keeps the chat's model has neither: its routing is published already. */
-interface IRoutedTurnModel {
-	readonly selection?: ModelSelection;
-	publish?(): void;
-	readonly decisions?: readonly IAgentTurnModelDecision[];
-}
-
-function modelRouterOutcomeOf(routed: IModelRoutedInfo | undefined): ModelRouterOutcome {
-	if (!routed) {
-		return 'failed';
-	}
-	return routed.switchedFrom ? 'switched' : routed.kept ? 'kept' : routed.defaulted ? 'defaulted' : 'picked';
 }

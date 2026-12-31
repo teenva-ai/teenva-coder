@@ -10,7 +10,6 @@ import { ObservableWorkspace } from '../../../../platform/inlineEdits/common/obs
 import { createPlatformServices, TestingServiceCollection } from '../../../../platform/test/node/services';
 import { LogEntry } from '../../../../platform/workspaceRecorder/common/workspaceLog';
 import { runWithFakedTimers } from '../../../../util/common/timeTravelScheduler';
-import { Emitter } from '../../../../util/vs/base/common/event';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
 import { derived, observableValue, transaction } from '../../../../util/vs/base/common/observableInternal';
 import { isDefined } from '../../../../util/vs/base/common/types';
@@ -20,7 +19,6 @@ import { LineRangeMapping } from '../../../../util/vs/editor/common/diff/rangeMa
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { VisualizationTestRun } from '../../../inlineChat/node/rendererVisualization';
 import { waitForStateOrReturn } from '../../../prompts/node/test/summarizeDocumentPlayground';
-import { IRecordableEditorLogEntry, IRecordableLogEntry, ITextModelEditReasonMetadata, IWorkspaceListenerService } from '../../../workspaceRecorder/common/workspaceListenerService';
 import { IRecordingInformation, ObservableWorkspaceRecordingReplayer } from '../../common/observableWorkspaceRecordingReplayer';
 
 export interface IRunRecordingContext {
@@ -63,32 +61,7 @@ export async function runRecording<T>(
 		const store = new DisposableStore();
 		store.add(r);
 
-		const _onStructuredData = new Emitter<IRecordableLogEntry | IRecordableEditorLogEntry>();
-		const onStructuredData = _onStructuredData.event;
-
-		const _onHandleChangeReason = new Emitter<{ documentUri: string; documentVersion: number; reason: string; metadata: ITextModelEditReasonMetadata }>();
-		const onHandleChangeReason = _onHandleChangeReason.event;
-
-		const myS: IWorkspaceListenerService = {
-			_serviceBrand: undefined,
-			onHandleChangeReason: onHandleChangeReason,
-			onStructuredData: onStructuredData,
-		};
-
-		store.add(r.onDocumentEvent(e => {
-			// TODO: _onStructuredData.fire(e);
-			if (e.data.sourceId === 'TextModel.setChangeReason') {
-				_onHandleChangeReason.fire({
-					documentUri: e.doc.id.toUri().toString(),
-					documentVersion: e.data.v,
-					reason: e.data.source,
-					metadata: e.data,
-				});
-			}
-		}));
-
 		const s = createPlatformServices();
-		s.define(IWorkspaceListenerService, myS);
 		s.define(IDiffService, new SyncDiffService());
 		let instantiationService: IInstantiationService | undefined;
 

@@ -1679,7 +1679,6 @@ suite('SessionModelSelection', () => {
 			disposables.add(new NullLogService()),
 			new NullManagedSettingsService(),
 		));
-		// As the picker maps a Fusion tier onto the HydraFusion model that runs it.
 		disposables.add(autorun(reader => {
 			if (selection.state.read(reader).currentModel?.identifier === second.identifier) {
 				selection.selectModel(first.identifier, false);

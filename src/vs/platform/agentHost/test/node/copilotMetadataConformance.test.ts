@@ -7,7 +7,7 @@ import assert from 'assert';
 import { readFileSync, readdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
-import { isCopilotMessageInternal, readCopilotAttachmentDetail, readCopilotAutoTierSwitchFailure, readCopilotContext, readCopilotErrorDetail, readCopilotMessageSource, readCopilotModelCallFailure, readCopilotModelCategory, readCopilotToolAvailability, readCopilotToolDefer, readCopilotToolOrigin, readCopilotToolOutputDelta, readCopilotToolTelemetry, readCopilotUsageDetail, readCopilotUsageInfo, withCopilotToolPreferences } from '../../common/meta/copilotd/copilotdMetadataReader.js';
+import { isCopilotMessageInternal, readCopilotAttachmentDetail, readCopilotContext, readCopilotErrorDetail, readCopilotMessageSource, readCopilotModelCallFailure, readCopilotModelCategory, readCopilotToolAvailability, readCopilotToolDefer, readCopilotToolOrigin, readCopilotToolOutputDelta, readCopilotToolTelemetry, readCopilotUsageDetail, readCopilotUsageInfo, withCopilotToolPreferences } from '../../common/meta/copilotd/copilotdMetadataReader.js';
 import type { ToolDefinition } from '../../common/state/sessionState.js';
 
 interface Vector {
@@ -50,7 +50,6 @@ function extract(key: string, input: Record<string, unknown>): unknown {
 		case 'copilot.usageDetail': return readCopilotUsageDetail(value);
 		case 'copilot.usageInfo': return readCopilotUsageInfo(value);
 		case 'copilot.modelCallFailure': return readCopilotModelCallFailure(value);
-		case 'copilot.autoTierSwitchFailure': return readCopilotAutoTierSwitchFailure(value);
 		case 'copilot.context': return readCopilotContext(value);
 		case 'copilot.toolOrigin': return readCopilotToolOrigin(value);
 		case 'copilot.toolTelemetry': return readCopilotToolTelemetry(value);
@@ -76,7 +75,7 @@ function write(key: string, input: Record<string, unknown>): unknown {
 suite('Copilot metadata conformance', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
 	const files = readdirSync(directory).filter(file => file.endsWith('-vectors.json')).sort();
-	assert.strictEqual(files.length, 15);
+	assert.strictEqual(files.length, 14);
 	for (const name of files) {
 		const vectors = JSON.parse(readFileSync(`${directory}/${name}`, 'utf8')) as VectorFile;
 		assert(Array.isArray(vectors.tests) && vectors.tests.length > 0);

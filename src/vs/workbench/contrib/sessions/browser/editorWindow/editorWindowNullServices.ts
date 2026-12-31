@@ -7,7 +7,6 @@ import { Disposable, IDisposable } from '../../../../../base/common/lifecycle.js
 import { constObservable, IObservable } from '../../../../../base/common/observable.js';
 import { ICustomViewDescriptor, ICustomViewOpenRequest, ICustomViewService } from '../customView.js';
 import { IPinnedCanvas, IPinnedCanvasService } from '../pinnedCanvases.js';
-import { IAquariumService, IMountedToggleHandle } from '../aquarium.js';
 import { ICodeReviewService, IPRReviewCommentTarget, IPRReviewState, PRReviewStateKind } from '../codeReviewService.js';
 import { ISideChatPlacementService } from '../sideChatPlacement.js';
 
@@ -59,24 +58,6 @@ export class EditorWindowPinnedCanvasService implements IPinnedCanvasService {
 	reconnect(): void { }
 	async goToChat(): Promise<void> { }
 	async closeCanvas(): Promise<void> { }
-}
-
-/** The aquarium of an editor window: it has none, as only the Agents window shows it. */
-export class EditorWindowAquariumService implements IAquariumService {
-
-	declare readonly _serviceBrand: undefined;
-
-	readonly actionVisible: IObservable<boolean> = constObservable(false);
-
-	mountToggle(): IMountedToggleHandle {
-		return { setHostVisible: () => { }, dispose: () => { } };
-	}
-
-	toggleActionVisibility(): boolean {
-		return false;
-	}
-
-	simulateStreak(): void { }
 }
 
 /** The pull request reviews of agent sessions in an editor window: it loads none, as only the Agents window does. */

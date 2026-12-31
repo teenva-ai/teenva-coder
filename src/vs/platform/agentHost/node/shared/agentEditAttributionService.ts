@@ -16,7 +16,7 @@ import { generateUuid } from '../../../../base/common/uuid.js';
 import { FileOperationResult, IFileService, toFileOperationResult } from '../../../files/common/files.js';
 import { ILogService } from '../../../log/common/log.js';
 import { EditTelemetryTrigger, sendEditSourcesDetailsTelemetry, sendEditSourcesStatsTelemetry } from '../../../telemetry/common/editTelemetry.js';
-import { ITelemetryService, normalizeModelRouterTelemetryId, TelemetryLevel } from '../../../telemetry/common/telemetry.js';
+import { ITelemetryService, TelemetryLevel } from '../../../telemetry/common/telemetry.js';
 import { AgentSession } from '../../common/agent.js';
 import { getTelemetryChatSessionId } from '../../common/agentTelemetryCorrelation.js';
 import { IDiffComputeService, IOffsetEdit } from '../../common/diffComputeService.js';
@@ -55,8 +55,6 @@ interface ISourceStatistics {
 	readonly sourceKey: string;
 	readonly sourceKeyCleaned: string;
 	readonly modelId: string | undefined;
-	readonly autoTier: string | undefined;
-	readonly fusionModel: string | undefined;
 	readonly conversationId: string;
 	readonly agentSessionId: string;
 	readonly chatSessionId: string | undefined;
@@ -320,13 +318,10 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 
 		const provider = edit.provider ?? getSessionProvider(edit.ownerSessionUri);
 		const copilotTrackingId = provider === 'teenva' ? edit.copilotTrackingId || undefined : undefined;
-		const telemetryModelId = normalizeModelRouterTelemetryId(edit.modelId);
+		const telemetryModelId = edit.modelId;
 		const modelSegment = telemetryModelId ? `-$modelId:${telemetryModelId}` : '';
-		// Matches the workbench edit-source key order ($modelId, $autoTier, $fusionModel, ..., $harness, $origin).
-		const autoTierSegment = edit.autoTier ? `-$autoTier:${edit.autoTier}` : '';
-		const fusionModelSegment = edit.fusionModel ? `-$fusionModel:${edit.fusionModel}` : '';
-		const sourceKey = `source:Chat.applyEdits${modelSegment}${autoTierSegment}${fusionModelSegment}-$harness:${provider}-$origin:agentHost`;
-		const groupSourceKey = `source:Chat.applyEdits${modelSegment}-$harness:${provider}-$origin:agentHost`;
+		// Matches the workbench edit-source key order ($modelId, ..., $harness, $origin).
+		const sourceKey = `source:Chat.applyEdits${modelSegment}-$harness:${provider}-$origin:agentHost`;
 		const conversationId = AgentSession.id(edit.sessionUri);
 		const chatUri = edit.chatUri ?? (isAhpChatChannel(edit.sessionUri) ? edit.sessionUri : undefined);
 		const agentSessionId = AgentSession.id(edit.ownerSessionUri);
@@ -338,12 +333,10 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 			source = {
 				trackingKey,
 				copilotTrackingId,
-				groupKey: toTrackingKey(groupSourceKey),
+				groupKey: toTrackingKey(sourceKey),
 				sourceKey,
 				sourceKeyCleaned: `source:Chat.applyEdits-$harness:${provider}-$origin:agentHost`,
 				modelId: telemetryModelId,
-				autoTier: edit.autoTier,
-				fusionModel: edit.fusionModel,
 				conversationId,
 				agentSessionId,
 				chatSessionId,
@@ -363,8 +356,6 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 			afterDigest: createFileEditContentDigest(edit.afterText),
 			source: {
 				modelId: edit.modelId,
-				...(edit.autoTier !== undefined ? { autoTier: edit.autoTier } : {}),
-				...(edit.fusionModel !== undefined ? { fusionModel: edit.fusionModel } : {}),
 				conversationId,
 				agentSessionId,
 				...(chatSessionId !== undefined ? { chatSessionId } : {}),
@@ -837,8 +828,6 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 				extensionId: undefined,
 				extensionVersion: undefined,
 				modelId: source.modelId,
-				...(source.autoTier !== undefined ? { autoTier: source.autoTier } : {}),
-				...(source.fusionModel !== undefined ? { fusionModel: source.fusionModel } : {}),
 				trigger: prepared.trigger,
 				languageId: prepared.languageId,
 				statsUuid: prepared.statsUuid,
@@ -863,8 +852,6 @@ export class AgentEditAttributionService extends Disposable implements IAgentEdi
 					extensionId: '',
 					extensionVersion: '',
 					modelId: data.modelId ?? '',
-					...(source.autoTier !== undefined ? { autoTier: source.autoTier } : {}),
-					...(source.fusionModel !== undefined ? { fusionModel: source.fusionModel } : {}),
 					trigger: data.trigger,
 					languageId: data.languageId ?? '',
 					statsUuid: data.statsUuid,
@@ -1212,7 +1199,7 @@ function resourceKey(sessionUri: string, fileKey: string): string {
 
 const MAX_REPORTED_SOURCE_GROUPS = 30;
 
-/** Caps reported sources before subdividing them by Auto tier and HydraFusion model, so those never displace other sources. */
+/** Caps reported sources before subdividing them by tracking id, so those never displace other sources. */
 function selectReportedSources(sources: Iterable<ISourceStatistics>, retainedBySource: ReadonlyMap<string, number>): ISourceStatistics[] {
 	const retained = (source: ISourceStatistics) => retainedBySource.get(source.trackingKey) ?? 0;
 	return Array.from(groupByMap(Array.from(sources), source => source.groupKey).values(), group => ({ group, retained: sumBy(group, retained) }))

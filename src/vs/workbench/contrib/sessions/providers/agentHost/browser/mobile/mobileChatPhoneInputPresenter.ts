@@ -15,8 +15,6 @@ import { IInstantiationService } from '../../../../../../../platform/instantiati
 import { IUriIdentityService } from '../../../../../../../platform/uriIdentity/common/uriIdentity.js';
 import { IWorkbenchContribution } from '../../../../../../common/contributions.js';
 import { IToggleChatModeArgs, ToggleAgentModeActionId } from '../../../../../chat/browser/actions/chatExecuteActions.js';
-import { ChatPetAchievementIds, didExplicitlyEnableChatPetAutopilot } from '../../../../../chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../../chat/browser/chatPetService.js';
 import { ChatPhoneInputPresenterRequest, IChatPhoneInputPresenter, IChatPhoneInputSessionContext, IChatPhonePresenterImpl } from '../../../../../chat/browser/widget/input/chatPhoneInputPresenter.js';
 import { IModePickerDelegate } from '../../../../../chat/browser/widget/input/modePickerActionItem.js';
 import { IModelPickerDelegate } from '../../../../../chat/browser/widget/input/modelPicker/modelPickerActionItem.js';
@@ -68,7 +66,6 @@ class MobileChatPhoneInputPresenter extends Disposable implements IChatPhonePres
 		@IFocusedSessionHostService private readonly _focusedSessionHostService: IFocusedSessionHostService,
 		@ISessionsProvidersService private readonly _sessionsProvidersService: ISessionsProvidersService,
 		@IUriIdentityService private readonly _uriIdentityService: IUriIdentityService,
-		@IChatPetService private readonly _chatPetService: IChatPetService,
 	) {
 		super();
 
@@ -248,13 +245,7 @@ class MobileChatPhoneInputPresenter extends Disposable implements IChatPhonePres
 					const config = agentHostProvider.getSessionConfig(session.sessionId, session.chatResource);
 					const schema = config?.schema.properties[SessionConfigKey.Mode];
 					if (schema && isWellKnownModeValue(schema, action.value)) {
-						const previousMode = String(config?.values[SessionConfigKey.Mode] ?? schema.default ?? '');
 						agentHostProvider.setSessionConfigValue(session.sessionId, session.chatResource, SessionConfigKey.Mode, action.value)
-							.then(() => {
-								if (didExplicitlyEnableChatPetAutopilot(previousMode, action.value)) {
-									this._chatPetService.unlockAchievement(ChatPetAchievementIds.AutopilotEnabled);
-								}
-							})
 							.catch(() => { });
 					}
 				}

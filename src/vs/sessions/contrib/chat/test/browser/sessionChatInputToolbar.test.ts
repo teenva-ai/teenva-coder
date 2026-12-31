@@ -3004,7 +3004,7 @@ suite('SessionChatInputToolbar', () => {
 		}, { initial: ['#42', '3/5', '2'], updated: ['#42', '3/5'], integratedPills: 1, openedByPill: 1, opened: 2, referencesPresent: true });
 	});
 
-	test('offers the chat pet the whole integrated artifact pill, including its status sections', async () => {
+	test('keeps the integrated artifact pill together with its status sections', async () => {
 		const { instantiationService } = createServices(true);
 		const link = URI.parse('https://github.com/microsoft/vscode/pull/42');
 		const chat = upcastPartial<IChat>({ resource: URI.parse('chat:main'), title: constObservable('Chat'), status: constObservable(SessionStatus.Completed) });
@@ -3045,8 +3045,7 @@ suite('SessionChatInputToolbar', () => {
 		toolbar.setSession(session, chat);
 		await timeout(0);
 
-		// The pet must be able to stand on the sections joined to the pill, not only on its main button.
-		assert.deepStrictEqual(toolbar.getChatPetPlatformElements().map(platform => [...platform.querySelectorAll('.chat-pill-label')].map(label => label.textContent)), [['#42', '3/5', '2']]);
+		assert.deepStrictEqual([...toolbar.element.querySelectorAll('.chat-pill-item')].map(platform => [...platform.querySelectorAll('.chat-pill-label')].map(label => label.textContent)), [['#42', '3/5', '2']]);
 	});
 
 	test('keeps a reference listed and pinnable in the References pill when the open-only filter hides the closed pull request it aliases', async () => {

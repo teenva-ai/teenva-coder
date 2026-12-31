@@ -17,7 +17,6 @@ import type { AgentHostPrewarmSkipReason } from '../common/agentHostTelemetry.js
 import { AgentHostPrewarmSessionsConfigKey, AgentHostWorkspaceTrustConfigKey, platformRootSchema } from '../common/agentHostSchema.js';
 import { isAgentHostWorkspaceTrusted } from '../common/agentHostWorkspaceTrust.js';
 import { AgentHostPrewarmSessionsSettingId } from '../common/agentService.js';
-import { isModelRouterModelId } from '../common/modelRouter.js';
 import { ActionType, type ActionEnvelope } from '../common/state/sessionActions.js';
 import type { Message } from '../common/state/sessionState.js';
 import { IAgentConfigurationService } from './agentConfigurationService.js';
@@ -174,10 +173,8 @@ export class AgentHostSessionPrewarmer extends Disposable {
 
 	/** What the draft's composer would send with, as the first send would select it. */
 	private _toWarmSelection(candidate: IAgentHostPrewarmCandidate, message: Message): IAgentWarmChatSelection {
-		// A model router is resolved per turn, so it names no model to warm with.
-		const requested = message.model && !isModelRouterModelId(message.model.id) ? message.model : undefined;
 		return {
-			model: getApplicableTurnModel(candidate.provider, this._stateManager.getSessionState(candidate.session.toString())?.provider, requested),
+			model: getApplicableTurnModel(candidate.provider, this._stateManager.getSessionState(candidate.session.toString())?.provider, message.model),
 			agent: message.agent,
 		};
 	}

@@ -34,7 +34,6 @@ import { ChatSetupController, ChatSetupControllerResult, IChatSetupControllerOpt
 import { IChatSetupResult, ChatSetupAnonymous, ChatSetupDialogVisibleContext, ChatSetupError, IChatSetupCopilotService, InstallChatEvent, InstallChatClassification, ChatSetupSource, ChatSetupStrategy, ChatSetupResultValue, IChatSetupRunOptions } from './chatSetup.js';
 import { GitHubPaths, IDefaultAccountService } from '../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { IHostService } from '../../../../services/host/browser/host.js';
-import { IChatMicrosoftSignInProbeService } from './chatSetupMicrosoftProbe.js';
 import { isCancellationError } from '../../../../../base/common/errors.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { AgentHostCopilotM365EnabledSettingId } from '../../../../../platform/chat/common/chatSettings.js';
@@ -62,7 +61,6 @@ const fallbackProviders = {
 	enterprise: { id: '', name: '' },
 	apple: { id: '', name: '' },
 	google: { id: '', name: '' },
-	microsoft: { id: '', name: '' },
 };
 
 const configuredProviders = product.defaultChatAgent?.provider;
@@ -74,7 +72,6 @@ const defaultChat = {
 		enterprise: configuredProviders?.enterprise ?? fallbackProviders.enterprise,
 		apple: configuredProviders?.apple ?? fallbackProviders.apple,
 		google: configuredProviders?.google ?? fallbackProviders.google,
-		microsoft: configuredProviders?.microsoft ?? fallbackProviders.microsoft,
 	},
 	chatRefreshTokenCommand: product.defaultChatAgent?.chatRefreshTokenCommand ?? '',
 	termsStatementUrl: product.defaultChatAgent?.termsStatementUrl ?? '',
@@ -92,7 +89,6 @@ export interface IChatSetupDialogProviders {
 	readonly enterprise: { readonly name: string };
 	readonly apple: { readonly name: string };
 	readonly google: { readonly name: string };
-	readonly microsoft: { readonly name: string };
 }
 
 export interface IChatSetupDialogFooterContent {
@@ -253,7 +249,7 @@ function offersProviderSignIn(entitlement: ChatEntitlement, options: IChatSetupR
 	return !options?.forceAnonymous && (entitlement === ChatEntitlement.Unknown || !!options?.forceSignInDialog);
 }
 
-export function getChatSetupDialogButtons(entitlement: ChatEntitlement, options: IChatSetupRunOptions | undefined, enterpriseAuthentication: boolean, showMicrosoftProvider: boolean, providers: IChatSetupDialogProviders = defaultChat.provider): IChatSetupDialogButton[] {
+export function getChatSetupDialogButtons(entitlement: ChatEntitlement, options: IChatSetupRunOptions | undefined, enterpriseAuthentication: boolean, providers: IChatSetupDialogProviders = defaultChat.provider): IChatSetupDialogButton[] {
 	const button = (label: string, strategy: ChatSetupStrategy, ...classes: string[]): IChatSetupDialogButton => ({ label, strategy, classes });
 
 	if (offersProviderSignIn(entitlement, options)) {
@@ -263,9 +259,8 @@ export function getChatSetupDialogButtons(entitlement: ChatEntitlement, options:
 		const enterpriseProviderLink = button(enterpriseProviderButton.label, enterpriseProviderButton.strategy, 'link-button');
 		const googleProviderButton = button(localize('continueWith', "Continue with {0}", providers.google.name), ChatSetupStrategy.SetupWithGoogleProvider, 'continue-button', 'google');
 		const appleProviderButton = button(localize('continueWith', "Continue with {0}", providers.apple.name), ChatSetupStrategy.SetupWithAppleProvider, 'continue-button', 'apple');
-		const microsoftProviderButton = button(localize('continueWith', "Continue with {0}", providers.microsoft.name), ChatSetupStrategy.SetupWithMicrosoftProvider, 'continue-button', 'microsoft');
 
-		const socialProviderButtons = [googleProviderButton, appleProviderButton, ...(showMicrosoftProvider ? [microsoftProviderButton] : [])];
+		const socialProviderButtons = [googleProviderButton, appleProviderButton];
 		const providerButtons = enterpriseAuthentication
 			? [enterpriseProviderButton, ...socialProviderButtons, defaultProviderLink]
 			: [defaultProviderButton, ...socialProviderButtons, enterpriseProviderLink];
@@ -325,7 +320,6 @@ export class ChatSetup {
 		@IChatWidgetService private readonly widgetService: IChatWidgetService,
 		@IDefaultAccountService private readonly defaultAccountService: IDefaultAccountService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
-		@IChatMicrosoftSignInProbeService private readonly microsoftSignInProbeService: IChatMicrosoftSignInProbeService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 	) { }
 
@@ -487,14 +481,9 @@ export class ChatSetup {
 	}
 
 	private getDialogContent(options?: IChatSetupRunOptions): Pick<IChatSetupDialogOptions, 'title' | 'buttons' | 'footer'> {
-		let showMicrosoftProvider = false;
-		if (offersProviderSignIn(this.context.state.entitlement, options)) {
-			this.microsoftSignInProbeService.notifySignInShown();
-			showMicrosoftProvider = this.microsoftSignInProbeService.offerMicrosoftSignIn.get();
-		}
 		return {
 			title: this.getDialogTitle(options),
-			buttons: getChatSetupDialogButtons(this.context.state.entitlement, options, this.defaultAccountService.getDefaultAccountAuthenticationProvider().enterprise, showMicrosoftProvider),
+			buttons: getChatSetupDialogButtons(this.context.state.entitlement, options, this.defaultAccountService.getDefaultAccountAuthenticationProvider().enterprise),
 			footer: getChatSetupDialogFooter(options?.forceAnonymous, this.telemetryService.telemetryLevel, this.defaultAccountService.resolveGitHubUrl(GitHubPaths.copilotSettings)),
 		};
 	}

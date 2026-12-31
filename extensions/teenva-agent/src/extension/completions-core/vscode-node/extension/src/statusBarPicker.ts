@@ -6,7 +6,7 @@ import { Disposable, QuickPick, QuickPickItem, QuickPickItemKind, commands, l10n
 import { isWeb } from '../../../../../util/vs/base/common/platform';
 import { IInstantiationService } from '../../../../../util/vs/platform/instantiation/common/instantiation';
 import { isCompletionEnabled, isInlineSuggestEnabled } from './config';
-import { CMDCollectDiagnosticsChat, CMDDisableCompletionsChat, CMDEnableCompletionsChat, CMDOpenLogsClient, CMDOpenPanelClient } from './constants';
+import { CMDCollectDiagnosticsChat, CMDDisableCompletionsChat, CMDEnableCompletionsChat, CMDOpenLogsClient } from './constants';
 import { ICompletionsExtensionStatus } from './extensionStatus';
 import { Icon } from './icon';
 
@@ -63,7 +63,6 @@ export class CopilotStatusBarPickMenu {
 		if (!this.hasActiveStatus()) { return items; }
 
 		const editor = window.activeTextEditor;
-		if (!isWeb && editor) { items.push(this.newPanelItem()); }
 		if (editor) { items.push(...this.newEnableLanguageItem()); }
 		if (items.length) { items.push(this.newSeparator()); }
 
@@ -132,10 +131,6 @@ export class CopilotStatusBarPickMenu {
 		return this.newCommandItem(l10n.t('$(settings-gear) Edit Settings...'), 'workbench.action.openSettings', [
 			'Teenva AI',
 		]);
-	}
-
-	private newPanelItem() {
-		return this.newCommandItem(l10n.t('Open Completions Panel...'), CMDOpenPanelClient);
 	}
 
 	private newCommandItem(label: string, command: string, commandArgs?: string[]): CommandQuickItem {

@@ -35,7 +35,6 @@ import { ITelemetryService } from '../../../../../../platform/telemetry/common/t
 import { IChatEntitlementService } from '../../../../../services/chat/common/chatEntitlementService.js';
 import { IAuthenticationService } from '../../../../../services/authentication/common/authentication.js';
 import { IMcpWorkbenchService, IWorkbenchMcpServer, McpServerInstallState } from '../../../../mcp/common/mcpTypes.js';
-import { CopilotConnectorConnectionStatus, CopilotConnectorConnectionStatusDetail, CopilotConnectorsError, ICopilotConnectorAccount, ICopilotConnectorsService } from '../../../browser/aiCustomization/copilotConnectorsService.js';
 import { IWorkbenchLocalMcpServer } from '../../../../../services/mcp/common/mcpWorkbenchManagementService.js';
 import { CustomizationMarketplaceInstallService } from '../../../browser/aiCustomization/customizationMarketplaceInstallService.js';
 import { CustomizationMarketplaceWorkbenchService } from '../../../browser/aiCustomization/customizationMarketplaceWorkbenchService.js';
@@ -52,11 +51,9 @@ import { TestStorageService } from '../../../../../test/common/workbenchTestServ
 import { TestDataTelemetryService } from '../../../../../../platform/telemetry/test/common/testTelemetryService.js';
 
 const skillDestination = URI.file('/workspace/.github/skills/demo-skill');
-const connectorInstallationTarget = { kind: 'copilotConnector', name: 'mail' } as const;
 const mcpGalleryTestSetting = 'test.marketplace.gallerySource.enabled';
 const sources = [
 	{ id: 'testSource', enablementSetting: CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled },
-	{ id: 'copilotConnectors', enablementSetting: CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled },
 	{ id: 'anotherSource', enablementSetting: 'test.anotherSource.enabled' },
 	{ id: 'otherSource', enablementSetting: 'test.otherSource.enabled' },
 	CustomizationMarketplaceSources.PluginMarketplaces,
@@ -109,16 +106,6 @@ function mcpResource(): ICustomizationMarketplaceResource {
 		version: '1.0.0',
 		url: URI.parse('https://untrusted.example/server.json'),
 		installation: { kind: 'mcp', name: 'io.example/demo', version: '1.0.0' },
-	});
-}
-
-function connectorResource(): ICustomizationMarketplaceResource {
-	return resource({
-		sourceId: 'copilotConnectors',
-		identifier: 'mail',
-		displayName: 'Mail',
-		mediaType: CustomizationMarketplaceMediaType.McpServer,
-		installation: { kind: 'copilotConnector', name: 'mail' },
 	});
 }
 
@@ -280,61 +267,6 @@ suite('CustomizationMarketplaceInstallService', () => {
 				mcpChanges.fire(undefined);
 			}
 		}();
-		const connectorChanges = store.add(new Emitter<void>());
-		const connectorAccountChanges = store.add(new Emitter<void>());
-		const connectorDisconnected = store.add(new Emitter<string>());
-		const connectedConnectors = new Set<string>();
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override readonly onDidChange = connectorChanges.event;
-			override readonly onDidChangeAccount = connectorAccountChanges.event;
-			override readonly onDidDisconnect = connectorDisconnected.event;
-			accountOverride: ICopilotConnectorAccount | undefined = { providerId: 'github', accountName: 'octocat', enterprise: false };
-			override get account() { return this.accountOverride; }
-			connectionStateKnownOverride = true;
-			override get connectionStateKnown() { return this.connectionStateKnownOverride; }
-			readonly connectCalls: string[] = [];
-			readonly disconnectCalls: string[] = [];
-			statusOverride: CopilotConnectorConnectionStatus | undefined;
-			statusDetailOverride: CopilotConnectorConnectionStatusDetail | undefined;
-			homepageOverride: string | undefined;
-			catalogVisible = true;
-			onConnect: ((name: string, token: CancellationToken) => Promise<void>) | undefined;
-			onDisconnect: ((name: string, token: CancellationToken) => Promise<void>) | undefined;
-			override get connectors() {
-				return this.catalogVisible ? [{
-					name: 'mail',
-					displayName: 'Mail',
-					description: 'Search mail',
-					homepage: this.homepageOverride,
-					tags: [],
-					keywords: [],
-					capabilities: [],
-					representativeQueries: [],
-					connectionStatus: this.statusOverride ?? (connectedConnectors.has('mail') ? 'connected' as const : 'not_connected' as const),
-					connectionStatusDetail: this.statusDetailOverride,
-					scopes: [],
-					mcpServers: [],
-				}] : [];
-			}
-			override readonly connectedMcpServers = [];
-			override async connect(name: string, token: CancellationToken): Promise<void> {
-				this.connectCalls.push(name);
-				if (this.onConnect) {
-					return this.onConnect(name, token);
-				}
-				connectedConnectors.add(name);
-				connectorChanges.fire();
-			}
-			override async disconnect(name: string, token: CancellationToken): Promise<void> {
-				this.disconnectCalls.push(name);
-				if (this.onDisconnect) {
-					return this.onDisconnect(name, token);
-				}
-				connectedConnectors.delete(name);
-				connectorChanges.fire();
-				connectorDisconnected.fire(name);
-			}
-		}();
 		const harnessDescriptor: IHarnessDescriptor = {
 			id: 'test-harness',
 			label: 'Test Harness',
@@ -385,7 +317,6 @@ suite('CustomizationMarketplaceInstallService', () => {
 		instantiationService.stub(IPluginMarketplaceService, marketplaceService);
 		instantiationService.stub(IAgentPluginService, agentPluginService);
 		instantiationService.stub(IMcpWorkbenchService, mcpService);
-		instantiationService.stub(ICopilotConnectorsService, connectorsService);
 		const mcpGalleryManifestService = new class extends mock<IMcpGalleryManifestService>() {
 			customUrl = 'https://configured.registry.test';
 			defaultUrl: string | undefined = 'https://api.mcp.github.com';
@@ -413,7 +344,7 @@ suite('CustomizationMarketplaceInstallService', () => {
 		const service = store.add(instantiationService.createInstance(CustomizationMarketplaceInstallService));
 		return {
 			service, instantiationService, fileService, storageService, installedPlugins, marketplaceService, marketplaceChanges, agentPlugins, pluginService, mcpService, mcpChanges,
-			connectorsService, connectedConnectors, connectorChanges, connectorAccountChanges, connectorDisconnected, mcpGalleryManifestService, entitlementService, sentimentChanges, configurationService,
+			mcpGalleryManifestService, entitlementService, sentimentChanges, configurationService,
 			telemetryService, harnessService,
 		};
 	}
@@ -422,16 +353,6 @@ suite('CustomizationMarketplaceInstallService', () => {
 		configurationService.onDidChangeConfigurationEmitter.fire(new class extends mock<IConfigurationChangeEvent>() {
 			override affectsConfiguration(section: string): boolean { return section === key; }
 		}());
-	}
-
-	async function setSourcesEnabled(configurationService: TestConfigurationService, enabled: boolean, sourceIds = sources.map(source => source.id)): Promise<void> {
-		const changedSources = sources.filter(source => sourceIds.includes(source.id));
-		for (const source of changedSources) {
-			await configurationService.setUserConfiguration(source.enablementSetting, enabled);
-		}
-		for (const source of changedSources) {
-			fireConfigurationChange(configurationService, source.enablementSetting);
-		}
 	}
 
 	suite('source gates', () => {
@@ -494,31 +415,6 @@ suite('CustomizationMarketplaceInstallService', () => {
 				cancelledBeforeInstallerResolves: true,
 				sourceAvailableAfterPolicy: false,
 				trustChecks: [],
-			});
-		});
-
-		test('observes Connector state only while the experiment is enabled', async () => {
-			const fixture = await createFixture({ enabled: false });
-			const readListeners = () => ({
-				change: fixture.connectorChanges.hasListeners(),
-				account: fixture.connectorAccountChanges.hasListeners(),
-				disconnect: fixture.connectorDisconnected.hasListeners(),
-			});
-			const disabled = readListeners();
-
-			await fixture.configurationService.setUserConfiguration(CustomizationMarketplaceConfiguration.MarketplaceEnabled, true);
-			fireConfigurationChange(fixture.configurationService, CustomizationMarketplaceConfiguration.MarketplaceEnabled);
-			await fixture.configurationService.setUserConfiguration(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, true);
-			fireConfigurationChange(fixture.configurationService, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled);
-			const enabled = readListeners();
-
-			await fixture.configurationService.setUserConfiguration(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
-			fireConfigurationChange(fixture.configurationService, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled);
-
-			assert.deepStrictEqual({ disabled, enabled, disabledAgain: readListeners() }, {
-				disabled: { change: false, account: false, disconnect: false },
-				enabled: { change: true, account: true, disconnect: true },
-				disabledAgain: { change: false, account: false, disconnect: false },
 			});
 		});
 	});
@@ -1056,7 +952,7 @@ suite('CustomizationMarketplaceInstallService', () => {
 		});
 	});
 
-	test('routes gallery ownership to the provider while preserving connector state', async () => {
+	test('routes gallery ownership to the provider', async () => {
 		const provider = new class implements ICustomizationMarketplaceInstallProvider {
 			readonly onDidChange = Event.None;
 			getInstallations() { return Promise.resolve([]); }
@@ -1067,14 +963,11 @@ suite('CustomizationMarketplaceInstallService', () => {
 		}();
 		const fixture = await createFixture({ enabled: true, installProvider: provider });
 		fixture.mcpService.local = [mcpServer('io.example/demo', McpServerInstallState.Installed, 'io.example/demo', fixture.mcpGalleryManifestService.customUrl)];
-		fixture.connectedConnectors.add('mail');
-		fixture.connectorChanges.fire();
 		await timeout(0);
 
 		const gallery = fixture.service.getInstallState(galleryMcpResource());
-		const connector = fixture.service.getInstallState(connectorResource());
 
-		assert.deepStrictEqual([gallery.kind, connector.kind], ['unavailable', 'installed']);
+		assert.deepStrictEqual(gallery.kind, 'unavailable');
 	});
 
 	test('validates SDK-featured plugin marketplace trust before invoking the provider', async () => {
@@ -1492,7 +1385,7 @@ suite('CustomizationMarketplaceInstallService', () => {
 			}, {
 				state: 'installed',
 				installs: [plugin.plugin],
-				sourceNames: ['GitHub Feed', 'Copilot Connectors', 'Configured Plugin Marketplaces', plugin.plugin.marketplaceReference.displayLabel],
+				sourceNames: ['GitHub Feed', 'Configured Plugin Marketplaces', plugin.plugin.marketplaceReference.displayLabel],
 			});
 		});
 
@@ -1820,581 +1713,6 @@ suite('CustomizationMarketplaceInstallService', () => {
 			});
 		});
 
-	});
-
-	suite('Copilot connectors', () => {
-		test('unknown connection status can start an explicit Marketplace connection', async () => {
-			const fixture = await createFixture();
-			fixture.connectorsService.statusOverride = 'unknown';
-			const candidate = connectorResource();
-			const state = fixture.service.getInstallState(candidate);
-			fixture.connectorsService.onConnect = async name => {
-				fixture.connectorsService.statusOverride = undefined;
-				fixture.connectedConnectors.add(name);
-				fixture.connectorChanges.fire();
-			};
-			await fixture.service.install(candidate);
-			assert.deepStrictEqual({ state, connects: fixture.connectorsService.connectCalls, installed: fixture.service.getInstallState(candidate).kind }, {
-				state: { kind: 'available' },
-				connects: ['mail'],
-				installed: 'installed',
-			});
-		});
-
-		test('a connector left pending after authorization can be retried', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			fixture.connectorsService.statusOverride = 'pending';
-			const before = fixture.service.getInstallState(candidate);
-			const retry = new DeferredPromise<void>();
-			fixture.connectorsService.onConnect = async name => {
-				await retry.p;
-				fixture.connectorsService.statusOverride = undefined;
-				fixture.connectedConnectors.add(name);
-				fixture.connectorChanges.fire();
-			};
-
-			const first = fixture.service.install(candidate);
-			const second = fixture.service.install(candidate);
-			const during = fixture.service.getInstallState(candidate);
-			retry.complete();
-			await Promise.all([first, second]);
-
-			assert.deepStrictEqual({
-				before,
-				during,
-				connects: fixture.connectorsService.connectCalls,
-				installed: fixture.service.getInstallState(candidate).kind,
-			}, {
-				before: { kind: 'available' },
-				during: { kind: 'installing' },
-				connects: ['mail'],
-				installed: 'installed',
-			});
-		});
-
-		test('unavailable connectors cannot start an unactionable connection', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			fixture.connectorsService.statusOverride = 'error';
-			fixture.connectorsService.statusDetailOverride = 'unavailable';
-			const state = fixture.service.getInstallState(candidate);
-
-			await assert.rejects(fixture.service.install(candidate), /cannot be connected/);
-
-			assert.deepStrictEqual({
-				state,
-				connects: fixture.connectorsService.connectCalls,
-			}, {
-				state: { kind: 'unavailable', message: 'This connector cannot be connected while its status is \'Currently unavailable\'. Refresh and try again.' },
-				connects: [],
-			});
-		});
-
-		test('uninstalls through the connector lifecycle without SDK feed or registry access', async () => {
-			const fixture = await createFixture({ enabled: false, otherSourceEnabled: true });
-			const candidate = connectorResource();
-			await fixture.service.install(candidate);
-			const before = fixture.service.getInstallState(candidate);
-			await fixture.service.uninstall(candidate);
-			await fixture.service.uninstall(candidate);
-			assert.deepStrictEqual({
-				before,
-				disconnects: fixture.connectorsService.disconnectCalls,
-				registryLookups: fixture.mcpService.configuredGalleryLookups,
-				after: fixture.service.getInstallState(candidate),
-				recordedResources: recordedResources(fixture.service),
-			}, {
-				before: { kind: 'installed', target: connectorInstallationTarget },
-				disconnects: ['mail'],
-				registryLookups: [],
-				after: { kind: 'available' },
-				recordedResources: [],
-			});
-		});
-
-		test('a failed disconnect remains installed and can be retried', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			await fixture.service.install(candidate);
-			fixture.connectorsService.onDisconnect = async () => { throw new Error('Disconnect failed'); };
-			await assert.rejects(fixture.service.uninstall(candidate), /Disconnect failed/);
-			const failed = fixture.service.getInstallState(candidate);
-			fixture.connectorsService.onDisconnect = undefined;
-			await fixture.service.uninstall(candidate);
-			assert.deepStrictEqual({ failed, disconnects: fixture.connectorsService.disconnectCalls, after: fixture.service.getInstallState(candidate) }, {
-				failed: { kind: 'installed', target: connectorInstallationTarget }, disconnects: ['mail', 'mail'], after: { kind: 'available' },
-			});
-		});
-
-		for (const change of ['source disabled', 'AI hidden'] as const) {
-			test(`a pending disconnect is deduplicated and cancelled when ${change}`, async () => {
-				const fixture = await createFixture();
-				const candidate = connectorResource();
-				await fixture.service.install(candidate);
-				const disconnect = new DeferredPromise<void>();
-				let disconnectToken: CancellationToken | undefined;
-				fixture.connectorsService.onDisconnect = (_name, token) => {
-					disconnectToken = token;
-					return disconnect.p;
-				};
-				const pending = fixture.service.uninstall(candidate);
-				const joined = fixture.service.uninstall(candidate);
-				const cancelled = Promise.all([assert.rejects(pending, isCancellationError), assert.rejects(joined, isCancellationError)]);
-				const during = fixture.service.getInstallState(candidate);
-				if (change === 'source disabled') {
-					await setSourcesEnabled(fixture.configurationService, false, ['copilotConnectors']);
-					await setSourcesEnabled(fixture.configurationService, true, ['copilotConnectors']);
-				} else {
-					fixture.entitlementService.sentiment.hidden = true;
-					fixture.sentimentChanges.fire();
-					fixture.entitlementService.sentiment.hidden = false;
-					fixture.sentimentChanges.fire();
-				}
-				await disconnect.complete();
-				await cancelled;
-				assert.deepStrictEqual({
-					during,
-					cancelled: disconnectToken?.isCancellationRequested,
-					disconnects: fixture.connectorsService.disconnectCalls,
-					after: fixture.service.getInstallState(candidate),
-				}, {
-					during: { kind: 'uninstalling', target: connectorInstallationTarget },
-					cancelled: true,
-					disconnects: ['mail'],
-					after: { kind: 'installed', target: connectorInstallationTarget },
-				});
-			});
-		}
-
-		test('a connector record created during disconnect keeps the operation deduplicated', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			fixture.connectedConnectors.add('mail');
-			const disconnect = new DeferredPromise<void>();
-			fixture.connectorsService.onDisconnect = async name => {
-				await disconnect.p;
-				fixture.connectorDisconnected.fire(name);
-			};
-
-			const pending = fixture.service.uninstall(candidate);
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			const during = fixture.service.getInstallState(candidate);
-			const joined = fixture.service.uninstall(candidate);
-			disconnect.complete();
-			await Promise.all([pending, joined]);
-
-			assert.deepStrictEqual({
-				during,
-				disconnects: fixture.connectorsService.disconnectCalls,
-				recorded: recordedResources(fixture.service),
-			}, {
-				during: { kind: 'uninstalling', target: connectorInstallationTarget },
-				disconnects: ['mail'],
-				recorded: [],
-			});
-		});
-
-		test('uses the connector consent flow and records the account-scoped connection', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			const before = fixture.service.getInstallState(candidate);
-
-			await fixture.service.install(candidate);
-			await fixture.service.install(candidate);
-
-			assert.deepStrictEqual({
-				before,
-				connectCalls: fixture.connectorsService.connectCalls,
-				after: fixture.service.getInstallState(candidate),
-				recordedResources: recordedResources(fixture.service).map(resource => ({
-					sourceId: resource.sourceId,
-					identifier: resource.identifier,
-					installation: resource.installation,
-				})),
-				installationRecordCount: fixture.storageService.keys(StorageScope.PROFILE, StorageTarget.MACHINE).filter(key => key.includes('customizations.marketplace.installationRecord.v1')).length,
-			}, {
-				before: { kind: 'available' },
-				connectCalls: ['mail'],
-				after: { kind: 'installed', target: connectorInstallationTarget },
-				recordedResources: [{
-					sourceId: 'copilotConnectors',
-					identifier: 'mail',
-					installation: { kind: 'copilotConnector', name: 'mail' },
-				}],
-				installationRecordCount: 0,
-			});
-		});
-
-		test('retains a previously connected connector when it leaves the catalog', async () => {
-			const fixture = await createFixture();
-			await fixture.service.install(connectorResource());
-			fixture.connectorsService.catalogVisible = false;
-			fixture.connectorsService.connectionStateKnownOverride = false;
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			const beforeAuthoritativeCatalog = fixture.service.getInstallState(connectorResource());
-			fixture.connectorsService.connectionStateKnownOverride = true;
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			const recorded = recordedResources(fixture.service);
-			const state = fixture.service.getInstallState(recorded[0]);
-
-			assert.deepStrictEqual({
-				beforeAuthoritativeCatalog,
-				recorded: recorded.map(resource => resource.displayName),
-				state,
-			}, {
-				beforeAuthoritativeCatalog: { kind: 'checking', target: connectorInstallationTarget },
-				recorded: ['Mail'],
-				state: {
-					kind: 'missing',
-					target: connectorInstallationTarget,
-					repairUnavailableMessage: 'This connector is no longer available from the Copilot Connectors catalog.',
-				},
-			});
-		});
-
-		test('retains updated connector homepage and source links when the catalog disappears', async () => {
-			const fixture = await createFixture();
-			fixture.connectorsService.homepageOverride = 'https://amplitude.com/a/b';
-			await fixture.service.install({ ...connectorResource(), homepage: fixture.connectorsService.homepageOverride });
-			const updatedHomepage = 'https://amplitude.com/a%2Fb?query=x%26y';
-			fixture.connectorsService.homepageOverride = updatedHomepage;
-			const updated = Event.toPromise(Event.filter(fixture.service.onDidChange, () =>
-				recordedResources(fixture.service).some(resource => resource.homepage === updatedHomepage)));
-			fixture.connectorChanges.fire();
-			await updated;
-			fixture.connectorsService.catalogVisible = false;
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			const recorded = recordedResources(fixture.service)[0];
-
-			assert.deepStrictEqual({
-				homepage: recorded.homepage,
-				sourceUrl: recorded.url?.toString(),
-				state: fixture.service.getInstallState(recorded).kind,
-			}, {
-				homepage: updatedHomepage,
-				sourceUrl: 'https://docs.github.com/en/copilot/concepts/customizations/copilot-connectors',
-				state: 'missing',
-			});
-		});
-
-		test('records a connector that was already connected outside this workbench', async () => {
-			const fixture = await createFixture();
-			const recorded = Event.toPromise(Event.filter(fixture.service.onDidChange, () => recordedResources(fixture.service).some(resource => resource.identifier === 'mail')));
-			fixture.connectedConnectors.add('mail');
-			fixture.connectorChanges.fire();
-			await recorded;
-
-			assert.deepStrictEqual({
-				recorded: recordedResources(fixture.service).map(resource => resource.identifier),
-				state: fixture.service.getInstallState(connectorResource()),
-			}, {
-				recorded: ['mail'],
-				state: { kind: 'installed', target: connectorInstallationTarget },
-			});
-		});
-
-		test('restores an account-scoped connector record after service recreation', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			await fixture.service.install(candidate);
-			fixture.service.dispose();
-
-			const restored = store.add(fixture.instantiationService.createInstance(CustomizationMarketplaceInstallService));
-			if (!recordedResources(restored).some(resource => resource.identifier === 'mail')) {
-				await Event.toPromise(Event.filter(restored.onDidChange, () => recordedResources(restored).some(resource => resource.identifier === 'mail')));
-			}
-
-			assert.deepStrictEqual({
-				recorded: recordedResources(restored).map(resource => resource.identifier),
-				state: restored.getInstallState(candidate),
-			}, {
-				recorded: ['mail'],
-				state: { kind: 'installed', target: connectorInstallationTarget },
-			});
-		});
-
-		test('explicitly disconnecting a connector that left the catalog removes its record', async () => {
-			const fixture = await createFixture();
-			await fixture.service.install(connectorResource());
-			fixture.connectorsService.catalogVisible = false;
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			const recorded = recordedResources(fixture.service)[0];
-
-			await fixture.service.uninstall(recorded);
-
-			assert.deepStrictEqual({
-				disconnects: fixture.connectorsService.disconnectCalls,
-				recorded: recordedResources(fixture.service),
-			}, {
-				disconnects: [],
-				recorded: [],
-			});
-		});
-
-		test('disconnecting from another connector surface removes the record', async () => {
-			const fixture = await createFixture();
-			await fixture.service.install(connectorResource());
-
-			await fixture.connectorsService.disconnect('mail', CancellationToken.None);
-
-			assert.deepStrictEqual({
-				disconnects: fixture.connectorsService.disconnectCalls,
-				recorded: recordedResources(fixture.service),
-			}, {
-				disconnects: ['mail'],
-				recorded: [],
-			});
-		});
-
-		test('a not-found disconnect removes a stale connector record', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			await fixture.service.install(candidate);
-			fixture.connectedConnectors.delete('mail');
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			fixture.connectorsService.onDisconnect = async () => {
-				throw new CopilotConnectorsError('Not found', 404);
-			};
-
-			await fixture.service.uninstall(candidate);
-
-			assert.deepStrictEqual({
-				disconnects: fixture.connectorsService.disconnectCalls,
-				recorded: recordedResources(fixture.service),
-			}, {
-				disconnects: ['mail'],
-				recorded: [],
-			});
-		});
-
-		test('repairs a recorded connector by reconnecting it', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			await fixture.service.install(candidate);
-			fixture.connectedConnectors.delete('mail');
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			const before = fixture.service.getInstallState(candidate);
-
-			await fixture.service.repair(candidate);
-
-			assert.deepStrictEqual({
-				before,
-				connectCalls: fixture.connectorsService.connectCalls,
-				after: fixture.service.getInstallState(candidate),
-				recorded: recordedResources(fixture.service).map(resource => resource.identifier),
-			}, {
-				before: { kind: 'missing', target: connectorInstallationTarget, repairUnavailableMessage: undefined },
-				connectCalls: ['mail', 'mail'],
-				after: { kind: 'installed', target: connectorInstallationTarget },
-				recorded: ['mail'],
-			});
-		});
-
-		test('cancels a pending connector connection and restores the connect action', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			let operationToken: CancellationToken | undefined;
-			fixture.connectorsService.onConnect = async (_name, token) => new Promise<void>((_resolve, reject) => {
-				operationToken = token;
-				const listener = token.onCancellationRequested(() => {
-					listener.dispose();
-					reject(new CancellationError());
-				});
-			});
-
-			const install = fixture.service.install(candidate);
-			const during = fixture.service.getInstallState(candidate);
-			fixture.service.cancelConnectorOperation(candidate);
-			await assert.rejects(install, isCancellationError);
-
-			assert.deepStrictEqual({
-				during,
-				cancelled: operationToken?.isCancellationRequested,
-				after: fixture.service.getInstallState(candidate),
-				recorded: recordedResources(fixture.service),
-			}, {
-				during: { kind: 'installing' },
-				cancelled: true,
-				after: { kind: 'available' },
-				recorded: [],
-			});
-		});
-
-		test('cancels a pending connector repair and restores the disconnected state', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			await fixture.service.install(candidate);
-			fixture.connectedConnectors.delete('mail');
-			fixture.connectorChanges.fire();
-			await timeout(0);
-			let operationToken: CancellationToken | undefined;
-			fixture.connectorsService.onConnect = async (_name, token) => new Promise<void>((_resolve, reject) => {
-				operationToken = token;
-				const listener = token.onCancellationRequested(() => {
-					listener.dispose();
-					reject(new CancellationError());
-				});
-			});
-
-			const repair = fixture.service.repair(candidate);
-			assert.strictEqual(fixture.service.getInstallState(candidate).kind, 'repairing');
-			fixture.service.cancelConnectorOperation(candidate);
-			await assert.rejects(repair, isCancellationError);
-
-			assert.deepStrictEqual({
-				cancelled: operationToken?.isCancellationRequested,
-				state: fixture.service.getInstallState(candidate),
-			}, {
-				cancelled: true,
-				state: { kind: 'missing', target: connectorInstallationTarget, repairUnavailableMessage: undefined },
-			});
-		});
-
-		test('shows connector records only for the account that created them', async () => {
-			const fixture = await createFixture();
-			await fixture.service.install(connectorResource());
-			const originalAccount = recordedResources(fixture.service).map(resource => resource.identifier);
-
-			fixture.connectorsService.accountOverride = { providerId: 'github', accountName: 'hubot', enterprise: false };
-			fixture.connectorAccountChanges.fire();
-			const otherAccount = recordedResources(fixture.service);
-
-			fixture.connectorsService.accountOverride = { providerId: 'github', accountName: 'octocat', enterprise: false };
-			fixture.connectorAccountChanges.fire();
-
-			assert.deepStrictEqual({
-				originalAccount,
-				otherAccount,
-				restoredAccount: recordedResources(fixture.service).map(resource => resource.identifier),
-			}, {
-				originalAccount: ['mail'],
-				otherAccount: [],
-				restoredAccount: ['mail'],
-			});
-		});
-
-		test('hides persisted connector state while the experiment is disabled', async () => {
-			const fixture = await createFixture();
-			const candidate = connectorResource();
-			await fixture.service.install(candidate);
-
-			await fixture.configurationService.setUserConfiguration(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
-			fireConfigurationChange(fixture.configurationService, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled);
-			const disabled = {
-				recorded: recordedResources(fixture.service),
-				state: fixture.service.getInstallState(candidate),
-			};
-
-			await fixture.configurationService.setUserConfiguration(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, true);
-			fireConfigurationChange(fixture.configurationService, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled);
-
-			assert.deepStrictEqual({
-				disabled,
-				restoredRecords: recordedResources(fixture.service).map(resource => resource.identifier),
-				restoredState: fixture.service.getInstallState(candidate),
-			}, {
-				disabled: {
-					recorded: [],
-					state: { kind: 'unavailable', message: 'Enable the Copilot connectors experiment to connect this resource.' },
-				},
-				restoredRecords: ['mail'],
-				restoredState: { kind: 'installed', target: connectorInstallationTarget },
-			});
-		});
-
-		test('is unavailable when the connector experiment is disabled', async () => {
-			const fixture = await createFixture();
-			await fixture.configurationService.setUserConfiguration(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
-
-			const state = fixture.service.getInstallState(connectorResource());
-
-			assert.deepStrictEqual(state, { kind: 'unavailable', message: 'Enable the Copilot connectors experiment to connect this resource.' });
-		});
-
-		test('connector-only enablement permits consent without SDK feed or registry access', async () => {
-			const fixture = await createFixture({ enabled: false, otherSourceEnabled: true });
-			await fixture.service.install(connectorResource());
-			assert.deepStrictEqual({
-				publicState: fixture.service.getInstallState(resource()).kind,
-				connectorState: fixture.service.getInstallState(connectorResource()).kind,
-				connects: fixture.connectorsService.connectCalls,
-				registryLookups: fixture.mcpService.configuredGalleryLookups,
-			}, { publicState: 'unavailable', connectorState: 'installed', connects: ['mail'], registryLookups: [] });
-		});
-
-		test('disabling connectors cancels consent while the SDK feed setting stays enabled', async () => {
-			const fixture = await createFixture();
-			const consent = new DeferredPromise<void>();
-			let consentToken: CancellationToken | undefined;
-			fixture.connectorsService.onConnect = (_name, token) => {
-				consentToken = token;
-				return consent.p;
-			};
-			const pending = fixture.service.install(connectorResource());
-			const cancelled = assert.rejects(pending, isCancellationError);
-			await setSourcesEnabled(fixture.configurationService, false, ['copilotConnectors']);
-			await assert.rejects(fixture.service.install(connectorResource()), /Enable the Copilot connectors experiment/);
-			await consent.complete();
-			await cancelled;
-			const disabled = {
-				cancelled: consentToken?.isCancellationRequested,
-				state: fixture.service.getInstallState(connectorResource()).kind,
-				publicState: fixture.service.getInstallState(resource()).kind,
-				connects: [...fixture.connectorsService.connectCalls],
-			};
-			fixture.connectorsService.onConnect = undefined;
-			await setSourcesEnabled(fixture.configurationService, true, ['copilotConnectors']);
-			await fixture.service.install(connectorResource());
-			assert.deepStrictEqual({
-				disabled,
-				afterRetry: fixture.service.getInstallState(connectorResource()).kind,
-				connects: fixture.connectorsService.connectCalls,
-			}, {
-				disabled: { cancelled: true, state: 'unavailable', publicState: 'unavailable', connects: ['mail'] },
-				afterRetry: 'installed',
-				connects: ['mail', 'mail'],
-			});
-		});
-
-		test('connector observation has its own enablement lifetime', async () => {
-			const fixture = await createFixture();
-			const listening = [fixture.connectorChanges.hasListeners()];
-			await setSourcesEnabled(fixture.configurationService, false, ['copilotConnectors']);
-			listening.push(fixture.connectorChanges.hasListeners());
-			const publicStillObserved = fixture.mcpChanges.hasListeners();
-			await setSourcesEnabled(fixture.configurationService, true, ['copilotConnectors']);
-			listening.push(fixture.connectorChanges.hasListeners());
-			await setSourcesEnabled(fixture.configurationService, false);
-			listening.push(fixture.connectorChanges.hasListeners());
-			assert.deepStrictEqual({ listening, publicStillObserved, finalPublicObservation: fixture.mcpChanges.hasListeners() }, {
-				listening: [true, false, true, false], publicStillObserved: true, finalPublicObservation: false,
-			});
-		});
-
-		test('cancels connector authorization when AI features are hidden', async () => {
-			const fixture = await createFixture();
-			fixture.connectorsService.onConnect = async (_name, token) => new Promise<void>((_resolve, reject) => {
-				const listener = token.onCancellationRequested(() => {
-					listener.dispose();
-					reject(new CancellationError());
-				});
-			});
-			const install = fixture.service.install(connectorResource());
-			fixture.entitlementService.sentiment.hidden = true;
-			fixture.sentimentChanges.fire();
-
-			await assert.rejects(install, isCancellationError);
-
-			assert.deepStrictEqual(fixture.connectorsService.connectCalls, ['mail']);
-		});
 	});
 
 });

@@ -42,14 +42,13 @@ import { IAgentHostFilterService } from '../../common/agentHostFilter.js';
 import { ISessionComparisonService } from '../../common/sessionComparison.js';
 import { SessionsWindowChatsContribution } from '../views/sessionsWindowChats.js';
 import { ISessionsManagementService } from '../../common/sessionsManagement.js';
-import { EditorWindowAquariumService, EditorWindowCodeReviewService, EditorWindowCustomViewService, EditorWindowPinnedCanvasService, EditorWindowSideChatPlacementService } from './editorWindowNullServices.js';
+import { EditorWindowCodeReviewService, EditorWindowCustomViewService, EditorWindowPinnedCanvasService, EditorWindowSideChatPlacementService } from './editorWindowNullServices.js';
 import { EditorWindowAgentFeedbackService } from '../agentFeedback/editorWindowAgentFeedbackService.js';
 import { ISideChatPlacementService } from '../sideChatPlacement.js';
 import { ISessionsChatViewStateService, SessionsChatViewStateService } from '../chat/chatViewStateService.js';
 import { ISessionsChatBackgroundService, SessionsChatBackgroundService } from '../chatBackgroundService.js';
 import { INewSessionComposerService, NewSessionComposerService } from '../newSessionComposerService.js';
 import { IAgentFeedbackService } from '../agentFeedback.js';
-import { IAquariumService } from '../aquarium.js';
 import { ICodeReviewService } from '../codeReviewService.js';
 import { ISessionActivityBarActivityService, SessionActivityBarActivityService } from '../../common/sessionActivityBarActivityService.js';
 import { IDiffEditorOptionsService } from '../../../../services/editor/common/diffEditorOptionsService.js';
@@ -78,7 +77,6 @@ import { DefaultChatViewFactory } from '../chat/defaultChatViewFactory.js';
 import '../chatBackgroundActions.js';
 // The commands that the pull request and issue pills of its chats open them with
 import '../github/gitHubReferenceActions.js';
-import { INewChatVoiceTargetService, NewChatVoiceTargetService } from '../chat/newChatVoice.js';
 import { ISessionChatPillsDebugService, SessionChatPillsDebugService } from '../chat/sessionChatInputToolbarDebug.js';
 import { ISessionArchiveNudgeService, SessionArchiveNudgeService } from '../chat/sessionArchiveNudge.js';
 import { IWorktreeSuggestionService, WorktreeSuggestionService } from '../worktreeSuggestion/worktreeSuggestionService.js';
@@ -150,7 +148,6 @@ registerEditorWindowSessionsSingleton(IPinnedCanvasService, EditorWindowPinnedCa
 registerEditorWindowSessionsSingleton(ISideChatPlacementService, EditorWindowSideChatPlacementService, InstantiationType.Delayed);
 // Agent feedback on the changes of the chat the window shows, while its experimental setting is on
 registerEditorWindowSessionsSingleton(IAgentFeedbackService, EditorWindowAgentFeedbackService, InstantiationType.Delayed);
-registerEditorWindowSessionsSingleton(IAquariumService, EditorWindowAquariumService, InstantiationType.Delayed);
 registerEditorWindowSessionsSingleton(ICodeReviewService, EditorWindowCodeReviewService, InstantiationType.Delayed);
 registerEditorWindowSessionsSingleton(ISessionsChatViewStateService, SessionsChatViewStateService, InstantiationType.Delayed);
 registerEditorWindowSessionsSingleton(ISessionsChatBackgroundService, SessionsChatBackgroundService, InstantiationType.Delayed);
@@ -179,7 +176,6 @@ registerEditorWindowSessionsSingleton(IEditorWindowShownChatService, EditorWindo
 registerEditorWindowSessionsSingleton(ISessionHost, EditorWindowMainSessionHost, InstantiationType.Eager);
 // As the Agents window's, so that its chats show over the chat background the user picked
 registerEditorWindowSessionsSingleton(IChatViewFactory, DefaultChatViewFactory, InstantiationType.Delayed);
-registerEditorWindowSessionsSingleton(INewChatVoiceTargetService, NewChatVoiceTargetService, InstantiationType.Delayed);
 registerEditorWindowSessionsSingleton(ISessionChatPillsDebugService, SessionChatPillsDebugService, InstantiationType.Delayed);
 registerEditorWindowSessionsSingleton(ISessionArchiveNudgeService, SessionArchiveNudgeService, InstantiationType.Delayed);
 registerEditorWindowSessionsSingleton(IWorktreeSuggestionService, WorktreeSuggestionService, InstantiationType.Delayed);

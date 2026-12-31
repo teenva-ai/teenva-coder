@@ -4,9 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { resolveOTelConfig } from '../../common/otelConfig';
+import { createDefaultOTelConfig } from '../../common/otelConfig';
 import type { TraceContext } from '../../common/otelService';
-import { NodeOTelService } from '../otelServiceImpl';
+import { InMemoryOTelService } from '../inMemoryOTelService';
 
 /**
  * Tests for trace context propagation, specifically verifying that
@@ -14,23 +14,10 @@ import { NodeOTelService } from '../otelServiceImpl';
  * agent's trace via storeTraceContext / getStoredTraceContext / parentTraceContext.
  */
 describe('Trace Context Propagation', () => {
-	let service: NodeOTelService;
+	let service: InMemoryOTelService;
 
-	beforeAll(async () => {
-		const config = resolveOTelConfig({
-			env: {
-				'COPILOT_OTEL_ENABLED': 'true',
-				'COPILOT_OTEL_EXPORTER': 'console',
-			},
-			extensionVersion: '1.0.0',
-			sessionId: 'test-session',
-		});
-		service = new NodeOTelService(config);
-		// Wait for async SDK initialization — poll until _initialized
-		for (let i = 0; i < 50; i++) {
-			if ((service as any)._initialized) { break; }
-			await new Promise(r => setTimeout(r, 50));
-		}
+	beforeAll(() => {
+		service = new InMemoryOTelService(createDefaultOTelConfig());
 	});
 
 	afterAll(async () => {

@@ -165,9 +165,6 @@ export interface IRequestLogger {
 	onDidChangeRequests: Event<void>;
 	getRequests(): LoggedInfo[];
 	getRequestById(id: string): LoggedInfo | undefined;
-
-	enableWorkspaceEditTracing(): void;
-	disableWorkspaceEditTracing(): void;
 }
 
 export const enum LoggedRequestKind {

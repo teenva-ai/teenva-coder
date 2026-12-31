@@ -124,10 +124,7 @@ class InMemorySpanHandle implements ISpanHandle {
  * Uses Node.js AsyncLocalStorage for correct parent-child span propagation
  * across concurrent async operations (e.g., parallel tool calls, subagents).
  * Does NOT load the OTel SDK or export to any backend.
- *
- * Used when OTel external export is disabled (the default).
- * When OTel export IS enabled, NodeOTelService is used instead (which has
- * both in-memory tracking AND SDK-based export).
+ * Feeds the agent debug panel through onDidCompleteSpan / onDidEmitSpanEvent.
  */
 export class InMemoryOTelService implements IOTelService {
 	declare readonly _serviceBrand: undefined;

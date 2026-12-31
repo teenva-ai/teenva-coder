@@ -21,7 +21,6 @@ import { AgentSessionsModel, IAgentSession, isAgentSession, isAgentSessionsModel
 import { AgentSessionsService, IAgentSessionsService } from '../../../browser/agentSessions/agentSessionsService.js';
 import { AgentSessionsControl } from '../../../browser/agentSessions/agentSessionsControl.js';
 import { HoverPosition } from '../../../../../../base/browser/ui/hover/hoverWidget.js';
-import { IVoicePlaybackService } from '../../../common/voicePlaybackService.js';
 import { observableValue } from '../../../../../../base/common/observable.js';
 import { AgentSessionsFilter } from '../../../browser/agentSessions/agentSessionsFilter.js';
 import { ChatSessionRefreshReason, ChatSessionStatus, IChatSessionItemController, IChatSessionItem, IChatSessionItemsDelta, IChatSessionsService, localChatSessionType } from '../../../common/chatSessionsService.js';
@@ -99,10 +98,6 @@ suite('AgentSessions', () => {
 			instantiationService.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 				override readonly model = model;
 				override readonly onDidChangeSessionArchivedState = Event.None;
-			});
-			instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-				override readonly pendingResponseVersion = observableValue(this, 0);
-				override hasPendingResponse = () => false;
 			});
 			return disposables.add(instantiationService.createInstance(AgentSessionsControl, document.createElement('div'), {
 				source: 'test',

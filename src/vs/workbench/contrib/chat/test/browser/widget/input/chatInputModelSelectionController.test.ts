@@ -364,20 +364,20 @@ suite('ChatInputModelSelectionController', () => {
 	});
 
 	test('a selection made while the model is shown or applied supersedes the one being made', () => {
-		const fusion = model('copilot/auto');
-		const hydraFusion = model('copilot/hydrafusion');
+		const original = model('copilot/auto');
+		const replacement = model('copilot/replacement');
 		const modelChanges = disposables.add(new Emitter<string>());
 		const applied: string[] = [];
 		const intents = new Map<string | undefined, IIntendedModelSelection | undefined>();
-		const state: IRuntimeState = { models: [fusion, hydraFusion], sessionType: 'test', isEmpty: false, intents };
+		const state: IRuntimeState = { models: [original, replacement], sessionType: 'test', isEmpty: false, intents };
 		const controller = disposables.add(new ChatInputModelSelectionController(createRuntime(state, modelChanges, applied)));
 		const userSelections: { fromModelId: string; toModelId: string }[] = [];
 		disposables.add(controller.onDidChangeUserSelectedModel(event => userSelections.push(event)));
 		let normalizeOnShow = false;
 		disposables.add(autorun(reader => {
 			const shown = controller.currentModel.read(reader);
-			if (normalizeOnShow && shown?.identifier === fusion.identifier) {
-				controller.applyProgrammaticSelection(hydraFusion);
+			if (normalizeOnShow && shown?.identifier === original.identifier) {
+				controller.applyProgrammaticSelection(replacement);
 			}
 		}));
 		const snapshot = () => ({
@@ -389,118 +389,24 @@ suite('ChatInputModelSelectionController', () => {
 
 		controller.applySelection(model('copilot/other'), () => { }, true);
 		// The Agents window picker normalizes from inside the provider write, i.e. during `apply`.
-		controller.applySelection(fusion, () => {
-			controller.applyProgrammaticSelection(hydraFusion);
+		controller.applySelection(original, () => {
+			controller.applyProgrammaticSelection(replacement);
 			applied.push('store:auto');
 		}, true);
 		const afterUserPick = snapshot();
 		normalizeOnShow = true;
 		modelChanges.fire('test');
 		const afterReconcile = snapshot();
-		controller.syncFromConversationState(fusion, undefined, 'test', 'chat:one', false, ModelSelectionReason.RestoredChoice);
+		controller.syncFromConversationState(original, undefined, 'test', 'chat:one', false, ModelSelectionReason.RestoredChoice);
 		const afterRestore = snapshot();
 
 		assert.deepStrictEqual({ afterUserPick, afterReconcile, afterRestore, userSelections }, {
-			afterUserPick: { current: hydraFusion.identifier, reason: ModelSelectionReason.ProgrammaticSelection, intended: hydraFusion.identifier, applied: [hydraFusion.identifier, 'store:auto'] },
-			afterReconcile: { current: hydraFusion.identifier, reason: ModelSelectionReason.ProgrammaticSelection, intended: hydraFusion.identifier, applied: [] },
-			afterRestore: { current: hydraFusion.identifier, reason: ModelSelectionReason.ProgrammaticSelection, intended: hydraFusion.identifier, applied: [hydraFusion.identifier] },
-			userSelections: [{ fromModelId: 'copilot/other', toModelId: hydraFusion.identifier }],
+			afterUserPick: { current: replacement.identifier, reason: ModelSelectionReason.ProgrammaticSelection, intended: replacement.identifier, applied: [replacement.identifier, 'store:auto'] },
+			afterReconcile: { current: replacement.identifier, reason: ModelSelectionReason.ProgrammaticSelection, intended: replacement.identifier, applied: [] },
+			afterRestore: { current: replacement.identifier, reason: ModelSelectionReason.ProgrammaticSelection, intended: replacement.identifier, applied: [replacement.identifier] },
+			userSelections: [{ fromModelId: 'copilot/other', toModelId: replacement.identifier }],
 		});
 	});
-
-	test('a restored model missing from a transient catalog is reclaimed although its stand-in is shown as an equivalent', () => {
-		const restored = hostModel('agent-host-teenva:gpt-6.1-sol');
-		const hydraFusion = hostModel('agent-host-teenva:hydrafusion');
-		const fusion = hostModel('agent-host-teenva:auto');
-		const modelChanges = disposables.add(new Emitter<string>());
-		const applied: string[] = [];
-		const intents = new Map<string | undefined, IIntendedModelSelection | undefined>();
-		const state: IRuntimeState = { models: [restored, hydraFusion, fusion], sessionType: 'agent-host-teenva', isEmpty: false, intents };
-		const controller = disposables.add(new ChatInputModelSelectionController(createRuntime(state, modelChanges, applied)));
-		// The picker shows HydraFusion as Fusion at High whenever both are on offer.
-		const present = () => {
-			if (controller.currentModel.get()?.identifier === hydraFusion.identifier && state.models.includes(fusion)) {
-				controller.applyEquivalentSelection(fusion);
-			}
-		};
-		disposables.add(autorun(reader => {
-			controller.currentModel.read(reader);
-			present();
-		}));
-		disposables.add(modelChanges.event(present));
-		const snapshot = () => ({
-			current: controller.currentModel.get()?.identifier,
-			reason: controller.selectionReason,
-			intended: intents.get('chat:one')?.modelId,
-		});
-
-		controller.syncFromConversationState(restored, undefined, state.sessionType, 'chat:one');
-		// A CopilotClient restart briefly publishes only the synthetic HydraFusion entry.
-		state.models = [hydraFusion];
-		modelChanges.fire('test');
-		const duringRestart = snapshot();
-		// The full catalog returns, in an order where the picker re-presents the stand-in first.
-		state.models = [hydraFusion, fusion];
-		modelChanges.fire('test');
-		const beforeRestoredModel = snapshot();
-		state.models = [restored, hydraFusion, fusion];
-		modelChanges.fire('test');
-		const afterFullCatalog = snapshot();
-
-		assert.deepStrictEqual({ duringRestart, beforeRestoredModel, afterFullCatalog }, {
-			duringRestart: { current: hydraFusion.identifier, reason: ModelSelectionReason.FirstAvailable, intended: restored.identifier },
-			beforeRestoredModel: { current: fusion.identifier, reason: ModelSelectionReason.FirstAvailable, intended: restored.identifier },
-			afterFullCatalog: { current: restored.identifier, reason: ModelSelectionReason.SessionRestore, intended: restored.identifier },
-		});
-	});
-
-	test('an equivalent of the intended model moves the intent with its reason', () => {
-		const hydraFusion = model('copilot/hydrafusion');
-		const fusion = model('copilot/auto');
-		const modelChanges = disposables.add(new Emitter<string>());
-		const intents = new Map<string | undefined, IIntendedModelSelection | undefined>();
-		const controller = disposables.add(new ChatInputModelSelectionController(createRuntime({ models: [hydraFusion, fusion], sessionType: 'test', intents }, modelChanges, [])));
-
-		controller.applySelection(hydraFusion, () => { }, true);
-		controller.applyEquivalentSelection(fusion);
-
-		assert.deepStrictEqual({
-			current: controller.currentModel.get()?.identifier,
-			reason: controller.selectionReason,
-			intended: intents.get('chat:one') && { modelId: intents.get('chat:one')!.modelId, reason: intents.get('chat:one')!.reason },
-		}, {
-			current: fusion.identifier,
-			reason: ModelSelectionReason.UserSelection,
-			intended: { modelId: fusion.identifier, reason: ModelSelectionReason.UserSelection },
-		});
-	});
-
-	for (const source of ['configured', 'declared'] as const) {
-		test(`a ${source} default shown as an equivalent is not reapplied when the model list changes`, () => {
-			const hydraFusion = model('copilot/hydrafusion');
-			const fusion = model('copilot/auto');
-			const [selected, shown] = source === 'configured' ? [hydraFusion, fusion] : [fusion, hydraFusion];
-			const declared = { ...selected, metadata: { ...selected.metadata, isDefaultForLocation: { [ChatAgentLocation.Chat]: source === 'declared' } } };
-			const modelChanges = disposables.add(new Emitter<string>());
-			const applied: string[] = [];
-			const state: IRuntimeState = { models: [declared, shown], sessionType: 'test', configuredModel: source === 'configured' ? selected.identifier : undefined };
-			const controller = disposables.add(new ChatInputModelSelectionController(createRuntime(state, modelChanges, applied)));
-			disposables.add(autorun(reader => {
-				if (controller.currentModel.read(reader)?.identifier === selected.identifier) {
-					controller.applyEquivalentSelection(shown);
-				}
-			}));
-
-			controller.initialize(undefined);
-			modelChanges.fire('test');
-			modelChanges.fire('test');
-
-			assert.deepStrictEqual({ applied, reason: controller.selectionReason }, {
-				applied: [shown.identifier],
-				reason: source === 'configured' ? ModelSelectionReason.ConfiguredDefault : ModelSelectionReason.FirstAvailable,
-			});
-		});
-	}
 
 	test('refreshes selected model metadata when the same identifier is republished', () => {
 		const modelChanges = disposables.add(new Emitter<string>());

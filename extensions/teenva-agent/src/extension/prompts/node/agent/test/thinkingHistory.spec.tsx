@@ -5,7 +5,6 @@
 
 import { afterEach, beforeEach, expect, suite, test } from 'vitest';
 import type * as vscode from 'vscode';
-import { BlockedExtensionService, IBlockedExtensionService } from '../../../../../platform/chat/common/blockedExtensionService';
 import { IChatMLFetcher, IFetchMLOptions } from '../../../../../platform/chat/common/chatMLFetcher';
 import { ChatFetchResponseType, ChatLocation, ChatResponse, ChatResponses } from '../../../../../platform/chat/common/commonTypes';
 import { MockChatMLFetcher } from '../../../../../platform/chat/test/common/mockChatMLFetcher';
@@ -23,7 +22,6 @@ import { AsyncIterableObject } from '../../../../../util/vs/base/common/async';
 import { CancellationToken } from '../../../../../util/vs/base/common/cancellation';
 import { Event } from '../../../../../util/vs/base/common/event';
 import { DisposableStore } from '../../../../../util/vs/base/common/lifecycle';
-import { SyncDescriptor } from '../../../../../util/vs/platform/instantiation/common/descriptors';
 import { IInstantiationService } from '../../../../../util/vs/platform/instantiation/common/instantiation';
 import { LanguageModelChatToolMode, LanguageModelTextPart, LanguageModelToolResult } from '../../../../../vscodeTypes';
 import { resolveModelInfo } from '../../../../byok/common/byokProvider';
@@ -73,7 +71,6 @@ suite('Agent history preserves thinking across user turns', () => {
 
 	beforeEach(() => {
 		const services = store.add(createExtensionUnitTestingServices(store));
-		services.define(IBlockedExtensionService, new SyncDescriptor(BlockedExtensionService));
 		fetcher = new RequestCapturingChatMLFetcher();
 		services.define(IChatMLFetcher, fetcher);
 		accessor = store.add(services.createTestingAccessor());

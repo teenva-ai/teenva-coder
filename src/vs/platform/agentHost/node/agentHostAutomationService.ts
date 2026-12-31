@@ -49,7 +49,6 @@ import { getMcpServerCustomizations } from './shared/mcpCustomizationController.
 import { McpServerStatus, type AutomationSessionOrigin, type McpAuthRequirement } from '../common/state/protocol/channels-session/state.js';
 import type { IAgentHostMcpAuthenticationRequest } from '../common/agentHostExtensionProtocol.js';
 import { agentHostAutomationSessionOrigin, getAgentHostAutomationHistoryState, getAgentHostOneTimeRun, getAgentHostScheduledChat, usesAgentHostRelayWorkspaceGrants, withAgentHostAutomationHistoryState, withAgentHostOneTimeRun, withAgentHostRelayWorkspaceGrants, withAgentHostScheduledChat, type IAgentHostScheduledChat, type IAgentHostScheduledChatConversation } from '../common/meta/agentHostAutomationsMeta.js';
-import { readMcpServerConnectorName } from '../common/meta/mcpCustomizationMeta.js';
 
 const STORAGE_KEY = 'automations';
 const SCHEDULE_CURSORS_META_KEY = 'vscode.scheduleCursors';
@@ -1677,8 +1676,7 @@ export class AgentHostAutomationService extends Disposable implements IAgentHost
 			}
 		}
 		for (const server of servers) {
-			// Connector-owned servers use the session credential; an MCP token can never satisfy their challenge.
-			if (server.state?.kind !== McpServerStatus.AuthRequired || readMcpServerConnectorName(server) !== undefined) {
+			if (server.state?.kind !== McpServerStatus.AuthRequired) {
 				continue;
 			}
 			const { resource, requiredScopes, reason, oauthClient, description } = server.state;

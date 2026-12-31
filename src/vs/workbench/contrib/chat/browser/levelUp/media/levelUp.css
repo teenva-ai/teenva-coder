@@ -278,32 +278,6 @@
 	padding: var(--vscode-spacing-size40) var(--vscode-spacing-size160);
 }
 
-.level-up-editor .level-up-actions .monaco-button.level-up-connector-action {
-	/* A logo looks heavier than text, so the text side gets a bit more room */
-	padding-inline: var(--vscode-spacing-size100) var(--vscode-spacing-size120);
-}
-
-/* The logo of a connector, before the label of its action */
-.level-up-editor .level-up-action-icon {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: 16px;
-	height: 16px;
-	margin-right: var(--vscode-spacing-size60);
-}
-
-.level-up-editor .level-up-action-icon[hidden] {
-	display: none;
-}
-
-.level-up-editor .level-up-action-icon img {
-	width: 16px;
-	height: 16px;
-	border-radius: var(--vscode-cornerRadius-small);
-}
-
 /* The window of the illustration (456 × 274, see WINDOW in illustrationKit.ts), below a row for its playback button (PLAYBACK_ROW_HEIGHT in levelUpIllustration.ts). */
 .level-up-editor .level-up-illustration {
 	max-width: 720px;

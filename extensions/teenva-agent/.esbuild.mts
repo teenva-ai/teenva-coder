@@ -34,7 +34,7 @@ const baseBuildOptions = {
  * Playwright must ship with the extension (see packagedDependenciesByExtension in
  * build/lib/extensions.ts), but it cannot be inlined into the esbuild JS bundle:
  * playwright-core pulls optional chromium-bidi paths and fsevents .node binaries.
- * Keep them external here; the product pack copies the packages into node_modules/.
+ * Keep them external here; the product pack copies playwright-core into node_modules/.
  */
 const optionalNativeExternals = [
 	'playwright',
@@ -79,15 +79,6 @@ const baseNodeBuildOptions = {
 			disableStatsbeat: true
 		}))
 	},
-} satisfies esbuild.BuildOptions;
-
-const webviewBuildOptions = {
-	...baseBuildOptions,
-	platform: 'browser',
-	target: 'es2024', // Electron 34 -> Chrome 132 -> ES2024
-	entryPoints: [
-		{ in: 'src/extension/completions-core/vscode-node/extension/src/copilotPanel/webView/suggestionsPanelWebview.ts', out: 'suggestionsPanelWebview' },
-	],
 } satisfies esbuild.BuildOptions;
 
 const nodeExtHostTestGlobs = [
@@ -224,14 +215,6 @@ const webExtHostBuildOptions = {
 	]
 } satisfies esbuild.BuildOptions;
 
-const nodeExtHostSimulationTestOptions = {
-	...nodeExtHostBuildOptions,
-	outdir: '.vscode/extensions/test-extension/dist',
-	entryPoints: [
-		{ in: '.vscode/extensions/test-extension/main.ts', out: './simulation-extension' }
-	]
-} satisfies esbuild.BuildOptions;
-
 const nodeSimulationBuildOptions = {
 	...baseNodeBuildOptions,
 	entryPoints: [
@@ -362,9 +345,6 @@ async function main() {
 		const nodeSimulationWorkbenchUIContext = await esbuild.context(nodeSimulationWorkbenchUIBuildOptions);
 		contexts.push(nodeSimulationWorkbenchUIContext);
 
-		const nodeExtHostSimulationContext = await esbuild.context(nodeExtHostSimulationTestOptions);
-		contexts.push(nodeExtHostSimulationContext);
-
 		const typeScriptServerPluginContext = await esbuild.context(typeScriptServerPluginBuildOptions);
 		contexts.push(typeScriptServerPluginContext);
 
@@ -420,10 +400,8 @@ async function main() {
 			...(shippedBundlesOnly ? [] : [
 				esbuild.build(nodeSimulationBuildOptions),
 				esbuild.build(nodeSimulationWorkbenchUIBuildOptions),
-				esbuild.build(nodeExtHostSimulationTestOptions),
 			]),
 			esbuild.build(typeScriptServerPluginBuildOptions),
-			esbuild.build(webviewBuildOptions),
 		]);
 
 		// Run postinstall to copy static build assets (wasm, tiktoken, cli) to dist/.

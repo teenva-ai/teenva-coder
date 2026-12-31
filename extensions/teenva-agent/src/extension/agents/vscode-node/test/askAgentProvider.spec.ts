@@ -188,7 +188,7 @@ suite('AskAgentProvider', () => {
 			eventFired = true;
 		});
 
-		await mockConfigurationService.setConfig(ConfigKey.Advanced.FeedbackOnChange, true);
+		await mockConfigurationService.setConfig(ConfigKey.Advanced.NotebookSummaryExperimentEnabled, true);
 
 		assert.equal(eventFired, false);
 	});

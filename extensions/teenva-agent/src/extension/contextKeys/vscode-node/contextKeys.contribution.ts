@@ -8,7 +8,6 @@ import { TokenErrorReason } from '../../../platform/authentication/common/copilo
 import { ContactSupportError, EnterpriseManagedError, GitHubLoginFailedError, InvalidTokenError, NotSignedUpError, RateLimitedError, SubscriptionExpiredError } from '../../../platform/authentication/vscode-node/copilotTokenManager';
 import { SESSION_LOGIN_MESSAGE } from '../../../platform/authentication/vscode-node/session';
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
-import { IExperimentationService } from '../../../platform/telemetry/common/nullExperimentationService';
 import { IEnvService } from '../../../platform/env/common/envService';
 import { ILogService } from '../../../platform/log/common/logService';
 import { ITelemetryService } from '../../../platform/telemetry/common/telemetry';
@@ -36,15 +35,12 @@ const showLogViewContextKey = `teenva.agent.chat.showLogView`;
 const debugReportFeedbackContextKey = 'teenva.agent.debugReportFeedback';
 
 const previewFeaturesDisabledContextKey = 'teenva.agent.previewFeaturesDisabled';
-const blackbirdExternalIndexingDisabledContextKey = 'teenva.agent.blackbirdExternalIndexingDisabled';
 
 const clientByokEnabledContextKey = 'teenva.agent.clientByokEnabled';
 
 const debugContextKey = 'teenva.agent.chat.debug';
 
 const missingPermissiveSessionContextKey = 'teenva.agent.auth.missingPermissiveSession';
-
-const sessionSearchEnabledContextKey = 'teenva.agent.sessionSearch.enabled';
 
 export class ContextKeysContribution extends Disposable {
 
@@ -59,7 +55,6 @@ export class ContextKeysContribution extends Disposable {
 		@ILogService private readonly _logService: ILogService,
 		@IConfigurationService private readonly _configService: IConfigurationService,
 		@IEnvService private readonly _envService: IEnvService,
-		@IExperimentationService private readonly _expService: IExperimentationService
 	) {
 		super();
 
@@ -83,11 +78,6 @@ export class ContextKeysContribution extends Disposable {
 		const debugReportFeedback = this._configService.getConfigObservable(ConfigKey.TeamInternal.DebugReportFeedback);
 		this._register(autorun(reader => {
 			commands.executeCommand('setContext', debugReportFeedbackContextKey, debugReportFeedback.read(reader));
-		}));
-
-		const sessionSearchEnabled = this._configService.getExperimentBasedConfigObservable(ConfigKey.LocalIndexEnabled, this._expService);
-		this._register(autorun(reader => {
-			commands.executeCommand('setContext', sessionSearchEnabledContextKey, sessionSearchEnabled.read(reader));
 		}));
 	}
 
@@ -205,15 +195,6 @@ export class ContextKeysContribution extends Disposable {
 		}
 	}
 
-	private async _updateBlackbirdExternalIndexingDisabledContext() {
-		try {
-			const copilotToken = await this._authenticationService.getCopilotToken();
-			commands.executeCommand('setContext', blackbirdExternalIndexingDisabledContextKey, !copilotToken.isBlackbirdExternalIndexingEnabled());
-		} catch (e) {
-			commands.executeCommand('setContext', blackbirdExternalIndexingDisabledContextKey, undefined);
-		}
-	}
-
 	private async _updateClientByokEnabledContext() {
 		const hasGitHubSession = !!this._authenticationService.anyGitHubSession;
 		try {
@@ -251,7 +232,6 @@ export class ContextKeysContribution extends Disposable {
 	private _onCopilotTokenChange() {
 		this._updateQuotaExceededContext();
 		this._updatePreviewFeaturesDisabledContext();
-		this._updateBlackbirdExternalIndexingDisabledContext();
 		this._updateClientByokEnabledContext();
 		this._updateShowLogViewContext();
 	}

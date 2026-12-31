@@ -3,15 +3,11 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 import * as vscode from 'vscode';
-import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
 import { IChatAgentService, defaultAgentName, editingSessionAgentEditorName, editingSessionAgentName, editsAgentName, getChatParticipantIdFromName, notebookEditorAgentName, terminalAgentName, vscodeAgentName } from '../../../platform/chat/common/chatAgents';
-import { IChatQuotaService } from '../../../platform/chat/common/chatQuotaService';
 import { IChatSessionService } from '../../../platform/chat/common/chatSessionService';
 import { IInteractionService } from '../../../platform/chat/common/interactionService';
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
-import { isAutoExplainabilityHidden } from '../../../platform/endpoint/node/autoChatEndpoint';
-import { IAutomodeService, reportAutoModeRouting } from '../../../platform/endpoint/node/automodeService';
 import { IExperimentationService } from '../../../platform/telemetry/common/nullExperimentationService';
 import { ITelemetryService } from '../../../platform/telemetry/common/telemetry';
 import { ChatExtPerfMark, clearChatExtMarks, markChatExt } from '../../../util/common/performance';
@@ -19,10 +15,8 @@ import { DisposableStore, IDisposable } from '../../../util/vs/base/common/lifec
 import { autorun } from '../../../util/vs/base/common/observableInternal';
 import { generateUuid } from '../../../util/vs/base/common/uuid';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
-import { ChatRequest } from '../../../vscodeTypes';
 import { Intent, agentsToCommands } from '../../common/constants';
-import { ICopilotChatResultIn } from '../../prompt/common/conversation';
-import { getSwitchToAutoOnRateLimitConfirmation, isContinueOnError } from '../../prompt/common/specialRequestTypes';
+import { isContinueOnError } from '../../prompt/common/specialRequestTypes';
 import { ChatParticipantRequestHandler } from '../../prompt/node/chatParticipantRequestHandler';
 import { IFeedbackReporter } from '../../prompt/node/feedbackReporter';
 import { IPromptCategorizerService } from '../../prompt/node/promptCategorizer';
@@ -54,16 +48,13 @@ class ChatAgents implements IDisposable {
 	private additionalWelcomeMessage: vscode.MarkdownString | undefined;
 
 	constructor(
-		@IAuthenticationService private readonly authenticationService: IAuthenticationService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
 		@IUserFeedbackService private readonly userFeedbackService: IUserFeedbackService,
 		@IEndpointProvider private readonly endpointProvider: IEndpointProvider,
 		@IFeedbackReporter private readonly feedbackReporter: IFeedbackReporter,
 		@IInteractionService private readonly interactionService: IInteractionService,
-		@IChatQuotaService private readonly _chatQuotaService: IChatQuotaService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@IExperimentationService private readonly experimentationService: IExperimentationService,
-		@IAutomodeService private readonly automodeService: IAutomodeService,
 		@IPromptCategorizerService private readonly promptCategorizerService: IPromptCategorizerService,
 		@ITelemetryService private readonly telemetryService: ITelemetryService,
 		@IChatSessionService chatSessionService: IChatSessionService,
@@ -168,11 +159,11 @@ class ChatAgents implements IDisposable {
 
 You can also ask me questions about your editor selection by [starting an inline chat session](command:inlineChat.start).
 
-Learn more about [GitHub Copilot](https://docs.github.com/copilot/using-github-copilot/getting-started-with-github-copilot?tool=vscode&utm_source=editor&utm_medium=chat-panel&utm_campaign=2024q3-em-MSFT-getstarted) in [Visual Studio Code](https://code.visualstudio.com/docs/copilot/overview). Or explore the [Copilot walkthrough](command:teenva.agent.open.walkthrough).`,
+Learn more about [GitHub Copilot](https://docs.github.com/copilot/using-github-copilot/getting-started-with-github-copilot?tool=vscode&utm_source=editor&utm_medium=chat-panel&utm_campaign=2024q3-em-MSFT-getstarted) in [Visual Studio Code](https://code.visualstudio.com/docs/copilot/overview).`,
 			comment: `{Locked='](command:inlineChat.start)'}`
 		});
 		const markdownString = new vscode.MarkdownString(helpPostfix);
-		markdownString.isTrusted = { enabledCommands: ['inlineChat.start', 'teenva.agent.open.walkthrough'] };
+		markdownString.isTrusted = { enabledCommands: ['inlineChat.start'] };
 		defaultAgent.helpTextPostfix = markdownString;
 
 		defaultAgent.additionalWelcomeMessage = this.additionalWelcomeMessage;
@@ -210,34 +201,20 @@ Learn more about [GitHub Copilot](https://docs.github.com/copilot/using-github-c
 					clearChatExtMarks(request.sessionId);
 				}
 			}
-			// Tier attribution is needed even when the routing row is hidden.
-			const autoRouting = reportAutoModeRouting(request, stream, this.automodeService, token, request.location2 === undefined && !isAutoExplainabilityHidden(this.experimentationService));
-			stream = autoRouting.stream;
 			try {
-				// If we need to switch to the base model, this function will handle it
-				// Otherwise it just returns the same request passed into it
-				const switched = await this.switchToBaseModel(request, stream);
-				if (switched !== request) {
-					// The turn no longer runs on Auto, so its edits are not Auto's to attribute.
-					autoRouting.clearTier();
-				}
-				request = switched;
+				// Resolve the endpoint early so the provider records the main agent model before background requests.
+				await this.endpointProvider.getChatEndpoint(request);
 
-				// Handle switch-to-auto confirmation button clicks from rate limit errors
-				const switchToAutoConfirmation = getSwitchToAutoOnRateLimitConfirmation(request);
-				if (switchToAutoConfirmation) {
-					const action = switchToAutoConfirmation.alwaysSwitchToAuto ? 'switchToAutoAlways' : 'switchToAuto';
+				// Handle try-again button clicks from rate limit errors
+				if (isContinueOnError(request)) {
 					/* __GDPR__
 						"chatRateLimitAction" : {
 							"owner": "lramos15",
 							"comment": "Tracks which action users take when rate limited",
-							"action": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "The action taken: switchToAuto, switchToAutoAlways, tryAgain, or autoSwitch." },
+							"action": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "The action taken: tryAgain." },
 							"modelId": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "The model ID the user was rate limited on." }
 						}
 					*/
-					this.telemetryService.sendMSFTTelemetryEvent('chatRateLimitAction', { action, modelId: request.model?.id });
-					request = await this.switchToAutoModel(request, stream, switchToAutoConfirmation.alwaysSwitchToAuto);
-				} else if (isContinueOnError(request)) {
 					this.telemetryService.sendMSFTTelemetryEvent('chatRateLimitAction', { action: 'tryAgain', modelId: request.model?.id });
 				}
 
@@ -267,79 +244,12 @@ Learn more about [GitHub Copilot](https://docs.github.com/copilot/using-github-c
 
 				const handler = this.instantiationService.createInstance(ChatParticipantRequestHandler, context.history, request, stream, token, { agentName: name, agentId: id, intentId }, () => context.yieldRequested, telemetryMessageId);
 
-				let result = await handler.getResult();
-
-				// Auto-retry with Auto model when the setting is enabled and the handler signals it
-				if ((result as ICopilotChatResultIn).metadata?.shouldAutoSwitchToAuto) {
-					const previousModelId = request.model?.id;
-					const switchedRequest = await this.switchToAutoModel(request, stream, false);
-					if (switchedRequest.model?.id !== previousModelId) {
-						this.telemetryService.sendMSFTTelemetryEvent('chatRateLimitAction', { action: 'autoSwitch', modelId: previousModelId });
-						request = switchedRequest;
-						const retryHandler = this.instantiationService.createInstance(ChatParticipantRequestHandler, context.history, request, stream, token, { agentName: name, agentId: id, intentId }, () => context.yieldRequested, telemetryMessageId);
-						result = await retryHandler.getResult();
-					}
-				}
-
-				return result;
+				return await handler.getResult();
 			} finally {
-				autoRouting.dispose();
 				markChatExt(request.sessionId, ChatExtPerfMark.DidHandleParticipant);
 				clearChatExtMarks(request.sessionId);
 			}
 		};
-	}
-
-	private async switchToBaseModel(request: vscode.ChatRequest, stream: vscode.ChatResponseStream): Promise<ChatRequest> {
-		const endpoint = await this.endpointProvider.getChatEndpoint(request);
-		// If it has a 0x multipler, it's free so don't switch them. If it's BYOK, it's free so don't switch them.
-		if (endpoint.multiplier === 0 || request.model.vendor !== 'copilot' || endpoint.multiplier === undefined) {
-			return request;
-		}
-		if (this._chatQuotaService.additionalUsageEnabled || !this._chatQuotaService.quotaExhausted) {
-			return request;
-		}
-		const baseEndpoint = await this.endpointProvider.getChatEndpoint('copilot-utility');
-		const baseLmModel = (await vscode.lm.selectChatModels({ id: baseEndpoint.model, family: baseEndpoint.family, vendor: 'copilot' }))[0];
-		if (!baseLmModel) {
-			return request;
-		}
-		request = { ...request, model: baseLmModel };
-		if (request.subAgentInvocationId === undefined) {
-			// A subagent runs inside the main request; changing the picker there would flip every widget mid-turn.
-			await vscode.commands.executeCommand('workbench.action.chat.changeModel', { vendor: baseLmModel.vendor, id: baseLmModel.id, family: baseLmModel.family });
-		}
-		// Switch to the base model and show a warning
-		let messageString: vscode.MarkdownString;
-		if (this.authenticationService.copilotToken?.isIndividual) {
-			messageString = new vscode.MarkdownString(vscode.l10n.t({
-				message: 'You have reached your additional budget limit for this month. We have automatically switched you to {0} which is included with your plan. [Manage Budget]({1}) to keep going.',
-				args: [baseEndpoint.name, 'command:chat.enableAdditionalUsage'],
-				// To make sure the translators don't break the link
-				comment: [`{Locked=']({'}`]
-			}));
-			messageString.isTrusted = { enabledCommands: ['chat.enableAdditionalUsage'] };
-		} else {
-			messageString = new vscode.MarkdownString(vscode.l10n.t('You have reached your additional budget limit for this month. We have automatically switched you to {0} which is included with your plan. To manage budget, contact your organization admin.', baseEndpoint.name));
-		}
-		stream.warning(messageString);
-		return request;
-	}
-
-	private async switchToAutoModel(request: vscode.ChatRequest, stream: vscode.ChatResponseStream, alwaysSwitchToAuto: boolean): Promise<ChatRequest> {
-		const autoModel = (await vscode.lm.selectChatModels({ id: 'auto', vendor: 'copilot' }))[0];
-		if (!autoModel) {
-			return request;
-		}
-		request = { ...request, model: autoModel };
-		if (request.subAgentInvocationId === undefined) {
-			await vscode.commands.executeCommand('workbench.action.chat.changeModel', { vendor: autoModel.vendor, id: autoModel.id, family: autoModel.family });
-		}
-		if (alwaysSwitchToAuto) {
-			await vscode.workspace.getConfiguration('teenva.agent').update('chat.rateLimitAutoSwitchToAuto', true, vscode.ConfigurationTarget.Global);
-		}
-		stream.warning(new vscode.MarkdownString(vscode.l10n.t('You were rate-limited on the selected model. Switching to Auto and retrying your request.')));
-		return request;
 	}
 
 }

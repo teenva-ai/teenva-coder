@@ -9,7 +9,7 @@ import { IChatHookService } from '../../../../platform/chat/common/chatHookServi
 import { ChatFetchResponseType } from '../../../../platform/chat/common/commonTypes';
 import { IEndpointProvider } from '../../../../platform/endpoint/common/endpointProvider';
 import { NoopOTelService } from '../../../../platform/otel/common/noopOtelService';
-import { resolveOTelConfig } from '../../../../platform/otel/common/otelConfig';
+import { createDefaultOTelConfig } from '../../../../platform/otel/common/otelConfig';
 import { IOTelService } from '../../../../platform/otel/common/otelService';
 import { CancellationToken } from '../../../../util/vs/base/common/cancellation';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
@@ -78,7 +78,7 @@ beforeEach(() => {
 	hooks = new MockChatHookService();
 	const services = disposables.add(createExtensionUnitTestingServices());
 	services.define(IChatHookService, hooks);
-	services.define(IOTelService, new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'test' })));
+	services.define(IOTelService, new NoopOTelService(createDefaultOTelConfig()));
 	reviewRequests = [];
 	reviewReply = async () => ({ type: ChatFetchResponseType.Success, value: 'No findings.' });
 	services.define(IEndpointProvider, {

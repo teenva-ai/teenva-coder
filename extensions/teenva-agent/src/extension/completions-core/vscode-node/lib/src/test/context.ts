@@ -14,7 +14,6 @@ import { createExtensionTestingServices } from '../../../../../test/vscode-node/
 import { CompletionsTelemetryServiceBridge, ICompletionsTelemetryService } from '../../../bridge/src/completionsTelemetryServiceBridge';
 import { DocumentContext } from '../../../types/src';
 import { ICompletionsCopilotTokenManager } from '../auth/copilotTokenManager';
-import { ICompletionsCitationManager, NoOpCitationManager } from '../citationManager';
 import { CompletionNotifier, ICompletionsNotifierService } from '../completionNotifier';
 import {
 	DefaultsOnlyConfigProvider, ICompletionsConfigProvider,
@@ -85,7 +84,6 @@ export function _createBaselineContext(serviceCollection: TestingServiceCollecti
 	serviceCollection.define(ICompletionsLastGhostText, new LastGhostText());
 	serviceCollection.define(ICompletionsCurrentGhostText, new CurrentGhostText());
 	serviceCollection.define(ICompletionsStatusReporter, new NoOpStatusReporter());
-	serviceCollection.define(ICompletionsCitationManager, new NoOpCitationManager());
 	serviceCollection.define(ICompletionsNotificationSender, new TestNotificationSender());
 	serviceCollection.define(ICompletionsTelemetryReporters, new TelemetryReporters());
 	serviceCollection.define(ICompletionsCopilotTokenManager, new FakeCopilotTokenManager());

@@ -8,7 +8,6 @@ import { KeyCode, KeyMod } from '../../../../../base/common/keyCodes.js';
 import { DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { MarshalledId } from '../../../../../base/common/marshallingIds.js';
 import { basename } from '../../../../../base/common/resources.js';
-import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { assertType } from '../../../../../base/common/types.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { ServicesAccessor } from '../../../../../editor/browser/editorExtensions.js';
@@ -31,11 +30,9 @@ import { IChatViewTitleActionContext } from '../../common/actions/chatActions.js
 import { ChatContextKeyExprs, ChatContextKeys } from '../../common/actions/chatContextKeys.js';
 import { buildCustomAgentHandoffsInfo, getHandoffId, IChatMode, IChatModeService, IChatModes } from '../../common/chatModes.js';
 import { reportChatModeChange } from '../../common/chatModeTelemetry.js';
-import { chatVariableLeader } from '../../common/requestParser/chatParserTypes.js';
 import { ChatStopCancellationNoopClassification, ChatStopCancellationNoopEvent, ChatStopCancellationNoopEventName, IChatService } from '../../common/chatService/chatService.js';
 import { ChatAgentLocation, ChatConfiguration, ChatModeKind } from '../../common/constants.js';
 import { ILanguageModelChatMetadata } from '../../common/languageModels.js';
-import { ILanguageModelToolsService } from '../../common/tools/languageModelToolsService.js';
 import { getAgentHostProviderForTelemetry, IChatSessionsService } from '../../common/chatSessionsService.js';
 import { getChatSessionType } from '../../common/model/chatUri.js';
 import { type IChatAcceptInputOptions, IChatWidget, IChatWidgetService } from '../chat.js';
@@ -241,6 +238,7 @@ export class ChatSubmitAction extends SubmitAction {
 					ChatContextKeys.withinEditSessionDiff.negate(),
 				),
 				primary: KeyCode.Enter,
+				secondary: [KeyMod.CtrlCmd | KeyCode.Enter],
 				weight: KeybindingWeight.EditorContrib
 			},
 			menu: [
@@ -750,54 +748,6 @@ class SubmitWithoutDispatchingAction extends Action2 {
 	}
 }
 
-export class ChatSubmitWithCodebaseAction extends Action2 {
-	static readonly ID = 'workbench.action.chat.submitWithCodebase';
-
-	constructor() {
-		const precondition = ContextKeyExpr.and(
-			ChatContextKeys.inputHasText,
-			whenNotInProgress,
-		);
-
-		super({
-			id: ChatSubmitWithCodebaseAction.ID,
-			title: localize2('actions.chat.submitWithCodebase', "Send with {0}", `${chatVariableLeader}codebase`),
-			precondition,
-			keybinding: {
-				when: ChatContextKeys.inChatInput,
-				primary: KeyMod.CtrlCmd | KeyCode.Enter,
-				weight: KeybindingWeight.EditorContrib
-			},
-		});
-	}
-
-	run(accessor: ServicesAccessor, ...args: unknown[]) {
-		const context = args[0] as IChatExecuteActionContext | undefined;
-
-		const widgetService = accessor.get(IChatWidgetService);
-		const widget = context?.widget ?? widgetService.lastFocusedWidget;
-		if (!widget || widget.isTranscriptProgressActive) {
-			return;
-		}
-
-		const languageModelToolsService = accessor.get(ILanguageModelToolsService);
-		const codebaseTool = languageModelToolsService.getToolByName('codebase');
-		if (!codebaseTool) {
-			return;
-		}
-
-		widget.input.attachmentModel.addContext({
-			id: codebaseTool.id,
-			name: codebaseTool.displayName ?? '',
-			fullName: codebaseTool.displayName ?? '',
-			value: undefined,
-			icon: ThemeIcon.isThemeIcon(codebaseTool.icon) ? codebaseTool.icon : undefined,
-			kind: 'tool'
-		});
-		widget.acceptInput();
-	}
-}
-
 class SendToNewChatAction extends Action2 {
 	constructor() {
 		const precondition = ChatContextKeys.inputHasText;
@@ -1135,7 +1085,6 @@ export function registerChatExecuteActions(): DisposableStore {
 	store.add(registerAction2(SubmitWithoutDispatchingAction));
 	store.add(registerAction2(CancelAction));
 	store.add(registerAction2(SendToNewChatAction));
-	store.add(registerAction2(ChatSubmitWithCodebaseAction));
 	store.add(registerAction2(ToggleChatModeAction));
 	store.add(registerAction2(SwitchToNextModelAction));
 	store.add(registerAction2(SwitchToNextPinnedModelAction));

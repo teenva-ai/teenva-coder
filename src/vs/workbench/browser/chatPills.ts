@@ -712,11 +712,6 @@ export class ChatPillsWidget extends Disposable {
 		return this._getPillViewItems().flatMap(viewItem => viewItem.buttonElement ? [viewItem.buttonElement] : []);
 	}
 
-	/** Returns the rendered item for each pill, which spans its button and any segments joined to it. */
-	getPillItemElements(): readonly HTMLElement[] {
-		return this._getPillViewItems().flatMap(viewItem => viewItem.buttonElement && viewItem.element ? [viewItem.element] : []);
-	}
-
 	private _getPillViewItems(): readonly ChatPillActionViewItemBase[] {
 		const viewItems: ChatPillActionViewItemBase[] = [];
 		for (let index = 0; index < this._toolbar.getItemsLength(); index++) {

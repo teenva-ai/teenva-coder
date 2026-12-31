@@ -22,7 +22,6 @@ import { extUri } from '../../../../../base/common/resources.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { Range } from '../../../../../editor/common/core/range.js';
-import { IAccessibilityService } from '../../../../../platform/accessibility/common/accessibility.js';
 import { IAgentHostConnectionsService } from '../../../../../platform/agentHost/common/agentHostConnectionsService.js';
 import { IExtensionRemoteAgentHostsService } from '../../../../../platform/agentHost/common/extensionRemoteAgentHosts.js';
 import { IMissionControlEnvironmentService } from '../../../../../platform/agentHost/common/missionControlEnvironment.js';
@@ -39,10 +38,7 @@ import { TestConfigurationService } from '../../../../../platform/configuration/
 import { ContextKeyExpr, IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
 import { IContextViewService } from '../../../../../platform/contextview/browser/contextView.js';
 import { ContextViewService } from '../../../../../platform/contextview/browser/contextViewService.js';
-import { ICustomizationMarketplaceResource } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceService.js';
-import { CustomizationMarketplaceConfiguration, CustomizationMarketplaceSources } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
-import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
-import { HoverService } from '../../../../../platform/hover/browser/hoverService.js';
+import { CustomizationMarketplaceConfiguration } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
 import { IKeybindingService } from '../../../../../platform/keybinding/common/keybinding.js';
 import { KeybindingsRegistry } from '../../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { MockKeybindingService } from '../../../../../platform/keybinding/test/common/mockKeybindingService.js';
@@ -56,14 +52,9 @@ import { IRequestService } from '../../../../../platform/request/common/request.
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { IChatTipProvider, IChatTipService } from '../../../../../workbench/contrib/chat/browser/chatTipService.js';
 import { extractCommandIds, TIP_CATALOG } from '../../../../../workbench/contrib/chat/browser/chatTipCatalog.js';
-import { IChatPetService } from '../../../../../workbench/contrib/chat/browser/chatPetService.js';
 import { ChatSpeechToTextState, IChatSpeechToTextService } from '../../../../../workbench/contrib/chat/browser/speechToText/chatSpeechToTextService.js';
-import { IMicCaptureService } from '../../../../../workbench/contrib/chat/browser/voiceClient/micCaptureService.js';
-import { ITtsPlaybackService } from '../../../../../workbench/contrib/chat/browser/voiceClient/ttsPlaybackService.js';
-import { IVoiceSessionController } from '../../../../../workbench/contrib/chat/browser/voiceClient/voiceSessionController.js';
-import { IChatWidget, IChatWidgetService } from '../../../../../workbench/contrib/chat/browser/chat.js';
+import { IChatWidget } from '../../../../../workbench/contrib/chat/browser/chat.js';
 import { ChatContextKeys } from '../../../../../workbench/contrib/chat/common/actions/chatContextKeys.js';
-import { IVoiceInputModeService, VoiceInputMode } from '../../../../../workbench/contrib/chat/browser/voiceInputMode/voiceInputMode.js';
 import { IAICustomizationWorkspaceService } from '../../../../../workbench/contrib/chat/common/aiCustomizationWorkspaceService.js';
 import { ICustomizationHarnessService } from '../../../../../workbench/contrib/chat/common/customizationHarnessService.js';
 import { IChatRequestVariableEntry, toPasteVariableEntry } from '../../../../../workbench/contrib/chat/common/attachments/chatVariableEntries.js';
@@ -87,9 +78,8 @@ import { IWorkbenchLayoutService } from '../../../../../workbench/services/layou
 import { IsPhoneLayoutContext } from '../../../../../workbench/contrib/sessions/common/contextkeys.js';
 import { IViewsService } from '../../../../../workbench/services/views/common/viewsService.js';
 import { ISearchService } from '../../../../../workbench/services/search/common/search.js';
-import { FixtureMenuService, FixtureMotionAccessibilityService, registerChatFixtureServices } from '../../../../../workbench/test/browser/componentFixtures/chat/chatFixtureUtils.js';
-import { assertChatPetInScreenshot, configureChatPetFixtureFileRoot, FixtureChatPetService } from '../../../../../workbench/test/browser/componentFixtures/chat/chatPetFixtureUtils.js';
-import { ComponentFixtureContext, createEditorServices, defineComponentFixture, defineThemedFixtureGroup, waitForFixtureCondition, waitForFixtureDomCondition } from '../../../../../workbench/test/browser/componentFixtures/fixtureUtils.js';
+import { FixtureMenuService, registerChatFixtureServices } from '../../../../../workbench/test/browser/componentFixtures/chat/chatFixtureUtils.js';
+import { ComponentFixtureContext, createEditorServices, defineComponentFixture, defineThemedFixtureGroup, waitForFixtureDomCondition } from '../../../../../workbench/test/browser/componentFixtures/fixtureUtils.js';
 import { activeSessionViewBackground } from '../../../../../workbench/contrib/sessions/common/theme.js';
 import { IAgentHostSessionsProvider, LOCAL_AGENT_HOST_PROVIDER_ID } from '../../../../../workbench/contrib/sessions/common/agentHostSessionsProvider.js';
 import { IAgentWorkbenchLayoutService } from '../../../../browser/workbench.js';
@@ -113,18 +103,16 @@ import { ISessionComparisonService } from '../../../../../workbench/contrib/sess
 import { ISessionsProvider } from '../../../../../workbench/contrib/sessions/common/sessionsProvider.js';
 import { AGENT_FEEDBACK_NEW_SESSION_RESOURCE, IAgentFeedbackService } from '../../../../../workbench/contrib/sessions/browser/agentFeedback.js';
 import { AgentFeedbackKind, AgentFeedbackState, IAgentFeedback } from '../../../../../workbench/contrib/sessions/browser/agentFeedbackModel.js';
-import { IAquariumService } from '../../../../../workbench/contrib/sessions/browser/aquarium.js';
 import { computeIssueIcon, computePullRequestIcon, GitHubIssueState, GitHubPullRequestState } from '../../../../../workbench/contrib/sessions/common/github/types.js';
 import { DefaultChatViewFactory } from '../../../../../workbench/contrib/sessions/browser/chat/defaultChatViewFactory.js';
 import { MobileChatViewFactory } from '../../../mobile/browser/mobileChatViewFactory.js';
 import { getSingletonServiceDescriptors } from '../../../../../platform/instantiation/common/extensions.js';
 import { TestInstantiationService } from '../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
 import { IFocusedSessionHostService } from '../../../../../workbench/services/sessions/browser/sessionHost.js';
-import { COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING, COMPARE_AGENTS_ENABLED_SETTING, NEW_SESSION_CONNECTOR_RECOMMENDATIONS_SETTING, NEW_SESSION_WELCOME_MESSAGES_SETTING, NEW_SESSION_WELCOME_NAME_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING } from '../../../../../workbench/contrib/sessions/common/chatConstants.js';
+import { COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING, COMPARE_AGENTS_ENABLED_SETTING, NEW_SESSION_WELCOME_MESSAGES_SETTING, NEW_SESSION_WELCOME_NAME_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING } from '../../../../../workbench/contrib/sessions/common/chatConstants.js';
 import { getAdditionalFolderContextId, getAdditionalRepositoryContextId } from '../../../../../workbench/contrib/sessions/common/newChatContextIds.js';
 import { NEW_SESSION_BANNERS_MIN_CREATED_SESSIONS } from '../../../../../workbench/contrib/sessions/common/newSessionBanners.js';
 import { INewSessionComposerService, INewSessionPromptOption, NewSessionComposerService, NewSessionPromptOptionsState } from '../../../../../workbench/contrib/sessions/browser/newSessionComposerService.js';
-import { INewChatVoiceTargetService, NewChatVoiceTargetService } from '../../../../../workbench/contrib/sessions/browser/chat/newChatVoice.js';
 import { ISessionChangesService } from '../../../../../workbench/contrib/sessionChanges/browser/sessionChangesService.js';
 import { AGENTS_WINDOW_TOTAL_SESSIONS_STORAGE_KEY } from '../../../../../platform/chat/common/agentsWindowInvitation.js';
 
@@ -142,7 +130,6 @@ import { ILanguageModelToolsService } from '../../../../../workbench/contrib/cha
 import { MockChatService } from '../../../../../workbench/contrib/chat/test/common/chatService/mockChatService.js';
 import { MockLanguageModelToolsService } from '../../../../../workbench/contrib/chat/test/common/tools/mockLanguageModelToolsService.js';
 import { ChatSubmitAction } from '../../../../../workbench/contrib/chat/browser/actions/chatExecuteActions.js';
-import { ChatVoiceInputModeAction } from '../../../../../workbench/contrib/chat/browser/voiceInputMode/voiceInputModeActionViewItem.js';
 import { ModelPickerToolbarsContribution } from '../../../../../workbench/contrib/sessions/browser/chat/modelPicker.js';
 import { COMPOSER_SESSION_CONTROLS_ACTION_ID, SharedChatInputComposerContribution } from '../../../../../workbench/contrib/sessions/browser/chat/sharedChatInputComposerToolbar.js';
 import { focusedSessionHostServiceOf, ITestSessionWithChat, stubSessionHosts } from '../../../../../workbench/contrib/sessions/test/browser/sessionHostTestUtils.js';
@@ -154,63 +141,6 @@ const DEFAULT_HEIGHT = 560;
 const ATTACHED_FOLDER_URI = URI.file('/Code/docs');
 const ATTACHED_REPOSITORY_URI = URI.parse('https://github.com/microsoft/typescript');
 const ATTACHED_REPOSITORY_ROOT = URI.parse('vscode-vfs://github/microsoft/typescript/HEAD');
-
-function connectorIcon(base64: string): URI {
-	return URI.parse(`data:image/png;base64,${base64}`);
-}
-
-const linearConnectorIcon = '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';
-const notionConnectorIcon = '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';
-const workIqConnectorIcon = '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';
-
-const fixtureConnectors: readonly ICustomizationMarketplaceResource[] = [
-	{
-		sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-		identifier: 'linear',
-		displayName: 'Linear',
-		description: 'Triage your open issues in Linear',
-		mediaType: 'application/mcp-server+json',
-		tags: [],
-		capabilities: [],
-		representativeQueries: [],
-		icon: connectorIcon(linearConnectorIcon),
-	},
-	{
-		sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-		identifier: 'notion',
-		displayName: 'Notion',
-		description: 'Turn a Notion spec into an implementation plan',
-		mediaType: 'application/mcp-server+json',
-		tags: [],
-		capabilities: [],
-		representativeQueries: [],
-		icon: connectorIcon(notionConnectorIcon),
-	},
-	{
-		sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-		identifier: 'workiq-mail',
-		displayName: 'Work IQ',
-		description: 'Find action items in your Outlook email',
-		mediaType: 'application/mcp-server+json',
-		tags: [],
-		capabilities: [],
-		representativeQueries: [],
-		icon: connectorIcon(workIqConnectorIcon),
-	},
-];
-
-const fixtureConnectorRecommendations: NonNullable<IProductService['connectorRecommendations']> = Object.fromEntries(
-	fixtureConnectors.map(connector => [connector.identifier, {
-		name: connector.identifier === 'workiq-mail' ? 'WorkIQ' : connector.displayName,
-		description: connector.description,
-		iconUrl: URI.isUri(connector.icon) ? connector.icon.toString(true) : '',
-		urls: connector.identifier === 'linear'
-			? ['linear.app']
-			: connector.identifier === 'notion'
-				? ['notion.so', 'notion.site']
-				: ['microsoft365.com', 'teams.microsoft.com'],
-	}]),
-);
 
 export interface INewChatWidgetFixtureOptions {
 	readonly scheduledPreview?: boolean;
@@ -238,7 +168,7 @@ export interface INewChatWidgetFixtureOptions {
 	readonly expandSessionOptions?: boolean;
 	readonly withAutoModel?: boolean;
 	readonly withConfiguredModel?: boolean;
-	readonly withVoiceInputMode?: boolean;
+	readonly withDictation?: boolean;
 	readonly primaryToolbarWidth?: number;
 	readonly phoneLayout?: boolean;
 	readonly mobileHost?: 'Cloud' | 'Computer';
@@ -248,18 +178,6 @@ export interface INewChatWidgetFixtureOptions {
 	readonly ignoreMigrations?: boolean;
 	readonly collapsedSessionOptionsShowIcons?: boolean;
 	readonly welcomePhrases?: boolean;
-	readonly petEnabled?: boolean;
-	readonly petHorizontalPosition?: number;
-	readonly petLandingTarget?: 'visibleOptions' | 'welcome';
-	readonly connectorRecommendations?: boolean;
-	readonly connectorRecommendationsSetting?: boolean;
-	readonly connectorPrompt?: string;
-	readonly connectorId?: 'linear' | 'notion' | 'workiq-mail';
-	readonly connectorIds?: readonly ('linear' | 'notion' | 'workiq-mail')[];
-	readonly expectConnectorRecommendation?: boolean;
-	readonly dismissConnector?: boolean;
-	readonly focusConnectorRecommendations?: boolean;
-	readonly tipsEnabled?: boolean;
 	/**
 	 * Where the composer shows: by default the Sessions part of the Agents window; else in the chat part of a chat window, or
 	 * of an editor window, without any class of the Agents window. It shows in the chat editor there, as the chat part's
@@ -460,7 +378,7 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 		expandSessionOptions = true,
 		withAutoModel = false,
 		withConfiguredModel = false,
-		withVoiceInputMode = false,
+		withDictation = false,
 		primaryToolbarWidth,
 		phoneLayout = false,
 		mobileHost,
@@ -469,25 +387,9 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 		ignoreMigrations = false,
 		collapsedSessionOptionsShowIcons = false,
 		welcomePhrases = false,
-		petEnabled = false,
-		petHorizontalPosition,
-		petLandingTarget,
-		connectorRecommendations = false,
-		connectorRecommendationsSetting = connectorRecommendations,
-		connectorPrompt,
-		connectorId = 'linear',
-		connectorIds = [connectorId],
-		tipsEnabled = true,
-		// The migration notice outranks tips below the input, connector recommendations included.
-		expectConnectorRecommendation = !phoneLayout && connectorPrompt !== undefined && connectorRecommendationsSetting && tipsEnabled && (migrationCount === 0 || ignoreMigrations),
-		dismissConnector = false,
-		focusConnectorRecommendations = false,
 		host,
 	} = options;
 	const mobileWorkbench = mobileHost !== undefined;
-	if (petEnabled) {
-		configureChatPetFixtureFileRoot(disposableStore);
-	}
 	const hasChatBackground = chatBackground !== undefined;
 	const feedbackItems: readonly IAgentFeedback[] = Array.from({ length: commentCount }, (_, index) => ({
 		id: `feedback-${index}`,
@@ -523,10 +425,8 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 		[NEW_SESSION_WELCOME_MESSAGES_SETTING]: welcomePhrases ? { mode: 'replace', phrases: ['Let\'s ship something'] } : undefined,
 		[ChatConfiguration.ExperimentalModePermissionsPicker]: withControlPickers,
 		[COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING]: collapsedSessionOptionsShowIcons,
-		[CustomizationMarketplaceConfiguration.MarketplaceEnabled]: connectorRecommendations,
-		[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: connectorRecommendations,
-		[NEW_SESSION_CONNECTOR_RECOMMENDATIONS_SETTING]: connectorRecommendationsSetting,
-		'chat.tips.enabled': tipsEnabled,
+		[CustomizationMarketplaceConfiguration.MarketplaceEnabled]: false,
+		'chat.tips.enabled': true,
 		...(chatBackground === 'codicons' ? {
 			[AGENT_SESSIONS_PREFERRED_DARK_CHAT_BACKGROUND_IMAGE_SETTING]: AGENT_SESSIONS_CHAT_BACKGROUND_CODICONS_PRESET,
 			[AGENT_SESSIONS_PREFERRED_LIGHT_CHAT_BACKGROUND_IMAGE_SETTING]: AGENT_SESSIONS_CHAT_BACKGROUND_CODICONS_PRESET,
@@ -545,7 +445,7 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 		]));
 	}
 	// The banners below the input, tips and migration notices included, show only once the user started enough sessions.
-	if (showTip || connectorRecommendations || migrationCount > 0) {
+	if (showTip || migrationCount > 0) {
 		storageService.store(AGENTS_WINDOW_TOTAL_SESSIONS_STORAGE_KEY, NEW_SESSION_BANNERS_MIN_CREATED_SESSIONS, StorageScope.APPLICATION, StorageTarget.MACHINE);
 	}
 
@@ -587,33 +487,12 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 			reg.defineInstance(IExtensionRemoteAgentHostsService, new class extends mock<IExtensionRemoteAgentHostsService>() {
 				override readonly hosts = constObservable([]);
 			}());
-			if (petEnabled) {
-				reg.defineInstance(IAccessibilityService, new FixtureMotionAccessibilityService(container, disposableStore));
-				reg.defineInstance(IChatPetService, disposableStore.add(new FixtureChatPetService({
-					enabled: true,
-					horizontalPosition: petHorizontalPosition,
-				})));
-			}
 			reg.defineInstance(IActionViewItemService, actionViewItems);
 			reg.define(IChatService, FixtureComposerChatService);
 			reg.defineInstance(ILanguageModelToolsService, disposableStore.add(new MockLanguageModelToolsService()));
-			if (connectorRecommendations) {
-				reg.define(IHoverService, HoverService);
-				reg.defineInstance(ILayoutService, new class extends mock<ILayoutService>() {
-					override readonly mainContainer = container;
-					override readonly activeContainer = container;
-					override readonly onDidLayoutContainer = Event.None;
-					override readonly onDidLayoutMainContainer = Event.None;
-					override getContainer() { return container; }
-				}());
-			}
 			reg.defineInstance(IConfigurationService, configurationService);
 			reg.defineInstance(IAgentsModeService, new NullAgentsModeService());
-			reg.defineInstance(IProductService, new class extends mock<IProductService>() {
-				override readonly connectorRecommendations = connectorRecommendations
-					? Object.fromEntries(connectorIds.map(id => [id, fixtureConnectorRecommendations[id]]))
-					: undefined;
-			}());
+			reg.defineInstance(IProductService, new class extends mock<IProductService>() { }());
 			reg.defineInstance(IStorageService, storageService);
 			reg.defineInstance(IAuthenticationService, new class extends mock<IAuthenticationService>() { }());
 			reg.defineInstance(IWorkbenchGitHubService, new class extends mock<IWorkbenchGitHubService>() { }());
@@ -651,7 +530,7 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 					});
 				}
 				override getWelcomeTip() {
-					if (!tipsEnabled || this._hidden) {
+					if (this._hidden) {
 						return undefined;
 					}
 					if (tipId) {
@@ -756,11 +635,6 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 				override readonly isDiscovering = false;
 				override async rediscover(): Promise<boolean> { return true; }
 			}());
-			reg.defineInstance(IAquariumService, new class extends mock<IAquariumService>() {
-				override mountToggle() {
-					return { dispose() { }, setHostVisible() { } };
-				}
-			}());
 			reg.defineInstance(IAgentFeedbackService, new class extends mock<IAgentFeedbackService>() {
 				override readonly onDidChangeFeedback = Event.None;
 				override readonly onDidChangeFeedbackVisibility = Event.None;
@@ -834,36 +708,6 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 				override readonly onDidChangeSlashCommands = Event.None;
 				override async getSlashCommands() { return []; }
 			}());
-			reg.defineInstance(INewChatVoiceTargetService, disposableStore.add(new NewChatVoiceTargetService(
-				focusedSessionHostServiceOf(sessionsService.activeSession),
-				new class extends mock<IChatWidgetService>() {
-					override readonly onDidChangeFocusedSession = Event.None;
-				}(),
-			)));
-			reg.defineInstance(IVoiceInputModeService, new class extends mock<IVoiceInputModeService>() {
-				override readonly selectedMode = observableValue<VoiceInputMode>('selectedMode', 'voice');
-				override readonly voiceAvailable = observableValue<boolean>('voiceAvailable', withVoiceInputMode);
-				override readonly dictationAvailable = observableValue<boolean>('dictationAvailable', withVoiceInputMode);
-				override readonly handsFree = observableValue<boolean>('handsFree', true);
-				override readonly simulatedVoiceState = observableValue<undefined>('simulatedVoiceState', undefined);
-				override readonly simulatedHandsFree = observableValue<undefined>('simulatedHandsFree', undefined);
-				override readonly simulatedVersion = observableValue<undefined>('simulatedVersion', undefined);
-				override readonly simulatedHover = observableValue<boolean>('simulatedHover', false);
-			}());
-			reg.defineInstance(IVoiceSessionController, new class extends mock<IVoiceSessionController>() {
-				override readonly isConnected = observableValue<boolean>('isConnected', false);
-				override readonly isConnecting = observableValue<boolean>('isConnecting', false);
-				override readonly voiceState = observableValue<'idle' | 'listening' | 'processing' | 'speaking' | 'error'>('voiceState', 'idle');
-				override readonly targetSession = observableValue<URI | undefined>('targetSession', undefined);
-				override readonly hasDraftTarget = observableValue<boolean>('hasDraftTarget', false);
-				override readonly transcriptTurns = observableValue<never[]>('transcriptTurns', []);
-			}());
-			reg.defineInstance(ITtsPlaybackService, new class extends mock<ITtsPlaybackService>() {
-				override readonly analyserNode = undefined;
-			}());
-			reg.defineInstance(IMicCaptureService, new class extends mock<IMicCaptureService>() {
-				override readonly analyserNode = undefined;
-			}());
 			reg.defineInstance(IChatSpeechToTextService, new class extends mock<IChatSpeechToTextService>() {
 				override readonly onDidChangeState = Event.None;
 				override readonly onDidChangePreparingModel = Event.None;
@@ -877,7 +721,7 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 		},
 	});
 	stubSessionHosts(instantiationService, disposableStore, { session: sessionsService.activeSession });
-	if (showTip || connectorRecommendations) {
+	if (showTip) {
 		ChatContextKeys.foregroundSessionCount.bindTo(instantiationService.get(IContextKeyService)).set(1);
 	}
 	await instantiationService.get(IConfigurationService).updateValue(COMPARE_AGENTS_ENABLED_SETTING, true);
@@ -933,25 +777,6 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 		instantiationService.stub(IChatPhoneInputPresenter, { enabled: constObservable(phoneLayout) });
 	}
 	instantiationService.stub(IViewsService, { getViewWithId: () => null });
-	if (connectorRecommendations) {
-		menuService.addItem(MenuId.ChatTipToolbar, {
-			command: { id: 'workbench.action.chat.previousTip', title: 'Previous tip', icon: Codicon.chevronLeft },
-			group: 'navigation',
-			order: 1,
-			when: ChatContextKeys.multipleChatTips,
-		});
-		menuService.addItem(MenuId.ChatTipToolbar, {
-			command: { id: 'workbench.action.chat.nextTip', title: 'Next tip', icon: Codicon.chevronRight },
-			group: 'navigation',
-			order: 2,
-			when: ChatContextKeys.multipleChatTips,
-		});
-		menuService.addItem(MenuId.ChatTipToolbar, {
-			command: { id: 'workbench.action.chat.dismissTipToolbar', title: 'Dismiss tip', icon: Codicon.check },
-			group: 'navigation',
-			order: 3,
-		});
-	}
 	// The composer's own input toolbar items and view items, as in the product.
 	disposableStore.add(instantiationService.createInstance(SharedChatInputComposerContribution));
 	disposableStore.add(instantiationService.createInstance(ModelPickerToolbarsContribution));
@@ -959,9 +784,8 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 	if (withControlPickers && !mobileWorkbench) {
 		menuService.addItem(Menus.NewSessionChatInputToolbar, { command: { id: COMPOSER_SESSION_CONTROLS_ACTION_ID, title: 'Session Controls' }, group: 'navigation', order: 0 });
 	}
-	// The fixture menu service keeps insertion order.
-	if (withVoiceInputMode) {
-		menuService.addItem(MenuId.ChatExecute, { command: { id: ChatVoiceInputModeAction.ID, title: 'Voice Input Mode', icon: Codicon.micCompact }, group: 'navigation', order: -11 });
+	if (withDictation) {
+		menuService.addItem(MenuId.ChatExecute, { command: { id: 'workbench.action.chat.toggleSpeechToText', title: 'Dictate', icon: Codicon.micCompact }, group: 'navigation', order: 2 });
 	}
 	// The fixture menu evaluates preconditions once, so Send reflects whether the
 	// fixture attaches context, adds comments or fills the prompt.
@@ -1086,13 +910,6 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 			const touchTargetInset = -parseFloat(targetWindow.getComputedStyle(configuration, '::after').right);
 			const attachBounds = promptBox.querySelector('.chat-input-toolbar .codicon-add-compact')?.getBoundingClientRect();
 			const sendBounds = promptBox.querySelector('.chat-submit-button .action-label')?.getBoundingClientRect();
-			if (withVoiceInputMode) {
-				const voiceBounds = promptBox.querySelector('.chat-voice-input-mode')?.getBoundingClientRect();
-				const labelBounds = configuration.querySelector('.chat-input-picker-label')?.getBoundingClientRect();
-				assert(!!voiceBounds && !!labelBounds && !!sendBounds && labelBounds.width >= 48
-					&& configurationBounds.right <= voiceBounds.left && voiceBounds.right <= sendBounds.left,
-					'The phone toolbar must leave room for a recognizable model name beside voice and Send.');
-			}
 			assert(!!attachBounds && !!sendBounds
 				&& configurationBounds.left >= attachBounds.right
 				&& configurationBounds.right <= sendBounds.left
@@ -1311,38 +1128,6 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 		const notice = view.element.querySelector<HTMLElement>('.new-chat-migration-notice');
 		assert(!!notice && targetWindow.getComputedStyle(notice).display === 'none');
 	}
-	if (connectorRecommendations) {
-		if (connectorPrompt !== undefined) {
-			view.prefillInput(connectorPrompt);
-			if (expectConnectorRecommendation) {
-				await waitForFixtureCondition(
-					() => !!view.element.querySelector('.chat-tip-widget .rendered-markdown a'),
-					'URL-triggered connector tip did not settle.',
-				);
-			}
-		}
-		const connectorTip = view.element.querySelector<HTMLElement>('.chat-tip-widget');
-		const connectorLink = connectorTip?.querySelector<HTMLAnchorElement>('.rendered-markdown a');
-		assert(!!connectorLink === expectConnectorRecommendation,
-			'A connector recommendation link must appear only for a recognized URL while its desktop presentation is available.');
-		if (expectConnectorRecommendation) {
-			assert(!!connectorTip && !!connectorLink);
-			const connectorIcon = connectorTip.querySelector<HTMLImageElement>('.chat-tip-icon');
-			assert(!!connectorIcon, 'The connector tip must include its product icon.');
-			await connectorIcon.decode();
-			assert(targetWindow.getComputedStyle(connectorIcon).borderRadius === '2px',
-				'The connector tip icon must use the smallest supported corner-radius token.');
-			assert(connectorIds.some(id => connectorLink.textContent === fixtureConnectorRecommendations[id].description),
-				'The connector tip must use the product-owned recommendation description.');
-			if (focusConnectorRecommendations) {
-				context.focus({ focus: () => connectorLink.focus() });
-			}
-			if (dismissConnector) {
-				instantiationService.get(IChatTipService).dismissTipForSession();
-				await waitForFixtureCondition(() => !view.element.querySelector('.chat-tip-widget'), 'Dismissing a connector tip must hide the standard tip surface.');
-			}
-		}
-	}
 	if (showTip) {
 		// The banners below the input show one at a time, and the migration notice outranks the tip.
 		const tip = view.element.querySelector<HTMLElement>('.chat-tip-widget');
@@ -1558,64 +1343,6 @@ export async function renderNewChatWidget(context: ComponentFixtureContext, opti
 			view.prefillInput(editedInput);
 		}
 	}
-	if (petEnabled) {
-		await waitForFixtureCondition(() => {
-			const button = view.element.querySelector<HTMLElement>('.chat-pet-button:not(.hidden)');
-			const image = button?.querySelector<HTMLImageElement>('.chat-pet-sprite:not(.hidden) img[src]');
-			return !!button && !!image?.complete && image.naturalWidth > 0;
-		}, 'The chat pet did not finish rendering.');
-		const image = view.element.querySelector<HTMLImageElement>('.chat-pet-sprite:not(.hidden) img[src]');
-		await image?.decode();
-		if (petLandingTarget) {
-			const pet = view.element.querySelector<HTMLElement>('.chat-pet-button:not(.hidden)');
-			const target = view.element.querySelector<HTMLElement>(petLandingTarget === 'welcome'
-				? '.new-session-welcome-message-title'
-				: '.new-chat-session-options');
-			assert(!!pet && !!target);
-			const petBounds = pet.getBoundingClientRect();
-			const targetBounds = target.getBoundingClientRect();
-			const pointerId = 1;
-			const targetX = targetBounds.left + targetBounds.width / 2;
-			const targetY = targetBounds.top - petBounds.height / 2 - 24;
-			pet.dispatchEvent(new targetWindow.PointerEvent('pointerdown', {
-				clientX: petBounds.left + petBounds.width / 2,
-				clientY: petBounds.top + petBounds.height / 2,
-				button: 0,
-				buttons: 1,
-				pointerId,
-				bubbles: true,
-			}));
-			pet.dispatchEvent(new targetWindow.PointerEvent('pointermove', {
-				clientX: targetX,
-				clientY: targetY,
-				buttons: 1,
-				pointerId,
-				bubbles: true,
-			}));
-			await new Promise<void>(resolve => targetWindow.setTimeout(resolve, 200));
-			pet.dispatchEvent(new targetWindow.PointerEvent('pointermove', {
-				clientX: targetX,
-				clientY: targetY,
-				buttons: 1,
-				pointerId,
-				bubbles: true,
-			}));
-			await new Promise<void>(resolve => targetWindow.setTimeout(resolve, 100));
-			pet.dispatchEvent(new targetWindow.PointerEvent('pointerup', {
-				clientX: targetX,
-				clientY: targetY,
-				button: 0,
-				buttons: 0,
-				pointerId,
-				bubbles: true,
-			}));
-			await waitForFixtureCondition(
-				() => Math.abs(pet.getBoundingClientRect().bottom - target.getBoundingClientRect().top) < 1,
-				`The chat pet did not collide with the ${petLandingTarget} platform.`,
-			);
-		}
-		assertChatPetInScreenshot(view.element);
-	}
 	if (options.scheduledPreview) {
 		const text = 'Review the latest build results and summarize any failures.';
 		const request = constObservable<IChatScheduledRequest>({
@@ -1669,90 +1396,6 @@ export default defineThemedFixtureGroup({ path: 'sessions/chat/newWidget/' }, {
 		expectedVisualDescriptions: ['Over a loud repeating magenta, cyan, yellow, and blue striped background, the new-session composer shows the customization migration notice below the input on an opaque bordered surface. None of the stripes show through the notice.'],
 		render: context => renderNewChatWidget(context, { withWorkspace: true, migrationCount: 4, chatBackground: 'loud' }),
 	}),
-	ConnectorRecommendationsNoUrl: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		expectedVisualDescriptions: ['With no recognized URL in the prompt, the centered new-session composer shows no connector recommendation.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true }),
-	}),
-	ConnectorRecommendationsDisabled: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['With a known Notion URL in the prompt but connector recommendations disabled, the centered new-session composer shows no connector tip.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, connectorRecommendationsSetting: false, connectorPrompt: 'Summarize https://www.notion.so/acme/Project-123', connectorId: 'notion' }),
-	}),
-	ConnectorRecommendationsTipsDisabled: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['With a known Notion URL in the prompt but chat tips disabled, the centered new-session composer shows no connector tip.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, tipsEnabled: false, connectorPrompt: 'Summarize https://www.notion.so/acme/Project-123', connectorId: 'notion' }),
-	}),
-	ConnectorRecommendations: defineComponentFixture({
-		labels: { kind: 'screenshot', blocksCi: true },
-		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		deferPaint: true,
-		expectedVisualDescriptions: ['A Notion URL in the prompt replaces the ordinary chat tip with a linked Notion suggestion and subtly rounded product icon in the standard tip surface below the centered composer.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, connectorId: 'notion', connectorPrompt: 'Summarize https://www.notion.so/acme/Project-123' }),
-	}),
-	ConnectorRecommendationsNarrow: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['In a narrow Agents window, the linked Notion suggestion wraps within the standard chat tip without overlapping its subtly rounded product icon or standard dismiss action.'],
-		render: context => renderNewChatWidget(context, { width: 420, height: 760, withWorkspace: true, connectorRecommendations: true, connectorId: 'notion', connectorPrompt: 'Summarize notion.so/acme/project' }),
-	}),
-	ConnectorRecommendationsMultiple: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		deferPaint: true,
-		expectedVisualDescriptions: ['When the prompt contains multiple matching URLs, one connector suggestion with its subtly rounded product icon is shown in the standard chat tip surface, with the existing previous and next tip controls visible for browsing every match.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, connectorIds: ['linear', 'notion', 'workiq-mail'], connectorPrompt: 'Compare linear.app/a with notion.so/b and microsoft365.com/c', focusConnectorRecommendations: true }),
-	}),
-	ConnectorRecommendationsOneDismissed: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['Dismissing the URL-driven connector tip hides the standard tip surface without showing a replacement.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, connectorPrompt: 'Review linear.app/acme/issue/ENG-1', dismissConnector: true }),
-	}),
-	ConnectorRecommendationsTwoDismissed: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['A dismissed URL-driven connector tip leaves the standard tip surface hidden without selecting another matching connector.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, connectorPrompt: 'Compare linear.app/a with notion.so/b and microsoft365.com/c', dismissConnector: true }),
-	}),
-	ConnectorRecommendationsBackground: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['Over a loud repeating background, the URL-triggered Notion suggestion and subtly rounded product icon remain legible in the opaque standard chat tip surface and visually subordinate to the composer.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, connectorId: 'notion', connectorPrompt: 'Summarize notion.so/acme/project', chatBackground: 'loud' }),
-	}),
-	ConnectorRecommendationsWithNotices: defineComponentFixture({
-		labels: { kind: 'screenshot', blocksCi: true },
-		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		deferPaint: true,
-		expectedVisualDescriptions: ['With a contextual connector suggestion and a migration notice available, only the migration notice shows below the composer: the banners below the input show one at a time, and the notice outranks tips.'],
-		render: context => renderNewChatWidget(context, { height: 820, withWorkspace: true, migrationCount: 4, showTip: true, connectorRecommendations: true, connectorPrompt: 'Compare linear.app/a with notion.so/b and microsoft365.com/c' }),
-	}),
-	ConnectorRecommendationsShort: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['In a short desktop pane, the migration notice shows below the composer instead of the connector tip, while the composer remains visible.'],
-		render: context => renderNewChatWidget(context, {
-			height: 400,
-			withWorkspace: true,
-			migrationCount: 4,
-			showTip: true,
-			connectorRecommendations: true,
-			connectorPrompt: 'Compare linear.app/a with notion.so/b and microsoft365.com/c',
-		}),
-	}),
-	ConnectorRecommendationsFocused: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['Keyboard focus is visible around the linked connector suggestion inside the standard chat tip while its standard dismiss action remains reachable.'],
-		render: context => renderNewChatWidget(context, { height: 700, withWorkspace: true, connectorRecommendations: true, connectorId: 'notion', connectorPrompt: 'Summarize notion.so/acme/project', focusConnectorRecommendations: true }),
-	}),
-	ConnectorRecommendationsPhone: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['On a phone-sized Agents window, desktop-only connector recommendations stay hidden above the bottom-pinned composer.'],
-		render: context => renderNewChatWidget(context, { width: 390, height: 760, withWorkspace: true, withControlPickers: true, connectorRecommendations: true, connectorPrompt: 'Compare linear.app/a with notion.so/b and microsoft365.com/c', phoneLayout: true }),
-	}),
-	ConnectorRecommendationsPhoneWithNotices: defineComponentFixture({
-		labels: { kind: 'screenshot', blocksCi: true },
-		deferPaint: true,
-		expectedVisualDescriptions: ['On a phone-sized Agents window, the general context tip remains above the bottom-pinned composer while desktop-only migration notices and connector recommendations stay hidden.'],
-		render: context => renderNewChatWidget(context, { width: 390, height: 760, withWorkspace: true, withControlPickers: true, migrationCount: 4, showTip: true, connectorRecommendations: true, connectorPrompt: 'Compare linear.app/a with notion.so/b and microsoft365.com/c', welcomePhrases: true, phoneLayout: true }),
-	}),
 	NewSessionDefault: defineComponentFixture({
 		labels: { kind: 'screenshot' },
 		render: context => renderNewChatWidget(context, { withWorkspace: true }),
@@ -1768,42 +1411,6 @@ export default defineThemedFixtureGroup({ path: 'sessions/chat/newWidget/' }, {
 		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
 		expectedVisualDescriptions: ['The empty state of the chat part of an editor window with the Agents view: the same composer as NewSessionInChatWindow, without any class of the Agents window, and looking exactly as there.'],
 		render: context => renderNewChatWidget(context, { withWorkspace: true, host: 'editorWindow' }),
-	}),
-	NewSessionPetOnInput: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['At its default right-side position, the VS Code pet rests on the visible chat input because the shorter workspace and session-options strip does not extend beneath it.'],
-		render: context => renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, petEnabled: true }),
-	}),
-	NewSessionPetOnInputNarrow: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['In a narrow composer with session options collapsed, the right-side VS Code pet rests on the visible chat input rather than floating on empty space beyond the short workspace strip.'],
-		render: context => renderNewChatWidget(context, { width: 420, height: 560, withWorkspace: true, withControlPickers: true, expandSessionOptions: false, petEnabled: true }),
-	}),
-	NewSessionPetOnVisibleOptions: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		virtualTime: { enabled: false },
-		expectedVisualDescriptions: ['When horizontally positioned over the visible workspace and session-options strip, the VS Code pet rests on that raised surface.'],
-		render: context => renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, petEnabled: true, petHorizontalPosition: 0.4, petLandingTarget: 'visibleOptions' }),
-	}),
-	NewSessionPetBelowWelcome: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		expectedVisualDescriptions: ['The VS Code pet stays on its current composer surface beneath the welcome heading; the heading platform stays hidden until a downward collision occurs.'],
-		render: context => renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, welcomePhrases: true, petEnabled: true, petHorizontalPosition: 0.5 }),
-	}),
-	NewSessionPetPhysics: defineComponentFixture({
-		virtualTime: { enabled: false },
-		render: context => {
-			context.container.classList.remove('disable-animations');
-			context.container.classList.add('monaco-enable-motion');
-			return renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, welcomePhrases: true, petEnabled: true });
-		},
-	}),
-	NewSessionPetOnWelcome: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		virtualTime: { enabled: false },
-		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		expectedVisualDescriptions: ['The VS Code pet rests above the centered “Let’s ship something” welcome heading on a short rounded platform directly beneath its feet.'],
-		render: context => renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, welcomePhrases: true, petEnabled: true, petHorizontalPosition: 0.5, petLandingTarget: 'welcome' }),
 	}),
 	NewSessionComposerBackground: defineComponentFixture({
 		labels: { kind: 'screenshot', blocksCi: true },
@@ -1845,15 +1452,15 @@ export default defineThemedFixtureGroup({ path: 'sessions/chat/newWidget/' }, {
 		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
 		render: context => renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, withConfiguredModel: true }),
 	}),
-	NewSessionVoicePickerSpacing: defineComponentFixture({
+	NewSessionDictationPickerSpacing: defineComponentFixture({
 		virtualTime: { enabled: false },
 		render: async context => {
-			await renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, withConfiguredModel: true, withVoiceInputMode: true });
+			await renderNewChatWidget(context, { withWorkspace: true, withControlPickers: true, withConfiguredModel: true, withDictation: true });
 			const model = context.container.querySelector<HTMLElement>('.model-picker-config');
-			const voice = context.container.querySelector<HTMLElement>('.chat-voice-input-mode');
-			assert(!!model && !!voice && model.checkVisibility() && voice.checkVisibility());
-			assert(voice.getBoundingClientRect().left - model.getBoundingClientRect().right === 8,
-				'The model configuration and voice control must be separated by the same 8px as a running session.');
+			const dictation = context.container.querySelector<HTMLElement>('.chat-execute-toolbar .action-item:not(.chat-submit-button) > .action-label');
+			assert(!!model && !!dictation && model.checkVisibility() && dictation.checkVisibility());
+			assert(dictation.getBoundingClientRect().left - model.getBoundingClientRect().right === 8,
+				'The model configuration and dictation control must be separated by the same 8px as a running session.');
 		},
 	}),
 	NewSessionPromptPickersNarrow: defineComponentFixture({

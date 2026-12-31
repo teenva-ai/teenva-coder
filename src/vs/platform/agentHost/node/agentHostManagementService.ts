@@ -208,13 +208,6 @@ export class AgentHostManagementService implements IAgentHostManagementService {
 		return await this._agentService.willResumeWorkingChatsAfterShutdown?.(turnIds, restart) ?? false;
 	}
 
-	refreshCopilotConnectorSessions(forceConnectorName?: string): Promise<void> {
-		if (!this._agentService.refreshCopilotConnectorSessions) {
-			throw new Error('Teenva AI Connector session refresh is unavailable');
-		}
-		return this._runMutation(() => this._agentService.refreshCopilotConnectorSessions!(forceConnectorName));
-	}
-
 	listAgentExtensions(session?: URI, chat?: URI): Promise<IAgentExtensionInventory> {
 		if (!this._agentService.listAgentExtensions) {
 			throw new Error('Teenva AI extension inventory is unavailable.');

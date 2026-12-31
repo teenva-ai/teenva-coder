@@ -64,11 +64,6 @@
 	50% { filter: brightness(1.14); }
 }
 
-/* The segmented voice-input pill's cell is rounded as a pill when expanded. */
-.chat-voice-input-mode-cell.dictation {
-	--dictation-mic-glow-radius: var(--vscode-cornerRadius-circle);
-}
-
 /* Standalone dictation buttons are discs, so the glow has to be one too —
 	otherwise the light spills past the button's own edge. */
 .chat-execute-toolbar .monaco-action-bar .action-item.dictation-mic-active {
@@ -76,8 +71,8 @@
 }
 
 /* High-contrast themes replace the fallback glow with a solid line, matching the
-	Voice Mode rim's high-contrast treatment — blue, since an open microphone is
-	the listening state. The rim itself is already handled by voiceGlow.css, which
+	dictation rim's high-contrast treatment — blue, since an open microphone is
+	the listening state. The rim itself is already handled by dictationGlow.css, which
 	collapses `voice-glow-rim-cool` to the same line. It stays fully opaque to keep
 	its contrast at low levels. */
 .hc-black .dictation-mic-active::after,

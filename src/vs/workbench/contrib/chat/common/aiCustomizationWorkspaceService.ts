@@ -87,7 +87,6 @@ export const AICustomizationManagementSection = {
 	Models: 'models',
 	Tools: 'tools',
 	Extensions: 'extensions',
-	HarnessSettings: 'harnessSettings',
 } as const;
 
 export type AICustomizationManagementSection = typeof AICustomizationManagementSection[keyof typeof AICustomizationManagementSection];
@@ -96,10 +95,6 @@ export interface IAICustomizationMarketplaceOpenTarget {
 	readonly section: AICustomizationManagementSection;
 	readonly sourceId?: string;
 	readonly searchQuery?: string;
-	readonly connectorName?: string;
-	readonly connectorDisplayName?: string;
-	/** Starts connecting the connector named by {@link connectorName}, as its Connect button does. */
-	readonly connect?: boolean;
 	readonly preserveFocus?: boolean;
 	/** Exact registry identity for legacy MCP detail links, not a display-name search. */
 	readonly mcpServer?: { readonly name: string; readonly registryUrl?: string };

@@ -19,14 +19,11 @@ import product from '../../../../../platform/product/common/product.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
 import { ChatEntitlement, IChatEntitlementService, IChatSentiment } from '../../../../services/chat/common/chatEntitlementService.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
-import { ILifecycleService, LifecyclePhase } from '../../../../services/lifecycle/common/lifecycle.js';
 import { IStatusbarEntry, IStatusbarEntryAccessor, IStatusbarService, ToggleTooltipCommand } from '../../../../services/statusbar/browser/statusbar.js';
 import { workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
-import { TestLifecycleService } from '../../../../test/common/workbenchTestServices.js';
 import { InEditorZenModeContext } from '../../../../common/contextkeys.js';
 import { ChatQuotaResumeState, ChatStatusBarEntry, computeQuotaResumeState } from '../../browser/chatStatus/chatStatusEntry.js';
 import { IChatStatusItemService } from '../../browser/chatStatus/chatStatusItemService.js';
-import { ChatStatusPromo } from '../../browser/chatStatus/chatStatusPromo.js';
 import { UpdateTitleBarChatInProgressContext, UpdateTitleBarContext, UpdateTitleBarEditorVisibleContext } from '../../../update/common/update.js';
 import { CHAT_SETUP_ACTION_ID } from '../../browser/actions/chatActions.js';
 
@@ -141,7 +138,7 @@ suite('ChatStatusBarEntry', () => {
 		};
 	}
 
-	function createEntry(opts: { quotas?: Quotas; entitlement?: ChatEntitlement; persisted?: ChatQuotaResumeState; updateTitleBar?: boolean; updateTitleBarChatInProgress?: boolean; inDebugMode?: boolean; inZenMode?: boolean; sentiment?: IChatSentiment; snoozed?: boolean; promo?: boolean; completionsEnablement?: Record<string, boolean>; languageId?: string; hasByokModels?: boolean }) {
+	function createEntry(opts: { quotas?: Quotas; entitlement?: ChatEntitlement; persisted?: ChatQuotaResumeState; updateTitleBar?: boolean; updateTitleBarChatInProgress?: boolean; inDebugMode?: boolean; inZenMode?: boolean; sentiment?: IChatSentiment; snoozed?: boolean; completionsEnablement?: Record<string, boolean>; languageId?: string; hasByokModels?: boolean }) {
 		const instantiationService = workbenchInstantiationService({
 			contextKeyService: () => new TestContextKeyService(),
 		}, store);
@@ -157,27 +154,8 @@ suite('ChatStatusBarEntry', () => {
 			});
 		}
 		const svc = createEntitlement(opts);
-		const lifecycle = store.add(new TestLifecycleService());
-		lifecycle.usePhases = true;
-		instantiationService.stub(ILifecycleService, lifecycle);
-		const promoChanged = store.add(new Emitter<void>());
-		const promo = { showPip: true, ariaLabel: 'Sale', tooltip: { content: 'Sale', commands: [] } };
-		const promoQueries: boolean[] = [];
-		instantiationService.stubInstance(ChatStatusPromo, {
-			onDidChange: promoChanged.event,
-			getEntryProps: visible => {
-				promoQueries.push(visible);
-				return opts.promo && visible ? promo : undefined;
-			},
-			dispose() { },
-		});
-
-		const visibility = store.add(new Emitter<{ id: string; visible: boolean }>());
 		const statusbar = {
 			current: undefined as IStatusbarEntry | undefined,
-			visible: true,
-			isEntryVisible: () => statusbar.visible,
-			onDidChangeEntryVisibility: visibility.event,
 			addEntry(entry: IStatusbarEntry): IStatusbarEntryAccessor {
 				statusbar.current = entry;
 				return { update: (e: IStatusbarEntry) => { statusbar.current = e; }, dispose: () => { statusbar.current = undefined; } };
@@ -219,7 +197,6 @@ suite('ChatStatusBarEntry', () => {
 			svc,
 			statusbar,
 			storageService,
-			lifecycle, promo, promoQueries, promoChanged, visibility,
 			updateTitleBarVisible: contextKeyService.contextMatchesRules(UpdateTitleBarEditorVisibleContext),
 		};
 	}
@@ -280,69 +257,6 @@ suite('ChatStatusBarEntry', () => {
 			text: '$(copilot-unavailable)',
 			ariaLabel: 'Teenva AI disabled',
 		})));
-	});
-
-	test('defers promo initialization until the workbench is restored', async () => {
-		const active = createEntry({ promo: true });
-		const disposed = createEntry({ promo: true });
-		const before = active.promoQueries.length;
-		disposed.entry.dispose();
-		active.lifecycle.phase = disposed.lifecycle.phase = LifecyclePhase.Restored;
-		await flushTimers();
-		assert.deepStrictEqual({
-			before, after: active.promoQueries, disposed: disposed.promoQueries, text: active.statusbar.current?.text,
-		}, { before: 0, after: [true], disposed: [], text: '$(copilot-dot)' });
-	});
-
-	test('normal operational states take precedence over promos without enrolling', async () => {
-		const cases: Parameters<typeof createEntry>[0][] = [
-			{ entitlement: ChatEntitlement.Unknown },
-			{ quotas: { premiumChat: exhausted } },
-			{ persisted: 'resumed', quotas: { premiumChat: available } },
-			{ sentiment: { completed: true, disabled: true } },
-			{ sentiment: { completed: true, untrusted: true } },
-			{ sentiment: { completed: true, hidden: true } },
-			{ snoozed: true },
-		];
-		const fixtures = cases.map(options => createEntry({ ...options, promo: true }));
-		const before = fixtures.map(f => f.statusbar.current);
-		for (const fixture of fixtures) {
-			fixture.lifecycle.phase = LifecyclePhase.Restored;
-		}
-		await flushTimers();
-		assert.deepStrictEqual({
-			entries: fixtures.map(f => f.statusbar.current),
-			queries: fixtures.map(f => f.promoQueries.length),
-		}, { entries: before, queries: cases.map(() => 0) });
-	});
-
-	test('updates pip properties without replacing its tooltip and restores current quota status', async () => {
-		const fixture = createEntry({ promo: true });
-		fixture.lifecycle.phase = LifecyclePhase.Restored;
-		await flushTimers();
-		const tooltip = fixture.statusbar.current?.tooltip;
-		fixture.promo.showPip = false;
-		fixture.promoChanged.fire();
-		const seen = fixture.statusbar.current;
-		fixture.svc.quotas = { premiumChat: exhausted };
-		fixture.svc.fireQuotaExceeded();
-		assert.deepStrictEqual({
-			seen: { text: seen?.text, sameTooltip: seen?.tooltip === tooltip },
-			blocked: { text: fixture.statusbar.current?.text, label: fixture.statusbar.current?.ariaLabel },
-		}, {
-			seen: { text: '$(copilot)', sameTooltip: true },
-			blocked: { text: '$(copilot-warning) Quota reached', label: 'Quota reached' },
-		});
-	});
-
-	test('uses status-entry visibility rather than DOM presence', async () => {
-		const fixture = createEntry({ promo: true });
-		fixture.statusbar.visible = false;
-		fixture.lifecycle.phase = LifecyclePhase.Restored;
-		await flushTimers();
-		fixture.statusbar.visible = true;
-		fixture.visibility.fire({ id: 'chat.statusBarEntry', visible: true });
-		assert.deepStrictEqual(fixture.promoQueries, [false, true]);
 	});
 
 	test('toggles the dashboard while preserving the sign-in command', () => {

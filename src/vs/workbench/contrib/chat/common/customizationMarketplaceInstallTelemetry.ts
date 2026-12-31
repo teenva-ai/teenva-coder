@@ -11,7 +11,7 @@ import { ITelemetryService } from '../../../../platform/telemetry/common/telemet
 import { CustomizationMarketplaceInstallOrigin } from './customizationMarketplaceInstallService.js';
 
 export type CustomizationMarketplaceInstallSurface = 'marketplace' | 'available';
-export type CustomizationMarketplaceInstallType = 'skill' | 'mcpServer' | 'plugin' | 'connector' | 'unknown';
+export type CustomizationMarketplaceInstallType = 'skill' | 'mcpServer' | 'plugin' | 'unknown';
 export type CustomizationMarketplaceInstallKind = CustomizationMarketplaceInstallation['kind'] | 'unknown';
 
 export interface ICustomizationMarketplaceInstallTelemetryContext {
@@ -32,7 +32,7 @@ type CustomizationMarketplaceInstallClassification = {
 	owner: 'pwang347';
 	comment: 'Tracks customization installation outcomes across the unified marketplace and legacy Available sections without collecting customization identifiers or content.';
 	surface: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Whether installation started from the unified customization marketplace or a legacy Available section.' };
-	customizationType: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Bounded customization category: skill, MCP server, plugin, connector, or unknown.' };
+	customizationType: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Bounded customization category: skill, MCP server, plugin, or unknown.' };
 	installKind: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Bounded installation mechanism supplied by the validated marketplace resource, or unknown.' };
 	origin: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Whether installation started from a curated section, a search result, or the fallback Browse catalog.' };
 	outcome: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'Whether installation succeeded, failed, or was cancelled.' };
@@ -65,8 +65,6 @@ export function getCustomizationMarketplaceInstallTelemetryContext(
 				installKind: installation.kind,
 				origin,
 			};
-		case 'copilotConnector':
-			return { surface, customizationType: 'connector', installKind: installation.kind, origin };
 	}
 }
 

@@ -67,13 +67,12 @@ import { IAgentHostFilterService } from '../../../common/agentHostFilter.js';
 import { ISessionComparisonService } from '../../../common/sessionComparison.js';
 import { ISessionChange, ISessionsChangeEvent, ISessionsManagementService } from '../../../common/sessionsManagement.js';
 import { ISessionsProvider, ISessionsProviderAutomations } from '../../../common/sessionsProvider.js';
-import { EditorWindowAquariumService, EditorWindowCodeReviewService, EditorWindowCustomViewService, EditorWindowPinnedCanvasService } from '../../../browser/editorWindow/editorWindowNullServices.js';
+import { EditorWindowCodeReviewService, EditorWindowCustomViewService, EditorWindowPinnedCanvasService } from '../../../browser/editorWindow/editorWindowNullServices.js';
 import { EditorWindowAgentFeedbackService } from '../../../browser/agentFeedback/editorWindowAgentFeedbackService.js';
 import { ISessionsChatViewStateService, SessionsChatViewStateService } from '../../../browser/chat/chatViewStateService.js';
 import { ISessionsChatBackgroundService, SessionsChatBackgroundService } from '../../../browser/chatBackgroundService.js';
 import { INewSessionComposerService, NewSessionComposerService } from '../../../browser/newSessionComposerService.js';
 import { IAgentFeedbackService } from '../../../browser/agentFeedback.js';
-import { IAquariumService } from '../../../browser/aquarium.js';
 import { ICodeReviewService } from '../../../browser/codeReviewService.js';
 import { ISessionActivityBarActivityService, SessionActivityBarActivityService } from '../../../common/sessionActivityBarActivityService.js';
 import { IChat, ISession } from '../../../../../services/sessions/common/session.js';
@@ -107,7 +106,6 @@ suite('Editor window sessions services', () => {
 		[IAutomationRunner, AutomationRunner],
 		[IPinnedCanvasService, EditorWindowPinnedCanvasService],
 		[IAgentFeedbackService, EditorWindowAgentFeedbackService],
-		[IAquariumService, EditorWindowAquariumService],
 		[ICodeReviewService, EditorWindowCodeReviewService],
 		[ISessionsChatViewStateService, SessionsChatViewStateService],
 		[ISessionsChatBackgroundService, SessionsChatBackgroundService],

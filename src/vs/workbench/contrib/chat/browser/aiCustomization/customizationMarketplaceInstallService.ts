@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { cancelOnDispose, CancellationToken, CancellationTokenSource } from '../../../../../base/common/cancellation.js';
+import { cancelOnDispose, CancellationToken } from '../../../../../base/common/cancellation.js';
 import { equals } from '../../../../../base/common/arrays.js';
 import { Throttler } from '../../../../../base/common/async.js';
 import { CancellationError, getErrorMessage } from '../../../../../base/common/errors.js';
@@ -34,8 +34,6 @@ import { IAgentPluginService } from '../../common/plugins/agentPluginService.js'
 import { IPluginInstallService } from '../../common/plugins/pluginInstallService.js';
 import { parseMarketplaceReference, parseProviderMarketplaceReference } from '../../common/plugins/marketplaceReference.js';
 import { IMarketplacePlugin, IMarketplaceReference, IPluginMarketplaceService } from '../../common/plugins/pluginMarketplaceService.js';
-import { getConnectorRowPresentation } from './connectorPresentation.js';
-import { copilotConnectorsSourcePageUri, CopilotConnectorsError, ICopilotConnectorAccount, ICopilotConnectorsService, toCopilotConnectorMarketplaceEntry } from './copilotConnectorsService.js';
 import { getGitHubMcpRegistryIdentity, getGitHubMcpRegistryResourceIdentity } from '../../common/githubMcpRegistryIcons.js';
 import { getPluginCustomizationMarketplaceSourceIdFromIdentifier, getPluginMarketplaceIdentifier } from './pluginCustomizationMarketplaceProvider.js';
 import { CustomizationMarketplaceInstallationAssociationCache as CustomizationMarketplaceInstallationRecordStore, CustomizationMarketplaceInstallationAssociationTarget as CustomizationMarketplaceInstallationRecordTarget, getInstallationAssociationResourceKey as getInstallationRecordResourceKey, ICustomizationMarketplaceInstallationAssociation as ICustomizationMarketplaceInstallationRecord, removeLegacyCustomizationMarketplaceInstallationRecords, toAssociatedMarketplaceResource as toRecordedMarketplaceResource } from './customizationMarketplaceInstallationAssociation.js';
@@ -44,11 +42,6 @@ type McpGalleryInstallation = Extract<CustomizationMarketplaceInstallation, { re
 type InstallationRecordState =
 	| { readonly kind: 'checking' | 'installed' | 'missing' }
 	| { readonly kind: 'error'; readonly message: string };
-
-interface IPendingOperation {
-	readonly promise: Promise<void>;
-	cancel(): void;
-}
 
 interface IInstallProviderBinding {
 	readonly provider: ICustomizationMarketplaceInstallProvider;
@@ -64,15 +57,14 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 	readonly onDidChange = this._onDidChange.event;
 	readonly installations: IObservable<ICustomizationMarketplaceInstallationSnapshot>;
 	private installationSnapshot: ICustomizationMarketplaceInstallationSnapshot | undefined;
-	private readonly pending = new Map<string, IPendingOperation>();
-	private readonly pendingRepairs = new Map<string, IPendingOperation>();
+	private readonly pending = new Map<string, Promise<void>>();
+	private readonly pendingRepairs = new Map<string, Promise<void>>();
 	private readonly pendingUninstalls = new Map<string, Promise<void>>();
 	private readonly recordStates = new Map<string, InstallationRecordState>();
 	private readonly reconciliationVersions = new Map<string, number>();
 	private readonly recordStore: CustomizationMarketplaceInstallationRecordStore;
 	private readonly lifetimeToken = cancelOnDispose(this._store);
 	private readonly enabledDisposables = this._register(new DisposableStore());
-	private readonly connectorListeners = this._register(new MutableDisposable<DisposableStore>());
 	private readonly providerRequest = this._register(new MutableDisposable<DisposableStore>());
 	private providerInstallations: readonly IRecordedCustomizationMarketplaceResource[] = [];
 	private readonly knownResources = new Map<string, ICustomizationMarketplaceResource>();
@@ -85,7 +77,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		@IPluginMarketplaceService private readonly pluginMarketplaceService: IPluginMarketplaceService,
 		@IAgentPluginService private readonly agentPluginService: IAgentPluginService,
 		@IMcpWorkbenchService private readonly mcpWorkbenchService: IMcpWorkbenchService,
-		@ICopilotConnectorsService private readonly copilotConnectorsService: ICopilotConnectorsService,
 		@IMcpGalleryManifestService private readonly mcpGalleryManifestService: IMcpGalleryManifestService,
 		@ICustomizationHarnessService private readonly harnessService: ICustomizationHarnessService,
 		@IChatEntitlementService private readonly entitlementService: IChatEntitlementService,
@@ -106,8 +97,7 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		this._register(this.configurationService.onDidChangeConfiguration(event => {
 			if (affectsCustomizationMarketplaceSources(event, this.customizationMarketplaceService.allSources ?? this.customizationMarketplaceService.sources)) {
 				this.updateEnablement();
-			} else if (this.isEnabled() && (event.affectsConfiguration(ChatConfiguration.PluginsEnabled) ||
-				event.affectsConfiguration(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled))) {
+			} else if (this.isEnabled() && event.affectsConfiguration(ChatConfiguration.PluginsEnabled)) {
 				this.emitChange();
 			}
 		}));
@@ -131,7 +121,7 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 	private getInstallationSnapshot(): ICustomizationMarketplaceInstallationSnapshot {
 		const associations = this.getRelevantRecords().map(record => {
 			const resource = toRecordedMarketplaceResource(record);
-			return { resource, state: this.getRecordedInstallState(record, resource) };
+			return { resource, state: this.getRecordedInstallState(record) };
 		});
 		const providerInstallations = this.providerInstallations.map(installation => {
 			const resource = this.findKnownResource(installation.resource) ?? installation.resource;
@@ -327,35 +317,9 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 	}
 
 	private updateEnablement(): void {
-		if (this.isSourceEnabled(CustomizationMarketplaceSources.CopilotConnectors.id)) {
-			if (!this.connectorListeners.value) {
-				const listeners = new DisposableStore();
-				this.connectorListeners.value = listeners;
-				listeners.add(this.copilotConnectorsService.onDidChange(() => {
-					this.emitChange();
-					void this.synchronizeConnectedConnectorRecords();
-				}));
-				listeners.add(this.copilotConnectorsService.onDidChangeAccount(() => {
-					this.synchronizeRecordStates();
-					this.emitChange();
-					void this.reconcileRecords(this.getApplicableConnectorRecords());
-				}));
-				listeners.add(this.copilotConnectorsService.onDidDisconnect(name => {
-					const account = this.copilotConnectorsService.account;
-					const record = account ? this.findConnectorRecord(name, account) : undefined;
-					if (record) {
-						this.removeRecord(record);
-						this.emitChange();
-					}
-				}));
-			}
-		} else {
-			this.connectorListeners.clear();
-		}
 		const enabled = this.isEnabled();
 		if (enabled === this.observingInstallations) {
 			this.emitChange();
-			void this.synchronizeConnectedConnectorRecords();
 			return;
 		}
 		this.observingInstallations = enabled;
@@ -380,107 +344,15 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		}));
 		this.enabledDisposables.add(this.entitlementService.onDidChangeSentiment(() => this.emitChange()));
 		void this.reconcileRecords(this.getRecordsByKind('mcp'));
-		void this.synchronizeConnectedConnectorRecords();
-	}
-
-	private synchronizeRecordStates(reset = false): void {
-		for (const id of [...this.recordStates.keys()]) {
-			if (!this.recordStore.associations.has(id)) {
-				this.recordStates.delete(id);
-				this.reconciliationVersions.delete(id);
-			}
-		}
-		for (const record of this.recordStore.associations.values()) {
-			if (reset || !this.recordStates.has(record.id)) {
-				this.recordStates.set(record.id, { kind: 'checking' });
-			}
-		}
 	}
 
 	private getRecordsByKind(kind: CustomizationMarketplaceInstallationRecordTarget['kind']): ICustomizationMarketplaceInstallationRecord[] {
 		return [...this.recordStore.associations.values()].filter(record => record.target.kind === kind);
 	}
 
-	private getApplicableConnectorRecords(): ICustomizationMarketplaceInstallationRecord[] {
-		return this.configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled) === true
-			? this.getRecordsByKind('copilotConnector').filter(record => this.isRecordApplicable(record))
-			: [];
-	}
-
 	private getRelevantRecords(): ICustomizationMarketplaceInstallationRecord[] {
-		return [...this.getRecordsByKind('plugin'), ...this.getRecordsByKind('mcp'), ...this.getApplicableConnectorRecords()]
+		return [...this.getRecordsByKind('plugin'), ...this.getRecordsByKind('mcp')]
 			.filter(record => !this.isProviderManagedInstallation(record.installation));
-	}
-
-	private async synchronizeConnectedConnectorRecords(): Promise<void> {
-		if (!this.isSourceEnabled(CustomizationMarketplaceSources.CopilotConnectors.id)) {
-			return;
-		}
-		const account = this.copilotConnectorsService.account;
-		if (!account) {
-			return;
-		}
-		for (const connector of this.copilotConnectorsService.connectors) {
-			if (connector.connectionStatus !== 'connected') {
-				continue;
-			}
-			try {
-				const resource: ICustomizationMarketplaceResource = {
-					...toCopilotConnectorMarketplaceEntry(connector),
-					sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-				};
-				const existing = this.findConnectorRecord(connector.name, account);
-				const record = await this.createConnectorRecord(resource, account, existing?.id);
-				const didChange = !existing || existing.version !== record.version || existing.displayName !== record.displayName || existing.description !== record.description || !isCustomizationMarketplaceIconEqual(existing.icon, record.icon) || !isEqual(existing.url, record.url) || existing.homepage !== record.homepage;
-				if (didChange) {
-					this.recordStore.upsert(record);
-					this.recordStates.set(record.id, { kind: 'checking' });
-					this.emitChange();
-				}
-			} catch (error) {
-				this.logService.error(`[CustomizationMarketplace] Unable to record connected Teenva AI connector '${connector.name}'`, error);
-			}
-		}
-		await this.reconcileRecords(this.getApplicableConnectorRecords());
-	}
-
-	private async createConnectorRecord(resource: ICustomizationMarketplaceResource, account: ICopilotConnectorAccount, existingId?: string): Promise<ICustomizationMarketplaceInstallationRecord> {
-		const installation = resource.installation;
-		if (installation?.kind !== 'copilotConnector') {
-			throw new Error(localize('customizationMarketplace.connectorInstallationMetadataUnavailable', "Teenva AI connector installation metadata is unavailable."));
-		}
-		return {
-			id: existingId ?? await createInstallationRecordId([
-				getCustomizationMarketplaceResourceKey(resource),
-				account.providerId,
-				account.enterprise ? 'enterprise' : 'public',
-				account.accountName,
-			]),
-			sourceId: resource.sourceId,
-			identifier: resource.identifier,
-			version: resource.version,
-			displayName: resource.displayName,
-			description: resource.description,
-			mediaType: resource.mediaType,
-			icon: resource.icon,
-			url: copilotConnectorsSourcePageUri,
-			homepage: resource.homepage,
-			installation,
-			target: {
-				kind: 'copilotConnector',
-				name: installation.name,
-				providerId: account.providerId,
-				accountName: account.accountName,
-				enterprise: account.enterprise,
-			},
-		};
-	}
-
-	private findConnectorRecord(name: string, account: ICopilotConnectorAccount): ICustomizationMarketplaceInstallationRecord | undefined {
-		return this.getRecordsByKind('copilotConnector').find(record =>
-			record.target.kind === 'copilotConnector'
-			&& record.target.name === name
-			&& isConnectorAccountEqual(record.target, account));
 	}
 
 	private async addRecord(record: ICustomizationMarketplaceInstallationRecord): Promise<void> {
@@ -499,16 +371,10 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		if (this.getInstallProviderBinding(resource)) {
 			return undefined;
 		}
-		if (resource.installation?.kind === 'copilotConnector') {
-			const account = this.copilotConnectorsService.account;
-			return account ? this.findConnectorRecord(resource.installation.name, account) : undefined;
-		}
 		const resourceKey = getCustomizationMarketplaceResourceKey(resource);
 		return [...this.recordStore.associations.values()].find(record =>
-			this.isRecordApplicable(record) && (
-				getInstallationRecordResourceKey(record) === resourceKey ||
-				this.isLegacyConfiguredPluginRecord(record, resource)
-			));
+			getInstallationRecordResourceKey(record) === resourceKey ||
+			this.isLegacyConfiguredPluginRecord(record, resource));
 	}
 
 	private isLegacyConfiguredPluginRecord(record: ICustomizationMarketplaceInstallationRecord, resource: ICustomizationMarketplaceResource): boolean {
@@ -529,19 +395,10 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 			: record.sourceId;
 	}
 
-	private isRecordApplicable(record: ICustomizationMarketplaceInstallationRecord): boolean {
-		if (record.target.kind === 'copilotConnector') {
-			const account = this.copilotConnectorsService.account;
-			return !!account && isConnectorAccountEqual(record.target, account);
-		}
-		return true;
-	}
-
 	private toInstallationTarget(record: ICustomizationMarketplaceInstallationRecord): CustomizationMarketplaceInstallationTarget {
 		switch (record.target.kind) {
 			case 'plugin': return { kind: 'plugin', uri: record.target.uri };
 			case 'mcp': return { kind: 'mcp', id: record.target.id };
-			case 'copilotConnector': return { kind: 'copilotConnector', name: record.target.name };
 		}
 	}
 
@@ -555,15 +412,7 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		let record = original;
 		let state: InstallationRecordState;
 		try {
-			if (record.target.kind === 'copilotConnector') {
-				const target = record.target;
-				const connector = this.copilotConnectorsService.connectors.find(candidate => candidate.name === target.name);
-				state = {
-					kind: !this.copilotConnectorsService.connectionStateKnown || connector?.connectionStatus === 'unknown'
-						? 'checking'
-						: connector?.connectionStatus === 'connected' ? 'installed' : 'missing',
-				};
-			} else if (record.target.kind === 'plugin') {
+			if (record.target.kind === 'plugin') {
 				const target = record.target;
 				const installed = await this.getExistingInstalledPlugin(record);
 				state = { kind: installed ? 'installed' : 'missing' };
@@ -621,23 +470,12 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		if ((record.installation.kind === 'plugin' || record.installation.kind === 'configuredPlugin') && !this.configurationService.getValue<boolean>(ChatConfiguration.PluginsEnabled)) {
 			return localize('customizationMarketplace.pluginsDisabled', "Enable agent plugins to install this resource.");
 		}
-		if (record.target.kind === 'copilotConnector') {
-			const target = record.target;
-			const connector = this.copilotConnectorsService.connectors.find(candidate => candidate.name === target.name);
-			if (!connector) {
-				return localize('customizationMarketplace.connectorNoLongerAvailable', "This connector is no longer available from the Teenva AI Connectors catalog.");
-			}
-			const presentation = getConnectorRowPresentation(connector);
-			if (connector.connectionStatus !== 'connected' && !presentation.action) {
-				return localize('customizationMarketplace.connectorRepairUnavailable', "This connector cannot be reconnected while its status is '{0}'.", presentation.statusLabel);
-			}
-		}
 		return undefined;
 	}
 
-	private getRecordedInstallState(record: ICustomizationMarketplaceInstallationRecord, resource: ICustomizationMarketplaceResource): RecordedCustomizationMarketplaceInstallState {
+	private getRecordedInstallState(record: ICustomizationMarketplaceInstallationRecord): RecordedCustomizationMarketplaceInstallState {
 		const target = this.toInstallationTarget(record);
-		if (this.pendingUninstalls.has(record.target.kind === 'copilotConnector' ? getConnectorOperationKey(resource) : record.id)) {
+		if (this.pendingUninstalls.has(record.id)) {
 			return { kind: 'uninstalling', target };
 		}
 		if (this.pendingRepairs.has(record.id)) {
@@ -652,10 +490,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 
 	getInstallState(resource: ICustomizationMarketplaceResource): CustomizationMarketplaceInstallState {
 		this.rememberResource(resource);
-		if (resource.installation?.kind === 'copilotConnector' &&
-			this.configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled) !== true) {
-			return { kind: 'unavailable', message: localize('customizationMarketplace.connectorsDisabled', "Enable the Teenva AI connectors experiment to connect this resource.") };
-		}
 		const providerInstallation = this.findProviderInstallation(resource);
 		if (providerInstallation) {
 			return this.getProviderInstallState(providerInstallation);
@@ -683,7 +517,7 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		if (this.entitlementService.sentiment.hidden) {
 			return { kind: 'unavailable', message: localize('customizationMarketplace.aiDisabled', "Enable AI features to install customizations.") };
 		}
-		const operationKey = resource.installation?.kind === 'copilotConnector' ? getConnectorOperationKey(resource) : getCustomizationMarketplaceResourceKey(resource);
+		const operationKey = getCustomizationMarketplaceResourceKey(resource);
 		if (this.pending.has(operationKey)) {
 			return { kind: 'installing' };
 		}
@@ -724,26 +558,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 			return providerBinding
 				? { kind: 'available' }
 				: { kind: 'unavailable', message: localize('customizationMarketplace.providerCatalogUnavailable', "The active agent cannot install this catalog resource.") };
-		}
-		if (source.kind === 'copilotConnector') {
-			const target: CustomizationMarketplaceInstallationTarget = { kind: 'copilotConnector', name: source.name };
-			if (this.pendingUninstalls.has(operationKey)) {
-				return { kind: 'uninstalling', target };
-			}
-			if (this.configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled) !== true) {
-				return { kind: 'unavailable', message: localize('customizationMarketplace.connectorsDisabled', "Enable the Teenva AI connectors experiment to connect this resource.") };
-			}
-			const connector = this.copilotConnectorsService.connectors.find(connector => connector.name === source.name);
-			if (!connector) {
-				return { kind: 'unavailable', message: localize('customizationMarketplace.connectorStatusUnavailable', "This connector is no longer available. Refresh Browse and try again.") };
-			}
-			if (connector.connectionStatus === 'connected') {
-				return { kind: 'installed', target };
-			}
-			const presentation = getConnectorRowPresentation(connector);
-			return presentation.action
-				? { kind: 'available' }
-				: { kind: 'unavailable', message: localize('customizationMarketplace.connectorNotActionable', "This connector cannot be connected while its status is '{0}'. Refresh and try again.", presentation.statusLabel) };
 		}
 		if (source.kind === 'mcpGallery') {
 			if (!this.isMcpGallerySourceCurrent(source)) {
@@ -838,15 +652,14 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		if (state.kind === 'unavailable') {
 			throw new Error(state.message);
 		}
-		const key = resource.installation?.kind === 'copilotConnector' ? getConnectorOperationKey(resource) : getCustomizationMarketplaceResourceKey(resource);
+		const key = getCustomizationMarketplaceResourceKey(resource);
 		const pending = this.pending.get(key);
 		if (pending) {
-			return pending.promise;
+			return pending;
 		}
 		if (state.kind !== 'available') {
 			return;
 		}
-		const connector = resource.installation?.kind === 'copilotConnector' ? resource.installation : undefined;
 		const providerBinding = this.getInstallProviderBinding(resource);
 		const operationDisposables = new DisposableStore();
 		const token = cancelOnDispose(operationDisposables);
@@ -891,21 +704,12 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 					}
 					return;
 				}
-				if (!connector) {
-					const record = await this.doInstall(resource, token);
-					await this.addRecord(record);
-					return;
-				}
-				await this.runConnectorOperation(resource.sourceId, operationToken => this.copilotConnectorsService.connect(connector.name, operationToken), token);
-				const account = this.copilotConnectorsService.account;
-				if (!account) {
-					throw new Error(localize('customizationMarketplace.connectorAccountUnavailable', "The GitHub account used to connect this resource is no longer available."));
-				}
-				await this.addRecord(await this.createConnectorRecord(resource, account));
+				const record = await this.doInstall(resource, token);
+				await this.addRecord(record);
 			},
 			token,
 		);
-		this.pending.set(key, { promise: operation, cancel: () => operationDisposables.dispose() });
+		this.pending.set(key, operation);
 		this.emitChange();
 		let didComplete = false;
 		try {
@@ -937,7 +741,7 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 			const key = providerInstallation.installationId ?? getCustomizationMarketplaceResourceKey(providerInstallation.resource);
 			const pending = this.pendingRepairs.get(key);
 			if (pending) {
-				return pending.promise;
+				return pending;
 			}
 			const operationDisposables = new DisposableStore();
 			const token = cancelOnDispose(operationDisposables);
@@ -947,7 +751,7 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 					await this.refreshProviderInstallations(providerBinding);
 				}
 			})();
-			this.pendingRepairs.set(key, { promise: operation, cancel: () => operationDisposables.dispose() });
+			this.pendingRepairs.set(key, operation);
 			this.emitChange();
 			try {
 				await operation;
@@ -971,7 +775,7 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		}
 		const pending = this.pendingRepairs.get(record.id);
 		if (pending) {
-			return pending.promise;
+			return pending;
 		}
 		const operationDisposables = new DisposableStore();
 		const token = cancelOnDispose(operationDisposables);
@@ -987,12 +791,10 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 			this.recordStates.set(record.id, { kind: 'checking' });
 			await this.reconcileRecords([repaired]);
 			if (this.recordStates.get(record.id)?.kind !== 'installed') {
-				throw new Error(record.target.kind === 'copilotConnector'
-					? localize('customizationMarketplace.connectorRepairIncomplete', "The connector could not be reconnected. Refresh its status and try again.")
-					: localize('customizationMarketplace.repairIncomplete', "The customization could not be fully repaired. Review the installation and try again."));
+				throw new Error(localize('customizationMarketplace.repairIncomplete', "The customization could not be fully repaired. Review the installation and try again."));
 			}
 		})();
-		this.pendingRepairs.set(record.id, { promise: operation, cancel: () => operationDisposables.dispose() });
+		this.pendingRepairs.set(record.id, operation);
 		this.emitChange();
 		try {
 			await operation;
@@ -1005,17 +807,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 			operationDisposables.dispose();
 			this.pendingRepairs.delete(record.id);
 			this.emitChange();
-		}
-	}
-
-	cancelConnectorOperation(resource: ICustomizationMarketplaceResource): void {
-		if (resource.installation?.kind !== 'copilotConnector') {
-			return;
-		}
-		this.pending.get(getConnectorOperationKey(resource))?.cancel();
-		const record = this.findRecord(resource);
-		if (record) {
-			this.pendingRepairs.get(record.id)?.cancel();
 		}
 	}
 
@@ -1066,52 +857,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		}
 		if (providerBinding) {
 			throw new Error(localize('customizationMarketplace.uninstallIdentityUnavailable', "The installed customization could not be identified uniquely. Refresh the plugin inventory and try again."));
-		}
-		const connector = resource.installation?.kind === 'copilotConnector' ? resource.installation : undefined;
-		if (connector) {
-			const record = this.findRecord(resource);
-			const key = getConnectorOperationKey(resource);
-			const pending = this.pendingUninstalls.get(key);
-			if (pending) {
-				return pending;
-			}
-			const state = this.getInstallState(resource);
-			if (state.kind === 'unavailable') {
-				throw new Error(state.message);
-			}
-			if (state.kind !== 'installed' && state.kind !== 'missing' && state.kind !== 'error') {
-				return;
-			}
-			if (record && this.copilotConnectorsService.connectionStateKnown &&
-				!this.copilotConnectorsService.connectors.some(candidate => candidate.name === connector.name)) {
-				this.removeRecord(record);
-				this.emitChange();
-				return;
-			}
-			const operation = (async () => {
-				try {
-					await this.runConnectorOperation(resource.sourceId, token => this.copilotConnectorsService.disconnect(connector.name, token), this.lifetimeToken);
-					if (record && this.recordStore.associations.has(record.id)) {
-						this.removeRecord(record);
-						this.emitChange();
-					}
-				} catch (error) {
-					if (!record || !(error instanceof CopilotConnectorsError) || error.statusCode !== 404) {
-						throw error;
-					}
-					this.removeRecord(record);
-					this.emitChange();
-				}
-			})();
-			this.pendingUninstalls.set(key, operation);
-			this.emitChange();
-			try {
-				await operation;
-			} finally {
-				this.pendingUninstalls.delete(key);
-				this.emitChange();
-			}
-			return;
 		}
 		const record = this.findRecord(resource);
 		if (!record) {
@@ -1171,36 +916,11 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 		}
 	}
 
-	private async runConnectorOperation(sourceId: string, operation: (token: CancellationToken) => Promise<void>, token: CancellationToken): Promise<void> {
-		this.checkEnabled(sourceId, token);
-		const operationDisposables = new DisposableStore();
-		const cancellation = operationDisposables.add(new CancellationTokenSource(token));
-		operationDisposables.add(this.entitlementService.onDidChangeSentiment(() => {
-			if (this.entitlementService.sentiment.hidden) {
-				cancellation.cancel();
-			}
-		}));
-		operationDisposables.add(this.configurationService.onDidChangeConfiguration(() => {
-			if (!this.isSourceEnabled(sourceId)) {
-				cancellation.cancel();
-			}
-		}));
-		try {
-			await operation(cancellation.token);
-			this.checkEnabled(sourceId, cancellation.token);
-		} finally {
-			operationDisposables.dispose();
-		}
-	}
-
 	private async doInstall(resource: ICustomizationMarketplaceResource, token: CancellationToken): Promise<ICustomizationMarketplaceInstallationRecord> {
 		this.checkEnabled(resource.sourceId, token);
 		const source = resource.installation;
 		if (!source) {
 			throw new Error(localize('customizationMarketplace.sourceUnavailable', "This resource does not provide a supported installation source."));
-		}
-		if (source.kind === 'copilotConnector') {
-			throw new Error(localize('customizationMarketplace.connectorInstallTargetUnavailable', "Teenva AI connectors do not have a local installation target."));
 		}
 		if (source.kind === 'providerCatalog') {
 			throw new Error(localize('customizationMarketplace.providerCatalogUnavailable', "The active agent cannot install this catalog resource."));
@@ -1223,11 +943,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 	private async doRepair(resource: ICustomizationMarketplaceResource, record: ICustomizationMarketplaceInstallationRecord, token: CancellationToken): Promise<ICustomizationMarketplaceInstallationRecord> {
 		const sourceId = this.getRecordSourceId(record);
 		this.checkEnabled(sourceId, token);
-		if (record.target.kind === 'copilotConnector' && record.installation.kind === 'copilotConnector') {
-			const target = record.target;
-			await this.runConnectorOperation(sourceId, operationToken => this.copilotConnectorsService.connect(target.name, operationToken), token);
-			return record;
-		}
 		const target = await this.installTarget({
 			...resource,
 			sourceId,
@@ -1314,9 +1029,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 			}
 			return { kind: 'mcp', id: installed.id };
 		}
-		if (source.kind === 'copilotConnector') {
-			throw new Error(localize('customizationMarketplace.connectorInstallTargetUnavailable', "Teenva AI connectors do not have a local installation target."));
-		}
 		throw new Error(localize('customizationMarketplace.providerCatalogUnavailable', "The active agent cannot install this catalog resource."));
 	}
 
@@ -1372,20 +1084,6 @@ export class CustomizationMarketplaceInstallService extends Disposable implement
 			throw new CancellationError();
 		}
 	}
-}
-
-function isConnectorAccountEqual(
-	target: Extract<CustomizationMarketplaceInstallationRecordTarget, { kind: 'copilotConnector' }>,
-	account: ICopilotConnectorAccount,
-): boolean {
-	return target.providerId === account.providerId
-		&& target.accountName === account.accountName
-		&& target.enterprise === account.enterprise;
-}
-
-function getConnectorOperationKey(resource: ICustomizationMarketplaceResource): string {
-	const connectorName = resource.installation?.kind === 'copilotConnector' ? resource.installation.name : resource.identifier;
-	return JSON.stringify([resource.sourceId, 'copilotConnector', connectorName]);
 }
 
 function getCatalogPluginRoot(path: string | undefined): string {

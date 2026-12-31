@@ -8,9 +8,6 @@ import type { CancellationToken, ChatRequest, LanguageModelToolInformation } fro
 import { IChatHookService } from '../../../../platform/chat/common/chatHookService';
 import { ChatFetchResponseType, ChatLocation, ChatResponse } from '../../../../platform/chat/common/commonTypes';
 import { ConfigKey, IConfigurationService } from '../../../../platform/configuration/common/configurationService';
-import { IChatModelInformation } from '../../../../platform/endpoint/common/endpointProvider';
-import { ChatEndpoint } from '../../../../platform/endpoint/node/chatEndpoint';
-import { SEARCH_AGENT_FAMILY, SearchAgentChatEndpoint } from '../../../../platform/endpoint/node/searchAgentChatEndpoint';
 import { IChatEndpoint } from '../../../../platform/networking/common/networking';
 import { mock } from '../../../../util/common/test/simpleMock';
 import { CancellationTokenSource } from '../../../../util/vs/base/common/cancellation';
@@ -33,7 +30,6 @@ import { IToolsService } from '../../../tools/common/toolsService';
 class TestToolsService extends mock<IToolsService>() {
 	override getEnabledTools(): LanguageModelToolInformation[] {
 		return [
-			{ name: ToolName.Codebase },
 			{ name: ToolName.FindFiles },
 			{ name: ToolName.FindTextInFiles },
 			{ name: ToolName.ReadFile },
@@ -336,7 +332,6 @@ describe('SearchSubagentToolCallingLoop.shouldAutoRetry', () => {
 describe('SearchSubagentToolCallingLoop.getAvailableTools', () => {
 	let disposables: DisposableStore;
 	let instantiationService: IInstantiationService;
-	let configurationService: IConfigurationService;
 
 	beforeEach(() => {
 		disposables = new DisposableStore();
@@ -345,7 +340,6 @@ describe('SearchSubagentToolCallingLoop.getAvailableTools', () => {
 		serviceCollection.define(IToolsService, new TestToolsService());
 		const accessor = serviceCollection.createTestingAccessor();
 		instantiationService = accessor.get(IInstantiationService);
-		configurationService = accessor.get(IConfigurationService);
 	});
 
 	afterEach(() => {
@@ -366,20 +360,7 @@ describe('SearchSubagentToolCallingLoop.getAvailableTools', () => {
 		return loop;
 	}
 
-	it('includes semantic_search when enabled', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SubagentSemanticSearchEnabled, true);
-		const tools = await createLoop().callGetAvailableTools();
-
-		expect(tools.map(tool => tool.name)).toEqual([
-			ToolName.Codebase,
-			ToolName.FindFiles,
-			ToolName.FindTextInFiles,
-			ToolName.ReadFile,
-		]);
-	});
-
-	it('excludes only semantic_search when disabled', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SubagentSemanticSearchEnabled, false);
+	it('only includes search tools', async () => {
 		const tools = await createLoop().callGetAvailableTools();
 
 		expect(tools.map(tool => tool.name)).toEqual([
@@ -387,132 +368,6 @@ describe('SearchSubagentToolCallingLoop.getAvailableTools', () => {
 			ToolName.FindTextInFiles,
 			ToolName.ReadFile,
 		]);
-	});
-});
-
-describe('SearchSubagentToolCallingLoop.getEndpoint (agentic proxy)', () => {
-	let disposables: DisposableStore;
-	let instantiationService: IInstantiationService;
-	let configurationService: IConfigurationService;
-
-	beforeEach(() => {
-		disposables = new DisposableStore();
-		const serviceCollection = disposables.add(createExtensionUnitTestingServices());
-		serviceCollection.define(IChatHookService, new MockChatHookService());
-		const accessor = serviceCollection.createTestingAccessor();
-		instantiationService = accessor.get(IInstantiationService);
-		configurationService = accessor.get(IConfigurationService);
-	});
-
-	afterEach(() => {
-		disposables.dispose();
-	});
-
-	function createEndpointMetadata(id: string, family: string): IChatModelInformation {
-		return {
-			id,
-			vendor: 'test-vendor',
-			name: id,
-			version: '1.0',
-			model_picker_enabled: true,
-			is_chat_default: false,
-			is_chat_fallback: false,
-			capabilities: {
-				type: 'chat',
-				family,
-				tokenizer: 'o200k_base' as any,
-				supports: {
-					streaming: true,
-					tool_calls: true,
-					vision: false,
-					prediction: false,
-				},
-				limits: {
-					max_prompt_tokens: 8192,
-					max_output_tokens: 4096,
-				},
-			},
-		} as IChatModelInformation;
-	}
-
-	function createChatEndpoint(id: string, family: string): ChatEndpoint {
-		return instantiationService.createInstance(ChatEndpoint, createEndpointMetadata(id, family));
-	}
-
-	function createLoop(allEndpoints: IChatEndpoint[], mainEndpoint: IChatEndpoint): SearchSubagentToolCallingLoop {
-		const options: ISearchSubagentToolCallingLoopOptions = {
-			conversation: createTestConversation(),
-			toolCallLimit: 10,
-			request: createMockChatRequest(),
-			location: ChatLocation.Panel,
-			promptText: 'find things',
-		};
-		const loop = instantiationService.createInstance(SearchSubagentToolCallingLoop, options);
-		disposables.add(loop);
-		(loop as any).endpointProvider = {
-			getAllChatEndpoints: async () => allEndpoints,
-			getChatEndpoint: async () => mainEndpoint,
-		};
-		return loop;
-	}
-
-	it('selects the search-agent endpoint matching the configured model', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, true);
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'search-model-b');
-		const mainEndpoint = { model: 'main-agent' } as IChatEndpoint;
-		const loop = createLoop([
-			createChatEndpoint('main-agent', 'gpt-4o'),
-			createChatEndpoint('search-model-a', SEARCH_AGENT_FAMILY),
-			createChatEndpoint('search-model-b', SEARCH_AGENT_FAMILY),
-		], mainEndpoint);
-
-		const endpoint = await (loop as any).getEndpoint();
-
-		expect(endpoint).toBeInstanceOf(SearchAgentChatEndpoint);
-		expect(endpoint.model).toBe('search-model-b');
-	});
-
-	it('falls back to the first search-agent endpoint when the configured model is missing', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, true);
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'does-not-exist');
-		const mainEndpoint = { model: 'main-agent' } as IChatEndpoint;
-		const loop = createLoop([
-			createChatEndpoint('search-model-a', SEARCH_AGENT_FAMILY),
-			createChatEndpoint('search-model-b', SEARCH_AGENT_FAMILY),
-		], mainEndpoint);
-
-		const endpoint = await (loop as any).getEndpoint();
-
-		expect(endpoint).toBeInstanceOf(SearchAgentChatEndpoint);
-		expect(endpoint.model).toBe('search-model-a');
-	});
-
-	it('falls back to the main agent endpoint when no search-agent endpoint is available', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, true);
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'does-not-exist');
-		const mainEndpoint = { model: 'main-agent' } as IChatEndpoint;
-		const loop = createLoop([
-			createChatEndpoint('main-agent', 'gpt-4o'),
-		], mainEndpoint);
-
-		const endpoint = await (loop as any).getEndpoint();
-
-		expect(endpoint).toBe(mainEndpoint);
-	});
-
-	it('selects the first search-agent endpoint when no model is configured', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, true);
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, '');
-		const mainEndpoint = { model: 'main-agent' } as IChatEndpoint;
-		const loop = createLoop([
-			createChatEndpoint('search-model-a', SEARCH_AGENT_FAMILY),
-			createChatEndpoint('search-model-b', SEARCH_AGENT_FAMILY),
-		], mainEndpoint);
-
-		const endpoint = await (loop as any).getEndpoint();
-
-		expect(endpoint).toBeInstanceOf(SearchAgentChatEndpoint);
-		expect(endpoint.model).toBe('search-model-a');
 	});
 });
 
@@ -583,7 +438,6 @@ describe('SearchSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', () 
 	}
 
 	it('uses the exact model-id endpoint when it resolves and supports tool calls', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'mai-code-1-flash-picker');
 		const { loop, probe } = createLoop({
 			allEndpoints: [
@@ -603,7 +457,6 @@ describe('SearchSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', () 
 	});
 
 	it('falls back to the main agent endpoint when the exact model-id endpoint does not support tool calls', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'mai-code-1-flash-picker');
 		const { loop, probe } = createLoop({
 			allEndpoints: [
@@ -620,7 +473,6 @@ describe('SearchSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', () 
 	});
 
 	it('falls back to family resolution when there is no exact model-id match', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'oswe-vscode-modelD');
 		const { loop, probe } = createLoop({
 			allEndpoints: [endpoint('lark-debug-picker', 'oswe-vscode-modelD', true)],
@@ -636,7 +488,6 @@ describe('SearchSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', () 
 	});
 
 	it('falls back to the main agent endpoint when the family-resolved model does not support tool calls', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'oswe-vscode-modelD');
 		const { loop, probe } = createLoop({
 			allEndpoints: [],
@@ -651,7 +502,6 @@ describe('SearchSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', () 
 	});
 
 	it('falls back to the main agent endpoint when neither id nor family resolution succeeds', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, 'does-not-exist');
 		const { loop, probe } = createLoop({ allEndpoints: [], familyThrows: true });
 
@@ -664,7 +514,6 @@ describe('SearchSubagentToolCallingLoop.getEndpoint (non-proxy resolution)', () 
 	});
 
 	it('uses the main agent endpoint without any lookups when no model is configured', async () => {
-		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentUseAgenticProxy, false);
 		await configurationService.setConfig(ConfigKey.Advanced.SearchSubagentModel, '');
 		const { loop, probe } = createLoop({
 			allEndpoints: [endpoint('should-not-be-used', 'oswe-vscode-modelD', true)],

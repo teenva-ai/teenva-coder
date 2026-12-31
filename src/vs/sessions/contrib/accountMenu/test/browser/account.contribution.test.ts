@@ -12,7 +12,6 @@ import { timeout } from '../../../../../base/common/async.js';
 import { IDefaultAccount } from '../../../../../base/common/defaultAccount.js';
 import { Event } from '../../../../../base/common/event.js';
 import { toDisposable } from '../../../../../base/common/lifecycle.js';
-import { constObservable, observableValue } from '../../../../../base/common/observable.js';
 import { mock } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { IAccessibilityService } from '../../../../../platform/accessibility/common/accessibility.js';
@@ -30,21 +29,13 @@ import { TestInstantiationService } from '../../../../../platform/instantiation/
 import { IKeybindingService } from '../../../../../platform/keybinding/common/keybinding.js';
 import { MockKeybindingService } from '../../../../../platform/keybinding/test/common/mockKeybindingService.js';
 import { ILayoutService } from '../../../../../platform/layout/browser/layoutService.js';
-import { NullLogService } from '../../../../../platform/log/common/log.js';
 import { IMarkdownRendererService } from '../../../../../platform/markdown/browser/markdownRenderer.js';
-import { TestThemeService } from '../../../../../platform/theme/test/common/testThemeService.js';
 import { CHAT_SETUP_ACTION_ID } from '../../../../../workbench/contrib/chat/browser/actions/chatActions.js';
-import { ChatPetAccessoryId, ChatPetAccessoryIds, ChatPetAchievementId, ChatPetAchievementIds } from '../../../../../workbench/contrib/chat/browser/chatPetAchievements.js';
-import { ChatPetAppearanceTarget, ChatPetVariant, IChatPetService } from '../../../../../workbench/contrib/chat/browser/chatPetService.js';
-import { ChatPetCustomizationTab } from '../../../../../workbench/contrib/chat/browser/chatPetAchievementsEditorInput.js';
-import { NullHoverService } from '../../../../../platform/hover/test/browser/nullHoverService.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
-import { ICodexAccountService } from '../../../../../workbench/services/agentHost/browser/codexAccountService.js';
 import { IAuthenticationService } from '../../../../../workbench/services/authentication/common/authentication.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../../../workbench/services/chat/common/chatEntitlementService.js';
 import { AgentsWindowMenus } from '../../../../browser/agentsWindowMenus.js';
-import { getChatGPTRateLimitResetHover, shouldShowAccountPanelSummary, TitleBarAccountWidget } from '../../browser/account.contribution.js';
-import { getSessionsChatPetAchievementBadges, SessionsChatPetAchievementBadges } from '../../browser/chatPetAchievementBadges.js';
+import { shouldShowAccountPanelSummary, TitleBarAccountWidget } from '../../browser/account.contribution.js';
 
 suite('Sessions - Account Menu', () => {
 
@@ -115,10 +106,6 @@ suite('Sessions - Account Menu', () => {
 				override readonly onDidChangeSentiment = Event.None;
 				override readonly onDidChangeQuotaExceeded = Event.None;
 				override readonly onDidChangeQuotaRemaining = Event.None;
-			}());
-			instantiationService.stub(ICodexAccountService, new class extends mock<ICodexAccountService>() {
-				override readonly account = { status: 'signedOut' as const };
-				override readonly onDidChangeAccount = Event.None;
 			}());
 			const menuActions = [signedIn ? 'Settings' : 'First Action', 'Second Action'].map((title, index) => instantiationService.createInstance(
 				MenuItemAction, { id: signedIn && index === 0 ? 'workbench.action.openSettings' : `test.action${index}`, title }, undefined, undefined, undefined, undefined,
@@ -296,10 +283,6 @@ suite('Sessions - Account Menu', () => {
 			override readonly onDidChangeQuotaExceeded = Event.None;
 			override readonly onDidChangeQuotaRemaining = Event.None;
 		}());
-		instantiationService.stub(ICodexAccountService, new class extends mock<ICodexAccountService>() {
-			override readonly account = { status: 'signedOut' as const };
-			override readonly onDidChangeAccount = Event.None;
-		}());
 		const menuActions = [instantiationService.createInstance(MenuItemAction, { id: 'workbench.action.openSettings', title: 'Settings' }, undefined, undefined, undefined, undefined)];
 		instantiationService.stub(IMenuService, new class extends mock<IMenuService>() {
 			override createMenu() {
@@ -464,146 +447,4 @@ suite('Sessions - Account Menu', () => {
 		});
 	});
 
-	test('formats exact ChatGPT rate-limit reset hovers', () => {
-		const weeklyReset = new Date(2026, 9, 5, 16, 59);
-		const fiveHourReset = new Date(2026, 9, 5, 15, 6);
-		assert.deepStrictEqual({
-			weekly: getChatGPTRateLimitResetHover({ usedPercent: 1, windowDurationMins: 7 * 24 * 60, resetsAt: weeklyReset.getTime() / 1000 }),
-			fiveHour: getChatGPTRateLimitResetHover({ usedPercent: 3, windowDurationMins: 5 * 60, resetsAt: fiveHourReset.getTime() / 1000 }),
-		}, {
-			weekly: 'Resets on Oct 5, 2026 at 4:59 PM',
-			fiveHour: 'Resets at 3:06 PM',
-		});
-	});
-
-	test('shows unlocked badges first while the pet is enabled', () => {
-		assert.deepStrictEqual({
-			disabled: getSessionsChatPetAchievementBadges(false, [ChatPetAchievementIds.FirstChatMessage]),
-			empty: getSessionsChatPetAchievementBadges(true, [])?.map(badge => ({ id: badge.achievement.id, unlocked: badge.unlocked })),
-			partial: getSessionsChatPetAchievementBadges(true, [
-				ChatPetAchievementIds.IntegratedBrowserShared,
-				ChatPetAchievementIds.FirstChatMessage,
-			])?.map(badge => ({ id: badge.achievement.id, unlocked: badge.unlocked })),
-		}, {
-			disabled: undefined,
-			empty: [
-				{ id: ChatPetAchievementIds.RequestRevision, unlocked: false },
-				{ id: ChatPetAchievementIds.FirstChatMessage, unlocked: false },
-				{ id: ChatPetAchievementIds.IntegratedBrowserShared, unlocked: false },
-				{ id: ChatPetAchievementIds.ModelSwitch, unlocked: false },
-				{ id: ChatPetAchievementIds.McpServerPresent, unlocked: false },
-				{ id: ChatPetAchievementIds.CustomSkillPresent, unlocked: false },
-				{ id: ChatPetAchievementIds.AgentsWindowOpened, unlocked: false },
-				{ id: ChatPetAchievementIds.CreatePullRequest, unlocked: false },
-				{ id: ChatPetAchievementIds.AgentEditKept, unlocked: false },
-				{ id: ChatPetAchievementIds.AgentChangesReviewed, unlocked: false },
-				{ id: ChatPetAchievementIds.ChatReferenceOpened, unlocked: false },
-				{ id: ChatPetAchievementIds.UsefulOutputCopied, unlocked: false },
-				{ id: ChatPetAchievementIds.AutopilotEnabled, unlocked: false },
-				{ id: ChatPetAchievementIds.Blobby, unlocked: false },
-			],
-			partial: [
-				{ id: ChatPetAchievementIds.FirstChatMessage, unlocked: true },
-				{ id: ChatPetAchievementIds.IntegratedBrowserShared, unlocked: true },
-				{ id: ChatPetAchievementIds.RequestRevision, unlocked: false },
-				{ id: ChatPetAchievementIds.ModelSwitch, unlocked: false },
-				{ id: ChatPetAchievementIds.McpServerPresent, unlocked: false },
-				{ id: ChatPetAchievementIds.CustomSkillPresent, unlocked: false },
-				{ id: ChatPetAchievementIds.AgentsWindowOpened, unlocked: false },
-				{ id: ChatPetAchievementIds.CreatePullRequest, unlocked: false },
-				{ id: ChatPetAchievementIds.AgentEditKept, unlocked: false },
-				{ id: ChatPetAchievementIds.AgentChangesReviewed, unlocked: false },
-				{ id: ChatPetAchievementIds.ChatReferenceOpened, unlocked: false },
-				{ id: ChatPetAchievementIds.UsefulOutputCopied, unlocked: false },
-				{ id: ChatPetAchievementIds.AutopilotEnabled, unlocked: false },
-				{ id: ChatPetAchievementIds.Blobby, unlocked: false },
-			],
-		});
-	});
-
-	test('selects an unlocked pet hat from its profile badge', async () => {
-		const parent = mainWindow.document.createElement('div');
-		mainWindow.document.body.appendChild(parent);
-		store.add(toDisposable(() => parent.remove()));
-		const selectedAccessory = observableValue<ChatPetAccessoryId | undefined>(store, undefined);
-		const variant = observableValue<ChatPetVariant>(store, 'stable');
-		let selected: ChatPetAccessoryId | undefined;
-		let selectedTarget: ChatPetAppearanceTarget | undefined;
-		const chatPetService = new class extends mock<IChatPetService>() {
-			override readonly enabled = constObservable(true);
-			override readonly unlockedAchievements = constObservable<readonly ChatPetAchievementId[]>([ChatPetAchievementIds.FirstChatMessage]);
-			override readonly selectedAccessory = selectedAccessory;
-			override readonly color = variant;
-
-			override getWindowAccessory() {
-				return selectedAccessory;
-			}
-
-			override setAccessory(accessory: ChatPetAccessoryId | undefined, target?: ChatPetAppearanceTarget): void {
-				selected = accessory;
-				selectedTarget = target;
-				selectedAccessory.set(accessory, undefined);
-			}
-		}();
-		const hoverService = { ...NullHoverService };
-		store.add(new SessionsChatPetAchievementBadges(
-			parent,
-			() => { },
-			chatPetService,
-			new TestThemeService(),
-			hoverService,
-			store.add(new NullLogService()),
-		));
-
-		const cowboyHatBadge = parent.querySelector<HTMLElement>(`[data-accessory-id="${ChatPetAccessoryIds.CowboyHat}"]`);
-		assert.ok(cowboyHatBadge);
-		cowboyHatBadge.click();
-
-		const selectedBadge = parent.querySelector<HTMLElement>(`[data-accessory-id="${ChatPetAccessoryIds.CowboyHat}"]`);
-		const viewAchievements = parent.querySelector<HTMLElement>('.sessions-chat-pet-achievement-badges-actions .monaco-button');
-		assert.ok(viewAchievements);
-		viewAchievements.focus();
-		variant.set('insiders', undefined);
-		await Promise.resolve();
-		assert.deepStrictEqual({
-			selected,
-			selectedTarget,
-			unlockedButtonCount: parent.querySelectorAll('.sessions-chat-pet-achievement-badge.monaco-button').length,
-			pressed: selectedBadge?.getAttribute('aria-pressed'),
-			label: selectedBadge?.getAttribute('aria-label'),
-			focusedAction: mainWindow.document.activeElement?.getAttribute('aria-label'),
-		}, {
-			selected: ChatPetAccessoryIds.CowboyHat,
-			selectedTarget: undefined,
-			unlockedButtonCount: 1,
-			pressed: 'true',
-			label: 'Welcome to the Wild West achievement badge: Cowboy Hat, wearing',
-			focusedAction: 'View Pet Achievements',
-		});
-	});
-
-	test('routes True Name and View Achievements through the account owner navigation callback', () => {
-		const parent = mainWindow.document.createElement('div');
-		store.add(toDisposable(() => parent.remove()));
-		const openedTabs: ChatPetCustomizationTab[] = [];
-		const seen: ChatPetAchievementId[] = [];
-		const chatPetService = new class extends mock<IChatPetService>() {
-			override readonly enabled = constObservable(true);
-			override readonly unlockedAchievements = constObservable<readonly ChatPetAchievementId[]>([ChatPetAchievementIds.Blobby]);
-			override readonly selectedAccessory = constObservable<ChatPetAccessoryId | undefined>(undefined);
-			override readonly color = constObservable<ChatPetVariant>('stable');
-			override markAchievementSeen(id: ChatPetAchievementId): boolean { seen.push(id); return true; }
-		}();
-		store.add(new SessionsChatPetAchievementBadges(
-			parent,
-			tab => openedTabs.push(tab),
-			chatPetService,
-			new TestThemeService(),
-			NullHoverService,
-			new NullLogService(),
-		));
-		parent.querySelector<HTMLElement>('[data-achievement-id="blobby"]')?.click();
-		parent.querySelector<HTMLElement>('.sessions-chat-pet-achievement-badges-actions .monaco-button')?.click();
-		assert.deepStrictEqual({ openedTabs, seen }, { openedTabs: ['color', 'achievements'], seen: [ChatPetAchievementIds.Blobby] });
-	});
 });

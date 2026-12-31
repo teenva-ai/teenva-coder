@@ -8,25 +8,21 @@ import type { OpenAI } from 'openai';
 import type { CancellationToken } from 'vscode';
 import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
 import { CopilotToken } from '../../../platform/authentication/common/copilotToken';
-import { QuotaTokenRefreshRequest } from '../../../platform/authentication/common/quotaTokenRefresh';
 import { FetchStreamRecorder, IChatMLFetcher, IFetchMLOptions, Source } from '../../../platform/chat/common/chatMLFetcher';
-import { IChatQuotaService } from '../../../platform/chat/common/chatQuotaService';
 import { ChatFetchError, ChatFetchResponseType, ChatFetchRetriableError, ChatLocation, ChatResponse, ChatResponses, RESPONSE_CONTAINED_NO_CHOICES } from '../../../platform/chat/common/commonTypes';
 import { IConversationOptions } from '../../../platform/chat/common/conversationOptions';
 import { getTextPart, toTextParts } from '../../../platform/chat/common/globalStringUtils';
 import { IInteractionService } from '../../../platform/chat/common/interactionService';
 import { ConfigKey, HARD_TOOL_LIMIT, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { ICAPIClientService } from '../../../platform/endpoint/common/capiClient';
-import { isAutoModel } from '../../../platform/endpoint/node/autoChatEndpoint';
-import { getResponsesApiCompactionThresholdFromBody, OpenAIResponsesProcessor, responseApiInputToTelemetryMessages, sendCompletionOutputTelemetry } from '../../../platform/endpoint/node/responsesApi';
+import { responseApiInputToTelemetryMessages } from '../../../platform/endpoint/node/responsesApi';
 import { getImageTelemetryMeasurementsFromMessages, type ImageTelemetryMeasurements } from '../../../platform/image/common/imageTelemetry';
 import { collectSingleLineErrorMessage, ILogService } from '../../../platform/log/common/logService';
-import { FinishedCallback, getCopilotServiceRequestId, getGitHubCopilotRequestTe, getRequestId, gitHubCopilotRequestTeProperty, IResponseDelta, OptionalChatRequestParams, RequestId } from '../../../platform/networking/common/fetch';
+import { FinishedCallback, getCopilotServiceRequestId, getGitHubCopilotRequestTe, getRequestId, gitHubCopilotRequestTeProperty, IResponseDelta, OptionalChatRequestParams } from '../../../platform/networking/common/fetch';
 import { FetcherId, IFetcherService, Response } from '../../../platform/networking/common/fetcherService';
 import { IChatEndpoint, IEndpointBody, InteractionTypeOverride, postRequest, stringifyUrlOrRequestMetadata } from '../../../platform/networking/common/networking';
 import { CAPIChatMessage, ChatCompletion, FilterReason, FinishedCompletionReason } from '../../../platform/networking/common/openai';
 import { sendEngineMessagesTelemetry } from '../../../platform/networking/node/chatStream';
-import { CAPIWebSocketErrorEvent, IChatWebSocketManager, isCAPIWebSocketError } from '../../../platform/networking/node/chatWebSocketManager';
 import { sendCommunicationErrorTelemetry } from '../../../platform/networking/node/stream';
 import { ChatFailKind, ChatRequestCanceled, ChatRequestFailed, ChatResults, FetchResponseKind } from '../../../platform/openai/node/fetch';
 import { collectSystemTextsFromRequestBody, CopilotChatAttr, emitInferenceDetailsEvent, GenAiAttr, GenAiMetrics, GenAiOperationName, GenAiProviderName, normalizeProviderMessages, normalizeResponseModel, StdAttr, stringifyToolDefinitionsForOTel, stringifyToolsRawForTelemetry, toSystemInstructions, truncateForOTel } from '../../../platform/otel/common/index';
@@ -101,19 +97,11 @@ export abstract class AbstractChatMLFetcher extends Disposable implements IChatM
 
 export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 
-	private static readonly _maxConsecutiveWebSocketFallbacks = 3;
-
 	/**
 	 * Delays (in ms) between connectivity check attempts before retrying a failed request.
 	 * Configurable for testing purposes.
 	 */
 	public connectivityCheckDelays = [1000, 10000, 10000];
-
-	/**
-	 * Tracks consecutive WebSocket request failures where the HTTP retry succeeded.
-	 * After {@link _maxConsecutiveWebSocketFallbacks} such failures, WebSocket requests are disabled entirely.
-	 */
-	private _consecutiveWebSocketRetryFallbacks = 0;
 
 	constructor(
 		@IFetcherService private readonly _fetcherService: IFetcherService,
@@ -122,14 +110,12 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		@ILogService private readonly _logService: ILogService,
 		@IAuthenticationService private readonly _authenticationService: IAuthenticationService,
 		@IInteractionService private readonly _interactionService: IInteractionService,
-		@IChatQuotaService private readonly _chatQuotaService: IChatQuotaService,
 		@ICAPIClientService private readonly _capiClientService: ICAPIClientService,
 		@IConversationOptions options: IConversationOptions,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IExperimentationService private readonly _experimentationService: IExperimentationService,
 		@IPowerService private readonly _powerService: IPowerService,
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
-		@IChatWebSocketManager private readonly _webSocketManager: IChatWebSocketManager,
 		@IOTelService private readonly _otelService: IOTelService,
 	) {
 		super(options);
@@ -139,13 +125,8 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 	 * Note: the returned array of strings may be less than `n` (e.g., in case there were errors during streaming)
 	 */
 	public async fetchMany(opts: IFetchMLOptions, token: CancellationToken): Promise<ChatResponses> {
-		let { debugName, endpoint: chatEndpoint, finishedCb, location, messages, requestOptions, source, telemetryProperties, userInitiatedRequest, interactionTypeOverride, conversationId, webSocketConnectionId, turnId, topLevelTurnId, useWebSocket, ignoreStatefulMarker } = opts;
+		let { debugName, endpoint: chatEndpoint, finishedCb, location, messages, requestOptions, source, telemetryProperties, userInitiatedRequest, interactionTypeOverride, conversationId, ignoreStatefulMarker } = opts;
 		const interactionType = interactionTypeOverride ?? locationToIntent(location);
-		if (useWebSocket && this._consecutiveWebSocketRetryFallbacks >= ChatMLFetcherImpl._maxConsecutiveWebSocketFallbacks) {
-			this._logService.debug(`[ChatWebSocketManager] Disabling WebSocket for request due to ${this._consecutiveWebSocketRetryFallbacks} consecutive WebSocket failures with successful HTTP fallback.`);
-			useWebSocket = false;
-			ignoreStatefulMarker = true;
-		}
 		if (!telemetryProperties) {
 			telemetryProperties = {};
 		}
@@ -154,7 +135,7 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 			telemetryProperties.messageSource = debugName;
 		}
 
-		const transport = useWebSocket ? 'websocket' : 'http';
+		const transport = 'http';
 
 		// TODO @lramos15 telemetry should not drive request ids
 		const ourRequestId = telemetryProperties.requestId ?? telemetryProperties.messageId ?? generateUuid();
@@ -239,18 +220,12 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 					ourRequestId,
 					postOptions.n,
 					token,
-					countTokens,
 					userInitiatedRequest,
-					useWebSocket,
-					turnId,
 					conversationId,
-					webSocketConnectionId,
 					telemetryProperties,
 					opts.useFetcher,
 					canRetryOnce,
 					interactionTypeOverride,
-					opts.summarizedAtRoundId,
-					opts.modeChanged,
 				);
 				response = fetchResult.result;
 				actualFetcher = fetchResult.fetcher;
@@ -397,12 +372,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 
 					// Record OTel token usage metrics if available
 					if (result.type === ChatFetchResponseType.Success && result.usage) {
-						// Store copilot_usage for per-request credits display, scoped to the turn.
-						// Skip background requests — they are not part of an active user turn.
-						if (typeof result.usage.copilot_usage?.total_nano_aiu === 'number' && turnId && interactionType !== 'conversation-background') {
-							this._chatQuotaService.setLastCopilotUsage(result.usage.copilot_usage.total_nano_aiu, topLevelTurnId ?? turnId);
-						}
-
 						// Normalize once so span attributes, metric attributes, and the inference
 						// details event all report the same value (issue #318805).
 						normalizedResponseModel = normalizeResponseModel(chatEndpoint.model, result.resolvedModel);
@@ -526,10 +495,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 						});
 					}
 
-					if (useWebSocket && result.type === ChatFetchResponseType.Success) {
-						this._consecutiveWebSocketRetryFallbacks = 0;
-					}
-
 					return result;
 				}
 				case FetchResponseKind.Canceled:
@@ -566,7 +531,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 							timeToCancelled: Date.now() - baseTelemetry.issuedTime,
 							isVisionRequest: this.filterImageMessages(messages) ? 1 : -1,
 							isBYOK: isBYOKModel(chatEndpoint),
-							isAuto: isAutoModel(chatEndpoint),
 							bytesReceived: actualBytesReceived,
 							issuedTime: baseTelemetry.issuedTime,
 							imageTelemetryMeasurements,
@@ -581,15 +545,14 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 					otelInferenceSpan = undefined;
 					return this.processCanceledResponse(response, ourRequestId, streamRecorder, telemetryProperties);
 				case FetchResponseKind.Failed: {
-					const processed: ChatFetchError = { ...this.processFailedResponse(response, ourRequestId, isAutoModel(chatEndpoint) === 1), ...gitHubCopilotRequestTeProperty(response.modelRequestId?.gitHubCopilotRequestTe) };
+					const processed: ChatFetchError = { ...this.processFailedResponse(response, ourRequestId), ...gitHubCopilotRequestTeProperty(response.modelRequestId?.gitHubCopilotRequestTe) };
 					// Retry on server errors based on configured status codes
 					const retryServerErrorStatusCodes = this._configurationService.getExperimentBasedConfig(ConfigKey.TeamInternal.RetryServerErrorStatusCodes, this._experimentationService);
 					const statusCodesToRetry = retryServerErrorStatusCodes
 						.split(',')
 						.map(s => parseInt(s.trim(), 10));
 					const retryAfterServerError = enableRetryOnError && actualStatusCode !== undefined && statusCodesToRetry.includes(actualStatusCode);
-					const retryWithoutWebSocket = enableRetryOnError && useWebSocket && (response.failKind === ChatFailKind.ServerError || response.failKind === ChatFailKind.Unknown);
-					if (retryAfterServerError || retryWithoutWebSocket) {
+					if (retryAfterServerError) {
 						const { retryResult } = await this._retryAfterError({
 							opts,
 							processed,
@@ -659,10 +622,9 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 			if (err.resumeEventSeen) {
 				resumeEventSeen = true;
 			}
-			const processed: ChatFetchError = { ...this.processError(err, ourRequestId, err.gitHubRequestId, err.copilotServiceRequestId, usernameToScrub, isAutoModel(chatEndpoint) === 1), ...gitHubCopilotRequestTeProperty(err.gitHubCopilotRequestTe) };
+			const processed: ChatFetchError = { ...this.processError(err, ourRequestId, err.gitHubRequestId, err.copilotServiceRequestId, usernameToScrub), ...gitHubCopilotRequestTeProperty(err.gitHubCopilotRequestTe) };
 			const retryNetworkError = enableRetryOnError && processed.type === ChatFetchResponseType.NetworkError && this._configurationService.getExperimentBasedConfig(ConfigKey.TeamInternal.RetryNetworkErrors, this._experimentationService);
-			const retryWithoutWebSocket = enableRetryOnError && useWebSocket && (processed.type === ChatFetchResponseType.NetworkError || processed.type === ChatFetchResponseType.Failed);
-			if (retryNetworkError || retryWithoutWebSocket) {
+			if (retryNetworkError) {
 				const { retryResult, connectivityTestError, connectivityTestErrorGitHubRequestId, connectivityTestErrorCopilotServiceRequestId } = await this._retryAfterError({
 					opts,
 					processed,
@@ -725,7 +687,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 						timeToCancelled: timeToError,
 						isVisionRequest: this.filterImageMessages(messages) ? 1 : -1,
 						isBYOK: isBYOKModel(chatEndpoint),
-						isAuto: isAutoModel(chatEndpoint),
 						bytesReceived: err.bytesReceived,
 						issuedTime: baseTelemetry.issuedTime,
 						imageTelemetryMeasurements,
@@ -907,8 +868,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 
 		const retryResult = await this.fetchMany({
 			...opts,
-			useWebSocket: false,
-			ignoreStatefulMarker: opts.useWebSocket || opts.ignoreStatefulMarker,
 			debugName: debugNamePrefix + opts.debugName,
 			userInitiatedRequest: false, // do not mark the retry as user initiated
 			telemetryProperties: {
@@ -925,14 +884,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		}, token);
 
 		pendingLoggedChatRequest?.resolve(retryResult, streamRecorder.deltas);
-		if (opts.useWebSocket && retryResult.type === ChatFetchResponseType.Success) {
-			this._consecutiveWebSocketRetryFallbacks++;
-			this._logService.info(`[ChatWebSocketManager] WebSocket request failed with successful HTTP fallback (${this._consecutiveWebSocketRetryFallbacks} consecutive).`);
-			if (opts.conversationId) {
-				// Closing here because the retry is transparent.
-				this._webSocketManager.closeConnection(opts.conversationId, opts.webSocketConnectionId);
-			}
-		}
 		return { retryResult, connectivityTestError, connectivityTestErrorGitHubRequestId, connectivityTestErrorCopilotServiceRequestId };
 	}
 
@@ -947,18 +898,12 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		ourRequestId: string,
 		nChoices: number | undefined,
 		cancellationToken: CancellationToken,
-		countTokens: () => Promise<number>,
 		userInitiatedRequest?: boolean,
-		useWebSocket?: boolean,
-		turnId?: string,
 		conversationId?: string,
-		webSocketConnectionId?: string,
 		telemetryProperties?: TelemetryProperties | undefined,
 		useFetcher?: FetcherId,
 		canRetryOnce?: boolean,
 		interactionTypeOverride?: InteractionTypeOverride,
-		summarizedAtRoundId?: string,
-		modeChanged?: boolean,
 	): Promise<{ result: ChatResults | ChatRequestFailed | ChatRequestCanceled; fetcher?: FetcherId; bytesReceived?: number; statusCode?: number; suspendEventSeen?: boolean; resumeEventSeen?: boolean; otelSpan?: ISpanHandle; modelCallId?: string }> {
 		const isPowerSaveBlockerEnabled = this._configurationService.getExperimentBasedConfig(ConfigKey.TeamInternal.ChatRequestPowerSaveBlocker, this._experimentationService);
 		const blockerHandle = isPowerSaveBlockerEnabled && location !== ChatLocation.Other ? this._powerService.acquirePowerSaveBlocker() : undefined;
@@ -988,18 +933,12 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 				ourRequestId,
 				nChoices,
 				cancellationToken,
-				countTokens,
 				userInitiatedRequest,
-				useWebSocket,
-				turnId,
 				conversationId,
-				webSocketConnectionId,
 				telemetryProperties,
 				useFetcher,
 				canRetryOnce,
 				interactionTypeOverride,
-				summarizedAtRoundId,
-				modeChanged,
 			);
 			return { ...fetchResult, suspendEventSeen: suspendEventSeen || undefined, resumeEventSeen: resumeEventSeen || undefined };
 		} catch (err) {
@@ -1028,18 +967,12 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		ourRequestId: string,
 		nChoices: number | undefined,
 		cancellationToken: CancellationToken,
-		countTokens: () => Promise<number>,
 		userInitiatedRequest?: boolean,
-		useWebSocket?: boolean,
-		turnId?: string,
 		conversationId?: string,
-		webSocketConnectionId?: string,
 		telemetryProperties?: TelemetryProperties | undefined,
 		useFetcher?: FetcherId,
 		canRetryOnce?: boolean,
 		interactionTypeOverride?: InteractionTypeOverride,
-		summarizedAtRoundId?: string,
-		modeChanged?: boolean,
 	): Promise<{ result: ChatResults | ChatRequestFailed | ChatRequestCanceled; fetcher?: FetcherId; bytesReceived?: number; statusCode?: number; otelSpan?: ISpanHandle; modelCallId?: string }> {
 
 		if (cancellationToken.isCancellationRequested) {
@@ -1100,36 +1033,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 				};
 			}
 
-			const quotaRequest = new QuotaTokenRefreshRequest(
-				JSON.stringify(['chat', stringifyUrlOrRequestMetadata(chatEndpointInfo.urlOrRequestMetadata), chatEndpointInfo.model]),
-				this._authenticationService,
-			);
-
-			// WebSocket path: use persistent WebSocket connection for Responses API endpoints
-			if (useWebSocket && turnId && conversationId) {
-				const wsResult = await this._doFetchViaWebSocket(
-					chatEndpointInfo,
-					request,
-					baseTelemetryData,
-					finishedCb,
-					secretKey,
-					location,
-					ourRequestId,
-					turnId,
-					conversationId,
-					webSocketConnectionId,
-					cancellationToken,
-					countTokens,
-					userInitiatedRequest,
-					telemetryProperties,
-					interactionTypeOverride,
-					summarizedAtRoundId,
-					modeChanged,
-					quotaRequest,
-				);
-				return { ...wsResult, otelSpan };
-			}
-
 			const httpResult = await this._doFetchViaHttp(
 				chatEndpointInfo,
 				request,
@@ -1145,7 +1048,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 				useFetcher,
 				canRetryOnce,
 				interactionTypeOverride,
-				quotaRequest,
 			);
 			return { ...httpResult, otelSpan };
 
@@ -1165,224 +1067,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		}
 	}
 
-	/**
-	 * Sends a chat request via a persistent WebSocket connection instead of HTTP POST.
-	 * Events are the same Responses API streaming events, processed by OpenAIResponsesProcessor.
-	 */
-	private async _doFetchViaWebSocket(
-		chatEndpointInfo: IChatEndpoint,
-		request: IEndpointBody,
-		baseTelemetryData: TelemetryData,
-		finishedCb: FinishedCallback,
-		secretKey: string | undefined,
-		location: ChatLocation,
-		ourRequestId: string,
-		turnId: string,
-		conversationId: string,
-		webSocketConnectionId: string | undefined,
-		cancellationToken: CancellationToken,
-		countTokens: () => Promise<number>,
-		userInitiatedRequest: boolean | undefined,
-		telemetryProperties: TelemetryProperties | undefined,
-		interactionTypeOverride: InteractionTypeOverride | undefined,
-		summarizedAtRoundId: string | undefined,
-		modeChanged: boolean | undefined,
-		quotaRequest: QuotaTokenRefreshRequest,
-	): Promise<{ result: ChatResults | ChatRequestFailed | ChatRequestCanceled; modelCallId?: string }> {
-		const intent = locationToIntent(location);
-		const agentInteractionType = interactionTypeOverride ?? intent;
-		const additionalHeaders: Record<string, string> = {
-			...(secretKey ? { 'Authorization': `Bearer ${secretKey}` } : {}),
-			'X-Request-Id': ourRequestId,
-			'OpenAI-Intent': intent,
-			'X-GitHub-Api-Version': '2025-05-01',
-			'X-Interaction-Id': this._interactionService.interactionId,
-			...(chatEndpointInfo.getExtraHeaders ? chatEndpointInfo.getExtraHeaders(location, interactionTypeOverride) : {}),
-		};
-		additionalHeaders['X-Interaction-Type'] = agentInteractionType;
-		additionalHeaders['X-Agent-Task-Id'] = ourRequestId;
-		if (request.messages?.some((m: CAPIChatMessage) => Array.isArray(m.content) ? m.content.some(c => 'image_url' in c) : false) && chatEndpointInfo.supportsVision) {
-			additionalHeaders['Copilot-Vision-Request'] = 'true';
-		}
-		const connection = this._webSocketManager.getOrCreateConnection({ conversationId, modelId: chatEndpointInfo.model, connectionId: webSocketConnectionId }, additionalHeaders, ourRequestId);
-		try {
-			await connection.connect();
-		} catch (err) {
-			(err as any).gitHubRequestId = connection.gitHubRequestId;
-			(err as any).copilotServiceRequestId = connection.copilotServiceRequestId;
-			throw err;
-		}
-
-		// Generate unique ID to link input and output messages
-		const modelCallId = generateUuid();
-
-		const telemetryData = TelemetryData.createAndMarkAsIssued({
-			endpoint: 'completions',
-			engineName: 'chat',
-			uiKind: ChatLocation.toString(location),
-			transport: 'websocket',
-			...{ ...telemetryProperties, modelCallId },
-		}, {
-			maxTokenWindow: chatEndpointInfo.modelMaxPromptTokens
-		});
-
-		const modelRequestId = getRequestId(connection.responseHeaders);
-		// Request id changes over the lifetime of the connection.
-		modelRequestId.headerRequestId = ourRequestId;
-		// Per-turn value arrives in the message envelope (see below), never from the shared handshake.
-		modelRequestId.gitHubCopilotRequestTe = undefined;
-		telemetryData.extendWithRequestId(modelRequestId);
-		if (modelRequestId.serverExperiments) {
-			this._telemetryService.setSharedProperty('capi.assignmentcontext', modelRequestId.serverExperiments);
-		}
-
-		for (const [key, value] of Object.entries(request)) {
-			if (key === 'messages' || key === 'input') {
-				continue;
-			} // Skip messages (PII)
-			if (key === 'tools') {
-				telemetryData.properties[`request.option.${key}`] = stringifyToolsRawForTelemetry(value as ReadonlyArray<unknown> | undefined) ?? 'undefined';
-				continue;
-			}
-			telemetryData.properties[`request.option.${key}`] = JSON.stringify(value) ?? 'undefined';
-		}
-		this._telemetryService.sendGHTelemetryEvent('request.sent', telemetryData.properties, telemetryData.measurements);
-
-		if (request.tools) {
-			void multiplexProperties({
-				headerRequestId: ourRequestId,
-				conversationId,
-				messagesJson: stringifyToolsRawForTelemetry(request.tools)!,
-			}).then(properties => this._telemetryService.sendEnhancedGHTelemetryEvent('request.options.tools', properties, telemetryData.measurements)).catch(() => { /* best-effort telemetry */ });
-		}
-
-		const requestStart = Date.now();
-		const handle = connection.sendRequest(request, { userInitiated: !!userInitiatedRequest, turnId, requestId: ourRequestId, model: chatEndpointInfo.model, countTokens, tokenCountMax: chatEndpointInfo.maxOutputTokens, modelMaxPromptTokens: chatEndpointInfo.modelMaxPromptTokens, summarizedAtRoundId, modeChanged }, cancellationToken);
-		// The per-turn value can arrive on any message envelope, so refresh it before each request-level event.
-		const syncGitHubCopilotRequestTe = () => {
-			modelRequestId.gitHubCopilotRequestTe = handle.gitHubCopilotRequestTe;
-			telemetryData.extendWithRequestId(modelRequestId);
-		};
-
-		const extendedBaseTelemetryData = baseTelemetryData.extendedBy({ modelCallId });
-		const processor = this._instantiationService.createInstance(OpenAIResponsesProcessor, extendedBaseTelemetryData, this._telemetryService, modelRequestId.headerRequestId, modelRequestId.gitHubRequestId, modelRequestId.copilotServiceRequestId, modelRequestId.serverExperiments, getResponsesApiCompactionThresholdFromBody(request));
-
-		// Set up streaming first so event listeners are registered before we
-		// await the first event — AsyncIterableObject runs its executor eagerly.
-		const chatCompletions = new AsyncIterableObject<ChatCompletion>(async emitter => {
-			let completed = false;
-			let capiError: CAPIWebSocketErrorEvent | undefined;
-			try {
-				await new Promise<void>((resolve, reject) => {
-					handle.onEvent(event => {
-						processor.gitHubCopilotRequestTe = handle.gitHubCopilotRequestTe;
-						const completion = processor.push(event, finishedCb);
-						if (completion) {
-							sendCompletionOutputTelemetry(this._telemetryService, this._logService, completion, extendedBaseTelemetryData);
-							emitter.emitOne(completion);
-						}
-
-						if (event.type === 'response.completed') {
-							completed = true;
-							const snapshots = (event as any).copilot_quota_snapshots;
-							if (snapshots && typeof snapshots === 'object') {
-								this._chatQuotaService.processQuotaSnapshots(snapshots);
-							}
-						}
-					});
-
-					handle.onCAPIError(event => {
-						capiError = event;
-						// Mid-stream CAPI error — throw so the caller can handle it
-						const error = new Error(`${event.error.message} (${event.error.code})`);
-						(error as any).gitHubRequestId = modelRequestId.gitHubRequestId;
-						(error as any).copilotServiceRequestId = modelRequestId.copilotServiceRequestId;
-						(error as any).gitHubCopilotRequestTe = handle.gitHubCopilotRequestTe;
-						(error as any).capiWebSocketError = event;
-						reject(error);
-					});
-
-					handle.onError(error => {
-						(error as any).gitHubRequestId = modelRequestId.gitHubRequestId;
-						(error as any).copilotServiceRequestId = modelRequestId.copilotServiceRequestId;
-						(error as any).gitHubCopilotRequestTe = handle.gitHubCopilotRequestTe;
-						if (isCancellationError(error)) {
-							reject(error);
-							return;
-						}
-
-						syncGitHubCopilotRequestTe();
-						const warningTelemetry = telemetryData.extendedBy({ error: error.message });
-						this._telemetryService.sendGHTelemetryEvent('request.shownWarning', warningTelemetry.properties, warningTelemetry.measurements);
-
-						const totalTimeMs = Date.now() - requestStart;
-						telemetryData.measurements.totalTimeMs = totalTimeMs;
-						telemetryData.properties.error = error.message;
-
-						this._logService.debug(`request.error: [websocket], took ${totalTimeMs} ms`);
-						this._telemetryService.sendGHTelemetryEvent('request.error', telemetryData.properties, telemetryData.measurements);
-
-						reject(error);
-					});
-
-					handle.done.then(resolve, reject);
-				});
-
-				if (completed) {
-					quotaRequest.onSuccess();
-				}
-				const totalTimeMs = Date.now() - requestStart;
-				telemetryData.measurements.totalTimeMs = totalTimeMs;
-				syncGitHubCopilotRequestTe();
-				this._logService.debug(`request.response: [websocket], took ${totalTimeMs} ms`);
-				this._telemetryService.sendGHTelemetryEvent('request.response', telemetryData.properties, telemetryData.measurements);
-			} catch (error) {
-				if (capiError && isQuotaExceededErrorCode(capiError.error.code)) {
-					await quotaRequest.onQuotaExceeded(this._authenticationService.copilotToken?.isChatQuotaExceeded ?? false);
-				}
-				throw error;
-			} finally {
-				let messagesToLog = request.messages;
-				if ((!messagesToLog || messagesToLog.length === 0) && (request as OpenAI.Responses.ResponseCreateParams).input) {
-					try {
-						messagesToLog = responseApiInputToTelemetryMessages(request as OpenAI.Responses.ResponseCreateParams);
-					} catch (e) {
-						this._logService.error(`Failed to convert Response API input to messages for telemetry:`, e);
-						messagesToLog = [];
-					}
-				}
-				sendEngineMessagesTelemetry(this._telemetryService, messagesToLog ?? [], telemetryData, false, this._logService);
-			}
-		});
-
-		// Wait for the first event to determine the response type,
-		// analogous to checking HTTP status code before streaming the body.
-		const firstEvent = await handle.firstEvent;
-		syncGitHubCopilotRequestTe();
-
-		if (cancellationToken.isCancellationRequested) {
-			return { result: { type: FetchResponseKind.Canceled, reason: 'after first WebSocket event', gitHubCopilotRequestTe: modelRequestId.gitHubCopilotRequestTe } };
-		}
-
-		// CAPI error before any stream events — return Failed like HTTP non-200
-		if (isCAPIWebSocketError(firstEvent)) {
-			const totalTimeMs = Date.now() - requestStart;
-			telemetryData.measurements.totalTimeMs = totalTimeMs;
-			telemetryData.properties.error = `${firstEvent.error.message} (${firstEvent.error.code})`;
-			this._logService.debug(`request.error: [websocket capi error], took ${totalTimeMs} ms`);
-			this._telemetryService.sendGHTelemetryEvent('request.error', telemetryData.properties, telemetryData.measurements);
-			return { result: await this._handleWebSocketCAPIError(firstEvent, modelRequestId, quotaRequest) };
-		}
-
-		return {
-			result: {
-				type: FetchResponseKind.Success,
-				chatCompletions,
-			},
-			modelCallId,
-		};
-	}
-
 	private async _doFetchViaHttp(
 		chatEndpointInfo: IChatEndpoint,
 		request: IEndpointBody,
@@ -1398,7 +1082,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		useFetcher: FetcherId | undefined,
 		canRetryOnce: boolean | undefined,
 		interactionTypeOverride: InteractionTypeOverride | undefined,
-		quotaRequest: QuotaTokenRefreshRequest,
 	): Promise<{ result: ChatResults | ChatRequestFailed | ChatRequestCanceled; fetcher?: FetcherId; bytesReceived?: number; statusCode?: number; modelCallId?: string }> {
 		// Generate unique ID to link input and output messages
 		const modelCallId = generateUuid();
@@ -1437,14 +1120,12 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 			const telemetryData = createTelemetryData(chatEndpointInfo, location, ourRequestId);
 			this._logService.info('Request ID for failed request: ' + ourRequestId);
 			return {
-				result: await this._handleError(telemetryData, response, ourRequestId, quotaRequest),
+				result: await this._handleError(telemetryData, response, ourRequestId),
 				fetcher: response.fetcher,
 				bytesReceived: response.bytesReceived,
 				statusCode: response.status
 			};
 		}
-
-		quotaRequest.onSuccess();
 
 		// Extend baseTelemetryData with modelCallId for output messages
 		const extendedBaseTelemetryData = baseTelemetryData.extendedBy({ modelCallId });
@@ -1492,8 +1173,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		if (response.headers.get('Copilot-Edits-Session')) {
 			this._authenticationService.speculativeDecodingEndpointToken = response.headers.get('Copilot-Edits-Session') ?? undefined;
 		}
-
-		this._chatQuotaService.processQuotaHeaders(response.headers);
 
 		return {
 			result: {
@@ -1654,13 +1333,10 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		telemetryData: TelemetryData,
 		response: Response,
 		requestId: string,
-		quotaRequest: QuotaTokenRefreshRequest,
 	): Promise<ChatRequestFailed> {
 		const modelRequestIdObj = getRequestId(response.headers);
 		requestId = modelRequestIdObj.headerRequestId || requestId;
 		modelRequestIdObj.headerRequestId = requestId;
-
-		this._chatQuotaService.processQuotaHeaders(response.headers);
 
 		telemetryData.properties.error = `Response status was ${response.status}`;
 		telemetryData.properties.status = String(response.status);
@@ -1724,8 +1400,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 			}
 
 			if (response.status === 402) {
-				await quotaRequest.onQuotaExceeded(this._authenticationService.copilotToken?.isChatQuotaExceeded ?? false);
-
 				const retryAfter = response.headers.get('retry-after');
 
 				const convertToDate = (retryAfterString: string | null): Date | undefined => {
@@ -2130,12 +1804,12 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		};
 	}
 
-	private processFailedResponse(response: ChatRequestFailed, requestId: string, isAuto: boolean): ChatFetchError {
+	private processFailedResponse(response: ChatRequestFailed, requestId: string): ChatFetchError {
 		const serverRequestId = response.modelRequestId?.gitHubRequestId;
 		const copilotServiceRequestId = response.modelRequestId?.copilotServiceRequestId;
 		const reason = response.reason;
 		if (response.failKind === ChatFailKind.RateLimited) {
-			return { type: ChatFetchResponseType.RateLimited, reason, requestId, serverRequestId, copilotServiceRequestId, retryAfter: response.data?.retryAfter, rateLimitKey: (response.data?.rateLimitKey || ''), isAuto, capiError: response.data?.capiError };
+			return { type: ChatFetchResponseType.RateLimited, reason, requestId, serverRequestId, copilotServiceRequestId, retryAfter: response.data?.retryAfter, rateLimitKey: (response.data?.rateLimitKey || ''), capiError: response.data?.capiError };
 		}
 		if (response.failKind === ChatFailKind.QuotaExceeded) {
 			return { type: ChatFetchResponseType.QuotaExceeded, reason, requestId, serverRequestId, copilotServiceRequestId, retryAfter: response.data?.retryAfter, capiError: response.data?.capiError };
@@ -2172,12 +1846,7 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		return { type: ChatFetchResponseType.Failed, reason, requestId, serverRequestId, copilotServiceRequestId };
 	}
 
-	private processError(err: unknown, requestId: string, gitHubRequestId: string | undefined, copilotServiceRequestId: string | undefined, usernameToScrub: string | undefined, isAuto: boolean): ChatFetchError {
-		const capiWebSocketError = (err as any)?.capiWebSocketError as CAPIWebSocketErrorEvent | undefined;
-		if (capiWebSocketError) {
-			return { ...this._handleWebSocketError(capiWebSocketError, requestId, gitHubRequestId, isAuto), copilotServiceRequestId };
-		}
-
+	private processError(err: unknown, requestId: string, gitHubRequestId: string | undefined, copilotServiceRequestId: string | undefined, usernameToScrub: string | undefined): ChatFetchError {
 		const fetcher = this._fetcherService;
 		// If we cancelled a network request, we don't want to log an error
 		if (fetcher.isAbortError(err)) {
@@ -2247,107 +1916,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		}
 	}
 
-	private async _handleWebSocketCAPIError(event: CAPIWebSocketErrorEvent, modelRequestId: RequestId, quotaRequest: QuotaTokenRefreshRequest): Promise<ChatRequestFailed> {
-		const { code, message } = event.error;
-		const capiError = { code, message };
-		const codePrefix = code.split(':')[0];
-
-		this._logService.error(`WebSocket CAPI error: ${message} (${code})`);
-
-		if (codePrefix === 'rate_limited' || codePrefix === 'user_model_rate_limited' || codePrefix === 'user_global_rate_limited' || codePrefix === 'integration_rate_limited' || codePrefix === 'model_overloaded' || codePrefix === 'agent_mode_limit_exceeded') {
-			return {
-				type: FetchResponseKind.Failed,
-				modelRequestId,
-				failKind: ChatFailKind.RateLimited,
-				reason: message,
-				data: { capiError },
-			};
-		}
-		if (isQuotaExceededErrorCode(code)) {
-			await quotaRequest.onQuotaExceeded(this._authenticationService.copilotToken?.isChatQuotaExceeded ?? false);
-			return {
-				type: FetchResponseKind.Failed,
-				modelRequestId,
-				failKind: ChatFailKind.QuotaExceeded,
-				reason: message,
-				data: { capiError },
-			};
-		}
-		if (code === 'content_filter') {
-			return {
-				type: FetchResponseKind.Failed,
-				modelRequestId,
-				failKind: ChatFailKind.ContentFilter,
-				reason: message,
-			};
-		}
-		if (code === 'not_found') {
-			return {
-				type: FetchResponseKind.Failed,
-				modelRequestId,
-				failKind: ChatFailKind.NotFound,
-				reason: message,
-			};
-		}
-		if (code === 'request_too_large') {
-			return {
-				type: FetchResponseKind.Failed,
-				modelRequestId,
-				failKind: ChatFailKind.Unknown,
-				reason: `Request Failed: ${code} ${message}`,
-			};
-		}
-		if (code === 'service_unavailable') {
-			return {
-				type: FetchResponseKind.Failed,
-				modelRequestId,
-				failKind: ChatFailKind.ServerError,
-				reason: `Request Failed: ${code} ${message}`,
-			};
-		}
-		if (code === 'bad_request') {
-			return {
-				type: FetchResponseKind.Failed,
-				modelRequestId,
-				failKind: ChatFailKind.Unknown,
-				reason: `Request Failed: ${code} ${message}`,
-			};
-		}
-
-		// internal_error, session_expired, or any unknown code
-		return {
-			type: FetchResponseKind.Failed,
-			modelRequestId,
-			failKind: ChatFailKind.ServerError,
-			reason: `Request Failed: ${code} ${message || 'WebSocket server error'}`,
-		};
-	}
-
-	private _handleWebSocketError(event: CAPIWebSocketErrorEvent, requestId: string, serverRequestId: string | undefined, isAuto: boolean): ChatFetchError {
-		const { code, message } = event.error;
-		const capiError = { code, message };
-		const codePrefix = code.split(':')[0];
-
-		if (codePrefix === 'rate_limited' || codePrefix === 'user_model_rate_limited' || codePrefix === 'user_global_rate_limited' || codePrefix === 'integration_rate_limited' || codePrefix === 'model_overloaded' || codePrefix === 'agent_mode_limit_exceeded') {
-			return { type: ChatFetchResponseType.RateLimited, reason: message, requestId, serverRequestId, retryAfter: undefined, rateLimitKey: '', isAuto, capiError };
-		}
-		if (isQuotaExceededErrorCode(code)) {
-			return { type: ChatFetchResponseType.QuotaExceeded, reason: message, requestId, serverRequestId, capiError, retryAfter: undefined };
-		}
-		if (code === 'content_filter') {
-			return { type: ChatFetchResponseType.PromptFiltered, reason: message, category: FilterReason.Prompt, requestId, serverRequestId };
-		}
-		if (code === 'not_found') {
-			return { type: ChatFetchResponseType.NotFound, reason: message, requestId, serverRequestId };
-		}
-		if (code === 'bad_request') {
-			return { type: ChatFetchResponseType.BadRequest, reason: message, requestId, serverRequestId };
-		}
-
-		// internal_error, session_expired, service_unavailable, request_too_large, or any unknown code
-		return { type: ChatFetchResponseType.Failed, reason: `Request Failed: ${code} ${message || 'WebSocket server error'}`, requestId, serverRequestId };
-	}
-
 	private scrubErrorDetail(errorDetail: string, usernameToScrub: string | undefined) {
 		if (usernameToScrub) {
 			const regex = new RegExp(escapeRegExpCharacters(usernameToScrub), 'ig');
@@ -2355,15 +1923,6 @@ export class ChatMLFetcherImpl extends AbstractChatMLFetcher {
 		}
 		return errorDetail.replaceAll(/(?<=logged in as )(?!<login>)[^\s]+/ig, '!<login>!'); // marking fallback with !
 	}
-}
-
-function isQuotaExceededErrorCode(code: string): boolean {
-	const codePrefix = code.split(':')[0];
-	return codePrefix === 'quota_exceeded' ||
-		codePrefix === 'free_quota_exceeded' ||
-		codePrefix === 'overage_limit_reached' ||
-		codePrefix === 'billing_not_configured' ||
-		codePrefix === 'additional_spend_limit_reached';
 }
 
 /**

@@ -3,13 +3,12 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LanguageModelTextPart, LanguageModelToolInformation } from 'vscode';
 import { HARD_TOOL_LIMIT } from '../../../../../platform/configuration/common/configurationService';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry';
 import { ITestingServicesAccessor } from '../../../../../platform/test/node/services';
 import { shuffle } from '../../../../../util/vs/base/common/arrays';
-import { CancellationToken } from '../../../../../util/vs/base/common/cancellation';
 import { groupBy } from '../../../../../util/vs/base/common/collections';
 import { IInstantiationService } from '../../../../../util/vs/platform/instantiation/common/instantiation';
 import { createExtensionUnitTestingServices } from '../../../../test/node/services';
@@ -51,10 +50,7 @@ describe('Virtual Tools - Grouping', () => {
 
 	function createGroupingGrouper(): IToolCategorization {
 		return {
-			recomputeEmbeddingRankings() {
-				return Promise.resolve();
-			},
-			addGroups(query, root, tools, token) {
+			addGroups(root, tools) {
 				const groups = groupBy(tools, t => t.name.split('_')[0]);
 				root.contents = [];
 				for (const [groupName, groupTools] of Object.entries(groups)) {
@@ -81,8 +77,7 @@ describe('Virtual Tools - Grouping', () => {
 
 	function createSimpleGrouper(): IToolCategorization {
 		return {
-			recomputeEmbeddingRankings: (query, root, token) => Promise.resolve(),
-			addGroups(query, root, tools, token) {
+			addGroups(root, tools) {
 				root.contents = [...tools];
 				return Promise.resolve();
 			},
@@ -154,7 +149,7 @@ describe('Virtual Tools - Grouping', () => {
 
 	describe('compute()', () => {
 		it('should return empty array for no tools', async () => {
-			const result = await grouping.compute('', CancellationToken.None);
+			const result = await grouping.compute();
 			expect(result).toEqual([]);
 		});
 
@@ -162,7 +157,7 @@ describe('Virtual Tools - Grouping', () => {
 			const tools = [makeTool('test1'), makeTool('test2')];
 			grouping.tools = tools;
 
-			const result = await grouping.compute('', CancellationToken.None);
+			const result = await grouping.compute();
 			expect(result).toEqual(tools);
 		});
 
@@ -177,7 +172,7 @@ describe('Virtual Tools - Grouping', () => {
 			];
 			grouping.tools = tools;
 
-			const result = await grouping.compute('', CancellationToken.None);
+			const result = await grouping.compute();
 			expect(result).toHaveLength(1);
 			expect(result[0].name).toBe(`${VIRTUAL_TOOL_NAME_PREFIX}file`);
 			expect(result[0].description).toBe('Group of tools: file');
@@ -196,7 +191,7 @@ describe('Virtual Tools - Grouping', () => {
 			];
 			grouping.tools = tools;
 
-			const result = await grouping.compute('', CancellationToken.None);
+			const result = await grouping.compute();
 			expect(result).toHaveLength(3); // 1 group + 2 singles
 
 			const groupTool = result.find(t => t.name.startsWith(VIRTUAL_TOOL_NAME_PREFIX));
@@ -221,7 +216,7 @@ describe('Virtual Tools - Grouping', () => {
 			];
 			grouping.tools = tools;
 
-			const result = await grouping.computeAll('', CancellationToken.None);
+			const result = await grouping.computeAll();
 			expect(result).toHaveLength(1);
 			expect(result[0]).toBeInstanceOf(VirtualTool);
 
@@ -248,7 +243,7 @@ describe('Virtual Tools - Grouping', () => {
 			grouping.tools = tools;
 
 			// First compute to create the virtual tool
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			const result = grouping.didCall(0, `${VIRTUAL_TOOL_NAME_PREFIX}file`);
 			expect(result).toBeDefined();
@@ -270,7 +265,7 @@ describe('Virtual Tools - Grouping', () => {
 			grouping.tools = tools;
 
 			// First compute - should return virtual tool
-			let result = await grouping.compute('', CancellationToken.None);
+			let result = await grouping.compute();
 			expect(result).toHaveLength(1);
 			expect(result[0].name).toBe(`${VIRTUAL_TOOL_NAME_PREFIX}file`);
 
@@ -278,7 +273,7 @@ describe('Virtual Tools - Grouping', () => {
 			grouping.didCall(0, `${VIRTUAL_TOOL_NAME_PREFIX}file`);
 
 			// Second compute - should now return the expanded tools
-			result = await grouping.compute('', CancellationToken.None);
+			result = await grouping.compute();
 			expect(result).toEqual(tools);
 		});
 	});
@@ -302,7 +297,7 @@ describe('Virtual Tools - Grouping', () => {
 			shuffle(groupNumbers);
 
 			// Initial compute - should create virtual tools for groups
-			let result = await grouping.compute('', CancellationToken.None);
+			let result = await grouping.compute();
 			expect(result.length).toBeLessThan(toolGroups.length); // Should be grouped
 
 			// Expand some virtual tools by calling them at different turns
@@ -311,11 +306,11 @@ describe('Virtual Tools - Grouping', () => {
 			for (; i < groupNumbers.length && result.length < TRIM_THRESHOLD; i++) {
 				grouping.didCall(0, `${VIRTUAL_TOOL_NAME_PREFIX}group${groupNumbers[i]}`);
 				grouping.didTakeTurn();
-				result = await grouping.compute('', CancellationToken.None);
+				result = await grouping.compute();
 			}
 
 			grouping.didInvalidateCache();
-			result = await grouping.compute('', CancellationToken.None);
+			result = await grouping.compute();
 			expect(result.length).toBeLessThanOrEqual(TRIM_THRESHOLD);
 			for (let k = i - 1; k > i - 3; k--) {
 				expect(result.map(r => r.name)).toContain(`group${groupNumbers[k]}_tool1`);
@@ -335,7 +330,7 @@ describe('Virtual Tools - Grouping', () => {
 			}
 			grouping.tools = tools;
 
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			// Expand tools in different order - later calls are more recent
 			grouping.didCall(0, `${VIRTUAL_TOOL_NAME_PREFIX}group0`); // Oldest usage
@@ -349,7 +344,7 @@ describe('Virtual Tools - Grouping', () => {
 
 			// Force trimming
 			grouping.didInvalidateCache();
-			const result = await grouping.compute('', CancellationToken.None);
+			const result = await grouping.compute();
 
 			// group2 tools should still be expanded (most recent)
 			// group0 tools should be collapsed first (least recent)
@@ -371,7 +366,7 @@ describe('Virtual Tools - Grouping', () => {
 			}
 			grouping.tools = tools;
 
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			// Expand some tools
 			grouping.didCall(0, `${VIRTUAL_TOOL_NAME_PREFIX}group0`);
@@ -380,7 +375,7 @@ describe('Virtual Tools - Grouping', () => {
 
 			// First cache invalidation
 			grouping.didInvalidateCache();
-			let result = await grouping.compute('', CancellationToken.None);
+			let result = await grouping.compute();
 			const firstTrimCount = result.length;
 			expect(firstTrimCount).toBeLessThanOrEqual(TRIM_THRESHOLD);
 
@@ -391,7 +386,7 @@ describe('Virtual Tools - Grouping', () => {
 
 			// Second cache invalidation
 			grouping.didInvalidateCache();
-			result = await grouping.compute('', CancellationToken.None);
+			result = await grouping.compute();
 
 			// Should still respect TRIM_THRESHOLD
 			expect(result.length).toBeLessThanOrEqual(TRIM_THRESHOLD);
@@ -410,7 +405,7 @@ describe('Virtual Tools - Grouping', () => {
 
 			// Invalidate cache to trigger trimming
 			grouping.didInvalidateCache();
-			const result = await grouping.compute('', CancellationToken.None);
+			const result = await grouping.compute();
 
 			// Since there are no virtual tools to collapse, should keep all tools
 			// even if exceeding TRIM_THRESHOLD
@@ -432,16 +427,16 @@ describe('Virtual Tools - Grouping', () => {
 				tools.push(makeTool(`notion_tool${i}`));
 			}
 			grouping.tools = tools;
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			grouping.didCall(0, `${VIRTUAL_TOOL_NAME_PREFIX}slack`);
 			grouping.didTakeTurn();
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 			grouping.didCall(1, 'slack_tool0');
 			grouping.didTakeTurn();
 
 			grouping.didCall(2, `${VIRTUAL_TOOL_NAME_PREFIX}notion`);
-			const names = (await grouping.compute('', CancellationToken.None)).map(t => t.name);
+			const names = (await grouping.compute()).map(t => t.name);
 
 			expect(names.length).toBeLessThanOrEqual(HARD_TOOL_LIMIT);
 			expect(names).toContain('notion_tool0');
@@ -450,33 +445,10 @@ describe('Virtual Tools - Grouping', () => {
 		});
 	});
 
-	describe('cache invalidation integration', () => {
-		it('should trigger recomputeEmbeddingRankings during cache invalidation', async () => {
-			mockGrouper = createSimpleGrouper();
-			grouping = accessor.get(IInstantiationService).createInstance(TestToolGrouping, []);
-
-			const spy = vi.spyOn(mockGrouper, 'recomputeEmbeddingRankings');
-			const tools = [makeTool('test1'), makeTool('test2')];
-			grouping.tools = tools;
-
-			// Initial compute should not call recomputeEmbeddingRankings
-			await grouping.compute('query', CancellationToken.None);
-			expect(spy).not.toHaveBeenCalled();
-
-			// Cache invalidation should trigger recomputeEmbeddingRankings
-			grouping.didInvalidateCache();
-			await grouping.compute('query', CancellationToken.None);
-			expect(spy).toHaveBeenCalledWith('query', grouping['_root'], CancellationToken.None);
-		});
-	});
-
 	describe('canBeCollapsed metadata', () => {
 		it('should respect canBeCollapsed=false during trimming', async () => {
 			mockGrouper = {
-				recomputeEmbeddingRankings() {
-					return Promise.resolve();
-				},
-				addGroups(query, root, tools, token) {
+				addGroups(root, tools) {
 					// Create some virtual tools with different canBeCollapsed settings
 					const collapsibleGroup = new VirtualTool(
 						`${VIRTUAL_TOOL_NAME_PREFIX}collapsible`,
@@ -510,14 +482,14 @@ describe('Virtual Tools - Grouping', () => {
 			grouping.tools = manyTools;
 
 			// Initial compute
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			// Force trimming
 			grouping.didInvalidateCache();
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			// Non-collapsible group should still be expanded
-			const allResult = await grouping.computeAll('', CancellationToken.None);
+			const allResult = await grouping.computeAll();
 			const nonCollapsibleGroup = allResult.find(tool =>
 				tool instanceof VirtualTool && tool.name === `${VIRTUAL_TOOL_NAME_PREFIX}noncollapsible`
 			) as VirtualTool;
@@ -532,10 +504,7 @@ describe('Virtual Tools - Grouping', () => {
 
 		it('should set lastUsedOnTurn to Infinity for non-collapsible tools during trimming attempts', async () => {
 			mockGrouper = {
-				recomputeEmbeddingRankings() {
-					return Promise.resolve();
-				},
-				addGroups(query, root, tools, token) {
+				addGroups(root, tools) {
 					const nonCollapsibleGroup = new VirtualTool(
 						`${VIRTUAL_TOOL_NAME_PREFIX}noncollapsible`,
 						'Non-collapsible group',
@@ -559,14 +528,14 @@ describe('Virtual Tools - Grouping', () => {
 			grouping.tools = manyTools;
 
 			// Initial compute
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			// Force trimming
 			grouping.didInvalidateCache();
-			await grouping.compute('', CancellationToken.None);
+			await grouping.compute();
 
 			// Check that non-collapsible tool's lastUsedOnTurn was set to Infinity
-			const allResult = await grouping.computeAll('', CancellationToken.None);
+			const allResult = await grouping.computeAll();
 			const nonCollapsibleGroup = allResult.find(tool =>
 				tool instanceof VirtualTool && tool.name === `${VIRTUAL_TOOL_NAME_PREFIX}noncollapsible`
 			) as VirtualTool;
@@ -589,7 +558,7 @@ describe('Virtual Tools - Grouping', () => {
 			}
 
 			grouping.tools = manyTools;
-			const result = await grouping.compute('', CancellationToken.None);
+			const result = await grouping.compute();
 			expect(result.length).toBeLessThanOrEqual(HARD_TOOL_LIMIT);
 
 			for (let i = 0; i < 10; i++) {

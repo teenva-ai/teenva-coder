@@ -215,7 +215,7 @@ suite('CreatePullRequestWidget', () => {
 		action.dispatchEvent(new KeyboardEvent('keyup', { keyCode: 13, bubbles: true }));
 	}
 
-	test('the dropdown sends options without title or description to chat without creating a PR or unlocking achievements', async () => {
+	test('the dropdown sends options without title or description to chat without creating a PR', async () => {
 		const sent: ISessionPullRequestChatOptions[] = [];
 		let completed = 0;
 		const { widget, submissions, preferences, created } = createWidget(undefined, undefined, {

@@ -47,10 +47,6 @@ export interface CustomInstructionsProps extends BasePromptElementProps {
 	/**
 	 * @default false
 	 */
-	readonly includeCodeFeedbackInstructions?: boolean;
-	/**
-	 * @default false
-	 */
 	readonly includeCommitMessageGenerationInstructions?: boolean;
 	/**
 	 * @default false
@@ -73,7 +69,7 @@ export class CustomInstructions extends PromptElement<CustomInstructionsProps> {
 	}
 	override async render(state: void, sizing: PromptSizing) {
 
-		const { includeCodeGenerationInstructions, includeTestGenerationInstructions, includeCodeFeedbackInstructions, includeCommitMessageGenerationInstructions, includePullRequestDescriptionGenerationInstructions, customIntroduction } = this.props;
+		const { includeCodeGenerationInstructions, includeTestGenerationInstructions, includeCommitMessageGenerationInstructions, includePullRequestDescriptionGenerationInstructions, customIntroduction } = this.props;
 
 		const chunks = [];
 
@@ -133,9 +129,6 @@ export class CustomInstructions extends PromptElement<CustomInstructionsProps> {
 		}
 		if (includeTestGenerationInstructions) {
 			customInstructions.push(...await this.customInstructionsService.fetchInstructionsFromSetting(ConfigKey.TestGenerationInstructions));
-		}
-		if (includeCodeFeedbackInstructions) {
-			customInstructions.push(...await this.customInstructionsService.fetchInstructionsFromSetting(ConfigKey.CodeFeedbackInstructions));
 		}
 		if (includeCommitMessageGenerationInstructions) {
 			customInstructions.push(...await this.customInstructionsService.fetchInstructionsFromSetting(ConfigKey.CommitMessageGenerationInstructions));

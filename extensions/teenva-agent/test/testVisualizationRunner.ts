@@ -6,8 +6,6 @@ import { enableHotReload, hotRequire } from '@hediet/node-reload';
 import { Module } from 'module';
 import { IDebugValueEditorGlobals, IPlaygroundRunnerGlobals } from '../src/util/common/debugValueEditorGlobals';
 
-/** See {@link file://./../.vscode/extensions/visualization-runner/README.md} */
-
 enableHotReload({ loggingEnabled: false });
 
 const r = Module.prototype.require;

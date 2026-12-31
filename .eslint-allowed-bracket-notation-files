@@ -70,7 +70,6 @@ extensions/teenva-agent/src/extension/chat/test/vscode-node/chatHookService.spec
 extensions/teenva-agent/src/extension/chat/vscode-node/chatHookService.ts
 extensions/teenva-agent/src/extension/chatSessions/vscode-node/copilotCLITerminalLinkProvider.ts
 extensions/teenva-agent/src/extension/chronicle/vscode-node/sessionStoreTracker.ts
-extensions/teenva-agent/src/extension/completions-core/vscode-node/extension/src/lib/panelShared/common.ts
 extensions/teenva-agent/src/extension/completions-core/vscode-node/lib/src/ghostText/completionsFromNetwork.ts
 extensions/teenva-agent/src/extension/completions-core/vscode-node/lib/src/ghostText/telemetry.ts
 extensions/teenva-agent/src/extension/completions-core/vscode-node/lib/src/openai/fetch.ts
@@ -150,15 +149,11 @@ src/vs/workbench/contrib/chat/browser/agentSessions/agentHost/stateToProgressAda
 src/vs/workbench/contrib/chat/browser/aiCustomization/embeddedAgentPluginDetail.ts
 src/vs/workbench/contrib/chat/browser/chatDebug/chatDebugCacheExplorerView.ts
 src/vs/workbench/contrib/chat/browser/githubRepoFetcher.ts
-src/vs/workbench/contrib/chat/browser/voiceClient/voiceClientService.ts
-src/vs/workbench/contrib/chat/browser/voiceClient/voiceSessionController.ts
-src/vs/workbench/contrib/chat/browser/voiceClient/voiceToolDispatchService.ts
 src/vs/workbench/contrib/chat/browser/widget/input/editor/chatPasteProviders.ts
 src/vs/workbench/contrib/chat/common/chatArtifactExtraction.ts
 src/vs/workbench/contrib/chat/common/plugins/pluginMarketplaceService.ts
 src/vs/workbench/contrib/chat/common/promptSyntax/promptFileParser.ts
 src/vs/workbench/contrib/chat/common/tools/builtinTools/runSubagentTool.ts
-src/vs/workbench/contrib/chat/common/voiceClient/voiceClientService.ts
 src/vs/workbench/contrib/chat/test/browser/actions/createPluginAction.test.ts
 src/vs/workbench/contrib/chat/test/browser/agentSessions/agentHostChatInputPicker.test.ts
 src/vs/workbench/contrib/chat/test/browser/agentSessions/agentHostSettingsFileSystemProvider.test.ts
@@ -166,8 +161,6 @@ src/vs/workbench/contrib/chat/test/browser/agentSessions/agentHostUntitledProvis
 src/vs/workbench/contrib/chat/test/browser/agentSessions/agentSessionSettingsFileSystemProvider.test.ts
 src/vs/workbench/contrib/chat/test/browser/agentSessions/convertCarouselAnswers.test.ts
 src/vs/workbench/contrib/chat/test/browser/chatSessions/chatSessionsService.test.ts
-src/vs/workbench/contrib/chat/test/browser/voiceClient/voiceSessionController.test.ts
-src/vs/workbench/contrib/chat/test/browser/voiceClient/voiceToolDispatchService.test.ts
 src/vs/workbench/contrib/chat/test/browser/widget/input/chatModelConfigurationStore.test.ts
 src/vs/workbench/contrib/chat/test/common/plugins/agentPluginFormatDetection.test.ts
 src/vs/workbench/contrib/chat/test/common/tools/builtinTools/askQuestionsTool.test.ts

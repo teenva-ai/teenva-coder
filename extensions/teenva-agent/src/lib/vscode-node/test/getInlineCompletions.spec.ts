@@ -16,10 +16,10 @@ import { createTextDocument } from '../../../extension/completions-core/vscode-n
 import { TextDocumentIdentifier } from '../../../extension/completions-core/vscode-node/lib/src/textDocument';
 import { TextDocumentChangeEvent, TextDocumentCloseEvent, TextDocumentFocusedEvent, TextDocumentOpenEvent, WorkspaceFoldersChangeEvent } from '../../../extension/completions-core/vscode-node/lib/src/textDocumentManager';
 import { CopilotToken, createTestExtendedTokenInfo } from '../../../platform/authentication/common/copilotToken';
-import { ChatEndpointFamily, EmbeddingsEndpointFamily } from '../../../platform/endpoint/common/endpointProvider';
+import { ChatEndpointFamily } from '../../../platform/endpoint/common/endpointProvider';
 import { MutableObservableWorkspace } from '../../../platform/inlineEdits/common/observableWorkspace';
 import { FetchOptions, IAbortController, IHeaders, PaginationOptions, Response } from '../../../platform/networking/common/fetcherService';
-import { IChatEndpoint, IEmbeddingsEndpoint, IFetcher } from '../../../platform/networking/common/networking';
+import { IChatEndpoint, IFetcher } from '../../../platform/networking/common/networking';
 import { Emitter, Event } from '../../../util/vs/base/common/event';
 import { Disposable } from '../../../util/vs/base/common/lifecycle';
 import { URI } from '../../../util/vs/base/common/uri';
@@ -167,9 +167,6 @@ class TestEndpointProvider implements IEndpointProvider {
 		throw new Error('Method not implemented.');
 	}
 
-	async getEmbeddingsEndpoint(family?: EmbeddingsEndpointFamily): Promise<IEmbeddingsEndpoint> {
-		throw new Error('Method not implemented.');
-	}
 }
 
 class TestDocumentManager extends Disposable implements ICompletionsTextDocumentManager {

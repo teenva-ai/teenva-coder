@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { IPolicyData, type IDefaultAccount } from '../../../../../../base/common/defaultAccount.js';
+import { IPolicyData } from '../../../../../../base/common/defaultAccount.js';
 import { Emitter, Event } from '../../../../../../base/common/event.js';
 import { DisposableStore } from '../../../../../../base/common/lifecycle.js';
 import { constObservable } from '../../../../../../base/common/observable.js';
@@ -14,19 +14,15 @@ import { IAgentHostEnablementService } from '../../../../../../platform/agentHos
 import { IAgentHostService } from '../../../../../../platform/agentHost/common/agentService.js';
 import { AgentHostDefaultUrlAllowRulesConfigKey, AgentHostTerminalIgnoreDefaultAutoApproveRulesConfigKey, TERMINAL_AUTO_APPROVE_SETTING_ID, TERMINAL_IGNORE_DEFAULT_AUTO_APPROVE_RULES_SETTING_ID, URL_AUTO_APPROVE_SETTING_ID } from '../../../../../../platform/agentHost/common/agentHostSchema.js';
 import { SessionConfigKey } from '../../../../../../platform/agentHost/common/sessionConfigKeys.js';
-import { AgentHostCopilotExecutionSubagentEnabledSettingId, AgentHostCopilotExecutionSubagentModelSettingId, AgentHostCopilotLocalMemoryEnabledSettingId, AgentHostCopilotMemoryModeSettingId, AgentHostCopilotModelCapabilityOverridesSettingId, AgentHostCopilotProgressUpdatesPromptSettingId, AgentHostCopilotSdkLogLevelSettingId, AgentHostOpus48PromptEnabledSettingId, CopilotSearchSubagentEnabledSettingId, CopilotSearchSubagentGrepNudgeSettingId, CopilotSearchSubagentModelSettingId, CopilotExploreAgentEnabledSettingId, AgentHostShellToolInitScriptEnabledSettingId, CopilotAdaptivePromptCacheVariantSettingId, CopilotCompactionAtRunEndEnabledSettingId, CopilotContextManagementVariantSettingId, CopilotHydraFusionHistoryScoringEnabledSettingId, CopilotSecurityReviewSecretDetectionEnabledSettingId, CopilotCodeReviewAgentEnabledSettingId, CopilotClaudeAdvisorEnabledSettingId, CopilotCliConfigKey, CopilotLocalIndexEnabledSettingId } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
+import { AgentHostCopilotExecutionSubagentEnabledSettingId, AgentHostCopilotExecutionSubagentModelSettingId, AgentHostCopilotLocalMemoryEnabledSettingId, AgentHostCopilotMemoryModeSettingId, AgentHostCopilotModelCapabilityOverridesSettingId, AgentHostCopilotProgressUpdatesPromptSettingId, AgentHostCopilotSdkLogLevelSettingId, AgentHostOpus48PromptEnabledSettingId, CopilotSearchSubagentEnabledSettingId, CopilotSearchSubagentGrepNudgeSettingId, CopilotSearchSubagentModelSettingId, CopilotExploreAgentEnabledSettingId, AgentHostShellToolInitScriptEnabledSettingId, CopilotAdaptivePromptCacheVariantSettingId, CopilotCompactionAtRunEndEnabledSettingId, CopilotContextManagementVariantSettingId, CopilotSecurityReviewSecretDetectionEnabledSettingId, CopilotCodeReviewAgentEnabledSettingId, CopilotClaudeAdvisorEnabledSettingId, CopilotCliConfigKey } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
 import { IAgentSubscription } from '../../../../../../platform/agentHost/common/state/agentSubscription.js';
 import type { ClientAnnotationsAction, INotification, IRootConfigChangedAction, SessionAction, TerminalAction } from '../../../../../../platform/agentHost/common/state/sessionActions.js';
 import type { ConfigPropertySchema, RootState } from '../../../../../../platform/agentHost/common/state/sessionState.js';
 import { ConfigurationTarget, IConfigurationService, IConfigurationValue } from '../../../../../../platform/configuration/common/configuration.js';
 import { TestConfigurationService } from '../../../../../../platform/configuration/test/common/testConfigurationService.js';
-import { ContextKeyService } from '../../../../../../platform/contextkey/browser/contextKeyService.js';
-import { IContextKeyService } from '../../../../../../platform/contextkey/common/contextkey.js';
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { TestInstantiationService } from '../../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
-import { LocalModelEnabledSettingId, LocalModelLlamaServerPathSettingId } from '../../../../../../platform/agentHost/common/localModel.js';
 import { AgentHostCopilotCliSettingsContribution } from '../../../browser/agentSessions/agentHost/agentHostCopilotCliSettingsContribution.js';
-import { ChatContextKeys } from '../../../common/actions/chatContextKeys.js';
 import { IWorkbenchEnvironmentService } from '../../../../../services/environment/common/environmentService.js';
 
 class MockAgentHostService extends mock<IAgentHostService>() {
@@ -75,9 +71,6 @@ class MockAgentHostService extends mock<IAgentHostService>() {
 class MockDefaultAccountService extends mock<IDefaultAccountService>() {
 	private readonly _onDidChangePolicyData = new Emitter<IPolicyData | null>();
 	override readonly onDidChangePolicyData = this._onDidChangePolicyData.event;
-	private readonly _onDidChangeDefaultAccount = new Emitter<IDefaultAccount | null>();
-	override readonly onDidChangeDefaultAccount = this._onDidChangeDefaultAccount.event;
-	override currentDefaultAccount: IDefaultAccount | null = null;
 
 	constructor(override policyData: IPolicyData | null) {
 		super();
@@ -88,14 +81,8 @@ class MockDefaultAccountService extends mock<IDefaultAccountService>() {
 		this._onDidChangePolicyData.fire(this.policyData);
 	}
 
-	setDefaultAccount(account: IDefaultAccount | null): void {
-		this.currentDefaultAccount = account;
-		this._onDidChangeDefaultAccount.fire(account);
-	}
-
 	dispose(): void {
 		this._onDidChangePolicyData.dispose();
-		this._onDidChangeDefaultAccount.dispose();
 	}
 }
 
@@ -116,7 +103,6 @@ const fullSchema: Record<string, ConfigPropertySchema> = {
 	[CopilotCliConfigKey.AdaptivePromptCacheVariant]: { type: 'string', title: 'Adaptive Prompt Cache Variant' },
 	[CopilotCliConfigKey.CompactionAtRunEnd]: { type: 'boolean', title: 'Compaction at Run End' },
 	[CopilotCliConfigKey.ContextManagementVariant]: { type: 'string', title: 'Context Management Variant' },
-	[CopilotCliConfigKey.HydraFusionHistoryScoring]: { type: 'boolean', title: 'HydraFusion History Scoring' },
 	[CopilotCliConfigKey.SecurityReviewSecretDetection]: { type: 'boolean', title: 'Security Review Secret Detection' },
 	[CopilotCliConfigKey.CodeReviewAgent]: { type: 'boolean', title: 'Copilot Code Review Agent' },
 	[CopilotCliConfigKey.ProgressUpdatesPrompt]: { type: 'boolean', title: 'Progress Updates Prompt' },
@@ -130,11 +116,9 @@ const fullSchema: Record<string, ConfigPropertySchema> = {
 	[CopilotCliConfigKey.ExecutionSubagentModel]: { type: 'string', title: 'Runtime Execution Subagent Model' },
 	[CopilotCliConfigKey.ExecutionSubagentDefaultControlled]: { type: 'boolean', title: 'Runtime Execution Subagent Default Control' },
 	[CopilotCliConfigKey.ExecutionSubagentModelDefaultControlled]: { type: 'boolean', title: 'Runtime Execution Subagent Model Default Control' },
-	[CopilotCliConfigKey.LocalIndexEnabled]: { type: 'boolean', title: 'Local Session Index' },
 	[CopilotCliConfigKey.LocalMemory]: { type: 'boolean', title: 'Local Copilot Memory' },
 	[CopilotCliConfigKey.MemoryMode]: { type: 'string', title: 'Copilot Memory Placement' },
 	[CopilotCliConfigKey.MemoryModeDefaultControlled]: { type: 'boolean', title: 'Copilot Memory Placement Default Control' },
-	[CopilotCliConfigKey.AutoModeTierOverride]: { type: 'string', title: 'Auto Optimize for Override' },
 	[CopilotCliConfigKey.ModelCapabilityOverrides]: { type: 'object', title: 'Model Capability Overrides' },
 	[CopilotCliConfigKey.EnableShellInitScript]: { type: 'boolean', title: 'Shell Init Script' },
 };
@@ -152,15 +136,13 @@ function setup(disposables: DisposableStore, settings: Record<string, unknown>, 
 	disposables.add({ dispose: () => agentHostService.dispose() });
 	disposables.add({ dispose: () => defaultAccountService.dispose() });
 	disposables.add(configurationService.onDidChangeConfigurationEmitter);
-	const contextKeyService = disposables.add(new ContextKeyService(configurationService));
 	instantiationService.stub(IAgentHostService, agentHostService);
 	instantiationService.stub(IConfigurationService, configurationService);
 	instantiationService.stub(IAgentHostEnablementService, { _serviceBrand: undefined, enabled: constObservable(true), managedSandboxEnforced: constObservable(false) });
 	instantiationService.stub(IDefaultAccountService, defaultAccountService);
-	instantiationService.stub(IContextKeyService, contextKeyService);
 	instantiationService.stub(IWorkbenchEnvironmentService, { remoteAuthority });
 	disposables.add(instantiationService.createInstance(AgentHostCopilotCliSettingsContribution));
-	return { agentHostService, defaultAccountService, configurationService, contextKeyService };
+	return { agentHostService, defaultAccountService, configurationService };
 }
 
 suite('AgentHostCopilotCliSettingsContribution', () => {
@@ -442,7 +424,6 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 			[CopilotAdaptivePromptCacheVariantSettingId]: ' ttl_select_refresh ',
 			[CopilotCompactionAtRunEndEnabledSettingId]: true,
 			[CopilotContextManagementVariantSettingId]: ' 300k ',
-			[CopilotHydraFusionHistoryScoringEnabledSettingId]: true,
 			[CopilotSecurityReviewSecretDetectionEnabledSettingId]: true,
 			[CopilotCodeReviewAgentEnabledSettingId]: true,
 			[AgentHostCopilotProgressUpdatesPromptSettingId]: true,
@@ -453,11 +434,9 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 			[CopilotExploreAgentEnabledSettingId]: false,
 			[AgentHostCopilotExecutionSubagentEnabledSettingId]: true,
 			[AgentHostCopilotExecutionSubagentModelSettingId]: ' exec-agent-b ',
-			[CopilotLocalIndexEnabledSettingId]: false,
 			[AgentHostCopilotModelCapabilityOverridesSettingId]: capabilityOverrides,
 			[AgentHostCopilotLocalMemoryEnabledSettingId]: true,
 			[AgentHostCopilotMemoryModeSettingId]: 'user-prompt',
-			'teenva.agent.chat.autoModeTierOverride': 'intelligence',
 			[AgentHostShellToolInitScriptEnabledSettingId]: true,
 		});
 		agentHostService.setRootState(makeRootStateWithSchema(fullSchema));
@@ -465,7 +444,7 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 
 		// The shared forwarder dispatches one RootConfigChanged per key; merge them
 		// and assert the full forwarded set (order-independent).
-		assert.strictEqual(agentHostService.dispatchedActions.length, 26);
+		assert.strictEqual(agentHostService.dispatchedActions.length, 23);
 		const merged = Object.assign({}, ...agentHostService.dispatchedActions.map(a => (a.action as IRootConfigChangedAction).config));
 		assert.deepStrictEqual(merged, {
 			[CopilotCliConfigKey.CopilotSdkLogLevel]: 'trace',
@@ -473,7 +452,6 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 			[CopilotCliConfigKey.AdaptivePromptCacheVariant]: 'ttl_select_refresh',
 			[CopilotCliConfigKey.CompactionAtRunEnd]: true,
 			[CopilotCliConfigKey.ContextManagementVariant]: '300k',
-			[CopilotCliConfigKey.HydraFusionHistoryScoring]: true,
 			[CopilotCliConfigKey.SecurityReviewSecretDetection]: true,
 			[CopilotCliConfigKey.CodeReviewAgent]: true,
 			[CopilotCliConfigKey.ProgressUpdatesPrompt]: true,
@@ -487,11 +465,9 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 			[CopilotCliConfigKey.ExecutionSubagentModel]: 'exec-agent-b',
 			[CopilotCliConfigKey.ExecutionSubagentDefaultControlled]: false,
 			[CopilotCliConfigKey.ExecutionSubagentModelDefaultControlled]: false,
-			[CopilotCliConfigKey.LocalIndexEnabled]: false,
 			[CopilotCliConfigKey.LocalMemory]: true,
 			[CopilotCliConfigKey.MemoryMode]: 'user-prompt',
 			[CopilotCliConfigKey.MemoryModeDefaultControlled]: false,
-			[CopilotCliConfigKey.AutoModeTierOverride]: 'intelligence',
 			[CopilotCliConfigKey.ModelCapabilityOverrides]: capabilityOverrides,
 			[CopilotCliConfigKey.EnableShellInitScript]: true,
 		});
@@ -645,31 +621,6 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 		assert.deepStrictEqual(results, { default: true, applicationValue: false, userValue: false, policyValue: false, memoryValue: false });
 	});
 
-	test('forwards the local index default and subsequent setting changes', async () => {
-		const { agentHostService, configurationService } = setup(disposables, {});
-		agentHostService.setRootState(makeRootStateWithSchema({
-			[CopilotCliConfigKey.LocalIndexEnabled]: fullSchema[CopilotCliConfigKey.LocalIndexEnabled],
-		}));
-		await flush();
-
-		for (const value of [false, true]) {
-			await configurationService.setUserConfiguration(CopilotLocalIndexEnabledSettingId, value);
-			configurationService.onDidChangeConfigurationEmitter.fire({
-				source: ConfigurationTarget.USER,
-				affectedKeys: new Set([CopilotLocalIndexEnabledSettingId]),
-				change: { keys: [CopilotLocalIndexEnabledSettingId], overrides: [] },
-				affectsConfiguration: key => key === CopilotLocalIndexEnabledSettingId,
-			});
-			await flush();
-		}
-
-		assert.deepStrictEqual(agentHostService.dispatchedActions.map(a => (a.action as IRootConfigChangedAction).config), [
-			{ [CopilotCliConfigKey.LocalIndexEnabled]: true },
-			{ [CopilotCliConfigKey.LocalIndexEnabled]: false },
-			{ [CopilotCliConfigKey.LocalIndexEnabled]: true },
-		]);
-	});
-
 	test('forwards search and Explore defaults and subsequent setting changes independently', async () => {
 		const { agentHostService, configurationService } = setup(disposables, {});
 		agentHostService.setRootState(makeRootStateWithSchema({
@@ -771,49 +722,6 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 		});
 	});
 
-	test('forwards the on-device model settings and recomputes the account gate', async () => {
-		const localModelSchema: Record<string, ConfigPropertySchema> = {
-			[CopilotCliConfigKey.LocalModelEnabled]: { type: 'boolean', title: 'On-Device Models' },
-			[CopilotCliConfigKey.LocalModelUseInAuto]: { type: 'boolean', title: 'Use On-Device Model in Auto' },
-			[CopilotCliConfigKey.LocalModelLlamaServerPath]: { type: 'string', title: 'llama-server Path' },
-			[CopilotCliConfigKey.LocalModelAccountGate]: { type: 'boolean', title: 'On-Device Models Allowed for Account' },
-		};
-		const mergedConfig = (service: MockAgentHostService) => Object.assign({}, ...service.dispatchedActions.map(a => (a.action as IRootConfigChangedAction).config));
-		const { agentHostService, defaultAccountService, contextKeyService } = setup(disposables, {
-			// Use in Auto is not set: it is forwarded as off.
-			[LocalModelEnabledSettingId]: true,
-			[LocalModelLlamaServerPathSettingId]: '  /opt/llama/llama-server ',
-		});
-		agentHostService.setRootState(makeRootStateWithSchema(localModelSchema));
-		await flush();
-		const signedOut = mergedConfig(agentHostService);
-
-		agentHostService.dispatchedActions.length = 0;
-		defaultAccountService.setDefaultAccount({ authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false }, accountName: 'octocat', sessionId: 's1', enterprise: false });
-		ChatContextKeys.enabled.bindTo(contextKeyService).set(true);
-		await flush();
-		const signedIn = mergedConfig(agentHostService);
-
-		agentHostService.dispatchedActions.length = 0;
-		defaultAccountService.setPreviewFeaturesEnabled(false);
-		await flush();
-
-		assert.deepStrictEqual({ signedOut, signedIn, previewDisabled: mergedConfig(agentHostService) }, {
-			signedOut: {
-				[CopilotCliConfigKey.LocalModelEnabled]: true,
-				[CopilotCliConfigKey.LocalModelUseInAuto]: false,
-				[CopilotCliConfigKey.LocalModelLlamaServerPath]: '/opt/llama/llama-server',
-				[CopilotCliConfigKey.LocalModelAccountGate]: false,
-			},
-			signedIn: {
-				[CopilotCliConfigKey.LocalModelAccountGate]: true,
-			},
-			previewDisabled: {
-				[CopilotCliConfigKey.LocalModelAccountGate]: false,
-			},
-		});
-	});
-
 	test('does not dispatch to a host whose schema does not advertise any key', async () => {
 		const { agentHostService } = setup(disposables, {
 			[AgentHostCopilotSdkLogLevelSettingId]: 'trace',
@@ -849,7 +757,6 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 			[CopilotCliConfigKey.AdaptivePromptCacheVariant]: '',
 			[CopilotCliConfigKey.CompactionAtRunEnd]: false,
 			[CopilotCliConfigKey.ContextManagementVariant]: '',
-			[CopilotCliConfigKey.HydraFusionHistoryScoring]: false,
 			[CopilotCliConfigKey.SecurityReviewSecretDetection]: false,
 			[CopilotCliConfigKey.CodeReviewAgent]: false,
 			[CopilotCliConfigKey.ProgressUpdatesPrompt]: false,
@@ -863,11 +770,9 @@ suite('AgentHostCopilotCliSettingsContribution', () => {
 			[CopilotCliConfigKey.ExecutionSubagentModel]: 'gpt-5.6-luna',
 			[CopilotCliConfigKey.ExecutionSubagentDefaultControlled]: true,
 			[CopilotCliConfigKey.ExecutionSubagentModelDefaultControlled]: true,
-			[CopilotCliConfigKey.LocalIndexEnabled]: true,
 			[CopilotCliConfigKey.LocalMemory]: false,
 			[CopilotCliConfigKey.MemoryMode]: 'system-prompt',
 			[CopilotCliConfigKey.MemoryModeDefaultControlled]: true,
-			[CopilotCliConfigKey.AutoModeTierOverride]: '',
 			[CopilotCliConfigKey.ModelCapabilityOverrides]: { 'preview-model-x': { family: 'claude-opus-4-8' } },
 			[CopilotCliConfigKey.EnableShellInitScript]: false,
 		}));

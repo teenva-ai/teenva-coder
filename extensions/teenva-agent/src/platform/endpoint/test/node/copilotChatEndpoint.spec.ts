@@ -62,7 +62,6 @@ class FakeModelMetadataFetcher implements IModelMetadataFetcher {
 		return Array.from(this._byFamily.values()).flat();
 	}
 	async getChatModelFromApiModel(_model: LanguageModelChat): Promise<IChatModelInformation | undefined> { return undefined; }
-	async getEmbeddingsModel(): Promise<any> { throw new Error('not implemented'); }
 
 	async getCopilotUtilityModel(): Promise<IChatModelInformation> {
 		if (!this._utilityModel) {

@@ -7,7 +7,7 @@ import { localize } from '../../../../../nls.js';
 import { ContextKeyExpr, ContextKeyExpression } from '../../../../../platform/contextkey/common/contextkey.js';
 import { IsWebContext } from '../../../../../platform/contextkey/common/contextkeys.js';
 import { RUN_ONBOARDING_TRYOUT_COMMAND_ID } from '../../../onboarding/common/onboardingTryout.js';
-import { AICustomizationManagementCommands, AICustomizationManagementSection, IAICustomizationMarketplaceOpenTarget } from '../aiCustomizationWorkspaceService.js';
+import { AICustomizationManagementCommands, AICustomizationManagementSection } from '../aiCustomizationWorkspaceService.js';
 import { ChatModeKind, OPEN_AGENTS_WINDOW_PRECONDITION, SHOW_AGENTS_WINDOW_ENTRY_POINT_COMMAND_ID } from '../constants.js';
 import { AgentsWindowTryout } from '../onboarding/agentsWindowTryouts.js';
 import agentsWindowIllustration from './illustrations/agentsWindow.js';
@@ -15,13 +15,11 @@ import automationsIllustration from './illustrations/automations.js';
 import browserIllustration from './illustrations/browser.js';
 import chatEditorsIllustration from './illustrations/chatEditors.js';
 import checkpointsIllustration from './illustrations/checkpoints.js';
-import connectorsIllustration from './illustrations/connectors.js';
 import { ILevelUpIllustration } from './illustrations/illustrationKit.js';
 import instructionsIllustration from './illustrations/instructions.js';
 import queueAndSteerIllustration from './illustrations/queueAndSteer.js';
 import skillsIllustration from './illustrations/skills.js';
 import worktreesIllustration from './illustrations/worktrees.js';
-import { IDetectedWorkspaceConnector, ILevelUpConnector } from './levelUpWorkspaceConnectors.js';
 
 export const enum LevelUpLevel {
 	Beginner = 'beginner',
@@ -46,10 +44,6 @@ export interface ILevelUpAction {
 	readonly label: string;
 	readonly commandId: string;
 	readonly args?: readonly unknown[];
-	/** The name of a Copilot connector, whose logo the action shows. */
-	readonly connector?: string;
-	/** Whether the {@link connector} is suggested because the workspace uses its service. */
-	readonly suggestedForWorkspace?: boolean;
 }
 
 /** A step of how to use a technique, optionally starting with an emphasized term. */
@@ -65,8 +59,6 @@ export interface ILevelUpTopic {
 	readonly keyword: string;
 	readonly title: string;
 	readonly summary: string;
-	/** The heading of the steps. Defaults to "How to use it". */
-	readonly stepsTitle?: string;
 	readonly steps: readonly ILevelUpStep[];
 	readonly tip?: string;
 	/** Shown as buttons. The first one is the primary action. */
@@ -87,56 +79,7 @@ function startPrompt(id: string, label: string, prompt: string): ILevelUpAction 
 	return { id, label, commandId: 'workbench.action.chat.open', args: [{ mode: ChatModeKind.Agent, query: prompt, isPartialQuery: true }] };
 }
 
-function connect(connector: ILevelUpConnector, suggestedForWorkspace: boolean): ILevelUpAction {
-	return {
-		id: 'connect',
-		label: localize('levelUp.connectors.connect', "Connect {0}", connector.displayName),
-		connector: connector.name,
-		suggestedForWorkspace,
-		commandId: AICustomizationManagementCommands.OpenMarketplace,
-		args: [{ section: AICustomizationManagementSection.McpServers, connectorName: connector.name, connectorDisplayName: connector.displayName, connect: true } satisfies IAICustomizationMarketplaceOpenTarget],
-	};
-}
-
-const FIGMA_CONNECTOR = 'githubcopilotfigmamcp';
-const SUGGESTED_CONNECTOR_COUNT = 3;
-
-/** Connectors that are useful in most projects, most relevant first. The first three tell the story of the illustration. */
-function getFeaturedConnectors(): readonly ILevelUpConnector[] {
-	return [
-		{ name: 'workiqmcp', displayName: 'Work IQ', example: localize('levelUp.connectors.workIq', "\"What did we decide about the checkout page in yesterday's meeting?\"") },
-		{ name: FIGMA_CONNECTOR, displayName: 'Figma', example: localize('levelUp.connectors.figma', "\"Build the new checkout page from the Figma design.\"") },
-		{ name: 'githubcopilotslackmcp', displayName: 'Slack', example: localize('levelUp.connectors.slack', "\"Tell the team in #checkout that it's ready for review.\"") },
-		{ name: 'githubcopilotatlassianrovomcp', displayName: 'Atlassian Rovo', example: localize('levelUp.connectors.atlassian', "\"Which Jira bugs are still open for the checkout page?\"") },
-		{ name: 'githubcopilotnotionmcp', displayName: 'Notion', example: localize('levelUp.connectors.notion', "\"Add the new checkout page to the release notes in Notion.\"") },
-		{ name: 'githubcopilotlinearmcp', displayName: 'Linear', example: localize('levelUp.connectors.linear', "\"Create Linear issues for the follow-ups from this change.\"") },
-	];
-}
-
-/**
- * Picks the connectors to suggest, leaving out the ones that are connected: the first one for a service that the
- * workspace uses, then the featured ones.
- */
-function suggestConnectors(workspaceConnectors: readonly IDetectedWorkspaceConnector[], connected: ReadonlySet<string>) {
-	const workspaceConnector = workspaceConnectors.find(detected => !connected.has(detected.connector.name));
-	// The workspace's connector takes the place of Figma, the other connector for building things
-	const featured = getFeaturedConnectors().filter(connector => !workspaceConnector || connector.name !== FIGMA_CONNECTOR);
-	const candidates = workspaceConnector ? [workspaceConnector.connector, ...featured] : featured;
-	const suggested = candidates.filter(connector => !connected.has(connector.name)).slice(0, SUGGESTED_CONNECTOR_COUNT);
-	// With few connectors left to connect, the examples also show how to use connected ones
-	const examples = [...suggested, ...candidates.filter(connector => connected.has(connector.name))].slice(0, SUGGESTED_CONNECTOR_COUNT);
-	return { workspaceConnector, suggested, examples };
-}
-
-export interface ILevelUpTopicsOptions {
-	/** Connectors for services that the workspace uses, most relevant first. */
-	readonly workspaceConnectors?: readonly IDetectedWorkspaceConnector[];
-	/** The names of the connectors that the user has connected, which are not suggested again. */
-	readonly connectedConnectors?: ReadonlySet<string>;
-}
-
-export function getLevelUpTopics(options?: ILevelUpTopicsOptions): readonly ILevelUpTopic[] {
-	const { workspaceConnector, suggested, examples } = suggestConnectors(options?.workspaceConnectors ?? [], options?.connectedConnectors ?? new Set());
+export function getLevelUpTopics(): readonly ILevelUpTopic[] {
 	return [
 		{
 			id: 'checkpoints',
@@ -217,23 +160,6 @@ export function getLevelUpTopics(options?: ILevelUpTopicsOptions): readonly ILev
 			illustrationLabel: localize('levelUp.skills.illustration', "The user explains in a long request, twice, how to write the release notes. The steps become a skill, and from then on \"Write the release notes\" is enough: the agent uses the skill on its own."),
 		},
 		{
-			id: 'connectors',
-			level: LevelUpLevel.Intermediate,
-			keyword: localize('levelUp.connectors.keyword', "Connectors"),
-			title: localize('levelUp.connectors.title', "Connect the tools you use every day"),
-			summary: localize('levelUp.connectors.summary', "Connectors bring what lives in your other tools into chat. Connect a tool once, and the agent can look up your meetings and emails, read designs, and talk to your team for you, instead of you copying things over."),
-			stepsTitle: localize('levelUp.connectors.stepsTitle', "Then just ask"),
-			steps: examples.map(connector => ({ term: connector.displayName, text: connector.example })),
-			tip: workspaceConnector && (workspaceConnector.evidenceKind === 'file'
-				? localize('levelUp.connectors.workspaceFile', "Your workspace has {0}, so {1} is a good connector to start with.", workspaceConnector.evidence, workspaceConnector.connector.displayName)
-				: localize('levelUp.connectors.workspacePackage', "Your workspace uses {0}, so {1} is a good connector to start with.", workspaceConnector.evidence, workspaceConnector.connector.displayName)),
-			actions: suggested.map(connector => connect(connector, connector === workspaceConnector?.connector)),
-			links: [{ id: 'browseConnectors', label: localize('levelUp.connectors.browse', "Browse all connectors"), commandId: AICustomizationManagementCommands.OpenMarketplace, args: [{ section: AICustomizationManagementSection.McpServers, sourceId: 'copilotConnectors' } satisfies IAICustomizationMarketplaceOpenTarget] }],
-			illustration: connectorsIllustration,
-			illustrationLabel: localize('levelUp.connectors.illustration', "After connecting Work IQ, Figma, and Slack, the agent finds what a meeting decided about the checkout page, builds the page from its Figma design, and tells the team on Slack that it's ready."),
-			when: ContextKeyExpr.has('config.chat.customizations.copilotConnectors.enabled'),
-		},
-		{
 			id: 'browser',
 			level: LevelUpLevel.Intermediate,
 			keyword: localize('levelUp.browser.keyword', "Browser"),
@@ -291,7 +217,6 @@ export function getLevelUpTopics(options?: ILevelUpTopicsOptions): readonly ILev
 				{ text: localize('levelUp.automations.step1', "Describe the task, such as \"Summarize the emails I got yesterday\", and choose when it should run, such as every morning at 9:00.") },
 				{ text: localize('levelUp.automations.step2', "Every run is a new session that you can review, continue, or archive.") },
 			],
-			tip: localize('levelUp.automations.tip', "Automations get more useful with connectors: with Work IQ, an automation can read your emails and meetings, and with Slack, it can post a summary for your team."),
 			actions: [{ id: 'createAutomation', label: localize('levelUp.automations.create', "Create an Automation"), commandId: RUN_ONBOARDING_TRYOUT_COMMAND_ID, args: [AgentsWindowTryout.Automations] }],
 			illustration: automationsIllustration,
 			illustrationLabel: localize('levelUp.automations.illustration', "The user creates an automation that summarizes yesterday's emails every morning at 9:00. Each morning, a new session starts and does the work on its own."),

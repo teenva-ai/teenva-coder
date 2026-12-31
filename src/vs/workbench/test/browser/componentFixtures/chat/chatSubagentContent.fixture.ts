@@ -19,8 +19,7 @@ import { editorBackground, editorForeground } from '../../../../../platform/them
 import { IMarkerService } from '../../../../../platform/markers/common/markers.js';
 import { MarkerService } from '../../../../../platform/markers/common/markerService.js';
 import { AgentHostSubagentProgress } from '../../../../contrib/chat/browser/agentSessions/agentHost/agentHostSubagentProgress.js';
-import { rawMarkdownToString, toolCallStateToInvocation } from '../../../../contrib/chat/browser/agentSessions/agentHost/stateToProgressAdapter.js';
-import { ToolCallConfirmationReason, ToolCallStatus } from '../../../../../platform/agentHost/common/state/sessionState.js';
+import { rawMarkdownToString } from '../../../../contrib/chat/browser/agentSessions/agentHost/stateToProgressAdapter.js';
 import { IChatWidgetService } from '../../../../contrib/chat/browser/chat.js';
 import { ChatListItemRenderer } from '../../../../contrib/chat/browser/widget/chatListRenderer.js';
 import { ChatEditorOptions } from '../../../../contrib/chat/browser/widget/chatOptions.js';
@@ -40,9 +39,7 @@ import '../../../../contrib/chat/browser/widget/media/chat.css';
 /** One model per provider logo, and a provider that has none. */
 const providerModels = ['GPT-5.6 Sol', 'Claude Sonnet 4.6', 'Gemini 3.1 Pro', 'MAI-DS-R1', 'Grok 4.5', 'Kimi K2.5', 'DeepSeek V4 Pro'];
 
-type FusionFixtureState = 'fusion-routing' | 'fusion-single' | 'fusion-cascade' | 'fusion-cascade-logos' | 'fusion-critique' | 'fusion-failed' | 'fusion-cancelled' | 'fusion-permission';
-
-async function renderSubagent(context: ComponentFixtureContext, state: 'pending' | 'initializing' | 'running' | 'models' | 'thinking' | 'parent-complete' | 'inline' | 'inline-expanded' | 'nested' | 'nested-unavailable' | 'references' | FusionFixtureState, readOnly = false, thinkingStyle = ThinkingDisplayMode.FixedScrolling): Promise<void> {
+async function renderSubagent(context: ComponentFixtureContext, state: 'pending' | 'initializing' | 'running' | 'models' | 'thinking' | 'parent-complete' | 'inline' | 'inline-expanded' | 'nested' | 'nested-unavailable' | 'references', readOnly = false, thinkingStyle = ThinkingDisplayMode.FixedScrolling): Promise<void> {
 	const { container, disposableStore } = context;
 	const width = 620;
 	const instantiationService = createEditorServices(disposableStore, {
@@ -90,7 +87,7 @@ async function renderSubagent(context: ComponentFixtureContext, state: 'pending'
 		configurationService.setUserConfiguration(ChatConfiguration.ThinkingStyle, thinkingStyle);
 	}
 	configurationService.setUserConfiguration(ChatConfiguration.CheckpointsEnabled, false);
-	configurationService.setUserConfiguration(ChatConfiguration.ModelLogos, state === 'models' || state === 'fusion-cascade-logos');
+	configurationService.setUserConfiguration(ChatConfiguration.ModelLogos, state === 'models');
 	const action = instantiationService.createInstance(
 		MenuItemAction,
 		{ id: CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID, title: 'Open Subagent' },
@@ -154,48 +151,6 @@ async function renderSubagent(context: ComponentFixtureContext, state: 'pending'
 		renderer.disposeElement(node, 0, template);
 		renderer.renderElement(node, 0, template);
 	}));
-	if (state.startsWith('fusion-')) {
-		if (state === 'fusion-routing') {
-			publisher.publish([{ kind: 'progressMessage', content: new MarkdownString('Choosing a HydraFusion workflow...') }]);
-			return;
-		}
-		const pattern = state === 'fusion-cascade' || state === 'fusion-cascade-logos' ? 'Cascade' : state === 'fusion-critique' ? 'Critique' : 'Single';
-		const phases = pattern === 'Cascade' ? ['Main pass', 'Review pass', 'Fix-up pass']
-			: pattern === 'Critique' ? ['First pass', 'Critique pass', 'Revision pass'] : ['Main pass'];
-		if (state === 'fusion-cascade-logos') {
-			// The main pass writes into the chat, so a routing row names its model in place of a pill.
-			publisher.publish([{ kind: 'autoModeResolution', resolved: { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol' }, fusion: true }]);
-			publisher.publish([{ kind: 'markdownContent', content: new MarkdownString('I refactored the retry loop.') }]);
-		}
-		for (const [index, label] of phases.entries()) {
-			if (state === 'fusion-cascade-logos' && index === 0) {
-				continue;
-			}
-			const status = state === 'fusion-failed' ? 'failed' : state === 'fusion-cancelled' ? 'cancelled'
-				: index === phases.length - 1 ? 'running' : 'succeeded';
-			const phaseModel = index === 1 || pattern === 'Cascade' && index === 2 ? 'Claude Sonnet 4.6' : 'GPT-5.6 Sol';
-			const base = {
-				toolCallId: `fusion:fixture:${index}`, toolName: 'hydrafusion_phase', displayName: label, invocationMessage: label,
-				confirmed: ToolCallConfirmationReason.NotNeeded,
-				_meta: {
-					toolKind: 'fusionPhase', subagentDescription: label, progressMessage: `${label} running`,
-					fusionPhase: { fusionId: 'fixture', phaseId: String(index), model: phaseModel, status, startedAt: Date.now(), duration: status === 'running' ? undefined : 2000 },
-				},
-			};
-			publisher.publish([toolCallStateToInvocation(status === 'running'
-				? { ...base, status: ToolCallStatus.Running }
-				: { ...base, status: ToolCallStatus.Completed, success: status === 'succeeded', pastTenseMessage: label, content: [] },
-				undefined, URI.parse('agent-host-teenva:/session'), 'local')]);
-		}
-		if (state === 'fusion-permission') {
-			publisher.publish([toolCallStateToInvocation({
-				status: ToolCallStatus.PendingConfirmation,
-				toolCallId: 'actual-permission-tool', toolName: 'runTests', displayName: 'Run tests',
-				invocationMessage: 'Run unit tests', toolInput: '{"files":["test/example.test.ts"],"mode":"run"}', confirmationTitle: 'Allow running unit tests?',
-			}, undefined, URI.parse('agent-host-teenva:/session'), 'local')]);
-		}
-		return;
-	}
 	if (state === 'thinking') {
 		publisher.publish([{ kind: 'systemNotification', content: new MarkdownString('Background agent `Factorial 1` is complete') }]);
 		publisher.publish([{ kind: 'thinking', id: 'before', value: '**Processing agent notifications**\nReview the first result.' }]);
@@ -363,14 +318,6 @@ async function renderSubagent(context: ComponentFixtureContext, state: 'pending'
 }
 
 export default defineThemedFixtureGroup({ path: 'chat/' }, {
-	FusionRouting: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-routing') }),
-	FusionSingle: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-single') }),
-	FusionCascade: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-cascade') }),
-	FusionCascadeModelLogos: defineComponentFixture({ additionalThemes: ['darkHighContrast', 'lightHighContrast'], labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-cascade-logos') }),
-	FusionCritique: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-critique') }),
-	FusionFailed: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-failed') }),
-	FusionCancelled: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-cancelled') }),
-	FusionPermission: defineComponentFixture({ additionalThemes: ['darkHighContrast', 'lightHighContrast'], labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'fusion-permission') }),
 	Pending: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'pending') }),
 	Initializing: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'initializing') }),
 	Running: defineComponentFixture({ labels: { kind: 'screenshot' }, render: context => renderSubagent(context, 'running') }),

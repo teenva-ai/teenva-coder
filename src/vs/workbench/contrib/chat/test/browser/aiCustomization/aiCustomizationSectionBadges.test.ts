@@ -36,12 +36,12 @@ suite('aiCustomizationSectionBadges', () => {
 			override readonly managementSections = [
 				AICustomizationManagementSection.Agents,
 				AICustomizationManagementSection.Skills,
-				AICustomizationManagementSection.HarnessSettings,
+				AICustomizationManagementSection.Extensions,
 				AICustomizationManagementSection.Instructions,
 			];
 		});
 		store.add(aiCustomizationManagementSectionRegistry.register({
-			id: AICustomizationManagementSection.HarnessSettings,
+			id: AICustomizationManagementSection.Extensions,
 			label: 'Settings',
 			description: '',
 			icon: Codicon.settingsGear,
@@ -59,7 +59,7 @@ suite('aiCustomizationSectionBadges', () => {
 		store.add(aiCustomizationManagementSectionRegistry.registerBadge(AICustomizationManagementSection.Agents, () => trackedBadge('hidden by harness')));
 		store.add(aiCustomizationManagementSectionRegistry.registerBadge(AICustomizationManagementSection.Prompts, () => trackedBadge('not a management section')));
 		store.add(aiCustomizationManagementSectionRegistry.registerBadge(AICustomizationManagementSection.Skills, () => skillsBadge));
-		store.add(aiCustomizationManagementSectionRegistry.registerBadge(AICustomizationManagementSection.HarnessSettings, () => trackedBadge('settings')));
+		store.add(aiCustomizationManagementSectionRegistry.registerBadge(AICustomizationManagementSection.Extensions, () => trackedBadge('settings')));
 		store.add(aiCustomizationManagementSectionRegistry.registerBadge(AICustomizationManagementSection.Instructions, () => constObservable('instructions'), id => id === harnessId));
 		store.add(aiCustomizationManagementSectionRegistry.registerBadge(AICustomizationManagementSection.Instructions, () => constObservable('other harness'), () => true));
 

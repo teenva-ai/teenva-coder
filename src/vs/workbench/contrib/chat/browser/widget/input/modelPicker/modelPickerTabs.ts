@@ -17,10 +17,6 @@ import { buildSpeedVariants, collapseSpeedVariants, IModelSpeedVariants } from '
 
 /** The built-in provider's models. */
 export const MODEL_PICKER_BUILT_IN_DESTINATION = 'builtIn';
-/** The on-device models of the chat's local Agent Host, placed right after the built-in provider. */
-export const MODEL_PICKER_ON_DEVICE_DESTINATION = 'onDevice';
-/** The chat's model routers, placed last, after every provider. */
-export const MODEL_PICKER_ROUTERS_DESTINATION = 'routers';
 /** Prefix for the destination each provider the user added gets. */
 const PROVIDER_DESTINATION_PREFIX = 'provider:';
 
@@ -166,7 +162,6 @@ export interface IModelPickerSectionsOptions {
 	readonly showSuggested: boolean;
 	/** Whether to name curated models the user cannot select yet. Off by default. */
 	readonly showUnavailable?: boolean;
-	readonly alwaysShowUnavailableModelIds?: ReadonlySet<string>;
 	/** This build's version, used to spot models gated behind a newer VS Code. */
 	readonly currentVSCodeVersion?: string;
 	/**
@@ -335,7 +330,7 @@ function buildUnavailableEntries(options: IModelPickerSectionsOptions): IModelPi
 	for (const [id, entry] of Object.entries(options.controlModels)) {
 		const outOfDate = isOutOfDate(entry, options.currentVSCodeVersion);
 		const showUpdate = present.has(id) && outOfDate;
-		if (!entry.featured || !(options.showUnavailable || options.alwaysShowUnavailableModelIds?.has(id) || showUpdate)) {
+		if (!entry.featured || !(options.showUnavailable || showUpdate)) {
 			continue;
 		}
 		// A model that is here but gated needs an update; one that is missing entirely

@@ -22,7 +22,7 @@ suite('agentHostByokLm model ids', () => {
 			{ vendor: 'gemini', id: 'models/gemini-flash', modelIdentifier: 'gemini/Google/models/gemini-flash' },
 			{ vendor: 'openrouter', id: 'anthropic/claude', modelIdentifier: 'openrouter/anthropic/claude' },
 		];
-		const copilotModelIds = ['auto', 'hydrafusion', 'claude-sonnet-4.5', 'gpt-4o-mini', 'gpt-5.6-luna', 'mai-code-1.1-flash'];
+		const copilotModelIds = ['auto', 'claude-sonnet-4.5', 'gpt-4o-mini', 'gpt-5.6-luna', 'mai-code-1.1-flash'];
 
 		assert.deepStrictEqual({
 			byok: byokModels.map(model => {

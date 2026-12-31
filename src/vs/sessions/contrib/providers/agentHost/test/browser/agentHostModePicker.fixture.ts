@@ -32,7 +32,6 @@ import { IAgentHostSessionWorkingDirectoryResolver } from '../../../../../../wor
 import { IAgentHostNewSessionFolderService } from '../../../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostNewSessionFolderService.js';
 import { IAgentHostUntitledProvisionalSessionService } from '../../../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostUntitledProvisionalSessionService.js';
 import { IChatWidget } from '../../../../../../workbench/contrib/chat/browser/chat.js';
-import { IChatPetService } from '../../../../../../workbench/contrib/chat/browser/chatPetService.js';
 import { IChatPhoneInputPresenter } from '../../../../../../workbench/contrib/chat/browser/widget/input/chatPhoneInputPresenter.js';
 import { trackChatInputPickerFocus } from '../../../../../../workbench/contrib/chat/browser/widget/input/chatInputPickerActionItem.js';
 import { ChatConfiguration, ChatPermissionLevel } from '../../../../../../workbench/contrib/chat/common/constants.js';
@@ -163,7 +162,6 @@ async function render(context: ComponentFixtureContext, mode: string, permission
 		override getProviders() { return [...providers.values()]; }
 		override getProvider<T extends ISessionsProvider>(id: string): T | undefined { return providers.get(id) as T | undefined; }
 	}());
-	instantiationService.stub(IChatPetService, { unlockAchievement: () => false });
 	instantiationService.stub(IChatPhoneInputPresenter, { enabled: constObservable(false) });
 	instantiationService.stub(IAgentHostEnablementService, { enabled: constObservable(true), managedSandboxEnforced: constObservable(false), managedSandboxAllowsBypass: constObservable(false) });
 	instantiationService.set(ILayoutService, new class extends mock<ILayoutService>() {

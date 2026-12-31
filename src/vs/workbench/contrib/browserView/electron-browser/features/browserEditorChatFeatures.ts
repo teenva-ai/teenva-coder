@@ -47,8 +47,6 @@ import { isEqual } from '../../../../../base/common/resources.js';
 import { AccessibleContentProvider, AccessibleViewProviderId, AccessibleViewType, IAccessibleViewService } from '../../../../../platform/accessibility/browser/accessibleView.js';
 import { AccessibleViewRegistry, IAccessibleViewImplementation } from '../../../../../platform/accessibility/browser/accessibleViewRegistry.js';
 import { AccessibilityVerbositySettingId } from '../../../accessibility/browser/accessibilityConfiguration.js';
-import { ChatPetAchievementIds, shouldUnlockChatPetIntegratedBrowserShare } from '../../../chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../chat/browser/chatPetService.js';
 import { StopWatch } from '../../../../../base/common/stopwatch.js';
 import { generateUuid } from '../../../../../base/common/uuid.js';
 import { createScreenshotToolImage, getScreenshotToolImageData, IScreenshotToolCapture, IScreenshotToolService, ScreenshotToolEntryPoint, ScreenshotToolMode, ScreenshotToolOutcome, ScreenshotToolResult } from '../../../screenshotTool/browser/screenshotTool.js';
@@ -195,7 +193,6 @@ export class BrowserEditorChatIntegration extends BrowserEditorContribution {
 		@IWorkspaceTrustManagementService private readonly workspaceTrustManagementService: IWorkspaceTrustManagementService,
 		@IAccessibilityService private readonly accessibilityService: IAccessibilityService,
 		@IAccessibleViewService private readonly accessibleViewService: IAccessibleViewService,
-		@IChatPetService private readonly chatPetService: IChatPetService,
 		@IScreenshotToolService private readonly screenshotToolService: IScreenshotToolService,
 	) {
 		super(editor);
@@ -326,19 +323,14 @@ export class BrowserEditorChatIntegration extends BrowserEditorContribution {
 			return;
 		}
 		const shared = model.sharingState !== BrowserViewSharingState.Shared;
-		let succeeded: boolean;
 		try {
-			succeeded = !!await model.setSharedWithAgent(shared);
+			await model.setSharedWithAgent(shared);
 		} catch (error) {
 			this.logService.error('BrowserEditor.toggleShareWithAgent: Failed to update sharing state', error);
 			await this.dialogService.error(
 				localize('browser.shareWithAgent.failed', "Unable to Share Browser Tab"),
 				getErrorMessage(error)
 			);
-			return;
-		}
-		if (shouldUnlockChatPetIntegratedBrowserShare(shared, succeeded)) {
-			this.chatPetService.unlockAchievement(ChatPetAchievementIds.IntegratedBrowserShared);
 		}
 	}
 

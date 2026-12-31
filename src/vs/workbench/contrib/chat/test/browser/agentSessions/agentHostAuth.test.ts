@@ -12,7 +12,6 @@ import { DisposableStore } from '../../../../../../base/common/lifecycle.js';
 import { isObject } from '../../../../../../base/common/types.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { ModelSourceStatus, type ModelSource, type ProtectedResourceMetadata } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
-import { MODEL_ROUTER_MODEL_SOURCE_FORMAT } from '../../../../../../platform/agentHost/common/modelRouter.js';
 import { AuthenticateTargetKind, type McpServerAuthenticateTarget } from '../../../../../../platform/agentHost/common/state/sessionProtocol.js';
 import { AuthRequiredReason } from '../../../../../../platform/agentHost/common/state/sessionActions.js';
 import type { IAgentConnection } from '../../../../../../platform/agentHost/common/agentService.js';
@@ -25,7 +24,6 @@ import { deriveGitHubEndpoints } from '../../../../../../platform/github/common/
 import { ICommandService } from '../../../../../../platform/commands/common/commands.js';
 import { IConfigurationService } from '../../../../../../platform/configuration/common/configuration.js';
 import { TestConfigurationService } from '../../../../../../platform/configuration/test/common/testConfigurationService.js';
-import { CustomizationMarketplaceConfiguration } from '../../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
 import { type AgentInfo } from '../../../../../../platform/agentHost/common/state/sessionState.js';
 import { mock } from '../../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
@@ -41,7 +39,7 @@ import { IAuthenticationMcpUsageService } from '../../../../../services/authenti
 import { IAuthenticationService, type AuthenticationSession, type IAuthenticationProvider, type IAuthenticationProviderSessionOptions } from '../../../../../services/authentication/common/authentication.js';
 import { IDynamicAuthenticationProviderStorageService } from '../../../../../services/authentication/common/dynamicAuthenticationProviderStorage.js';
 import { CHAT_SETUP_ACTION_ID } from '../../../browser/actions/chatActions.js';
-import { AgentHostAuthenticationRecovery, authenticateCopilotConnectorCredential, autoAuthenticateMcpServer, authenticateProtectedResources, resolveAuthenticationInteractively, resolveProtectedResourceAuthentication, resolveSessionForResource, AgentHostAuthTokenCache, agentHostMcpServerId, resolveMcpServerAuthentication, modelRequiresAgentAuthentication, revokeAuthenticationForRemovedSessions, selectAuthenticationSession, type AuthenticationSessionSelection, type IAgentHostAuthenticationOptions, type IAgentHostAuthenticateRequest, AgentHostInteractiveAuthentication } from '../../../browser/agentSessions/agentHost/agentHostAuth.js';
+import { AgentHostAuthenticationRecovery, autoAuthenticateMcpServer, authenticateProtectedResources, resolveAuthenticationInteractively, resolveProtectedResourceAuthentication, resolveSessionForResource, AgentHostAuthTokenCache, agentHostMcpServerId, resolveMcpServerAuthentication, modelRequiresAgentAuthentication, revokeAuthenticationForRemovedSessions, selectAuthenticationSession, type AuthenticationSessionSelection, type IAgentHostAuthenticationOptions, type IAgentHostAuthenticateRequest, AgentHostInteractiveAuthentication } from '../../../browser/agentSessions/agentHost/agentHostAuth.js';
 import { createAgentModelByokMeta } from '../../../../../../platform/agentHost/common/agentModelByokMeta.js';
 
 const mcpAuthenticationTarget: McpServerAuthenticateTarget = {
@@ -1277,9 +1275,9 @@ suite('autoAuthenticateMcpServer', () => {
 		})));
 	});
 
-	test('forwards an MCP token for a GitHub MCP step-up challenge that echoes the Copilot Connector scope', async () => {
+	test('forwards an MCP token for a GitHub MCP step-up challenge that echoes the credential scopes', async () => {
 		// The built-in GitHub MCP server echoes the scopes of the credential it was given plus the one it needs.
-		const requiredScopes = ['read:user', 'user:email', 'write:plugin_gateway_connections', 'repo'];
+		const requiredScopes = ['read:user', 'user:email', 'workflow', 'repo'];
 		const sessionRequests: (readonly string[] | undefined)[] = [];
 		const authenticateRequests: { resource: string; scopes?: readonly string[]; token: string }[] = [];
 		const instantiationService = disposables.add(new TestInstantiationService());
@@ -2388,25 +2386,22 @@ suite('modelRequiresAgentAuthentication', () => {
 		});
 	});
 
-	test('bypasses it for a registered model source\'s model, but not for a registered model router or a model of the agent\'s own source', () => {
+	test('bypasses it for a registered model source\'s model, but not for a model of the agent\'s own source', () => {
 		const sources: ModelSource[] = [
 			{ id: 'registered', provider: 'teenva', displayName: 'Mine', registration: { format: 'example.test/source@1', definition: {} }, state: { kind: ModelSourceStatus.Ready } },
-			// A model router routes to the agent's own models, with a decision the agent's account makes.
-			{ id: 'router', provider: 'teenva', displayName: 'Daily', registration: { format: MODEL_ROUTER_MODEL_SOURCE_FORMAT, definition: {} }, state: { kind: ModelSourceStatus.Ready } },
 			// The agent's own sources have no registration.
 			{ id: 'built-in', provider: 'teenva', displayName: 'Copilot', state: { kind: ModelSourceStatus.Ready } },
 		];
-		const withSources = { ...agent, provider: 'teenva', models: [{ id: 'mine', modelSourceId: 'registered' }, { id: 'routed', modelSourceId: 'router' }, { id: 'own', modelSourceId: 'built-in' }] } as AgentInfo;
-		// A host whose only registered source is a router, and whose sign-in is optional.
-		const onlyRouter = { ...withSources, models: [{ id: 'routed', modelSourceId: 'router' }, { id: 'own', modelSourceId: 'built-in' }], protectedResources: [{ ...requiredResource, required: false }] } as AgentInfo;
+		const withSources = { ...agent, provider: 'teenva', models: [{ id: 'mine', modelSourceId: 'registered' }, { id: 'own', modelSourceId: 'built-in' }] } as AgentInfo;
+		// A host with no registered source, whose sign-in is optional.
+		const onlyBuiltIn = { ...withSources, models: [{ id: 'own', modelSourceId: 'built-in' }], protectedResources: [{ ...requiredResource, required: false }] } as AgentInfo;
 
 		assert.deepStrictEqual({
 			registered: modelRequiresAgentAuthentication(withSources, { id: 'mine' }, sources),
-			router: modelRequiresAgentAuthentication(withSources, { id: 'routed' }, sources),
 			builtIn: modelRequiresAgentAuthentication(withSources, { id: 'own' }, sources),
-			// Listing a router does not make a host's optional sign-in required.
-			onlyRouterNoSelection: modelRequiresAgentAuthentication(onlyRouter, undefined, sources),
-		}, { registered: false, router: true, builtIn: true, onlyRouterNoSelection: false });
+			// Listing the agent's own source does not make a host's optional sign-in required.
+			onlyBuiltInNoSelection: modelRequiresAgentAuthentication(onlyBuiltIn, undefined, sources),
+		}, { registered: false, builtIn: true, onlyBuiltInNoSelection: false });
 	});
 });
 
@@ -2754,61 +2749,54 @@ suite('authenticateProtectedResources', () => {
 		});
 	});
 
-	for (const defaultSession of ['session', 'connector-session']) {
-		test(`forwards same-account entitlement changes when default account uses ${defaultSession}`, async () => {
-			const baseSession = { id: 'session', scopes: ['read'], accessToken: 'token', account: { id: 'account', label: 'Account' } };
-			const authentication = createMockAuthService({
-				getOrActivateProviderIdForServer: async () => 'github',
-				getSessions: async (_provider, scopes) => scopes ? [baseSession] : [
-					baseSession, { ...baseSession, id: 'connector-session', scopes: ['read', 'write:plugin_gateway_connections'] },
-				],
-			});
-			const instantiation = createAuthInstantiationService(disposables, authentication);
-			instantiation.stub(IConfigurationService, new TestConfigurationService({
-				[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-			}));
-			let sku = 'no_access';
-			let sessionId = defaultSession;
-			let accountName = 'Account';
-			instantiation.stub(IDefaultAccountService, new class extends mock<IDefaultAccountService>() {
-				override get currentDefaultAccount(): IDefaultAccount {
-					return {
-						sessionId, accountName, enterprise: false,
-						authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false },
-						entitlementsData: {
-							access_type_sku: sku, analytics_tracking_id: 'analytics', chat_enabled: true, assigned_date: '',
-							can_signup_for_limited: false, copilot_plan: 'individual', organization_login_list: [],
-						},
-					};
-				}
-			}());
-			const agents = [new class extends mock<AgentInfo>() {
-				override readonly protectedResources = [{ ...protectedResource, resource: 'https://api.github.com' }];
-			}()];
-			const observed: ReturnType<typeof readAgentEntitlementHint>[] = [];
-			const options: IAgentHostAuthenticationOptions = {
-				logPrefix: '[test]', authTokenCache: new AgentHostAuthTokenCache(),
-				authenticate: async request => { observed.push(readAgentEntitlementHint(request)); },
-			};
-			await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
-			await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
-			sku = 'free_limited_copilot';
-			await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
-			await instantiation.invokeFunction(resolveAuthenticationInteractively, agents[0].protectedResources, options);
-			await instantiation.invokeFunction(revokeAuthenticationForRemovedSessions, agents, 'github', [
-				{ ...baseSession, id: 'removed-session', accessToken: 'removed-token' },
-			], options);
-			await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
-			sessionId = 'another-session';
-			accountName = 'Another account';
-			await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
-			assert.deepStrictEqual(observed, [
-				{ trackingId: 'analytics', sku: 'no_access' },
-				{ trackingId: 'analytics', sku: 'free_limited_copilot' },
-				undefined,
-			]);
+	test('forwards same-account entitlement changes', async () => {
+		const baseSession = { id: 'session', scopes: ['read'], accessToken: 'token', account: { id: 'account', label: 'Account' } };
+		const authentication = createMockAuthService({
+			getOrActivateProviderIdForServer: async () => 'github',
+			getSessions: async () => [baseSession],
 		});
-	}
+		const instantiation = createAuthInstantiationService(disposables, authentication);
+		let sku = 'no_access';
+		let sessionId = 'session';
+		let accountName = 'Account';
+		instantiation.stub(IDefaultAccountService, new class extends mock<IDefaultAccountService>() {
+			override get currentDefaultAccount(): IDefaultAccount {
+				return {
+					sessionId, accountName, enterprise: false,
+					authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false },
+					entitlementsData: {
+						access_type_sku: sku, analytics_tracking_id: 'analytics', chat_enabled: true, assigned_date: '',
+						can_signup_for_limited: false, copilot_plan: 'individual', organization_login_list: [],
+					},
+				};
+			}
+		}());
+		const agents = [new class extends mock<AgentInfo>() {
+			override readonly protectedResources = [{ ...protectedResource, resource: 'https://api.github.com' }];
+		}()];
+		const observed: ReturnType<typeof readAgentEntitlementHint>[] = [];
+		const options: IAgentHostAuthenticationOptions = {
+			logPrefix: '[test]', authTokenCache: new AgentHostAuthTokenCache(),
+			authenticate: async request => { observed.push(readAgentEntitlementHint(request)); },
+		};
+		await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
+		await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
+		sku = 'free_limited_copilot';
+		await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
+		await instantiation.invokeFunction(resolveAuthenticationInteractively, agents[0].protectedResources, options);
+		await instantiation.invokeFunction(revokeAuthenticationForRemovedSessions, agents, 'github', [
+			{ ...baseSession, id: 'removed-session', accessToken: 'removed-token' },
+		], options);
+		await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
+		sessionId = 'another-session';
+		accountName = 'Another account';
+		await instantiation.invokeFunction(authenticateProtectedResources, agents, options);
+		assert.deepStrictEqual(observed, [
+			{ trackingId: 'analytics', sku: 'no_access' },
+			{ trackingId: 'analytics', sku: 'free_limited_copilot' },
+			undefined,
+		]);
+	});
 
 	test('forwards selected account provenance without changing the host resource', async () => {
 		const resource = { ...protectedResource, resource: 'https://other-host.example/custom/repository-resource' };
@@ -2870,269 +2858,6 @@ suite('authenticateProtectedResources', () => {
 			'["other-provider","other-account","https://other-issuer.example/"]',
 		]);
 	});
-
-	for (const enabled of [undefined, false, true]) {
-		test(`connector-scoped authentication preference is experiment gated: ${enabled}`, async () => {
-			const account = { id: 'active-account', label: 'Active' };
-			const scopes = ['read:user', 'user:email'];
-			const current: AuthenticationSession = { id: 'current', accessToken: 'current-token', account, scopes };
-			const authorized: AuthenticationSession = {
-				id: 'authorized', accessToken: 'authorized-token', account, scopes: [...scopes, 'write:plugin_gateway_connections'],
-			};
-			const otherAccount: AuthenticationSession = {
-				id: 'other-current', accessToken: 'other-current-token', account: { id: 'other', label: 'Other' }, scopes,
-			};
-			const lookups: { scopes: string[] | undefined; accountId: string | undefined; silent: boolean | undefined }[] = [];
-			const authService = createMockAuthService({
-				getOrActivateProviderIdForServer: async () => 'github',
-				getSessions: async (_providerId, requested, options: IAuthenticationProviderSessionOptions) => {
-					lookups.push({ scopes: requested, accountId: options.account?.id, silent: options.silent });
-					return requested ? [otherAccount, current] : [
-						{ ...authorized, id: 'another-account', accessToken: 'another-token', account: { id: 'other', label: 'Other' } },
-						{ ...authorized, id: 'broader', accessToken: 'broader-token', scopes: [...authorized.scopes, 'repo'] },
-						authorized,
-						otherAccount,
-						current,
-					];
-				},
-			});
-			const commandService = new TestCommandService();
-			const instantiationService = createAuthInstantiationService(disposables, authService, commandService);
-			instantiationService.stub(IConfigurationService, new TestConfigurationService({
-				[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: enabled,
-			}));
-			const agents = [new class extends mock<AgentInfo>() {
-				override readonly protectedResources = [{ resource: 'https://api.github.com', authorization_servers: ['https://github.com/login/oauth'], scopes_supported: scopes }];
-			}()];
-			const tokens: string[] = [];
-			await instantiationService.invokeFunction(authenticateProtectedResources, agents, {
-				logPrefix: '[AgentHost]',
-				preferredSessionId: current.id,
-				authenticate: async request => { tokens.push(request.token); },
-			});
-			assert.deepStrictEqual({ tokens, lookups, prompts: commandService.calls }, {
-				tokens: [enabled ? 'authorized-token' : 'current-token'],
-				lookups: [
-					{ scopes, accountId: undefined, silent: undefined },
-					...(enabled ? [{ scopes: undefined, accountId: account.id, silent: true }] : []),
-				],
-				prompts: [],
-			});
-		});
-	}
-
-	test('Copilot Connector credential stays on the default session until a session grants every Copilot and Connector scope', async () => {
-		const account = { id: 'active-account', label: 'Active' };
-		const current: AuthenticationSession = { id: 'current', accessToken: 'current-token', account, scopes: ['read:user', 'user:email', 'repo', 'workflow'] };
-		const narrow: AuthenticationSession = { id: 'narrow', accessToken: 'narrow-token', account, scopes: ['write:plugin_gateway_connections'] };
-		const partial: AuthenticationSession = { id: 'partial', accessToken: 'partial-token', account, scopes: ['user:email', 'write:plugin_gateway_connections'] };
-		const full: AuthenticationSession = { id: 'full', accessToken: 'full-token', account, scopes: [...current.scopes, 'write:plugin_gateway_connections'] };
-		let sessions: readonly AuthenticationSession[] = [current, narrow, partial];
-		const authService = createMockAuthService({
-			getOrActivateProviderIdForServer: async () => 'github',
-			getSessions: async (_providerId, requested) => requested ? [current] : sessions,
-		});
-		const instantiationService = createAuthInstantiationService(disposables, authService);
-		instantiationService.stub(IConfigurationService, new TestConfigurationService({
-			[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-		}));
-		const requests: { resource: string; token: string }[] = [];
-		const authenticate = async (request: { resource: string; token: string }) => { requests.push({ resource: request.resource, token: request.token }); };
-		await instantiationService.invokeFunction(authenticateCopilotConnectorCredential, current.id, authenticate);
-		sessions = [current, narrow, partial, full];
-		await instantiationService.invokeFunction(authenticateCopilotConnectorCredential, current.id, authenticate);
-		assert.deepStrictEqual(requests, [
-			{ resource: 'https://api.github.com', token: 'current-token' },
-			{ resource: 'https://api.github.com', token: 'full-token' },
-		]);
-	});
-
-	test('never downgrades the forwarded Copilot credential to a Connector session with fewer scopes', async () => {
-		const account = { id: 'active-account', label: 'Active' };
-		const current: AuthenticationSession = { id: 'current', accessToken: 'current-token', account, scopes: ['read:user', 'user:email', 'repo', 'workflow'] };
-		const narrowConnector: AuthenticationSession = { id: 'narrow-connector', accessToken: 'narrow-connector-token', account, scopes: ['user:email', 'read:user', 'write:plugin_gateway_connections'] };
-		const fullConnector: AuthenticationSession = { id: 'full-connector', accessToken: 'full-connector-token', account, scopes: [...current.scopes, 'write:plugin_gateway_connections'] };
-		const broaderConnector: AuthenticationSession = { ...fullConnector, id: 'broader-connector', accessToken: 'broader-connector-token', scopes: [...fullConnector.scopes, 'gist'] };
-		const forward = async (connectorsEnabled: boolean, sessions: readonly AuthenticationSession[]) => {
-			const authService = createMockAuthService({
-				getOrActivateProviderIdForServer: async () => 'github',
-				getSessions: async () => sessions,
-			});
-			const instantiationService = createAuthInstantiationService(disposables, authService);
-			instantiationService.stub(IConfigurationService, new TestConfigurationService({
-				[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: connectorsEnabled,
-			}));
-			// The default account picks the account; its narrowest session satisfying the Copilot scopes is resolved first.
-			instantiationService.stub(IDefaultAccountService, new class extends mock<IDefaultAccountService>() {
-				override readonly currentDefaultAccount = {
-					sessionId: current.id, accountName: account.label, enterprise: false,
-					authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false },
-				};
-			}());
-			const agents = [new class extends mock<AgentInfo>() {
-				override readonly protectedResources = [{ resource: 'https://api.github.com', authorization_servers: ['https://github.com/login/oauth'], scopes_supported: ['read:user', 'user:email'] }];
-			}()];
-			const tokens: string[] = [];
-			await instantiationService.invokeFunction(authenticateProtectedResources, agents, {
-				logPrefix: '[AgentHost]',
-				authenticate: async request => { tokens.push(request.token); },
-			});
-			return tokens;
-		};
-		assert.deepStrictEqual({
-			narrowOnlyEnabled: await forward(true, [current, narrowConnector]),
-			narrowOnlyDisabled: await forward(false, [current, narrowConnector]),
-			supersetEnabled: await forward(true, [current, broaderConnector, narrowConnector, fullConnector]),
-			supersetDisabled: await forward(false, [current, narrowConnector, fullConnector]),
-			connectorOnly: await forward(true, [narrowConnector]),
-		}, {
-			narrowOnlyEnabled: ['current-token'],
-			narrowOnlyDisabled: ['current-token'],
-			supersetEnabled: ['full-connector-token'],
-			supersetDisabled: ['current-token'],
-			connectorOnly: ['narrow-connector-token'],
-		});
-	});
-
-	test('forwards the Connector session that Connector authorization creates for a narrow default session', async () => {
-		// Mirrors a narrow default session (`user:email`) whose earlier Connector authorization produced a session without
-		// `repo`. That session is never forwarded; the session a new authorization requests (every scope of the equally
-		// narrow Copilot credentials plus the Connector scope) is.
-		const account = { id: 'active-account', label: 'Active' };
-		const defaultSession: AuthenticationSession = { id: 'default', accessToken: 'default-token', account, scopes: ['user:email'] };
-		const copilot: AuthenticationSession = { id: 'copilot', accessToken: 'copilot-token', account, scopes: ['read:user', 'user:email', 'repo', 'workflow'] };
-		const codespace: AuthenticationSession = { id: 'codespace', accessToken: 'codespace-token', account, scopes: ['codespace', 'read:user', 'repo', 'user:email'] };
-		const narrowConnector: AuthenticationSession = { id: 'narrow-connector', accessToken: 'narrow-connector-token', account, scopes: ['user:email', 'read:user', 'write:plugin_gateway_connections'] };
-		const authorizedConnector: AuthenticationSession = { id: 'authorized-connector', accessToken: 'authorized-connector-token', account, scopes: ['user:email', 'read:user', 'repo', 'workflow', 'codespace', 'write:plugin_gateway_connections'] };
-		const forward = async (sessions: readonly AuthenticationSession[]) => {
-			const authService = createMockAuthService({
-				getOrActivateProviderIdForServer: async () => 'github',
-				getSessions: async () => sessions,
-			});
-			const instantiationService = createAuthInstantiationService(disposables, authService);
-			instantiationService.stub(IConfigurationService, new TestConfigurationService({
-				[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-			}));
-			instantiationService.stub(IDefaultAccountService, new class extends mock<IDefaultAccountService>() {
-				override readonly currentDefaultAccount = {
-					sessionId: defaultSession.id, accountName: account.label, enterprise: false,
-					authenticationProvider: { id: 'github', name: 'GitHub', enterprise: false },
-				};
-			}());
-			const agents = [new class extends mock<AgentInfo>() {
-				override readonly protectedResources = [{ resource: 'https://api.github.com', authorization_servers: ['https://github.com/login/oauth'], scopes_supported: ['read:user', 'user:email'] }];
-			}()];
-			const tokens: string[] = [];
-			await instantiationService.invokeFunction(authenticateProtectedResources, agents, {
-				logPrefix: '[AgentHost]',
-				authenticate: async request => { tokens.push(request.token); },
-			});
-			return tokens;
-		};
-		assert.deepStrictEqual({
-			beforeAuthorization: await forward([defaultSession, copilot, codespace, narrowConnector]),
-			afterAuthorization: await forward([defaultSession, copilot, codespace, narrowConnector, authorizedConnector]),
-		}, {
-			beforeAuthorization: ['copilot-token'],
-			afterAuthorization: ['authorized-connector-token'],
-		});
-	});
-
-	test('Copilot Connector credential stays on the authorized account when another account is returned first', async () => {
-		const scopes = ['read:user', 'user:email'];
-		const account = { id: 'active-account', label: 'Active' };
-		const other = { id: 'other-account', label: 'Other' };
-		const otherCurrent: AuthenticationSession = { id: 'other-current', accessToken: 'other-current-token', account: other, scopes };
-		const otherFull: AuthenticationSession = { id: 'other-full', accessToken: 'other-full-token', account: other, scopes: [...scopes, 'write:plugin_gateway_connections'] };
-		const current: AuthenticationSession = { id: 'current', accessToken: 'current-token', account, scopes };
-		const full: AuthenticationSession = { id: 'full', accessToken: 'full-token', account, scopes: [...scopes, 'write:plugin_gateway_connections'] };
-		const authService = createMockAuthService({
-			getOrActivateProviderIdForServer: async () => 'github',
-			getSessions: async (_providerId, requested, options: IAuthenticationProviderSessionOptions) => requested
-				? [otherCurrent, current]
-				: [otherCurrent, otherFull, current, full].filter(session => !options.account || session.account.id === options.account.id),
-		});
-		const instantiationService = createAuthInstantiationService(disposables, authService);
-		instantiationService.stub(IConfigurationService, new TestConfigurationService({
-			[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-		}));
-		const tokens: string[] = [];
-		const authenticate = async (request: { token: string }) => { tokens.push(request.token); };
-		const authorized = await instantiationService.invokeFunction(authenticateCopilotConnectorCredential, full.id, authenticate);
-		const unavailable = await instantiationService.invokeFunction(authenticateCopilotConnectorCredential, 'signed-out-session', authenticate);
-		assert.deepStrictEqual({ authorized, unavailable, tokens }, { authorized: true, unavailable: false, tokens: ['full-token'] });
-	});
-
-	test('a connector authorization upgrade replaces the token forwarded to a running agent host', async () => {
-		const account = { id: 'active-account', label: 'Active' };
-		const scopes = ['read:user', 'user:email'];
-		const current: AuthenticationSession = { id: 'current', accessToken: 'current-token', account, scopes };
-		const authorized: AuthenticationSession = {
-			id: 'authorized', accessToken: 'authorized-token', account, scopes: [...scopes, 'write:plugin_gateway_connections'],
-		};
-		let sessions: readonly AuthenticationSession[] = [current];
-		const authService = createMockAuthService({
-			getOrActivateProviderIdForServer: async () => 'github',
-			getSessions: async (_providerId, requested) => requested ? [current] : sessions,
-		});
-		const instantiationService = createAuthInstantiationService(disposables, authService);
-		instantiationService.stub(IConfigurationService, new TestConfigurationService({
-			[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-		}));
-		const agents = [new class extends mock<AgentInfo>() {
-			override readonly protectedResources = [{ resource: 'https://api.github.com', authorization_servers: ['https://github.com/login/oauth'], scopes_supported: scopes }];
-		}()];
-		const tokens: string[] = [];
-		const options: IAgentHostAuthenticationOptions = {
-			authTokenCache: new AgentHostAuthTokenCache(),
-			logPrefix: '[AgentHost]',
-			authenticate: async request => { tokens.push(request.token); },
-		};
-		await instantiationService.invokeFunction(authenticateProtectedResources, agents, options);
-		sessions = [current, authorized];
-		await instantiationService.invokeFunction(authenticateProtectedResources, agents, options);
-		await instantiationService.invokeFunction(authenticateProtectedResources, agents, options);
-		assert.deepStrictEqual(tokens, ['current-token', 'authorized-token']);
-	});
-
-	for (const alternative of ['other-account', 'missing-base-scope', 'rejected', 'lookup-failed']) {
-		test(`connector preference retains usable Copilot authentication for ${alternative}`, async () => {
-			const account = { id: 'active-account', label: 'Active' };
-			const scopes = ['read:user', 'user:email'];
-			const current: AuthenticationSession = { id: 'current', accessToken: 'current-token', account, scopes };
-			const authorized: AuthenticationSession = {
-				id: 'authorized', accessToken: 'authorized-token',
-				account: alternative === 'other-account' ? { id: 'other', label: 'Other' } : account,
-				scopes: [...(alternative === 'missing-base-scope' ? [] : scopes), 'write:plugin_gateway_connections'],
-			};
-			const authService = createMockAuthService({
-				getOrActivateProviderIdForServer: async () => 'github',
-				getSessions: async (_providerId, requested) => {
-					if (!requested && alternative === 'lookup-failed') {
-						throw new Error('Provider unavailable');
-					}
-					return requested ? [current] : [current, authorized];
-				},
-			});
-			const commandService = new TestCommandService();
-			const instantiationService = createAuthInstantiationService(disposables, authService, commandService);
-			instantiationService.stub(IConfigurationService, new TestConfigurationService({
-				[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-			}));
-			const resource = { resource: 'https://api.github.com', authorization_servers: ['https://github.com/login/oauth'], scopes_supported: scopes };
-			const agents = [new class extends mock<AgentInfo>() { override readonly protectedResources = [resource]; }()];
-			const cache = new AgentHostAuthTokenCache();
-			if (alternative === 'rejected') {
-				cache.rejectSession(resource.resource, scopes, authorized);
-			}
-			const tokens: string[] = [];
-			await instantiationService.invokeFunction(authenticateProtectedResources, agents, {
-				authTokenCache: cache, logPrefix: '[AgentHost]',
-				authenticate: async request => { tokens.push(request.token); },
-			});
-			assert.deepStrictEqual({ tokens, prompts: commandService.calls }, { tokens: ['current-token'], prompts: [] });
-		});
-	}
 
 	test('skips authenticate when the cached token is unchanged', async () => {
 		const authService = createMockAuthService({

@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { FileStat, FileSystem, FileSystemWatcher, RelativePattern, Uri } from 'vscode';
-import { LRUCache } from '../../../util/common/cache';
 import { createServiceIdentifier } from '../../../util/common/services';
 import { FileType } from './fileTypes';
 
@@ -31,37 +30,6 @@ export interface IFileSystemService extends FileSystem {
 
 	createFileSystemWatcher(glob: string | RelativePattern): FileSystemWatcher;
 }
-
-/**
- * This is here to allow us to reuse the same readFile/JSON.parse across multiple invocations during simulations.
- * This is disabled in production.
- */
-export const fileSystemServiceReadAsJSON = new class {
-	private _cache: LRUCache<any> | null = null;
-
-	enable(): void {
-		this._cache = new LRUCache<any>(10);
-	}
-
-	public async readJSON<T>(fileSystemService: IFileSystemService, uri: Uri): Promise<T> {
-		if (!this._cache) {
-			return this._readJSON<T>(fileSystemService, uri);
-		}
-		const cachedValue = this._cache.get(uri.toString());
-		if (cachedValue !== undefined) {
-			return cachedValue;
-		}
-		const value = await this._readJSON<T>(fileSystemService, uri);
-		this._cache.put(uri.toString(), value);
-		return value;
-	}
-
-	private async _readJSON<T>(fileSystemService: IFileSystemService, uri: Uri): Promise<T> {
-		const buffer = await fileSystemService.readFile(uri, true);
-		return JSON.parse(buffer.toString()) as T;
-	}
-}();
-
 
 export const FS_READ_MAX_FILE_SIZE = 1024 * 1024 * 5; // 5 MB
 

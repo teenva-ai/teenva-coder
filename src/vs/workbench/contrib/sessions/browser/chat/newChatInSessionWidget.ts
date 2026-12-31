@@ -103,7 +103,7 @@ export class NewChatInSessionWidget extends Disposable {
 	private _appliedWorkspace: { readonly chat: URI; readonly workspace: INestedChatWorkspace } | undefined;
 
 	constructor(
-		private readonly options: INewSessionViewOptions & { readonly inputVisible?: IObservable<boolean>; readonly petHostPreferred?: IObservable<boolean> },
+		private readonly options: INewSessionViewOptions & { readonly inputVisible?: IObservable<boolean> },
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
 		@ILogService private readonly logService: ILogService,
 		@INotificationService private readonly notificationService: INotificationService,
@@ -199,13 +199,8 @@ export class NewChatInSessionWidget extends Disposable {
 			canSendRequest,
 			loading: constObservable(false),
 			placeholder: localize('newChatInSessionPlaceholder', 'Ask a follow-up question or start a new topic within this session...'),
-			petHostPreferred: options.petHostPreferred,
-			renderChatPet: options.renderChatPet,
-			getChatPetPlatformElements: () => this._workspaceControls.getChatPetPlatformElements(),
-			onDidChangeChatPetPlatform: this._workspaceControls.onDidChangeChatPetPlatform,
 			renderRepositoryControls: (container, hoverDelegate) => this._workspaceControls.renderRepositoryControls(container, hoverDelegate),
 			supportsBackground: true,
-			voiceRoutesWhileSessionActive: true,
 			sessionTypePickerOptions: {
 				telemetrySource: NEW_CHAT_IN_SESSION_HARNESS_PICKER_TELEMETRY_SOURCE,
 				peerChat: {
@@ -292,11 +287,10 @@ export class NewChatInSessionWidget extends Disposable {
 		}));
 
 		// Files and other attachments can be dropped anywhere on the view, not only on the input.
-		this._newChatInput.render(chatWidgetContent, parent, { dropTarget: element });
+		this._newChatInput.render(chatWidgetContent, { dropTarget: element });
 		this._newChatInput.placeRepositoryControls(workspacePresentation.repositoryControlsHost);
 		workspacePresentation.layout?.();
-		// Rendered after the composer: the tip docks inside the composer's stack,
-		// so the pet stands on it rather than on the composer boundary.
+		// Rendered after the composer: the tip docks inside the composer's stack.
 		this._renderSubSessionTip();
 
 		chatWidgetContainer.classList.add('revealed');

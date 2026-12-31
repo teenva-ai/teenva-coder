@@ -19,7 +19,6 @@ import { CompletionsObservableWorkspace } from './extension/src/completionsObser
 import { disableCompletions, enableCompletions, toggleCompletions, VSCodeConfigProvider, VSCodeEditorInfo } from './extension/src/config';
 import { CMDDisableCompletionsChat, CMDDisableCompletionsClient, CMDEnableCompletionsChat, CMDEnableCompletionsClient, CMDOpenLogsClient, CMDToggleCompletionsChat, CMDToggleCompletionsClient, CMDToggleStatusMenuChat, CMDToggleStatusMenuClient } from './extension/src/constants';
 import { contextProviderMatch } from './extension/src/contextProviderMatch';
-import { registerPanelSupport } from './extension/src/copilotPanel/common';
 import { CopilotExtensionStatus, ICompletionsExtensionStatus } from './extension/src/extensionStatus';
 import { extensionFileSystem } from './extension/src/fileSystem';
 import { CopilotStatusBar } from './extension/src/statusBar';
@@ -29,7 +28,6 @@ import { NoErrorPopups, NoSpeculativeRequests, NoTelemetryUserConfig, NoTokenMan
 import { ExtensionTextDocumentManager } from './extension/src/textDocumentManager';
 import { exception } from './extension/src/vscodeInlineCompletionItemProvider';
 import { ICompletionsCopilotTokenManager } from './lib/src/auth/copilotTokenManager';
-import { ICompletionsCitationManager, NoOpCitationManager } from './lib/src/citationManager';
 import { CompletionNotifier, ICompletionsNotifierService } from './lib/src/completionNotifier';
 import { ICompletionsObservableWorkspace } from './lib/src/completionsObservableWorkspace';
 import { ICompletionsConfigProvider, ICompletionsEditorAndPluginInfo } from './lib/src/config';
@@ -123,7 +121,6 @@ export function createContext(serviceAccessor: ServicesAccessor, store: Disposab
 	serviceCollection.set(ICompletionsFileSystemService, extensionFileSystem);
 	serviceCollection.set(ICompletionsContextProviderRegistryService, new SyncDescriptor(CachedContextProviderRegistry, [CoreContextProviderRegistry, contextProviderMatch]));
 	serviceCollection.set(ICompletionsPromiseQueueService, new PromiseQueue());
-	serviceCollection.set(ICompletionsCitationManager, new NoOpCitationManager());
 	serviceCollection.set(ICompletionsContextProviderService, new ContextProviderStatistics());
 	serviceCollection.set(ICompletionsPromptFactoryService, new SyncDescriptor(CompletionsPromptFactory));
 	serviceCollection.set(ICompletionsFetcherService, new SyncDescriptor(CompletionsFetcher));
@@ -156,7 +153,6 @@ export function registerUnificationCommands(accessor: ServicesAccessor): IDispos
 	disposables.add(registerEnablementCommands(accessor));
 	disposables.add(registerStatusBar(accessor));
 	disposables.add(registerDiagnosticCommands(accessor));
-	disposables.add(registerPanelSupport(accessor));
 
 	return disposables;
 }

@@ -3,22 +3,19 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { COPILOT_CLI_AGENT_PROVIDER_ID, type IAgent, type IAgentChatContext } from '../common/agent.js';
+import { type IAgent, type IAgentChatContext } from '../common/agent.js';
 import type { SessionMode } from '../common/agentHostSchema.js';
 import type { IAgentProviderTurnTelemetryContext } from '../common/agentHostTelemetry.js';
 import { readAgentModelByokIdentifier } from '../common/agentModelByokMeta.js';
-import { COPILOT_HYDRA_FUSION_MAX_MODEL_ID, isCopilotHydraFusionModelId } from '../common/copilotCliConfig.js';
 import { SessionConfigKey } from '../common/sessionConfigKeys.js';
 import type { SessionConfigState, URI as ProtocolURI, ModelSelection } from '../common/state/sessionState.js';
 import { URI } from '../../../base/common/uri.js';
-import { refineModelSelectionKindForLocalModels, type AgentHostModelSelectionKind, type AgentHostModelTelemetryKind } from './agentHostTelemetryReporter.js';
+import { type AgentHostModelSelectionKind, type AgentHostModelTelemetryKind } from './agentHostTelemetryReporter.js';
 
 export interface IAgentHostTurnTelemetryContext {
 	readonly model: string | undefined;
 	readonly modelTelemetryKind: AgentHostModelTelemetryKind | undefined;
 	readonly modelSelectionKind: AgentHostModelSelectionKind;
-	/** The Auto tier the turn was sent with, for Copilot turns on Auto. */
-	readonly autoTier: string | undefined;
 	readonly permissionLevel: string | undefined;
 	readonly interactionMode: SessionMode | undefined;
 }
@@ -61,27 +58,14 @@ export function getTurnTelemetryContext(agent: IAgent, chat: ProtocolURI, contex
 	const modelId = selection?.id;
 	const effectiveSelection = selection ?? agent.chats.getModel?.(URI.parse(chat), context);
 	const effectiveModelId = effectiveSelection?.id;
-	const autoTier = agent.id === COPILOT_CLI_AGENT_PROVIDER_ID && effectiveModelId === 'auto' ? getSelectedAutoTier(effectiveSelection) : undefined;
-	const models = agent.models.get();
-	const modelSelectionKind = refineModelSelectionKindForLocalModels(getModelSelectionKind(agent.id, modelId, effectiveModelId, autoTier), models.find(model => model.id === effectiveModelId), models);
+	const modelSelectionKind = getModelSelectionKind(modelId, effectiveModelId);
 	const modelContext = effectiveModelId === undefined || (modelId === undefined && effectiveModelId === 'auto')
 		? { model: undefined, modelTelemetryKind: undefined }
 		: getModelTelemetryContext(agent, effectiveModelId);
-	return { ...modelContext, modelSelectionKind, autoTier, permissionLevel, interactionMode };
+	return { ...modelContext, modelSelectionKind, permissionLevel, interactionMode };
 }
 
-/** The Auto tier on a selection, read from its current `tier` key or the legacy `autoTier` alias. */
-function getSelectedAutoTier(selection: ModelSelection | undefined): string | undefined {
-	const tier = selection?.config?.tier ?? selection?.config?.autoTier;
-	return typeof tier === 'string' && tier ? tier : undefined;
-}
-
-function getModelSelectionKind(provider: string, modelId: string | undefined, effectiveModelId = modelId, autoTier?: string): AgentHostModelSelectionKind {
-	// Copilot Fusion runs HydraFusion as an Auto tier, so the same HydraFusion IDs classify it.
-	const hydraFusionModelId = effectiveModelId === 'auto' ? autoTier : effectiveModelId;
-	if (provider === COPILOT_CLI_AGENT_PROVIDER_ID && isCopilotHydraFusionModelId(hydraFusionModelId)) {
-		return hydraFusionModelId === COPILOT_HYDRA_FUSION_MAX_MODEL_ID ? 'hydrafusionMax' : 'hydrafusion';
-	}
+function getModelSelectionKind(modelId: string | undefined, effectiveModelId = modelId): AgentHostModelSelectionKind {
 	if (effectiveModelId === 'auto') {
 		return 'auto';
 	}

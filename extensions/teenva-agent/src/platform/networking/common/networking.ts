@@ -89,19 +89,11 @@ export interface IEndpointBody {
 	/** Embeddings endpoints only: */
 	dimensions?: number;
 	embed?: boolean;
-	/** Chunking endpoints: */
-	qos?: any;
-	content?: string;
-	path?: string;
-	local_hashes?: string[];
-	language_id?: number;
 	/** docs search */
 	query?: string;
 	scopingQuery?: string;
 	limit?: number;
 	similarity?: number;
-	/** Code search: */
-	scoping_query?: string;
 
 	/** Responses API: */
 	input?: readonly any[];
@@ -174,10 +166,6 @@ export function isCAPIEndpoint(endpoint: IEndpoint): boolean {
 	return isCAPIRequestMetadata(endpoint.urlOrRequestMetadata);
 }
 
-export interface IEmbeddingsEndpoint extends IEndpoint {
-	readonly maxBatchSize: number;
-}
-
 /** Per-request model capability opt-ins. All off by default. */
 export interface IModelCapabilityOptions {
 	/** Explicitly enable thinking for this request. */
@@ -195,8 +183,6 @@ export interface IMakeChatRequestOptions {
 	debugName: string;
 	/** The array of chat messages to send */
 	messages: Raw.ChatMessage[];
-	/** Enable WebSocket transport for this request when supported. */
-	useWebSocket?: boolean;
 	/** Disable Responses API stateful marker reuse, preventing previous_response_id-based history slicing. */
 	ignoreStatefulMarker?: boolean;
 	/** Indicates whether the request's mode instructions changed from the previous turn. */
@@ -209,8 +195,6 @@ export interface IMakeChatRequestOptions {
 	source?: Source;
 	/** Conversation identifier used for request-scoped state (for example WebSocket connection reuse). */
 	conversationId?: string;
-	/** Optional identifier for an independent WebSocket connection within a conversation. */
-	webSocketConnectionId?: string;
 	/** Identifier for a single tool-calling turn within a conversation. */
 	turnId?: string;
 	/** Additional request options */
@@ -360,11 +344,6 @@ export interface IChatEndpoint extends IEndpoint {
 	readonly promo?: { id: string; discountPercent: number; endsAt?: string; message: string; showBanner?: boolean };
 	readonly multiplier?: number;
 	readonly restrictedToSkus?: string[];
-	/**
-	 * Discount applied when this model is reached through Auto, as a fraction
-	 * (e.g. `0.1` for 10% off). Only set on models Auto can route to.
-	 */
-	readonly autoDiscount?: number;
 	/**
 	 * Normalized token pricing in AICs per million tokens.
 	 * Computed from the raw billing token_prices and normalized

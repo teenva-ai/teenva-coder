@@ -304,19 +304,19 @@ suite('ChatEditingService', function () {
 		return entry;
 	}
 
-	test('queued edits retain their originating request and tier snapshots', async () => {
+	test('queued edits retain their originating request', async () => {
 		await runWithFakedTimers({}, async () => {
-			const uri = URI.from({ scheme: 'test', path: 'auto-tier' });
+			const uri = URI.from({ scheme: 'test', path: 'queued-edits' });
 			const modelRef = store.add(chatService.startNewLocalSession(ChatAgentLocation.Chat));
 			const model = modelRef.object as ChatModel;
 			const session = model.editingSession;
 			assertType(session);
 			const textModel = store.add(await textModelService.createModelReference(uri)).object.textEditorModel;
-			const sources: { source: string; modelId: string | undefined; requestId: string | undefined; autoTier: string | undefined }[] = [];
+			const sources: { source: string; modelId: string | undefined; requestId: string | undefined }[] = [];
 			store.add(textModel.onDidChangeContent(event => {
 				for (const source of event.detailedReasons) {
 					if (source.metadata.source === 'Chat.applyEdits') {
-						sources.push({ source: source.metadata.source, modelId: source.props.$modelId, requestId: source.props.$$requestId, autoTier: source.props.$autoTier });
+						sources.push({ source: source.metadata.source, modelId: source.props.$modelId, requestId: source.props.$$requestId });
 					}
 				}
 			}));
@@ -325,8 +325,8 @@ suite('ChatEditingService', function () {
 				undefined, undefined, undefined, 'copilot/auto',
 			);
 			const streaming = waitForState(session.state.map(state => state === ChatEditingSessionState.StreamingEdits), Boolean);
-			for (const autoTier of ['efficiency', 'fast', undefined, 'intelligence', undefined] as const) {
-				model.acceptResponseProgress(request, { kind: 'textEdit', uri, edits: [{ range: new Range(1, 1, 1, 1), text: 'edit\n' }], done: false, autoTier });
+			for (let i = 0; i < 5; i++) {
+				model.acceptResponseProgress(request, { kind: 'textEdit', uri, edits: [{ range: new Range(1, 1, 1, 1), text: 'edit\n' }], done: false });
 			}
 			request.response!.complete();
 			const later = model.addRequest({ text: 'later', parts: [] }, { variables: [] }, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'copilot/another-model');
@@ -335,11 +335,10 @@ suite('ChatEditingService', function () {
 			await streaming;
 			await waitForState(session.state.map(state => state === ChatEditingSessionState.Idle), Boolean);
 
-			assert.deepStrictEqual(sources, ['efficiency', 'fast', undefined, 'intelligence', undefined].map(autoTier => ({
+			assert.deepStrictEqual(sources, Array.from({ length: 5 }, () => ({
 				source: 'Chat.applyEdits',
 				modelId: 'copilot|auto',
 				requestId: request.id,
-				autoTier,
 			})));
 		});
 	});

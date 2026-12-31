@@ -14,7 +14,7 @@ import { URI } from '../../../util/vs/base/common/uri';
 import { getContributedToolName } from '../common/toolNames';
 import { isVscodeLanguageModelTool } from '../common/toolsRegistry';
 import { IToolsService } from '../common/toolsService';
-import { IToolGroupingCache, IToolGroupingService } from '../common/virtualTools/virtualToolTypes';
+import { IToolGroupingService } from '../common/virtualTools/virtualToolTypes';
 import '../node/allTools';
 import { extractSessionId } from '../node/memoryTool';
 import './allTools';
@@ -22,7 +22,6 @@ import './allTools';
 export class ToolsContribution extends Disposable {
 	constructor(
 		@IToolsService toolsService: IToolsService,
-		@IToolGroupingCache toolGrouping: IToolGroupingCache,
 		@IToolGroupingService toolGroupingService: IToolGroupingService,
 		@IVSCodeExtensionContext private readonly extensionContext: IVSCodeExtensionContext,
 		@IFileSystemService private readonly fileSystemService: IFileSystemService,
@@ -50,11 +49,6 @@ export class ToolsContribution extends Disposable {
 			},
 			v => v.definition,
 		));
-
-		this._register(vscode.commands.registerCommand('teenva.agent.debug.resetVirtualToolGroups', async () => {
-			await toolGrouping.clear();
-			vscode.window.showInformationMessage(l10n.t('Tool groups have been reset. They will be regenerated on the next agent request.'));
-		}));
 
 		this._register(vscode.commands.registerCommand('teenva.agent.chat.tools.memory.showMemories', async () => {
 			const globalStorageUri = this.extensionContext.globalStorageUri;

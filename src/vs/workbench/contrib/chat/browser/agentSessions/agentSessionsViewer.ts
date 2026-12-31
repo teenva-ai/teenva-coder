@@ -13,7 +13,7 @@ import { ITreeCompressionDelegate } from '../../../../../base/browser/ui/tree/as
 import { ICompressedTreeNode } from '../../../../../base/browser/ui/tree/compressedObjectTreeModel.js';
 import { ICompressibleKeyboardNavigationLabelProvider, ICompressibleTreeRenderer } from '../../../../../base/browser/ui/tree/objectTree.js';
 import { ITreeNode, ITreeElementRenderDetails, IAsyncDataSource, ITreeSorter, ITreeDragAndDrop, ITreeDragOverReaction } from '../../../../../base/browser/ui/tree/tree.js';
-import { Disposable, DisposableStore, IDisposable, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
+import { Disposable, DisposableStore, IDisposable, MutableDisposable } from '../../../../../base/common/lifecycle.js';
 import { AgentSessionSection, AgentSessionStatus, getAgentChangesSummary, hasValidDiff, IAgentSession, IAgentSessionSection, IAgentSessionShowLess, IAgentSessionShowMore, IAgentSessionsModel, isAgentSession, isAgentSessionChild, isAgentSessionSection, isAgentSessionShowLess, isAgentSessionShowMore, isAgentSessionsModel, isSessionInProgressStatus } from './agentSessionsModel.js';
 import { IconLabel } from '../../../../../base/browser/ui/iconLabel/iconLabel.js';
 import { ThemeIcon, themeColorFromId } from '../../../../../base/common/themables.js';
@@ -54,7 +54,6 @@ import { BugIndicatingError } from '../../../../../base/common/errors.js';
 import { compareIgnoreCase } from '../../../../../base/common/strings.js';
 import { CancellationTokenSource } from '../../../../../base/common/cancellation.js';
 import { IChatSessionsService } from '../../common/chatSessionsService.js';
-import { IVoicePlaybackService } from '../../common/voicePlaybackService.js';
 import { IChatSessionAttentionService } from '../../common/sessionObserver/chatSessionObserver.js';
 import { isEqual } from '../../../../../base/common/resources.js';
 import { createPixelSpinner, IPixelSpinner } from '../../../../../base/browser/ui/pixelSpinner/pixelSpinner.js';
@@ -92,7 +91,6 @@ interface IAgentSessionItemTemplate {
 	// Column 2 Row 1
 	readonly title: IconLabel;
 	readonly pinnedIndicator: HTMLElement;
-	readonly pendingVoiceIndicator: HTMLElement;
 	readonly attentionIndicator: HTMLElement;
 	readonly statusContainer: HTMLElement;
 	readonly statusTime: HTMLElement;
@@ -268,12 +266,6 @@ export class AgentSessionRenderer extends Disposable implements ICompressibleTre
 	readonly templateId = AgentSessionRenderer.TEMPLATE_ID;
 
 	private readonly sessionHover = this._register(new MutableDisposable<AgentSessionHoverWidget>());
-	private readonly renderedElements = new Map<string, HTMLElement>();
-
-	/** Returns only a currently rendered row owned by this list renderer. */
-	getSessionElement(resource: URI): HTMLElement | undefined {
-		return this.renderedElements.get(resource.toString());
-	}
 
 	private readonly _onDidChangeItemHeight = this._register(new Emitter<IAgentSession>());
 	readonly onDidChangeItemHeight: Event<IAgentSession> = this._onDidChangeItemHeight.event;
@@ -289,7 +281,6 @@ export class AgentSessionRenderer extends Disposable implements ICompressibleTre
 		@IContextKeyService private readonly contextKeyService: IContextKeyService,
 		@IChatSessionsService private readonly chatSessionsService: IChatSessionsService,
 		@IAccessibilityService private readonly accessibilityService: IAccessibilityService,
-		@IVoicePlaybackService private readonly voicePlaybackService: IVoicePlaybackService,
 		@IChatSessionAttentionService private readonly attentionService: IChatSessionAttentionService,
 	) {
 		super();
@@ -311,7 +302,6 @@ export class AgentSessionRenderer extends Disposable implements ICompressibleTre
 					h('div.agent-session-title-row', [
 						h('div.agent-session-title@title'),
 						h('div.agent-session-pinned-indicator@pinnedIndicator'),
-						h('div.agent-session-pending-voice-indicator@pendingVoiceIndicator'),
 						h('div.agent-session-nap-attention@attentionIndicator'),
 						h('div.agent-session-title-toolbar@titleToolbar'),
 					]),
@@ -355,7 +345,6 @@ export class AgentSessionRenderer extends Disposable implements ICompressibleTre
 			statusIcon: disposables.add(new AgentSessionStatusIcon(elements.icon, session => this.getIcon(session), this.accessibilityService)),
 			title: disposables.add(new IconLabel(elements.title, { supportHighlights: true, supportIcons: true })),
 			pinnedIndicator: elements.pinnedIndicator,
-			pendingVoiceIndicator: elements.pendingVoiceIndicator,
 			attentionIndicator: elements.attentionIndicator,
 			titleToolbar,
 			harnessIcon: elements.harnessIcon,
@@ -381,13 +370,6 @@ export class AgentSessionRenderer extends Disposable implements ICompressibleTre
 
 		// Clear old state
 		template.elementDisposable.clear();
-		const resource = session.element.resource.toString();
-		this.renderedElements.set(resource, template.element);
-		template.elementDisposable.add(toDisposable(() => {
-			if (this.renderedElements.get(resource) === template.element) {
-				this.renderedElements.delete(resource);
-			}
-		}));
 		template.diffAddedSpan.textContent = '';
 		template.diffRemovedSpan.textContent = '';
 		template.badge.textContent = '';
@@ -431,19 +413,6 @@ export class AgentSessionRenderer extends Disposable implements ICompressibleTre
 		const isPinned = session.element.isPinned();
 		template.pinnedIndicator.className = 'agent-session-pinned-indicator ' + (ThemeIcon.asClassName(Codicon.pinned));
 		template.pinnedIndicator.classList.toggle('visible', isPinned);
-
-		// Pending voice response indicator - shown when a voice response arrived
-		// while this session wasn't focused and is being held until it is.
-		const sessionResource = session.element.resource;
-		template.pendingVoiceIndicator.className = 'agent-session-pending-voice-indicator ' + ThemeIcon.asClassName(Codicon.unmute);
-		template.pendingVoiceIndicator.title = localize('pendingVoiceResponse', "Voice response ready");
-		const updatePendingVoice = () => {
-			template.pendingVoiceIndicator.classList.toggle('visible', this.voicePlaybackService.hasPendingResponse(sessionResource));
-		};
-		template.elementDisposable.add(autorun(reader => {
-			this.voicePlaybackService.pendingResponseVersion.read(reader);
-			updatePendingVoice();
-		}));
 
 		renderAttention(this.attentionService, template.attentionIndicator, agentSessionAttentionResources(session.element), template.elementDisposable);
 
@@ -1314,12 +1283,6 @@ export class AgentSessionsDataSource extends Disposable implements IAsyncDataSou
 	readonly onDidExpandRepositoryGroup: Event<void> = this._onDidExpandRepositoryGroup.event;
 
 	private readonly expandedRepositoryGroups = new Set<string>();
-	private revealedSession: URI | undefined;
-
-	/** Temporarily includes an explicitly revealed session without changing saved filters or caps. */
-	setRevealedSession(resource: URI | undefined): void {
-		this.revealedSession = resource;
-	}
 
 	constructor(
 		private readonly filter: IAgentSessionsFilter | undefined,
@@ -1379,8 +1342,7 @@ export class AgentSessionsDataSource extends Disposable implements IAsyncDataSou
 			const sessions = element.sessionsIncludingAutomationRuns ?? element.sessions;
 
 			// Apply filter if configured
-			const revealed = sessions.find(session => session.resource.toString() === this.revealedSession?.toString());
-			const filteredSessions = sessions.filter(session => session === revealed || !this.filter?.exclude(session));
+			const filteredSessions = sessions.filter(session => !this.filter?.exclude(session));
 
 			// Apply sorter unless we group into sections
 			if (!this.filter?.groupResults?.()) {
@@ -1418,7 +1380,7 @@ export class AgentSessionsDataSource extends Disposable implements IAsyncDataSou
 		else if (isAgentSessionSection(element)) {
 			const isCappingEnabled = this.repositoryGroupLimit && this.filter?.getExcludes().repositoryGroupCapped;
 			if (isCappingEnabled && element.section === AgentSessionSection.Repository && element.sessions.length > this.repositoryGroupLimit) {
-				if (!this.expandedRepositoryGroups.has(element.label) && !element.sessions.some(session => session.resource.toString() === this.revealedSession?.toString())) {
+				if (!this.expandedRepositoryGroups.has(element.label)) {
 					// Collapsed: show limited sessions + "show more"
 					const visible = element.sessions.slice(0, this.repositoryGroupLimit);
 					const remainingCount = element.sessions.length - this.repositoryGroupLimit;

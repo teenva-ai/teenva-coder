@@ -9,7 +9,7 @@ import { LanguageModelChat, lm } from 'vscode';
 import { CHAT_MODEL, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { InMemoryConfigurationService } from '../../../platform/configuration/test/common/inMemoryConfigurationService';
 import { DefaultsOnlyConfigurationService } from '../../../platform/configuration/common/defaultsOnlyConfigurationService';
-import { IChatModelInformation, ICompletionModelInformation, IEmbeddingModelInformation } from '../../../platform/endpoint/common/endpointProvider';
+import { IChatModelInformation, ICompletionModelInformation } from '../../../platform/endpoint/common/endpointProvider';
 import { IModelMetadataFetcher } from '../../../platform/endpoint/node/modelMetadataFetcher';
 import { CopilotChatEndpoint } from '../../../platform/endpoint/node/copilotChatEndpoint';
 import { ExtensionContributedChatEndpoint } from '../../../platform/endpoint/vscode-node/extChatEndpoint';
@@ -56,23 +56,6 @@ class FakeModelMetadataFetcher implements IModelMetadataFetcher {
 		};
 	}
 
-	async getEmbeddingsModel(family: 'text-embedding-3-small' | 'metis'): Promise<IEmbeddingModelInformation> {
-		return {
-			id: family,
-			name: 'fake-name',
-			vendor: 'fake-vendor',
-			version: 'fake-version',
-			model_picker_enabled: false,
-			is_chat_default: false,
-			is_chat_fallback: false,
-			capabilities: {
-				type: 'embeddings',
-				tokenizer: TokenizerType.O200K,
-				family,
-				limits: { max_inputs: 256 }
-			}
-		};
-	}
 }
 
 suite('Endpoint Class Test', function () {
@@ -97,31 +80,6 @@ suite('Endpoint Class Test', function () {
 		assert.strictEqual(CHAT_MODEL.GPT4OMINI, 'gpt-4o-mini', 'Incorrect GPT 4o mini model name, changing this will break requests.');
 	});
 
-	test('resolves the dictation cleanup Nano alias to GPT-5.4 Nano', async function () {
-		const endpoint = await endpointProvider.getChatEndpoint('copilot-dictation-cleanup-nano');
-
-		assert.strictEqual(endpoint.model, 'gpt-5.4-nano');
-	});
-
-	test('resolves embedding endpoints by family with Metis as the default', async function () {
-		const defaultEndpoint = await endpointProvider.getEmbeddingsEndpoint();
-		const metisEndpoint = await endpointProvider.getEmbeddingsEndpoint('metis');
-		const text3smallEndpoint = await endpointProvider.getEmbeddingsEndpoint('text3small');
-
-		assert.deepStrictEqual({
-			defaultFamily: defaultEndpoint.family,
-			metisFamily: metisEndpoint.family,
-			text3smallFamily: text3smallEndpoint.family,
-			reusesMetisEndpoint: defaultEndpoint === metisEndpoint,
-			keepsFamiliesSeparate: metisEndpoint !== text3smallEndpoint,
-		}, {
-			defaultFamily: 'metis',
-			metisFamily: 'metis',
-			text3smallFamily: 'text-embedding-3-small',
-			reusesMetisEndpoint: true,
-			keepsFamiliesSeparate: true,
-		});
-	});
 });
 
 class CopilotMatchableModelMetadataFetcher implements IModelMetadataFetcher {
@@ -141,23 +99,6 @@ class CopilotMatchableModelMetadataFetcher implements IModelMetadataFetcher {
 	}
 	async getChatModelFromCapiFamily(family: string): Promise<IChatModelInformation> {
 		return makeChatModel(family);
-	}
-	async getEmbeddingsModel(family: 'text-embedding-3-small' | 'metis'): Promise<IEmbeddingModelInformation> {
-		return {
-			id: family,
-			name: 'fake-name',
-			vendor: 'fake-vendor',
-			version: 'fake-version',
-			model_picker_enabled: false,
-			is_chat_default: false,
-			is_chat_fallback: false,
-			capabilities: {
-				type: 'embeddings',
-				tokenizer: TokenizerType.O200K,
-				family,
-				limits: { max_inputs: 256 }
-			}
-		};
 	}
 }
 

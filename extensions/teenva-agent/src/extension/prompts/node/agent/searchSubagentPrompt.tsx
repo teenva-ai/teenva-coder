@@ -17,7 +17,7 @@ export interface SearchSubagentPromptProps extends GenericBasePromptElementProps
 
 const THOROUGHNESS_GUIDANCE: Record<NonNullable<SearchSubagentPromptProps['thoroughness']>, string> = {
 	normal: 'Use a balanced approach: parallelize where possible and stop when you have sufficient context.',
-	deep: 'Go broad to narrow: start with semantic or glob search to discover relevant areas, then narrow with text search. Parallelize tool calls. Read files when you need full context.',
+	deep: 'Go broad to narrow: start with glob search to discover relevant areas, then narrow with text search. Parallelize tool calls. Read files when you need full context.',
 };
 
 /**

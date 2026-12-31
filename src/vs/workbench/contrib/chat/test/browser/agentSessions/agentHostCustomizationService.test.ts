@@ -25,7 +25,7 @@ import { IAgentConnection } from '../../../../../../platform/agentHost/common/ag
 import { type AgentProvider, type IAgentPluginInstallation } from '../../../../../../platform/agentHost/common/agent.js';
 import { readRuntimePluginEnablement, withRuntimePluginEnablement } from '../../../../../../platform/agentHost/common/meta/pluginEnablementMeta.js';
 import { IAgentHostMcpOAuthMetadataService } from '../../../../../../platform/agentHost/common/agentHostMcpOAuthMetadataService.js';
-import { withMcpServerConnectorNameMeta, withMcpServerControllingSettingMeta, withMcpServerDisplayNameMeta, withMcpServerSourceMeta, withMcpServerSourcePluginMeta } from '../../../../../../platform/agentHost/common/meta/mcpCustomizationMeta.js';
+import { withMcpServerControllingSettingMeta, withMcpServerDisplayNameMeta, withMcpServerSourceMeta, withMcpServerSourcePluginMeta } from '../../../../../../platform/agentHost/common/meta/mcpCustomizationMeta.js';
 import { IAgentSubscription } from '../../../../../../platform/agentHost/common/state/agentSubscription.js';
 import { PROTOCOL_VERSION } from '../../../../../../platform/agentHost/common/state/protocol/version/registry.js';
 import { ActionType, type ActionEnvelope } from '../../../../../../platform/agentHost/common/state/sessionActions.js';
@@ -40,7 +40,6 @@ import { ConfigurationTarget, IConfigurationService } from '../../../../../../pl
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { INotification, INotificationHandle, INotificationService, Severity } from '../../../../../../platform/notification/common/notification.js';
 import { TestNotificationService } from '../../../../../../platform/notification/test/common/testNotificationService.js';
-import { ICopilotConnector, ICopilotConnectorsService } from '../../../browser/aiCustomization/copilotConnectorsService.js';
 import { TestConfigurationService } from '../../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { AuthenticationSession, IAuthenticationProvider, IAuthenticationService } from '../../../../../services/authentication/common/authentication.js';
 import { IAuthenticationMcpAccessService } from '../../../../../services/authentication/browser/authenticationMcpAccessService.js';
@@ -1245,8 +1244,8 @@ suite('AbstractAgentHostCustomizationService', () => {
 				{ target: { kind: AuthenticateTargetKind.McpServer, session: target.backendSession.toString(), customizationId: 'server-1' }, resource: 'https://mcp.example.com', scopes: [], token: 'token' },
 			],
 			authenticationTargets: [
-				{ id: 'agent-host-mcp:/Server%20One/https%3A%2F%2Fmcp.example.com', name: 'Connector One (Connector)' },
-				{ id: 'agent-host-mcp:/Server%20One/https%3A%2F%2Fmcp.example.com', name: 'Connector One (Connector)' },
+				{ id: 'agent-host-mcp:/Server%20One/https%3A%2F%2Fmcp.example.com', name: 'Connector One' },
+				{ id: 'agent-host-mcp:/Server%20One/https%3A%2F%2Fmcp.example.com', name: 'Connector One' },
 			],
 			notifications: [],
 		});
@@ -1265,7 +1264,7 @@ suite('AbstractAgentHostCustomizationService', () => {
 				{ target: { kind: AuthenticateTargetKind.McpServer, session: target.backendSession.toString(), customizationId: 'server-1' }, resource: 'https://mcp.example.com', scopes: [], token: 'token' },
 				{ target: { kind: AuthenticateTargetKind.McpServer, session: target.backendSession.toString(), customizationId: 'server-1' }, resource: 'https://mcp.example.com', scopes: [], token: 'token' },
 			],
-			notifications: [`${Severity.Error}:Unable to sign in to Connector One (Connector): start failed`],
+			notifications: [`${Severity.Error}:Unable to sign in to Connector One: start failed`],
 		});
 	});
 
@@ -1287,285 +1286,6 @@ suite('AbstractAgentHostCustomizationService', () => {
 			result: await sut.authenticateMcpServer(session, 'server-1'),
 			tokens: target.authenticateCalls.map(call => call.resource),
 		}, { result: false, tokens: ['https://mcp.example.com'] });
-	});
-
-	suite('Copilot Connector servers', () => {
-		const connectorUrl = 'https://api.github.com/copilot-connectors/api/v1/connectors/workiqmcp/mcp';
-		const connectorAuthRequired = (meta: Record<string, unknown> | undefined): McpServerCustomization => ({
-			...mcpServer('workiq', 'connector-workiq'),
-			...(meta ? { _meta: meta } : {}),
-			state: {
-				kind: McpServerStatus.AuthRequired,
-				reason: McpAuthRequiredReason.InsufficientScope,
-				resource: { resource: connectorUrl, resource_name: 'connector-workiq', authorization_servers: ['https://github.com/login/oauth'] },
-				requiredScopes: ['write:plugin_gateway_connections'],
-			},
-		});
-		const fullScopeSession: AuthenticationSession = {
-			id: 'connector-session', accessToken: 'connector-token', scopes: ['read:user', 'user:email', 'write:plugin_gateway_connections'], account: { id: 'test-account', label: 'Test Account' },
-		};
-
-		function createConnectorSut(onRefresh: (sut: TestAgentHostCustomizationService) => Promise<void> | void, options: { readonly authorizationError?: Error; readonly catalogStatus?: Pick<ICopilotConnector, 'connectionStatus' | 'connectionStatusDetail'>; readonly connectError?: Error; readonly blocked?: { readonly step: 'authorize' | 'refresh' | 'connect'; readonly reached: DeferredPromise<void>; readonly resume: DeferredPromise<void> }; readonly authenticationSessions?: AuthenticationSession[] } = {}) {
-			// The Connector service waits on work that does not observe the caller's token, such as session reconciliation.
-			const block = async (step: 'authorize' | 'refresh' | 'connect') => {
-				if (options.blocked?.step === step) {
-					options.blocked.reached.complete();
-					await options.blocked.resume.p;
-				}
-			};
-			const operations: string[] = [];
-			const notifications: string[] = [];
-			const logs: string[] = [];
-			const sut: TestAgentHostCustomizationService = createSut(undefined, {
-				authenticationSessions: options.authenticationSessions ?? [fullScopeSession],
-				logService: new RecordingLogService(logs),
-				configure: instantiationService => {
-					instantiationService.stub(INotificationService, new class extends mock<INotificationService>() {
-						override notify(notification: INotification): INotificationHandle {
-							notifications.push(`${notification.severity}:${notification.message}`);
-							return new class extends mock<INotificationHandle>() { }();
-						}
-					}());
-					instantiationService.stub(ICopilotConnectorsService, new class extends mock<ICopilotConnectorsService>() {
-						override async authorize(): Promise<AuthenticationSession> {
-							operations.push('authorize');
-							if (options.authorizationError) {
-								throw options.authorizationError;
-							}
-							await block('authorize');
-							return fullScopeSession;
-						}
-						override async refresh(): Promise<readonly ICopilotConnector[]> {
-							await block('refresh');
-							return [upcastPartial<ICopilotConnector>({ name: 'workiqmcp', ...(options.catalogStatus ?? { connectionStatus: 'connected' }) })];
-						}
-						override async connect(name: string): Promise<void> {
-							operations.push(`connect:${name}`);
-							if (options.connectError) {
-								throw options.connectError;
-							}
-							await block('connect');
-						}
-						override async refreshAgentHostSessions(connectorName?: string): Promise<void> {
-							operations.push(`refresh:${connectorName}`);
-							await onRefresh(sut);
-						}
-					}());
-				},
-			});
-			return { sut, operations, notifications, logs };
-		}
-
-		test('signs in through Connector authorization by published Connector name and forwards no MCP token', async () => {
-			const readStatus = captureStatus();
-			const meta = withMcpServerConnectorNameMeta(undefined, 'workiqmcp');
-			const session = URI.parse('vscode-agent-session:///session-1');
-			const target = new FakeTarget([connectorAuthRequired(meta)]);
-			const { sut, operations, notifications } = createConnectorSut(sut => {
-				sut.updateTarget(target, [{ ...connectorAuthRequired(meta), state: { kind: McpServerStatus.Starting } }]);
-				sut.updateTarget(target, [{ ...connectorAuthRequired(meta), state: { kind: McpServerStatus.Ready } }]);
-			});
-			sut.setTarget(session, target);
-			const silent = sut.getMcpServers(session).map(server => ({ authenticating: server.authenticating, connectorName: server.connectorName }));
-			target.onAuthenticate = request => operations.push(`authenticate:${request.resource}`);
-
-			const result = await sut.authenticateMcpServer(session, 'workiq');
-			assert.deepStrictEqual({ silent, result, status: readStatus(), operations, starts: target.startCalls, tokens: target.authenticateCalls.map(call => [call.resource, call.token]), notifications }, {
-				silent: [{ authenticating: false, connectorName: 'workiqmcp' }],
-				result: true,
-				status: 'Authenticated connector-workiq.',
-				operations: ['authorize', 'authenticate:https://api.github.com', 'refresh:workiqmcp'],
-				starts: [],
-				tokens: [['https://api.github.com', 'connector-token']],
-				notifications: [],
-			});
-		});
-
-		for (const release of ['timeout', 'disposal'] as const) {
-			test(`releases Sign In on ${release} while the Connector refresh is still pending`, async () => {
-				const meta = withMcpServerConnectorNameMeta(undefined, 'workiqmcp');
-				const session = URI.parse('vscode-agent-session:///session-1');
-				const target = new FakeTarget([connectorAuthRequired(meta)]);
-				const refreshStarted = new DeferredPromise<void>();
-				const { sut, operations, notifications } = createConnectorSut(() => {
-					refreshStarted.complete();
-					return new Promise<void>(() => { /* never settles */ });
-				});
-				sut.setTarget(session, target);
-				sut.setMcpAuthenticationVerificationTimeout(release === 'timeout' ? 0 : 60_000);
-
-				const signIn = sut.authenticateMcpServer(session, 'workiq');
-				await refreshStarted.p;
-				if (release === 'disposal') {
-					sut.dispose();
-				}
-				assert.deepStrictEqual({ result: await signIn, operations, notifications }, {
-					result: false,
-					operations: ['authorize', 'refresh:workiqmcp'],
-					notifications: [],
-				});
-			});
-		}
-
-		test('reports an actionable failure when the Connector asks for the same authorization again', async () => {
-			const readStatus = captureStatus();
-			const meta = withMcpServerConnectorNameMeta(withMcpServerDisplayNameMeta(undefined, 'Work IQ'), 'workiqmcp');
-			const session = URI.parse('vscode-agent-session:///session-1');
-			const target = new FakeTarget([connectorAuthRequired(meta)]);
-			const { sut, operations, notifications } = createConnectorSut(sut => {
-				sut.updateTarget(target, [{ ...connectorAuthRequired(meta), state: { kind: McpServerStatus.Starting } }]);
-				sut.updateTarget(target, [connectorAuthRequired(meta)]);
-			});
-			sut.setTarget(session, target);
-
-			const result = await sut.authenticateMcpServer(session, 'workiq');
-			assert.deepStrictEqual({ result, status: readStatus(), operations, tokens: target.authenticateCalls.map(call => call.resource), notifications }, {
-				result: false,
-				status: 'Authenticating Work IQ (Connector)...',
-				operations: ['authorize', 'refresh:workiqmcp'],
-				tokens: ['https://api.github.com'],
-				notifications: [`${Severity.Warning}:Work IQ (Connector) still cannot access Copilot connectors. Authorize Copilot connectors with the same GitHub account that you use for GitHub Copilot, then sign in again.`],
-			});
-		});
-
-		for (const cancelled of [false, true]) {
-			test(`announces Connector authorization ${cancelled ? 'cancellation' : 'errors through one notification'}`, async () => {
-				const readStatus = captureStatus();
-				const session = URI.parse('vscode-agent-session:///session-1');
-				const target = new FakeTarget([connectorAuthRequired(withMcpServerConnectorNameMeta(undefined, 'workiqmcp'))]);
-				const { sut, operations, notifications } = createConnectorSut(() => assert.fail('Must not refresh after failed authorization'), { authorizationError: cancelled ? new CancellationError() : new Error('Sign-in failed') });
-				sut.setTarget(session, target);
-
-				assert.deepStrictEqual({ result: await sut.authenticateMcpServer(session, 'workiq'), status: readStatus(), operations, notifications }, {
-					result: false,
-					status: cancelled ? 'Authentication for connector-workiq was cancelled.' : 'Authenticating connector-workiq...',
-					operations: ['authorize'],
-					notifications: cancelled ? [] : [`${Severity.Error}:Could not authorize Copilot connectors for connector-workiq: Sign-in failed`],
-				});
-			});
-		}
-
-		test('authenticates a built-in GitHub MCP server whose step-up challenge echoes the Connector scope with an MCP token', async () => {
-			const requiredScopes = ['read:user', 'user:email', 'write:plugin_gateway_connections', 'repo'];
-			const stepUpSession: AuthenticationSession = { id: 'step-up', accessToken: 'step-up-token', scopes: requiredScopes, account: { id: 'test-account', label: 'Test Account' } };
-			const gitHubMcp: McpServerCustomization = {
-				...mcpServer('github', 'github-mcp-server'),
-				_meta: withMcpServerSourceMeta(undefined, 'builtin'),
-				state: {
-					kind: McpServerStatus.AuthRequired,
-					reason: McpAuthRequiredReason.InsufficientScope,
-					resource: { resource: 'https://api.githubcopilot.com/mcp/', resource_name: 'GitHub MCP Server', authorization_servers: ['https://github.com/login/oauth'] },
-					requiredScopes,
-				},
-			};
-			const session = URI.parse('vscode-agent-session:///session-1');
-			const target = new FakeTarget([gitHubMcp]);
-			const { sut, operations, notifications } = createConnectorSut(() => { }, { authenticationSessions: [stepUpSession] });
-			target.onAuthenticate = () => queueMicrotask(() => sut.updateTarget(target, [{ ...gitHubMcp, state: { kind: McpServerStatus.Ready } }]));
-			sut.setTarget(session, target);
-
-			const result = await sut.authenticateMcpServer(session, 'github');
-			const [server] = sut.getMcpServers(session);
-			assert.deepStrictEqual({ connectorName: server.connectorName, result, operations, starts: target.startCalls, tokens: target.authenticateCalls.map(call => [call.resource, call.scopes, call.token]), notifications }, {
-				connectorName: undefined,
-				result: true,
-				operations: [],
-				starts: ['github'],
-				tokens: [['https://api.githubcopilot.com/mcp/', requiredScopes, 'step-up-token']],
-				notifications: [],
-			});
-		});
-
-		test('logs a cancelled Connector authorization without notifying', async () => {
-			const meta = withMcpServerConnectorNameMeta(withMcpServerDisplayNameMeta(undefined, 'Work IQ'), 'workiqmcp');
-			const session = URI.parse('vscode-agent-session:///session-1');
-			const target = new FakeTarget([connectorAuthRequired(meta)]);
-			const { sut, operations, notifications, logs } = createConnectorSut(() => { }, { authorizationError: new CancellationError() });
-			sut.setTarget(session, target);
-
-			const result = await sut.authenticateMcpServer(session, 'workiq');
-			assert.deepStrictEqual({ result, operations, tokens: target.authenticateCalls, notifications, logs }, {
-				result: false,
-				operations: ['authorize'],
-				tokens: [],
-				notifications: [],
-				logs: ['info:[AgentHost] Copilot Connector authorization for Work IQ (Connector) was cancelled'],
-			});
-		});
-
-		for (const failure of [undefined, new Error('Consent failed'), new CancellationError()]) {
-			test(`connects a Connector the catalog reports as needing reconnection before refreshing its session (${failure ? failure.name : 'success'})`, async () => {
-				const meta = withMcpServerConnectorNameMeta(withMcpServerDisplayNameMeta(undefined, 'Work IQ'), 'workiqmcp');
-				const session = URI.parse('vscode-agent-session:///session-1');
-				const target = new FakeTarget([connectorAuthRequired(meta)]);
-				const { sut, operations, notifications } = createConnectorSut(sut => {
-					sut.updateTarget(target, [{ ...connectorAuthRequired(meta), state: { kind: McpServerStatus.Starting } }]);
-					sut.updateTarget(target, [{ ...connectorAuthRequired(meta), state: { kind: McpServerStatus.Ready } }]);
-				}, { catalogStatus: { connectionStatus: 'error', connectionStatusDetail: 'reconnect_required' }, connectError: failure });
-				sut.setTarget(session, target);
-				target.onAuthenticate = request => operations.push(`authenticate:${request.resource}`);
-
-				assert.deepStrictEqual({ result: await sut.authenticateMcpServer(session, 'workiq'), operations, notifications }, {
-					result: !failure,
-					operations: failure ? ['authorize', 'connect:workiqmcp'] : ['authorize', 'connect:workiqmcp', 'authenticate:https://api.github.com', 'refresh:workiqmcp'],
-					notifications: failure && !(failure instanceof CancellationError) ? [`${Severity.Error}:Could not authorize Copilot connectors for Work IQ (Connector): Consent failed`] : [],
-				});
-			});
-		}
-
-		test('connects a Connector again in the catalog states the Connectors page repairs by connecting, and in no other', async () => {
-			const meta = withMcpServerConnectorNameMeta(undefined, 'workiqmcp');
-			const session = URI.parse('vscode-agent-session:///session-1');
-			const connects: Record<string, boolean> = {};
-			const catalogStatuses: Pick<ICopilotConnector, 'connectionStatus' | 'connectionStatusDetail'>[] = [
-				{ connectionStatus: 'error', connectionStatusDetail: 'sign_in_required' },
-				{ connectionStatus: 'error', connectionStatusDetail: 'review_required' },
-				{ connectionStatus: 'error', connectionStatusDetail: 'retryable_error' },
-				{ connectionStatus: 'not_connected' },
-				{ connectionStatus: 'error', connectionStatusDetail: 'unavailable' },
-				{ connectionStatus: 'unknown' },
-			];
-			for (const catalogStatus of catalogStatuses) {
-				const target = new FakeTarget([connectorAuthRequired(meta)]);
-				const { sut, operations } = createConnectorSut(sut => sut.updateTarget(target, [{ ...connectorAuthRequired(meta), state: { kind: McpServerStatus.Ready } }]), { catalogStatus });
-				sut.setTarget(session, target);
-				await sut.authenticateMcpServer(session, 'workiq');
-				connects[catalogStatus.connectionStatusDetail ?? catalogStatus.connectionStatus] = operations.includes('connect:workiqmcp');
-			}
-
-			assert.deepStrictEqual(connects, { sign_in_required: true, review_required: true, retryable_error: true, not_connected: true, unavailable: false, unknown: false });
-		});
-
-		for (const step of ['authorize', 'refresh', 'connect'] as const) {
-			for (const release of ['service disposal', 'session disposal'] as const) {
-				test(`releases Sign In on ${release} while the Connector service is in ${step}, without forwarding a credential`, async () => {
-					const session = URI.parse('vscode-agent-session:///session-1');
-					const target = new FakeTarget([connectorAuthRequired(withMcpServerConnectorNameMeta(undefined, 'workiqmcp'))]);
-					const blocked = { step, reached: new DeferredPromise<void>(), resume: new DeferredPromise<void>() };
-					const { sut, operations, notifications } = createConnectorSut(() => { }, {
-						catalogStatus: { connectionStatus: 'error', connectionStatusDetail: 'reconnect_required' }, blocked,
-					});
-					sut.setTarget(session, target);
-					sut.setMcpAuthenticationVerificationTimeout(0);
-
-					const signIn = sut.authenticateMcpServer(session, 'workiq');
-					await blocked.reached.p;
-					if (release === 'service disposal') {
-						sut.dispose();
-					} else {
-						// The session's target still resolves, as a disposed chat's does in the editor workbench.
-						sut.disposeMcpDiagnostics(session);
-					}
-					const result = await signIn;
-					blocked.resume.complete();
-					await timeout(0);
-
-					assert.deepStrictEqual({ result, operations, forwarded: target.authenticateCalls.length, notifications }, {
-						result: false, operations: step === 'connect' ? ['authorize', 'connect:workiqmcp'] : ['authorize'], forwarded: 0, notifications: [],
-					});
-				});
-			}
-		}
 	});
 
 	for (const stage of ['start', 'resource discovery', 'authorization metadata', 'provider creation', 'session lookup', 'session creation', 'token forwarding']) {
@@ -1623,7 +1343,7 @@ suite('AbstractAgentHostCustomizationService', () => {
 
 				assert.deepStrictEqual({ result: await sut.authenticateMcpServer(session, 'server-1'), notifications }, {
 					result: false,
-					notifications: cancelled ? [] : [`${Severity.Error}:Unable to sign in to Work IQ (Connector): ${failure.message}`],
+					notifications: cancelled ? [] : [`${Severity.Error}:Unable to sign in to Work IQ: ${failure.message}`],
 				});
 			});
 		}
@@ -1693,17 +1413,17 @@ suite('AbstractAgentHostCustomizationService', () => {
 			}
 
 			const messages = {
-				success: 'Authenticated Server One (Connector).',
-				timeout: 'Server One (Connector) is still connecting. Authentication has not been confirmed.',
-				unavailable: 'Authentication for Server One (Connector) did not complete.',
-				cancelled: 'Authentication for Server One (Connector) was cancelled.',
-				error: 'Authenticating Server One (Connector)...',
+				success: 'Authenticated Server One.',
+				timeout: 'Server One is still connecting. Authentication has not been confirmed.',
+				unavailable: 'Authentication for Server One did not complete.',
+				cancelled: 'Authentication for Server One was cancelled.',
+				error: 'Authenticating Server One...',
 			};
 			assert.deepStrictEqual({ result: await pending, started, completed: readStatus(), notifications }, {
 				result: outcome === 'success',
-				started: 'Authenticating Server One (Connector)...',
+				started: 'Authenticating Server One...',
 				completed: messages[outcome],
-				notifications: outcome === 'error' ? [`${Severity.Error}:Unable to sign in to Server One (Connector): Sign-in failed`] : [],
+				notifications: outcome === 'error' ? [`${Severity.Error}:Unable to sign in to Server One: Sign-in failed`] : [],
 			});
 		});
 	}

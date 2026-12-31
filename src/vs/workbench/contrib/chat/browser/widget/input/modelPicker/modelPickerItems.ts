@@ -70,11 +70,8 @@ export function createManageModelsAction(commandService: ICommandService, sessio
 	};
 }
 
-/** The row that starts a new model router. It runs a command, where the rows around it are choices of a model. */
-export const NEW_MODEL_ROUTER_ACTION_ID = 'chat.modelPicker.newRouter';
-
 export function getModelPickerAccessibilityProvider(isSearch = false, multiple = false) {
-	const isCommand = (element: IActionListItem<IActionWidgetDropdownAction>) => !!element.isSectionToggle || element.item?.id === NEW_MODEL_ROUTER_ACTION_ID;
+	const isCommand = (element: IActionListItem<IActionWidgetDropdownAction>) => !!element.isSectionToggle;
 	return {
 		getAriaLabel(element: IActionListItem<IActionWidgetDropdownAction>) {
 			if (element.kind !== ActionListItemKind.Action) {

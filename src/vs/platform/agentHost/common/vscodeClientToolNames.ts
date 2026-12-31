@@ -5,7 +5,6 @@
 
 import { browserChatToolReferenceNames } from '../../browserView/common/browserChatToolReferenceNames.js';
 import { SendRemoteMessageToolReferenceName } from './meta/agentRemoteSessionMeta.js';
-import { CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME, SEMANTIC_SEARCH_TOOL_NAME } from './semanticSearchConstants.js';
 import { CLIENT_TOOL_SEARCH_REFERENCE_NAME } from './toolSearchConstants.js';
 
 /** Names of the Automations tools that VS Code publishes to the agent host as client tools. */
@@ -44,8 +43,6 @@ export const VSCODE_CLIENT_TOOL_NAMES: readonly string[] = [
 	...browserChatToolReferenceNames,
 	'list_browser_pages',
 	CLIENT_TOOL_SEARCH_REFERENCE_NAME,
-	CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME,
-	SEMANTIC_SEARCH_TOOL_NAME,
 	SendRemoteMessageToolReferenceName,
 	// Chat
 	'askQuestions', 'todo', 'reviewPlan', 'runSubagent', 'artifacts', 'artifactRules', 'usages', 'report_customization_migration',

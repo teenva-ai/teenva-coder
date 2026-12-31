@@ -11,7 +11,6 @@ export class MockIgnoreService implements IIgnoreService {
 	declare _serviceBrand: undefined;
 
 	isEnabled = true;
-	isRegexExclusionsEnabled = true;
 	dispose(): void { }
 
 	init(): Promise<void> {

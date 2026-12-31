@@ -7,15 +7,14 @@ import { SequencerByKey } from '../../../../../../../base/common/async.js';
 import { IStringDictionary } from '../../../../../../../base/common/collections.js';
 import { formatTokenCount } from '../../../../../../../base/common/numbers.js';
 import { localize } from '../../../../../../../nls.js';
-import { getModelContextWindowTotal, ILanguageModelChatMetadata, ILanguageModelChatMetadataAndIdentifier, ILanguageModelConfigurationSchema, type IModelConfigurationAccess } from '../../../../common/languageModels.js';
-import { isAutoModel, isHydraFusionModel } from './modelPickerPresentation.js';
-import { isDisabledEnumValue } from '../chatModelConfigurationLogic.js';
+import { getModelContextWindowTotal, ILanguageModelChatMetadataAndIdentifier, ILanguageModelConfigurationSchema, type IModelConfigurationAccess } from '../../../../common/languageModels.js';
+import { isAutoModel } from './modelPickerPresentation.js';
 
 export type { IModelConfigurationAccess } from '../../../../common/languageModels.js';
 
 type ModelConfigurationReader = Pick<IModelConfigurationAccess, 'getModelConfiguration' | 'getModelConfigurationSchema'>;
 
-/** The thinking effort group, or the routing tier for the Auto model. */
+/** The thinking effort group. */
 export const MODEL_CONFIG_GROUP_EFFORT = 'navigation';
 /** The context window group: how much context the model is given. */
 export const MODEL_CONFIG_GROUP_CONTEXT = 'tokens';
@@ -86,8 +85,7 @@ export function getModelConfigChoices(
 		description: property.schema.enumDescriptions?.[index],
 		checked: value === property.value,
 		isDefault: value === property.schema.default,
-		readOnly: !!property.schema.readOnly || property.schema.enumItemDisabled?.[index] === true,
-		unavailable: property.schema.enumItemDisabled?.[index] === true,
+		readOnly: !!property.schema.readOnly,
 	}));
 }
 
@@ -108,7 +106,7 @@ export function getModelConfigProperty(
 	}
 	const currentConfig = configurationAccess.getModelConfiguration(model.identifier) ?? {};
 	const aliases = group === MODEL_CONFIG_GROUP_EFFORT
-		? ['tier', 'autoTier', 'thinkingLevel', 'reasoningEffort']
+		? ['thinkingLevel', 'reasoningEffort']
 		: group === MODEL_CONFIG_GROUP_CONTEXT ? ['contextSize', 'contextTier'] : [];
 	const alias = aliases.find(key => Object.hasOwn(properties, key) && properties[key].group === group);
 	const keys = alias ? [alias] : Object.keys(properties);
@@ -117,51 +115,16 @@ export function getModelConfigProperty(
 		if (schema.group !== group || !schema.enum?.length) {
 			continue;
 		}
-		const saved = Object.hasOwn(currentConfig, key) && (key !== 'tier' || isOfferedAutoTier(schema, currentConfig[key]));
+		const saved = Object.hasOwn(currentConfig, key);
 		return { key, value: saved ? currentConfig[key] : schema.default, schema };
 	}
 	return undefined;
-}
-
-/**
- * Presents inline chat's scope, where Copilot Fusion offers no effort level: the host runs it at its fast
- * tier there (see {@link ILanguageModelChatMetadata.autoModelFusionInlineChatTier}), or at the runtime's
- * default when the provider does not accept that tier. Only the picker's view of the schema changes:
- * values still read, write, and persist through `configurationAccess` unchanged.
- */
-export function withoutFusionEffortLevel(
-	configurationAccess: IModelConfigurationAccess,
-	lookupModel: (modelId: string) => ILanguageModelChatMetadata | undefined,
-): IModelConfigurationAccess {
-	return {
-		getModelConfiguration: modelId => configurationAccess.getModelConfiguration(modelId),
-		getModelConfigurationSchema: modelId => {
-			const metadata = lookupModel(modelId);
-			const schema = configurationAccess.getModelConfigurationSchema?.(modelId) ?? metadata?.configurationSchema;
-			if (!metadata?.autoModelFusion || !schema?.properties) {
-				return schema;
-			}
-			return { ...schema, properties: Object.fromEntries(Object.entries(schema.properties).filter(([, property]) => property.group !== MODEL_CONFIG_GROUP_EFFORT)) };
-		},
-		setModelConfiguration: (modelId, values) => configurationAccess.setModelConfiguration(modelId, values),
-		presentModelConfiguration: configurationAccess.presentModelConfiguration && ((modelId, values) => configurationAccess.presentModelConfiguration?.(modelId, values)),
-		getModelConfigurationActions: modelId => configurationAccess.getModelConfigurationActions(modelId),
-		onDidChange: configurationAccess.onDidChange,
-	};
-}
-
-/** Counts the legacy `fast` tier, which still shows as Automatic beside Efficiency. */
-function isOfferedAutoTier(schema: IModelConfigPropertySchema, value: unknown): boolean {
-	return (!!schema.enum?.includes(value) && !isDisabledEnumValue(value, schema)) || (value === 'fast' && !!schema.enum?.includes('efficiency'));
 }
 
 /** The label an enum value is shown with, falling back to a formatted raw value. */
 export function getModelConfigValueLabel(schema: IModelConfigPropertySchema, value: unknown): string {
 	if (value === undefined) {
 		return localize('chat.modelPicker.modelDefault', "Model default");
-	}
-	if (value === 'fast' && schema.enum?.includes('efficiency') && !schema.enum.includes('fast')) {
-		return localize('chat.modelPicker.automaticTier', "Automatic");
 	}
 	const index = schema.enum?.indexOf(value) ?? -1;
 	const label = index >= 0 ? schema.enumItemLabels?.[index] : undefined;
@@ -218,7 +181,7 @@ export function getModelConfigDisplayValues(
 		} else if (property && property.value === undefined && group === MODEL_CONFIG_GROUP_EFFORT && model && !isAutoModel(model)) {
 			const label = getModelConfigValueLabel(property.schema, undefined);
 			values.push({ group, label, description: localize('chat.modelPicker.defaultEffort', "Effort Level: {0}", label) });
-		} else if (!property && group === MODEL_CONFIG_GROUP_CONTEXT && model && !isAutoModel(model) && !isHydraFusionModel(model)) {
+		} else if (!property && group === MODEL_CONFIG_GROUP_CONTEXT && model && !isAutoModel(model)) {
 			const total = getModelContextWindowTotal(model.metadata);
 			if (Number.isFinite(total) && total > 0) {
 				const label = formatTokenCount(total);

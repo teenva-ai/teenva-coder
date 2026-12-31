@@ -59,14 +59,6 @@ const chatBackgroundTypeItems: ChatBackgroundTypeItem[] = [{
 	label: getChatBackgroundPresetLabel('codicons'),
 	detail: localize('chat.agentSessions.backgroundType.codicons.detail', "Use a theme-aware pattern of built-in Teenva Coder icons."),
 }, {
-	kind: 'koi-light',
-	label: getChatBackgroundPresetLabel('koi-light'),
-	detail: localize('chat.agentSessions.backgroundType.koiLight.detail', "Use an animated ASCII koi pond on a light background."),
-}, {
-	kind: 'koi-dark',
-	label: getChatBackgroundPresetLabel('koi-dark'),
-	detail: localize('chat.agentSessions.backgroundType.koiDark.detail', "Use an animated ASCII koi pond on a dark background."),
-}, {
 	kind: 'image',
 	label: localize('chat.agentSessions.backgroundType.image.label', "Image..."),
 	detail: localize('chat.agentSessions.backgroundType.image.detail', "Choose an image file from this machine."),
@@ -173,7 +165,7 @@ class SetChatBackgroundAction extends Action2 {
 		const canGenerate = accessor.get(IContextKeyService).contextMatchesRules(GENERATE_AGENT_SESSIONS_CHAT_BACKGROUND_WHEN)
 			&& accessor.get(ISessionsManagementService).isQuickChatTargetAvailable();
 		const configuredBackground = backgroundService.getConfiguredBackground();
-		const backgroundKind = configuredBackground?.kind === 'image' ? configuredBackground.preset ?? 'image' : configuredBackground?.kind ?? 'none';
+		const backgroundKind = configuredBackground?.kind ?? 'none';
 		const recentImages = backgroundService.getRecentBackgroundImages();
 		const recentItems: RecentChatBackgroundTypeItem[] = recentImages.map(image => ({
 			kind: 'recentImage',
@@ -207,7 +199,7 @@ class SetChatBackgroundAction extends Action2 {
 			status(localize('chat.agentSessions.clearBackground.cleared', "Chat background cleared."));
 			return;
 		}
-		if (backgroundType.kind === 'codicons' || backgroundType.kind === 'koi-light' || backgroundType.kind === 'koi-dark') {
+		if (backgroundType.kind === 'codicons') {
 			await backgroundService.setBackground(backgroundType.kind, 'backgroundPicker');
 			status(localize('chat.agentSessions.setBackground.preset', "Chat background set to {0}.", backgroundType.label));
 			return;
@@ -239,7 +231,7 @@ class SetChatBackgroundAction extends Action2 {
 				extensions: [...chatBackgroundImageExtensions],
 			}],
 			availableFileSystems: [Schemas.file],
-			defaultUri: configuredBackground?.kind === 'image' && !configuredBackground.preset ? currentImage : undefined,
+			defaultUri: currentImage,
 		});
 		const image = selected?.[0];
 		if (!image) {
@@ -313,7 +305,7 @@ const chatBackgroundConfiguration: IConfigurationNode = {
 			type: 'string',
 			default: '',
 			scope: ConfigurationScope.MACHINE,
-			markdownDescription: localize('chat.agentSessions.preferredDarkBackgroundImage', "Specifies a built-in background (`codicons`, `koi-light`, or `koi-dark`), an absolute file path, or a `file` URI for the background displayed behind chat content in the Agents window and in the chat area of editor windows when using a dark color theme. The background is hidden in high contrast themes."),
+			markdownDescription: localize('chat.agentSessions.preferredDarkBackgroundImage', "Specifies a built-in background (`codicons`), an absolute file path, or a `file` URI for the background displayed behind chat content in the Agents window and in the chat area of editor windows when using a dark color theme. The background is hidden in high contrast themes."),
 			examples: [...chatBackgroundPresets],
 			tags: ['experimental'],
 			ignoreSync: true,
@@ -322,7 +314,7 @@ const chatBackgroundConfiguration: IConfigurationNode = {
 			type: 'string',
 			default: '',
 			scope: ConfigurationScope.MACHINE,
-			markdownDescription: localize('chat.agentSessions.preferredLightBackgroundImage', "Specifies a built-in background (`codicons`, `koi-light`, or `koi-dark`), an absolute file path, or a `file` URI for the background displayed behind chat content in the Agents window and in the chat area of editor windows when using a light color theme. The background is hidden in high contrast themes."),
+			markdownDescription: localize('chat.agentSessions.preferredLightBackgroundImage', "Specifies a built-in background (`codicons`), an absolute file path, or a `file` URI for the background displayed behind chat content in the Agents window and in the chat area of editor windows when using a light color theme. The background is hidden in high contrast themes."),
 			examples: [...chatBackgroundPresets],
 			tags: ['experimental'],
 			ignoreSync: true,

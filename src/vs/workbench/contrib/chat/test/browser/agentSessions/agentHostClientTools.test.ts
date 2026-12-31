@@ -30,7 +30,6 @@ import { IAgentHostConnectionsService } from '../../../../../../platform/agentHo
 import { IAgentHostEnablementService } from '../../../../../../platform/agentHost/common/agentHostEnablementService.js';
 import { createAgentHostResourceUriMapper } from '../../../../../../platform/agentHost/common/agentHostUri.js';
 import { IRemoteAgentHostService, NullRemoteAgentHostService } from '../../../../../../platform/agentHost/common/remoteAgentHostService.js';
-import { CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME, CLIENT_SEMANTIC_SEARCH_TOOL_ID, SEMANTIC_SEARCH_TOOL_NAME } from '../../../../../../platform/agentHost/common/semanticSearchConstants.js';
 import { CLIENT_TOOL_SEARCH_REFERENCE_NAME, RUNTIME_TOOL_SEARCH_TOOL_NAME } from '../../../../../../platform/agentHost/common/toolSearchConstants.js';
 import { agentSandboxDiagnosticsMetaKey } from '../../../../../../platform/agentHost/common/meta/agentSandboxDiagnostics.js';
 import { readAgentPermissionResponseMeta } from '../../../../../../platform/agentHost/common/meta/agentPermissionResponseMeta.js';
@@ -63,7 +62,6 @@ import { IWorkbenchEnvironmentService } from '../../../../../services/environmen
 import { IExtensionService } from '../../../../../services/extensions/common/extensions.js';
 import { CHAT_SUBAGENT_RESOURCE_QUERY_PARAM } from '../../../../../../platform/agentHost/common/agentHostSessionIdentity.js';
 import { AgentHostSessionHandler, toolDataToDefinition, toolResultToProtocol, UNOBSERVED_CLIENT_TOOL_GRACE_MS } from '../../../browser/agentSessions/agentHost/agentHostSessionHandler.js';
-import { COPILOT_AGENT_HOST_ONLY_TOOL_TAG } from '../../../browser/agentSessions/agentHost/agentHostToolUtils.js';
 import { AgentHostActiveClientService, getAgentMcpToolName, IAgentHostActiveClientService } from '../../../browser/agentSessions/agentHost/agentHostActiveClientService.js';
 import { AgentHostMcpAppToolsService, IAgentHostMcpAppToolsService } from '../../../browser/agentSessions/agentHost/agentHostMcpAppToolsService.js';
 import { IAgentHostCustomizationService, NullAgentHostCustomizationService } from '../../../browser/agentSessions/agentHost/agentHostCustomizationService.js';
@@ -123,7 +121,6 @@ suite('AgentHostClientTools', () => {
 
 	/** A remote agent host running the same Copilot CLI harness (`remote-{authority}-{provider}`). */
 	const REMOTE_COPILOT_CLI_SESSION_TYPE = 'remote-devbox-teenva';
-	const CLOUD_SANDBOX_SESSION_TYPE = 'remote-cloudsandbox_environment-one-copilot';
 
 	const disposables = new DisposableStore();
 
@@ -509,26 +506,6 @@ suite('AgentHostClientTools', () => {
 		});
 	}
 
-	const semanticSearchTool: IToolData = {
-		id: CLIENT_SEMANTIC_SEARCH_TOOL_ID,
-		toolReferenceName: CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME,
-		displayName: 'Search Codebase',
-		modelDescription: 'Semantically searches the workspace',
-		source: ToolDataSource.Internal,
-		inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
-	};
-	const collidingCodebaseTool: IToolData = {
-		...semanticSearchTool,
-		id: 'other.codebase',
-		displayName: 'Other Codebase',
-		canRequestPreApproval: true,
-	};
-	const collidingSemanticSearchTool: IToolData = {
-		...semanticSearchTool,
-		id: 'other.semanticSearch',
-		toolReferenceName: SEMANTIC_SEARCH_TOOL_NAME,
-		displayName: 'Other Semantic Search',
-	};
 	const readFileTool: IToolData = {
 		id: 'vscode.readFile',
 		toolReferenceName: 'readFile',
@@ -554,38 +531,16 @@ suite('AgentHostClientTools', () => {
 	};
 
 	async function publishedTools(tools: readonly IToolData[], sessionType: string) {
-		const searchToolSet = new class extends mock<IToolSet>() {
-			override readonly id = 'search';
-			override readonly deprecated = true;
-			override getTools(): Iterable<IToolData> { return tools.filter(tool => tool.id === CLIENT_SEMANTIC_SEARCH_TOOL_ID); }
-		};
 		const enabledToolSet = new class extends mock<IToolSet>() {
 			override readonly id = 'enabled';
 			override readonly deprecated = false;
-			override getTools(): Iterable<IToolData> { return tools.filter(tool => tool.id !== CLIENT_SEMANTIC_SEARCH_TOOL_ID); }
+			override getTools(): Iterable<IToolData> { return tools; }
 		};
-		const client = createActiveClientService(constObservable(tools), constObservable([searchToolSet, enabledToolSet]));
+		const client = createActiveClientService(constObservable(tools), constObservable([enabledToolSet]));
 		const scope = disposables.add(client.service.acquireScope(sessionType, []));
 		await scope.whenResolved();
 		return scope.tools.get().map(tool => [tool.name, tool.title]);
 	}
-
-	test('publishes and reserves semantic search for Copilot sessions', async () => {
-		const tools = [collidingCodebaseTool, collidingSemanticSearchTool, semanticSearchTool, readFileTool];
-		assert.deepStrictEqual({
-			local: await publishedTools(tools, AGENT_HOST_COPILOT_CLI_SESSION_TYPE),
-			remote: await publishedTools(tools, REMOTE_COPILOT_CLI_SESSION_TYPE),
-			sandbox: await publishedTools(tools, CLOUD_SANDBOX_SESSION_TYPE),
-			other: await publishedTools(tools, 'agent-host-claude'),
-			withoutCanonical: await publishedTools([collidingCodebaseTool, collidingSemanticSearchTool, readFileTool], AGENT_HOST_COPILOT_CLI_SESSION_TYPE),
-		}, {
-			local: [[SEMANTIC_SEARCH_TOOL_NAME, 'Search Codebase'], ['readFile', 'Read File']],
-			remote: [[SEMANTIC_SEARCH_TOOL_NAME, 'Search Codebase'], ['readFile', 'Read File']],
-			sandbox: [[SEMANTIC_SEARCH_TOOL_NAME, 'Search Codebase'], ['readFile', 'Read File']],
-			other: [[CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME, 'Other Codebase'], [SEMANTIC_SEARCH_TOOL_NAME, 'Other Semantic Search'], ['readFile', 'Read File']],
-			withoutCanonical: [['readFile', 'Read File']],
-		});
-	});
 
 	test('publishes MCP tools under their own names for Copilot sessions only', async () => {
 		const tools = [mcpCreatePullRequestTool, createPullRequestTool];
@@ -728,27 +683,6 @@ suite('AgentHostClientTools', () => {
 				emptyRoots: ['readFile'],
 				remote: ['readFile'],
 			},
-		});
-	});
-
-	test('publishes Copilot-only tools to Copilot sessions only', async () => {
-		const copilotOnlyTool: IToolData = {
-			id: 'vscode_suggestConnector',
-			toolReferenceName: 'suggestConnector',
-			displayName: 'Suggest Connector',
-			modelDescription: 'Suggests a connector',
-			source: ToolDataSource.Internal,
-			tags: [COPILOT_AGENT_HOST_ONLY_TOOL_TAG],
-		};
-		const tools = [copilotOnlyTool, readFileTool];
-		assert.deepStrictEqual({
-			local: await publishedTools(tools, AGENT_HOST_COPILOT_CLI_SESSION_TYPE),
-			remote: await publishedTools(tools, REMOTE_COPILOT_CLI_SESSION_TYPE),
-			other: await publishedTools(tools, 'agent-host-claude'),
-		}, {
-			local: [['suggestConnector', 'Suggest Connector'], ['readFile', 'Read File']],
-			remote: [['suggestConnector', 'Suggest Connector'], ['readFile', 'Read File']],
-			other: [['readFile', 'Read File']],
 		});
 	});
 
@@ -1141,7 +1075,7 @@ suite('AgentHostClientTools', () => {
 				updateToolStream: async () => { },
 				cancelToolCallsForRequest: () => { },
 				flushToolUpdates: () => { },
-				toolSets: observableValue('sets', []),
+				toolSets: observableValue<IToolSet[]>('sets', []),
 				getToolSetsForModel: () => [],
 				getToolSet: () => undefined,
 				getToolSetByName: () => undefined,
@@ -1729,28 +1663,29 @@ suite('AgentHostClientTools', () => {
 
 		test('publishes live app tools after base and session tools without overriding them', async () => {
 			const sessionResource = URI.parse('agent-host-copilot:/session-1');
-			const baseTool: IToolData = {
-				...testRunTestsTool,
-				id: CLIENT_SEMANTIC_SEARCH_TOOL_ID,
-				toolReferenceName: CLIENT_SEMANTIC_SEARCH_REFERENCE_NAME,
-			};
+			const baseTool = testUnlistedTool;
 			const appTask: IToolData = { ...testRunTaskTool, id: 'mcpApp.tool.task', toolReferenceName: undefined, sessionResource };
 			const appSearch: IToolData = { ...baseTool, id: 'mcpApp.tool.search', toolReferenceName: undefined, sessionResource };
 			const { handler, connection, activeClientService, appTools, appToolsBySession, toolsService } = createHandlerWithMocks(disposables, [appTask, appSearch, baseTool, testRunTaskTool]);
-			appToolsBySession.set(sessionResource, new Map([['runTask', appTask], [SEMANTIC_SEARCH_TOOL_NAME, appSearch]]));
+			toolsService.toolSets.set([new class extends mock<IToolSet>() {
+				override readonly id = 'enabled';
+				override readonly deprecated = false;
+				override getTools(): Iterable<IToolData> { return [baseTool]; }
+			}], undefined);
+			appToolsBySession.set(sessionResource, new Map([['runTask', appTask], ['readFile', appSearch]]));
 			activeClientService.setSessionTools(sessionResource, [testRunTaskTool.id]);
 			const chat = disposables.add(await handler.provideChatSessionContent(sessionResource, CancellationToken.None));
 			assert.ok(chat.prepareForClientTools);
 			await chat.prepareForClientTools(CancellationToken.None);
 
 			appTools.set([
-				{ name: SEMANTIC_SEARCH_TOOL_NAME, title: 'App Search' },
+				{ name: 'readFile', title: 'App Search' },
 				{ name: 'runTask', title: 'App Task' },
 				{ name: 'appTool', title: 'App Tool' },
 			], undefined);
 			await connection.whenDispatched(({ action }) => action.type === ActionType.SessionActiveClientSet
 				&& action.activeClient.tools.some(tool => tool.name === 'appTool'));
-			for (const name of ['runTask', SEMANTIC_SEARCH_TOOL_NAME]) {
+			for (const name of ['runTask', 'readFile']) {
 				applyRunningClientExecution(connection, buildDefaultChatUri(AgentSession.uri('copilot', 'session-1').toString()), 'turn-1', {
 					toolCallId: `base-${name}`, toolName: name, displayName: name, invocationMessage: name, toolInput: '{}',
 				});
@@ -1769,9 +1704,9 @@ suite('AgentHostClientTools', () => {
 				invoked: toolsService.invokedToolCalls.map(call => call.toolId),
 			}, {
 				published: [
-					[{ name: SEMANTIC_SEARCH_TOOL_NAME, title: 'Run Tests' }, { name: 'runTask', title: 'Run Task' }],
-					[{ name: SEMANTIC_SEARCH_TOOL_NAME, title: 'Run Tests' }, { name: 'runTask', title: 'Run Task' }, { name: 'appTool', title: 'App Tool' }],
-					[{ name: SEMANTIC_SEARCH_TOOL_NAME, title: 'Run Tests' }, { name: 'runTask', title: 'Run Task' }],
+					[{ name: 'readFile', title: 'Read File' }, { name: 'runTask', title: 'Run Task' }],
+					[{ name: 'readFile', title: 'Read File' }, { name: 'runTask', title: 'Run Task' }, { name: 'appTool', title: 'App Tool' }],
+					[{ name: 'readFile', title: 'Read File' }, { name: 'runTask', title: 'Run Task' }],
 				],
 				invoked: [testRunTaskTool.id, baseTool.id],
 			});
@@ -1848,19 +1783,6 @@ suite('AgentHostClientTools', () => {
 				begun: resources.map(resource => ({ scope: resource.toString(), presentation: undefined })),
 				removed: ['toolUnavailable'],
 			});
-		});
-
-		test('runs an app named semantic_search when the base semantic search tool is absent', async () => {
-			const resource = URI.parse('agent-host-copilot:/session-1');
-			const appTool: IToolData = { ...testRunTaskTool, id: 'mcpApp.tool.search', toolReferenceName: undefined, sessionResource: resource };
-			const { handler, connection, toolsService, appToolsBySession } = createHandlerWithMocks(disposables, [appTool]);
-			appToolsBySession.set(resource, new Map([[SEMANTIC_SEARCH_TOOL_NAME, appTool]]));
-			disposables.add(await handler.provideChatSessionContent(resource, CancellationToken.None));
-			applyRunningClientExecution(connection, buildDefaultChatUri(AgentSession.uri('copilot', 'session-1').toString()), 'turn', {
-				toolCallId: 'app-search', toolName: SEMANTIC_SEARCH_TOOL_NAME, displayName: 'Search', invocationMessage: 'Search', toolInput: '{}',
-			});
-			await connection.whenDispatched(({ action }) => action.type === ActionType.ChatToolCallComplete && action.toolCallId === 'app-search');
-			assert.deepStrictEqual(toolsService.invokedToolCalls.map(call => call.toolId), [appTool.id]);
 		});
 
 		test('maps tool data to protocol definitions', async () => {
@@ -3745,108 +3667,6 @@ suite('AgentHostClientTools', () => {
 				},
 			});
 		}));
-
-		test('maps semantic search to codebase only for Copilot sessions', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-			const invoke = async (sessionType: string, toolCallId: string) => {
-				const isCopilot = sessionType === AGENT_HOST_COPILOT_CLI_SESSION_TYPE || sessionType === REMOTE_COPILOT_CLI_SESSION_TYPE || sessionType === CLOUD_SANDBOX_SESSION_TYPE;
-				const codebaseTool = isCopilot
-					? semanticSearchTool
-					: { ...semanticSearchTool, canRequestPreApproval: true };
-				const { handler, connection, toolsService } = createHandlerWithMocks(
-					disposables,
-					[collidingCodebaseTool, codebaseTool, collidingSemanticSearchTool],
-					undefined,
-					sessionType,
-				);
-				const sessionResource = URI.from({ scheme: sessionType, path: '/session-1' });
-				const backendSession = AgentSession.uri('copilot', 'session-1').toString();
-				await handler.provideChatSessionContent(sessionResource, CancellationToken.None);
-
-				connection.applySessionAction(URI.parse(backendSession), {
-					type: ActionType.SessionInputNeededSet,
-					request: {
-						id: `execution-${toolCallId}`,
-						kind: SessionInputRequestKind.ToolClientExecution,
-						chat: buildSubagentChatUri(backendSession, `task-${toolCallId}`),
-						turnId: `turn-${toolCallId}`,
-						clientId: connection.clientId,
-						toolCall: {
-							status: ToolCallStatus.Running,
-							toolCallId,
-							toolName: SEMANTIC_SEARCH_TOOL_NAME,
-							displayName: 'Semantic Search',
-							invocationMessage: 'Searching',
-							toolInput: '{"query":"tool routing"}',
-							confirmed: ToolCallConfirmationReason.NotNeeded,
-							contributor: { kind: ToolCallContributorKind.Client, clientId: connection.clientId },
-						},
-					},
-				});
-				await timeout(0);
-
-				return toolsService.invokedToolCalls[0]?.toolId;
-			};
-
-			assert.deepStrictEqual(
-				[
-					await invoke(AGENT_HOST_COPILOT_CLI_SESSION_TYPE, 'copilot-semantic'),
-					await invoke(REMOTE_COPILOT_CLI_SESSION_TYPE, 'remote-copilot-semantic'),
-					await invoke(CLOUD_SANDBOX_SESSION_TYPE, 'sandbox-copilot-semantic'),
-					await invoke('agent-host-claude', 'claude-semantic'),
-				],
-				[semanticSearchTool.id, semanticSearchTool.id, semanticSearchTool.id, collidingSemanticSearchTool.id],
-			);
-		}));
-
-		test('renders non-Copilot semantic search as the exact client tool', async () => {
-			const sessionType = 'agent-host-claude';
-			const { handler, connection, toolsService } = createHandlerWithMocks(
-				disposables,
-				[semanticSearchTool, collidingSemanticSearchTool],
-				undefined,
-				sessionType,
-			);
-			const sessionResource = URI.from({ scheme: sessionType, path: '/session-1' });
-			const backendSession = AgentSession.uri('copilot', 'session-1').toString();
-			const chatURI = URI.parse(buildDefaultChatUri(backendSession));
-
-			connection.applySessionAction(chatURI, chatTurnStarted('turn-semantic', 'search', '2025-01-01T00:00:00.000Z'));
-			connection.applySessionAction(chatURI, {
-				type: ActionType.ChatToolCallStart,
-				turnId: 'turn-semantic',
-				toolCallId: 'semantic-call',
-				toolName: SEMANTIC_SEARCH_TOOL_NAME,
-				displayName: 'Semantic Search',
-				contributor: { kind: ToolCallContributorKind.Client, clientId: connection.clientId },
-			});
-			connection.applySessionAction(chatURI, {
-				type: ActionType.ChatToolCallReady,
-				turnId: 'turn-semantic',
-				toolCallId: 'semantic-call',
-				invocationMessage: 'Searching',
-				toolInput: '{"query":"tool routing"}',
-				confirmed: ToolCallConfirmationReason.NotNeeded,
-			});
-
-			await handler.provideChatSessionContent(sessionResource, CancellationToken.None);
-			applyRunningClientExecution(connection, chatURI.toString(), 'turn-semantic', {
-				toolCallId: 'semantic-call',
-				toolName: SEMANTIC_SEARCH_TOOL_NAME,
-				displayName: 'Semantic Search',
-				invocationMessage: 'Searching',
-				toolInput: '{"query":"tool routing"}',
-			});
-			await timeout(0);
-			await timeout(0);
-
-			assert.deepStrictEqual({
-				begun: toolsService.begunToolCalls[0]?.toolId,
-				invoked: toolsService.invokedToolCalls[0]?.toolId,
-			}, {
-				begun: collidingSemanticSearchTool.id,
-				invoked: collidingSemanticSearchTool.id,
-			});
-		});
 
 		test('waits for a late claimant for a client tool that requires chat context', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
 			const { handler, connection, toolsService } = createHandlerWithMocks(disposables, [{ ...testRunTaskTool, requiresChatContext: true }]);

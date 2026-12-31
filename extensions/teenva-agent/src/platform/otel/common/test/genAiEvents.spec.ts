@@ -7,15 +7,11 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import { Event } from '../../../../util/vs/base/common/event';
 import { CopilotChatAttr, GenAiAttr, GenAiOperationName, StdAttr } from '../genAiAttributes';
 import { emitAgentTurnEvent, emitEditFeedbackEvent, emitEditSurvivalEvent, emitInferenceDetailsEvent, emitSessionStartEvent, emitToolCallEvent } from '../genAiEvents';
-import { resolveOTelConfig } from '../otelConfig';
+import { createDefaultOTelConfig } from '../otelConfig';
 import type { IOTelService } from '../otelService';
 
 function createMockOTel(captureContent = false): IOTelService & { emitLogRecord: Mock } {
-	const config = resolveOTelConfig({
-		env: captureContent ? { 'COPILOT_OTEL_ENABLED': 'true', 'COPILOT_OTEL_CAPTURE_CONTENT': 'true' } : { 'COPILOT_OTEL_ENABLED': 'true' },
-		extensionVersion: '1.0.0',
-		sessionId: 'test',
-	});
+	const config = createDefaultOTelConfig({ captureContent });
 	return {
 		_serviceBrand: undefined!,
 		config,

@@ -5,9 +5,8 @@
 
 import { PolicyCategory } from '../../../../../base/common/policy.js';
 import { localize } from '../../../../../nls.js';
-import { AgentHostMcpConnectorsEnabledConfigKey } from '../../../../../platform/agentHost/common/agentHostSchema.js';
 import { IConfigurationChangeEvent, IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
-import { ConfigurationScope, IConfigurationPropertySchema } from '../../../../../platform/configuration/common/configurationRegistry.js';
+import { IConfigurationPropertySchema } from '../../../../../platform/configuration/common/configurationRegistry.js';
 import { ICustomizationMarketplaceService } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceService.js';
 import { affectsCustomizationMarketplaceSources, CustomizationMarketplaceConfiguration, getVisibleCustomizationMarketplaceSources } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
 import { IPluginMarketplaceService } from '../../common/plugins/pluginMarketplaceService.js';
@@ -31,33 +30,6 @@ export const customizationMarketplaceConfigurationProperties = {
 				},
 			},
 		},
-	},
-	[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: {
-		type: 'boolean',
-		tags: ['preview'],
-		description: localize('chat.customizations.copilotConnectors.enabled', "Enables Teenva AI connectors in the unified marketplace and exposes connected connector MCP servers in Chat Customizations and Teenva AI agent sessions."),
-		default: false,
-		scope: ConfigurationScope.APPLICATION,
-		agentHost: { key: AgentHostMcpConnectorsEnabledConfigKey },
-		policy: {
-			name: 'ChatCopilotConnectors',
-			category: PolicyCategory.InteractiveSession,
-			minimumVersion: '1.144',
-			value: policyData => policyData.chat_preview_features_enabled === false ? false : undefined,
-			localization: {
-				description: {
-					key: 'chat.customizations.copilotConnectors.enabled',
-					value: localize('chat.customizations.copilotConnectors.enabled', "Enables Teenva AI connectors in the unified marketplace and exposes connected connector MCP servers in Chat Customizations and Teenva AI agent sessions."),
-				},
-			},
-		},
-	},
-	[CustomizationMarketplaceConfiguration.CopilotConnectorSuggestionsEnabled]: {
-		type: 'boolean',
-		tags: ['experimental'],
-		markdownDescription: localize('chat.customizations.copilotConnectors.suggestions.enabled', "Lets the agent in Teenva AI sessions list Teenva AI connectors and suggest connecting one when a request needs a service it has no tools for. Requires `#chat.customizations.copilotConnectors.enabled#`."),
-		default: false,
-		scope: ConfigurationScope.APPLICATION,
 	},
 	[CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled]: {
 		type: 'boolean',

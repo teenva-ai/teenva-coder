@@ -360,7 +360,7 @@ export type IChatSessionHistoryItem = {
 	isCanceled?: boolean;
 	/**
 	 * Error details for a failed response. Rendered as a proper chat error
-	 * (including the quota-exceeded upgrade affordance), mirroring the live
+	 * mirroring the live
 	 * agent result's `errorDetails`.
 	 */
 	errorDetails?: IChatResponseErrorDetails;

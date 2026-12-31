@@ -144,10 +144,6 @@ export function pathsFromCall(call: LessonToolCall): string[] {
 	return paths;
 }
 
-function sameFile(a: string, b: string): boolean {
-	return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
-}
-
 function scratchPath(file: string): boolean {
 	const base = file.split('/').pop() ?? file;
 	return /^(debug[-_.]|zz[-_]|scratch[-_.])/i.test(base) || /debug[-_.].*\.(ts|js|py)$/i.test(base);
@@ -219,7 +215,6 @@ export class LessonGuard {
 	private readonly changed = new Set<string>();
 	private readonly created = new Set<string>();
 	private readonly refusals = new Map<string, number>();
-	private edited = false;
 	private summaryWritten = false;
 	private checkPassed = false;
 	private finishAccepted = false;
@@ -310,7 +305,6 @@ export class LessonGuard {
 			}
 		}
 		if (EDIT_NAMES.has(name)) {
-			this.edited = true;
 			this.checkPassed = false;
 			this.summaryWritten = false;
 			this.finishAccepted = false;

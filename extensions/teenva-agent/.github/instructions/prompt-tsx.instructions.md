@@ -155,7 +155,7 @@ return (
 - Implement cooperative token usage
 
 ```tsx
-async render(sizing: PromptSizing): Promise<PromptPiece> {
+async render(state: void, sizing: PromptSizing): Promise<PromptPiece> {
 	const content = await this.generateContent(sizing.tokenBudget);
 	return <>{content}</>;
 }

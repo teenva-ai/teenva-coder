@@ -18,7 +18,7 @@ class VSCModelPromptA extends PromptElement<DefaultAgentPromptProps> {
 		const tools = detectToolCapabilities(this.props.availableTools);
 		return <InstructionMessage>
 			<Tag name='parallel_tool_use_instructions'>
-				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible, but do not call semantic_search in parallel.<br />
+				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible.<br />
 				Don't call the run_in_terminal tool multiple times in parallel. Instead, run one command and wait for the output before running the next command.<br />
 				In some cases, like creating multiple files, read multiple files, or doing apply patch for multiple files, you are encouraged to do them in parallel.<br />
 				<br />
@@ -30,7 +30,6 @@ class VSCModelPromptA extends PromptElement<DefaultAgentPromptProps> {
 				- Applying patches to multiple unrelated files<br />
 				<br />
 				Cases NOT to parallelize:<br />
-				- `semantic_search` - NEVER run in parallel with `semantic_search`; always run alone<br />
 				- `run_in_terminal` - NEVER run multiple terminal commands in parallel; wait for each to complete<br />
 				<br />
 				DEPENDENCY RULES:<br />
@@ -55,7 +54,6 @@ class VSCModelPromptA extends PromptElement<DefaultAgentPromptProps> {
 				✅ GOOD - Sequential when required:<br />
 				- Run `npm install` → wait → then run `npm test`<br />
 				- Read file content → analyze → then edit based on content<br />
-				- Semantic search for context → wait → then read specific files<br />
 				<br />
 				❌ BAD<br />
 				- Running too many calls in parallel (over 5 in one batch)<br />
@@ -182,7 +180,7 @@ class VSCModelPromptB extends PromptElement<DefaultAgentPromptProps> {
 		const tools = detectToolCapabilities(this.props.availableTools);
 		return <InstructionMessage>
 			<Tag name='parallel_tool_use_instructions'>
-				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible, but do not call semantic_search in parallel.<br />
+				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible.<br />
 				Don't call the run_in_terminal tool multiple times in parallel. Instead, run one command and wait for the output before running the next command.<br />
 				In some cases, like creating multiple files, read multiple files, or doing apply patch for multiple files, you are encouraged to do them in parallel.<br />
 				<br />
@@ -194,7 +192,6 @@ class VSCModelPromptB extends PromptElement<DefaultAgentPromptProps> {
 				- Applying patches to multiple unrelated files<br />
 				<br />
 				Cases NOT to parallelize:<br />
-				- `semantic_search` - NEVER run in parallel with `semantic_search`; always run alone<br />
 				- `run_in_terminal` - NEVER run multiple terminal commands in parallel; wait for each to complete<br />
 				<br />
 				DEPENDENCY RULES:<br />
@@ -219,7 +216,6 @@ class VSCModelPromptB extends PromptElement<DefaultAgentPromptProps> {
 				✅ GOOD - Sequential when required:<br />
 				- Run `npm install` → wait → then run `npm test`<br />
 				- Read file content → analyze → then edit based on content<br />
-				- Semantic search for context → wait → then read specific files<br />
 				<br />
 				❌ BAD - Exceeding parallel limits:<br />
 				- Running too many calls in parallel (over 5 in one batch)<br />
@@ -275,7 +271,7 @@ class VSCModelPromptC extends PromptElement<DefaultAgentPromptProps> {
 		const tools = detectToolCapabilities(this.props.availableTools);
 		return <InstructionMessage>
 			<Tag name='parallel_tool_use_instructions'>
-				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible, but do not call semantic_search in parallel.<br />
+				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible.<br />
 				Don't call the run_in_terminal tool multiple times in parallel. Instead, run one command and wait for the output before running the next command.<br />
 				In some cases, like creating multiple files, read multiple files, or doing apply patch for multiple files, you are encouraged to do them in parallel.<br />
 				<br />
@@ -287,7 +283,6 @@ class VSCModelPromptC extends PromptElement<DefaultAgentPromptProps> {
 				- Applying patches to multiple unrelated files<br />
 				<br />
 				Cases NOT to parallelize:<br />
-				- `semantic_search` - NEVER run in parallel with `semantic_search`; always run alone<br />
 				- `run_in_terminal` - NEVER run multiple terminal commands in parallel; wait for each to complete<br />
 				<br />
 				DEPENDENCY RULES:<br />
@@ -312,7 +307,6 @@ class VSCModelPromptC extends PromptElement<DefaultAgentPromptProps> {
 				✅ GOOD - Sequential when required:<br />
 				- Run `npm install` → wait → then run `npm test`<br />
 				- Read file content → analyze → then edit based on content<br />
-				- Semantic search for context → wait → then read specific files<br />
 				<br />
 				❌ BAD<br />
 				- Running too many calls in parallel (over 5 in one batch)<br />
@@ -457,7 +451,7 @@ class VSCModelPromptD extends PromptElement<DefaultAgentPromptProps> {
 			<br />
 			<Tag name='parallel_tool_use_instructions'>
 				The `multi_tool_use` wrapper may not be available in every environment. If it is available, follow the parallel tool use instructions below.<br />
-				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible, but do not call semantic_search in parallel.<br />
+				Using `multi_tool_use` to call multiple tools in parallel is ENCOURAGED. If you think running multiple tools can answer the user's question, prefer calling them in parallel whenever possible.<br />
 				Don't call the run_in_terminal tool multiple times in parallel. Instead, run one command and wait for the output before running the next command.<br />
 				In some cases, like creating multiple files, read multiple files, or doing apply patch for multiple files, you are encouraged to do them in parallel.<br />
 				<br />
@@ -469,7 +463,6 @@ class VSCModelPromptD extends PromptElement<DefaultAgentPromptProps> {
 				- Applying patches to multiple unrelated files<br />
 				<br />
 				Cases NOT to parallelize:<br />
-				- `semantic_search` - NEVER run in parallel with `semantic_search`; always run alone<br />
 				- `run_in_terminal` - NEVER run multiple terminal commands in parallel; wait for each to complete<br />
 				<br />
 				DEPENDENCY RULES:<br />
@@ -494,7 +487,6 @@ class VSCModelPromptD extends PromptElement<DefaultAgentPromptProps> {
 				✅ GOOD - Sequential when required:<br />
 				- Run `npm install` → wait → then run `npm test`<br />
 				- Read file content → analyze → then edit based on content<br />
-				- Semantic search for context → wait → then read specific files<br />
 				<br />
 				❌ BAD<br />
 				- Running too many calls in parallel (over 5 in one batch)<br />

@@ -57,7 +57,7 @@ interface IImageSize {
 
 /** A chat background as reported to the model. */
 type ChatBackgroundOutput =
-	| { readonly kind: 'none' | SessionsChatBackgroundPreset; readonly layout?: ChatBackgroundImageLayout }
+	| { readonly kind: 'none' | SessionsChatBackgroundPreset }
 	| { readonly kind: 'image'; readonly image: string; readonly layout: ChatBackgroundImageLayout; readonly width?: number; readonly height?: number };
 
 /** An error the model can act on. Its message is returned to the model as is. */
@@ -90,7 +90,7 @@ export class SetChatBackgroundTool implements IToolImpl {
 			icon: Codicon.paintcan,
 			displayName: localize('setChatBackground.displayName', "Set Chat Background"),
 			userDescription: localize('setChatBackground.userDescription', "Set the chat background of the Agents window to an image or a pattern"),
-			modelDescription: `Set or remove the chat background in the Agents window, or change its image layout. Applies an existing image file or a built-in background (Codicons, Koi Light, or Koi Dark); does not generate images.
+			modelDescription: `Set or remove the chat background in the Agents window, or change its image layout. Applies an existing image file or a built-in background (Codicons); does not generate images.
 
 Use an absolute image path or one relative to the invoking chat's working directory. Call this tool only after the tool that writes or converts the image has finished, never in the same parallel batch. Supports ${chatBackgroundImageExtensions.join(', ')} up to ${MAX_IMAGE_SIZE / (1024 * 1024)} MB. Images are copied into VS Code storage.
 
@@ -110,12 +110,12 @@ Changes persist across chats for the active color scheme, leaving the other sche
 					preset: {
 						type: 'string',
 						enum: [...chatBackgroundPresets],
-						description: '"codicons" for a theme-aware pattern of VS Code icons, "koi-light" or "koi-dark" for an animated ASCII koi pond, "none" to remove the background. Not combined with image. Only the Koi presets use layout.',
+						description: '"codicons" for a theme-aware pattern of VS Code icons, "none" to remove the background. Not combined with image.',
 					},
 					layout: {
 						type: 'string',
 						enum: [...chatBackgroundImageLayoutValues],
-						description: 'How the image or Koi preset is laid out: repeat tiles it, stretch fills the chat, and the others place it once at its original size. Pass it alone to change the layout of the current one.',
+						description: 'How the image is laid out: repeat tiles it, stretch fills the chat, and the others place it once at its original size. Pass it alone to change the layout of the current one.',
 					},
 				},
 			},
@@ -207,11 +207,7 @@ Changes persist across chats for the active color scheme, leaving the other sche
 					message = localize('setChatBackground.result.preset', "Set the chat background to {0}", getChatBackgroundPresetLabel(preparedInput.preset));
 				}
 				if (preparedInput.layout) {
-					if (preparedInput.preset === 'none' || preparedInput.preset === 'codicons') {
-						notes.push('"layout" was ignored because only images and the Koi presets have a layout.');
-					} else {
-						await this.backgroundService.setBackgroundImageLayout(preparedInput.layout, 'agent', true, theme);
-					}
+					notes.push('"layout" was ignored because only images have a layout.');
 				}
 				break;
 			case 'image': {
@@ -423,9 +419,6 @@ Changes persist across chats for the active color scheme, leaving the other sche
 		}
 		if (background.kind === 'codicons') {
 			return { kind: 'codicons' };
-		}
-		if (background.preset) {
-			return { kind: background.preset, layout: this.backgroundService.getBackgroundImageLayout(colorScheme) };
 		}
 		return {
 			kind: 'image',

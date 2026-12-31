@@ -201,7 +201,6 @@ suite('AgentHostPolicyReadiness', () => {
 
 	test('shared editor controls and out-of-scope provider gates are not reported as Copilot gaps', () => {
 		assert.deepStrictEqual(getAgentHostPolicyGaps(configuration({
-			AgentsVoice: false,
 			DictationEnabled: false,
 			DictationLLMCleanup: false,
 			DictationModel: 'model',

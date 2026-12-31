@@ -18,12 +18,12 @@ import { Command } from '../../../../../../editor/common/languages.js';
 const $ = dom.$;
 
 /** Whether the commands of what is drawn for `context` can be run. Those of a restored response can't, as it can come from an imported file. */
-export function areChatCommandsEnabled(context: IChatContentPartRenderContext): boolean {
+function areChatCommandsEnabled(context: IChatContentPartRenderContext): boolean {
 	return !isResponseVM(context.element) || !context.element.isStale;
 }
 
 /** A button that runs a command of a response, or that only says it is not available when `enabled` is not set. It is disposed with `store`. */
-export function renderChatCommandButton(container: HTMLElement, command: Command, enabled: boolean, secondary: boolean | undefined, commandService: ICommandService, store: DisposableStore): Button {
+function renderChatCommandButton(container: HTMLElement, command: Command, enabled: boolean, secondary: boolean | undefined, commandService: ICommandService, store: DisposableStore): Button {
 	const tooltip = enabled ?
 		command.tooltip :
 		localize('commandButtonDisabled', "Button not available in restored chat");
@@ -54,7 +54,7 @@ export class ChatCommandButtonContentPart extends Disposable implements IChatCon
 		const enabled = areChatCommandsEnabled(context);
 
 		// Render the primary button
-		renderChatCommandButton(this.domNode, commandButton.command, enabled, commandButton.secondary, this.commandService, this._store);
+		renderChatCommandButton(this.domNode, commandButton.command, enabled, false, this.commandService, this._store);
 
 		// Render additional buttons if any
 		if (commandButton.additionalCommands) {

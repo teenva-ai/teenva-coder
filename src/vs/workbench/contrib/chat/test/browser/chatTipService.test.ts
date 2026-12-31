@@ -235,7 +235,7 @@ suite('ChatTipService', () => {
 
 	test('prefers a contextual provider tip over the catalog tip', () => {
 		const service = createService();
-		const contextualTip: IChatTip = { id: 'connectorRecommendation.linear', content: new MarkdownString('Linear') };
+		const contextualTip: IChatTip = { id: 'contextualTip.linear', content: new MarkdownString('Linear') };
 		testDisposables.add(service.registerTipProvider({
 			onDidChange: Event.None,
 			provideTip: () => contextualTip,
@@ -327,7 +327,7 @@ suite('ChatTipService', () => {
 		const disabledService = createService(true, false);
 		testDisposables.add(disabledService.registerTipProvider({
 			onDidChange: Event.None,
-			provideTip: () => ({ id: 'connectorRecommendation.linear', content: new MarkdownString('Linear') }),
+			provideTip: () => ({ id: 'contextualTip.linear', content: new MarkdownString('Linear') }),
 			dismissTip: () => { },
 		}));
 		const disabledTip = disabledService.getWelcomeTip(contextKeyService);
@@ -335,7 +335,7 @@ suite('ChatTipService', () => {
 		const hiddenService = createService();
 		testDisposables.add(hiddenService.registerTipProvider({
 			onDidChange: Event.None,
-			provideTip: () => ({ id: 'connectorRecommendation.notion', content: new MarkdownString('Notion') }),
+			provideTip: () => ({ id: 'contextualTip.notion', content: new MarkdownString('Notion') }),
 			dismissTip: () => { },
 		}));
 		hiddenService.hideTipsForSession();
@@ -349,7 +349,7 @@ suite('ChatTipService', () => {
 		const dismissed: string[] = [];
 		const provider: IChatTipProvider = {
 			onDidChange: Event.None,
-			provideTip: () => ({ id: 'connectorRecommendation.linear', content: new MarkdownString('Linear') }),
+			provideTip: () => ({ id: 'contextualTip.linear', content: new MarkdownString('Linear') }),
 			dismissTip: id => dismissed.push(id),
 		};
 		testDisposables.add(service.registerTipProvider(provider));
@@ -357,7 +357,7 @@ suite('ChatTipService', () => {
 
 		service.dismissTip();
 
-		assert.deepStrictEqual(dismissed, ['connectorRecommendation.linear']);
+		assert.deepStrictEqual(dismissed, ['contextualTip.linear']);
 	});
 
 	test('clears dismissed tips through contextual providers', () => {
@@ -409,8 +409,8 @@ suite('ChatTipService', () => {
 	test('navigates contextual provider tips', () => {
 		const service = createService();
 		const tips = [
-			{ id: 'connectorRecommendation.linear', content: new MarkdownString('Linear') },
-			{ id: 'connectorRecommendation.notion', content: new MarkdownString('Notion') },
+			{ id: 'contextualTip.linear', content: new MarkdownString('Linear') },
+			{ id: 'contextualTip.notion', content: new MarkdownString('Notion') },
 		];
 		let index = 0;
 		const navigated: string[] = [];
@@ -437,9 +437,9 @@ suite('ChatTipService', () => {
 			navigated,
 		}, {
 			hasMultipleTips: true,
-			next: 'connectorRecommendation.notion',
-			previous: 'connectorRecommendation.linear',
-			navigated: ['connectorRecommendation.notion', 'connectorRecommendation.linear'],
+			next: 'contextualTip.notion',
+			previous: 'contextualTip.linear',
+			navigated: ['contextualTip.notion', 'contextualTip.linear'],
 		});
 	});
 

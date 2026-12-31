@@ -39,8 +39,6 @@ import { IConfigurationService } from '../../../../../platform/configuration/com
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { IDiffEditorOptionsService, SESSIONS_DIFF_EDITOR_WORD_WRAP_SETTING, SESSIONS_EDITOR_WORD_WRAP_SETTING, SessionsDiffViewModeContext, SessionsWordWrap } from '../../../../../workbench/services/editor/common/diffEditorOptionsService.js';
 import { ActiveEditorContext, AuxiliaryBarVisibleContext, IsAuxiliaryWindowContext, IsSessionsWindowContext, IsTopRightEditorGroupContext, MainEditorAreaVisibleContext, TextCompareEditorActiveContext } from '../../../../../workbench/common/contextkeys.js';
-import { ChatPetAchievementId, ChatPetAchievementIds } from '../../../../../workbench/contrib/chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../../workbench/contrib/chat/browser/chatPetService.js';
 import { TEXT_FILE_EDITOR_ID } from '../../../../../workbench/contrib/files/common/files.js';
 import { OpenMultiDiffEditorLayoutDebugAction } from '../../../../../workbench/contrib/multiDiffEditor/browser/actions.js';
 import { MultiDiffEditorFileListAvailableContext, MultiDiffEditorFilesViewAndPositionMenu } from '../../../../../workbench/contrib/multiDiffEditor/common/multiDiffEditor.js';
@@ -65,7 +63,7 @@ import { activeSessionCIFixRequested, hasActiveSessionFailedCIChecks } from '../
 import { CustomViewVisibleContext } from '../../../../common/agentsWindowContextKeys.js';
 import { SessionChangesEditor } from '../../../../../workbench/contrib/sessionChanges/browser/sessionChangesEditor.js';
 import { MultiDiffEditor } from '../../../../../workbench/contrib/multiDiffEditor/browser/multiDiffEditor.js';
-import { CHANGES_HEADER_ACTIONS_ID, ChangesPickerActionItem, ChangesPickerSummary, isChangesActionsWorkspaceReady, unlockChatPetCreatePullRequestAchievement } from '../../../../../workbench/contrib/sessionChanges/browser/changesView.js';
+import { CHANGES_HEADER_ACTIONS_ID, ChangesPickerActionItem, ChangesPickerSummary, isChangesActionsWorkspaceReady } from '../../../../../workbench/contrib/sessionChanges/browser/changesView.js';
 import { SessionsChangesAccessibilityHelp } from '../../../../../workbench/contrib/sessionChanges/browser/sessionsChangesAccessibilityHelp.js';
 import '../../browser/changesViewActions.js';
 import '../../../../browser/layoutActions.js';
@@ -228,34 +226,6 @@ suite('Changes View Actions', () => {
 
 		test('does nothing for a session that is not shown instead of using the active session', async () => {
 			assert.deepStrictEqual(await openChanges(URI.parse('test-session:/gone'), []), []);
-		});
-	});
-
-	test('Create PR button actions unlock Ship it without drafts or updates', () => {
-		const attemptedUnlocks: ChatPetAchievementId[] = [];
-		const chatPetService = new class extends mock<IChatPetService>() {
-			override unlockAchievement(id: ChatPetAchievementId): boolean {
-				attemptedUnlocks.push(id);
-				return true;
-			}
-		}();
-
-		const results = [
-			'create-pr',
-			'create-pr-auto-merge',
-			'create-pr-auto-squash',
-			'create-pr-auto-rebase',
-			'create-pr-agent-merge',
-			'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR',
-			'workbench.action.agentSessions.runSkill.createPR',
-			'create-draft-pr',
-			'workbench.action.agentSessions.runSkill.createDraftPR',
-			'workbench.action.agentSessions.runSkill.updatePR',
-		].map(actionId => unlockChatPetCreatePullRequestAchievement(actionId, chatPetService));
-
-		assert.deepStrictEqual({ results, attemptedUnlocks }, {
-			results: [true, true, true, true, true, true, true, false, false, false],
-			attemptedUnlocks: Array(7).fill(ChatPetAchievementIds.CreatePullRequest),
 		});
 	});
 

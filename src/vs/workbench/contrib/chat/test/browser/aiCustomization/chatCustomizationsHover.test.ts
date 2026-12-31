@@ -555,8 +555,8 @@ suite('Chat customizations hover', () => {
 			arguments: opened.map(href => JSON.parse(decodeURIComponent(href.split('?')[1]))),
 			trusted: typeof content.isTrusted === 'object' && content.isTrusted.enabledCommands?.includes(McpCommandIds.AuthenticateAgentHostServer),
 		}, {
-			label: 'GitHub (Connector)',
-			tooltip: 'Sign In to GitHub (Connector)',
+			label: 'GitHub',
+			tooltip: 'Sign In to GitHub',
 			commands: [`command:${McpCommandIds.AuthenticateAgentHostServer}`],
 			arguments: [[resource.toJSON(), serverId]],
 			trusted: true,

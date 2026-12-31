@@ -13,7 +13,7 @@ import { createDecorator } from '../../instantiation/common/instantiation.js';
 import { URI } from '../../../base/common/uri.js';
 import type { AgentModelCallFinishedOutcome, AgentSubagentKind, AgentSubagentTaskModelSource, IAgent, IAgentPrewarmClaim, IAgentTelemetryContext, IAgentTokenUsageSummary, IAgentTurnDiagnosticSnapshot, IAgentTurnTokenUsage, IAgentTurnInteraction } from '../common/agent.js';
 import type { SessionMode } from '../common/agentHostSchema.js';
-import { type AgentHostPrewarmSkipReason, type CodexModelProvider, createUnknownAgentHostClientTelemetryContext, type AgentHostProviderSendStage, type IAgentHostClientTelemetryContext, type IAgentProviderSendStageRecorder, type IAgentProviderTurnTelemetryContext } from '../common/agentHostTelemetry.js';
+import { type AgentHostPrewarmSkipReason, createUnknownAgentHostClientTelemetryContext, type AgentHostProviderSendStage, type IAgentHostClientTelemetryContext, type IAgentProviderSendStageRecorder, type IAgentProviderTurnTelemetryContext } from '../common/agentHostTelemetry.js';
 import { AgentHostClientType } from '../common/agentHostClientInfo.js';
 import { IAgentHostClientConnectionService } from './agentHostClientConnectionService.js';
 import { ILogService, LogLevel } from '../../log/common/log.js';
@@ -23,7 +23,7 @@ import { canRefineContributor, toolSourceKindFromContributor } from './shared/to
 import type { McpServerSource } from '../common/meta/mcpCustomizationMeta.js';
 import { SessionInputRequestKind } from '../common/state/protocol/state.js';
 import { isSubagentSession, type ITurnTokenTotal, type ToolCallContributor } from '../common/state/sessionState.js';
-import { IAgentHostTelemetryReporter, type AgentHostInitiatorClientConnectionState, type AgentHostMessageOriginTelemetryKind, type AgentHostModelSelectionKind, type AgentHostModelTelemetryKind, type IAgentHostFusionTurnTelemetry, type AgentHostProviderDiagnosticState, type AgentHostTelemetryReporter, type AgentHostTurnFailureStage, type AgentHostTurnHangReason, type AgentHostTurnResult, type AgentHostTurnSendStage, type IAgentHostTurnCompletedReport, type IAgentHostTurnFailure, type IAgentHostTurnHungReport } from './agentHostTelemetryReporter.js';
+import { IAgentHostTelemetryReporter, type AgentHostInitiatorClientConnectionState, type AgentHostMessageOriginTelemetryKind, type AgentHostModelSelectionKind, type AgentHostModelTelemetryKind, type AgentHostProviderDiagnosticState, type AgentHostTelemetryReporter, type AgentHostTurnFailureStage, type AgentHostTurnHangReason, type AgentHostTurnResult, type AgentHostTurnSendStage, type IAgentHostTurnCompletedReport, type IAgentHostTurnFailure, type IAgentHostTurnHungReport } from './agentHostTelemetryReporter.js';
 
 /**
  * How long a turn must go without any observed activity before the watchdog
@@ -44,16 +44,6 @@ const MAX_HANG_CHECK_WINDOWS = 6;
 
 /** Sentinel `lastActivityKind` for a turn that never produced any activity. */
 export const TURN_ACTIVITY_NONE = 'none';
-
-/**
- * A HydraFusion phase chat presents part of its root turn: the root turn owns the
- * phase's model calls, cost and duration, and `agentHost.fusionPhaseCompleted` reports
- * the phase itself. Its tracked turn only gives tool-call and input-request telemetry
- * the phase's model and kind, so it is never reported as a turn or watched for hangs.
- */
-function isPresentationOnlyTurn(timing: { readonly subagentKind: AgentSubagentKind | undefined }): boolean {
-	return timing.subagentKind === 'fusionPhase';
-}
 
 /** Identity of a tool call that has started but not yet completed. */
 interface IInFlightToolCall {
@@ -90,8 +80,6 @@ interface ITurnTiming {
 	readonly rootTiming: IRootTurnTiming | undefined;
 	model: string | undefined;
 	modelTelemetryKind: AgentHostModelTelemetryKind | undefined;
-	/** The Auto tier the turn was sent with and the HydraFusion model that routed it, when known. */
-	fusion: IAgentHostFusionTurnTelemetry;
 	readonly selectedModel: string | undefined;
 	readonly selectedModelTelemetryKind: AgentHostModelTelemetryKind | undefined;
 	readonly modelSelectionKind: AgentHostModelSelectionKind;
@@ -104,7 +92,6 @@ interface ITurnTiming {
 	readonly clientContext: IAgentHostClientTelemetryContext;
 	telemetryContext: IAgentTelemetryContext | undefined;
 	providerTelemetryContext: IAgentProviderTurnTelemetryContext | undefined;
-	codexModelProvider?: CodexModelProvider;
 	readonly initiatorClientId: string | undefined;
 	readonly completedModelCallIds: Set<string>;
 	readonly finishedModelCallIds: Set<string>;
@@ -205,8 +192,6 @@ export interface IAgentHostTurnTracker extends IDisposable {
 	turnBlocked(session: string, turnId: string, requestId: string, kind: SessionInputRequestKind, toolCallId: string | undefined): void;
 	turnUnblocked(session: string, requestId: string): void;
 	updateModel(session: string, turnId: string, model: string, modelTelemetryKind: AgentHostModelTelemetryKind): void;
-	/** Records the turn's Auto tier or the HydraFusion model that routed it; unset fields are kept. */
-	updateFusionTelemetry(session: string, turnId: string, fusion: IAgentHostFusionTurnTelemetry): void;
 	updateBilledNanoAiu(session: string, turnId: string, billedNanoAiu: number | undefined): void;
 	updateDirectUsage(session: string, turnId: string, tokenTotals: readonly ITurnTokenTotal[] | undefined, billedNanoAiu: number | undefined): void;
 	modelCallCompleted(session: string, turnId: string, modelCallId: string): void;
@@ -215,7 +200,6 @@ export interface IAgentHostTurnTracker extends IDisposable {
 	getModelTelemetryContext(session: string, turnId: string): { model: string | undefined; modelTelemetryKind: AgentHostModelTelemetryKind | undefined } | undefined;
 	getClientTelemetryContext(session: string, turnId: string): IAgentHostClientTelemetryContext | undefined;
 	getTelemetryContext(session: string, turnId: string): IAgentTelemetryContext | undefined;
-	setCodexModelProvider(session: string, turnId: string, provider: CodexModelProvider): void;
 	/** Records that the turn's send used a pre-warmed provider session (with how it found it), or, with a reason, that it discarded one. */
 	markPrewarmedSession(session: string, turnId: string, discardReason: string | undefined, claim?: IAgentPrewarmClaim): void;
 	/** Records why the turn's send found no pre-warmed provider session to claim or discard. */
@@ -311,7 +295,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 			rootTiming,
 			model,
 			modelTelemetryKind,
-			fusion: {},
 			selectedModel: model,
 			selectedModelTelemetryKind: modelTelemetryKind,
 			modelSelectionKind,
@@ -678,17 +661,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 		}
 	}
 
-	updateFusionTelemetry(session: string, turnId: string, fusion: IAgentHostFusionTurnTelemetry): void {
-		const timing = this._turnTimings.get(this._key(session, turnId));
-		if (timing) {
-			timing.fusion = {
-				autoTier: fusion.autoTier ?? timing.fusion.autoTier,
-				fusionModel: fusion.fusionModel ?? timing.fusion.fusionModel,
-				modelRouterOutcome: fusion.modelRouterOutcome ?? timing.fusion.modelRouterOutcome,
-			};
-		}
-	}
-
 	updateBilledNanoAiu(session: string, turnId: string, billedNanoAiu: number | undefined): void {
 		const usage = this._turnUsages.get(this._key(session, turnId));
 		if (usage && typeof billedNanoAiu === 'number' && Number.isFinite(billedNanoAiu) && billedNanoAiu >= 0) {
@@ -754,13 +726,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 		return this._turnTimings.get(this._key(session, turnId))?.telemetryContext;
 	}
 
-	setCodexModelProvider(session: string, turnId: string, provider: CodexModelProvider): void {
-		const timing = this._turnTimings.get(this._key(session, turnId));
-		if (timing?.agent.id === 'codex') {
-			timing.codexModelProvider = provider;
-		}
-	}
-
 	markPrewarmedSession(session: string, turnId: string, discardReason: string | undefined, claim?: IAgentPrewarmClaim): void {
 		const timing = this._turnTimings.get(this._key(session, turnId));
 		if (timing) {
@@ -817,10 +782,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 		if (!timing) {
 			return false;
 		}
-		if (isPresentationOnlyTurn(timing)) {
-			this._disposeTurn(key, timing);
-			return true;
-		}
 		// Close the open stage first so its duration is sampled no later than
 		// `totalTime`. A turn can end mid-stage (a failed checkpoint, a cancel
 		// during model selection), and sampling the other way round lets a clock
@@ -862,7 +823,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 			clientContext: timing.clientContext,
 			telemetryContext: timing.telemetryContext,
 			providerTelemetryContext: timing.providerTelemetryContext,
-			codexModelProvider: timing.codexModelProvider,
 			provider: timing.agent.id,
 			session: timing.session,
 			owner: timing.owner,
@@ -886,7 +846,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 			model: timing.model,
 			modelTelemetryKind: timing.modelTelemetryKind,
 			modelSelectionKind: timing.modelSelectionKind,
-			...timing.fusion,
 			permissionLevel: timing.permissionLevel,
 			interactionMode: timing.interactionMode,
 			messageOriginKind: timing.messageOriginKind,
@@ -921,7 +880,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 				hangReportCount: timing.hangReportCount,
 				totalTimeMs: totalTime,
 				timeAfterHangMs,
-				...timing.fusion,
 			});
 		}
 		for (const summary of summaries ?? []) {
@@ -997,10 +955,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 	}
 
 	private _armHangWatchdog(key: string): void {
-		const timing = this._turnTimings.get(key);
-		if (timing && isPresentationOnlyTurn(timing)) {
-			return;
-		}
 		this._hangWatchdogs.set(key, disposableTimeout(() => this._onHangWatchdogFired(key), TURN_HANG_THRESHOLD_MS));
 	}
 
@@ -1049,7 +1003,6 @@ export class AgentHostTurnTracker extends Disposable implements IAgentHostTurnTr
 				model: timing.model,
 				modelTelemetryKind: timing.modelTelemetryKind,
 				modelSelectionKind: timing.modelSelectionKind,
-				...timing.fusion,
 				permissionLevel: timing.permissionLevel,
 			};
 			this._reporter.turnHung(report);

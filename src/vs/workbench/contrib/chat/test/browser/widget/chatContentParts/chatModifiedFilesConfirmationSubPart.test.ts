@@ -14,7 +14,6 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../../ba
 import { agentHostAuthority, toAgentHostContentUri, toAgentHostUri } from '../../../../../../../platform/agentHost/common/agentHostUri.js';
 import { workbenchInstantiationService } from '../../../../../../test/browser/workbenchTestServices.js';
 import { IEditorService } from '../../../../../../services/editor/common/editorService.js';
-import { IChatPetService } from '../../../../browser/chatPetService.js';
 import { IChatToolRiskAssessmentService } from '../../../../browser/tools/chatToolRiskAssessmentService.js';
 import { IChatContentPartRenderContext } from '../../../../browser/widget/chatContentParts/chatContentParts.js';
 import { ChatMarkdownAnchorService, IChatMarkdownAnchorService } from '../../../../browser/widget/chatContentParts/chatMarkdownAnchorService.js';
@@ -37,7 +36,6 @@ suite('ChatModifiedFilesConfirmationSubPart', () => {
 				instantiationService.stub(IChatMarkdownAnchorService, store.add(new ChatMarkdownAnchorService()));
 				instantiationService.stub(ILanguageModelToolsService, { getTool: () => undefined });
 				instantiationService.stub(IChatToolRiskAssessmentService, { isEnabled: () => false });
-				instantiationService.stub(IChatPetService, { unlockAchievement: () => false });
 				const opened = new DeferredPromise<void>();
 				const openEditor = sinon.stub(instantiationService.get(IEditorService), 'openEditor').callsFake(async () => {
 					opened.complete();
@@ -109,7 +107,6 @@ suite('ChatModifiedFilesConfirmationSubPart', () => {
 		instantiationService.stub(IChatMarkdownAnchorService, store.add(new ChatMarkdownAnchorService()));
 		instantiationService.stub(ILanguageModelToolsService, { getTool: () => undefined });
 		instantiationService.stub(IChatToolRiskAssessmentService, { isEnabled: () => false });
-		instantiationService.stub(IChatPetService, { unlockAchievement: () => false });
 		const invocation = new ChatToolInvocation({
 			confirmationMessages: {
 				title: 'Edit file?',

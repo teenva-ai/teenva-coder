@@ -2331,7 +2331,7 @@ suite('Sessions - Chat View', () => {
 		assert.deepStrictEqual({ forwarded, isVisible: isVisible.get() }, { forwarded: [false, true], isVisible: false });
 	});
 
-	test('forwards new chat visibility to the aquarium host', () => {
+	test('forwards new chat visibility to the composer host', () => {
 		const forwarded: boolean[] = [];
 		const isVisible = observableValue(disposables, true);
 		const view: NewChatView = Object.assign(Object.create(NewChatView.prototype), {
@@ -2344,7 +2344,7 @@ suite('Sessions - Chat View', () => {
 		view.setVisible(false);
 		view.setVisible(true);
 
-		assert.deepStrictEqual({ forwarded, petHostVisible: isVisible.get() }, { forwarded: [false, true], petHostVisible: true });
+		assert.deepStrictEqual({ forwarded, hostVisible: isVisible.get() }, { forwarded: [false, true], hostVisible: true });
 	});
 
 	test('hides the phone combined picker label when compact', () => {
@@ -2602,7 +2602,7 @@ suite('Sessions - Chat View', () => {
 		});
 	});
 
-	test('does not forward aquarium visibility to the peer chat composer', () => {
+	test('does not require host visibility forwarding on the peer chat composer', () => {
 		const isVisible = observableValue(disposables, true);
 		const view: NewChatView = Object.assign(Object.create(NewChatView.prototype), {
 			_isVisibleObs: isVisible,
@@ -2648,15 +2648,14 @@ suite('Sessions - Chat View', () => {
 		assert.deepStrictEqual(states, [true, false, true, false, true, false, true, false]);
 	});
 
-	test('configures the peer chat composer with its own chat, repository controls and pet platform', () => {
+	test('configures the peer chat composer with its own chat and repository controls', () => {
 		let inputOptions: INewChatComposerInputOptions | undefined;
 		const repositoryControls = { visible: constObservable(true), dispose: () => { } };
-		const petPlatform = dom.$('a.action-label');
 		const input = Object.assign(Object.create(SharedChatInputComposer.prototype), { dispose: () => { }, getDraft: () => ({ inputText: '', attachments: [] }) }) as SharedChatInputComposer;
 		const instantiationService = new class extends mock<IInstantiationService>() {
 			override createInstance = ((ctor: unknown, options: INewChatComposerInputOptions) => {
 				if (ctor === NestedChatWorkspaceControls) {
-					return { reset: () => { }, dispose: () => { }, renderRepositoryControls: () => repositoryControls, getChatPetPlatformElements: () => [petPlatform], onDidChangeChatPetPlatform: VSCodeEvent.None };
+					return { reset: () => { }, dispose: () => { }, renderRepositoryControls: () => repositoryControls };
 				}
 				assert.strictEqual(ctor, SharedChatInputComposer);
 				inputOptions = options;
@@ -2694,8 +2693,7 @@ suite('Sessions - Chat View', () => {
 			beforeChat,
 			chat: inputOptions?.chat?.get()?.resource.toString(),
 			repositoryControls: typeof renderRepositoryControls === 'function' ? renderRepositoryControls(dom.$('div'), getDefaultHoverDelegate('element')) : renderRepositoryControls,
-			petPlatform: inputOptions?.getChatPetPlatformElements?.(),
-		}, { beforeChat: undefined, chat: 'chat:/composer', repositoryControls, petPlatform: [petPlatform] });
+		}, { beforeChat: undefined, chat: 'chat:/composer', repositoryControls });
 	});
 
 	suite('unsent peer chat drafts', () => {
@@ -2858,37 +2856,22 @@ suite('Sessions - Chat View', () => {
 		});
 	});
 
-	test('uses a still koi background for reduced motion and preserves user image behavior', () => {
+	test('applies the user image background', () => {
 		const workbench = dom.$('.monaco-workbench.agent-sessions-workbench');
 		const part = dom.append(workbench, dom.$('.part.sessionspart'));
 		dom.getWindow(workbench).document.body.appendChild(workbench);
 		disposables.add(toDisposable(() => workbench.remove()));
 		const renderer = disposables.add(new SessionsChatBackgroundRenderer(part));
-		const imageBackground = {
+		renderer.setBackground({
 			kind: 'image',
-			backgroundImage: 'url("file:///textures/koi-dark.webp")',
-			backgroundImageReducedMotion: 'url("file:///textures/koi-dark-static.webp")',
+			backgroundImage: 'url("file:///textures/user.gif")',
 			backgroundRepeat: 'no-repeat',
 			backgroundSize: 'auto',
 			backgroundPosition: 'center center',
-		} as const;
-		renderer.setBackground(imageBackground);
-		const backgroundLayer = part.querySelector<HTMLElement>(':scope > .sessions-chat-background');
-		const readImage = () => backgroundLayer ? dom.getWindow(backgroundLayer).getComputedStyle(backgroundLayer).backgroundImage : undefined;
-		const animated = readImage();
-		workbench.classList.add('monaco-reduce-motion');
-		const reducedMotion = readImage();
-		workbench.classList.remove('monaco-reduce-motion');
-		const restored = readImage();
-		workbench.classList.add('monaco-reduce-motion');
-		renderer.setBackground({ ...imageBackground, backgroundImage: 'url("file:///textures/user.gif")', backgroundImageReducedMotion: undefined });
-
-		assert.deepStrictEqual({ animated, reducedMotion, restored, userImage: readImage() }, {
-			animated: 'url("file:///textures/koi-dark.webp")',
-			reducedMotion: 'url("file:///textures/koi-dark-static.webp")',
-			restored: 'url("file:///textures/koi-dark.webp")',
-			userImage: 'url("file:///textures/user.gif")',
 		});
+		const backgroundLayer = part.querySelector<HTMLElement>(':scope > .sessions-chat-background');
+
+		assert.strictEqual(backgroundLayer ? dom.getWindow(backgroundLayer).getComputedStyle(backgroundLayer).backgroundImage : undefined, 'url("file:///textures/user.gif")');
 	});
 
 	test('renders the codicons background preset from decorative in-memory icons', () => {
@@ -4243,7 +4226,6 @@ suite('Sessions - Chat View', () => {
 		const widget: ChatWidget = Object.assign(Object.create(ChatWidget.prototype), {
 			container: session,
 			_persistentContentHeight: 0,
-			_chatPetListPadding: 0,
 			listWidget: { setPaddingBottom: () => { }, updateRendererOptions: () => { } },
 		});
 		widget.setPersistentContentHeight(CHAT_INPUT_PILLS_ROW_HEIGHT);

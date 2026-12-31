@@ -44,7 +44,6 @@ import { IChatModel, IChatRequestModel } from '../../../../../workbench/contrib/
 import { ChatContextKeys } from '../../../../../workbench/contrib/chat/common/actions/chatContextKeys.js';
 import { ContributionEnablementState } from '../../../../../workbench/contrib/chat/common/enablement.js';
 import { IAgentPlugin, IAgentPluginService } from '../../../../../workbench/contrib/chat/common/plugins/agentPluginService.js';
-import { IVoicePlaybackService } from '../../../../../workbench/contrib/chat/common/voicePlaybackService.js';
 import { IChatSessionAttentionService } from '../../../../../workbench/contrib/chat/common/sessionObserver/chatSessionObserver.js';
 import { navigationServiceOf, stubSessionHosts, testGridPanes } from '../../../../../workbench/contrib/sessions/test/browser/sessionHostTestUtils.js';
 import { ComponentFixtureContext, createEditorServices, defineComponentFixture, defineThemedFixtureGroup, registerWorkbenchServices, waitForFixtureDomCondition } from '../../../../../workbench/test/browser/componentFixtures/fixtureUtils.js';
@@ -546,10 +545,6 @@ async function renderAutomations(ctx: ComponentFixtureContext, options: IAutomat
 				override getProviders() { return []; }
 			}());
 			reg.defineInstance(IChatSessionAttentionService, new class extends mock<IChatSessionAttentionService>() { override readonly onDidChangeAttention = Event.None; override getAttention() { return undefined; } }());
-			reg.defineInstance(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-				override readonly pendingResponseVersion = constObservable(0);
-				override hasPendingResponse() { return false; }
-			}());
 			reg.defineInstance(IChatService, new class extends mock<IChatService>() {
 				override readonly chatModels = constObservable(options.followUp ? [upcastPartial<IChatModel>({
 					sessionResource: data.runs[2].sessionResource!,

@@ -20,8 +20,7 @@ export type CustomizationMarketplaceInstallState =
 
 export type CustomizationMarketplaceInstallationTarget =
 	| { readonly kind: 'skill' | 'plugin'; readonly uri?: URI; readonly name?: string }
-	| { readonly kind: 'mcp'; readonly id?: string; readonly name?: string }
-	| { readonly kind: 'copilotConnector'; readonly name: string };
+	| { readonly kind: 'mcp'; readonly id?: string; readonly name?: string };
 
 export type RecordedCustomizationMarketplaceInstallState = Extract<CustomizationMarketplaceInstallState, { readonly target: CustomizationMarketplaceInstallationTarget }>;
 
@@ -59,7 +58,6 @@ export function createCustomizationMarketplaceInstallationSnapshot(
 	const pluginsByUri = new ResourceMap<IRecordedCustomizationMarketplaceResource>();
 	const pluginsByName = new Map<string, IRecordedCustomizationMarketplaceResource | undefined>();
 	const mcpById = new Map<string, IRecordedCustomizationMarketplaceResource>();
-	const connectorsByName = new Map<string, IRecordedCustomizationMarketplaceResource>();
 	for (const installation of snapshotInstallations) {
 		const resourceKey = getCustomizationMarketplaceResourceKey(installation.resource);
 		if (!byResource.has(resourceKey)) {
@@ -85,11 +83,6 @@ export function createCustomizationMarketplaceInstallationSnapshot(
 					mcpById.set(target.id, installation);
 				}
 				break;
-			case 'copilotConnector':
-				if (!connectorsByName.has(target.name)) {
-					connectorsByName.set(target.name, installation);
-				}
-				break;
 		}
 	}
 	return {
@@ -101,7 +94,6 @@ export function createCustomizationMarketplaceInstallationSnapshot(
 				case 'skill': return target.uri ? skillsByUri.get(target.uri) : undefined;
 				case 'plugin': return target.uri ? pluginsByUri.get(target.uri) ?? (target.name ? pluginsByName.get(target.name) : undefined) : target.name ? pluginsByName.get(target.name) : undefined;
 				case 'mcp': return target.id ? mcpById.get(target.id) : undefined;
-				case 'copilotConnector': return connectorsByName.get(target.name);
 			}
 		},
 	};
@@ -125,8 +117,6 @@ export interface ICustomizationMarketplaceInstallService {
 	install(resource: ICustomizationMarketplaceResource, origin?: CustomizationMarketplaceInstallOrigin): Promise<void>;
 	/** Restores files, registrations, or account connections missing from a recorded installation. */
 	repair(resource: ICustomizationMarketplaceResource): Promise<void>;
-	/** Cancels an in-progress Connector install or repair. */
-	cancelConnectorOperation(resource: ICustomizationMarketplaceResource): void;
 	/** Removes a previously installed marketplace resource through its owning service. */
 	uninstall(resource: ICustomizationMarketplaceResource): Promise<void>;
 	/** Removes an exact installation in the bound harness, without falling back to workbench ownership. */

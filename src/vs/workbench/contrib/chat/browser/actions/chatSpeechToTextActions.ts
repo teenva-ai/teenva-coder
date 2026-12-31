@@ -19,17 +19,15 @@ import { ILogService } from '../../../../../platform/log/common/log.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IQuickInputService } from '../../../../../platform/quickinput/common/quickInput.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
-import { AgentsVoiceStorageKeys, AGENTS_VOICE_CONNECTED, AGENTS_VOICE_ENABLED } from '../../../agentsVoice/common/agentsVoice.js';
 import { NOTEBOOK_EDITOR_FOCUSED } from '../../../notebook/common/notebookContextKeys.js';
-import { SegmentedVoiceInputModePillInactive } from '../voiceInputMode/voiceInputModeContextKeys.js';
 import { ChatContextKeys } from '../../common/actions/chatContextKeys.js';
 import { CHAT_CATEGORY } from './chatActions.js';
 import { IChatExecuteActionContext } from './chatExecuteActions.js';
 import { IChatWidgetService } from '../chat.js';
-import { ChatSpeechToTextState, DictationSettingId, IChatSpeechToTextService } from '../speechToText/chatSpeechToTextService.js';
+import { ChatSpeechToTextState, DICTATION_MICROPHONE_STORAGE_KEY, DictationSettingId, IChatSpeechToTextService } from '../speechToText/chatSpeechToTextService.js';
 import { buildMicrophoneOptions, IDictationOnboardingService, RESET_DICTATION_ONBOARDING_COMMAND, SHOW_DICTATION_ONBOARDING_COMMAND } from '../speechToText/dictationOnboarding.js';
 import { cancelDictation, isDictating, startDictation, stopDictation } from '../speechToText/dictationSession.js';
-import { focusChatInputIfElsewhere } from '../voiceClient/voiceInputUtils.js';
+import { focusChatInputIfElsewhere } from '../speechToText/dictationInputUtils.js';
 
 // Gate on `ChatContextKeys.enabled` so the dictation UI and its commands are
 // hidden (not just disabled) when the user has turned AI features off; without
@@ -37,7 +35,6 @@ import { focusChatInputIfElsewhere } from '../voiceClient/voiceInputUtils.js';
 export const ChatSpeechToTextConfigured = ContextKeyExpr.and(ChatContextKeys.enabled, ContextKeyExpr.has(ChatContextKeys.speechToTextConfigured.key));
 /** True while the selected dictation backend is preparing. */
 export const ChatSpeechToTextPreparing = ContextKeyExpr.has(ChatContextKeys.speechToTextPreparing.key);
-const ChatSpeechToTextMaiBackend = ContextKeyExpr.has(ChatContextKeys.speechToTextUsesMai.key);
 /**
  * True unless the user has hidden the chat-input dictation microphone button via
  * {@link DictationSettingId.ShowButton}. Gates only the toolbar button; the
@@ -153,7 +150,7 @@ export class ToggleChatSpeechToTextAction extends Action2 {
 			menu: [{
 				id: MenuId.ChatExecute,
 				order: -11,
-				when: ContextKeyExpr.and(ChatSpeechToTextConfigured, ChatSpeechToTextButtonShown, ChatSpeechToTextPreparing.negate(), AGENTS_VOICE_CONNECTED.negate(), SegmentedVoiceInputModePillInactive),
+				when: ContextKeyExpr.and(ChatSpeechToTextConfigured, ChatSpeechToTextButtonShown, ChatSpeechToTextPreparing.negate()),
 				group: 'navigation',
 			}],
 			keybinding: {
@@ -161,8 +158,7 @@ export class ToggleChatSpeechToTextAction extends Action2 {
 				// same Cmd+I in the chat input at WorkbenchContrib weight. When
 				// dictation is configured it should win the chord.
 				weight: KeybindingWeight.WorkbenchContrib + 1,
-				// Dedicated chord scoped to the chat input. Kept distinct from
-				// Voice Mode's Cmd+Shift+Space so the two never contend.
+				// Dedicated chord scoped to the chat input.
 				when: ContextKeyExpr.and(
 					ChatSpeechToTextConfigured,
 					ChatContextKeys.inChatInput,
@@ -212,35 +208,7 @@ export class ChatSpeechToTextPreparingAction extends Action2 {
 			menu: [{
 				id: MenuId.ChatExecute,
 				order: -11,
-				when: ContextKeyExpr.and(ChatSpeechToTextConfigured, ChatSpeechToTextButtonShown, ChatSpeechToTextPreparing, ChatSpeechToTextMaiBackend.negate(), AGENTS_VOICE_CONNECTED.negate(), SegmentedVoiceInputModePillInactive),
-				group: 'navigation',
-			}],
-		});
-	}
-
-	async run(): Promise<void> {
-		if (isDictating()) {
-			cancelDictation();
-		}
-	}
-}
-
-/** Shown in place of the mic button while cloud dictation connects. */
-export class ChatSpeechToTextConnectingAction extends Action2 {
-	static readonly ID = 'workbench.action.chat.speechToTextConnecting';
-
-	constructor() {
-		super({
-			id: ChatSpeechToTextConnectingAction.ID,
-			title: localize2('chat.speechToText.connecting', "Connecting to Speech to Text…"),
-			category: CHAT_CATEGORY,
-			f1: false,
-			icon: Codicon.loadingCompact,
-			precondition: ChatSpeechToTextPreparing,
-			menu: [{
-				id: MenuId.ChatExecute,
-				order: -11,
-				when: ContextKeyExpr.and(ChatSpeechToTextConfigured, ChatSpeechToTextButtonShown, ChatSpeechToTextPreparing, ChatSpeechToTextMaiBackend, AGENTS_VOICE_CONNECTED.negate(), SegmentedVoiceInputModePillInactive),
+				when: ContextKeyExpr.and(ChatSpeechToTextConfigured, ChatSpeechToTextButtonShown, ChatSpeechToTextPreparing),
 				group: 'navigation',
 			}],
 		});
@@ -308,9 +276,7 @@ class SelectSpeechToTextMicrophoneAction extends Action2 {
 			title: localize2('chat.speechToText.selectMicrophone', "Select Microphone"),
 			category: CHAT_CATEGORY,
 			f1: true,
-			// Shared by dictation and Voice Mode (both persist to the same
-			// device), so stay available whenever either feature is enabled.
-			precondition: ContextKeyExpr.or(ChatSpeechToTextConfigured, AGENTS_VOICE_ENABLED),
+			precondition: ChatSpeechToTextConfigured,
 		});
 	}
 
@@ -325,8 +291,7 @@ class SelectSpeechToTextMicrophoneAction extends Action2 {
 			return;
 		}
 
-		// Shares the Voice Mode microphone selection so both features use the same device.
-		const currentDeviceId = storageService.get(AgentsVoiceStorageKeys.MicrophoneDevice, StorageScope.APPLICATION, '');
+		const currentDeviceId = storageService.get(DICTATION_MICROPHONE_STORAGE_KEY, StorageScope.APPLICATION, '');
 
 		type DevicePickItem = { label: string; description?: string; deviceId: string };
 		const items: DevicePickItem[] = buildMicrophoneOptions(devices).map(device => ({
@@ -342,9 +307,9 @@ class SelectSpeechToTextMicrophoneAction extends Action2 {
 		if (picked) {
 			const selection = picked as DevicePickItem;
 			if (selection.deviceId) {
-				storageService.store(AgentsVoiceStorageKeys.MicrophoneDevice, selection.deviceId, StorageScope.APPLICATION, StorageTarget.MACHINE);
+				storageService.store(DICTATION_MICROPHONE_STORAGE_KEY, selection.deviceId, StorageScope.APPLICATION, StorageTarget.MACHINE);
 			} else {
-				storageService.remove(AgentsVoiceStorageKeys.MicrophoneDevice, StorageScope.APPLICATION);
+				storageService.remove(DICTATION_MICROPHONE_STORAGE_KEY, StorageScope.APPLICATION);
 			}
 		}
 	}
@@ -425,7 +390,6 @@ export function registerChatSpeechToTextActions(): DisposableStore {
 	const store = new DisposableStore();
 	store.add(registerAction2(ToggleChatSpeechToTextAction));
 	store.add(registerAction2(ChatSpeechToTextPreparingAction));
-	store.add(registerAction2(ChatSpeechToTextConnectingAction));
 	store.add(registerAction2(HoldToSpeechToTextAction));
 	store.add(registerAction2(CancelChatSpeechToTextAction));
 	store.add(registerAction2(ShowChatSpeechToTextIntroductionAction));

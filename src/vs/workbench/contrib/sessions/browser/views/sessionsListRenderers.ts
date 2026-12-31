@@ -68,7 +68,6 @@ import { BRANCH_CHANGES_CHANGESET_ID, getChatCapabilities, getGitHubRepositoryOf
 import { ISessionChangesStats, readChatChangesStats } from '../../../../services/sessions/common/sessionChangesStatsCache.js';
 import { AgentSessionApprovalModel, agentSessionApprovalId, IAgentSessionApprovalInfo } from '../../../chat/browser/agentSessions/agentSessionApprovalModel.js';
 import { getTerminalExecutionTargetDescription, getTerminalExecutionTargetMessage } from '../../../chat/common/chat.js';
-import { IVoicePlaybackService } from '../../../chat/common/voicePlaybackService.js';
 import { IChatSessionAttentionService } from '../../../chat/common/sessionObserver/chatSessionObserver.js';
 import { ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
 import { Button } from '../../../../../base/browser/ui/button/button.js';
@@ -1433,7 +1432,6 @@ export interface ISessionItemTemplate {
 	readonly compactHoverDescription: HTMLElement;
 	readonly titleToolbar: MenuWorkbenchToolBar | undefined;
 	readonly renderedSession: ISettableObservable<ISession | undefined>;
-	readonly pendingVoiceIndicator: HTMLElement;
 	readonly attentionIndicator: HTMLElement;
 	readonly comparisonAttemptStatus: HTMLElement;
 	readonly comparisonAttemptStatusLabel: HTMLElement;
@@ -1563,7 +1561,6 @@ export class SessionItemRenderer implements ITreeRenderer<SessionListItem, Fuzzy
 		@ILabelService private readonly labelService: ILabelService,
 		// TEMPORARY — see the note on the `IAgentSessionsService` import above (#320480).
 		@IAgentSessionsService private readonly agentSessionsService: IAgentSessionsService,
-		@IVoicePlaybackService private readonly _voicePlaybackService: IVoicePlaybackService,
 		@ISessionAgentMergeService private readonly sessionAgentMergeService: ISessionAgentMergeService,
 		@INotificationService notificationService: INotificationService,
 		@IChatSessionAttentionService private readonly attentionService: IChatSessionAttentionService,
@@ -1606,9 +1603,6 @@ export class SessionItemRenderer implements ITreeRenderer<SessionListItem, Fuzzy
 		disposables.add(Gesture.ignoreTarget(titleInputContainer));
 		const compactHoverDescription = DOM.append(titleRow, $('.session-compact-hover-description'));
 		const titleToolbarContainer = DOM.append(titleRow, $('.session-title-toolbar'));
-		// Shown when a voice response arrived while this session was unfocused and
-		// is held until it is (mirrors the main window's sessions viewer).
-		const pendingVoiceIndicator = DOM.append(titleRow, $('.session-pending-voice-indicator'));
 		const attentionIndicator = DOM.append(titleRow, $('.session-nap-attention', { 'aria-hidden': 'true' }));
 		const comparisonAttemptStatus = DOM.append(titleRow, $('span.session-comparison-attempt-status'));
 		const comparisonAttemptStatusLabel = DOM.append(comparisonAttemptStatus, $('span.session-comparison-attempt-status-label'));
@@ -1694,7 +1688,7 @@ export class SessionItemRenderer implements ITreeRenderer<SessionListItem, Fuzzy
 			}));
 		}
 
-		return { container, statusIcon, inlineStatusIcon, inlineStatusContainer, title, titleRow, hoverDelegate, externalApplicationBadge, externalApplicationBadgeLabel, titleSearchHint, titleInputContainer, compactHoverDescription, titleToolbar, renderedSession, pendingVoiceIndicator, attentionIndicator, comparisonAttemptStatus, comparisonAttemptStatusLabel, detailsRow, approvalRow, approvalLabel, approvalButtonContainer, inputNeededRow, inputNeededLabel, ciRow, ciLabel, ciButtonContainer, contextKeyService, statusContext, isReadContext, isArchivedContext, isQuickChatContext, supportsMultipleChatsContext, supportsDeleteContext, disposables, elementDisposables };
+		return { container, statusIcon, inlineStatusIcon, inlineStatusContainer, title, titleRow, hoverDelegate, externalApplicationBadge, externalApplicationBadgeLabel, titleSearchHint, titleInputContainer, compactHoverDescription, titleToolbar, renderedSession, attentionIndicator, comparisonAttemptStatus, comparisonAttemptStatusLabel, detailsRow, approvalRow, approvalLabel, approvalButtonContainer, inputNeededRow, inputNeededLabel, ciRow, ciLabel, ciButtonContainer, contextKeyService, statusContext, isReadContext, isArchivedContext, isQuickChatContext, supportsMultipleChatsContext, supportsDeleteContext, disposables, elementDisposables };
 	}
 
 	renderElement(node: ITreeNode<SessionListItem, FuzzyScore>, _index: number, template: ISessionItemTemplate): void {
@@ -1881,20 +1875,6 @@ export class SessionItemRenderer implements ITreeRenderer<SessionListItem, Fuzzy
 				? this.rowConfig.nestedStatus.registerRowHover(element, template.container, hoverFactory)
 				: this.hoverService.setupDelayedHover(template.container, hoverFactory, { groupId: 'sessions-list' }));
 		}
-
-		// Pending voice response indicator: a response arrived while this session
-		// was unfocused and is held until it is.
-		const pendingVoiceResource = element.resource;
-		template.pendingVoiceIndicator.className = 'session-pending-voice-indicator ' + ThemeIcon.asClassName(Codicon.unmute);
-		template.elementDisposables.add(this.hoverService.setupManagedHover(
-			getDefaultHoverDelegate('element'),
-			template.pendingVoiceIndicator,
-			localize('pendingVoiceResponse', "Voice response ready"),
-		));
-		template.elementDisposables.add(autorun(reader => {
-			this._voicePlaybackService.pendingResponseVersion.read(reader);
-			template.pendingVoiceIndicator.classList.toggle('visible', this._voicePlaybackService.hasPendingResponse(pendingVoiceResource));
-		}));
 
 		const attentionSignal = attentionChanged(this, this.attentionService, () => sessionAttentionResources(element, this.rowConfig));
 		template.elementDisposables.add(autorun(reader => {

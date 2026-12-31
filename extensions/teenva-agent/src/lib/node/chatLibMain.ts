@@ -9,7 +9,6 @@ import { GhostTextLogContext } from '../../extension/completions-core/common/gho
 import { CompletionsTelemetryServiceBridge, ICompletionsTelemetryService } from '../../extension/completions-core/vscode-node/bridge/src/completionsTelemetryServiceBridge';
 import { CopilotExtensionStatus, ICompletionsExtensionStatus } from '../../extension/completions-core/vscode-node/extension/src/extensionStatus';
 import { CopilotTokenManagerImpl, ICompletionsCopilotTokenManager } from '../../extension/completions-core/vscode-node/lib/src/auth/copilotTokenManager';
-import { ICompletionsCitationManager, IPCitationDetail, IPDocumentCitation } from '../../extension/completions-core/vscode-node/lib/src/citationManager';
 import { CompletionNotifier, ICompletionsNotifierService } from '../../extension/completions-core/vscode-node/lib/src/completionNotifier';
 import { ICompletionsObservableWorkspace } from '../../extension/completions-core/vscode-node/lib/src/completionsObservableWorkspace';
 import { BuildInfo, BuildType, ConfigKeyType, DefaultsOnlyConfigProvider, EditorInfo, EditorPluginInfo, ICompletionsConfigProvider, ICompletionsEditorAndPluginInfo, InMemoryConfigProvider } from '../../extension/completions-core/vscode-node/lib/src/config';
@@ -66,8 +65,6 @@ import { CopilotTokenStore, ICopilotTokenStore } from '../../platform/authentica
 import { StaticGitHubAuthenticationService } from '../../platform/authentication/common/staticGitHubAuthenticationService';
 import { createStaticGitHubTokenProvider } from '../../platform/authentication/node/copilotTokenManager';
 import { IChatMLFetcher } from '../../platform/chat/common/chatMLFetcher';
-import { IChatQuotaService } from '../../platform/chat/common/chatQuotaService';
-import { ChatQuotaService } from '../../platform/chat/common/chatQuotaServiceImpl';
 import { IConversationOptions } from '../../platform/chat/common/conversationOptions';
 import { IInteractionService, InteractionService } from '../../platform/chat/common/interactionService';
 import { BaseConfig, Config, ConfigKey, ConfigTarget, CopilotConfigPrefix, ExperimentBasedConfig, ExperimentBasedConfigType, globalConfigRegistry, IConfigurationService } from '../../platform/configuration/common/configurationService';
@@ -104,16 +101,12 @@ import { ICompletionsFetchService } from '../../platform/nesFetch/common/complet
 import { CompletionsFetchService } from '../../platform/nesFetch/node/completionsFetchServiceImpl';
 import { FetchOptions, HeadersImpl, IAbortController, IFetcherService, PaginationOptions, WebSocketConnection, WebSocketConnectOptions } from '../../platform/networking/common/fetcherService';
 import { IFetcher } from '../../platform/networking/common/networking';
-import { IChatWebSocketManager, NullChatWebSocketManager } from '../../platform/networking/node/chatWebSocketManager';
 import { NoopOTelService } from '../../platform/otel/common/noopOtelService';
-import { resolveOTelConfig } from '../../platform/otel/common/otelConfig';
+import { createDefaultOTelConfig } from '../../platform/otel/common/otelConfig';
 import { IOTelService } from '../../platform/otel/common/otelService';
-import { IProxyModelsService } from '../../platform/proxyModels/common/proxyModelsService';
-import { ProxyModelsService } from '../../platform/proxyModels/node/proxyModelsService';
 import { IRequestLogger } from '../../platform/requestLogger/common/requestLogger';
 import { NullRequestLogger } from '../../platform/requestLogger/node/nullRequestLogger';
 import { ISimulationTestContext, NulSimulationTestContext } from '../../platform/simulationTestContext/common/simulationTestContext';
-import { ISnippyService, NullSnippyService } from '../../platform/snippy/common/snippyService';
 import { IExperimentationService, TreatmentsChangeEvent } from '../../platform/telemetry/common/nullExperimentationService';
 import { ITelemetryService, TelemetryDestination, TelemetryEventMeasurements, TelemetryEventProperties } from '../../platform/telemetry/common/telemetry';
 import { eventPropertiesToSimpleObject } from '../../platform/telemetry/common/telemetryData';
@@ -126,7 +119,7 @@ import { raceCancellation, raceCancellationError, raceTimeout } from '../../util
 import { cancelOnDispose, CancellationToken, CancellationTokenSource } from '../../util/vs/base/common/cancellation';
 import { Emitter, Event as VsEvent } from '../../util/vs/base/common/event';
 import { CancellationError } from '../../util/vs/base/common/errors';
-import { Disposable, IDisposable } from '../../util/vs/base/common/lifecycle';
+import { Disposable } from '../../util/vs/base/common/lifecycle';
 import { derivedOpts, IObservable } from '../../util/vs/base/common/observable';
 import { IObservableWithChange } from '../../util/vs/base/common/observableInternal';
 import { URI } from '../../util/vs/base/common/uri';
@@ -563,7 +556,6 @@ function setupServices(options: INESProviderOptions) {
 	builder.define(ILanguageContextProviderService, new SyncDescriptor(NullLanguageContextProviderService));
 	builder.define(ILanguageDiagnosticsService, options.languageDiagnosticsService || new SyncDescriptor(TestLanguageDiagnosticsService));
 	builder.define(IIgnoreService, new SyncDescriptor(NullIgnoreService));
-	builder.define(ISnippyService, new SyncDescriptor(NullSnippyService));
 	builder.define(IDomainService, new SyncDescriptor(DomainService));
 	builder.define(ICAPIClientService, new SyncDescriptor(CAPIClientImpl));
 	builder.define(ICopilotTokenStore, new SyncDescriptor(CopilotTokenStore));
@@ -581,9 +573,7 @@ function setupServices(options: INESProviderOptions) {
 	builder.define(ICopilotTokenManager, copilotTokenManager);
 	builder.define(IPowerService, new SyncDescriptor(NullPowerService));
 	builder.define(IChatMLFetcher, new SyncDescriptor(ChatMLFetcherImpl));
-	builder.define(IChatWebSocketManager, new SyncDescriptor(NullChatWebSocketManager));
-	builder.define(IOTelService, new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'chatlib' })));
-	builder.define(IChatQuotaService, new SyncDescriptor(ChatQuotaService));
+	builder.define(IOTelService, new NoopOTelService(createDefaultOTelConfig()));
 	builder.define(IInteractionService, new SyncDescriptor(InteractionService));
 	builder.define(IRequestLogger, new SyncDescriptor(NullRequestLogger));
 	builder.define(ITokenizerProvider, options.tokenizerProvider ?? new SyncDescriptor(TokenizerProvider, [false]));
@@ -594,7 +584,6 @@ function setupServices(options: INESProviderOptions) {
 		topP: 1,
 		rejectionMessage: 'Sorry, but I can only assist with programming related questions.',
 	});
-	builder.define(IProxyModelsService, new SyncDescriptor(ProxyModelsService));
 	builder.define(IInlineEditsModelService, new SyncDescriptor(InlineEditsModelService));
 	builder.define(IUndesiredModelsManager, options.undesiredModelsManager || new SyncDescriptor(NullUndesiredModelsManager));
 	builder.define(ITerminalService, options.terminalService || new SyncDescriptor(NullTerminalService));
@@ -724,7 +713,6 @@ class NullEndpointProvider implements IEndpointProvider {
 	async getAllCompletionModels(): Promise<[]> { return []; }
 	async getAllChatEndpoints(): Promise<[]> { return []; }
 	async getChatEndpoint(): Promise<never> { throw new Error('not implemented'); }
-	async getEmbeddingsEndpoint(): Promise<never> { throw new Error('not implemented'); }
 }
 
 export class SimpleExperimentationService extends Disposable implements IExperimentationService {
@@ -950,13 +938,6 @@ export interface INotificationSender {
 	showWarningMessage(message: string, ...actions: IActionItem[]): Promise<IActionItem | undefined>;
 }
 
-export type IIPCitationDetail = IPCitationDetail;
-export type IIPDocumentCitation = IPDocumentCitation;
-export interface IInlineCompletionsCitationHandler {
-	handleIPCodeCitation(citation: IIPDocumentCitation): Promise<void>;
-}
-
-
 export interface IInlineCompletionsProviderOptions {
 	readonly fetcher: IFetcher;
 	readonly authService: IAuthenticationService;
@@ -978,7 +959,6 @@ export interface IInlineCompletionsProviderOptions {
 	readonly waitForTreatmentVariables?: boolean;
 	readonly endpointProvider: IEndpointProvider;
 	readonly capiClientService?: ICAPIClientService;
-	readonly citationHandler?: IInlineCompletionsCitationHandler;
 	readonly configOverrides?: Map<ConfigKeyType, unknown>;
 	readonly languageDiagnosticsService?: ILanguageDiagnosticsService;
 	/**
@@ -1195,15 +1175,6 @@ function setupCompletionServices(options: IInlineCompletionsProviderOptions): II
 	builder.define(ICompletionsFileSystemService, new LocalFileSystem());
 	builder.define(ICompletionsContextProviderRegistryService, new SyncDescriptor(CachedContextProviderRegistry, [CoreContextProviderRegistry, (_: IInstantiationService, sel: DocumentSelector, docCtx: DocumentContext) => options.contextProviderMatch(sel, docCtx)]));
 	builder.define(ICompletionsPromiseQueueService, new PromiseQueue());
-	builder.define(ICompletionsCitationManager, new class implements ICompletionsCitationManager {
-		declare _serviceBrand: undefined;
-		register(): IDisposable { return Disposable.None; }
-		async handleIPCodeCitation(citation: IPDocumentCitation): Promise<void> {
-			if (options.citationHandler) {
-				return await options.citationHandler.handleIPCodeCitation(citation);
-			}
-		}
-	});
 	builder.define(ICompletionsContextProviderService, new ContextProviderStatistics());
 	builder.define(ICompletionsPromptFactoryService, new SyncDescriptor(CompletionsPromptFactory));
 	builder.define(ICompletionsFetcherService, new class implements ICompletionsFetcherService {

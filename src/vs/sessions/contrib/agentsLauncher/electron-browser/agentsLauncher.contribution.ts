@@ -501,8 +501,6 @@ export class AgentsLauncherService extends Disposable implements IAgentsLauncher
 			hostVisible: constObservable(true),
 			// Kept rendered while hidden, it is a foreground chat only while visible.
 			hideChatWidgetWhileHidden: true,
-			renderChatPet: false,
-			renderAquarium: false,
 		}, scopedInstantiationService));
 		this._view = view;
 		surface.appendChild(view.element);

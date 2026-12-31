@@ -158,7 +158,7 @@ const responsiveResizeCycles = [
 ];
 
 export default defineThemedFixtureGroup({ path: 'sessions/chat/input/' }, {
-	SessionsWindowVoicePickerSpacing: defineComponentFixture({
+	SessionsWindowDictationPickerSpacing: defineComponentFixture({
 		virtualTime: { enabled: false },
 		render: async context => {
 			const sessionsContext = sessionsWindowContext(context);
@@ -168,14 +168,14 @@ export default defineThemedFixtureGroup({ path: 'sessions/chat/input/' }, {
 			await renderChatInput({ ...sessionsContext, container: chatView }, {
 				models: shortNameModels,
 				isSessionsWindow: true,
-				voiceInputMode: true,
+				voiceControl: 'dictationIdle',
 				width: 800,
 			});
 			const model = chatView.querySelector<HTMLElement>('.model-picker-config');
-			const voice = chatView.querySelector<HTMLElement>('.chat-voice-input-mode');
-			assert(!!model && !!voice && model.checkVisibility() && voice.checkVisibility());
-			const gap = voice.getBoundingClientRect().left - model.getBoundingClientRect().right;
-			assert(gap === 8, `The model configuration and voice control must be separated by the same 8px as the empty composer, got ${gap}px.`);
+			const dictation = chatView.querySelector<HTMLElement>('.chat-execute-toolbar .action-item:not(.chat-submit-button) > .action-label');
+			assert(!!model && !!dictation && model.checkVisibility() && dictation.checkVisibility());
+			const gap = dictation.getBoundingClientRect().left - model.getBoundingClientRect().right;
+			assert(gap === 8, `The model configuration and dictation control must be separated by the same 8px as the empty composer, got ${gap}px.`);
 		},
 	}),
 	SessionsWindowModelConfiguration: defineComponentFixture({
@@ -271,7 +271,7 @@ export default defineThemedFixtureGroup({ path: 'sessions/chat/input/' }, {
 		render: context => renderChatInput(sessionsWindowContext(context), {
 			isSessionsWindow: true,
 			models: [responsiveModel],
-			voiceControl: 'voiceListening',
+			voiceControl: 'dictationIdle',
 			width: 600,
 			resizeWidths: [...responsiveResizeCycles, 260],
 		})

@@ -195,10 +195,6 @@
 			"project": "vscode-workbench"
 		},
 		{
-			"name": "vs/workbench/contrib/agentsVoice",
-			"project": "vscode-workbench"
-		},
-		{
 			"name": "vs/workbench/contrib/aiToolUsage",
 			"project": "vscode-workbench"
 		},
@@ -850,10 +846,6 @@
 		},
 		{
 			"name": "vs/sessions/contrib/welcome",
-			"project": "vscode-sessions"
-		},
-		{
-			"name": "vs/sessions/contrib/aquarium",
 			"project": "vscode-sessions"
 		},
 		{

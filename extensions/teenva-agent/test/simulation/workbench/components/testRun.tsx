@@ -7,7 +7,6 @@ import { MessageBar, MessageBarBody, MessageBarTitle, Text } from '@fluentui/rea
 import { ChevronUp20Regular } from '@fluentui/react-icons';
 import * as mobxlite from 'mobx-react-lite';
 import * as React from 'react';
-import { getTextPart } from '../../../../src/platform/chat/common/globalStringUtils';
 import { IDiagnosticComparison, IRange, ISerializedFileEdit, ISerializedNesUserEditsHistory, InterceptedRequest } from '../../shared/sharedTypes';
 import { IResolvedFile, InitialWorkspaceState, InteractionWorkspaceState, WorkspaceState } from '../stores/simulationWorkspaceState';
 import { TestRun } from '../stores/testRun';
@@ -101,14 +100,13 @@ class RequestRenderer {
 		while (this._nextRequestIndex < stopIndex) {
 			const request = this._run.requests.value[this._nextRequestIndex];
 			const baselineRequest = this._baseline?.requests.value[this._nextRequestIndex];
-			const isIntentDetection = Array.isArray(request.requestMessages) && request.requestMessages.some(m => getTextPart(m.content).includes('Function Id: doc'));
 			result.push(
 				new RequestRenderData(
 					this._nextRequestIndex,
 					request,
-					isIntentDetection ? 'Intent Detection' : undefined,
+					undefined,
 					baselineRequest,
-					this._expand && !isIntentDetection
+					this._expand
 				)
 			);
 			this._nextRequestIndex++;

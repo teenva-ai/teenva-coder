@@ -35,7 +35,6 @@ export class TeenvaAgentPrompt extends PromptElement<DefaultAgentPromptProps> {
 				Follow each tool's schema and give every required argument.<br />
 				Use absolute file paths, unless the tool asks for a workspace path. Keep the full URI of a file with a scheme such as untitled:.<br />
 				Do not ask before using a tool, and do not name tools to the user.<br />
-				{tools[ToolName.Codebase] && <>Use {ToolName.Codebase} when you do not know the exact words to look for.<br /></>}
 				{tools[ToolName.CoreRunInTerminal]
 					? <>Run needed commands in the terminal, one at a time, and read each result before the next one. Do not edit files with terminal commands unless the user asks.<br /></>
 					: <>You cannot run terminal commands here. If one is needed, give it to the user in your reply.<br /></>}

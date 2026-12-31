@@ -317,18 +317,18 @@ suite('Model picker destinations', () => {
 		);
 	});
 
-	test('a model with its own row, such as HydraFusion, is left out of every destination', () => {
-		const hydraFusion = createModel('hydrafusion', 'HydraFusion', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'teenva' });
-		const hasOwnRow = (model: ILanguageModelChatMetadataAndIdentifier) => model === auto || model === hydraFusion;
+	test('a model with its own row, is left out of every destination', () => {
+		const own = createModel('own', 'Own', { vendor: 'agent-host-teenva', isBYOK: true, modelGroupId: 'teenva' });
+		const hasOwnRow = (model: ILanguageModelChatMetadataAndIdentifier) => model === auto || model === own;
 		const summarizeWithOwnRows = (models: readonly ILanguageModelChatMetadataAndIdentifier[]) =>
 			buildModelPickerDestinations(models, service, [], hasOwnRow).map(destination => ({ id: destination.id, models: destination.models.map(model => model.metadata.name) }));
 		assert.deepStrictEqual(
-			[summarizeWithOwnRows([hydraFusion]), summarizeWithOwnRows([auto, hydraFusion, gpt]), summarize([auto, hydraFusion, gpt])],
+			[summarizeWithOwnRows([own]), summarizeWithOwnRows([auto, own, gpt]), summarize([auto, own, gpt])],
 			[
 				[{ id: 'builtIn', models: [] }],
 				[{ id: 'builtIn', models: ['GPT-5.5'] }],
 				// Without its own row, e.g. when this build is too old for it, it stays listed.
-				[{ id: 'builtIn', label: 'GitHub Copilot', models: ['HydraFusion', 'GPT-5.5'] }],
+				[{ id: 'builtIn', label: 'GitHub Copilot', models: ['Own', 'GPT-5.5'] }],
 			],
 		);
 	});
@@ -1090,9 +1090,8 @@ suite('Model picker destinations', () => {
 			unresolved: getModelConfigSummary(unresolved, createConfigurationAccess()),
 			stale: getModelConfigSummary(model, createConfigurationAccess({ reasoningEffort: 'removed', contextSize: NaN })),
 			auto: getModelConfigSummary(createModel('auto', 'Auto'), createConfigurationAccess()),
-			hydra: getModelConfigSummary(createModel('hydrafusion', 'HydraFusion', { modelGroupId: 'teenva' }), createConfigurationAccess()),
 			missing: getModelConfigSummary(undefined, createConfigurationAccess()),
-		}, { unresolved: 'Model default', stale: undefined, auto: undefined, hydra: undefined, missing: undefined });
+		}, { unresolved: 'Model default', stale: undefined, auto: undefined, missing: undefined });
 	});
 
 	test('effort-only and context-only models summarize the available settings', () => {

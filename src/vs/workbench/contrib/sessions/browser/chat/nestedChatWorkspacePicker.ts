@@ -14,7 +14,6 @@ import { Codicon } from '../../../../../base/common/codicons.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { onUnexpectedError } from '../../../../../base/common/errors.js';
 import { Disposable, DisposableStore, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
-import { Emitter, Event } from '../../../../../base/common/event.js';
 import { autorun, derived, IObservable, IReader, observableValue, transaction } from '../../../../../base/common/observable.js';
 import { basename, dirname, isEqual } from '../../../../../base/common/resources.js';
 import { URI } from '../../../../../base/common/uri.js';
@@ -220,10 +219,7 @@ export class NestedChatWorkspaceControls extends Disposable {
 	private readonly _resolve = this._register(new MutableDisposable<DisposableStore>());
 	private readonly _folderRenderStore = this._register(new DisposableStore());
 	private _folderTrigger: HTMLElement | undefined;
-	private _folderSlot: HTMLElement | undefined;
 	private _isOpen = false;
-	private readonly _onDidChangeChatPetPlatform = this._register(new Emitter<void>());
-	readonly onDidChangeChatPetPlatform: Event<void> = this._onDidChangeChatPetPlatform.event;
 	/** Whether the isolation and branch pickers are offered: for a picked Git folder only, never for "No workspace" or other folders. */
 	readonly offersWorktree = derived(this, reader => !!this._host.support.read(reader) && this._folderInfo.read(reader)?.supportsWorktree === true);
 
@@ -392,17 +388,9 @@ export class NestedChatWorkspaceControls extends Disposable {
 			() => this._showFolderPicker(this._folderTrigger!), hoverDelegate ?? this._folderRenderStore.add(createInstantHoverDelegate()), () => tooltip);
 		this._folderTrigger = trigger;
 		trigger.classList.add('selected');
-		this._folderSlot = slot;
 		this._folderRenderStore.add(toDisposable(() => {
 			this._folderTrigger = undefined;
-			this._folderSlot = undefined;
 		}));
-		const platformObserver = this._folderRenderStore.add(new dom.DisposableResizeObserver(
-			'NestedChatWorkspaceControls.chatPetPlatform',
-			() => this._onDidChangeChatPetPlatform.fire(),
-			dom.getWindow(trigger),
-		));
-		this._folderRenderStore.add(platformObserver.observe(trigger));
 
 		this._folderRenderStore.add(autorun(reader => {
 			const support = this._host.support.read(reader);
@@ -452,11 +440,6 @@ export class NestedChatWorkspaceControls extends Disposable {
 			}
 			slot.classList.toggle('disabled', !canOpen);
 		}));
-	}
-
-	/** Elements the chat pet can stand on, like the New Session workspace picker. */
-	getChatPetPlatformElements(): readonly HTMLElement[] {
-		return this._folderTrigger && this._folderSlot?.hidden === false ? [this._folderTrigger] : [];
 	}
 
 	/**

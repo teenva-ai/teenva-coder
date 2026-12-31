@@ -19,8 +19,6 @@ import { NullGitExtensionService } from '../../../../platform/git/common/nullGit
 import { ILogService } from '../../../../platform/log/common/logService';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry';
 import { createPlatformServices } from '../../../../platform/test/node/services';
-import { NullWorkspaceFileIndex } from '../../../../platform/workspaceChunkSearch/node/nullWorkspaceFileIndex';
-import { IWorkspaceFileIndex } from '../../../../platform/workspaceChunkSearch/node/workspaceFileIndex';
 import { Event } from '../../../../util/vs/base/common/event';
 import { observableValue } from '../../../../util/vs/base/common/observableInternal/observables/observableValue';
 import { URI } from '../../../../util/vs/base/common/uri';
@@ -59,7 +57,6 @@ suite('RepoInfoTelemetry', () => {
 	let copilotTokenStore: ICopilotTokenStore;
 	let logService: ILogService;
 	let fileSystemService: IFileSystemService;
-	let workspaceFileIndex: IWorkspaceFileIndex;
 	let configurationService: IConfigurationService;
 	let mockWatcher: MockFileSystemWatcher;
 
@@ -68,7 +65,6 @@ suite('RepoInfoTelemetry', () => {
 		// Register extension-level services not in platform services by default
 		services.define(IGitDiffService, new SyncDescriptor(NullGitDiffService));
 		services.define(IGitExtensionService, new NullGitExtensionService());
-		services.define(IWorkspaceFileIndex, new SyncDescriptor(NullWorkspaceFileIndex));
 
 		// Override IGitService with a proper mock that has an observable activeRepository
 		const activeRepository = observableValue<any>('test-git-activeRepo', undefined);
@@ -123,7 +119,6 @@ suite('RepoInfoTelemetry', () => {
 		copilotTokenStore = accessor.get(ICopilotTokenStore);
 		logService = accessor.get(ILogService);
 		fileSystemService = accessor.get(IFileSystemService);
-		workspaceFileIndex = accessor.get(IWorkspaceFileIndex);
 		configurationService = accessor.get(IConfigurationService);
 
 		// Create a new mock watcher for each test
@@ -190,7 +185,6 @@ suite('RepoInfoTelemetry', () => {
 		assert.strictEqual(call[1].telemetryMessageId, 'test-message-id');
 		// Check measurements parameter exists
 		assert.ok(call[2], 'measurements parameter should be present');
-		assert.strictEqual(typeof call[2].workspaceFileCount, 'number');
 	});
 
 	test('should send begin telemetry only once', async () => {
@@ -1215,26 +1209,6 @@ suite('RepoInfoTelemetry', () => {
 	// Measurements Tests
 	// ========================================
 
-	test('should include workspaceFileCount in measurements', async () => {
-		setupInternalUser();
-		mockGitServiceWithRepository();
-		mockGitExtensionWithUpstream('abc123');
-		mockGitDiffService([{ uri: '/test/repo/file.ts', diff: 'some diff' }]);
-
-		// Set a specific file count
-		(workspaceFileIndex as any).fileCount = 250;
-
-		const repoTelemetry = createRepoInfoTelemetry();
-
-		await repoTelemetry.sendBeginTelemetryIfNeeded();
-
-		// Assert: measurements contain workspaceFileCount
-		assert.strictEqual((telemetryService.sendInternalMSFTTelemetryEvent as any).mock.calls.length, 1);
-		const call = (telemetryService.sendInternalMSFTTelemetryEvent as any).mock.calls[0];
-		assert.ok(call[2], 'measurements parameter should exist');
-		assert.strictEqual(call[2].workspaceFileCount, 250);
-	});
-
 	test('should include changedFileCount in measurements', async () => {
 		setupInternalUser();
 		mockGitServiceWithRepository();
@@ -1296,8 +1270,6 @@ suite('RepoInfoTelemetry', () => {
 		mockGitExtensionWithUpstream('abc123');
 		mockGitDiffService([{ uri: '/test/repo/file.ts', diff: 'some diff' }]);
 
-		(workspaceFileIndex as any).fileCount = 150;
-
 		const repoTelemetry = createRepoInfoTelemetry();
 
 		await repoTelemetry.sendBeginTelemetryIfNeeded();
@@ -1308,12 +1280,10 @@ suite('RepoInfoTelemetry', () => {
 
 		const beginCall = (telemetryService.sendInternalMSFTTelemetryEvent as any).mock.calls[0];
 		assert.ok(beginCall[2], 'begin measurements should exist');
-		assert.strictEqual(beginCall[2].workspaceFileCount, 150);
 		assert.strictEqual(beginCall[2].changedFileCount, 1);
 
 		const endCall = (telemetryService.sendInternalMSFTTelemetryEvent as any).mock.calls[1];
 		assert.ok(endCall[2], 'end measurements should exist');
-		assert.strictEqual(endCall[2].workspaceFileCount, 150);
 		assert.strictEqual(endCall[2].changedFileCount, 1);
 	});
 
@@ -1339,8 +1309,6 @@ suite('RepoInfoTelemetry', () => {
 			diff: largeDiff
 		}]);
 
-		(workspaceFileIndex as any).fileCount = 200;
-
 		const repoTelemetry = createRepoInfoTelemetry();
 
 		await repoTelemetry.sendBeginTelemetryIfNeeded();
@@ -1350,7 +1318,6 @@ suite('RepoInfoTelemetry', () => {
 		const call = (telemetryService.sendInternalMSFTTelemetryEvent as any).mock.calls[0];
 		assert.strictEqual(call[1].result, 'diffTooLarge');
 		assert.ok(call[2], 'measurements should still be present');
-		assert.strictEqual(call[2].workspaceFileCount, 200);
 		assert.strictEqual(call[2].changedFileCount, 1);
 	});
 
@@ -1369,8 +1336,6 @@ suite('RepoInfoTelemetry', () => {
 
 		vi.spyOn(gitService, 'diffWith').mockResolvedValue(manyChanges as any);
 
-		(workspaceFileIndex as any).fileCount = 300;
-
 		const repoTelemetry = createRepoInfoTelemetry();
 
 		await repoTelemetry.sendBeginTelemetryIfNeeded();
@@ -1380,7 +1345,6 @@ suite('RepoInfoTelemetry', () => {
 		const call = (telemetryService.sendInternalMSFTTelemetryEvent as any).mock.calls[0];
 		assert.strictEqual(call[1].result, 'tooManyChanges');
 		assert.ok(call[2], 'measurements should still be present');
-		assert.strictEqual(call[2].workspaceFileCount, 300);
 		assert.strictEqual(call[2].changedFileCount, 101);
 	});
 
@@ -1699,7 +1663,6 @@ suite('RepoInfoTelemetry', () => {
 			gitExtensionService,
 			logService,
 			fileSystemService,
-			workspaceFileIndex,
 			configurationService,
 			copilotTokenStore
 		);

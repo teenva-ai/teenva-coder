@@ -8,13 +8,8 @@ import { IStringDictionary } from '../../../../../../base/common/collections.js'
 import { Emitter, Event } from '../../../../../../base/common/event.js';
 import { Disposable } from '../../../../../../base/common/lifecycle.js';
 import { equals } from '../../../../../../base/common/objects.js';
-import { IObservable } from '../../../../../../base/common/observable.js';
-import { AutoTierSourceConfigKey, isAutoModeRoutingTier, isInheritedAutoTier, parseManagedAutoTierDefault, type AutoModeTier } from '../../../../../../platform/agentHost/common/autoModeTiers.js';
-import { ILogService } from '../../../../../../platform/log/common/log.js';
-import { COPILOT_AUTO_TIER_KEY, COPILOT_FUSION_TIER_KEY, IManagedSettingsService } from '../../../../../../platform/policy/common/copilotManagedSettings.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../../platform/storage/common/storage.js';
-import { COPILOT_VENDOR_ID, createModelConfigurationActions, ILanguageModelConfigurationSchema, ILanguageModelsService } from '../../../common/languageModels.js';
-import { SessionType } from '../../../common/chatSessionsService.js';
+import { createModelConfigurationActions, ILanguageModelConfigurationSchema, ILanguageModelsService } from '../../../common/languageModels.js';
 import { applyModelConfigurationDefaults, assertModelConfigurationWritable, computeStoredConfiguration, extractSchemaDefaults, filterConfigurationToSchema, modelConfigurationPreferences, resolveModelConfiguration } from './chatModelConfigurationLogic.js';
 import { isModelConfigurationDefault, modelConfigurationSourceKey, type IAgentModelConfigurationReport } from '../../../../../../platform/agentHost/common/agentModelConfiguration.js';
 import { IModelConfigurationAccess } from './modelPicker/modelPickerModelConfig.js';
@@ -39,11 +34,6 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 	private readonly _preferences = new Map<string, IStringDictionary<unknown>>();
 	private readonly _ownKeys = new Map<string, Set<string>>();
 	private readonly _transientKeys = new Map<string, Set<string>>();
-	private readonly _explicitAutoTiers = new Set<string>();
-	private readonly _sessionAutoTiers = new Set<string>();
-	private _managedAutoTier: AutoModeTier | undefined;
-	private _managedFusionTier = false;
-	private _autoTierSchema: { original: ILanguageModelConfigurationSchema; tier: string; effective: ILanguageModelConfigurationSchema } | undefined;
 	private _sessionConfiguration: IAgentModelConfigurationReport | undefined;
 
 	private readonly _onDidChange = this._register(new Emitter<readonly string[]>());
@@ -56,30 +46,14 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 	constructor(
 		private readonly getStorageKey: () => string,
 		private readonly isEmpty: () => boolean,
-		private readonly agentHostManagedDefaultScope: IObservable<boolean>,
 		private readonly languageModelsService: ILanguageModelsService,
 		private readonly storageService: IStorageService,
-		managedSettingsService: IManagedSettingsService,
-		logService: ILogService,
 	) {
 		super();
 
-		const readManagedTier = () => {
-			this._managedFusionTier = managedSettingsService.getManagedSettings()[COPILOT_FUSION_TIER_KEY] !== undefined;
-			try {
-				this._managedAutoTier = parseManagedAutoTierDefault(managedSettingsService.getManagedSettingValue(COPILOT_AUTO_TIER_KEY));
-			} catch (error) {
-				this._managedAutoTier = undefined;
-				logService.error('[Chat] Invalid managed Auto startup default', error);
-			}
-		};
-		readManagedTier();
-		this._register(managedSettingsService.onDidChangeManagedSettings(readManagedTier));
 		// Only untouched draft defaults follow schema updates; selections and started conversations stay pinned.
 		// Model-change events also report other editors' writes, which must not replace this editor's preferences.
-		this._register(Event.any(this.languageModelsService.onDidChangeLanguageModels, Event.map(Event.any(
-			managedSettingsService.onDidChangeManagedSettings, Event.fromObservableLight(agentHostManagedDefaultScope),
-		), () => undefined))(vendor => {
+		this._register(this.languageModelsService.onDidChangeLanguageModels(() => {
 			if (this._overrides.size === 0) {
 				return;
 			}
@@ -96,7 +70,7 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 					? this._resolveConfiguration(modelId, schemaDefaults, preferences)
 					: { ...schemaDefaults, ...(uninitialized ? preferences : override) };
 				nextOverride = this._applyHostDefaults(modelId, nextOverride, preferences);
-				if (!equals(override, nextOverride) || vendor === undefined) {
+				if (!equals(override, nextOverride)) {
 					this._overrides.set(modelId, nextOverride);
 					changed.push(modelId);
 				}
@@ -137,10 +111,6 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 
 	async setModelConfiguration(modelId: string, values: IStringDictionary<unknown>): Promise<void> {
 		assertModelConfigurationWritable(values, this.getModelConfigurationSchema(modelId));
-		if (Object.hasOwn(values, 'tier')) {
-			this._explicitAutoTiers.add(modelId);
-			this._sessionAutoTiers.delete(modelId);
-		}
 		const changed = this._applyLocalModelConfiguration(modelId, values);
 		this._onDidSelectConfiguration.fire(modelId);
 		if (!changed) {
@@ -167,15 +137,6 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 		await this.languageModelsService.setModelConfiguration(modelId, values);
 	}
 
-	/** An Auto tier presented here is session state, so it wins over a managed startup default. */
-	presentModelConfiguration(modelId: string, values: IStringDictionary<unknown>): void {
-		if (this._isAutoTier(modelId, values.tier) && !this._explicitAutoTiers.has(modelId)) {
-			this._sessionAutoTiers.add(modelId);
-			values = { ...values, [AutoTierSourceConfigKey]: 'session' };
-		}
-		this._applyLocalModelConfiguration(modelId, values, false);
-	}
-
 	/**
 	 * Applies the change to this editor's scoped state only (in-memory snapshot
 	 * and optionally persisted bucket). Returns `true` when something actually changed, so
@@ -194,13 +155,8 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 		}
 		this._transientKeys.set(modelId, transientKeys);
 		const ownKeys = this._ownKeys.get(modelId) ?? new Set<string>();
-		const inheritedTier = this.isEmpty() && isInheritedAutoTier(values);
 		for (const key of Object.keys(values)) {
-			if (key === 'tier' && inheritedTier) {
-				ownKeys.delete(key);
-			} else {
-				ownKeys.add(key);
-			}
+			ownKeys.add(key);
 		}
 		this._ownKeys.set(modelId, ownKeys);
 		const stored = computeStoredConfiguration({ ...schemaDefaults, ...this._preferences.get(modelId) }, values, schemaDefaults);
@@ -212,18 +168,14 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 			}
 			delete stored[modelConfigurationSourceKey(key)];
 		}
-		delete stored[AutoTierSourceConfigKey];
 		this._preferences.set(modelId, preferences);
 		let nextOverride = this._resolveConfiguration(modelId, schemaDefaults, preferences);
 		if (!this.isEmpty() && this._overrides.has(modelId)) {
 			Object.assign(nextOverride, this._overrides.get(modelId), values);
-			if (Object.hasOwn(values, 'tier') && this._explicitAutoTiers.has(modelId)) {
-				nextOverride[AutoTierSourceConfigKey] = 'explicit';
-			}
 		}
 		for (const key of Object.keys(values)) {
 			if (defaultKeys?.includes(key) || Object.hasOwn(nextOverride, modelConfigurationSourceKey(key))) {
-				nextOverride[modelConfigurationSourceKey(key)] = key === 'tier' && inheritedTier ? 'default' : 'explicit';
+				nextOverride[modelConfigurationSourceKey(key)] = 'explicit';
 			}
 		}
 		for (const [key, value] of Object.entries(restoredDefaults ?? {})) {
@@ -286,25 +238,14 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 					const offered = value !== undefined && (!offeredValues || offeredValues.includes(value));
 					return [key, {
 						...property,
-						...(choices ? withScopedChoices(property, choices) : {}),
+						...(choices ? withScopedChoices(choices) : {}),
 						...(offered || choices ? { default: offered ? value : undefined } : {}),
 						readOnly: offered && scoped.readOnly.includes(key),
 					}];
 				})),
 			};
 		}
-		const tierSchema = schema?.properties?.tier;
-		const managed = this._managedAutoTier;
-		if (!schema || !tierSchema || !managed || metadata?.configurationDefaultKeys || metadata?.id !== 'auto' || !this._usesManagedDefault(metadata.vendor)) {
-			return schema;
-		}
-		if (this._autoTierSchema?.original !== schema || this._autoTierSchema.tier !== managed) {
-			this._autoTierSchema = {
-				original: schema, tier: managed,
-				effective: { ...schema, properties: { ...schema.properties, tier: { ...tierSchema, default: managed } } },
-			};
-		}
-		return this._autoTierSchema.effective;
+		return schema;
 	}
 
 	/** Applies only this chat's host snapshot, without persisting runtime-owned values as preferences. */
@@ -391,37 +332,6 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 		if (!equals(preferences, values)) {
 			persist = false;
 		}
-		const source = values[AutoTierSourceConfigKey];
-		const inherited = isInheritedAutoTier(values);
-		const isRoutingTier = (tier: unknown) => this._isAutoTier(modelId, tier);
-		if (isRoutingTier(filtered.tier)) {
-			if (source === 'session' || (!this.isEmpty() && inherited)) {
-				this._sessionAutoTiers.add(modelId);
-				this._explicitAutoTiers.delete(modelId);
-				persist = false;
-			} else if (this.isEmpty() && inherited) {
-				this._explicitAutoTiers.delete(modelId);
-				this._sessionAutoTiers.delete(modelId);
-				persist = false;
-			} else {
-				this._explicitAutoTiers.add(modelId);
-				this._sessionAutoTiers.delete(modelId);
-			}
-		} else if (metadata?.id === 'auto' || inherited || source === 'explicit' || source === 'session') {
-			delete filtered.tier;
-			delete filtered[AutoTierSourceConfigKey];
-		}
-		if (this._sessionAutoTiers.has(modelId) && isRoutingTier(filtered.tier)) {
-			filtered[AutoTierSourceConfigKey] = 'session';
-		}
-		if (this.isEmpty() && inherited) {
-			persist = false;
-			filtered[AutoTierSourceConfigKey] = source;
-			if (source !== 'preference') {
-				delete filtered.tier;
-				delete filtered[AutoTierSourceConfigKey];
-			}
-		}
 		// Restore only seeds this editor's scoped snapshot; unlike a user-made
 		// change it must NOT write the profile-global value, since restoring a
 		// session is not an intentional reconfiguration and runs on every
@@ -429,15 +339,6 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 		this._applyLocalModelConfiguration(modelId, filtered, persist, restoredDefaults && metadata
 			? filterConfigurationToSchema(restoredDefaults, this.getModelConfigurationSchema(modelId))
 			: restoredDefaults);
-	}
-
-	/** Before the model registers there is no schema, so a provider tier is kept until a later sync validates it. */
-	private _isAutoTier(modelId: string, tier: unknown): boolean {
-		if (isAutoModeRoutingTier(tier)) {
-			return true;
-		}
-		const metadata = this.languageModelsService.lookupLanguageModel(modelId);
-		return (metadata === undefined || metadata.id === 'auto') && typeof tier === 'string' && tier.length > 0;
 	}
 
 	/**
@@ -450,29 +351,11 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 		this._overrides.clear();
 		this._preferences.clear();
 		this._ownKeys.clear();
-		this._explicitAutoTiers.clear();
-		this._sessionAutoTiers.clear();
-		this._autoTierSchema = undefined;
 	}
 
 	private _resolveConfiguration(modelId: string, defaults: IStringDictionary<unknown>, preferences: IStringDictionary<unknown> | undefined): IStringDictionary<unknown> {
-		const metadata = this.languageModelsService.lookupLanguageModel(modelId);
 		const effectivePreferences = this._defaultKeys(modelId) ? filterConfigurationToSchema(preferences ?? {}, this.getModelConfigurationSchema(modelId)) : preferences;
-		const configuration = this._applyHostDefaults(modelId, { ...defaults, ...effectivePreferences }, preferences);
-		if (this._sessionConfiguration?.models[modelId] || metadata?.configurationDefaultKeys || metadata?.id !== 'auto' || !metadata.configurationSchema?.properties?.tier) {
-			return configuration;
-		}
-		const explicit = this._explicitAutoTiers.has(modelId);
-		const session = this._sessionAutoTiers.has(modelId);
-		const hasPreference = preferences?.tier !== undefined;
-		const managed = this._usesManagedDefault(metadata.vendor) ? this._managedAutoTier : undefined;
-		if (this.isEmpty() && !explicit && !session && managed) {
-			configuration.tier = managed;
-			configuration[AutoTierSourceConfigKey] = 'managed';
-		} else {
-			configuration[AutoTierSourceConfigKey] = explicit ? 'explicit' : session ? 'session' : hasPreference ? 'preference' : 'default';
-		}
-		return configuration;
+		return this._applyHostDefaults(modelId, { ...defaults, ...effectivePreferences }, preferences);
 	}
 
 	private _applyHostDefaults(modelId: string, configuration: IStringDictionary<unknown>, preferences: IStringDictionary<unknown> | undefined): IStringDictionary<unknown> {
@@ -486,12 +369,6 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 	private _defaultKeys(modelId: string): readonly string[] | undefined {
 		const scoped = this._sessionConfiguration?.models[modelId];
 		return scoped ? [...new Set([...Object.keys(scoped.defaults), ...Object.keys(scoped.choices ?? {})])] : this.languageModelsService.lookupLanguageModel(modelId)?.configurationDefaultKeys;
-	}
-
-	private _usesManagedDefault(vendor: string): boolean {
-		return vendor === COPILOT_VENDOR_ID
-			// The Agent Host runtime ignores legacy Auto policy once a Fusion tier is managed.
-			|| (this.agentHostManagedDefaultScope.get() && vendor === SessionType.AgentHostCopilot && !this._managedFusionTier);
 	}
 
 	private _schemaDefaults(modelId: string): IStringDictionary<unknown> {
@@ -539,34 +416,6 @@ export class ChatModelConfigurationStore extends Disposable implements IModelCon
 type IModelConfigurationPropertySchema = NonNullable<ILanguageModelConfigurationSchema['properties']>[string];
 type IScopedChoices = NonNullable<IAgentModelConfigurationReport['models'][string]['choices']>[string];
 
-/** The host reports only selectable values, so the shared schema's unavailable ones are merged back in. */
-function withScopedChoices(property: IModelConfigurationPropertySchema, choices: IScopedChoices): Partial<IModelConfigurationPropertySchema> {
-	const scoped = { enum: choices.values, enumItemLabels: choices.labels, enumDescriptions: choices.descriptions };
-	const shared = property.enum ?? [];
-	if (!property.enumItemDisabled?.some(Boolean)) {
-		return { ...scoped, enumItemDisabled: undefined };
-	}
-	const entries: { value: unknown; label: string | undefined; description: string | undefined; disabled: boolean }[] = [];
-	const scopedEntry = (value: unknown) => {
-		const index = (choices.values as readonly unknown[]).indexOf(value);
-		return { value, label: choices.labels?.[index], description: choices.descriptions?.[index], disabled: false };
-	};
-	for (const [index, value] of shared.entries()) {
-		if ((choices.values as readonly unknown[]).includes(value)) {
-			entries.push(scopedEntry(value));
-		} else if (property.enumItemDisabled[index]) {
-			entries.push({ value, label: property.enumItemLabels?.[index], description: property.enumDescriptions?.[index], disabled: true });
-		}
-	}
-	for (const value of choices.values) {
-		if (!shared.includes(value)) {
-			entries.push(scopedEntry(value));
-		}
-	}
-	return {
-		enum: entries.map(entry => entry.value),
-		enumItemLabels: entries.map(entry => entry.label ?? String(entry.value)),
-		enumDescriptions: entries.map(entry => entry.description ?? ''),
-		enumItemDisabled: entries.map(entry => entry.disabled),
-	};
+function withScopedChoices(choices: IScopedChoices): Partial<IModelConfigurationPropertySchema> {
+	return { enum: choices.values, enumItemLabels: choices.labels, enumDescriptions: choices.descriptions };
 }

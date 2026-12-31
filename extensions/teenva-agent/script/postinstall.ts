@@ -61,9 +61,8 @@ const treeSitterGrammars: ITreeSitterGrammar[] = [
 
 const REPO_ROOT = path.join(__dirname, '..');
 /**
- * Creates symlinks so that `.claude/` mirrors canonical locations (for testing Claude Agent harness):
- *   .claude/CLAUDE.md  →  .github/copilot-instructions.md
- *   .claude/skills     →  .agents/skills
+ * Creates a symlink so that `.claude/skills` mirrors `.agents/skills`.
+ * There is no `.claude/CLAUDE.md` link: a link to `AGENTS.md` would load the same instructions twice.
  */
 async function createClaudeSymlinks() {
 	if (process.platform === 'win32') {
@@ -72,12 +71,17 @@ async function createClaudeSymlinks() {
 		return;
 	}
 
-	console.log('Creating symlinks for Claude session storage and instructions...');
+	console.log('Creating symlinks for Claude skills...');
 	const claudeDir = path.join(REPO_ROOT, '.claude');
 	await fs.promises.mkdir(claudeDir, { recursive: true });
 
+	// Remove the link that older checkouts have.
+	const claudeMdLink = path.join(claudeDir, 'CLAUDE.md');
+	if (fs.lstatSync(claudeMdLink, { throwIfNoEntry: false })?.isSymbolicLink()) {
+		await fs.promises.unlink(claudeMdLink);
+	}
+
 	const symlinks: { link: string; target: string }[] = [
-		{ link: path.join(claudeDir, 'CLAUDE.md'), target: path.join('..', '.github', 'copilot-instructions.md') },
 		{ link: path.join(claudeDir, 'skills'), target: path.join('..', '.agents', 'skills') },
 	];
 
@@ -103,7 +107,6 @@ async function main() {
 	await copyStaticAssets([
 		...treeSitterGrammars.map(grammar => `node_modules/@vscode/tree-sitter-wasm/wasm/${grammar.name}.wasm`),
 		'node_modules/@vscode/tree-sitter-wasm/wasm/tree-sitter.wasm',
-		'node_modules/@github/blackbird-external-ingest-utils/pkg/nodejs/external_ingest_utils_bg.wasm',
 	], 'dist');
 
 	// Check if the base cache file exists (dev-only sanity check, non-fatal in CI)

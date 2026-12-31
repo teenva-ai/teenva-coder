@@ -38,7 +38,7 @@ export class ChatDefaultModelNames extends Disposable {
 		publishedModels = getRegisteredLanguageModels(this._languageModelsService);
 		// Only what naming reads, so republishing the same models does not refresh Settings.
 		const namesKey = publishedModels
-			.map(({ metadata }) => [metadata.targetChatSessionType, metadata.id, metadata.family, metadata.version, metadata.name, metadata.autoModelFusion].join('\u0000'))
+			.map(({ metadata }) => [metadata.targetChatSessionType, metadata.id, metadata.family, metadata.version, metadata.name].join('\u0000'))
 			.sort()
 			.join('\u0001');
 		if (namesKey === this._namesKey) {

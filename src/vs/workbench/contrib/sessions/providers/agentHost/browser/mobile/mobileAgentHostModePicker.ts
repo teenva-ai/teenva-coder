@@ -12,8 +12,6 @@ import { IConfigurationService } from '../../../../../../../platform/configurati
 import { IPreferencesService } from '../../../../../../services/preferences/common/preferences.js';
 import { IChatWidgetService } from '../../../../../chat/browser/chat.js';
 import { IChatPhoneInputPresenter } from '../../../../../chat/browser/widget/input/chatPhoneInputPresenter.js';
-import { ChatPetAchievementIds, didExplicitlySwitchChatPetModel } from '../../../../../chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../../chat/browser/chatPetService.js';
 import { ISessionsProvidersService } from '../../../../browser/sessionsProvidersService.js';
 import { ISessionChatSource } from '../../../../../../services/sessions/browser/sessionHost.js';
 import { AgentHostModePicker } from '../agentHostModePicker.js';
@@ -41,12 +39,11 @@ export class MobileAgentHostModePicker extends AgentHostModePicker {
 		@IHoverService hoverService: IHoverService,
 		@IChatPhoneInputPresenter private readonly _phonePresenter: IChatPhoneInputPresenter,
 		@IChatWidgetService private readonly _chatWidgetService: IChatWidgetService,
-		@IChatPetService protected override readonly _chatPetService: IChatPetService,
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IConfigurationService configurationService: IConfigurationService,
 		@IPreferencesService preferencesService: IPreferencesService,
 	) {
-		super(source, actionWidgetService, sessionsProvidersService, telemetryService, hoverService, _chatPetService, instantiationService, configurationService, preferencesService);
+		super(source, actionWidgetService, sessionsProvidersService, telemetryService, hoverService, instantiationService, configurationService, preferencesService);
 		this._register(autorun(reader => {
 			this._phonePresenter.supportsUnifiedConfiguration?.read(reader);
 			this._updateTrigger();
@@ -70,12 +67,7 @@ export class MobileAgentHostModePicker extends AgentHostModePicker {
 				selectModel: this._phonePresenter.supportsUnifiedConfiguration?.get() ? undefined : modelIdentifier => {
 					const chatResource = this._chat.get()?.resource;
 					const inputPart = chatResource ? this._chatWidgetService.getWidgetBySessionResource(chatResource)?.inputPart : undefined;
-					const previousModelIdentifier = inputPart?.selectedLanguageModel.get()?.identifier;
-					const selected = inputPart?.switchModelByIdentifier(modelIdentifier, true, true) ?? false;
-					if (selected && didExplicitlySwitchChatPetModel(previousModelIdentifier, modelIdentifier)) {
-						this._chatPetService.unlockAchievement(ChatPetAchievementIds.ModelSwitch);
-					}
-					return selected;
+					return inputPart?.switchModelByIdentifier(modelIdentifier, true, true) ?? false;
 				},
 			})
 				.finally(() => {

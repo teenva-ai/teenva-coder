@@ -17,20 +17,18 @@ import { IChatViewFactory } from '../../../../workbench/contrib/sessions/browser
 import '../../../../workbench/contrib/chat/browser/chatDefaultPresentation.contribution.js';
 import './chatBackground.contribution.js';
 import '../../../browser/parts/mobile/defaultNewSessionPresentation.css';
-import { SessionsChatPetAchievementContribution } from './chatPetAchievements.js';
 import { RegisterDefaultSessionTaskRunnersContribution } from './registerDefaultSessionTaskRunners.js';
 import { RunScriptContribution } from './runScriptAction.js';
 import { WorktreeCreatedTaskDispatcher } from './worktreeCreatedTaskDispatcher.js';
 import { SessionsChatAccessibilityHelp } from './sessionsChatAccessibilityHelp.js';
 
 // Chat contributions that need the desktop (and desktop-web) workbench: running
-// scripts and tasks in a terminal, chat backgrounds, and the chat pet. The shared registrations
+// scripts and tasks in a terminal and chat backgrounds. The shared registrations
 // live in chat.contribution.ts; the phone bundle imports that file but not this one.
 
 registerWorkbenchContribution2(RunScriptContribution.ID, RunScriptContribution, WorkbenchPhase.AfterRestored);
 registerWorkbenchContribution2(RegisterDefaultSessionTaskRunnersContribution.ID, RegisterDefaultSessionTaskRunnersContribution, WorkbenchPhase.BlockStartup);
 registerWorkbenchContribution2(WorktreeCreatedTaskDispatcher.ID, WorktreeCreatedTaskDispatcher, WorkbenchPhase.AfterRestored);
-registerWorkbenchContribution2(SessionsChatPetAchievementContribution.ID, SessionsChatPetAchievementContribution, WorkbenchPhase.AfterRestored);
 registerSingleton(IChatViewFactory, DefaultChatViewFactory, InstantiationType.Delayed);
 AccessibleViewRegistry.register(new SessionsChatAccessibilityHelp());
 // The expanded HTML preview is a webview editor, which the phone bundle does not register.

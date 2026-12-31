@@ -11,7 +11,3 @@ export type OpenFileLinkCommandArgs = [path: string | UriComponents, requestId?:
 
 export const openSymbolInFileCommand = '_teenva.agent.openSymbolInFile';
 export type OpenSymbolInFileCommandArgs = [inFileUri: UriComponents, symbolText: string, requestId?: string];
-
-export function commandUri(command: string, args: readonly any[]): string {
-	return `command:${command}?${encodeURIComponent(JSON.stringify(args))}`;
-}

@@ -1407,7 +1407,7 @@ suite('ChatPlanReviewPart', () => {
 	suite('hasSameContent', () => {
 		test('returns false for different kind', () => {
 			createWidget(createMockReview());
-			const other: IChatRendererContent = { kind: 'disabledClaudeHooks' };
+			const other: IChatRendererContent = { kind: 'working' };
 			assert.strictEqual(widget.hasSameContent(other, [], {} as never), false);
 		});
 

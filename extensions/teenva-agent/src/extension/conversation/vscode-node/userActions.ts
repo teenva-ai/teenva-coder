@@ -31,7 +31,6 @@ import { EditCodeStepTurnMetaData } from '../../intents/node/editCodeStep';
 import { Conversation, ICopilotChatResultIn, TurnResponseGitHubCopilotRequestTe } from '../../prompt/common/conversation';
 import { IFeedbackReporter } from '../../prompt/node/feedbackReporter';
 import { sendUserActionTelemetry } from '../../prompt/node/telemetry';
-import { resolveModelIdForTelemetry } from './resolveModelId';
 
 export const IUserFeedbackService = createServiceIdentifier<IUserFeedbackService>('IUserFeedbackService');
 export interface IUserFeedbackService {
@@ -321,7 +320,7 @@ export class UserFeedbackService implements IUserFeedbackService {
 					...this._getResponseGitHubCopilotRequestTe(result.metadata?.responseId),
 					participant: agentId,
 					languageId: e.action.languageId ?? '',
-					modelId: resolveModelIdForTelemetry(e.action.modelId ?? '', result.metadata?.resolvedModel),
+					modelId: e.action.modelId ?? '',
 					comp_type: compType,
 					mode: participantIdToModeName(agentId),
 				},
@@ -347,7 +346,7 @@ export class UserFeedbackService implements IUserFeedbackService {
 				...this._getResponseGitHubCopilotRequestTe(result.metadata?.responseId),
 				participant: agentId,
 				languageId: e.languageId ?? '',
-				modelId: resolveModelIdForTelemetry(e.modelId, result.metadata?.resolvedModel),
+				modelId: e.modelId,
 				mode: participantIdToModeName(agentId),
 			},
 			{

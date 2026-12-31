@@ -20,8 +20,8 @@ import { registerChatFixtureServices } from './chatFixtureUtils.js';
 
 import '../../../../contrib/chat/browser/widget/media/chat.css';
 
-const sessionResource = URI.parse('chat-session://fixture/connector-authentication');
-const runtimeServerId = 'github-copilot-connector-94d26095770df60673dd';
+const sessionResource = URI.parse('chat-session://fixture/mcp-authentication');
+const runtimeServerId = 'server-94d26095770df60673dd';
 
 function renderAuthenticationPart(context: ComponentFixtureContext): void {
 	type McpServer = ReturnType<IAgentHostCustomizationService['getMcpServers']>[number];
@@ -76,7 +76,7 @@ function renderAuthenticationPart(context: ComponentFixtureContext): void {
 }
 
 export default defineThemedFixtureGroup({ path: 'chat/' }, {
-	ConnectorAuthentication: defineComponentFixture({
+	McpAuthentication: defineComponentFixture({
 		labels: { kind: 'screenshot' },
 		render: renderAuthenticationPart,
 	}),

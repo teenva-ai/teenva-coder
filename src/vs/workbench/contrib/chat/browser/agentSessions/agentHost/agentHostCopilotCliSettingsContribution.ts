@@ -13,15 +13,12 @@ import { AgentHostDefaultUrlAllowRulesConfigKey, AgentHostTerminalIgnoreDefaultA
 import { isWebFetchRule, urlApprovalsToWebFetchRules } from '../../../../../../platform/agentHost/common/permissionRules.js';
 import { isShellRule, terminalRulesToShellPermissions } from '../../../../../../platform/agentHost/common/terminalPermissionRules.js';
 import { SessionConfigKey } from '../../../../../../platform/agentHost/common/sessionConfigKeys.js';
-import { AgentHostCopilotExecutionSubagentEnabledSettingId, AgentHostCopilotExecutionSubagentModelSettingId, AgentHostCopilotLocalMemoryEnabledSettingId, AgentHostCopilotMemoryModeSettingId, AgentHostCopilotModelCapabilityOverridesSettingId, AgentHostCopilotProgressUpdatesPromptSettingId, AgentHostCopilotSdkLogLevelSettingId, AgentHostOpus48PromptEnabledSettingId, CopilotSearchSubagentEnabledSettingId, CopilotSearchSubagentGrepNudgeSettingId, CopilotSearchSubagentModelSettingId, CopilotExploreAgentEnabledSettingId, AgentHostShellToolInitScriptEnabledSettingId, CopilotAdaptivePromptCacheVariantSettingId, CopilotCompactionAtRunEndEnabledSettingId, CopilotContextManagementVariantSettingId, CopilotHydraFusionHistoryScoringEnabledSettingId, CopilotSecurityReviewSecretDetectionEnabledSettingId, CopilotCodeReviewAgentEnabledSettingId, CopilotAutoModeTierOverrideSettingId, CopilotClaudeAdvisorEnabledSettingId, CopilotCliConfigKey, CopilotLocalIndexEnabledSettingId, DEFAULT_COPILOT_EXECUTION_SUBAGENT_MODEL, type CopilotCliModelCapabilityOverrides, type CopilotMemoryMode, type CopilotSdkLogLevelSetting } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
-import { LocalModelEnabledSettingId, LocalModelLlamaServerPathSettingId, LocalModelUseInAutoSettingId } from '../../../../../../platform/agentHost/common/localModel.js';
+import { AgentHostCopilotExecutionSubagentEnabledSettingId, AgentHostCopilotExecutionSubagentModelSettingId, AgentHostCopilotLocalMemoryEnabledSettingId, AgentHostCopilotMemoryModeSettingId, AgentHostCopilotModelCapabilityOverridesSettingId, AgentHostCopilotProgressUpdatesPromptSettingId, AgentHostCopilotSdkLogLevelSettingId, AgentHostOpus48PromptEnabledSettingId, CopilotSearchSubagentEnabledSettingId, CopilotSearchSubagentGrepNudgeSettingId, CopilotSearchSubagentModelSettingId, CopilotExploreAgentEnabledSettingId, AgentHostShellToolInitScriptEnabledSettingId, CopilotAdaptivePromptCacheVariantSettingId, CopilotCompactionAtRunEndEnabledSettingId, CopilotContextManagementVariantSettingId, CopilotSecurityReviewSecretDetectionEnabledSettingId, CopilotCodeReviewAgentEnabledSettingId, CopilotClaudeAdvisorEnabledSettingId, CopilotCliConfigKey, DEFAULT_COPILOT_EXECUTION_SUBAGENT_MODEL, type CopilotCliModelCapabilityOverrides, type CopilotMemoryMode, type CopilotSdkLogLevelSetting } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
 import { IConfigurationService, isConfigured } from '../../../../../../platform/configuration/common/configuration.js';
-import { IContextKeyService } from '../../../../../../platform/contextkey/common/contextkey.js';
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { type IUrlApprovalSettings } from '../../../../../../platform/url/common/urlApprovalPatterns.js';
 import { IWorkbenchContribution } from '../../../../../../workbench/common/contributions.js';
 import { IWorkbenchEnvironmentService } from '../../../../../services/environment/common/environmentService.js';
-import { ChatContextKeys } from '../../../common/actions/chatContextKeys.js';
 import { AgentHostRootConfigForwarder, type IForwardedRootConfigKey } from './agentHostRootConfigForwarder.js';
 
 /**
@@ -38,7 +35,6 @@ export class AgentHostCopilotCliSettingsContribution extends Disposable implemen
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IAgentHostEnablementService private readonly _agentHostEnablementService: IAgentHostEnablementService,
 		@IDefaultAccountService private readonly _defaultAccountService: IDefaultAccountService,
-		@IContextKeyService private readonly _contextKeyService: IContextKeyService,
 		@IWorkbenchEnvironmentService environmentService: IWorkbenchEnvironmentService,
 	) {
 		super();
@@ -111,11 +107,6 @@ export class AgentHostCopilotCliSettingsContribution extends Disposable implemen
 					return typeof value === 'string' ? value.trim() : '';
 				},
 				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, CopilotContextManagementVariantSettingId),
-			},
-			{
-				key: CopilotCliConfigKey.HydraFusionHistoryScoring,
-				computeValue: () => this._configurationService.getValue<boolean>(CopilotHydraFusionHistoryScoringEnabledSettingId) === true,
-				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, CopilotHydraFusionHistoryScoringEnabledSettingId),
 			},
 			{
 				key: CopilotCliConfigKey.SecurityReviewSecretDetection,
@@ -191,11 +182,6 @@ export class AgentHostCopilotCliSettingsContribution extends Disposable implemen
 				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, AgentHostCopilotExecutionSubagentModelSettingId),
 			},
 			{
-				key: CopilotCliConfigKey.LocalIndexEnabled,
-				computeValue: () => getGlobalConfigurationValue<boolean>(this._configurationService, CopilotLocalIndexEnabledSettingId) ?? true,
-				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, CopilotLocalIndexEnabledSettingId),
-			},
-			{
 				key: CopilotCliConfigKey.LocalMemory,
 				computeValue: () => this._defaultAccountService.policyData?.chat_preview_features_enabled !== false
 					&& this._configurationService.getValue<boolean>(AgentHostCopilotLocalMemoryEnabledSettingId) === true,
@@ -215,11 +201,6 @@ export class AgentHostCopilotCliSettingsContribution extends Disposable implemen
 				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, AgentHostCopilotMemoryModeSettingId),
 			},
 			{
-				key: CopilotCliConfigKey.AutoModeTierOverride,
-				computeValue: () => this._configurationService.getValue<string | null>(CopilotAutoModeTierOverrideSettingId) ?? '',
-				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, CopilotAutoModeTierOverrideSettingId),
-			},
-			{
 				key: CopilotCliConfigKey.ModelCapabilityOverrides,
 				computeValue: () => {
 					const value = this._configurationService.getValue<CopilotCliModelCapabilityOverrides>(AgentHostCopilotModelCapabilityOverridesSettingId);
@@ -234,37 +215,6 @@ export class AgentHostCopilotCliSettingsContribution extends Disposable implemen
 				key: CopilotCliConfigKey.EnableShellInitScript,
 				computeValue: () => this._configurationService.getValue<boolean>(AgentHostShellToolInitScriptEnabledSettingId) === true,
 				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, AgentHostShellToolInitScriptEnabledSettingId),
-			},
-			{
-				key: CopilotCliConfigKey.LocalModelEnabled,
-				computeValue: () => this._configurationService.getValue<boolean>(LocalModelEnabledSettingId) === true,
-				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, LocalModelEnabledSettingId),
-			},
-			{
-				key: CopilotCliConfigKey.LocalModelUseInAuto,
-				computeValue: () => this._configurationService.getValue<boolean>(LocalModelUseInAutoSettingId) === true,
-				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, LocalModelUseInAutoSettingId),
-			},
-			{
-				key: CopilotCliConfigKey.LocalModelLlamaServerPath,
-				computeValue: () => {
-					const value = this._configurationService.getValue<unknown>(LocalModelLlamaServerPathSettingId);
-					return typeof value === 'string' ? value.trim() : '';
-				},
-				registerTriggers: (store, push) => this._pushOnSettingChange(store, push, LocalModelLlamaServerPathSettingId),
-			},
-			{
-				// The account-dependent part of the on-device gate. The host never sees
-				// the account or the policy itself, only this verdict.
-				key: CopilotCliConfigKey.LocalModelAccountGate,
-				computeValue: () => this._defaultAccountService.policyData?.chat_preview_features_enabled !== false
-					&& this._defaultAccountService.currentDefaultAccount !== null
-					&& this._contextKeyService.getContextKeyValue<boolean>(ChatContextKeys.enabled.key) === true,
-				registerTriggers: (store, push) => {
-					store.add(this._defaultAccountService.onDidChangePolicyData(push));
-					store.add(this._defaultAccountService.onDidChangeDefaultAccount(push));
-					this._pushOnContextKeyChange(store, push, ChatContextKeys.enabled.key);
-				},
 			},
 		];
 		this._forwarder = this._register(new AgentHostRootConfigForwarder(keys, agentHostService));
@@ -286,15 +236,6 @@ export class AgentHostCopilotCliSettingsContribution extends Disposable implemen
 	private _pushOnSettingChange(store: DisposableStore, push: () => void, settingId: string): void {
 		store.add(this._configurationService.onDidChangeConfiguration(e => {
 			if (e.affectsConfiguration(settingId)) {
-				push();
-			}
-		}));
-	}
-
-	private _pushOnContextKeyChange(store: DisposableStore, push: () => void, contextKey: string): void {
-		const keys = new Set([contextKey]);
-		store.add(this._contextKeyService.onDidChangeContext(e => {
-			if (e.affectsSome(keys)) {
 				push();
 			}
 		}));

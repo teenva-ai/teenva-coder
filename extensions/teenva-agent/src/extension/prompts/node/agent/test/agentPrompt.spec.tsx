@@ -222,35 +222,6 @@ testFamilies.forEach(family => {
 			}, undefined)).toMatchFileSnapshot(getSnapshotFile('simple_case'));
 		});
 
-		if (family === 'default') {
-			test('voice progress guidance appears only for top-level voice requests', async () => {
-				const promptContext = {
-					chatVariables: new ChatVariablesCollection(),
-					history: [],
-					query: 'hello',
-				};
-				const topLevelVoicePrompt = await agentPromptToString(accessor, {
-					...promptContext,
-					request: { isVoiceModeInput: true } as IBuildPromptContext['request'],
-				});
-				const subagentVoicePrompt = await agentPromptToString(accessor, {
-					...promptContext,
-					request: { isVoiceModeInput: true, subAgentInvocationId: 'subagent' } as IBuildPromptContext['request'],
-				});
-				const typedPrompt = await agentPromptToString(accessor, promptContext);
-
-				expect({
-					topLevelVoice: topLevelVoicePrompt.includes('Call report_voice_progress together with your first work tool calls'),
-					subagentVoice: subagentVoicePrompt.includes('Call report_voice_progress together with your first work tool calls'),
-					typed: typedPrompt.includes('Call report_voice_progress together with your first work tool calls'),
-				}).toEqual({
-					topLevelVoice: true,
-					subagentVoice: false,
-					typed: false,
-				});
-			});
-		}
-
 		test('all tools', async () => {
 			const toolsService = accessor.get(IToolsService);
 			await expect(await agentPromptToString(accessor, {

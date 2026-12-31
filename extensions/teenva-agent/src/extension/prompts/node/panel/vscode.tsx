@@ -4,23 +4,18 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as l10n from '@vscode/l10n';
-import { BasePromptElementProps, PromptElement, PromptPiece, PromptSizing, SystemMessage, TextChunk, UserMessage } from '@vscode/prompt-tsx';
+import { BasePromptElementProps, PromptElement, PromptPiece, PromptSizing, SystemMessage, UserMessage } from '@vscode/prompt-tsx';
 import type * as vscode from 'vscode';
 import { ChatFetchResponseType, ChatLocation } from '../../../../platform/chat/common/commonTypes';
-import { EmbeddingType, IEmbeddingsComputer } from '../../../../platform/embeddings/common/embeddingsComputer';
-import { CommandListItem, ICombinedEmbeddingIndex, SettingListItem, settingItemToContext } from '../../../../platform/embeddings/common/vscodeIndex';
 import { IEndpointProvider } from '../../../../platform/endpoint/common/endpointProvider';
 import { IEnvService } from '../../../../platform/env/common/envService';
 import { ILogService } from '../../../../platform/log/common/logService';
 import { IChatEndpoint } from '../../../../platform/networking/common/networking';
-import { IReleaseNotesService } from '../../../../platform/releaseNotes/common/releaseNotesService';
-import { reportProgressOnSlowPromise } from '../../../../util/common/progress';
 import { sanitizeVSCodeVersion } from '../../../../util/common/vscodeVersion';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { ChatResponseProgressPart } from '../../../../vscodeTypes';
 import { Turn } from '../../../prompt/common/conversation';
 import { IBuildPromptContext } from '../../../prompt/common/intents';
-import { ToolName } from '../../../tools/common/toolNames';
 import { CopilotIdentityRules } from '../base/copilotIdentity';
 import { InstructionMessage } from '../base/instructionMessage';
 import { PromptRenderer } from '../base/promptRenderer';
@@ -38,10 +33,7 @@ export interface VscodePromptProps extends BasePromptElementProps {
 }
 
 export interface VscodePromptState {
-	settings: SettingListItem[];
-	commands: CommandListItem[];
 	query: string;
-	releaseNotes?: { version: string; notes: string }[];
 	currentVersion?: string;
 }
 
@@ -49,19 +41,16 @@ export class VscodePrompt extends PromptElement<VscodePromptProps, VscodePromptS
 
 	constructor(props: VscodePromptProps,
 		@ILogService private readonly logService: ILogService,
-		@IEmbeddingsComputer private readonly embeddingsComputer: IEmbeddingsComputer,
 		@IEndpointProvider private readonly endPointProvider: IEndpointProvider,
-		@ICombinedEmbeddingIndex private readonly combinedEmbeddingIndex: ICombinedEmbeddingIndex,
 		@IEnvService private readonly envService: IEnvService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
-		@IReleaseNotesService private readonly releaseNotesService: IReleaseNotesService,
 	) {
 		super(props);
 	}
 
 	override async prepare(sizing: PromptSizing, progress: vscode.Progress<vscode.ChatResponseProgressPart> | undefined, token: vscode.CancellationToken): Promise<VscodePromptState> {
 		if (!this.props.promptContext.query) {
-			return { settings: [], commands: [], query: '' };
+			return { query: '' };
 		}
 
 		progress?.report(new ChatResponseProgressPart(l10n.t('Refining question to improve search accuracy.')));
@@ -71,7 +60,7 @@ export class VscodePrompt extends PromptElement<VscodePromptProps, VscodePromptS
 		const renderer = PromptRenderer.create(this.instantiationService, endpoint, VscodeMetaPrompt, this.props.promptContext);
 		const { messages } = await renderer.render();
 		if (token.isCancellationRequested) {
-			return { settings: [], commands: [], query: userQuery };
+			return { query: userQuery };
 		}
 
 		this.logService.debug('[VSCode Prompt] Asking the model to update the user question.');
@@ -89,16 +78,14 @@ export class VscodePrompt extends PromptElement<VscodePromptProps, VscodePromptS
 		);
 
 		if (token.isCancellationRequested) {
-			return { settings: [], commands: [], query: userQuery };
+			return { query: userQuery };
 		}
 
 		let fetchReleaseNotes = false;
-		let shouldIncludeDocsSearch = false;
 		let extensionSearch = false;
 		let vscodeApiSearch = false;
 		if (fetchResult.type === ChatFetchResponseType.Success) {
 			userQuery = parseMetaPromptResponse(this.props.promptContext.query, fetchResult.value);
-			shouldIncludeDocsSearch = fetchResult.value.includes('Other Question');
 			fetchReleaseNotes = fetchResult.value.includes('release_notes');
 			extensionSearch = fetchResult.value.includes('vscode_extensions');
 			vscodeApiSearch = fetchResult.value.includes('vscode_api');
@@ -108,53 +95,18 @@ export class VscodePrompt extends PromptElement<VscodePromptProps, VscodePromptS
 
 		const currentSanitized = sanitizeVSCodeVersion(this.envService.getEditorInfo().version); // major.minor
 		if (fetchReleaseNotes) {
-			// Determine which versions to fetch based on meta response
-			const rnMatch = fetchResult.type === ChatFetchResponseType.Success ? fetchResult.value.match(/release_notes(?:@(?<spec>[A-Za-z0-9._-]+))?/i) : undefined;
-			const spec = rnMatch?.groups?.['spec']?.toLowerCase();
-
-			let versionsToFetch: string[];
-			if (spec === 'last3') {
-				versionsToFetch = getLastNMinorVersions(currentSanitized, 3);
-			} else {
-				versionsToFetch = [currentSanitized];
-			}
-
-			const notes = await Promise.all(versionsToFetch.map(async (ver) => {
-				const text = await this.releaseNotesService.fetchReleaseNotesForVersion(ver);
-				return text ? { version: ver, notes: text } : undefined;
-			}));
-
-			const filtered = notes.filter((n): n is { version: string; notes: string } => !!n);
-			return { settings: [], commands: [], releaseNotes: filtered, query: this.props.promptContext.query, currentVersion: currentSanitized };
+			return { query: this.props.promptContext.query, currentVersion: currentSanitized };
 		}
 
 		if (extensionSearch || vscodeApiSearch) {
-			return { settings: [], commands: [], query: this.props.promptContext.query };
+			return { query: this.props.promptContext.query };
 		}
 
 		if (token.isCancellationRequested) {
-			return { settings: [], commands: [], query: userQuery };
+			return { query: userQuery };
 		}
 
-		const embeddingResult = await this.embeddingsComputer.computeEmbeddings(EmbeddingType.metis_1024_I16_Binary, [userQuery], { inputType: 'query' }, undefined);
-		if (token.isCancellationRequested) {
-			return { settings: [], commands: [], query: userQuery };
-		}
-		if (embeddingResult.values.length === 0) {
-			return { settings: [], commands: [], query: userQuery, currentVersion: currentSanitized };
-		}
-
-		const nClosestValuesPromise = progress
-			? reportProgressOnSlowPromise(progress, new ChatResponseProgressPart(l10n.t("Searching command and setting index....")), this.combinedEmbeddingIndex.nClosestValues(embeddingResult.values[0], shouldIncludeDocsSearch ? 5 : 25), 500)
-			: this.combinedEmbeddingIndex.nClosestValues(embeddingResult.values[0], shouldIncludeDocsSearch ? 5 : 25);
-
-		const results = await Promise.allSettled([
-			nClosestValuesPromise,
-		]);
-
-		const embeddingResults = results[0].status === 'fulfilled' ? results[0].value : { commands: [], settings: [] };
-
-		return { settings: embeddingResults.settings, commands: embeddingResults.commands, query: userQuery, currentVersion: currentSanitized };
+		return { query: userQuery, currentVersion: currentSanitized };
 	}
 
 	override render(state: VscodePromptState) {
@@ -360,27 +312,9 @@ ms-python.python,ms-python.vscode-pylance
 				<UserMessage flexGrow={1} priority={800}>
 					Use the examples above to help you formulate your response and follow the examples as closely as possible.
 					Below is a list of information we found which might be relevant to the question. For view related commands "Toggle" often means Show or Hide. A setting may reference another setting, that will appear as \`#setting.id#\`, you must return the referenced setting as well. You may use this context to help you formulate your response, but are not required to.<br />
-					{state.commands.length > 0 && <><Tag name='command'>
-						Here are some possible commands:<br />
-						{state.commands.map(c => <TextChunk>- {c.label} ("{c.key}") (Keybinding: "{c.keybinding}")</TextChunk>)}
-					</Tag>
-					</>}
-					{state.settings.length > 0 && <><Tag name='settings'>
-						Here are some possible settings:<br />
-						{state.settings.map(c => <TextChunk>{settingItemToContext(c)}</TextChunk>)}
-					</Tag>
-					</>}
 					{state.currentVersion && <><Tag name='currentVSCodeVersion'>
 						Current VS Code version (major.minor): {state.currentVersion}
 					</Tag><br /></>}
-					{state.releaseNotes && state.releaseNotes.length > 0 && <><Tag name='releaseNotes'>
-						Below are release notes which might be relevant to the question. <br />
-						{state.releaseNotes.map(rn => <><TextChunk>Version {rn.version}:</TextChunk><br /><TextChunk>{rn.notes}</TextChunk></>)}
-					</Tag>
-					</>}
-					<Tag name='vscodeAPIToolUseInstructions'>
-						Always call the tool {ToolName.VSCodeAPI} to get documented references and examples when before responding to questions about VS Code Extension Development.<br />
-					</Tag>
 					<Tag name='searchExtensionToolUseInstructions'>
 						Always call the tool 'vscode_searchExtensions_internal' to first search for extensions in the VS Code Marketplace before responding about extensions.<br />
 					</Tag>
@@ -492,16 +426,3 @@ function parseMetaPromptResponse(originalQuestion: string, response: string): st
 	return match.groups['question'].trim();
 }
 
-function getLastNMinorVersions(current: string, n: number): string[] {
-	const m = /^(\d+)\.(\d+)$/.exec(current);
-	if (!m) {
-		return [current];
-	}
-	const major = parseInt(m[1], 10);
-	let minor = parseInt(m[2], 10);
-	const out: string[] = [];
-	for (let i = 0; i < n && minor >= 0; i++, minor--) {
-		out.push(`${major}.${minor}`);
-	}
-	return out;
-}

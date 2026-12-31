@@ -36,7 +36,6 @@ import { readAgentHostBuild, readAgentHostUpgradeMethod } from '../../common/met
 import { readChatInputState, withChatInputState } from '../../common/meta/agentHostChatInputState.js';
 import { readAgentSandboxCertificate, withAgentSandboxCertificate, type IAgentSandboxCertificateStatus } from '../../common/meta/agentSandboxCertificate.js';
 import { readSessionInitiator, withSessionInitiator } from '../../common/meta/agentSessionInitiatorMeta.js';
-import { readCodexSessionModel, withCodexSessionModel } from '../../common/meta/codexSessionModel.js';
 import { type IAgentHostFirstResponseDiagnostic } from '../../common/otel/agentHostTiming.js';
 import { DeferredPromise, raceCancellationError, raceTimeout, timeout } from '../../../../base/common/async.js';
 import { Emitter, Event } from '../../../../base/common/event.js';
@@ -1974,9 +1973,9 @@ suite('ProtocolServerHandler', () => {
 	});
 
 	const automationModelConfigs: Record<string, JsonPrimitive>[] = [
-		{ reasoningEffort: 'high', autoTier: 'intelligence' },
-		{ thinkingLevel: 'high', tier: 'intelligence' },
-		{ thinkingLevel: 'high', reasoningEffort: 'low', tier: 'intelligence', autoTier: 'efficiency' },
+		{ reasoningEffort: 'high' },
+		{ thinkingLevel: 'high' },
+		{ thinkingLevel: 'high', reasoningEffort: 'low' },
 	];
 	for (const { clientInfo, config } of [editorWindowAgentHostClientInfo, agentsWindowAgentHostClientInfo, { name: 'mobile-client' }, undefined].flatMap(clientInfo => automationModelConfigs.map(config => ({ clientInfo, config })))) {
 		test(`automation model options are adapted at the boundary for ${clientInfo?.name ?? 'unmarked peer'} from ${JSON.stringify(config)}`, async () => {
@@ -2035,7 +2034,7 @@ suite('ProtocolServerHandler', () => {
 			const subscription = await subscribed;
 			assert.ok(hasKey(subscription, { result: true }));
 			const vscode = clientInfo?.name === editorWindowAgentHostClientInfo.name || clientInfo?.name === agentsWindowAgentHostClientInfo.name;
-			const expectedConfig = vscode ? { thinkingLevel: 'high', tier: 'intelligence' } : { reasoningEffort: 'high', autoTier: 'intelligence' };
+			const expectedConfig = vscode ? { thinkingLevel: 'high' } : { reasoningEffort: 'high' };
 			const expected = entries.map(entry => entry.definition.session.provider !== 'teenva' ? entry : {
 				...entry,
 				definition: {
@@ -7908,7 +7907,6 @@ suite('ProtocolServerHandler', () => {
 	]) {
 		test(`model option aliases preserve ${scenario.name} compatibility across snapshots, updates and reconnect`, async () => {
 			const effort = { type: 'string' as const, title: 'Effort Level', enum: ['low', 'medium', 'high'] };
-			const tier = { type: 'string' as const, title: 'Optimize for', enum: ['efficiency', 'balance', 'intelligence'] };
 			const agents: AgentInfo[] = [{
 				provider: 'teenva', displayName: 'Copilot', description: 'Copilot',
 				models: [{
@@ -7916,7 +7914,6 @@ suite('ProtocolServerHandler', () => {
 					configSchema: {
 						type: 'object', properties: {
 							thinkingLevel: { ...effort, default: 'medium' }, reasoningEffort: effort,
-							tier: { ...tier, default: 'balance' }, autoTier: tier,
 						}
 					},
 				}, {
@@ -7935,7 +7932,7 @@ suite('ProtocolServerHandler', () => {
 				...agents[0], models: [{
 					...agents[0].models[0], configSchema: {
 						type: 'object', properties: {
-							thinkingLevel: { ...effort, default: 'medium' }, tier: { ...tier, default: 'balance' },
+							thinkingLevel: { ...effort, default: 'medium' },
 						}
 					},
 				}, ...agents[0].models.slice(1)],
@@ -8015,7 +8012,6 @@ suite('ProtocolServerHandler', () => {
 	]) {
 		const selections: { id: string; config: Record<string, JsonPrimitive>; legacy: Record<string, JsonPrimitive>; conflicting: Record<string, JsonPrimitive> }[] = [
 			{ id: 'model', config: { reasoningEffort: 'max' }, legacy: { thinkingLevel: 'max' }, conflicting: { reasoningEffort: 'low' } },
-			{ id: 'auto', config: { autoTier: 'intelligence' }, legacy: { tier: 'intelligence' }, conflicting: { autoTier: 'efficiency' } },
 			{ id: 'unconfigured', config: {}, legacy: {}, conflicting: {} },
 		];
 		for (const selection of selections.flatMap(selection => [
@@ -11368,26 +11364,6 @@ suite('ProtocolServerHandler', () => {
 
 		const result = (resp as unknown as { result: ListSessionsResult }).result;
 		assert.deepStrictEqual(result.items.map(item => readSessionExternal(item._meta)), [true]);
-	});
-
-	test('listSessions carries the provider-qualified Codex model on namespaced _meta', async () => {
-		agentService.listedSessions.push({
-			session: URI.parse(sessionUri),
-			startTime: 1000,
-			modifiedTime: 2000,
-			summary: 'Codex Session',
-			model: { id: '@provider=openai:gpt-5.6-sol' },
-			_meta: withCodexSessionModel(undefined, { id: '@provider=openai:gpt-5.6-sol' }),
-		});
-
-		const transport = connectClient('client-list-codex-model');
-		transport.sent.length = 0;
-		const responsePromise = waitForResponse(transport, 2);
-		transport.simulateMessage(request(2, 'listSessions'));
-		const response = await responsePromise;
-		const result = (response as unknown as { result: ListSessionsResult }).result;
-
-		assert.deepStrictEqual(result.items.map(item => readCodexSessionModel(item)), [{ id: '@provider=openai:gpt-5.6-sol' }]);
 	});
 
 	test('listSessions carries ordered lightweight chats and default chat identity', async () => {

@@ -27,7 +27,6 @@ export const ConfigKey = {
 	RelatedFilesVSCode: 'advanced.relatedFilesVSCode',
 	ContextProviders: 'advanced.contextProviders',
 	DebugFilterLogCategories: 'advanced.debug.filterLogCategories',
-	DebugSnippyOverrideUrl: 'advanced.debug.codeRefOverrideUrl',
 	UseSubsetMatching: 'advanced.useSubsetMatching',
 	ContextProviderTimeBudget: 'advanced.contextProviderTimeBudget',
 
@@ -281,7 +280,6 @@ const configDefaults = new Map<ConfigKeyType, unknown>([
 	[ConfigKey.IncludeNeighboringFiles, false],
 	[ConfigKey.ExcludeRelatedFiles, false],
 	[ConfigKey.ContextProviders, []],
-	[ConfigKey.DebugSnippyOverrideUrl, ''],
 	[ConfigKey.UseSubsetMatching, null],
 	[ConfigKey.ContextProviderTimeBudget, undefined],
 	[ConfigKey.DebugOverrideCapiUrl, ''],

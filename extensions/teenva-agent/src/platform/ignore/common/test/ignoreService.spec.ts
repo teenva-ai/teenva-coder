@@ -13,7 +13,6 @@ function ignoreServiceWith(isCopilotIgnored: (file: URI) => Promise<boolean>): I
 	return {
 		_serviceBrand: undefined,
 		isEnabled: true,
-		isRegexExclusionsEnabled: false,
 		dispose: () => { },
 		init: () => Promise.resolve(),
 		isCopilotIgnored,

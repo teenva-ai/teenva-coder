@@ -8,7 +8,7 @@ import * as DOM from '../../../../../../base/browser/dom.js';
 import { setARIAContainer } from '../../../../../../base/browser/ui/aria/aria.js';
 import { mainWindow } from '../../../../../../base/browser/window.js';
 import { DeferredPromise, retry, timeout } from '../../../../../../base/common/async.js';
-import { CancellationToken, CancellationTokenSource } from '../../../../../../base/common/cancellation.js';
+import { CancellationToken } from '../../../../../../base/common/cancellation.js';
 import { CancellationError } from '../../../../../../base/common/errors.js';
 import { Emitter, Event } from '../../../../../../base/common/event.js';
 import { toDisposable } from '../../../../../../base/common/lifecycle.js';
@@ -34,14 +34,12 @@ import { IChatEntitlementService } from '../../../../../services/chat/common/cha
 import { workbenchInstantiationService } from '../../../../../test/browser/workbenchTestServices.js';
 import { IMcpWorkbenchService, IWorkbenchMcpServer, McpServerInstallState } from '../../../../mcp/common/mcpTypes.js';
 import { AICustomizationDiscoveryPage } from '../../../browser/aiCustomization/aiCustomizationDiscoveryPage.js';
-import { CopilotConnectorsMarketplaceProvider, ICopilotConnector, ICopilotConnectorsService } from '../../../browser/aiCustomization/copilotConnectorsService.js';
 import { IAICustomizationItemSource, IAICustomizationListItem } from '../../../browser/aiCustomization/aiCustomizationItemSource.js';
 import { IAICustomizationItemsModel, ItemsModelSection } from '../../../browser/aiCustomization/aiCustomizationItemsModel.js';
 import { DELETE_AI_CUSTOMIZATION_ID } from '../../../browser/aiCustomization/aiCustomizationManagement.js';
 import { getPluginCustomizationMarketplaceSourceId } from '../../../browser/aiCustomization/pluginCustomizationMarketplaceProvider.js';
 import { AddPluginMarketplaceAction, MANAGE_PLUGIN_MARKETPLACES_COMMAND_ID } from '../../../browser/actions/chatPluginActions.js';
 import { AICustomizationManagementSection, IAICustomizationWorkspaceService } from '../../../common/aiCustomizationWorkspaceService.js';
-import { customizationSearchMatchesAny } from '../../../common/aiCustomizationSearch.js';
 import { ICustomizationItem } from '../../../common/customizationHarnessService.js';
 import { createCustomizationMarketplaceInstallationSnapshot, CustomizationMarketplaceInstallOrigin, CustomizationMarketplaceInstallState, ICustomizationMarketplaceInstallService } from '../../../common/customizationMarketplaceInstallService.js';
 import { IAgentPlugin, IAgentPluginService } from '../../../common/plugins/agentPluginService.js';
@@ -70,7 +68,12 @@ suite('AICustomizationDiscoveryPage', () => {
 		id: getPluginCustomizationMarketplaceSourceId(secondConfiguredMarketplaceReference),
 		displayName: secondConfiguredMarketplaceReference.displayLabel,
 	};
-	const sources = [configuredMarketplaceSource, secondConfiguredMarketplaceSource, CustomizationMarketplaceSources.AgentFinderPublicFeed, CustomizationMarketplaceSources.CopilotConnectors, secondSource];
+	const thirdSource = {
+		id: 'third',
+		displayName: 'Third Feed',
+		enablementSetting: 'test.marketplace.third.enabled',
+	};
+	const sources = [configuredMarketplaceSource, secondConfiguredMarketplaceSource, CustomizationMarketplaceSources.AgentFinderPublicFeed, thirdSource, secondSource];
 	const testIcon = URI.parse('https://example.invalid/icon.png');
 
 	function resource(identifier: string, overrides: Partial<ICustomizationMarketplaceResource> = {}): ICustomizationMarketplaceResource {
@@ -91,9 +94,6 @@ suite('AICustomizationDiscoveryPage', () => {
 		sourcePreviews: Readonly<Record<string, readonly ICustomizationMarketplaceResource[] | Promise<readonly ICustomizationMarketplaceResource[]>>> = {},
 		providerItems: readonly ICustomizationItem[] = [],
 		marketplaceSources: readonly ICustomizationMarketplaceSourceInfo[] = sources,
-		connectorsService: ICopilotConnectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors: [], cacheToken: CancellationToken.None }; }
-		}(),
 	) {
 		const container = DOM.append(mainWindow.document.body, DOM.$('.customization-discovery-test'));
 		container.style.width = '900px';
@@ -108,7 +108,6 @@ suite('AICustomizationDiscoveryPage', () => {
 		});
 		store.add(configuration.onDidChangeConfigurationEmitter);
 		const instantiationService = workbenchInstantiationService({ configurationService: () => configuration }, store);
-		instantiationService.stub(ICopilotConnectorsService, connectorsService);
 		instantiationService.stub(IUserInteractionService, new MockUserInteractionService());
 		const hovers = new Map<Parameters<IHoverService['setupDelayedHover']>[0], Parameters<IHoverService['setupDelayedHover']>[1]>();
 		instantiationService.stub(IHoverService, {
@@ -197,7 +196,6 @@ suite('AICustomizationDiscoveryPage', () => {
 		const installationAliases = new Map<string, string>();
 		const installationIds = new Map<string, string>();
 		const repairs: string[] = [];
-		const cancellations: string[] = [];
 		const uninstalls: string[] = [];
 		let onRepair: ((resource: ICustomizationMarketplaceResource) => Promise<void>) | undefined;
 		const getInstallations = () => createCustomizationMarketplaceInstallationSnapshot([...recordedResources.values()].flatMap(resource => {
@@ -245,9 +243,6 @@ suite('AICustomizationDiscoveryPage', () => {
 				uninstalls.push(resource.identifier);
 				installStates.set(key, { kind: 'available' });
 				installChanges.fire();
-			}
-			override cancelConnectorOperation(resource: ICustomizationMarketplaceResource): void {
-				cancellations.push(resource.identifier);
 			}
 		}());
 		const sentimentChanged = store.add(new Emitter<void>());
@@ -301,7 +296,7 @@ suite('AICustomizationDiscoveryPage', () => {
 			return sourceMenu.getActions();
 		}
 		return {
-			page, container, configuration, requests, marketplaceChanges, entitlement, sentimentChanged, recoveryActions, notifications, prompts, promptHandles, getSourceActions, listService, creationEvents, opened, openedDetails, openedInstalled, deletions, installs, repairs, cancellations, uninstalls, commands, telemetry,
+			page, container, configuration, requests, marketplaceChanges, entitlement, sentimentChanged, recoveryActions, notifications, prompts, promptHandles, getSourceActions, listService, creationEvents, opened, openedDetails, openedInstalled, deletions, installs, repairs, uninstalls, commands, telemetry,
 			getMarketplaceNavigationChanges: () => marketplaceNavigationChanges,
 			getHoverContent: (target: HTMLElement) => {
 				const options = hovers.get(target);
@@ -612,97 +607,6 @@ suite('AICustomizationDiscoveryPage', () => {
 		}, {
 			pageSize: 100,
 			featured: ['azure-mcp', 'github-plugin', 'fabric-mcp', 'microsoft-skill'],
-		});
-	});
-
-	test('marks only Copilot Connector search results as verified by GitHub', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('copilot-connector', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'copilot-connector' },
-				}),
-				resource('public-alternative', {
-					installation: { kind: 'mcp', name: 'public/alternative', version: '1.0.0' },
-				}),
-			],
-		});
-		await timeout(0);
-
-		const getVerification = (name: string) => {
-			const card = [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-card')]
-				.find(card => card.querySelector('.customization-discovery-card-name')?.textContent === name);
-			const verified = card?.querySelector<HTMLElement>('.customization-discovery-verified');
-			const visible = verified?.style.display === '';
-			return {
-				visible,
-				label: verified?.getAttribute('aria-label') ?? null,
-				icon: !!verified?.querySelector('.codicon-extensions-verified-publisher'),
-				afterMetadata: visible && verified.previousElementSibling?.classList.contains('customization-discovery-card-metadata') === true,
-			};
-		};
-
-		assert.deepStrictEqual({
-			connector: getVerification('copilot-connector'),
-			alternative: getVerification('public-alternative'),
-			accessibility: fixture.page.getAccessibilityContent().includes('Verified by GitHub'),
-		}, {
-			connector: { visible: false, label: null, icon: false, afterMetadata: false },
-			alternative: { visible: false, label: null, icon: false, afterMetadata: false },
-			accessibility: false,
-		});
-
-		fixture.page.setSearchQuery('connector');
-		await waitForRequestCount(fixture.requests, 2);
-		await fixture.requests[1].result.complete({
-			items: [
-				resource('copilot-connector', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'copilot-connector' },
-				}),
-			],
-		});
-		await timeout(0);
-
-		const getResultVerification = (name: string) => {
-			const row = [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-result-content')]
-				.find(row => row.querySelector('.customization-discovery-result-name')?.textContent === name);
-			const verified = row?.querySelector<HTMLElement>('.customization-discovery-verified');
-			const visible = verified?.style.display === '';
-			return {
-				visible,
-				label: verified?.getAttribute('aria-label') ?? null,
-				hidden: verified?.getAttribute('aria-hidden') ?? null,
-				afterDetail: visible && verified.previousElementSibling?.classList.contains('customization-discovery-result-detail') === true,
-			};
-		};
-		assert.deepStrictEqual({
-			connector: getResultVerification('copilot-connector'),
-			accessibility: fixture.page.getAccessibilityContent().includes('copilot-connector\nMCP server · Marketplace: Copilot Connectors · Verified by GitHub'),
-		}, {
-			connector: { visible: true, label: 'Verified by GitHub', hidden: null, afterDetail: true },
-			accessibility: true,
-		});
-
-		fixture.page.setSearchQuery('public');
-		await waitForRequestCount(fixture.requests, 3);
-		await fixture.requests[2].result.complete({
-			items: [
-				resource('public-alternative', {
-					installation: { kind: 'mcp', name: 'public/alternative', version: '1.0.0' },
-				}),
-			],
-		});
-		await timeout(0);
-
-		assert.deepStrictEqual({
-			alternative: getResultVerification('public-alternative'),
-			accessibility: fixture.page.getAccessibilityContent().includes('Verified by GitHub'),
-		}, {
-			alternative: { visible: false, label: null, hidden: 'true', afterDetail: false },
-			accessibility: false,
 		});
 	});
 
@@ -1611,40 +1515,6 @@ suite('AICustomizationDiscoveryPage', () => {
 		});
 	});
 
-	test('merges an installed MCP catalog alias into the linked connector alternative', async () => {
-		const installed = resource('installed-slack', { displayName: 'slack' });
-		const alternative = resource('slack-gallery', { displayName: 'Slack MCP', connectorIds: ['slack'] });
-		const connector = resource('slack-connector', {
-			displayName: 'Slack', sourceId: 'copilotConnectors', installation: { kind: 'copilotConnector', name: 'slack' },
-		});
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.setInstalledMcpServers([new class extends mock<IWorkbenchMcpServer>() {
-			override readonly id = 'installed-slack-server';
-			override readonly label = 'slack';
-			override readonly installState = McpServerInstallState.Installed;
-			override readonly local = new class extends mock<NonNullable<IWorkbenchMcpServer['local']>>() { }();
-		}()]);
-		for (const candidate of [installed, alternative]) {
-			fixture.setInstallState(candidate, { kind: 'installed', target: { kind: 'mcp', id: 'installed-slack-server' } });
-		}
-		fixture.notifyInstallChange();
-		fixture.page.setSearchQuery('slack');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [alternative, connector] });
-		await timeout(0);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label')?.click();
-		await timeout(0);
-		const rows = [...fixture.container.querySelectorAll('.customization-discovery-result-name')].map(element => element.textContent);
-		const accessibleNames = fixture.page.getAccessibilityContent().split('\n').filter(line => /^(slack|Slack|Slack MCP)$/.test(line)).sort();
-		const alternativeAction = fixture.container.querySelector<HTMLElement>('.linked-alternative .monaco-button');
-		const label = alternativeAction?.textContent;
-		alternativeAction?.click();
-		await timeout(0);
-		assert.deepStrictEqual({ rows, accessibleNames, label, uninstalls: fixture.uninstalls }, {
-			rows: ['Slack', 'slack'], accessibleNames: ['Slack', 'Slack MCP'], label: 'Uninstall', uninstalls: ['slack-gallery'],
-		});
-	});
-
 	test('merges MCP catalog aliases through a name-only provider installation', async () => {
 		const installation = resource('installed-slack', { displayName: 'Slack' });
 		const first = resource('slack-gallery', { displayName: 'Slack MCP' });
@@ -1858,1123 +1728,9 @@ suite('AICustomizationDiscoveryPage', () => {
 		assert.deepStrictEqual(fixture.page.getAccessibilityContent().match(/^mail-\d$/gm), ['mail-1', 'mail-2']);
 	});
 
-	test('groups a linked MCP search result under a promoted Copilot connector alias', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.page.setSearchQuery('atlassian');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('atlassian-public-first'),
-				resource('atlassian-mcp', { connectorIds: ['githubcopilotatlassian'] }),
-				resource('atlassian-public-last'),
-				resource('atlassian-connector', {
-					sourceId: 'copilotConnectors',
-					connectorIds: ['atlassian-rovo', 'GitHubCopilotAtlassian'],
-					installation: { kind: 'copilotConnector', name: 'atlassian-rovo' },
-				}),
-			],
-		});
-		await timeout(0);
-
-		const connectedRows = [...fixture.container.querySelectorAll('.customization-discovery-result-content.linked-connector, .customization-discovery-result-content.linked-alternative')];
-		const disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label');
-		assert.ok(disclosure);
-		const collapsed = {
-			order: fixture.page.getAccessibilityContent().match(/^atlassian-(?:public-(?:first|last)|connector|mcp)$/gm),
-			expanded: disclosure.getAttribute('aria-expanded'),
-			label: disclosure.textContent,
-			ariaLabel: disclosure.getAttribute('aria-label'),
-			rowAriaLabel: disclosure.closest('.monaco-list-row')?.getAttribute('aria-label'),
-			hasChevron: disclosure.querySelector('.codicon-chevron-right-compact') !== null,
-			connectedRows: connectedRows.map(row => row.textContent),
-		};
-		disclosure.click();
-		await timeout(0);
-		const expandedDisclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label');
-		assert.deepStrictEqual({
-			collapsed,
-			expandedOrder: fixture.page.getAccessibilityContent().match(/^atlassian-(?:public-(?:first|last)|connector|mcp)$/gm),
-			expanded: expandedDisclosure?.getAttribute('aria-expanded'),
-			expandedLabel: expandedDisclosure?.textContent,
-			expandedAriaLabel: expandedDisclosure?.getAttribute('aria-label'),
-			hasExpandedChevron: expandedDisclosure?.querySelector('.codicon-chevron-down-compact') !== null,
-			expandedAlternativeContent: fixture.container.querySelector('.customization-discovery-result-content.linked-alternative')?.textContent,
-		}, {
-			collapsed: {
-				order: ['atlassian-connector', 'atlassian-public-first', 'atlassian-public-last'],
-				expanded: 'false',
-				label: '1 alternative customization',
-				ariaLabel: 'Show 1 alternative customization',
-				rowAriaLabel: '1 alternative customization, collapsed',
-				hasChevron: true,
-				connectedRows: [
-					'atlassian-connectorMCP server · Marketplace: Copilot ConnectorsConnect',
-					'1 alternative customizationatlassian-mcpMCP server · Marketplace: GitHub FeedInstall',
-				],
-			},
-			expandedOrder: ['atlassian-connector', 'atlassian-mcp', 'atlassian-public-first', 'atlassian-public-last'],
-			expanded: 'true',
-			expandedLabel: '1 alternative customization',
-			expandedAriaLabel: 'Hide 1 alternative customization',
-			hasExpandedChevron: true,
-			expandedAlternativeContent: '1 alternative customizationatlassian-mcpMCP server · Marketplace: GitHub FeedInstall',
-		});
-	});
-
-	test('orders linked groups by their primary connectors without grouping connector self aliases', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.page.setSearchQuery('connector');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('connector-self', {
-					sourceId: 'copilotConnectors',
-					connectorIds: ['connector-self'],
-					installation: { kind: 'copilotConnector', name: 'connector-self' },
-				}),
-				resource('connector-a', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'connector-a' },
-				}),
-				resource('connector-b', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'connector-b' },
-				}),
-				resource('connector-mcp-b', { connectorIds: ['connector-b'] }),
-				resource('connector-mcp-a', { connectorIds: ['connector-a'] }),
-			],
-		});
-		await timeout(0);
-
-		while (true) {
-			const disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]');
-			if (!disclosure) {
-				break;
-			}
-			disclosure.click();
-			await timeout(0);
-		}
-		assert.deepStrictEqual(
-			fixture.page.getAccessibilityContent().match(/^connector-(?:self|a|b|mcp-[ab])$/gm),
-			['connector-self', 'connector-a', 'connector-mcp-a', 'connector-b', 'connector-mcp-b']
-		);
-	});
-
-	test('toggles linked alternatives with activation keys and restores disclosure focus', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.page.setSearchQuery('atlassian');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('atlassian-mcp', { connectorIds: ['atlassian'] }),
-				resource('atlassian-connector', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'atlassian' },
-				}),
-			],
-		});
-		await timeout(0);
-
-		let disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label');
-		assert.ok(disclosure);
-		disclosure.focus();
-		const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true });
-		disclosure.dispatchEvent(enterEvent);
-		await timeout(0);
-		disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label');
-		assert.deepStrictEqual({
-			enterPrevented: enterEvent.defaultPrevented,
-			expanded: disclosure?.getAttribute('aria-expanded'),
-			focusRestored: mainWindow.document.activeElement === disclosure,
-		}, {
-			enterPrevented: true,
-			expanded: 'true',
-			focusRestored: true,
-		});
-
-		const spaceEvent = new KeyboardEvent('keydown', { key: ' ', keyCode: 32, bubbles: true, cancelable: true });
-		disclosure?.dispatchEvent(spaceEvent);
-		await timeout(0);
-		disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label');
-		assert.deepStrictEqual({
-			spacePrevented: spaceEvent.defaultPrevented,
-			expanded: disclosure?.getAttribute('aria-expanded'),
-			focusRestored: mainWindow.document.activeElement === disclosure,
-		}, {
-			spacePrevented: true,
-			expanded: 'false',
-			focusRestored: true,
-		});
-
-		disclosure?.closest('.monaco-list-row')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
-		await timeout(0);
-		disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label');
-		assert.deepStrictEqual({
-			expanded: disclosure?.getAttribute('aria-expanded'),
-			openedDetails: fixture.openedDetails.map(resource => resource.identifier),
-			focusRestored: mainWindow.document.activeElement === disclosure,
-		}, {
-			expanded: 'true',
-			openedDetails: [],
-			focusRestored: true,
-		});
-	});
-
-	test('keeps linked search rows adjacent across mixed installation states', async () => {
-		const connector = resource('mixed-connector', {
-			sourceId: 'copilotConnectors',
-			installation: { kind: 'copilotConnector', name: 'mixed' },
-		});
-		const alternative = resource('mixed-mcp', { connectorIds: ['mixed'] });
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.setInstallState(alternative, { kind: 'installed', target: { kind: 'mcp', id: 'mixed' } });
-		fixture.notifyInstallChange();
-		fixture.page.setSearchQuery('mixed');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [alternative, connector] });
-		await timeout(0);
-
-		const rows = [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-result-content.linked-connector, .customization-discovery-result-content.linked-alternative')];
-		assert.deepStrictEqual(rows.map(row => ({
-			name: row.querySelector('.customization-discovery-result-name')?.textContent,
-			kind: row.classList.contains('linked-connector') ? 'connector' : 'alternative',
-		})), [
-			{ name: 'mixed-connector', kind: 'connector' },
-			{ name: 'mixed-mcp', kind: 'alternative' },
-		]);
-	});
-
-	test('keeps the list focus outline off a focused disclosure and an unfocused list', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.container.style.setProperty('--vscode-strokeThickness', '1px');
-		fixture.container.style.setProperty('--vscode-focusBorder', 'rgb(12, 120, 240)');
-		fixture.page.setSearchQuery('focus-group');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('focus-group-mcp', { connectorIds: ['focus-group'] }),
-				resource('focus-group-connector', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'focus-group' },
-				}),
-			],
-		});
-		await timeout(0);
-
-		fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-result-linked-label[aria-expanded]')?.click();
-		await timeout(0);
-		const disclosure = fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-result-linked-label[aria-expanded]');
-		const primary = fixture.container.querySelector<HTMLElement>('.first-alternative .customization-discovery-result-primary');
-		const list = fixture.container.querySelector<HTMLElement>('.customization-discovery-list .monaco-list');
-		assert.ok(disclosure && primary && list);
-		const disclosureFocus = { active: mainWindow.document.activeElement === disclosure, rowOutline: mainWindow.getComputedStyle(primary).outlineStyle };
-		list.focus();
-		const listHasFocus = list.matches(':focus');
-		const listFocus = { active: mainWindow.document.activeElement === list, rowOutline: mainWindow.getComputedStyle(primary).outlineStyle };
-		fixture.page.focus();
-		const outsideFocus = { active: !list.contains(mainWindow.document.activeElement), rowOutline: mainWindow.getComputedStyle(primary).outlineStyle };
-		assert.deepStrictEqual({ disclosureFocus, listFocus, outsideFocus }, {
-			disclosureFocus: { active: true, rowOutline: 'none' },
-			listFocus: { active: true, rowOutline: listHasFocus ? 'solid' : 'none' },
-			outsideFocus: { active: true, rowOutline: 'none' },
-		});
-	});
-
-	test('keeps accessible alternatives with their connectors across installation states', async () => {
-		const connectorA = resource('shared-alpha-connector', {
-			sourceId: 'copilotConnectors',
-			installation: { kind: 'copilotConnector', name: 'alpha' },
-		});
-		const connectorB = resource('shared-beta-connector', {
-			sourceId: 'copilotConnectors',
-			installation: { kind: 'copilotConnector', name: 'beta' },
-		});
-		const alternativeA = resource('shared-alpha-one', { connectorIds: ['alpha'] });
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.setInstallState(alternativeA, { kind: 'installed', target: { kind: 'mcp', id: 'alpha-one' } });
-		fixture.setInstallState(connectorB, { kind: 'installed', target: { kind: 'copilotConnector', name: 'beta' } });
-		fixture.notifyInstallChange();
-		fixture.page.setSearchQuery('shared');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				alternativeA,
-				resource('shared-alpha-two', { connectorIds: ['alpha'] }),
-				connectorA,
-				resource('shared-beta-one', { connectorIds: ['beta'] }),
-				connectorB,
-			],
-		});
-		await timeout(0);
-
-		const content = () => fixture.page.getAccessibilityContent().match(/^(?:shared-(?:alpha|beta)-(?:connector|one|two)|[12] alternative customizations?)$/gm);
-		const collapsed = content();
-		for (let index = 0; index < 2; index++) {
-			fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-			await timeout(0);
-		}
-		assert.deepStrictEqual({ collapsed, expanded: content() }, {
-			collapsed: ['shared-alpha-connector', '2 alternative customizations', 'shared-beta-connector', '1 alternative customization'],
-			expanded: ['shared-alpha-connector', '2 alternative customizations', 'shared-alpha-one', 'shared-alpha-two', 'shared-beta-connector', '1 alternative customization', 'shared-beta-one'],
-		});
-	});
-
-	for (const query of ['workiq', 'work iq', 'work-iq']) {
-		test(`filters linked groups together for "${query}" and retains multiple alternatives`, async () => {
-			const fixture = createPage(
-				['agentFinder', 'copilotConnectors'],
-				[AICustomizationManagementSection.McpServers, AICustomizationManagementSection.Plugins],
-			);
-			fixture.page.setSearchQuery(query);
-			fixture.page.setVisible(true);
-			await fixture.requests[0].result.complete({
-				items: [
-					resource('workiq-tools', { mediaType: CustomizationMarketplaceMediaType.CopilotPlugin, connectorIds: ['workiqmcp'] }),
-					resource('workiq-productivity', { mediaType: CustomizationMarketplaceMediaType.CopilotPlugin, connectorIds: ['workiqmcp'] }),
-					resource('connector', {
-						displayName: 'Work IQ',
-						sourceId: 'copilotConnectors',
-						installation: { kind: 'copilotConnector', name: 'workiqmcp' },
-					}),
-					resource('unrelated'),
-				],
-			});
-			await timeout(0);
-
-			let disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded]');
-			assert.ok(disclosure);
-			const collapsed = {
-				names: [...fixture.container.querySelectorAll('.linked-connector .customization-discovery-result-name')].map(element => element.textContent),
-				disclosures: fixture.container.querySelectorAll('.linked-alternative .customization-discovery-result-linked-label[aria-expanded]').length,
-				label: disclosure.textContent,
-				ariaLabel: disclosure.getAttribute('aria-label'),
-				rowAriaLabel: disclosure.closest('.monaco-list-row')?.getAttribute('aria-label'),
-				accessible: fixture.page.getAccessibilityContent().match(/^(?:Work IQ|workiq-tools|workiq-productivity|2 alternative customizations)$/gm),
-				unrelated: fixture.page.getAccessibilityContent().includes('unrelated'),
-			};
-			disclosure.click();
-			await timeout(0);
-			disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded]');
-			const expanded = {
-				names: fixture.page.getAccessibilityContent().match(/^(?:Work IQ|workiq-tools|workiq-productivity)$/gm),
-				disclosures: fixture.container.querySelectorAll('.linked-alternative .customization-discovery-result-linked-label[aria-expanded]').length,
-				label: disclosure?.textContent,
-				ariaLabel: disclosure?.getAttribute('aria-label'),
-				expanded: disclosure?.getAttribute('aria-expanded'),
-			};
-			disclosure?.click();
-			await timeout(0);
-			assert.deepStrictEqual({
-				collapsed,
-				expanded,
-				collapsedAgain: fixture.page.getAccessibilityContent().match(/^(?:Work IQ|workiq-tools|workiq-productivity|2 alternative customizations)$/gm),
-			}, {
-				collapsed: {
-					names: ['Work IQ'],
-					disclosures: 1,
-					label: '2 alternative customizations',
-					ariaLabel: 'Show 2 alternative customizations',
-					rowAriaLabel: '2 alternative customizations, collapsed',
-					accessible: ['Work IQ', '2 alternative customizations'],
-					unrelated: false,
-				},
-				expanded: {
-					names: ['Work IQ', 'workiq-tools', 'workiq-productivity'],
-					disclosures: 1,
-					label: '2 alternative customizations',
-					ariaLabel: 'Hide 2 alternative customizations',
-					expanded: 'true',
-				},
-				collapsedAgain: ['Work IQ', '2 alternative customizations'],
-			});
-		});
-	}
-
-	test('groups multiple linked alternatives in empty-query Browse cards', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('browse-mcp', { connectorIds: ['browse'] }),
-				resource('browse-other-mcp', { connectorIds: ['browse'] }),
-				resource('browse-connector', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'browse' },
-				}),
-			],
-		});
-		await timeout(0);
-
-		const group = fixture.container.querySelector<HTMLElement>('.customization-discovery-card-group');
-		assert.ok(group);
-		let disclosure = group.querySelector<HTMLButtonElement>('.customization-discovery-card-linked-label');
-		assert.ok(disclosure);
-		assert.deepStrictEqual({
-			cards: [...group.querySelectorAll('.customization-discovery-card-name')].map(element => element.textContent),
-			expanded: disclosure.getAttribute('aria-expanded'),
-			label: disclosure.textContent,
-			ariaLabel: disclosure.getAttribute('aria-label'),
-			disclosures: group.querySelectorAll('.customization-discovery-card-linked-label').length,
-		}, {
-			cards: ['browse-connector'],
-			expanded: 'false',
-			label: '2 alternative customizations',
-			ariaLabel: 'Show 2 alternative customizations',
-			disclosures: 1,
-		});
-		disclosure.focus();
-		disclosure.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
-		await timeout(0);
-		disclosure = fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-card-linked-label');
-		const expanded = {
-			cards: [...fixture.container.querySelectorAll('.customization-discovery-card-group .customization-discovery-card-name')].map(element => element.textContent),
-			expanded: disclosure?.getAttribute('aria-expanded'),
-			ariaLabel: disclosure?.getAttribute('aria-label'),
-			focusRestored: mainWindow.document.activeElement === disclosure,
-		};
-		disclosure?.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', keyCode: 32, bubbles: true, cancelable: true }));
-		await timeout(0);
-		disclosure = fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-card-linked-label');
-		assert.deepStrictEqual({
-			expanded,
-			collapsed: {
-				cards: [...fixture.container.querySelectorAll('.customization-discovery-card-group .customization-discovery-card-name')].map(element => element.textContent),
-				expanded: disclosure?.getAttribute('aria-expanded'),
-				focusRestored: mainWindow.document.activeElement === disclosure,
-			},
-		}, {
-			expanded: {
-				cards: ['browse-connector', 'browse-mcp', 'browse-other-mcp'],
-				expanded: 'true',
-				ariaLabel: 'Hide 2 alternative customizations',
-				focusRestored: true,
-			},
-			collapsed: { cards: ['browse-connector'], expanded: 'false', focusRestored: true },
-		});
-	});
-
-	test('resolves a Connector by ID without searching for unreturned alternatives', async () => {
-		const connectorsConfiguration = new TestConfigurationService({ [CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true });
-		store.add(connectorsConfiguration.onDidChangeConfigurationEmitter);
-		const connectors: readonly ICopilotConnector[] = [{
-			name: 'calendar', displayName: 'Outlook', description: 'Email', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-		}];
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override readonly authorizationRequired = false;
-			override async getConnectorsSnapshot() {
-				return { connectors, cacheToken: CancellationToken.None };
-			}
-		}();
-		const alternatives = [
-			resource('agenda-tools', { displayName: 'Agenda tools', connectorIds: ['calendar'] }),
-			resource('outlook-mcp', { displayName: 'Outlook MCP', connectorIds: ['calendar'] }),
-		];
-		const marketplace = new CustomizationMarketplaceService([
-			{
-				id: 'agentFinder', query: async options => {
-					const items = alternatives.filter(item => customizationSearchMatchesAny(options.query ?? '', [item.displayName]));
-					return { items, total: items.length };
-				}
-			},
-			new CopilotConnectorsMarketplaceProvider(connectorsService, connectorsConfiguration),
-		]);
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		const request = fixture.requests[0];
-		await request.result.complete(await marketplace.query({ ...request.options, sourceIds: ['agentFinder', 'copilotConnectors'] }, request.token));
-		await timeout(0);
-		const collapsed = fixture.page.getAccessibilityContent().match(/^(?:Outlook|Agenda tools|Outlook MCP|\d alternative customizations?)$/gm);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-		await timeout(0);
-		assert.deepStrictEqual({
-			collapsed,
-			expanded: fixture.page.getAccessibilityContent().match(/^(?:Outlook|Agenda tools|Outlook MCP|\d alternative customizations?)$/gm),
-			requests: fixture.requests.length,
-		}, {
-			collapsed: ['Outlook', '1 alternative customization'],
-			expanded: ['Outlook', '1 alternative customization', 'Agenda tools'],
-			requests: 1,
-		});
-	});
-
-	test('preserves Connector IDs and text matches from a deduplicated installation alias', async () => {
-		const connectors: readonly ICopilotConnector[] = [{
-			name: 'calendar', displayName: 'Calendar Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-		}];
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors, cacheToken: CancellationToken.None }; }
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		const first = resource('mail', { displayName: 'Mail server' });
-		const alias = resource('alias', { displayName: 'Office server', description: 'Agenda tools', connectorIds: ['calendar'] });
-		const state = { kind: 'installed' as const, target: { kind: 'mcp' as const, id: 'shared-mail-server' } };
-		fixture.setInstallState(first, state);
-		fixture.setInstallState(alias, state);
-		fixture.notifyInstallChange();
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [first, alias] });
-		await timeout(0);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-		await timeout(0);
-		assert.deepStrictEqual({
-			content: fixture.page.getAccessibilityContent().match(/^(?:Calendar Connector|Mail server|Office server|\d alternative customizations?)$/gm),
-			requests: fixture.requests.length,
-		}, { content: ['Calendar Connector', '1 alternative customization', 'Mail server'], requests: 1 });
-	});
-
-	test('keeps a supplemental Connector at the first deduplicated alias position', async () => {
-		const connectors: readonly ICopilotConnector[] = [{
-			name: 'calendar', displayName: 'Calendar Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-		}];
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors, cacheToken: CancellationToken.None }; }
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		const first = resource('agenda-first');
-		const alias = resource('agenda-alias', { connectorIds: ['calendar'] });
-		const state = { kind: 'installed' as const, target: { kind: 'mcp' as const, id: 'shared-agenda-server' } };
-		fixture.setInstallState(first, state);
-		fixture.setInstallState(alias, state);
-		fixture.notifyInstallChange();
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [first, resource('agenda-middle'), alias] });
-		await timeout(0);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-		await timeout(0);
-		assert.deepStrictEqual({
-			content: fixture.page.getAccessibilityContent().match(/^(?:Calendar Connector|agenda-(?:first|middle|alias)|\d alternative customizations?)$/gm),
-			requests: fixture.requests.length,
-		}, {
-			content: ['Calendar Connector', '1 alternative customization', 'agenda-first', 'agenda-middle'],
-			requests: 1,
-		});
-	});
-
-	for (const sameKey of [false, true]) {
-		test(`resolves Connector IDs from a recorded installation ${sameKey ? 'with the same key' : 'alias absent from the returned page'}`, async () => {
-			const connectors: readonly ICopilotConnector[] = [{
-				name: 'calendar', displayName: 'Calendar Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-				connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-			}];
-			let snapshotCalls = 0;
-			const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-				override async getConnectorsSnapshot() {
-					snapshotCalls++;
-					return { connectors, cacheToken: CancellationToken.None };
-				}
-			}();
-			const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-			const first = resource('agenda-result', { displayName: 'Agenda result' });
-			const recorded = resource(sameKey ? 'agenda-result' : 'saved-alias', { displayName: 'Saved metadata', connectorIds: ['calendar'] });
-			const state = { kind: 'installed' as const, target: { kind: 'mcp' as const, id: 'shared-agenda-server' } };
-			fixture.setInstallState(first, state, false);
-			fixture.setInstallState(recorded, state);
-			fixture.notifyInstallChange();
-			fixture.page.setSearchQuery('agenda');
-			fixture.page.setVisible(true);
-			await fixture.requests[0].result.complete({ items: [first] });
-			await timeout(0);
-			fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-			await timeout(0);
-			assert.deepStrictEqual({
-				content: fixture.page.getAccessibilityContent().match(/^(?:Calendar Connector|Agenda result|Saved metadata|\d alternative customizations?)$/gm),
-				requests: fixture.requests.length,
-				snapshotCalls,
-			}, { content: ['Calendar Connector', '1 alternative customization', 'Agenda result'], requests: 1, snapshotCalls: 1 });
-		});
-	}
-
-	test('refreshes recorded alias Connector links and cancels stale lookups', async () => {
-		const snapshot = new DeferredPromise<{ connectors: readonly ICopilotConnector[]; cacheToken: CancellationToken }>();
-		const snapshotTokens: CancellationToken[] = [];
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override getConnectorsSnapshot(token: CancellationToken) {
-				snapshotTokens.push(token);
-				return snapshot.p;
-			}
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		const first = resource('agenda-result', { displayName: 'Agenda result' });
-		const alias = resource('saved-alias', { connectorIds: ['calendar'] });
-		const state = { kind: 'installed' as const, target: { kind: 'mcp' as const, id: 'shared-agenda-server' } };
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [first] });
-		await timeout(0);
-		fixture.setInstallState(first, state, false);
-		fixture.setInstallState(alias, state);
-		fixture.notifyInstallChange();
-		await timeout(0);
-		fixture.notifyInstallChange();
-		await timeout(0);
-		const unchanged = { calls: snapshotTokens.length, cancelled: snapshotTokens[0]?.isCancellationRequested };
-		fixture.setInstallState(alias, { kind: 'available' });
-		fixture.notifyInstallChange();
-		await snapshot.complete({
-			connectors: [{
-				name: 'calendar', displayName: 'Calendar Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-				connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-			}],
-			cacheToken: CancellationToken.None,
-		});
-		await timeout(0);
-		const staleVisible = fixture.page.getAccessibilityContent().includes('Calendar Connector');
-		fixture.setInstallState(alias, state);
-		fixture.notifyInstallChange();
-		await timeout(0);
-		assert.deepStrictEqual({
-			unchanged,
-			cancelled: snapshotTokens[0]?.isCancellationRequested,
-			staleVisible,
-			refreshed: fixture.page.getAccessibilityContent().match(/^(?:Calendar Connector|Agenda result|\d alternative customizations?)$/gm),
-			requests: fixture.requests.length,
-			snapshotCalls: snapshotTokens.length,
-		}, {
-			unchanged: { calls: 1, cancelled: false },
-			cancelled: true,
-			staleVisible: false,
-			refreshed: ['Calendar Connector', '1 alternative customization'],
-			requests: 1,
-			snapshotCalls: 2,
-		});
-	});
-
-	test('resolves all matching Connector IDs from a large snapshot without promoting their groups', async () => {
-		const connectors: readonly ICopilotConnector[] = Array.from({ length: 510 }, (_, index) => ({
-			name: `connector-${index}`, displayName: `Connector ${index}`, description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [{ name: `server-${index}`, type: 'http' }],
-		}));
-		let snapshotCalls = 0;
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() {
-				snapshotCalls++;
-				return { connectors, cacheToken: CancellationToken.None };
-			}
-		}();
-		const fixture = createPage(['agentFinder', 'other', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		const results = [
-			resource('agenda-high', { displayName: 'Agenda high' }),
-			...Array.from({ length: 7 }, (_, index) => resource(`agenda-${index}`, {
-				sourceId: 'other', displayName: `Agenda ${index}`, connectorIds: [`SERVER-${503 + index}`],
-			})),
-		];
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: results });
-		await timeout(0);
-		const first = fixture.page.getAccessibilityContent().match(/^(?:Agenda high|Connector \d+|\d alternative customizations?)$/gm);
-		fixture.page.setSearchQuery('agenda second');
-		await waitForRequestCount(fixture.requests, 2);
-		await fixture.requests[1].result.complete({ items: results.map(item => ({ ...item, description: 'agenda second' })) });
-		await timeout(0);
-		assert.deepStrictEqual({
-			first,
-			second: fixture.page.getAccessibilityContent().match(/^(?:Agenda high|Connector \d+|\d alternative customizations?)$/gm),
-			marketplaceRequests: fixture.requests.length,
-			snapshotCalls,
-		}, {
-			first: ['Agenda high', ...Array.from({ length: 7 }, (_, index) => [`Connector ${503 + index}`, '1 alternative customization']).flat()],
-			second: ['Agenda high', ...Array.from({ length: 7 }, (_, index) => [`Connector ${503 + index}`, '1 alternative customization']).flat()],
-			marketplaceRequests: 2,
-			snapshotCalls: 2,
-		});
-	});
-
-	test('rebuilds the Connector index when the snapshot changes', async () => {
-		const cancellation = store.add(new CancellationTokenSource());
-		let connectors: readonly ICopilotConnector[] = [{
-			name: 'calendar', displayName: 'Original Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-		}];
-		let cacheToken = cancellation.token;
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors, cacheToken }; }
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [resource('agenda', { connectorIds: ['calendar'] })] });
-		await timeout(0);
-		const original = fixture.page.getAccessibilityContent().includes('Original Connector');
-		cancellation.cancel();
-		connectors = [{ ...connectors[0], displayName: 'Updated Connector' }];
-		cacheToken = CancellationToken.None;
-		fixture.page.setSearchQuery('agenda updated');
-		await waitForRequestCount(fixture.requests, 2);
-		await fixture.requests[1].result.complete({ items: [resource('agenda', { description: 'agenda updated', connectorIds: ['calendar'] })] });
-		await timeout(0);
-		const updated = fixture.page.getAccessibilityContent();
-		assert.deepStrictEqual({
-			original,
-			updated: updated.includes('Updated Connector'),
-			stale: updated.includes('Original Connector'),
-			requests: fixture.requests.length,
-		}, { original: true, updated: true, stale: false, requests: 2 });
-	});
-
-	test('does not group an alternative when its Connector ID is ambiguous', async () => {
-		const connectors: readonly ICopilotConnector[] = ['one', 'two'].map(name => ({
-			name, displayName: `Connector ${name}`, description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [{ name: 'shared-server', type: 'http' }],
-		}));
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors, cacheToken: CancellationToken.None }; }
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [resource('agenda', { displayName: 'Agenda tools', connectorIds: ['shared-server'] })] });
-		await timeout(0);
-		assert.deepStrictEqual({
-			content: fixture.page.getAccessibilityContent().match(/^(?:Agenda tools|Connector one|Connector two|\d alternative customizations?)$/gm),
-			requests: fixture.requests.length,
-		}, { content: ['Agenda tools'], requests: 1 });
-	});
-
-	test('keeps uniquely linked groups after earlier ambiguous results', async () => {
-		const connectors: readonly ICopilotConnector[] = ['alpha', 'beta'].map(name => ({
-			name, displayName: `Connector ${name}`, description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [{ name: 'shared-server', type: 'http' }],
-		}));
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors, cacheToken: CancellationToken.None }; }
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('agenda-ambiguous', { connectorIds: ['shared-server'] }),
-				resource('agenda-middle'),
-				resource('agenda-linked', { connectorIds: ['beta'] }),
-			],
-		});
-		await timeout(0);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-		await timeout(0);
-		assert.deepStrictEqual({
-			content: fixture.page.getAccessibilityContent().match(/^(?:Connector (?:alpha|beta)|agenda-(?:ambiguous|middle|linked)|\d alternative customizations?)$/gm),
-			requests: fixture.requests.length,
-		}, {
-			content: ['agenda-ambiguous', 'agenda-middle', 'Connector beta', '1 alternative customization', 'agenda-linked'],
-			requests: 1,
-		});
-	});
-
-	test('ranks a supplemental group by its highest-priority alternative', async () => {
-		const connectors: readonly ICopilotConnector[] = [{
-			name: 'calendar', displayName: 'Calendar Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-		}];
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors, cacheToken: CancellationToken.None }; }
-		}();
-		const fixture = createPage(['agentFinder', 'other', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('agenda-low', { sourceId: 'other', connectorIds: ['calendar'] }),
-				resource('agenda-high-unlinked'),
-				resource('agenda-high-linked', { connectorIds: ['calendar'] }),
-			],
-		});
-		await timeout(0);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-		await timeout(0);
-		assert.deepStrictEqual(
-			fixture.page.getAccessibilityContent().match(/^(?:Calendar Connector|agenda-(?:low|high-unlinked|high-linked)|\d alternative customizations?)$/gm),
-			['agenda-high-unlinked', 'Calendar Connector', '2 alternative customizations', 'agenda-low', 'agenda-high-linked'],
-		);
-	});
-
-	test('does not retry Connector lookup when its source failed', async () => {
-		let snapshotCalls = 0;
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() {
-				snapshotCalls++;
-				return { connectors: [], cacheToken: CancellationToken.None };
-			}
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [resource('agenda', { connectorIds: ['calendar'] })],
-			sourceErrors: [{ sourceId: 'copilotConnectors', message: 'Unavailable' }],
-		});
-		await timeout(0);
-		assert.deepStrictEqual({
-			snapshotCalls,
-			result: fixture.page.getAccessibilityContent().includes('agenda'),
-			requests: fixture.requests.length,
-		}, { snapshotCalls: 0, result: true, requests: 1 });
-	});
-
-	test('adds differently named alternatives when their search result page arrives', async () => {
-		const connectors: readonly ICopilotConnector[] = [{
-			name: 'calendar', displayName: 'Outlook', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-		}];
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() { return { connectors, cacheToken: CancellationToken.None }; }
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [resource('first', { displayName: 'Agenda tools', connectorIds: ['calendar'] })],
-			nextCursor: { token: 'next-page' },
-		});
-		await waitForRequestCount(fixture.requests, 2);
-		await fixture.requests[1].result.complete({
-			items: [resource('second', { displayName: 'Schedule helper', description: 'Agenda integration', connectorIds: ['calendar'] })],
-		});
-		await timeout(0);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded="false"]')?.click();
-		await timeout(0);
-		assert.deepStrictEqual({
-			content: fixture.page.getAccessibilityContent().match(/^(?:Outlook|Agenda tools|Schedule helper|\d alternative customizations?)$/gm),
-			requests: fixture.requests.length,
-		}, {
-			content: ['Outlook', '2 alternative customizations', 'Agenda tools', 'Schedule helper'],
-			requests: 2,
-		});
-	});
-
-	test('cancels stale Connector resolution when the search changes', async () => {
-		const snapshot = new DeferredPromise<{ connectors: readonly ICopilotConnector[]; cacheToken: CancellationToken }>();
-		let snapshotToken: CancellationToken | undefined;
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override getConnectorsSnapshot(token: CancellationToken) {
-				snapshotToken = token;
-				return snapshot.p;
-			}
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [resource('agenda', { connectorIds: ['calendar'] })] });
-		await timeout(0);
-		const resultsVisible = fixture.page.getAccessibilityContent().includes('agenda');
-		fixture.page.setSearchQuery('new search');
-		await waitForRequestCount(fixture.requests, 2);
-		await fixture.requests[1].result.complete({ items: [resource('new search')] });
-		await snapshot.complete({
-			connectors: [{
-				name: 'calendar', displayName: 'Old connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-				connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-			}],
-			cacheToken: CancellationToken.None,
-		});
-		await timeout(0);
-		assert.deepStrictEqual({
-			cancelled: snapshotToken?.isCancellationRequested,
-			staleVisible: fixture.page.getAccessibilityContent().includes('Old connector'),
-			resultsVisible,
-			requests: fixture.requests.length,
-		}, { cancelled: true, staleVisible: false, resultsVisible: true, requests: 2 });
-	});
-
-	test('resumes a cancelled Connector lookup when discovery is shown again', async () => {
-		const snapshots: { token: CancellationToken; result: DeferredPromise<{ connectors: readonly ICopilotConnector[]; cacheToken: CancellationToken }> }[] = [];
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override getConnectorsSnapshot(token: CancellationToken) {
-				const result = new DeferredPromise<{ connectors: readonly ICopilotConnector[]; cacheToken: CancellationToken }>();
-				snapshots.push({ token, result });
-				return result.p;
-			}
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [resource('agenda', { connectorIds: ['calendar'] })] });
-		await timeout(0);
-		fixture.page.setVisible(false);
-		fixture.page.setVisible(true);
-		await timeout(0);
-		const connector = {
-			name: 'calendar', displayName: 'Fresh Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected' as const, scopes: [], mcpServers: [],
-		};
-		await snapshots[1]?.result.complete({ connectors: [connector], cacheToken: CancellationToken.None });
-		await snapshots[0].result.complete({ connectors: [{ ...connector, displayName: 'Stale Connector' }], cacheToken: CancellationToken.None });
-		await timeout(0);
-		assert.deepStrictEqual({
-			cancelled: snapshots[0].token.isCancellationRequested,
-			snapshotCalls: snapshots.length,
-			requests: fixture.requests.length,
-			content: fixture.page.getAccessibilityContent().match(/^(?:Fresh Connector|Stale Connector|agenda|\d alternative customizations?)$/gm),
-		}, { cancelled: true, snapshotCalls: 2, requests: 1, content: ['Fresh Connector', '1 alternative customization'] });
-	});
-
-	test('refreshes changed installation aliases after discovery is shown again', async () => {
-		const connectors: readonly ICopilotConnector[] = [{
-			name: 'calendar', displayName: 'Calendar Connector', description: '', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
-		}];
-		let snapshotCalls = 0;
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() {
-				snapshotCalls++;
-				return { connectors, cacheToken: CancellationToken.None };
-			}
-		}();
-		const fixture = createPage(['agentFinder', 'copilotConnectors'], undefined, [], undefined, [], undefined, {}, [], sources, connectorsService);
-		const first = resource('agenda-result', { displayName: 'Agenda result' });
-		const alias = resource('saved-alias', { connectorIds: ['calendar'] });
-		const state = { kind: 'installed' as const, target: { kind: 'mcp' as const, id: 'shared-agenda-server' } };
-		fixture.page.setSearchQuery('agenda');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [first] });
-		await timeout(0);
-		fixture.page.setVisible(false);
-		fixture.setInstallState(first, state, false);
-		fixture.setInstallState(alias, state);
-		fixture.notifyInstallChange();
-		fixture.page.setVisible(true);
-		await timeout(0);
-		fixture.page.setVisible(false);
-		fixture.page.setVisible(true);
-		await timeout(0);
-		assert.deepStrictEqual({
-			snapshotCalls,
-			requests: fixture.requests.length,
-			content: fixture.page.getAccessibilityContent().match(/^(?:Calendar Connector|Agenda result|\d alternative customizations?)$/gm),
-		}, { snapshotCalls: 1, requests: 1, content: ['Calendar Connector', '1 alternative customization'] });
-	});
-
-	test('updates an expanded group when another alternative arrives', async () => {
-		const connector = resource('paging-connector', {
-			sourceId: 'copilotConnectors',
-			installation: { kind: 'copilotConnector', name: 'paging' },
-		});
-		const first = resource('paging-first', { connectorIds: ['paging'] });
-		const second = resource('paging-second', { connectorIds: ['paging'] });
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.page.setSearchQuery('paging');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [connector, first], nextCursor: { token: 'next-page' } });
-		await waitForRequestCount(fixture.requests, 2);
-
-		let disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded]');
-		assert.ok(disclosure);
-		const initialLabel = disclosure.textContent;
-		disclosure.click();
-		await timeout(0);
-		await fixture.requests[1].result.complete({ items: [second] });
-		await timeout(0);
-		disclosure = fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label[aria-expanded]');
-		assert.deepStrictEqual({
-			initialLabel,
-			label: disclosure?.textContent,
-			ariaLabel: disclosure?.getAttribute('aria-label'),
-			expanded: disclosure?.getAttribute('aria-expanded'),
-			focusRestored: mainWindow.document.activeElement === disclosure,
-			names: fixture.page.getAccessibilityContent().match(/^paging-(?:connector|first|second)$/gm),
-		}, {
-			initialLabel: '1 alternative customization',
-			label: '2 alternative customizations',
-			ariaLabel: 'Hide 2 alternative customizations',
-			expanded: 'true',
-			focusRestored: true,
-			names: ['paging-connector', 'paging-first', 'paging-second'],
-		});
-	});
-
-	test('keeps the result count stable when a group is expanded or collapsed', async () => {
-		const ariaHost = DOM.append(mainWindow.document.body, DOM.$('div'));
-		store.add(toDisposable(() => ariaHost.remove()));
-		setARIAContainer(ariaHost);
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.page.setSearchQuery('count');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('count-first', { connectorIds: ['count'] }),
-				resource('count-second', { connectorIds: ['count'] }),
-				resource('count-connector', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'count' },
-				}),
-			],
-		});
-		await timeout(0);
-		const announcements = () => [...ariaHost.querySelectorAll('.monaco-status')].map(element => element.textContent).filter(Boolean);
-		const collapsed = announcements();
-		fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-result-linked-label[aria-expanded]')?.click();
-		await timeout(0);
-		const expanded = announcements();
-		fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-result-linked-label[aria-expanded]')?.click();
-		await timeout(0);
-		assert.deepStrictEqual({ collapsed, expanded, collapsedAgain: announcements() }, {
-			collapsed: ['3 customizations found.'],
-			expanded: ['3 customizations found.'],
-			collapsedAgain: ['3 customizations found.'],
-		});
-	});
-
-	test('draws the linked group frame within its rows in normal and high contrast themes', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.container.style.setProperty('--vscode-strokeThickness', '1px');
-		fixture.container.style.setProperty('--vscode-cornerRadius-small', '4px');
-		fixture.container.style.setProperty('--vscode-cornerRadius-medium', '8px');
-		fixture.container.style.setProperty('--vscode-widget-border', 'rgb(24, 48, 72)');
-		fixture.container.style.setProperty('--vscode-contrastBorder', 'rgb(255, 255, 255)');
-		fixture.page.setSearchQuery('frame');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({
-			items: [
-				resource('frame-first', { connectorIds: ['frame'] }),
-				resource('frame-second', { connectorIds: ['frame'] }),
-				resource('frame-connector', {
-					sourceId: 'copilotConnectors',
-					installation: { kind: 'copilotConnector', name: 'frame' },
-				}),
-			],
-		});
-		await timeout(0);
-		const frame = () => {
-			const rows = [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-result-content.linked-connector, .customization-discovery-result-content.linked-alternative')];
-			const bounds = rows.map(row => row.getBoundingClientRect());
-			return {
-				borders: rows.map(row => {
-					const style = mainWindow.getComputedStyle(row);
-					return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
-				}),
-				colors: rows.map(row => mainWindow.getComputedStyle(row).borderRightColor),
-				rowRadii: rows.map(row => mainWindow.getComputedStyle(row.parentElement!).borderRadius),
-				adjacent: bounds.slice(1).every((bounds, index) => Math.abs(bounds.top - rows[index].getBoundingClientRect().bottom) < 0.1),
-				overlays: rows.map(row => {
-					const content = mainWindow.getComputedStyle(row, '::before').content;
-					return content !== 'none' && content !== 'normal';
-				}),
-			};
-		};
-		const collapsed = frame();
-		fixture.container.classList.add('modern-ui');
-		const modernCollapsed = frame();
-		fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-result-linked-label[aria-expanded]')?.click();
-		await timeout(0);
-		const modernExpanded = frame();
-		fixture.container.classList.add('hc-black');
-		const highContrastDark = frame();
-		fixture.container.classList.replace('hc-black', 'hc-light');
-		const highContrastLight = frame();
-		fixture.container.classList.remove('modern-ui', 'hc-light');
-		const expanded = frame();
-		const expandedBorders = [
-			['1px', '1px', '0px', '1px'],
-			['1px', '1px', '0px', '1px'],
-			['0px', '1px', '1px', '1px'],
-		];
-		assert.deepStrictEqual({ collapsed, modernCollapsed, expanded, modernExpanded, highContrastDark, highContrastLight }, {
-			collapsed: {
-				borders: [['1px', '1px', '0px', '1px'], ['1px', '1px', '1px', '1px']],
-				colors: ['rgb(24, 48, 72)', 'rgb(24, 48, 72)'],
-				rowRadii: ['8px 8px 0px 0px', '0px 0px 8px 8px'],
-				adjacent: true,
-				overlays: [false, false],
-			},
-			modernCollapsed: {
-				borders: [['1px', '1px', '0px', '1px'], ['1px', '1px', '1px', '1px']],
-				colors: ['rgb(24, 48, 72)', 'rgb(24, 48, 72)'],
-				rowRadii: ['8px 8px 0px 0px', '0px 0px 8px 8px'],
-				adjacent: true,
-				overlays: [false, false],
-			},
-			expanded: { borders: expandedBorders, colors: Array(3).fill('rgb(24, 48, 72)'), rowRadii: ['8px 8px 0px 0px', '0px', '0px 0px 8px 8px'], adjacent: true, overlays: [false, false, false] },
-			modernExpanded: { borders: expandedBorders, colors: Array(3).fill('rgb(24, 48, 72)'), rowRadii: ['8px 8px 0px 0px', '0px', '0px 0px 8px 8px'], adjacent: true, overlays: [false, false, false] },
-			highContrastDark: { borders: expandedBorders, colors: Array(3).fill('rgb(255, 255, 255)'), rowRadii: ['8px 8px 0px 0px', '0px', '0px 0px 8px 8px'], adjacent: true, overlays: [false, false, false] },
-			highContrastLight: { borders: expandedBorders, colors: Array(3).fill('rgb(255, 255, 255)'), rowRadii: ['8px 8px 0px 0px', '0px', '0px 0px 8px 8px'], adjacent: true, overlays: [false, false, false] },
-		});
-	});
-
-	test('hides all installed alternatives in a collapsed group without duplicating them', async () => {
-		const connector = resource('example-connector', {
-			sourceId: 'copilotConnectors',
-			installation: { kind: 'copilotConnector', name: 'example-group' },
-		});
-		const alternatives = ['first', 'second'].map(name => resource(`example-${name}`, { connectorIds: ['example-group'] }));
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.setInstalledMcpServers(alternatives.map(candidate => new class extends mock<IWorkbenchMcpServer>() {
-			override readonly id = candidate.identifier;
-			override readonly label = candidate.displayName;
-			override readonly installState = McpServerInstallState.Installed;
-			override readonly local = new class extends mock<NonNullable<IWorkbenchMcpServer['local']>>() { }();
-		}()));
-		for (const candidate of alternatives) {
-			fixture.setInstallState(candidate, { kind: 'installed', target: { kind: 'mcp', id: candidate.identifier } });
-		}
-		fixture.notifyInstallChange();
-		fixture.page.setSearchQuery('example');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [...alternatives, connector] });
-		await timeout(0);
-		const collapsed = {
-			rows: fixture.container.querySelectorAll('.customization-discovery-result-content:not(.loading)').length,
-			names: fixture.page.getAccessibilityContent().match(/^example-(?:connector|first|second)$/gm),
-			disclosures: fixture.page.getAccessibilityContent().match(/^2 alternative customizations$/gm),
-		};
-		fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-result-linked-label[aria-expanded]')?.click();
-		await timeout(0);
-		const expanded = {
-			rows: fixture.container.querySelectorAll('.customization-discovery-result-content:not(.loading)').length,
-			names: fixture.page.getAccessibilityContent().match(/^example-(?:connector|first|second)$/gm)?.sort(),
-		};
-		fixture.page.setSearchQuery('@installed example');
-		await timeout(0);
-		assert.deepStrictEqual({
-			collapsed,
-			expanded,
-			installedOnly: {
-				names: fixture.page.getAccessibilityContent().match(/^example-(?:connector|first|second)$/gm)?.sort(),
-				disclosures: fixture.container.querySelectorAll('.customization-discovery-result-linked-label[aria-expanded]').length,
-			},
-		}, {
-			collapsed: { rows: 2, names: ['example-connector'], disclosures: ['2 alternative customizations'] },
-			expanded: { rows: 3, names: ['example-connector', 'example-first', 'example-second'] },
-			installedOnly: { names: ['example-first', 'example-second'], disclosures: 0 },
-		});
-	});
-
-	test('does not repeat a collapsed installed alternative in accessible content', async () => {
-		const connector = resource('accessible-connector', {
-			sourceId: 'copilotConnectors',
-			installation: { kind: 'copilotConnector', name: 'accessible' },
-		});
-		const alternative = resource('accessible-mcp', { connectorIds: ['accessible'] });
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		fixture.setInstallState(alternative, { kind: 'installed', target: { kind: 'skill', uri: URI.file('/workspace/.github/skills/mail/SKILL.md') } });
-		fixture.notifyInstallChange();
-		fixture.page.setSearchQuery('accessible');
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [alternative, connector] });
-		await timeout(0);
-
-		const content = fixture.page.getAccessibilityContent();
-		assert.deepStrictEqual({
-			connector: content.match(/^accessible-connector$/gm),
-			alternative: content.match(/^accessible-mcp$/gm),
-			installedFallback: content.match(/^Local mail skill$/gm),
-			disclosure: content.match(/^1 alternative customization$/gm),
-		}, {
-			connector: ['accessible-connector'],
-			alternative: null,
-			installedFallback: null,
-			disclosure: ['1 alternative customization'],
-		});
-	});
-
-	test('prioritizes connectors, GitHub Feed MCP and plugins, GitHub Feed skills, then other sources', async () => {
+	test('prioritizes GitHub Feed MCP and plugins, GitHub Feed skills, then other sources', async () => {
 		const fixture = createPage(
-			['agentFinder', 'copilotConnectors', 'other', configuredMarketplaceSource.id],
+			['agentFinder', 'other', configuredMarketplaceSource.id],
 			[AICustomizationManagementSection.Skills, AICustomizationManagementSection.McpServers, AICustomizationManagementSection.Plugins]
 		);
 		fixture.page.setSearchQuery('marketplace');
@@ -2984,24 +1740,15 @@ suite('AICustomizationDiscoveryPage', () => {
 				resource('other-mcp', { sourceId: 'other', displayName: 'Marketplace Other MCP', mediaType: CustomizationMarketplaceMediaType.McpServer, score: 100 }),
 				resource('feed-skill', { displayName: 'Marketplace Feed Skill', mediaType: CustomizationMarketplaceMediaType.Skill, score: 100 }),
 				resource('feed-plugin', { displayName: 'Marketplace Feed Plugin', mediaType: CustomizationMarketplaceMediaType.CopilotPlugin, score: 10 }),
-				resource('linked-mcp', { displayName: 'Marketplace Linked MCP', connectorIds: ['connector-linked'], score: 5 }),
-				resource('connector-linked', {
-					sourceId: 'copilotConnectors',
-					displayName: 'Marketplace Linked Connector',
-					score: 0,
-					installation: { kind: 'copilotConnector', name: 'connector-linked' },
-				}),
 				resource('feed-mcp', { displayName: 'Marketplace Feed MCP', score: 1 }),
 				resource('other-plugin', { sourceId: configuredMarketplaceSource.id, displayName: 'Marketplace Other Plugin', mediaType: CustomizationMarketplaceMediaType.CopilotPlugin, score: 100 }),
 			],
 		});
 		await timeout(0);
-		fixture.container.querySelector<HTMLButtonElement>('.linked-alternative .customization-discovery-result-linked-label')?.click();
-		await timeout(0);
 
 		assert.deepStrictEqual(
-			fixture.page.getAccessibilityContent().match(/^Marketplace (?:Linked Connector|Linked MCP|Feed Plugin|Feed MCP|Feed Skill|Other MCP|Other Plugin)$/gm),
-			['Marketplace Linked Connector', 'Marketplace Linked MCP', 'Marketplace Feed Plugin', 'Marketplace Feed MCP', 'Marketplace Feed Skill', 'Marketplace Other MCP', 'Marketplace Other Plugin']
+			fixture.page.getAccessibilityContent().match(/^Marketplace (?:Feed Plugin|Feed MCP|Feed Skill|Other MCP|Other Plugin)$/gm),
+			['Marketplace Feed Plugin', 'Marketplace Feed MCP', 'Marketplace Feed Skill', 'Marketplace Other MCP', 'Marketplace Other Plugin']
 		);
 	});
 
@@ -3232,7 +1979,6 @@ suite('AICustomizationDiscoveryPage', () => {
 				name: 'Security skill',
 				uri: skillUri,
 				mcpServerId: undefined,
-				mcpConnectorName: undefined,
 			}],
 		});
 	});
@@ -3405,30 +2151,6 @@ suite('AICustomizationDiscoveryPage', () => {
 			rowMentionsOrganization: true,
 			removals: [],
 		});
-	});
-
-	test('installed Connector browse cards preserve the Connector identity', async () => {
-		const candidate = resource('mail', {
-			sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-			displayName: 'Mail',
-			installation: { kind: 'copilotConnector', name: 'mail' },
-		});
-		const fixture = createPage([CustomizationMarketplaceSources.CopilotConnectors.id]);
-		fixture.setInstallState(candidate, { kind: 'installed', target: { kind: 'copilotConnector', name: 'mail' } });
-		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [candidate] });
-		await timeout(0);
-		const primaryAction = fixture.container.querySelector<HTMLButtonElement>('.customization-discovery-card-primary');
-		assert.ok(primaryAction);
-		primaryAction.click();
-
-		assert.deepStrictEqual(fixture.openedInstalled, [{
-			section: AICustomizationManagementSection.McpServers,
-			name: 'Mail',
-			uri: undefined,
-			mcpServerId: undefined,
-			mcpConnectorName: 'mail',
-		}]);
 	});
 
 	test('recorded missing browse cards open details instead of an installed list', async () => {
@@ -3625,105 +2347,54 @@ suite('AICustomizationDiscoveryPage', () => {
 		});
 	});
 
-	test('uses connection terminology and offers cancellation for a pending Connector repair', async () => {
-		const candidate = resource('mail', {
-			sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-			displayName: 'Mail',
-			installation: { kind: 'copilotConnector', name: 'mail' },
+	test('failed skill repair shows a notification', async () => {
+		const candidate = resource('repair-item', {
+			displayName: 'Mail skill',
+			mediaType: CustomizationMarketplaceMediaType.Skill,
+			installation: { kind: 'skill', repository: 'owner/catalog', ref: 'v1', path: 'skills/mail' },
 		});
-		const target = { kind: 'copilotConnector' as const, name: 'mail' };
-		const fixture = createPage([CustomizationMarketplaceSources.CopilotConnectors.id]);
+		const target = { kind: 'skill' as const, uri: URI.file('/workspace/.agents/skills/mail/SKILL.md') };
+		const fixture = createPage([candidate.sourceId]);
 		fixture.setInstallState(candidate, { kind: 'missing', target });
+		fixture.setRepairHandler(async () => {
+			fixture.setInstallState(candidate, { kind: 'missing', target });
+			fixture.notifyInstallChange();
+			throw new Error('Test repair failed');
+		});
 		fixture.page.setSearchQuery('@installed mail');
 		fixture.page.setVisible(true);
+		const action = () => [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-results .monaco-list-row')]
+			.find(row => row.querySelector('.customization-discovery-result-name')?.textContent === candidate.displayName)!
+			.querySelector<HTMLButtonElement>('.customization-discovery-result-actions .monaco-button')!;
+		assert.strictEqual(action().textContent, 'Repair');
+		action().click();
 		await timeout(0);
-		const getConnectorRow = () => [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-results .monaco-list-row')]
-			.find(row => row.querySelector('.customization-discovery-result-name')?.textContent === 'Mail');
-		const disconnectedRow = getConnectorRow();
-		assert.ok(disconnectedRow);
-		const disconnected = {
-			detail: disconnectedRow.querySelector('.customization-discovery-result-detail')?.textContent,
-			actions: [...disconnectedRow.querySelectorAll('.customization-discovery-result-actions .monaco-button')].map(element => element.textContent),
+		const failure = {
+			label: action().textContent,
+			ariaLabel: action().getAttribute('aria-label'),
+			hover: fixture.getHoverContent(action()),
 		};
-
-		fixture.setInstallState(candidate, { kind: 'repairing', target });
-		fixture.notifyInstallChange();
+		fixture.setRepairHandler(async () => { });
+		action().click();
 		await timeout(0);
-		const repairingRow = getConnectorRow();
-		assert.ok(repairingRow);
-		const cancel = [...repairingRow.querySelectorAll<HTMLButtonElement>('.customization-discovery-result-actions .monaco-button')].find(button => button.textContent === 'Cancel');
-		assert.ok(cancel);
-		cancel.click();
-
 		assert.deepStrictEqual({
-			disconnected,
-			repairingDetail: repairingRow.querySelector('.customization-discovery-result-detail')?.textContent,
-			cancelAriaLabel: cancel.getAttribute('aria-label'),
-			cancellations: fixture.cancellations,
+			failure,
+			repaired: action().textContent,
+			repairedHover: fixture.getHoverContent(action()),
+			repairs: fixture.repairs,
+			notifications: fixture.notifications,
 		}, {
-			disconnected: { detail: 'MCP server · Marketplace: Copilot Connectors · Disconnected', actions: ['Reconnect', 'Disconnect'] },
-			repairingDetail: 'MCP server · Marketplace: Copilot Connectors · Reconnecting',
-			cancelAriaLabel: 'Cancel reconnecting Mail',
-			cancellations: ['mail'],
+			failure: {
+				label: 'Repair',
+				ariaLabel: 'Repair Mail skill',
+				hover: undefined,
+			},
+			repaired: 'Uninstall',
+			repairedHover: undefined,
+			repairs: ['repair-item', 'repair-item'],
+			notifications: ['Could not repair Mail skill. Test repair failed'],
 		});
 	});
-
-	for (const connector of [false, true]) {
-		test(`failed ${connector ? 'connector reconnect' : 'skill repair'} shows a notification`, async () => {
-			const candidate = resource('repair-item', connector ? {
-				displayName: 'Mail',
-				sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-				installation: { kind: 'copilotConnector', name: 'mail' },
-			} : {
-				displayName: 'Mail skill',
-				mediaType: CustomizationMarketplaceMediaType.Skill,
-				installation: { kind: 'skill', repository: 'owner/catalog', ref: 'v1', path: 'skills/mail' },
-			});
-			const target = connector
-				? { kind: 'copilotConnector' as const, name: 'mail' }
-				: { kind: 'skill' as const, uri: URI.file('/workspace/.agents/skills/mail/SKILL.md') };
-			const fixture = createPage([candidate.sourceId]);
-			fixture.setInstallState(candidate, { kind: 'missing', target });
-			fixture.setRepairHandler(async () => {
-				fixture.setInstallState(candidate, { kind: 'missing', target });
-				fixture.notifyInstallChange();
-				throw new Error('Test repair failed');
-			});
-			fixture.page.setSearchQuery('@installed mail');
-			fixture.page.setVisible(true);
-			const action = () => [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-results .monaco-list-row')]
-				.find(row => row.querySelector('.customization-discovery-result-name')?.textContent === candidate.displayName)!
-				.querySelector<HTMLButtonElement>('.customization-discovery-result-actions .monaco-button')!;
-			assert.strictEqual(action().textContent, connector ? 'Reconnect' : 'Repair');
-			action().click();
-			await timeout(0);
-			const failure = {
-				label: action().textContent,
-				ariaLabel: action().getAttribute('aria-label'),
-				hover: fixture.getHoverContent(action()),
-			};
-			fixture.setRepairHandler(async () => { });
-			action().click();
-			await timeout(0);
-			assert.deepStrictEqual({
-				failure,
-				repaired: action().textContent,
-				repairedHover: fixture.getHoverContent(action()),
-				repairs: fixture.repairs,
-				notifications: fixture.notifications,
-			}, {
-				failure: {
-					label: connector ? 'Reconnect' : 'Repair',
-					ariaLabel: connector ? 'Reconnect Mail' : 'Repair Mail skill',
-					hover: undefined,
-				},
-				repaired: connector ? 'Disconnect' : 'Uninstall',
-				repairedHover: undefined,
-				repairs: ['repair-item', 'repair-item'],
-				notifications: [connector ? 'Could not reconnect Mail. Test repair failed' : 'Could not repair Mail skill. Test repair failed'],
-			});
-		});
-	}
 
 	test('shows missing records in installed-only search without querying the catalog', async () => {
 		const candidate = resource('retired-skill', {
@@ -4335,7 +3006,7 @@ suite('AICustomizationDiscoveryPage', () => {
 	});
 
 
-	for (const sourceIds of [['agentFinder'], ['copilotConnectors'], ['agentFinder', 'copilotConnectors']]) {
+	for (const sourceIds of [['agentFinder'], ['third'], ['agentFinder', 'third']]) {
 		test(`source gates preserve installed Discover: ${sourceIds.join(', ')}`, async () => {
 			const fixture = createPage(sourceIds);
 			fixture.page.setVisible(true);
@@ -4356,19 +3027,19 @@ suite('AICustomizationDiscoveryPage', () => {
 
 
 	test('source selection uses public display names, cancels the previous query, and resets when disabled', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		fixture.page.setVisible(true);
 		const labels = fixture.getSourceActions().map(action => action.label).filter(Boolean);
-		await fixture.selectSource('copilotConnectors');
-		await fixture.requests[1].result.complete({ items: [resource('connector-mail', { sourceId: 'copilotConnectors' })] });
+		await fixture.selectSource('third');
+		await fixture.requests[1].result.complete({ items: [resource('third-mail', { sourceId: 'third' })] });
 		await fixture.requests[0].result.complete({ items: [resource('stale-mail')] });
 		await timeout(0);
 		const selected = {
 			label: fixture.container.querySelector('.customization-discovery-source .monaco-button')?.textContent,
 			cancelled: fixture.requests[0].token.isCancellationRequested,
-			content: fixture.page.getAccessibilityContent().match(/^(?:connector|stale)-mail$/gm),
+			content: fixture.page.getAccessibilityContent().match(/^(?:third|stale)-mail$/gm),
 		};
-		await setEnabled(fixture.configuration, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
+		await setEnabled(fixture.configuration, thirdSource.enablementSetting, false);
 		await fixture.requests[2].result.complete({ items: [resource('public-mail')] });
 		await timeout(0);
 		assert.deepStrictEqual({
@@ -4376,12 +3047,12 @@ suite('AICustomizationDiscoveryPage', () => {
 			selected,
 			selections: fixture.requests.map(request => request.options.sourceIds),
 			finalLabel: fixture.container.querySelector('.customization-discovery-source .monaco-button')?.textContent,
-			disabledSelectable: fixture.getSourceActions().some(action => action.id === 'customizationDiscovery.source.copilotConnectors'),
-			content: fixture.page.getAccessibilityContent().match(/^(?:connector|public|stale)-mail$/gm),
+			disabledSelectable: fixture.getSourceActions().some(action => action.id === 'customizationDiscovery.source.third'),
+			content: fixture.page.getAccessibilityContent().match(/^(?:third|public|stale)-mail$/gm),
 		}, {
-			labels: ['All Marketplaces', 'owner/catalog', 'anthropics/claude-code', 'GitHub Feed', 'Copilot Connectors', 'Manage Marketplaces'],
-			selected: { label: 'Copilot Connectors', cancelled: true, content: ['connector-mail'] },
-			selections: [undefined, ['copilotConnectors'], undefined],
+			labels: ['All Marketplaces', 'owner/catalog', 'anthropics/claude-code', 'GitHub Feed', 'Third Feed', 'Manage Marketplaces'],
+			selected: { label: 'Third Feed', cancelled: true, content: ['third-mail'] },
+			selections: [undefined, ['third'], undefined],
 			finalLabel: 'All Marketplaces',
 			disabledSelectable: false,
 			content: ['public-mail'],
@@ -4398,7 +3069,7 @@ suite('AICustomizationDiscoveryPage', () => {
 	});
 
 	test('prioritizes editorial Browse content while remaining sources load', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		fixture.page.setVisible(true);
 		fixture.requests[0].onProgress?.({
 			page: { items: [resource('fast-source')] },
@@ -4423,7 +3094,7 @@ suite('AICustomizationDiscoveryPage', () => {
 	});
 
 	test('preserves visible Browse item order while additional sources load', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		fixture.page.setVisible(true);
 		fixture.requests[0].onProgress?.({
 			page: { items: [resource('first-source'), resource('second-source')] },
@@ -4433,7 +3104,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		});
 		fixture.requests[0].onProgress?.({
 			page: { items: [resource('new-source'), resource('first-source'), resource('second-source')] },
-			completedSourceIds: ['agentFinder', 'copilotConnectors'],
+			completedSourceIds: ['agentFinder', 'third'],
 			cachedSourceIds: [],
 			totalSourceCount: 2,
 		});
@@ -4489,7 +3160,7 @@ suite('AICustomizationDiscoveryPage', () => {
 	});
 
 	test('keeps cached refresh progress free of visible, announced, and reserved status text space', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		fixture.page.setVisible(true);
 		fixture.requests[0].onProgress?.({
 			page: { items: [resource('cached-source')] },
@@ -4515,7 +3186,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		const ariaHost = DOM.append(mainWindow.document.body, DOM.$('div'));
 		store.add(toDisposable(() => ariaHost.remove()));
 		setARIAContainer(ariaHost);
-		const fixture = createPage(['agentFinder', 'copilotConnectors', 'other']);
+		const fixture = createPage(['agentFinder', 'third', 'other']);
 		fixture.page.setVisible(true);
 		fixture.requests[0].onProgress?.({
 			page: { items: [resource('fast-source')] },
@@ -4525,7 +3196,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		});
 		fixture.requests[0].onProgress?.({
 			page: { items: [resource('fast-source'), resource('second-source')] },
-			completedSourceIds: ['agentFinder', 'copilotConnectors'],
+			completedSourceIds: ['agentFinder', 'third'],
 			cachedSourceIds: [],
 			totalSourceCount: 3,
 		});
@@ -4544,7 +3215,7 @@ suite('AICustomizationDiscoveryPage', () => {
 	test('reports settled Browse telemetry once when no content loads', async () => {
 		const browseSections = new DeferredPromise<ICustomizationMarketplaceBrowseSections>();
 		const fixture = createPage(
-			['agentFinder', 'copilotConnectors'],
+			['agentFinder', 'third'],
 			[AICustomizationManagementSection.Skills, AICustomizationManagementSection.McpServers],
 			[],
 			undefined,
@@ -4675,7 +3346,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		});
 	});
 
-	test('renders the Connector shelf before editorial content and opens selected-source results', async () => {
+	test('renders a source shelf after editorial content and opens selected-source results', async () => {
 		const browseSections = {
 			sourceId: CustomizationMarketplaceSources.AgentFinderPublicFeed.id,
 			sections: [{
@@ -4684,28 +3355,28 @@ suite('AICustomizationDiscoveryPage', () => {
 				items: [resource('editorial-item', { displayName: 'Editorial item' })],
 			}],
 		};
-		const connectorItems = Array.from({ length: 5 }, (_, index) => resource(`connector-${index}`, {
-			sourceId: CustomizationMarketplaceSources.CopilotConnectors.id,
-			displayName: `Connector ${index}`,
+		const thirdItems = Array.from({ length: 5 }, (_, index) => resource(`third-${index}`, {
+			sourceId: thirdSource.id,
+			displayName: `Third ${index}`,
 		}));
 		const otherItems = [
 			resource('other-skill', { sourceId: 'other', displayName: 'Other skill', mediaType: CustomizationMarketplaceMediaType.Skill }),
 			resource('other-mcp', { sourceId: 'other', displayName: 'Other MCP' }),
 		];
 		const fixture = createPage(
-			['agentFinder', 'copilotConnectors', 'other'],
+			['agentFinder', 'third', 'other'],
 			[AICustomizationManagementSection.Skills, AICustomizationManagementSection.McpServers],
 			[],
 			undefined,
 			[],
 			browseSections,
 			{
-				copilotConnectors: connectorItems,
+				third: thirdItems,
 				other: otherItems,
 			},
 		);
 		fixture.page.setVisible(true);
-		await fixture.requests[0].result.complete({ items: [...connectorItems, ...otherItems] });
+		await fixture.requests[0].result.complete({ items: [...thirdItems, ...otherItems] });
 		await timeout(0);
 
 		const initialSections = [...fixture.container.querySelectorAll<HTMLElement>('.customization-discovery-section')].map(section => ({
@@ -4715,11 +3386,11 @@ suite('AICustomizationDiscoveryPage', () => {
 			action: section.querySelector<HTMLButtonElement>('.customization-discovery-show-all'),
 		}));
 		const accessible = fixture.page.getAccessibilityContent();
-		const accessibleViewAll = accessible.includes('View all customizations from Copilot Connectors.');
-		const accessibleOrder = accessible.indexOf('Copilot Connectors') < accessible.indexOf('Editor\'s picks');
-		initialSections[0].action?.click();
+		const accessibleViewAll = accessible.includes('View all customizations from Third Feed.');
+		const accessibleOrder = accessible.indexOf('Editor\'s picks') < accessible.indexOf('Third Feed');
+		initialSections[1].action?.click();
 		await timeout(0);
-		await fixture.requests[1].result.complete({ items: connectorItems.slice(0, 2) });
+		await fixture.requests[1].result.complete({ items: thirdItems.slice(0, 2) });
 		await timeout(0);
 
 		assert.deepStrictEqual({
@@ -4737,17 +3408,17 @@ suite('AICustomizationDiscoveryPage', () => {
 			resultSourceIds: fixture.requests[1].options.sourceIds,
 		}, {
 			initial: [{
-				title: 'Copilot Connectors',
-				featured: true,
-				items: ['Connector 0', 'Connector 1', 'Connector 2', 'Connector 3'],
-				action: 'View All',
-				ariaLabel: 'View all customizations from Copilot Connectors',
-			}, {
 				title: 'Editor\'s picks',
-				featured: false,
+				featured: true,
 				items: ['Editorial item'],
 				action: undefined,
 				ariaLabel: undefined,
+			}, {
+				title: 'Third Feed',
+				featured: false,
+				items: ['Third 0', 'Third 1', 'Third 2', 'Third 3'],
+				action: 'View All',
+				ariaLabel: 'View all customizations from Third Feed',
 			}, {
 				title: 'Other Feed',
 				featured: false,
@@ -4757,9 +3428,9 @@ suite('AICustomizationDiscoveryPage', () => {
 			}],
 			accessibleViewAll: true,
 			accessibleOrder: true,
-			selectedSource: 'Copilot Connectors',
-			sourceResults: ['Connector 0', 'Connector 1'],
-			resultSourceIds: ['copilotConnectors'],
+			selectedSource: 'Third Feed',
+			sourceResults: ['Third 0', 'Third 1'],
+			resultSourceIds: ['third'],
 		});
 	});
 
@@ -4854,7 +3525,7 @@ suite('AICustomizationDiscoveryPage', () => {
 				{
 					id: 'connect',
 					title: 'Connect your work',
-					items: [resource('connector-item')],
+					items: [resource('third-item')],
 				},
 			],
 		};
@@ -4883,7 +3554,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		}, {
 			sections: [
 				{ title: 'Editor\'s picks', items: ['editorial-item'] },
-				{ title: 'Connect your work', items: ['connector-item'] },
+				{ title: 'Connect your work', items: ['third-item'] },
 			],
 			resultsHidden: true,
 			request: {
@@ -5065,22 +3736,22 @@ suite('AICustomizationDiscoveryPage', () => {
 			}],
 		};
 		const fixture = createPage(
-			['agentFinder', 'copilotConnectors', 'other'],
+			['agentFinder', 'third', 'other'],
 			[AICustomizationManagementSection.Skills, AICustomizationManagementSection.McpServers],
 			[],
 			undefined,
 			[],
 			browseSections,
 			{
-				copilotConnectors: [resource('connector-item', { sourceId: 'copilotConnectors' })],
+				third: [resource('third-item', { sourceId: 'third' })],
 				other: pendingOtherPreview.p,
 			},
 		);
 		fixture.page.setVisible(true);
 		await fixture.requests[0].result.complete({ items: [] });
 		await timeout(0);
-		await fixture.selectSource('copilotConnectors');
-		await fixture.requests[1].result.complete({ items: [resource('connector-item', { sourceId: 'copilotConnectors' })] });
+		await fixture.selectSource('third');
+		await fixture.requests[1].result.complete({ items: [resource('third-item', { sourceId: 'third' })] });
 		await timeout(0);
 		await fixture.selectSource(undefined);
 		await waitForRequestCount(fixture.requests, 3);
@@ -5090,7 +3761,7 @@ suite('AICustomizationDiscoveryPage', () => {
 
 		assert.deepStrictEqual(
 			fixture.requests.map(request => request.options.sourceIds),
-			[undefined, ['copilotConnectors'], undefined],
+			[undefined, ['third'], undefined],
 		);
 	});
 
@@ -5206,48 +3877,48 @@ suite('AICustomizationDiscoveryPage', () => {
 
 
 	test('clearing search restores browse results only for the selected source', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		fixture.page.setVisible(true);
 		await fixture.requests[0].result.complete({ items: [resource('all-featured')] });
 		await timeout(0);
-		await fixture.selectSource('copilotConnectors');
-		await fixture.requests[1].result.complete({ items: [resource('connector-featured', { sourceId: 'copilotConnectors' })] });
+		await fixture.selectSource('third');
+		await fixture.requests[1].result.complete({ items: [resource('third-featured', { sourceId: 'third' })] });
 		await timeout(0);
 		fixture.page.setSearchQuery('mail');
 		await timeout(0);
-		await fixture.requests[2].result.complete({ items: [resource('connector-search', { sourceId: 'copilotConnectors' })] });
+		await fixture.requests[2].result.complete({ items: [resource('third-search', { sourceId: 'third' })] });
 		fixture.page.setSearchQuery('');
-		const restored = fixture.page.getAccessibilityContent().match(/^(?:all|connector)-(?:featured|search)$/gm);
+		const restored = fixture.page.getAccessibilityContent().match(/^(?:all|third)-(?:featured|search)$/gm);
 		await fixture.selectSource(undefined);
 		assert.deepStrictEqual({
 			restored,
-			all: fixture.page.getAccessibilityContent().match(/^(?:all|connector)-(?:featured|search)$/gm),
+			all: fixture.page.getAccessibilityContent().match(/^(?:all|third)-(?:featured|search)$/gm),
 			requests: fixture.requests.map(request => [request.options.query, request.options.sourceIds]),
 		}, {
-			restored: ['connector-featured'],
+			restored: ['third-featured'],
 			all: ['all-featured'],
-			requests: [[undefined, undefined], [undefined, ['copilotConnectors']], ['mail', ['copilotConnectors']]],
+			requests: [[undefined, undefined], [undefined, ['third']], ['mail', ['third']]],
 		});
 	});
 
 	test('resetting filters restores unfiltered browse results', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		fixture.page.setVisible(true);
 		await fixture.requests[0].result.complete({ items: [resource('all-featured')] });
 		await timeout(0);
-		await fixture.selectSource('copilotConnectors');
-		await fixture.requests[1].result.complete({ items: [resource('connector-featured', { sourceId: 'copilotConnectors' })] });
+		await fixture.selectSource('third');
+		await fixture.requests[1].result.complete({ items: [resource('third-featured', { sourceId: 'third' })] });
 		await timeout(0);
 		fixture.page.setSearchQuery('mail');
 		await timeout(0);
-		await fixture.requests[2].result.complete({ items: [resource('connector-search', { sourceId: 'copilotConnectors' })] });
+		await fixture.requests[2].result.complete({ items: [resource('third-search', { sourceId: 'third' })] });
 
 		fixture.page.resetFilters();
 
 		assert.deepStrictEqual({
 			browseMode: fixture.page.getAccessibilityContent().includes('Browse mode.'),
 			source: fixture.container.querySelector('.customization-discovery-source .monaco-button')?.textContent,
-			content: fixture.page.getAccessibilityContent().match(/^(?:all|connector)-(?:featured|search)$/gm),
+			content: fixture.page.getAccessibilityContent().match(/^(?:all|third)-(?:featured|search)$/gm),
 		}, {
 			browseMode: true,
 			source: 'All Marketplaces',
@@ -5257,9 +3928,9 @@ suite('AICustomizationDiscoveryPage', () => {
 
 
 	test('source recovery during search invalidates cached browse failures', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
-		const sourceErrors = [{ sourceId: 'copilotConnectors', message: 'Sign in to view connectors.' }];
-		fixture.recoveryActions.set('copilotConnectors', { label: 'Sign In', kind: 'signIn', run: async () => { } });
+		const fixture = createPage(['agentFinder', 'third']);
+		const sourceErrors = [{ sourceId: 'third', message: 'Sign in to view results.' }];
+		fixture.recoveryActions.set('third', { label: 'Sign In', kind: 'signIn', run: async () => { } });
 		fixture.page.setVisible(true);
 		await fixture.requests[0].result.complete({ items: [resource('old-featured')], sourceErrors });
 		fixture.page.setSearchQuery('mail');
@@ -5270,7 +3941,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		assert.ok(signIn);
 		signIn.click();
 		await timeout(0);
-		await fixture.requests[2].result.complete({ items: [resource('connector-search', { sourceId: 'copilotConnectors' })] });
+		await fixture.requests[2].result.complete({ items: [resource('third-search', { sourceId: 'third' })] });
 		fixture.page.setSearchQuery('');
 		await timeout(0);
 		const restoredStale = fixture.page.getAccessibilityContent().includes('old-featured');
@@ -5296,9 +3967,9 @@ suite('AICustomizationDiscoveryPage', () => {
 		const fixture = createPage();
 		fixture.page.setSearchQuery('mail');
 		fixture.page.setVisible(true);
-		await setEnabled(fixture.configuration, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, true);
+		await setEnabled(fixture.configuration, thirdSource.enablementSetting, true);
 		await setEnabled(fixture.configuration, CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled, false);
-		await fixture.requests[2].result.complete({ items: [resource('current mail', { sourceId: 'copilotConnectors' })] });
+		await fixture.requests[2].result.complete({ items: [resource('current mail', { sourceId: 'third' })] });
 		await fixture.requests[0].result.complete({ items: [resource('stale mail')] });
 		await fixture.requests[1].result.complete({ items: [resource('also stale mail')] });
 		await timeout(0);
@@ -5307,7 +3978,7 @@ suite('AICustomizationDiscoveryPage', () => {
 			hasCurrent: fixture.page.getAccessibilityContent().includes('current mail'),
 			hasStale: fixture.page.getAccessibilityContent().includes('stale mail'),
 		};
-		await setEnabled(fixture.configuration, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
+		await setEnabled(fixture.configuration, thirdSource.enablementSetting, false);
 		const disabled = {
 			hasAvailable: fixture.page.getAccessibilityContent().includes('current mail'),
 			hasInstalled: fixture.page.getAccessibilityContent().includes('Local mail skill'),
@@ -5329,7 +4000,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		const fixture = createPage();
 		fixture.page.setVisible(true);
 		await setEnabled(fixture.configuration, CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled, true);
-		await setEnabled(fixture.configuration, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
+		await setEnabled(fixture.configuration, thirdSource.enablementSetting, false);
 		fixture.sentimentChanged.fire();
 		const cancelled = fixture.requests[0].token.isCancellationRequested;
 		await fixture.requests[0].result.complete({ items: [] });
@@ -5338,10 +4009,10 @@ suite('AICustomizationDiscoveryPage', () => {
 
 
 	test('source authorization is explicit, keyboard accessible, and restarts the combined query after consent', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		const consent = new DeferredPromise<void>();
 		const authorizations: CancellationToken[] = [];
-		fixture.recoveryActions.set('copilotConnectors', {
+		fixture.recoveryActions.set('third', {
 			label: 'Sign In',
 			kind: 'signIn',
 			run: async token => { authorizations.push(token); await consent.p; },
@@ -5349,7 +4020,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		fixture.page.setVisible(true);
 		await fixture.requests[0].result.complete({
 			items: [resource('public-mail')],
-			sourceErrors: [{ sourceId: 'copilotConnectors', message: 'Sign in to view connectors.' }],
+			sourceErrors: [{ sourceId: 'third', message: 'Sign in to view results.' }],
 		});
 		await timeout(0);
 		const action = fixture.container.querySelector<HTMLElement>('.customization-marketplace-source-signin .monaco-button');
@@ -5368,7 +4039,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		const pending = { authorizations: authorizations.length, disabled: action.getAttribute('aria-disabled'), requests: fixture.requests.length };
 		await consent.complete();
 		await timeout(0);
-		await fixture.requests[1].result.complete({ items: [resource('connector-mail', { sourceId: 'copilotConnectors' }), resource('public-mail')] });
+		await fixture.requests[1].result.complete({ items: [resource('third-mail', { sourceId: 'third' }), resource('public-mail')] });
 		await timeout(0);
 		assert.deepStrictEqual({
 			initial, pending,
@@ -5381,7 +4052,7 @@ suite('AICustomizationDiscoveryPage', () => {
 				authorizations: 0,
 				healthyVisible: true,
 				accessibleAction: true,
-				label: 'Sign In to access Copilot Connectors.',
+				label: 'Sign In to access Third Feed.',
 				primary: true,
 				warnings: 0,
 			},
@@ -5396,10 +4067,10 @@ suite('AICustomizationDiscoveryPage', () => {
 
 	for (const outcome of ['cancelled', 'denied', 'disposed']) {
 		test(`source authorization ${outcome} does not restart discovery or remove healthy results`, async () => {
-			const fixture = createPage(['agentFinder', 'copilotConnectors']);
+			const fixture = createPage(['agentFinder', 'third']);
 			const consent = new DeferredPromise<void>();
 			let authorizationToken = CancellationToken.None;
-			fixture.recoveryActions.set('copilotConnectors', {
+			fixture.recoveryActions.set('third', {
 				label: 'Sign In',
 				kind: 'signIn',
 				run: async token => { authorizationToken = token; await consent.p; },
@@ -5407,7 +4078,7 @@ suite('AICustomizationDiscoveryPage', () => {
 			fixture.page.setVisible(true);
 			await fixture.requests[0].result.complete({
 				items: [resource('public-mail')],
-				sourceErrors: [{ sourceId: 'copilotConnectors', message: 'Sign in to view connectors.' }],
+				sourceErrors: [{ sourceId: 'third', message: 'Sign in to view results.' }],
 			});
 			await timeout(0);
 			const action = fixture.container.querySelector<HTMLElement>('.customization-marketplace-source-signin .monaco-button');
@@ -5439,9 +4110,9 @@ suite('AICustomizationDiscoveryPage', () => {
 
 
 	test('coalesces shared GitHub account recovery into one sign-in invitation', async () => {
-		const fixture = createPage(['agentFinder', 'copilotConnectors']);
+		const fixture = createPage(['agentFinder', 'third']);
 		const recoveries: string[] = [];
-		for (const sourceId of ['agentFinder', 'copilotConnectors']) {
+		for (const sourceId of ['agentFinder', 'third']) {
 			fixture.recoveryActions.set(sourceId, {
 				label: 'Sign In',
 				kind: 'signIn',
@@ -5453,7 +4124,7 @@ suite('AICustomizationDiscoveryPage', () => {
 		fixture.page.setVisible(true);
 		const sourceErrors = [
 			{ sourceId: 'agentFinder', message: 'Sign in to Copilot to search the GitHub Feed.' },
-			{ sourceId: 'copilotConnectors', message: 'Sign in to view connectors.' },
+			{ sourceId: 'third', message: 'Sign in to view results.' },
 		];
 		await fixture.requests[0].result.complete({ items: [], sourceErrors });
 		await timeout(0);
@@ -5474,8 +4145,8 @@ suite('AICustomizationDiscoveryPage', () => {
 			signInPrompts: fixture.container.querySelectorAll('.customization-marketplace-source-signin').length,
 			results: fixture.page.getAccessibilityContent().match(/^figma$/gm),
 		}, {
-			initialMessage: 'Sign in to access GitHub Feed and Copilot Connectors.',
-			ariaLabel: 'Sign In to access GitHub Feed and Copilot Connectors.',
+			initialMessage: 'Sign in to access GitHub Feed and Third Feed.',
+			ariaLabel: 'Sign In to access GitHub Feed and Third Feed.',
 			recoveries: ['agentFinder'],
 			queries: ['figma', 'figma'],
 			signInPrompts: 0,
@@ -5484,16 +4155,16 @@ suite('AICustomizationDiscoveryPage', () => {
 	});
 
 	for (const query of ['', '@type:mcp mail']) {
-		test(`connector sign-in with no ${query ? 'search' : 'browse'} results is an invitation, not a warning or empty success`, async () => {
-			const fixture = createPage(['copilotConnectors']);
-			fixture.recoveryActions.set('copilotConnectors', { label: 'Sign In', kind: 'signIn', run: async () => { } });
+		test(`source sign-in with no ${query ? 'search' : 'browse'} results is an invitation, not a warning or empty success`, async () => {
+			const fixture = createPage(['third']);
+			fixture.recoveryActions.set('third', { label: 'Sign In', kind: 'signIn', run: async () => { } });
 			if (query) {
 				fixture.page.setSearchQuery(query);
 			}
 			fixture.page.setVisible(true);
 			await fixture.requests[0].result.complete({
 				items: [],
-				sourceErrors: [{ sourceId: 'copilotConnectors', message: 'Sign in to view connectors.' }],
+				sourceErrors: [{ sourceId: 'third', message: 'Sign in to view results.' }],
 			});
 			await timeout(0);
 			const state = fixture.container.querySelector(query ? '.customization-discovery-results .customization-discovery-state' : '.customization-discovery-browse .customization-discovery-state');
@@ -5504,25 +4175,24 @@ suite('AICustomizationDiscoveryPage', () => {
 				accessibleAction: fixture.page.getAccessibilityContent().includes('Choose Sign In'),
 				accessibleFailure: /unavailable|incomplete|could not|No customizations/.test(fixture.page.getAccessibilityContent()),
 			}, {
-				prompt: 'Sign in to view connectors.', state: '', warnings: 0, accessibleAction: true, accessibleFailure: false,
+				prompt: 'Sign in to view results.', state: '', warnings: 0, accessibleAction: true, accessibleFailure: false,
 			});
 		});
 
 		test(`isolates source failures in ${query ? 'search' : 'welcome browsing'} and restarts ranking on source retry`, async () => {
-			const fixture = createPage(['agentFinder', 'copilotConnectors']);
+			const fixture = createPage(['agentFinder', 'third']);
 			let failing = true;
 			const service = new CustomizationMarketplaceService([
 				{ id: 'agentFinder', query: async () => ({ items: [resource('public-mail', { score: 50 })], total: 1 }) },
 				{
-					id: 'copilotConnectors', query: async () => {
+					id: 'third', query: async () => {
 						if (failing) {
-							throw new Error('Connector catalog unavailable');
+							throw new Error('Third catalog unavailable');
 						}
 						return {
-							items: [resource('connector-mail', {
-								sourceId: 'copilotConnectors',
+							items: [resource('third-mail', {
+								sourceId: 'third',
 								score: 100,
-								installation: { kind: 'copilotConnector', name: 'connector-mail' },
 							})],
 							total: 1,
 						};
@@ -5535,14 +4205,14 @@ suite('AICustomizationDiscoveryPage', () => {
 			fixture.page.setVisible(true);
 			const complete = async (index: number) => {
 				const request = fixture.requests[index];
-				await request.result.complete(await service.query({ ...request.options, sourceIds: ['agentFinder', 'copilotConnectors'] }, request.token));
+				await request.result.complete(await service.query({ ...request.options, sourceIds: ['agentFinder', 'third'] }, request.token));
 				await timeout(0);
 			};
 			await complete(0);
 			const initial = {
 				healthyVisible: fixture.page.getAccessibilityContent().includes('public-mail'),
 				warning: fixture.container.querySelector('.customization-marketplace-source-warning')?.textContent,
-				accessibleWarning: fixture.page.getAccessibilityContent().includes('Connector catalog unavailable'),
+				accessibleWarning: fixture.page.getAccessibilityContent().includes('Third catalog unavailable'),
 				prompt: fixture.prompts.map(([severity, message, choices]) => ({ severity, message, choices: choices.map(choice => choice.label) })),
 			};
 			const retry = fixture.prompts[0][2][0];
@@ -5552,24 +4222,24 @@ suite('AICustomizationDiscoveryPage', () => {
 			assert.deepStrictEqual({
 				initial,
 				cursors: fixture.requests.map(request => request.options.cursor),
-				order: fixture.page.getAccessibilityContent().match(/^(?:public|connector)-mail$/gm),
+				order: fixture.page.getAccessibilityContent().match(/^(?:public|third)-mail$/gm),
 				warnings: fixture.container.querySelectorAll('.customization-marketplace-source-warning').length,
 			}, {
 				initial: {
 					healthyVisible: true,
 					warning: undefined,
 					accessibleWarning: false,
-					prompt: [{ severity: Severity.Warning, message: 'Copilot Connectors: Connector catalog unavailable', choices: ['Retry'] }],
+					prompt: [{ severity: Severity.Warning, message: 'Third Feed: Third catalog unavailable', choices: ['Retry'] }],
 				},
 				cursors: [undefined, undefined],
-				order: ['connector-mail', 'public-mail'],
+				order: ['public-mail', 'third-mail'],
 				warnings: 0,
 			});
 		});
 
 		test(`all sources failing in ${query ? 'search' : 'welcome browsing'} offers source retries rather than an empty success`, async () => {
-			const fixture = createPage(['agentFinder', 'copilotConnectors']);
-			const sources = ['agentFinder', 'copilotConnectors'].map(id => ({
+			const fixture = createPage(['agentFinder', 'third']);
+			const sources = ['agentFinder', 'third'].map(id => ({
 				id, query: async () => { throw new Error(`${id} unavailable`); },
 			}));
 			const service = new CustomizationMarketplaceService(sources);
@@ -5589,7 +4259,7 @@ suite('AICustomizationDiscoveryPage', () => {
 				state: '',
 				prompts: [
 					{ severity: Severity.Warning, message: 'GitHub Feed: agentFinder unavailable', choices: ['Retry'] },
-					{ severity: Severity.Warning, message: 'Copilot Connectors: copilotConnectors unavailable', choices: ['Retry'] },
+					{ severity: Severity.Warning, message: 'Third Feed: third unavailable', choices: ['Retry'] },
 				],
 				accessibleErrors: [false, false],
 			});

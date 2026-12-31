@@ -7,13 +7,11 @@ import type { Extension, Memento, Uri } from 'vscode';
 import { sanitizeVSCodeVersion } from '../../../util/common/vscodeVersion';
 import { isCI } from '../../../util/vs/base/common/platform';
 import { URI } from '../../../util/vs/base/common/uri';
-import { RemoteCacheType } from '../../embeddings/common/embeddingsIndex';
-import { SettingListItem } from '../../embeddings/common/vscodeIndex';
 import { IEnvService } from '../../env/common/envService';
 import { IVSCodeExtensionContext } from '../../extContext/common/extensionContext';
 import { IFileSystemService } from '../../filesystem/common/fileSystemService';
 import { IFetcherService } from '../../networking/common/fetcherService';
-import { IWorkbenchService } from '../../workbench/common/workbenchService';
+import { IWorkbenchService, SettingListItem } from '../../workbench/common/workbenchService';
 
 interface Command {
 	command: string;
@@ -39,8 +37,8 @@ export class TestWorkbenchService implements IWorkbenchService {
 		@IEnvService envService: IEnvService) {
 		const cacheVersion = sanitizeVSCodeVersion(envService.getEditorInfo().version);
 
-		this.commandsTestData = new RemoteTestDataCache(vscodeExtensionContext, fileSystemService, fetcherService, 'allCoreCommands', cacheVersion, RemoteCacheType.Commands);
-		this.settingsTestData = new RemoteTestDataCache(vscodeExtensionContext, fileSystemService, fetcherService, 'allCoreSettings', cacheVersion, RemoteCacheType.Settings);
+		this.commandsTestData = new RemoteTestDataCache(vscodeExtensionContext, fileSystemService, fetcherService, 'allCoreCommands', cacheVersion, 'commands');
+		this.settingsTestData = new RemoteTestDataCache(vscodeExtensionContext, fileSystemService, fetcherService, 'allCoreSettings', cacheVersion, 'settings');
 	}
 
 	getAllExtensions(): readonly Extension<any>[] {
@@ -82,7 +80,7 @@ class RemoteTestDataCache<T extends Command[] | Settings | string[]> {
 		private readonly fetcher: IFetcherService,
 		private readonly cacheKey: string,
 		private readonly cacheVersion: string,
-		remoteCacheType: RemoteCacheType
+		remoteCacheType: 'commands' | 'settings'
 	) {
 		this.cacheVersionKey = `${cacheKey}-version`;
 		this.remoteCacheURL = `https://embeddings.vscode-cdn.net/test-artifacts/v${cacheVersion}/${remoteCacheType}/core.json`;

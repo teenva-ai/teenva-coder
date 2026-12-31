@@ -53,7 +53,6 @@ export class MockChatWidgetService implements IChatWidgetService {
 		return Promise.resolve(true);
 	}
 
-	revealRequest(): void { }
 
 	getAllWidgets(): ReadonlyArray<IChatWidget> {
 		return [];

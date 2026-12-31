@@ -7,11 +7,11 @@ import { URI } from '../../../../base/common/uri.js';
 import { timeout } from '../../../../base/common/async.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
 import { IAgentHostConnectionsService } from '../../../../platform/agentHost/common/agentHostConnectionsService.js';
-import { ICommandService, CommandsRegistry } from '../../../../platform/commands/common/commands.js';
+import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
-import { chatUserInteractionAttributes, IChatUserInteractionTiming, ReportChatUserInteractionCommand } from '../../../../platform/otel/common/chatUserInteraction.js';
+import { chatUserInteractionAttributes, IChatUserInteractionTiming } from '../../../../platform/otel/common/chatUserInteraction.js';
 import { isAgentHostSessionResource, isLocalAgentHostTarget, isRemoteAgentHostTarget } from '../common/chatSessionsService.js';
 
 export const IChatUserInteractionOTelService = createDecorator<IChatUserInteractionOTelService>('chatUserInteractionOTelService');
@@ -33,7 +33,6 @@ export class ChatUserInteractionOTelService implements IChatUserInteractionOTelS
 
 	constructor(
 		@IAgentHostConnectionsService private readonly _connections: IAgentHostConnectionsService,
-		@ICommandService private readonly _commands: ICommandService,
 		@ILogService private readonly _logService: ILogService,
 	) { }
 
@@ -68,13 +67,6 @@ export class ChatUserInteractionOTelService implements IChatUserInteractionOTelS
 			throw new Error('No remote Agent Host routing identity for user interaction telemetry');
 		} else if (!sessionType) {
 			throw new Error('No session type for user interaction telemetry');
-		} else {
-			// Do not activate an extension just to export a UI observation.
-			if (CommandsRegistry.getCommand(ReportChatUserInteractionCommand)) {
-				await this._commands.executeCommand(ReportChatUserInteractionCommand, data);
-			} else {
-				this._logService.trace('[ChatTTFP] No extension OTel destination registered');
-			}
 		}
 	}
 

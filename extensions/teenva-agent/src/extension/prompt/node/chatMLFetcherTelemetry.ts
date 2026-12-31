@@ -4,7 +4,6 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { ChatFetchError } from '../../../platform/chat/common/commonTypes';
-import { getAutoModeTier, isAutoModel } from '../../../platform/endpoint/node/autoChatEndpoint';
 import { getImageTelemetryEventMeasurements, type ImageTelemetryMeasurements } from '../../../platform/image/common/imageTelemetry';
 import { gitHubCopilotRequestTeProperty } from '../../../platform/networking/common/fetch';
 import { FetcherId } from '../../../platform/networking/common/fetcherService';
@@ -68,7 +67,6 @@ export interface IChatMLFetcherCancellationMeasures {
 	timeToCancelled: number;
 	isVisionRequest: number;
 	isBYOK: number;
-	isAuto: number;
 	bytesReceived: number | undefined;
 	issuedTime: number;
 	imageTelemetryMeasurements: ImageTelemetryMeasurements;
@@ -200,8 +198,6 @@ export class ChatMLFetcherTelemetrySender {
 				"imageUrlCount": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Count of input images sourced from URL", "isMeasurement": true },
 				"imageUnknownSourceCount": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Count of input images whose source could not be determined", "isMeasurement": true },
 				"isBYOK": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the request was for a BYOK model", "isMeasurement": true },
-				"isAuto": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the request was for an Auto model", "isMeasurement": true },
-				"autoTier": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Auto routing tier the request's model was routed under (efficiency, balance, intelligence, or the internal fast tier); absent when the request did not go through Auto." },
 				"bytesReceived": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Number of bytes received in the response", "isMeasurement": true },
 				"retryAfterError": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Error of the original request." },
 				"retryAfterErrorGitHubRequestId": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "GitHub request id of the original request if available" },
@@ -238,7 +234,6 @@ export class ChatMLFetcherTelemetrySender {
 			reasoningEffort: requestBody.reasoning?.effort ?? requestBody.output_config?.effort ?? requestBody.reasoning_effort,
 			reasoningSummary: requestBody.reasoning?.summary,
 			modelCallId,
-			autoTier: getAutoModeTier(chatEndpointInfo),
 			...(baseTelemetry?.properties.subType ? { subType: baseTelemetry.properties.subType } : {}),
 			...(baseTelemetry?.properties.parentModelCallId ? { parentModelCallId: baseTelemetry.properties.parentModelCallId } : {}),
 			...(baseTelemetry?.properties.iterationNumber ? { iterationNumber: baseTelemetry.properties.iterationNumber } : {}),
@@ -272,7 +267,6 @@ export class ChatMLFetcherTelemetrySender {
 			isVisionRequest: hasImageMessages ? 1 : -1,
 			...getImageTelemetryEventMeasurements(imageTelemetryMeasurements),
 			isBYOK: isBYOKModel(chatEndpointInfo),
-			isAuto: isAutoModel(chatEndpointInfo),
 			bytesReceived,
 			suspendEventSeen: suspendEventSeen ? 1 : 0,
 			resumeEventSeen: resumeEventSeen ? 1 : 0,
@@ -313,7 +307,6 @@ export class ChatMLFetcherTelemetrySender {
 			timeToCancelled,
 			isVisionRequest,
 			isBYOK,
-			isAuto,
 			bytesReceived,
 			issuedTime,
 			imageTelemetryMeasurements,
@@ -362,7 +355,6 @@ export class ChatMLFetcherTelemetrySender {
 				"imageUrlCount": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Count of input images sourced from URL", "isMeasurement": true },
 				"imageUnknownSourceCount": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Count of input images whose source could not be determined", "isMeasurement": true },
 				"isBYOK": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the request was for a BYOK model", "isMeasurement": true },
-				"isAuto": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the request was for an Auto model", "isMeasurement": true },
 				"bytesReceived": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Number of bytes received before cancellation", "isMeasurement": true },
 				"retryAfterError": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Error of the original request." },
 				"retryAfterErrorGitHubRequestId": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "GitHub request id of the original request if available" },
@@ -407,7 +399,6 @@ export class ChatMLFetcherTelemetrySender {
 			isVisionRequest,
 			...getImageTelemetryEventMeasurements(imageTelemetryMeasurements),
 			isBYOK,
-			isAuto,
 			bytesReceived,
 			suspendEventSeen: suspendEventSeen ? 1 : 0,
 			resumeEventSeen: resumeEventSeen ? 1 : 0,
@@ -483,7 +474,6 @@ export class ChatMLFetcherTelemetrySender {
 				"imageUrlCount": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Count of input images sourced from URL", "isMeasurement": true },
 				"imageUnknownSourceCount": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Count of input images whose source could not be determined", "isMeasurement": true },
 				"isBYOK": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the request was for a BYOK model", "isMeasurement": true },
-				"isAuto": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the request was for an Auto model", "isMeasurement": true },
 				"wasRetried": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Whether the error will be retried", "isMeasurement": true },
 				"bytesReceived": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Number of bytes received before the error", "isMeasurement": true },
 				"retryAfterError": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Error of the original request." },
@@ -532,7 +522,6 @@ export class ChatMLFetcherTelemetrySender {
 			isVisionRequest: isVisionRequest ? 1 : -1,
 			...getImageTelemetryEventMeasurements(imageTelemetryMeasurements),
 			isBYOK: isBYOKModel(chatEndpointInfo),
-			isAuto: isAutoModel(chatEndpointInfo),
 			wasRetried: wasRetried ? 1 : 0,
 			bytesReceived,
 			suspendEventSeen: suspendEventSeen ? 1 : 0,

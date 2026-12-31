@@ -11,7 +11,7 @@ import { AccountsActivityActionViewItem, GlobalCompositeBar } from '../../../bro
 import { AuthenticationSession, AuthenticationSessionAccount } from '../../../services/authentication/common/authentication.js';
 import { ActionBar } from '../../../../base/browser/ui/actionbar/actionbar.js';
 import { Action, IAction, Separator } from '../../../../base/common/actions.js';
-import { Emitter, Event } from '../../../../base/common/event.js';
+import { Emitter } from '../../../../base/common/event.js';
 import { DisposableStore } from '../../../../base/common/lifecycle.js';
 import { ACCOUNTS_ACTIVITY_ID, ACCOUNTS_SHARED_SIGN_IN_GROUP, GLOBAL_ACTIVITY_ID } from '../../../common/activity.js';
 
@@ -215,14 +215,6 @@ suite('AccountsActivityActionViewItem - account tiers', () => {
 			},
 			groupedAccounts: new Map(),
 			problematicProviders: new Set(),
-			codexAccountService: {
-				_serviceBrand: undefined,
-				agent: 'codex',
-				account: { status: 'signedOut' },
-				onDidChangeAccount: Event.None,
-				signIn() { },
-				signOut() { },
-			},
 			configurationService: {
 				getValue: (key: string) => key === 'chat.disableAIFeatures' ? false : true,
 			},
@@ -230,7 +222,7 @@ suite('AccountsActivityActionViewItem - account tiers', () => {
 		};
 	}
 
-	test('delays ChatGPT without hiding other account commands while shared accounts resolve', async () => {
+	test('shows other account commands while shared accounts resolve', async () => {
 		const actionDisposables = disposables.add(new DisposableStore());
 		const github = disposables.add(new Action('github', 'Sign in with GitHub'));
 		const manage = disposables.add(new Action('manage', 'Manage Language Model Access'));
@@ -246,7 +238,7 @@ suite('AccountsActivityActionViewItem - account tiers', () => {
 		]);
 	});
 
-	test('places shared sign-in before ChatGPT and unrelated account commands', async () => {
+	test('places shared sign-in before unrelated account commands', async () => {
 		const actionDisposables = disposables.add(new DisposableStore());
 		const github = disposables.add(new Action('github', 'Sign in with GitHub'));
 		const manage = disposables.add(new Action('manage', 'Manage Language Model Access'));
@@ -255,8 +247,6 @@ suite('AccountsActivityActionViewItem - account tiers', () => {
 
 		assert.deepStrictEqual(actions.map(action => action instanceof Separator ? 'separator' : action.label), [
 			'Sign in with GitHub',
-			'separator',
-			'Sign in to ChatGPT',
 			'separator',
 			'Manage Language Model Access',
 		]);

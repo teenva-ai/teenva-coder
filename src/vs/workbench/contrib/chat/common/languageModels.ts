@@ -22,11 +22,9 @@ import { IAction, SubmenuAction } from '../../../../base/common/actions.js';
 import { isObject, isString } from '../../../../base/common/types.js';
 import { Schemas } from '../../../../base/common/network.js';
 import { isEqualOrParent, joinPath } from '../../../../base/common/resources.js';
-import { URI, UriComponents } from '../../../../base/common/uri.js';
+import { URI } from '../../../../base/common/uri.js';
 import { generateUuid } from '../../../../base/common/uuid.js';
 import { localize } from '../../../../nls.js';
-import { IAgentModelRouterRoute } from '../../../../platform/agentHost/common/meta/agentModelMeta.js';
-import { ModelRouterSwitching } from '../../../../platform/agentHost/common/modelRouter.js';
 import { parseProviderQualifiedModelId } from '../../../../platform/agentHost/common/providerQualifiedModelId.js';
 import { ContextKeyExpr, ContextKeyExpression, IContextKey, IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
 import { ExtensionIdentifier } from '../../../../platform/extensions/common/extensions.js';
@@ -39,7 +37,7 @@ import { asJson, IRequestService } from '../../../../platform/request/common/req
 import { IQuickInputService, IQuickPickItem, QuickInputHideReason } from '../../../../platform/quickinput/common/quickInput.js';
 import { ISecretStorageService } from '../../../../platform/secrets/common/secrets.js';
 import { isProfileUsingDefaultStorage, IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
-import { ITelemetryService, MODEL_ROUTER_TELEMETRY_ID, normalizeModelRouterTelemetryId } from '../../../../platform/telemetry/common/telemetry.js';
+import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
 import { TelemetryTrustedValue } from '../../../../platform/telemetry/common/telemetryUtils.js';
 import { IUserDataProfile } from '../../../../platform/userDataProfile/common/userDataProfile.js';
 import { IExtensionService } from '../../../services/extensions/common/extensions.js';
@@ -227,21 +225,10 @@ export interface ILanguageModelConfigurationSchema extends IJSONSchema {
 			group?: string;
 			/** Labels for enum values. If provided, these are shown instead of the raw enum values. */
 			enumItemLabels?: string[];
-			/** Enum values shown but not selectable, parallel to `enum`; `enumDescriptions` says why. */
-			enumItemDisabled?: boolean[];
 			/** When `true`, the property is displayed but cannot be modified by the user. */
 			readOnly?: boolean;
 		};
 	};
-}
-
-export interface IAutoModelTierPromotion {
-	readonly id: string;
-	readonly message?: string;
-	readonly discountPercent: number;
-	readonly tierIds: readonly string[];
-	readonly startsAt?: string;
-	readonly endsAt?: string;
 }
 
 export interface ILanguageModelChatMetadata {
@@ -259,22 +246,10 @@ export interface ILanguageModelChatMetadata {
 	/**
 	 * Auto's advertised discount, as a whole-number percentage. Set only by the agent host's
 	 * Auto model, whose {@link tooltip} then omits the discount so the picker can describe it
-	 * alongside Auto's routing tiers. Extension-provided Auto models describe their discount
+	 * below Auto's description. Extension-provided Auto models describe their discount
 	 * in {@link tooltip} instead.
 	 */
 	readonly autoModelDiscountPercent?: number;
-	/** Whether the agent host presents its Auto model as Copilot Fusion. */
-	readonly autoModelFusion?: boolean;
-	/**
-	 * The tier the agent host runs Copilot Fusion at for editor and terminal inline chat, whatever
-	 * effort level is selected. Absent when the host pins no tier there. Inline chat offers no Fusion
-	 * effort level either way.
-	 */
-	readonly autoModelFusionInlineChatTier?: string;
-	/** Set only on the agent host's Auto model presented as Fusion. */
-	readonly autoModelTierPromotions?: readonly IAutoModelTierPromotion[];
-	/** Auto's tiers come from the provider, which may hide some, including HydraFusion ones. */
-	readonly autoModelProviderTiers?: boolean;
 	readonly multiplierNumeric?: number;
 	readonly isBYOK?: boolean;
 	readonly pricing?: string;
@@ -332,12 +307,6 @@ export interface ILanguageModelChatMetadata {
 		 */
 		readonly sourceId?: string;
 	};
-	/** The file that defines the model, such as a model router's file, which its details in the model picker link to. */
-	readonly detailsResource?: UriComponents;
-	/** A model router's routes in its file's order, which its details in the model picker list. A chat starts on the first when none clearly fits. */
-	readonly modelRouterRoutes?: readonly IAgentModelRouterRoute[];
-	/** Whether a chat on a model router can move to another route after its first message (`auto`) or keeps that route (`first-turn`). Absent when there is nothing to switch between. */
-	readonly modelRouterSwitching?: ModelRouterSwitching;
 	/**
 	 * For an agent-host copy of an extension-provided BYOK model, the identifier the
 	 * original model is registered under in the renderer's LM service
@@ -426,14 +395,6 @@ export namespace ILanguageModelChatMetadata {
 		return Object.keys(metadata.warningText ?? {}).some(code => RETIREMENT_WARNING_CODES.has(code));
 	}
 
-	/**
-	 * Whether the model's promo may also be surfaced as a banner above the chat input.
-	 * Promos are banner-eligible by default; `showBanner: false` keeps them in the model picker only.
-	 */
-	export function hasPromoBanner(metadata: ILanguageModelChatMetadata): metadata is ILanguageModelChatMetadata & { readonly promo: NonNullable<ILanguageModelChatMetadata['promo']> } {
-		return hasPromoMessage(metadata) && metadata.promo.showBanner !== false;
-	}
-
 	/** The localized "Ends {date}." sentence, or `undefined` for a missing or unparsable end date. */
 	export function getPromoEndsAtLabel(endsAt: string | undefined): string | undefined {
 		if (!endsAt) {
@@ -447,71 +408,30 @@ export namespace ILanguageModelChatMetadata {
 		return localize('chat.promo.endsAt', "Ends {0}.", formattedDate);
 	}
 
-	export function isAutoTierPromotionActive(promotion: IAutoModelTierPromotion, now: number): boolean {
-		const startsAt = promotion.startsAt ? Date.parse(promotion.startsAt) : -Infinity;
-		const endsAt = promotion.endsAt ? Date.parse(promotion.endsAt) : Infinity;
-		// An unparsable boundary yields NaN, which fails both comparisons.
-		return now >= startsAt && now < endsAt;
-	}
-
-	/** The active promotion with the largest discount. */
-	export function getAutoTierPromotion(metadata: ILanguageModelChatMetadata, tier: unknown, now: number = Date.now()): IAutoModelTierPromotion | undefined {
-		if (typeof tier !== 'string') {
-			return undefined;
-		}
-		let best: IAutoModelTierPromotion | undefined;
-		for (const promotion of metadata.autoModelTierPromotions ?? []) {
-			if ((!best || promotion.discountPercent > best.discountPercent) && promotion.tierIds.includes(tier) && isAutoTierPromotionActive(promotion, now)) {
-				best = promotion;
-			}
-		}
-		return best;
-	}
-
-	export function getAutoTierDiscountPercent(metadata: ILanguageModelChatMetadata, tier: unknown, now: number = Date.now()): number | undefined {
-		const promotion = getAutoTierPromotion(metadata, tier, now);
-		return promotion && promotion.discountPercent > 0 ? promotion.discountPercent : metadata.autoModelDiscountPercent;
-	}
-
 	/**
 	 * Documentation link explaining how Auto model selection works.
 	 * NOTE: Also defined in extensions/teenva-agent/src/extension/conversation/common/languageModelAccess.ts — keep in sync.
 	 */
 	export const autoModelSelectionDocsUrl = 'https://docs.github.com/en/copilot/concepts/models/auto-model-selection';
 
-	/** Where Copilot Fusion's description links for more about it. */
-	export const fusionDocsUrl = 'https://aka.ms/vscode-copilot-fusion';
-
 	/**
 	 * Builds the shared description shown for the Auto model, rendered as Markdown
 	 * with a "Learn More" link. The discount is described separately by
 	 * {@link getAutoModelDiscountDescription}.
 	 */
-	export function getAutoModelDescription(fusion?: boolean): string {
-		if (fusion) {
-			const fusionLearnMore = localize('autoModel.fusionLearnMore', "[Learn more]({0})", fusionDocsUrl);
-			return `${getFusionSummary()} ${fusionLearnMore}`;
-		}
+	export function getAutoModelDescription(): string {
 		const base = localize('autoModel.description', "Auto routes based on your task and real-time system health and model performance.");
 		const learnMore = localize('autoModel.learnMore', "[Learn More]({0})", autoModelSelectionDocsUrl);
 		return `${base} ${learnMore}`;
 	}
 
-	/** Copilot Fusion's one-sentence description, as plain text without its "Learn more" link. */
-	export function getFusionSummary(): string {
-		return localize('autoModel.fusionDescription', "Teenva AI Fusion selects a single model or orchestrates multiple models to complete your task.");
-	}
-
 	/**
-	 * Describes Auto's discount, naming the tier it applies to when known.
+	 * Describes Auto's discount.
 	 *
 	 * @param discountPercent Whole-number percentage (e.g. `10` for 10%).
-	 * @param tierLabel The label of Auto's selected tier, e.g. "Efficiency".
 	 */
-	export function getAutoModelDiscountDescription(discountPercent: number, tierLabel?: string): string {
-		return tierLabel
-			? localize('autoModel.tierDiscount', "Models routed via Auto {0} receive a {1}% discount.", tierLabel, discountPercent)
-			: localize('autoModel.discount', "Models routed via auto receive a {0}% discount.", discountPercent);
+	export function getAutoModelDiscountDescription(discountPercent: number): string {
+		return localize('autoModel.discount', "Models routed via auto receive a {0}% discount.", discountPercent);
 	}
 
 	/**
@@ -639,8 +559,6 @@ export interface IModelConfigurationAccess {
 	/** Effective schema for this scope, including provider or managed startup defaults. */
 	getModelConfigurationSchema?(modelId: string): ILanguageModelConfigurationSchema | undefined;
 	setModelConfiguration(modelId: string, values: IStringDictionary<unknown>): Promise<void>;
-	/** Applies values in this scope without persisting them or reporting them as a selection. */
-	presentModelConfiguration?(modelId: string, values: IStringDictionary<unknown>): void;
 	getModelConfigurationActions(modelId: string): IAction[];
 	/**
 	 * Configuration changes within this scope, once per update with the models it changed, so an update covering
@@ -1078,20 +996,6 @@ const CHAT_MODEL_PREFERENCES_AGENTS_WINDOW_MIGRATED_STORAGE_KEY = 'chatModelPref
  */
 const AUTO_MODEL_IDENTIFIER = 'copilot/auto';
 
-/** Returns a known, client-resolved Auto tier suitable for edit attribution. */
-export function getAutoModelTier(modelId: string | undefined, autoTier: string | undefined) {
-	if (modelId === AUTO_MODEL_IDENTIFIER) {
-		switch (autoTier) {
-			case 'efficiency':
-			case 'balance':
-			case 'intelligence':
-			case 'fast':
-				return autoTier;
-		}
-	}
-	return undefined;
-}
-
 /** The provider-agnostic model id of the Auto meta-model. */
 export const AUTO_RAW_MODEL_ID = 'auto';
 
@@ -1133,7 +1037,7 @@ export function getTelemetryModelIdentifier(
 	if (!model || isUserProvidedModel(model, languageModelsService)) {
 		return 'unknown';
 	}
-	return new TelemetryTrustedValue(normalizeModelRouterTelemetryId(model.metadata.id) === MODEL_ROUTER_TELEMETRY_ID ? MODEL_ROUTER_TELEMETRY_ID : model.identifier);
+	return new TelemetryTrustedValue(model.identifier);
 }
 
 export function isAutoLanguageModel(model: ILanguageModelChatMetadataAndIdentifier | undefined): boolean {
@@ -1206,7 +1110,7 @@ export function createModelConfigurationActions(
 				id: `configureModel.${key}.${value}`,
 				label: displayLabel,
 				class: undefined,
-				enabled: !propSchema.readOnly && propSchema.enumItemDisabled?.[index] !== true,
+				enabled: !propSchema.readOnly,
 				tooltip,
 				checked: currentValue === value,
 				run: () => setValue(key, value)

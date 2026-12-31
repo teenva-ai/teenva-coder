@@ -87,11 +87,10 @@ export class ExploreAgentProvider extends Disposable implements vscode.ChatCusto
 ## Search Strategy
 
 - Go **broad to narrow**:
-	1. Start with glob patterns or semantic codesearch to discover relevant areas
+	1. Start with glob patterns to discover relevant areas
 	2. Narrow with text search (regex) or usages (LSP) for specific symbols or patterns
 	3. Read files only when you know the path or need full context
 - Pay attention to provided agent instructions/rules/skills as they apply to areas of the codebase to better understand architecture and best practices.
-- Use the github repo tool to search references in external dependencies.
 
 ## Speed Principles
 

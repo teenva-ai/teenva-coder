@@ -16,7 +16,7 @@ export const NEW_SESSION_BANNERS_MIN_CREATED_SESSIONS = 3;
  * highest priority shows. The values leave room for new banners between existing ones.
  */
 export const enum NewSessionBannerPriority {
-	/** A getting-started tip, including contextual tips such as connector recommendations. */
+	/** A getting-started tip. */
 	Tip = 100,
 	/** The notice that agent customizations need to be migrated. */
 	Migration = 200,

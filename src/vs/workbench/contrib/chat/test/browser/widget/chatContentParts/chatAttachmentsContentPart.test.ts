@@ -762,7 +762,7 @@ suite('ChatAttachmentsContentPart', () => {
 			});
 		});
 
-		test('should not warn about images attached to Copilot Fusion', () => {
+		test('should not warn about images attached to Auto', () => {
 			setModels([{ identifier: 'copilot/auto', id: 'copilot/auto', vendor: 'copilot', vision: false }]);
 			const image = createImageEntry('image.png', new Uint8Array([1, 2, 3]));
 			const imageHoverContents = captureImageHovers();
@@ -788,24 +788,23 @@ suite('ChatAttachmentsContentPart', () => {
 			});
 		});
 
-		test('should not show a stale omission for Copilot Fusion when editing', () => {
-			const fusionModel = {
+		test('should not show a stale omission for Auto when editing', () => {
+			const autoModel = {
 				identifier: 'agent-host-teenva/auto',
 				metadata: {
 					extension: new ExtensionIdentifier('test.extension'),
 					id: 'auto',
 					vendor: 'agent-host-teenva',
-					name: 'Copilot Fusion',
+					name: 'Auto',
 					version: '1',
 					family: 'auto',
 					maxInputTokens: 1000,
 					maxOutputTokens: 1000,
 					isDefaultForLocation: {},
 					capabilities: { vision: false },
-					autoModelFusion: true,
 				}
 			} satisfies { identifier: string; metadata: ILanguageModelChatMetadata };
-			setModels([{ identifier: fusionModel.identifier, id: fusionModel.metadata.id, vendor: fusionModel.metadata.vendor, vision: false }]);
+			setModels([{ identifier: autoModel.identifier, id: autoModel.metadata.id, vendor: autoModel.metadata.vendor, vision: false }]);
 			const image = createImageEntry('image.png', new Uint8Array([1, 2, 3]));
 			image.omittedState = OmittedState.Full;
 			const imageHoverContents = captureImageHovers();
@@ -814,7 +813,7 @@ suite('ChatAttachmentsContentPart', () => {
 				ImageAttachmentWidget,
 				undefined,
 				image,
-				fusionModel,
+				autoModel,
 				{ shouldFocusClearButton: false, supportsDeletion: true, isCurrentInput: true },
 				dom.$('div'),
 				contextResourceLabels

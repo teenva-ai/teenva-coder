@@ -58,7 +58,6 @@ import { MiddleEllipsisPathLabel } from './aiCustomizationListWidgetUtils.js';
 import { createInstantHoverDelegate, getDefaultHoverDelegate } from '../../../../../base/browser/ui/hover/hoverDelegateFactory.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { HoverStyle, IManagedHover } from '../../../../../base/browser/ui/hover/hover.js';
-import { ILogService } from '../../../../../platform/log/common/log.js';
 import { AICustomizationManagementSection, IAICustomizationWorkspaceService } from '../../common/aiCustomizationWorkspaceService.js';
 import { CustomizationOrganizationPolicyNotice } from './customizationOrganizationPolicy.js';
 import { CustomizationMcpServerCompatibilityKind, getCustomizationDisabledLabel, ICustomizationHarnessService } from '../../common/customizationHarnessService.js';
@@ -83,8 +82,6 @@ import { WorkbenchObjectTree } from '../../../../../platform/list/browser/listSe
 import { ILabelService } from '../../../../../platform/label/common/label.js';
 import { ExtensionEditorTab, IExtensionsWorkbenchService } from '../../../extensions/common/extensions.js';
 import { ActiveSessionMcpServerMatcher, type AgentHostMcpServer, getRuntimeServerMatchKeys, getUniqueMcpMatchKeys, isMcpServerInUse } from './mcpServerCount.js';
-import { getConnectorActionLabel } from './connectorPresentation.js';
-import { ICopilotConnector, ICopilotConnectorsService, IConnectedCopilotConnectorMcpServer } from './copilotConnectorsService.js';
 import { isCopilotExtension } from './mcpServerProvenance.js';
 import { CustomizationGroupHeaderRenderer, CUSTOMIZATION_GROUP_HEADER_HEIGHT, CUSTOMIZATION_GROUP_HEADER_HEIGHT_WITH_SEPARATOR, getCustomizationGroupAriaLabel, ICustomizationGroupHeaderEntry } from './customizationGroupHeaderRenderer.js';
 import { asTreeRenderer, customizationTreeStyles, getCustomizationTreeContentHeight, ICustomizationTreeGroup, isCustomizationTreeEntryVisible } from './customizationTree.js';
@@ -172,16 +169,6 @@ interface IMcpBuiltinItemEntry {
 	readonly marketplaceRecord?: IRecordedCustomizationMarketplaceResource;
 }
 
-interface IMcpConnectorItemEntry {
-	readonly type: 'connector-item';
-	readonly id: string;
-	readonly label: string;
-	readonly description: string;
-	readonly activeSessionServer?: AgentHostMcpServer;
-	readonly localServer?: IMcpServer;
-	readonly connector: IConnectedCopilotConnectorMcpServer;
-}
-
 export interface IMcpProviderItemEntry {
 	readonly type: 'provider-item';
 	readonly id: string;
@@ -209,7 +196,7 @@ export function isMcpServerCollectionVisible(collectionId: string, hiddenCollect
 	return !hiddenCollectionIds?.includes(collectionId);
 }
 
-export type IMcpInstalledEntry = IMcpServerItemEntry | IMcpSessionServerItemEntry | IMcpBuiltinItemEntry | IMcpConnectorItemEntry | IMcpProviderItemEntry;
+export type IMcpInstalledEntry = IMcpServerItemEntry | IMcpSessionServerItemEntry | IMcpBuiltinItemEntry | IMcpProviderItemEntry;
 
 function hasMcpInstalledEntryIcon(entry: IMcpInstalledEntry): boolean {
 	return getMcpInstalledEntryIcon(entry) !== undefined;
@@ -217,9 +204,6 @@ function hasMcpInstalledEntryIcon(entry: IMcpInstalledEntry): boolean {
 
 /** Returns the icon the MCP Servers page shows for an installed entry, if it has one. */
 export function getMcpInstalledEntryIcon(entry: IMcpInstalledEntry): CustomizationMarketplaceIcon | undefined {
-	if (entry.type === 'connector-item') {
-		return entry.connector.connector.icon;
-	}
 	if (entry.type === 'provider-item' || entry.type === 'builtin-item') {
 		return entry.marketplaceRecord?.resource.icon;
 	}
@@ -529,14 +513,6 @@ export class McpServerItemRenderer extends Disposable implements IListRenderer<I
 			return;
 		}
 
-		if (element.type === 'connector-item') {
-			templateData.container.classList.remove('builtin');
-			templateData.container.classList.add('has-detail');
-			templateData.name.textContent = formatDisplayName(element.label);
-			this.updateKnownServerStatus(templateData, element);
-			return;
-		}
-
 		if (element.type === 'builtin-item') {
 			const label = getMcpEntryLabel(element);
 			templateData.container.classList.add('builtin');
@@ -593,7 +569,7 @@ export class McpServerItemRenderer extends Disposable implements IListRenderer<I
 		}
 	}
 
-	private updateKnownServerStatus(templateData: IMcpServerItemTemplateData, element: IMcpServerItemEntry | IMcpBuiltinItemEntry | IMcpConnectorItemEntry): void {
+	private updateKnownServerStatus(templateData: IMcpServerItemTemplateData, element: IMcpServerItemEntry | IMcpBuiltinItemEntry): void {
 		let localDisabled = false;
 		let connectionState: McpConnectionState | undefined;
 		const update = (reader?: IReader) => {
@@ -731,7 +707,7 @@ export class McpServerItemRenderer extends Disposable implements IListRenderer<I
 	private renderDescription(template: IMcpServerItemTemplateData, element: IMcpInstalledEntry, hasSource: boolean): void {
 		const description = hasSource || element.type === 'session-server-item'
 			? ''
-			: element.type === 'builtin-item' || element.type === 'connector-item' || element.type === 'provider-item'
+			: element.type === 'builtin-item' || element.type === 'provider-item'
 				? element.description
 				: element.server.description?.trim() ?? '';
 		template.description.textContent = truncateToFirstLine(description);
@@ -1120,8 +1096,6 @@ export function getMcpRowKey(entry: IMcpInstalledEntry): string {
 			return `session:${entry.server.id}`;
 		case 'builtin-item':
 			return `builtin:${entry.id}`;
-		case 'connector-item':
-			return `connector:${entry.id}`;
 		case 'provider-item':
 			return `provider:${entry.id}`;
 	}
@@ -1132,7 +1106,7 @@ export type McpEntryGroup = 'user' | 'workspace' | 'application';
 /**
  * Returns the scope group an installed MCP server is listed under. Plugins and
  * extensions belong to the user who installed them, as do servers supplied by
- * the signed-in account, connectors, and a host-managed catalog; servers built
+ * the signed-in account and a host-managed catalog; servers built
  * into VS Code or the agent belong to the application (Built-in).
  */
 export function getMcpEntryGroup(entry: IMcpInstalledEntry): McpEntryGroup {
@@ -1141,9 +1115,6 @@ export function getMcpEntryGroup(entry: IMcpInstalledEntry): McpEntryGroup {
 	}
 	if (entry.type === 'server-item') {
 		return entry.server.local?.scope === LocalMcpServerScope.Workspace ? 'workspace' : 'user';
-	}
-	if (entry.type === 'connector-item') {
-		return 'user';
 	}
 	if (entry.type === 'builtin-item') {
 		if (entry.collectionId?.startsWith(PLUGIN_COLLECTION_PREFIX)) {
@@ -1229,9 +1200,6 @@ export function getClientBundledMcpServerSource(entry: IMcpInstalledEntry, label
  * scope group, or `undefined` for servers configured directly in the scope.
  */
 export function getMcpEntryOrigin(entry: IMcpInstalledEntry): { readonly id: string; readonly kind: 'plugin' | 'extension' | 'vscode' | 'harness' | 'account'; readonly label: string | undefined } | undefined {
-	if (entry.type === 'connector-item') {
-		return { id: 'account:connectors', kind: 'account', label: undefined };
-	}
 	if (entry.type === 'builtin-item') {
 		if (entry.collectionId?.startsWith(PLUGIN_COLLECTION_PREFIX)) {
 			const plugin = entry.collectionId.slice(PLUGIN_COLLECTION_PREFIX.length);
@@ -1314,7 +1282,6 @@ function getMcpEntryLabel(element: IMcpInstalledEntry): string {
 			return element.activeSessionServer?.displayName === undefined
 				? element.marketplaceRecord?.resource.displayName ?? element.label
 				: getMcpServerDisplayLabel(element.activeSessionServer);
-		case 'connector-item':
 		case 'provider-item':
 			return element.label;
 	}
@@ -1340,8 +1307,6 @@ export function getMcpEntrySourceUri(element: IMcpInstalledEntry): URI | undefin
 			return element.server.local?.mcpResource;
 		case 'session-server-item':
 			return element.server.sourceUri;
-		case 'connector-item':
-			return element.activeSessionServer?.sourceUri;
 		case 'builtin-item':
 			// A client-bundled server's host-reported file is in the internal bundle, not its own configuration.
 			return (element.activeSessionServer?.isClientBundled ? undefined : element.activeSessionServer?.sourceUri)
@@ -1520,7 +1485,7 @@ function getMcpServerCompatibilityId(element: IMcpInstalledEntry): string | unde
 	if (element.type === 'session-server-item') {
 		return undefined;
 	}
-	return element.localServer?.definition.id ?? (element.type === 'server-item' ? element.server.id : element.type === 'connector-item' ? element.connector.serverName : undefined);
+	return element.localServer?.definition.id ?? (element.type === 'server-item' ? element.server.id : undefined);
 }
 
 function getMcpLocalEnablement(entry: Exclude<IMcpInstalledEntry, IMcpSessionServerItemEntry>, reader?: IReader): ContributionEnablementState {
@@ -1550,7 +1515,7 @@ function getWorkbenchServerMatchKeys(server: IWorkbenchMcpServer): string[] {
 }
 
 function getProviderMcpInstallation(entry: IMcpInstalledEntry, inventory: ICustomizationMarketplaceInstallationSnapshot): IRecordedCustomizationMarketplaceResource | undefined {
-	if (!inventory.installations.length || entry.type === 'connector-item' || (entry.type === 'builtin-item' && (entry.extensionId || entry.collectionId?.startsWith(PLUGIN_COLLECTION_PREFIX)))) {
+	if (!inventory.installations.length || (entry.type === 'builtin-item' && (entry.extensionId || entry.collectionId?.startsWith(PLUGIN_COLLECTION_PREFIX)))) {
 		return undefined;
 	}
 	if (entry.type === 'provider-item') {
@@ -1944,21 +1909,6 @@ function createBuiltinEntry(server: IMcpServer, activeSessionServer?: AgentHostM
 	};
 }
 
-function createConnectorMcpEntry(connector: IConnectedCopilotConnectorMcpServer, activeSessionServer?: AgentHostMcpServer): IMcpConnectorItemEntry {
-	return {
-		type: 'connector-item',
-		id: `copilot-connector:${connector.id}`,
-		label: connector.connector.displayName,
-		description: localize('mcpServerFromConnector', "Connector"),
-		activeSessionServer,
-		connector,
-	};
-}
-
-function isConnectorMcpEntry(entry: IMcpInstalledEntry): entry is IMcpConnectorItemEntry {
-	return entry.type === 'connector-item';
-}
-
 /**
  * Creates the detail view input for an installed row. `presentation` describes where the server comes
  * from and why it has no definition; the detail shows it only when the row has no configuration file.
@@ -2070,8 +2020,6 @@ export class McpListWidget extends Disposable {
 	private readonly _onDidRequestShowPlugin = this._register(new Emitter<{ readonly uri: URI; readonly name: string }>());
 	readonly onDidRequestShowPlugin = this._onDidRequestShowPlugin.event;
 
-	private readonly _onDidSelectConnector = this._register(new Emitter<ICopilotConnector>());
-	readonly onDidSelectConnector = this._onDidSelectConnector.event;
 
 	private readonly _onDidRequestOpenMigrations = this._register(new Emitter<void>());
 	readonly onDidRequestOpenMigrations = this._onDidRequestOpenMigrations.event;
@@ -2119,9 +2067,6 @@ export class McpListWidget extends Disposable {
 	private lastHeaderHeight = 0;
 	private _layoutDeferred = false;
 	private galleryCts: CancellationTokenSource | undefined;
-	private readonly connectorsCancellation = this._register(new MutableDisposable<CancellationTokenSource>());
-	private readonly connectorActionCancellation = this._register(new MutableDisposable<CancellationTokenSource>());
-	private readonly connectorChangeListener = this._register(new MutableDisposable());
 	private readonly delayedFilter = new Delayer<void>(200);
 	private readonly delayedGallerySearch = new Delayer<void>(400);
 	private _closeCustomizationEditor: () => Promise<void> = () => Promise.resolve();
@@ -2138,7 +2083,6 @@ export class McpListWidget extends Disposable {
 		@ICustomizationMarketplaceInstallService private readonly marketplaceInstallService: ICustomizationMarketplaceInstallService,
 		@IMcpService private readonly mcpService: IMcpService,
 		@IMcpRegistry private readonly mcpRegistry: IMcpRegistry,
-		@ICopilotConnectorsService private readonly connectorsService: ICopilotConnectorsService,
 		@ICommandService private readonly commandService: ICommandService,
 		@IOpenerService private readonly openerService: IOpenerService,
 		@IContextViewService private readonly contextViewService: IContextViewService,
@@ -2155,7 +2099,6 @@ export class McpListWidget extends Disposable {
 		@IOutputService private readonly outputService: IOutputService,
 		@ILabelService private readonly labelService: ILabelService,
 		@IExtensionsWorkbenchService private readonly extensionsWorkbenchService: IExtensionsWorkbenchService,
-		@ILogService private readonly logService: ILogService,
 		@ITelemetryService private readonly telemetryService: ITelemetryService,
 		@IWorkspaceContextService private readonly workspaceContextService: IWorkspaceContextService,
 		@IManagedSettingsService private readonly managedSettingsService: IManagedSettingsService,
@@ -2197,7 +2140,6 @@ export class McpListWidget extends Disposable {
 			void mcpGalleryManifestService.getMcpGalleryManifest();
 		}
 		void this.refresh();
-		this.updateConnectorChangeListener();
 
 		this._register(this.configurationService.onDidChangeConfiguration(e => {
 			if (affectsCustomizationDiscoveryAvailability(e, this.customizationMarketplaceService)) {
@@ -2219,18 +2161,6 @@ export class McpListWidget extends Disposable {
 			if (e.affectsConfiguration(mcpAccessConfig)) {
 				this.updateAccessState();
 			}
-			if (e.affectsConfiguration(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled)) {
-				this.updateConnectorChangeListener();
-				this.connectorsCancellation.value?.cancel();
-				this.connectorsCancellation.clear();
-				this.connectorActionCancellation.value?.cancel();
-				this.connectorActionCancellation.clear();
-				if (this.visible && this.isConnectorsEnabled()) {
-					void this.refreshConnectors();
-				} else {
-					this.filterServers();
-				}
-			}
 			if (e.affectsConfiguration(ChatConfiguration.ChatCustomizationsMigrationEnabled)) {
 				this.updateMcpServerCompatibilityScope();
 			}
@@ -2247,7 +2177,6 @@ export class McpListWidget extends Disposable {
 				this.delayedFilter.cancel();
 				this.delayedGallerySearch.cancel();
 				this.galleryCts?.dispose(true);
-				this.connectorsCancellation.value?.cancel();
 			}
 		});
 	}
@@ -2415,9 +2344,7 @@ export class McpListWidget extends Disposable {
 						if (entry.type === 'group-header') {
 							return getCustomizationGroupAriaLabel(entry.label, entry.count, entry.description);
 						}
-						return entry.type === 'connector-item'
-							? localize('connectorMcpServerAriaLabel', "{0}. Connector.", entry.label)
-							: entry.type === 'marketplace-item'
+							return entry.type === 'marketplace-item'
 								? localize('marketplaceMcpServerRowAriaLabel', "{0}. Available to install from the MCP marketplace.", entry.server.label)
 								: this.getMcpEntryAriaLabel(entry);
 					},
@@ -2430,10 +2357,6 @@ export class McpListWidget extends Disposable {
 		this._register(this.list.onDidOpen(event => {
 			const entry = event.element;
 			if (!entry || entry.type === 'group-header') {
-				return;
-			}
-			if (entry.type !== 'marketplace-item' && isConnectorMcpEntry(entry)) {
-				this._onDidSelectConnector.fire(entry.connector.connector);
 				return;
 			}
 			this._onDidSelectServer.fire(entry.type === 'marketplace-item'
@@ -2516,46 +2439,6 @@ export class McpListWidget extends Disposable {
 		this.discoveryMessage.style.display = message ? '' : 'none';
 	}
 
-	private async refreshConnectors(): Promise<void> {
-		if (!this.visible || !this.mcpAccessEnabled || !this.isConnectorsEnabled()) {
-			return;
-		}
-		this.connectorsCancellation.value?.cancel();
-		const cancellation = new CancellationTokenSource();
-		this.connectorsCancellation.value = cancellation;
-		try {
-			await this.connectorsService.getConnectors(cancellation.token);
-		} catch (error) {
-			if (!cancellation.token.isCancellationRequested && !isCancellationError(error)) {
-				this.logService.warn('[McpListWidget] Unable to refresh Teenva AI connectors', error);
-			}
-		} finally {
-			if (this.connectorsCancellation.value === cancellation) {
-				this.connectorsCancellation.clear();
-				this.filterServers();
-			}
-		}
-	}
-
-	private isConnectorsEnabled(): boolean {
-		return this.configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled) === true;
-	}
-
-	private updateConnectorChangeListener(): void {
-		if (!this.isConnectorsEnabled()) {
-			this.connectorChangeListener.clear();
-			return;
-		}
-		this.connectorChangeListener.value ??= this.connectorsService.onDidChange(() => {
-			if (this.visible) {
-				this.filterServers();
-				if (!this.connectorsService.connectionStateKnown) {
-					void this.refreshConnectors();
-				}
-			}
-		});
-	}
-
 	private isGalleryDiscoveryEnabled(): boolean {
 		return this.configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.MarketplaceEnabled) === true;
 	}
@@ -2572,25 +2455,13 @@ export class McpListWidget extends Disposable {
 		if (visible) {
 			this.updateMcpServerCompatibilityScope();
 			void this.refresh();
-			if (this.isConnectorsEnabled()) {
-				void this.refreshConnectors();
-			}
 		} else {
-			this.connectorsCancellation.value?.cancel();
-			this.connectorsCancellation.clear();
-			this.connectorActionCancellation.value?.cancel();
-			this.connectorActionCancellation.clear();
 			this.clearMcpServerCompatibilityScope();
 		}
 	}
 
 	setMcpServerMigrationCandidates(candidates: readonly IMcpServerCustomizationMigrationCandidate[]): void {
 		this.mcpServerMigrationCandidates.set(candidates, undefined);
-	}
-
-	override dispose(): void {
-		this.connectorActionCancellation.value?.cancel();
-		super.dispose();
 	}
 
 	private updateMcpServerCompatibilityScope(): void {
@@ -2636,10 +2507,6 @@ export class McpListWidget extends Disposable {
 		}
 
 		if (disabled) {
-			this.connectorsCancellation.value?.cancel();
-			this.connectorsCancellation.clear();
-			this.connectorActionCancellation.value?.cancel();
-			this.connectorActionCancellation.clear();
 			this.delayedGallerySearch.cancel();
 			this.galleryCts?.dispose(true);
 			this.galleryCts = undefined;
@@ -2685,9 +2552,6 @@ export class McpListWidget extends Disposable {
 				void this.queryMcpSearch();
 			} else {
 				void this.refresh();
-			}
-			if (this.isConnectorsEnabled()) {
-				void this.refreshConnectors();
 			}
 		}
 	}
@@ -2916,7 +2780,7 @@ export class McpListWidget extends Disposable {
 			return;
 		}
 		const label = getMcpEntryLabel(entry);
-		if (!isConnectorMcpEntry(entry) && entry.type !== 'provider-item') {
+		if (entry.type !== 'provider-item') {
 			let enabled = this.isInstalledEntryEnabled(entry);
 			const disabledLabel = DOM.append(actions, $('.mcp-server-disabled-label'));
 			const toggle = disposables.add(this.instantiationService.createInstance(CustomizationToggle, { ariaLabel: label, checked: enabled }));
@@ -2989,8 +2853,8 @@ export class McpListWidget extends Disposable {
 				for (const key of getWorkbenchServerMatchKeys(entry.server)) {
 					installedKeys.add(key.toLowerCase());
 				}
-			} else if (entry.type === 'builtin-item' || entry.type === 'connector-item') {
-				installedKeys.add((entry.type === 'connector-item' ? entry.connector.serverName : entry.label).toLowerCase());
+			} else if (entry.type === 'builtin-item') {
+				installedKeys.add(entry.label.toLowerCase());
 				if (entry.localServer) {
 					for (const key of getRuntimeServerMatchKeys(entry.localServer)) {
 						installedKeys.add(key.toLowerCase());
@@ -3180,48 +3044,6 @@ export class McpListWidget extends Disposable {
 		this.browseCustomizationsButton.element.style.display = isCustomizationDiscoveryAvailable(this.configurationService, this.customizationMarketplaceService) ? '' : 'none';
 	}
 
-	private startConnectorAction(): CancellationTokenSource {
-		this.connectorActionCancellation.value?.cancel();
-		const cancellation = new CancellationTokenSource();
-		this.connectorActionCancellation.value = cancellation;
-		return cancellation;
-	}
-
-	private showConnectorActions(connector: ICopilotConnector, anchor: HTMLElement | IMouseEvent): void {
-		const disposables = new DisposableStore();
-		const disconnect = disposables.add(new Action(
-			'connectors.disconnect',
-			getConnectorActionLabel('disconnect'),
-			undefined,
-			true,
-			async () => {
-				const cancellation = this.startConnectorAction();
-				try {
-					await this.connectorsService.disconnect(connector.name, cancellation.token);
-					if (!cancellation.token.isCancellationRequested) {
-						await this.refreshConnectors();
-						if (!cancellation.token.isCancellationRequested) {
-							status(localize('connectors.actionComplete', "{0}: {1}", connector.displayName, getConnectorActionLabel('disconnect')));
-						}
-					}
-				} catch (error) {
-					if (!cancellation.token.isCancellationRequested && !isCancellationError(error)) {
-						this.notificationService.error(localize('connectors.actionFailed', "Unable to update {0}: {1}", connector.displayName, getErrorMessage(error)));
-					}
-				} finally {
-					if (this.connectorActionCancellation.value === cancellation) {
-						this.connectorActionCancellation.clear();
-					}
-				}
-			},
-		));
-		this.contextMenuService.showContextMenu({
-			getAnchor: () => anchor,
-			getActions: () => [disconnect],
-			onHide: () => disposables.dispose(),
-		});
-	}
-
 	private async installMarketplaceServer(server: IWorkbenchMcpServer, button: Button): Promise<void> {
 		button.label = localize('installing', "Installing...");
 		button.enabled = false;
@@ -3344,20 +3166,6 @@ export class McpListWidget extends Disposable {
 				otherBuiltinServers.push({ ...entry, extensionId: source instanceof ExtensionIdentifier ? source : undefined });
 			}
 		}
-		const regularMatchKeys = new Set([
-			...this.filteredServers.flatMap(getWorkbenchServerMatchKeys),
-			...builtinServers.flatMap(getRuntimeServerMatchKeys),
-		].map(key => key.toLowerCase()));
-		const connectorMcpEntries = this.isConnectorsEnabled()
-			? this.connectorsService.connectedMcpServers
-				.filter(server => !regularMatchKeys.has(server.serverName.toLowerCase()))
-				.filter(server => customizationSearchMatchesAny(query, [
-					server.connector.displayName,
-					server.connector.description,
-					server.serverName,
-				]))
-				.map(server => createConnectorMcpEntry(server, activeSessionMatcher.takeConnector([server.serverName], [server.connector.name, server.connector.displayName])))
-			: [];
 		const activeSessionBuiltinEntries = createBuiltinActiveSessionMcpEntries(activeSessionMatcher.unmatched(''), marketplaceInstallations, query);
 		const createInstalledBuiltinEntry = (server: IMcpServer, activeSessionServer?: AgentHostMcpServer, extensionId?: ExtensionIdentifier): IMcpBuiltinItemEntry => {
 			const entry = createBuiltinEntry(server, activeSessionServer, extensionId);
@@ -3369,7 +3177,6 @@ export class McpListWidget extends Disposable {
 			...pluginServers.map(({ server, activeSessionServer }) => ({ entry: createInstalledBuiltinEntry(server, activeSessionServer) })),
 			...extensionServers.map(({ server, activeSessionServer, extensionId }) => ({ entry: createInstalledBuiltinEntry(server, activeSessionServer, extensionId) })),
 			...otherBuiltinServers.map(({ server, activeSessionServer, extensionId }) => ({ entry: createInstalledBuiltinEntry(server, activeSessionServer, extensionId) })),
-			...connectorMcpEntries.map(entry => ({ entry })),
 			...activeSessionBuiltinEntries.map(entry => ({ entry })),
 		];
 		const representedInstallations = new Set(this.installedEntries.map(({ entry }) => getProviderMcpInstallation(entry, marketplaceInstallations)?.installationId));
@@ -3489,7 +3296,7 @@ export class McpListWidget extends Disposable {
 		}
 	}
 
-	revealAndSelectServer(serverId: string | undefined, serverName: string, connectorName?: string): boolean {
+	revealAndSelectServer(serverId: string | undefined, serverName: string): boolean {
 		if (this.searchQuery) {
 			this.searchInput.value = '';
 			this.searchQuery = '';
@@ -3498,16 +3305,12 @@ export class McpListWidget extends Disposable {
 			return false;
 		}
 		const entry = this.getVisibleMcpEntries().find(entry => {
-			if (connectorName) {
-				return entry.type === 'connector-item' && entry.connector.connector.name === connectorName;
-			}
 			if (serverId) {
 				switch (entry.type) {
 					case 'server-item':
 					case 'session-server-item':
 						return entry.server.id === serverId;
 					case 'builtin-item':
-					case 'connector-item':
 						return entry.id === serverId || entry.activeSessionServer?.id === serverId;
 					case 'provider-item':
 						return entry.id === serverId || entry.name === serverId;
@@ -3523,8 +3326,6 @@ export class McpListWidget extends Disposable {
 					return entry.server.name === serverName || entry.server.displayName === serverName;
 				case 'builtin-item':
 					return entry.label === serverName;
-				case 'connector-item':
-					return entry.connector.serverName === serverName || entry.connector.connector.displayName === serverName;
 				case 'provider-item':
 					return entry.name === serverName || entry.label === serverName;
 				case 'group-header':
@@ -3570,10 +3371,6 @@ export class McpListWidget extends Disposable {
 	}
 
 	private showMcpServerActions(entry: IMcpInstalledEntry, anchor: HTMLElement | IMouseEvent): void {
-		if (isConnectorMcpEntry(entry)) {
-			this.showConnectorActions(entry.connector.connector, anchor);
-			return;
-		}
 		const disposables = new DisposableStore();
 		const actions = this.getMcpServerActions(entry, disposables);
 		if (actions.length === 0) {
@@ -3654,10 +3451,6 @@ export class McpListWidget extends Disposable {
 			const actions = getActiveSessionServerOptionsActions(this.commandService, this.agentHostCustomizationService, this.agentPluginService, this.customizationHarnessService.activeSessionResource.get(), entry.server);
 			actions.forEach(action => isDisposable(action) && disposables.add(action));
 			return actions;
-		}
-
-		if (entry.type === 'connector-item') {
-			return [];
 		}
 
 		if (entry.type === 'builtin-item') {

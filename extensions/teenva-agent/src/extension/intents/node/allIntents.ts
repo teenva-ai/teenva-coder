@@ -15,10 +15,7 @@ import { FixIntent } from './fixIntent';
 import { GenerateCodeIntent } from './generateCodeIntent';
 import { NewNotebookIntent } from './newNotebookIntent.contribution';
 import { NotebookEditorIntent } from './notebookEditorIntent';
-import { ReviewIntent } from './reviewIntent';
 import { SearchIntent } from './searchIntent';
-import { SearchKeywordsIntent } from './searchKeywordsIntent';
-import { SearchPanelIntent } from './searchPanelIntent';
 import { SetupTestsIntent } from './setupTests';
 import { TerminalExplainIntent } from './terminalExplainIntent';
 import { TerminalIntent } from './terminalIntent';
@@ -33,7 +30,6 @@ IntentRegistry.setIntents([
 	new SyncDescriptor(TestsIntent),
 	new SyncDescriptor(FixIntent),
 	new SyncDescriptor(ExplainIntent),
-	new SyncDescriptor(ReviewIntent),
 	new SyncDescriptor(TerminalIntent),
 	new SyncDescriptor(TerminalExplainIntent),
 	new SyncDescriptor(UnknownIntent),
@@ -41,8 +37,6 @@ IntentRegistry.setIntents([
 	new SyncDescriptor(NewNotebookIntent),
 	new SyncDescriptor(VscodeIntent),
 	new SyncDescriptor(SetupTestsIntent),
-	new SyncDescriptor(SearchPanelIntent),
-	new SyncDescriptor(SearchKeywordsIntent),
 	new SyncDescriptor(AskAgentIntent),
 	new SyncDescriptor(NotebookEditorIntent),
 	new SyncDescriptor(InlineChatIntent),

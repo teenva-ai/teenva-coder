@@ -219,11 +219,10 @@ suite('AgentHostInputRequestTracker', () => {
 	});
 
 	test('emits subagent identifiers and what the subagent chat represents', () => {
-		const phaseChat = buildSubagentChatUri(rootSession, 'fusion:fusion-1:phase-1');
-		const { telemetry, tracker } = createTracker(undefined, undefined, session => session === phaseChat ? 'fusionPhase' : session === subagentChat ? 'task' : undefined);
+		const { telemetry, tracker } = createTracker(undefined, undefined, session => session === subagentChat ? 'task' : undefined);
 		const request: ChatInputRequest = withChatInputRequestPurpose({ id: 'request-1', questions: [] }, ChatInputRequestPurpose.AskUser);
 
-		for (const chat of [subagentChat, phaseChat]) {
+		for (const chat of [subagentChat]) {
 			tracker.inputRequested('mock', chat, rootSession, 'turn-1', request);
 			tracker.inputCompleted(chat, accept(request.id), completedState(chat, 'turn-1', request));
 		}
@@ -233,7 +232,6 @@ suite('AgentHostInputRequestTracker', () => {
 			return { agentSessionId: data.agentSessionId, isSubagentSession: data.isSubagentSession, subagentKind: data.subagentKind };
 		}), [
 			{ agentSessionId: 'root-session', isSubagentSession: true, subagentKind: 'task' },
-			{ agentSessionId: 'root-session', isSubagentSession: true, subagentKind: 'fusionPhase' },
 		]);
 	});
 });

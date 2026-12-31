@@ -89,8 +89,6 @@ export const agentHostPolicySupport: Readonly<Record<string, IAgentHostPolicySup
 
 	// Governs the workbench discovery surface; legacy marketplaces remain available.
 	ChatCustomizationMarketplace: { status: 'enforced' },
-	// The effective setting gates renderer operations and is mirrored to the host's Connector gate.
-	ChatCopilotConnectors: { status: 'enforced' },
 	// The workbench filters the plugins it synchronizes, but runtime configuration discovery and Claude's
 	// native plugin scan find plugins independently. Not yet tracked.
 	ChatPluginsEnabled: { status: 'partial' },
@@ -134,7 +132,6 @@ export const agentHostPolicySupport: Readonly<Record<string, IAgentHostPolicySup
 	// Policy-backed configuration gates both workbench presentation and the mirrored Agent Host root setting.
 	ChatCanvases: { status: 'enforced' },
 	// Mirrored into the root config of every host.
-	CopilotSessionSync: { status: 'enforced' },
 	// Policy-backed configuration gates the sessions list's requests and the mirrored host permission, which
 	// rejects decisions requests from clients while off.
 	ChatSessionsDecisionModels: { status: 'enforced' },
@@ -176,8 +173,7 @@ export const agentHostPolicySupport: Readonly<Record<string, IAgentHostPolicySup
 
 	// #region Shared editor-owned controls
 
-	// Shared voice/dictation entry points and service honor policy-backed configuration.
-	AgentsVoice: { status: 'enforced' },
+	// Shared dictation entry points and service honor policy-backed configuration.
 	DictationEnabled: { status: 'enforced' },
 	DictationLLMCleanup: { status: 'enforced' },
 	DictationModel: { status: 'enforced' },
@@ -195,8 +191,6 @@ export const agentHostPolicySupport: Readonly<Record<string, IAgentHostPolicySup
 
 	// #region Not implemented by Copilot Agent Host
 
-	CopilotReviewAgent: { status: 'notApplicable' },
-	CopilotReviewSelection: { status: 'notApplicable' },
 	CopilotNextEditSuggestions: { status: 'notApplicable' },
 
 	// #endregion

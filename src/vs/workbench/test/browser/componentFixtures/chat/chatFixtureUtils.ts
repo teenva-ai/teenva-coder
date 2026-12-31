@@ -61,14 +61,10 @@ import { IAgentHostNewSessionFolderService } from '../../../../contrib/chat/brow
 import { IAgentHostCustomizationService } from '../../../../contrib/chat/browser/agentSessions/agentHost/agentHostCustomizationService.js';
 import { TestPathService, TestProgressService, TestRemoteAgentService } from '../../workbenchTestServices.js';
 import { IAgentSdkSetupService } from '../../../../services/agentHost/browser/agentSdkSetupService.js';
-import { ICodexAccountService } from '../../../../services/agentHost/browser/codexAccountService.js';
 import { IRemoteAgentService } from '../../../../services/remote/common/remoteAgentService.js';
-import { IVoiceModeOnboardingService } from '../../../../contrib/agentsVoice/browser/voiceModeOnboarding.js';
 import { IChatAccessibilityService, IChatWidget, IChatWidgetService } from '../../../../contrib/chat/browser/chat.js';
 import { IChatResponseFileChangesService } from '../../../../contrib/chat/browser/chatResponseFileChangesService.js';
-import { ChatPetHorizontalPosition, IChatPetService } from '../../../../contrib/chat/browser/chatPetService.js';
 import { IScreenshotToolService } from '../../../../contrib/screenshotTool/browser/screenshotTool.js';
-import { ChatPetWidgetService, IChatPetWidgetService } from '../../../../contrib/chat/browser/widget/chatPetWidgetService.js';
 import { ChatOpenDiagnosticsService, IChatOpenDiagnosticsService } from '../../../../contrib/chat/common/chatOpenDiagnosticsService.js';
 import { IChatOutputRendererService } from '../../../../contrib/chat/browser/chatOutputItemRenderer.js';
 import { IAiEditTelemetryService } from '../../../../contrib/editTelemetry/browser/telemetry/aiEditTelemetry/aiEditTelemetryService.js';
@@ -106,7 +102,6 @@ import { IChatTodo, IChatTodoListService } from '../../../../contrib/chat/common
 import { IChatToolRiskAssessmentService } from '../../../../contrib/chat/browser/tools/chatToolRiskAssessmentService.js';
 import { IChatThinkingTitleService } from '../../../../contrib/chat/common/chatThinkingTitleService.js';
 import { IChatUtilityModelService } from '../../../../contrib/chat/common/chatUtilityModelService.js';
-import { IVoiceSessionController } from '../../../../contrib/chat/browser/voiceClient/voiceSessionController.js';
 import { ServiceRegistration, registerWorkbenchServices } from '../fixtureUtils.js';
 import { IActionViewItemFactory, IActionViewItemService } from '../../../../../platform/actions/browser/actionViewItemService.js';
 import { ISessionSummaryHoverService, SessionSummaryHoverService } from '../../../../contrib/chat/browser/agentSessions/sessionSummaryHoverService.js';
@@ -305,31 +300,6 @@ export function registerChatFixtureServices(reg: ServiceRegistration, options: I
 		override getEditableAttachment() { return undefined; }
 	}());
 	reg.defineInstance(IAgentHostPolicyContinuationService, new class extends mock<IAgentHostPolicyContinuationService>() { }());
-	reg.defineInstance(IVoiceSessionController, new class extends mock<IVoiceSessionController>() {
-		override readonly targetSession = constObservable<URI | undefined>(undefined);
-		override readonly hasDraftTarget = constObservable(false);
-	}());
-	reg.defineInstance(IChatPetService, new class extends mock<IChatPetService>() {
-		override readonly enabled = observableValue('chatPetEnabled', false);
-		override readonly color = observableValue('chatPetColor', 'stable' as const);
-		override readonly scale = observableValue('chatPetScale', 1);
-		override readonly unlockedAchievements = observableValue('chatPetUnlockedAchievements', []);
-		override readonly unseenAchievements = observableValue('chatPetUnseenAchievements', []);
-		override readonly selectedAccessory = observableValue('chatPetSelectedAccessory', undefined);
-		override readonly onDidUnlockAchievement = Event.None;
-		override readonly horizontalPosition = observableValue<ChatPetHorizontalPosition | undefined>('chatPetHorizontalPosition', undefined);
-		override getWindowColor() { return this.color; }
-		override getWindowAccessory() { return this.selectedAccessory; }
-		override toggle() { return false; }
-		override setColor() { }
-		override setScale(scale: number) { this.scale.set(scale, undefined); }
-		override resetScale() { this.scale.set(1, undefined); }
-		override unlockAchievement() { return false; }
-		override markAchievementSeen() { return false; }
-		override setAccessory() { }
-		override resetAchievements() { }
-		override setHorizontalPosition(position: ChatPetHorizontalPosition) { this.horizontalPosition.set(position, undefined); }
-	}());
 	reg.defineInstance(IChatWidgetService, new class extends mock<IChatWidgetService>() {
 		override readonly lastFocusedWidget = undefined;
 		override readonly onDidAddWidget = Event.None;
@@ -344,7 +314,6 @@ export function registerChatFixtureServices(reg: ServiceRegistration, options: I
 		override getWidgetsByLocations() { return []; }
 		override register() { return { dispose() { } }; }
 	}());
-	reg.define(IChatPetWidgetService, ChatPetWidgetService);
 	reg.define(IChatOpenDiagnosticsService, ChatOpenDiagnosticsService);
 	reg.defineInstance(IChatAccessibilityService, new class extends mock<IChatAccessibilityService>() {
 		override acceptRequest() { }
@@ -367,10 +336,6 @@ export function registerChatFixtureServices(reg: ServiceRegistration, options: I
 		override readonly onDidChangePreparingModel = Event.None;
 		override readonly state = ChatSpeechToTextState.Idle;
 		override readonly isPreparingModel = false;
-	}());
-	reg.defineInstance(IVoiceModeOnboardingService, new class extends mock<IVoiceModeOnboardingService>() {
-		override readonly isVisible = false;
-		override registerHost() { return Disposable.None; }
 	}());
 	reg.defineInstance(IChatInputNoticeHubService, new class extends mock<IChatInputNoticeHubService>() {
 		override registerHost() { return Disposable.None; }
@@ -476,10 +441,6 @@ export function registerChatFixtureServices(reg: ServiceRegistration, options: I
 	reg.defineInstance(IAgentSdkSetupService, new class extends mock<IAgentSdkSetupService>() {
 		override readonly setups = [];
 		override readonly onDidChangeSetups = Event.None;
-	}());
-	reg.defineInstance(ICodexAccountService, new class extends mock<ICodexAccountService>() {
-		override readonly account = { status: 'unknown' as const };
-		override readonly onDidChangeAccount = Event.None;
 	}());
 	reg.defineInstance(IChatSubmitRequestHandlerService, new ChatSubmitRequestHandlerService());
 	reg.defineInstance(IChatStatusItemService, new class extends mock<IChatStatusItemService>() {

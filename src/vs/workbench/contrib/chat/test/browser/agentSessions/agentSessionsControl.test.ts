@@ -15,13 +15,11 @@ import { IAgentSession, IAgentSessionsModel } from '../../../browser/agentSessio
 import { IAgentSessionsService } from '../../../browser/agentSessions/agentSessionsService.js';
 import { IAgentSessionsFilter } from '../../../browser/agentSessions/agentSessionsViewer.js';
 import { ChatSessionRefreshReason, ChatSessionStatus, IChatSessionItemArchiveState, IChatSessionsService } from '../../../common/chatSessionsService.js';
-import { IVoicePlaybackService } from '../../../common/voicePlaybackService.js';
 import { workbenchInstantiationService } from '../../../../../test/browser/workbenchTestServices.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { Codicon } from '../../../../../../base/common/codicons.js';
 import { observableValue } from '../../../../../../base/common/observable.js';
 import { timeout } from '../../../../../../base/common/async.js';
-import { CancellationToken } from '../../../../../../base/common/cancellation.js';
 import { AgentSessionsGrouping } from '../../../browser/agentSessions/agentSessionsFilter.js';
 import { toDisposable } from '../../../../../../base/common/lifecycle.js';
 import { MockChatSessionsService } from '../../common/mockChatSessionsService.js';
@@ -83,7 +81,6 @@ suite('AgentSessionsControl', () => {
 			}();
 			const instantiation = workbenchInstantiationService(undefined, store);
 			instantiation.stub(IChatSessionsService, service);
-			instantiation.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() { });
 			instantiation.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 				override readonly model = model;
 				override readonly onDidChangeSessionArchivedState = Event.None;
@@ -143,10 +140,6 @@ suite('AgentSessionsControl', () => {
 		}();
 		const instantiation = workbenchInstantiationService(undefined, store);
 		instantiation.stub(IChatSessionsService, service);
-		instantiation.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue(this, 0);
-			override hasPendingResponse = () => false;
-		});
 		instantiation.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;
 			override readonly onDidChangeSessionArchivedState = Event.None;
@@ -159,8 +152,8 @@ suite('AgentSessionsControl', () => {
 		}));
 		control.layout(300, 400);
 		const snapshot = () => ({
-			local: !!control.getSessionElement(local.resource),
-			cloud: !!control.getSessionElement(cloud.resource),
+			local: !!container.textContent?.includes('Local archive'),
+			cloud: !!container.textContent?.includes('Cloud archive'),
 			header: container.querySelector('.agent-session-section-label')?.textContent,
 			count: container.querySelector('.agent-session-section-count')?.textContent,
 			busy: !!container.querySelector('[aria-busy="true"]'),
@@ -193,7 +186,6 @@ suite('AgentSessionsControl', () => {
 		};
 		const instantiationService = workbenchInstantiationService(undefined, store);
 		instantiationService.stub(IChatSessionsService, new MockChatSessionsService());
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() { });
 		instantiationService.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;
 			override readonly onDidChangeSessionArchivedState = Event.None;
@@ -231,7 +223,6 @@ suite('AgentSessionsControl', () => {
 		const filter = createFilter();
 		const instantiationService = workbenchInstantiationService(undefined, store);
 		instantiationService.stub(IChatSessionsService, new MockChatSessionsService());
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() { });
 		instantiationService.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;
 			override readonly onDidChangeSessionArchivedState = Event.None;
@@ -275,10 +266,6 @@ suite('AgentSessionsControl', () => {
 		instantiationService.stub(IChatSessionsService, new class extends MockChatSessionsService {
 			override getChatSessionContribution() { return undefined; }
 			override resolveChatSessionItem = async () => undefined;
-		});
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue(this, 0);
-			override hasPendingResponse = () => false;
 		});
 		instantiationService.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;
@@ -337,10 +324,6 @@ suite('AgentSessionsControl', () => {
 			override getChatSessionContribution() { return undefined; }
 			override resolveChatSessionItem = async () => undefined;
 		});
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue(this, 0);
-			override hasPendingResponse = () => false;
-		});
 		instantiationService.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;
 			override readonly onDidChangeSessionArchivedState = Event.None;
@@ -377,68 +360,6 @@ suite('AgentSessionsControl', () => {
 		});
 	});
 
-	test('temporarily reveals a filtered row in More and observes its real open action', async () => {
-		const sessions = Array.from({ length: 6 }, (_, index) => ({
-			...createSession(URI.parse(`test:/session-${index}`), `Session ${index}`),
-			timing: { created: 10 - index, lastRequestStarted: undefined, lastRequestEnded: undefined },
-		}));
-		const target = sessions[5];
-		const model: IAgentSessionsModel = {
-			sessions, resolved: true,
-			getSession: resource => sessions.find(session => session.resource.toString() === resource.toString()),
-			observeSession: () => { throw new Error('Not implemented'); },
-			onWillResolve: Event.None, onDidResolve: Event.None,
-			onDidChangeSessions: Event.None, onDidChangeSessionArchivedState: Event.None,
-			resolve: async () => { },
-		};
-		const instantiation = workbenchInstantiationService(undefined, store);
-		instantiation.stub(IChatSessionsService, new class extends MockChatSessionsService {
-			override getChatSessionContribution() { return undefined; }
-			override resolveChatSessionItem = async () => undefined;
-		});
-		instantiation.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue(this, 0);
-			override hasPendingResponse = () => false;
-		});
-		instantiation.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
-			override readonly model = model;
-			override readonly onDidChangeSessionArchivedState = Event.None;
-			override getSession = (resource: URI) => model.getSession(resource);
-		});
-		const opened: string[] = [];
-		const observed: string[] = [];
-		const filter = { ...createFilter(), exclude: (session: IAgentSession) => session === target, groupResults: () => AgentSessionsGrouping.Capped, reset: () => assert.fail('Must not reset saved filters') };
-		const container = document.body.appendChild(document.createElement('div'));
-		container.style.cssText = 'width: 500px; height: 500px;';
-		store.add(toDisposable(() => container.remove()));
-		const control = store.add(instantiation.createInstance(AgentSessionsControl, container, {
-			overrideStyles: {}, filter, source: 'test',
-			createNewChat: () => { }, getHoverPosition: () => HoverPosition.BELOW,
-			trackActiveEditorSession: () => false,
-			overrideSessionOpen: async resource => { opened.push(resource.toString()); },
-		}));
-		store.add(control.onDidOpenSession(resource => observed.push(resource.toString())));
-		await timeout(0); // Let the initial asynchronous tree input finish before expanding sections.
-		control.layout(500, 500);
-		await control.update();
-		assert.strictEqual(control.getSessionElement(target.resource), undefined);
-		const reveal = await control.revealSession(target.resource, CancellationToken.None);
-		assert.ok(reveal);
-		store.add(reveal);
-		assert.deepStrictEqual(opened, [], 'reveal is not a session open');
-		await control.update();
-		const row = control.getSessionElement(target.resource);
-		assert.ok(row, 'the exact row remains resolvable after refresh');
-		row.dispatchEvent(new MouseEvent(EventType.CLICK, { bubbles: true, button: 0 }));
-		await timeout(0);
-		reveal.dispose();
-		await control.update();
-		await timeout(0);
-		assert.deepStrictEqual({ opened, observed, filteredAgain: !control.getSessionElement(target.resource), stillExcluded: filter.exclude(target) }, {
-			opened: [target.resource.toString()], observed: [target.resource.toString()], filteredAgain: true, stillExcluded: true,
-		});
-	});
-
 	test('single click on a section header toggles it', async () => {
 		const sessions = Array.from({ length: 5 }, (_, index) => ({
 			...createSession(URI.parse(`test:/section-session-${index}`), `Session ${index}`),
@@ -456,10 +377,6 @@ suite('AgentSessionsControl', () => {
 		instantiation.stub(IChatSessionsService, new class extends MockChatSessionsService {
 			override getChatSessionContribution() { return undefined; }
 			override resolveChatSessionItem = async () => undefined;
-		});
-		instantiation.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue(this, 0);
-			override hasPendingResponse = () => false;
 		});
 		instantiation.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;
@@ -517,10 +434,6 @@ suite('AgentSessionsControl', () => {
 		instantiationService.stub(IChatSessionsService, new class extends MockChatSessionsService {
 			override getChatSessionContribution() { return undefined; }
 			override resolveChatSessionItem = async () => undefined;
-		});
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue(this, 0);
-			override hasPendingResponse = () => false;
 		});
 		instantiationService.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;
@@ -583,10 +496,6 @@ suite('AgentSessionsControl', () => {
 		instantiationService.stub(IChatSessionsService, new class extends MockChatSessionsService {
 			override getChatSessionContribution() { return undefined; }
 			override resolveChatSessionItem = async () => undefined;
-		});
-		instantiationService.stub(IVoicePlaybackService, new class extends mock<IVoicePlaybackService>() {
-			override readonly pendingResponseVersion = observableValue(this, 0);
-			override hasPendingResponse = () => false;
 		});
 		instantiationService.stub(IAgentSessionsService, new class extends mock<IAgentSessionsService>() {
 			override readonly model = model;

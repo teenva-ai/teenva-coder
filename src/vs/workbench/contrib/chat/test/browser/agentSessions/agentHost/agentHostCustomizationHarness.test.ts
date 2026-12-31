@@ -517,7 +517,6 @@ suite('AgentHostCustomizationHarness', () => {
 		});
 
 		assert.deepStrictEqual({
-			connector: summarize(toMcpServer(server({ displayName: 'Linear', connectorName: 'linear', source: 'account' }))),
 			managed: summarize(toMcpServer(server({ source: 'managed' }))),
 			builtIn: summarize(toMcpServer(server({ source: 'builtin' }))),
 			plugin: summarize(toMcpServer(server({ source: 'plugin', pluginId: 'docs@awesome', isPluginProvided: true }))),
@@ -528,7 +527,6 @@ suite('AgentHostCustomizationHarness', () => {
 			})),
 			fromCatalog: summarize(toMcpServer(server({ source: 'user' }), { installation })),
 		}, {
-			connector: { label: 'Linear (Connector)', scope: 'user', supplier: { kind: 'connector', id: 'linear', label: 'Linear' }, removable: false, effective: true, global: true },
 			managed: { label: 'server', scope: 'user', supplier: { kind: 'account', id: 'managed' }, removable: false, effective: true, global: true },
 			builtIn: { label: 'server', scope: 'application', removable: false, effective: true, global: true },
 			plugin: { label: 'server', scope: 'user', pluginId: 'docs@awesome', removable: false, effective: true, global: true },

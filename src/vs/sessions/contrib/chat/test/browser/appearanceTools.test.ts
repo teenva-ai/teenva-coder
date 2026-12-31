@@ -382,7 +382,7 @@ suite('Sessions - Appearance tools', () => {
 			results.push({ name: scenario.name, items, executed });
 		}
 
-		const backgroundTypes = ['No Background', 'Codicons', 'Koi Light', 'Koi Dark', 'Image...'];
+		const backgroundTypes = ['No Background', 'Codicons', 'Image...'];
 		const recentImages = ['--- recently used', 'recent.png'];
 		assert.deepStrictEqual(results, [{
 			name: 'available',

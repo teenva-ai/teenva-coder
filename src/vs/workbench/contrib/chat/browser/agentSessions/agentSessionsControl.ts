@@ -21,7 +21,6 @@ import { IMenuService, MenuId } from '../../../../../platform/actions/common/act
 import { getAgentHostProviderForTelemetry, IChatSessionsService } from '../../common/chatSessionsService.js';
 import { Emitter, Event } from '../../../../../base/common/event.js';
 import { Disposable, IDisposable, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
-import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { onUnexpectedError } from '../../../../../base/common/errors.js';
 import { Throttler } from '../../../../../base/common/async.js';
 import { autorun, derived, observableValue } from '../../../../../base/common/observable.js';
@@ -92,13 +91,6 @@ export class AgentSessionsControl extends Disposable implements IAgentSessionsCo
 
 	private sessionsList: WorkbenchCompressibleAsyncDataTree<IAgentSessionsModel, AgentSessionListItem, FuzzyScore> | undefined;
 	private sessionsDataSource: AgentSessionsDataSource | undefined;
-	private sessionRenderer: AgentSessionRenderer | undefined;
-	private readonly sessionReveal = this._register(new MutableDisposable());
-	private readonly _onDidOpenSession = this._register(new Emitter<URI>());
-	readonly onDidOpenSession = this._onDidOpenSession.event;
-	private readonly _onDidChangeContentHeight = this._register(new Emitter<void>());
-	/** Fires when the rows of the sessions take more or less height. */
-	readonly onDidChangeContentHeight = this._onDidChangeContentHeight.event;
 	private static readonly RECENT_SESSIONS_FOR_EXPAND = 5;
 
 	private sessionsListFindIsOpen = false;
@@ -327,7 +319,7 @@ export class AgentSessionsControl extends Disposable implements IAgentSessionsCo
 		const sorter = new AgentSessionsSorter(() => this.options.filter.sortResults?.() ?? AgentSessionsSorting.Created);
 		const approvalModel = this.options.enableApprovalRow ? this._register(this.instantiationService.createInstance(AgentSessionApprovalModel)) : undefined;
 		const activeSessionResource = observableValue<URI | undefined>(this, undefined);
-		const sessionRenderer = this.sessionRenderer = this._register(this.instantiationService.createInstance(AgentSessionRenderer, {
+		const sessionRenderer = this._register(this.instantiationService.createInstance(AgentSessionRenderer, {
 			...this.options,
 			isGroupedByRepository: () => this.options.filter.groupResults?.() === AgentSessionsGrouping.Repository,
 			isSortedByUpdated: () => this.options.filter.sortResults?.() === AgentSessionsSorting.Updated,
@@ -378,7 +370,6 @@ export class AgentSessionsControl extends Disposable implements IAgentSessionsCo
 			}
 		)) as WorkbenchCompressibleAsyncDataTree<IAgentSessionsModel, AgentSessionListItem, FuzzyScore>;
 		list.updateOptions({ indent: 0, defaultIndent: 0 });
-		this._register(list.onDidChangeContentHeight(() => this._onDidChangeContentHeight.fire()));
 		this._register(list.onDidScroll(e => {
 			container.classList.toggle('can-scroll-down', e.scrollTop + e.height < e.scrollHeight);
 		}));
@@ -751,12 +742,8 @@ export class AgentSessionsControl extends Disposable implements IAgentSessionsCo
 		const options = this.options.overrideSessionOpenOptions?.(e) ?? e;
 		if (this.options.overrideSessionOpen) {
 			await this.options.overrideSessionOpen(element.resource, options);
-			this._onDidOpenSession.fire(element.resource);
 		} else {
-			const widget = await this.instantiationService.invokeFunction(openSession, element, options);
-			if (widget) {
-				this._onDidOpenSession.fire(element.resource);
-			}
+			await this.instantiationService.invokeFunction(openSession, element, options);
 		}
 	}
 
@@ -956,11 +943,6 @@ export class AgentSessionsControl extends Disposable implements IAgentSessionsCo
 		}
 	}
 
-	/** The height that the rows of the sessions take, `0` when no sessions show. */
-	get contentHeight(): number {
-		return this.sessionsList?.contentHeight ?? 0;
-	}
-
 	layout(height: number, width: number): void {
 		this.sessionsList?.layout(height, width);
 	}
@@ -1000,51 +982,6 @@ export class AgentSessionsControl extends Disposable implements IAgentSessionsCo
 
 	getSelectedSessions(): IAgentSession[] {
 		return this.sessionsList?.getSelection().filter(isAgentSession) ?? [];
-	}
-
-	/** Temporarily reveals a row through filters and collapsed sections, without opening its chat. */
-	async revealSession(resource: URI, token: CancellationToken): Promise<IDisposable | undefined> {
-		const list = this.sessionsList;
-		const dataSource = this.sessionsDataSource;
-		if (!list || !dataSource || token.isCancellationRequested) {
-			return undefined;
-		}
-		const release = toDisposable(() => {
-			dataSource.setRevealedSession(undefined);
-			if (!this._store.isDisposed) { void this.update().catch(onUnexpectedError); }
-		});
-		this.sessionReveal.value = release;
-		dataSource.setRevealedSession(resource);
-		let revealed = false;
-		try {
-			list.closeFind();
-			await this.update();
-			if (token.isCancellationRequested || this._store.isDisposed || this.sessionReveal.value !== release) {
-				return undefined;
-			}
-			this._isProgrammaticCollapseChange = true;
-			try {
-				for (const child of list.getNode(this.agentSessionsService.model).children) {
-					if (isAgentSessionSection(child.element) && child.element.sessions.some(session => isEqual(session.resource, resource))) {
-						await list.expand(child.element);
-					}
-				}
-			} finally { this._isProgrammaticCollapseChange = false; }
-			if (token.isCancellationRequested || this._store.isDisposed || this.sessionReveal.value !== release || !this.reveal(resource)) {
-				return undefined;
-			}
-			revealed = true;
-			return release;
-		} finally {
-			if (!revealed) {
-				release.dispose();
-			}
-		}
-	}
-
-	/** Resolves a row again after virtualization or a list refresh. */
-	getSessionElement(resource: URI): HTMLElement | undefined {
-		return this.sessionRenderer?.getSessionElement(resource);
 	}
 
 	reveal(sessionResource: URI): boolean {

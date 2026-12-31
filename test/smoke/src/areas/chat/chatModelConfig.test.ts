@@ -193,7 +193,6 @@ export function setup(logger: Logger) {
 				['teenva.agent.advanced.debug.overrideCapiUrl', JSON.stringify(mockServer.url)],
 				['teenva.agent.advanced.debug.overrideAuthType', '"token"'],
 				['chat.allowAnonymousAccess', 'true'],
-				['teenva.agent.chat.githubMcpServer.enabled', 'false'],
 				['chat.mcp.discovery.enabled', 'false'],
 				['chat.mcp.enabled', 'false'],
 				['chat.disableAIFeatures', 'false'],

@@ -322,7 +322,7 @@ suite('ChatMcpAuthenticationContentPart', () => {
 			text,
 			authenticated,
 		}, {
-			text: 'MCP authentication requiredThe MCP server GitHub (Connector) requires authentication.Authenticate',
+			text: 'MCP authentication requiredThe MCP server GitHub requires authentication.Authenticate',
 			authenticated: [runtimeServerId],
 		});
 	});

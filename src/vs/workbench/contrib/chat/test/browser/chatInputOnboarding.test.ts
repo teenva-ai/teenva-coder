@@ -305,7 +305,7 @@ suite('Chat input onboarding', () => {
 		const second = make('test.chatInputOnboarding.introB');
 		const host = createHost(store);
 		const noticeHost = createNoticeHost(store);
-		// Each introduction owns its own container, as voice and dictation do.
+		// Each introduction owns its own container.
 		const firstContainer = host.addContainer();
 		const secondContainer = host.addContainer();
 		const claim = createClaim(noticeHost);

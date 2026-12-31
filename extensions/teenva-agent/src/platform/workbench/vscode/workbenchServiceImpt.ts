@@ -4,8 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import { SettingListItem } from '../../embeddings/common/vscodeIndex';
-import { IWorkbenchService } from '../common/workbenchService';
+import { IWorkbenchService, SettingListItem } from '../common/workbenchService';
 
 export class WorkbenchServiceImpl implements IWorkbenchService {
 

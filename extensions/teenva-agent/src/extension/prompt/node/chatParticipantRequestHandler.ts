@@ -6,9 +6,7 @@
 import * as l10n from '@vscode/l10n';
 import type { ChatRequest, ChatRequestTurn2, ChatResponseStream, ChatResult, Location } from 'vscode';
 import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
-import { IAuthenticationChatUpgradeService } from '../../../platform/authentication/common/authenticationUpgrade';
 import { getChatParticipantNameFromId } from '../../../platform/chat/common/chatAgents';
-import { IChatQuotaService } from '../../../platform/chat/common/chatQuotaService';
 import { CanceledMessage, ChatLocation } from '../../../platform/chat/common/commonTypes';
 import { IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
 import { IIgnoreService } from '../../../platform/ignore/common/ignoreService';
@@ -32,18 +30,14 @@ import { ICommandService } from '../../commands/node/commandService';
 import { getAgentForIntent, Intent } from '../../common/constants';
 import { IConversationStore } from '../../conversationStore/node/conversationStore';
 import { IIntentService } from '../../intents/node/intentService';
-import { isAutoExplainabilityHidden, isAutoModel } from '../../../platform/endpoint/node/autoChatEndpoint';
-import { IExperimentationService } from '../../../platform/telemetry/common/nullExperimentationService';
 import { UnknownIntent } from '../../intents/node/unknownIntent';
-import { formatAutoModeDetails, formatModelDetails } from '../../../platform/chat/common/chatModelDetails';
-import { ContributedToolName } from '../../tools/common/toolNames';
+import { formatModelDetailsWithMultiplier } from '../../../platform/chat/common/chatModelDetails';
 import { ChatVariablesCollection } from '../common/chatVariablesCollection';
 import { Conversation, getGlobalContextCacheKey, GlobalContextMessageMetadata, ICopilotChatResult, ICopilotChatResultIn, normalizeSummariesOnRounds, RenderedUserMessageMetadata, Turn, TurnStatus, TurnTokenUsageMetadata } from '../common/conversation';
 import { InternalToolReference } from '../common/intents';
 import { ChatTelemetryBuilder } from './chatParticipantTelemetry';
 import { DefaultIntentRequestHandler } from './defaultIntentRequestHandler';
 import { IDocumentContext } from './documentContext';
-import { IntentDetector } from './intentDetector';
 import { CommandDetails } from './intentRegistry';
 import { IIntent } from './intents';
 
@@ -65,13 +59,12 @@ export class ChatParticipantRequestHandler {
 	private readonly location: ChatLocation;
 	private readonly stream: ChatResponseStream;
 	private readonly documentContext: IDocumentContext | undefined;
-	private readonly intentDetector: IntentDetector;
 	private readonly turn: Turn;
 
 	private readonly chatTelemetry: ChatTelemetryBuilder;
 
 	constructor(
-		private readonly rawHistory: ReadonlyArray<ChatRequestTurn | ChatResponseTurn>,
+		rawHistory: ReadonlyArray<ChatRequestTurn | ChatResponseTurn>,
 		private request: ChatRequest,
 		stream: ChatResponseStream,
 		private readonly token: CancellationToken,
@@ -87,13 +80,8 @@ export class ChatParticipantRequestHandler {
 		@ITabsAndEditorsService tabsAndEditorsService: ITabsAndEditorsService,
 		@ILogService private readonly _logService: ILogService,
 		@IAuthenticationService private readonly _authService: IAuthenticationService,
-		@IAuthenticationChatUpgradeService private readonly _authenticationUpgradeService: IAuthenticationChatUpgradeService,
-		@IChatQuotaService private readonly _chatQuotaService: IChatQuotaService,
-		@IExperimentationService private readonly _experimentationService: IExperimentationService,
 	) {
 		this.location = this.getLocation(request);
-
-		this.intentDetector = this._instantiationService.createInstance(IntentDetector);
 
 		this.stream = stream;
 
@@ -188,38 +176,7 @@ export class ChatParticipantRequestHandler {
 		return { ...this.request, references: newVariables };
 	}
 
-	private async _shouldAskForPermissiveAuth(): Promise<boolean> {
-		// The user has confirmed that they want to auth, so prompt them.
-		const findConfirmRequest = this.request.acceptedConfirmationData?.find(ref => ref?.authPermissionPrompted);
-		if (findConfirmRequest) {
-			this.request = await this._authenticationUpgradeService.handleConfirmationRequest(this.stream, this.request, this.rawHistory);
-			this.turn.request.message = this.request.prompt;
-			return false;
-		}
-
-		// Only ask for confirmation if we're invoking the codebase tool or workspace chat participant
-		const isWorkspaceCall = this.request.toolReferences.some(ref => ref.name === ContributedToolName.Codebase);
-		// and only if we can't access all repos in the workspace
-		if (isWorkspaceCall && await this._authenticationUpgradeService.shouldRequestPermissiveSessionUpgrade()) {
-			this._authenticationUpgradeService.showPermissiveSessionUpgradeInChat(this.stream, this.request);
-			return true;
-		}
-		return false;
-	}
-
 	async getResult(): Promise<ICopilotChatResult> {
-		if (await this._shouldAskForPermissiveAuth()) {
-			// Return a random response
-			return {
-				metadata: {
-					modelMessageId: this.turn.responseId ?? '',
-					responseId: this.turn.id,
-					sessionId: this.conversation.sessionId,
-					agentId: this.chatAgentArgs.agentId,
-					command: this.request.command,
-				}
-			};
-		}
 		this._logService.trace(`[${ChatLocation.toStringShorter(this.location)}] chat request received from extension host`);
 		try {
 
@@ -248,28 +205,12 @@ export class ChatParticipantRequestHandler {
 					chatResult = intentHandler.getResult();
 				}
 
-				if (!this.request.isParticipantDetected) {
-					this.intentDetector.collectIntentDetectionContextInternal(
-						this.turn.request.message,
-						this.request.enableCommandDetection ? intent.id : 'none',
-						new ChatVariablesCollection(this.request.references),
-						this.location,
-						history,
-						this.documentContext?.document
-					);
-				}
-
 				result = await chatResult;
 				const endpoint = await this._endpointProvider.getChatEndpoint(this.request);
-				const creditsUsed = this._chatQuotaService.getCreditsForTurn(this.turn.id);
-				// Hiding explainability bills the turn to Auto rather than the model it picked.
-				const hideAutoModelName = isAutoModel(endpoint) === 1 && isAutoExplainabilityHidden(this._experimentationService);
-				if (hideAutoModelName) {
-					result.details = formatAutoModeDetails(creditsUsed, endpoint.multiplier);
-				} else if (this._authService.copilotToken?.isNoAuthUser) {
+				if (this._authService.copilotToken?.isNoAuthUser) {
 					result.details = endpoint.name;
 				} else {
-					result.details = formatModelDetails(endpoint.name, endpoint.multiplier, creditsUsed);
+					result.details = formatModelDetailsWithMultiplier(endpoint.name, endpoint.multiplier);
 				}
 			}
 
@@ -293,8 +234,6 @@ export class ChatParticipantRequestHandler {
 		} catch (err) {
 			// TODO This method should not throw at all, but return a result with errorDetails, and call the IConversationStore
 			throw err;
-		} finally {
-			this._chatQuotaService.resetTurnCredits(this.turn.id);
 		}
 	}
 

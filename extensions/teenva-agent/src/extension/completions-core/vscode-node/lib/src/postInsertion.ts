@@ -2,11 +2,9 @@
  *  Copyright (c) Microsoft Corporation. All rights reserved.
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
-import { CopilotNamedAnnotationList } from '../../../../../platform/completions-core/common/openai/copilotAnnotations';
 import { IInstantiationService, ServicesAccessor } from '../../../../../util/vs/platform/instantiation/common/instantiation';
 import { ICompletionsTelemetryService } from '../../bridge/src/completionsTelemetryServiceBridge';
 import { ChangeTracker } from './changeTracker';
-import { ICompletionsCitationManager, IPCitationDetail } from './citationManager';
 import { createCompletionState } from './completionState';
 import { ICompletionsFileReaderService } from './fileReader';
 import { PostInsertionCategory, telemetryAccepted, telemetryRejected } from './ghostText/telemetry';
@@ -16,7 +14,6 @@ import { Prompt, extractPrompt } from './prompt/prompt';
 import { editDistance, lexEditDistance } from './suggestions/editDistance';
 import { SuggestionStatus, computeCompletionText } from './suggestions/partialSuggestions';
 import { TelemetryStore, TelemetryWithExp, telemetry, telemetryCatch } from './telemetry';
-import { ICompletionsTextDocumentManagerService } from './textDocumentManager';
 import { ICompletionsPromiseQueueService } from './util/promiseQueue';
 import { ICompletionsRuntimeModeService } from './util/runtimeMode';
 
@@ -210,8 +207,7 @@ export function postInsertionTasks(
 	insertionOffset: number,
 	uri: string,
 	telemetryData: TelemetryWithExp,
-	suggestionStatus: SuggestionStatus,
-	copilotAnnotations?: CopilotNamedAnnotationList
+	suggestionStatus: SuggestionStatus
 ) {
 	const logTarget = accessor.get(ICompletionsLogTargetService);
 	const instantiationService = accessor.get(IInstantiationService);
@@ -235,7 +231,6 @@ export function postInsertionTasks(
 	);
 	instantiationService.invokeFunction(telemetryAccepted, insertionCategory, telemetryDataWithStatus);
 
-	const fullCompletionText = completionText;
 	completionText = computeCompletionText(completionText, suggestionStatus);
 	const trimmedCompletion = completionText.trim();
 	const tracker = instantiationService.createInstance(ChangeTracker, uri, insertionOffset);
@@ -271,95 +266,6 @@ export function postInsertionTasks(
 			)
 		);
 	}
-
-	instantiationService.invokeFunction(acc => telemetryCatch(telemetryService, promiseQueueService, citationCheck, 'post insertion citation check')(
-		acc,
-		uri,
-		fullCompletionText,
-		completionText,
-		insertionOffset,
-		copilotAnnotations
-	));
-}
-
-async function citationCheck(
-	accessor: ServicesAccessor,
-	uri: string,
-	fullCompletionText: string,
-	insertedText: string,
-	insertionOffset: number,
-	copilotAnnotations?: CopilotNamedAnnotationList
-) {
-	const logTarget = accessor.get(ICompletionsLogTargetService);
-	const textDocumentManagerService = accessor.get(ICompletionsTextDocumentManagerService);
-	const citationManagerService = accessor.get(ICompletionsCitationManager);
-
-	// Only citations that came with the answer are used. Accepted code is never sent to a lookup service.
-	if (!copilotAnnotations?.ip_code_citations?.length) {
-		return;
-	}
-
-	const doc = await textDocumentManagerService.getTextDocument({ uri });
-
-	// in the CLS, if the editor does not wait to send document updates until the
-	// acceptance function returns, we could be in a race condition with ongoing
-	// edits. This searches for the completion text so that hopefully we're providing
-	// an exact location in a known version of the document.
-	if (doc) {
-		const found = find(doc.getText(), insertedText, stillInCodeNearMargin, insertionOffset);
-		if (found.stillInCodeHeuristic) {
-			insertionOffset = found.foundOffset;
-		}
-	}
-
-	for (const citation of copilotAnnotations.ip_code_citations) {
-		const citationStart = computeCitationStart(
-			fullCompletionText.length,
-			insertedText.length,
-			citation.start_offset
-		);
-		if (citationStart === undefined) {
-			postInsertionLogger.info(
-				logTarget,
-				`Full completion for ${uri} contains a reference matching public code, but the partially inserted text did not include the match.`
-			);
-			continue;
-		}
-		const offsetStart = insertionOffset + citationStart;
-		const start = doc?.positionAt(offsetStart);
-		const offsetEnd =
-			insertionOffset + computeCitationEnd(fullCompletionText.length, insertedText.length, citation.stop_offset);
-		const end = doc?.positionAt(offsetEnd);
-		const text = start && end ? doc?.getText({ start, end }) : '<unknown>';
-
-		await citationManagerService.handleIPCodeCitation({
-			inDocumentUri: uri,
-			offsetStart,
-			offsetEnd,
-			version: doc?.version,
-			location: start && end ? { start, end } : undefined,
-			matchingText: text,
-			details: citation.details.citations as IPCitationDetail[],
-		});
-	}
-}
-
-function computeCitationStart(
-	completionLength: number,
-	insertedLength: number,
-	citationStartOffset: number
-): number | undefined {
-	if (insertedLength < completionLength && citationStartOffset > insertedLength) {
-		return undefined;
-	}
-	return citationStartOffset;
-}
-
-function computeCitationEnd(completionLength: number, insertedLength: number, citationStopOffset: number): number {
-	if (insertedLength < completionLength) {
-		return Math.min(citationStopOffset, insertedLength);
-	}
-	return citationStopOffset;
 }
 
 function find(documentText: string, completion: string, margin: number, offset: number) {

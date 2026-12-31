@@ -5,8 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
-import { type AgentFusionPhaseStatus, isPresentationOnlyToolCall, readToolCallMeta, toToolCallMeta } from '../../common/meta/agentToolCallMeta.js';
-import { AgentSystemNotificationKind, type AgentFusionProgressStatus, readAgentSystemNotificationMeta, toAgentSystemNotificationMeta } from '../../common/meta/agentSystemNotificationMeta.js';
+import { readToolCallMeta, toToolCallMeta } from '../../common/meta/agentToolCallMeta.js';
 import { readEphemeralSessionMeta, withEphemeralSessionMeta } from '../../common/meta/agentEphemeralSessionMeta.js';
 import { readSessionSandboxPolicy, withSessionSandboxPolicy } from '../../common/meta/agentSandboxPolicyMeta.js';
 import { readSlashCommandResource, toSlashCommandResourceMeta } from '../../common/meta/agentSlashCommandOutputMeta.js';
@@ -396,110 +395,9 @@ suite('Agent host _meta readers', () => {
 				dropped: {},
 			});
 		});
-
-		test('validates Fusion phase metadata and presentation-only classification', () => {
-			const phase = { fusionId: 'fusion', phaseId: 'phase', model: 'model', startedAt: 123, duration: 10 };
-			const statuses: AgentFusionPhaseStatus[] = ['running', 'succeeded', 'failed', 'cancelled'];
-			const invalid: readonly unknown[] = [undefined, null, '', 'completed', 'future', 1, true, {}, []];
-			assert.deepStrictEqual({
-				valid: statuses.map(status => readToolCallMeta(toolCall(toToolCallMeta({ toolKind: 'fusionPhase', fusionPhase: { ...phase, status } })))),
-				invalid: invalid.map(status => readToolCallMeta(toolCall({ fusionPhase: { ...phase, status } })).fusionPhase),
-				presentation: ['fusionPhase', 'terminal', 'subagent', 'search', 'read', 'future', undefined, null, 1]
-					.map(toolKind => isPresentationOnlyToolCall(toolCall({ toolKind }))),
-				phaseWithoutKind: isPresentationOnlyToolCall(toolCall({ fusionPhase: { ...phase, status: 'running' } })),
-			}, {
-				valid: statuses.map(status => ({ toolKind: 'fusionPhase', fusionPhase: { ...phase, status } })),
-				invalid: invalid.map(() => undefined),
-				presentation: [true, false, false, false, false, false, false, false, false],
-				phaseWithoutKind: false,
-			});
-		});
 	});
 
 	suite('readAgentSystemNotificationMeta', () => {
-		test('round trips Fusion statuses and drops malformed values', () => {
-			const statuses: AgentFusionProgressStatus[] = ['selected', 'completed', 'failed', 'cancelled', 'degraded'];
-			const invalid: readonly unknown[] = [undefined, null, '', 'running', 'future', 1, true, {}, []];
-			const empty = { kind: undefined, severity: undefined, workspaceKind: undefined, workspaceName: undefined, fusionStatus: undefined };
-			assert.deepStrictEqual({
-				valid: statuses.map(fusionStatus => readAgentSystemNotificationMeta({ _meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress, fusionStatus }) })),
-				invalid: invalid.map(fusionStatus => readAgentSystemNotificationMeta({ _meta: { fusionStatus } })),
-			}, {
-				valid: statuses.map(fusionStatus => ({ ...empty, kind: AgentSystemNotificationKind.FusionProgress, fusionStatus })),
-				invalid: invalid.map(() => empty),
-			});
-		});
-
-		test('drops malformed Fusion model values', () => {
-			assert.deepStrictEqual({
-				emptyModel: readAgentSystemNotificationMeta({ _meta: { 'vscode.chat.fusionModel': '' } }).fusionModel,
-				invalidModel: readAgentSystemNotificationMeta({ _meta: { 'vscode.chat.fusionModel': 1 } }).fusionModel,
-			}, {
-				emptyModel: undefined,
-				invalidModel: undefined,
-			});
-		});
-
-		test('round trips the fallback model of a failed Fusion routing and drops malformed values', () => {
-			const fallbackModel = (meta: Record<string, unknown>) => readAgentSystemNotificationMeta({ _meta: meta }).fusionFallbackModel;
-			assert.deepStrictEqual({
-				roundTrip: fallbackModel(toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress, fusionStatus: 'degraded', fusionFallbackModel: 'claude-opus-5.5' })),
-				absent: fallbackModel(toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress, fusionStatus: 'degraded' })),
-				emptyModel: fallbackModel({ 'vscode.chat.fusionFallbackModel': '' }),
-				invalidModel: fallbackModel({ 'vscode.chat.fusionFallbackModel': 1 }),
-			}, {
-				roundTrip: 'claude-opus-5.5',
-				absent: undefined,
-				emptyModel: undefined,
-				invalidModel: undefined,
-			});
-		});
-
-		test('round trips a model router decision under its namespaced key and drops malformed values', () => {
-			const decision = { router: 'model-router:daily', action: 'moved', reason: 'newWork', route: 'quick', routeName: 'quick', matches: [{ route: 'quick', percent: 90 }, { route: 'feature', percent: 10 }] } as const;
-			const request = { model: 'decider', durationMs: 5, input: 'hi', inputKind: 'text', questions: [{ name: 'model', title: 'Which route', kind: 'choice', instructions: [{ kind: 'text', text: 'Pick.\n' }, { kind: 'guidance' }], options: [], routesAreOptions: true }, { name: 'effort', kind: 'score', instructions: [{ kind: 'routes' }], options: [{ value: 'Low', description: 'A lookup.' }] }], routes: [{ id: 'quick', description: 'Fast.' }], guidance: 'Prefer quick.', routesText: 'Haiku: Fast.' };
-			const read = (meta: Record<string, unknown>) => readAgentSystemNotificationMeta({ _meta: meta }).modelRouterDecision;
-			const written = toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.ModelRouterDecisionDetail, modelRouterDecision: decision });
-			assert.deepStrictEqual({
-				keys: Object.keys(written),
-				roundTrip: read(written),
-				// Another host's metadata can have a key of the same plain name.
-				unnamespaced: read({ modelRouterDecision: decision }),
-				unknownReason: read({ 'vscode.chat.modelRouterDecision': { ...decision, reason: 'guessed' } }),
-				noRoute: read({ 'vscode.chat.modelRouterDecision': { ...decision, route: '' } }),
-				notAnObject: read({ 'vscode.chat.modelRouterDecision': 'quick' }),
-				// Matches that are not a route with a share are left out, and only the first few are kept.
-				matches: read({ 'vscode.chat.modelRouterDecision': { ...decision, matches: [{ route: 'a', percent: 40 }, { route: '', percent: 30 }, { route: 'b', percent: '20' }, 'c', { route: 'd', percent: 101 }, { route: 'e', percent: 5 }, { route: 'f', percent: 4 }, { route: 'g', percent: 3 }] } })?.matches,
-				noMatches: read({ 'vscode.chat.modelRouterDecision': { ...decision, matches: [{ route: '', percent: 30 }] } }),
-				// A card is read with the routes that read as routes, and not at all without what it says at its top.
-				card: read({ 'vscode.chat.modelRouterDecision': { ...decision, card: { title: 'Sent to Opus', effort: 'high', reason: 'It matched.', routes: [{ route: 'quick', model: 'Haiku', percent: 90 }, { route: 'feature', percent: 10 }, { route: 'x', percent: -1 }, 'y'], matchDecided: false, previousRoute: 'feature', other: 1 } } })?.card,
-				cardDefaults: read({ 'vscode.chat.modelRouterDecision': { ...decision, card: { title: 'Sent to Opus', effort: 3, reason: 'It matched.', routes: 'none', matchDecided: 'yes' } } })?.card,
-				cardWithoutReason: read({ 'vscode.chat.modelRouterDecision': { ...decision, card: { title: 'Sent to Opus', routes: [] } } })?.card,
-				// The request behind a card is read whole, without what a request does not have, or not at all.
-				cardRequest: read({ 'vscode.chat.modelRouterDecision': { ...decision, card: { title: 'Sent to Opus', reason: 'It matched.', request: { ...request, other: 1 } } } })?.card?.request,
-				cardBadRequest: read({ 'vscode.chat.modelRouterDecision': { ...decision, card: { title: 'Sent to Opus', reason: 'It matched.', request: { ...request, questions: [{ ...request.questions[0], instructions: [{ kind: 'other' }] }] } } } })?.card,
-				// A question that has the router's guidance, its routes or its routes as options is no request without them.
-				// All the text of a request counts together: two texts that are each short enough are too much.
-				cardRequestTooLong: read({ 'vscode.chat.modelRouterDecision': { ...decision, card: { title: 'Sent to Opus', reason: 'It matched.', request: { ...request, input: 'x'.repeat(200 * 1024), guidance: 'y'.repeat(100 * 1024) } } } })?.card?.request,
-				cardRequestsWithoutWhatTheyHave: [{ guidance: '' }, { routesText: undefined }, { routes: [] }].map(missing => read({ 'vscode.chat.modelRouterDecision': { ...decision, card: { title: 'Sent to Opus', reason: 'It matched.', request: { ...request, ...missing } } } })?.card?.request),
-			}, {
-				keys: ['kind', 'vscode.chat.modelRouterDecision'],
-				roundTrip: decision,
-				unnamespaced: undefined,
-				unknownReason: undefined,
-				noRoute: undefined,
-				notAnObject: undefined,
-				matches: [{ route: 'a', percent: 40 }, { route: 'e', percent: 5 }, { route: 'f', percent: 4 }],
-				noMatches: { router: 'model-router:daily', action: 'moved', reason: 'newWork', route: 'quick', routeName: 'quick' },
-				card: { title: 'Sent to Opus', effort: 'high', reason: 'It matched.', routes: [{ route: 'quick', model: 'Haiku', percent: 90 }, { route: 'feature', percent: 10 }], matchDecided: false, previousRoute: 'feature' },
-				cardDefaults: { title: 'Sent to Opus', reason: 'It matched.', routes: [], matchDecided: true },
-				cardWithoutReason: undefined,
-				cardRequest: { ...request, answered: true },
-				cardBadRequest: { title: 'Sent to Opus', reason: 'It matched.', routes: [], matchDecided: true },
-				cardRequestTooLong: undefined,
-				cardRequestsWithoutWhatTheyHave: [undefined, undefined, undefined],
-			});
-		});
 	});
 
 	suite('readEphemeralSessionMeta', () => {

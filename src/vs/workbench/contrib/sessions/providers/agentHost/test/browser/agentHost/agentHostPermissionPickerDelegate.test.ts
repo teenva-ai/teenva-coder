@@ -44,7 +44,7 @@ import type { ISessionSandboxPolicy } from '../../../../../../../../platform/age
 import type { RootConfigState } from '../../../../../../../../platform/agentHost/common/state/protocol/state.js';
 import { ChatConfiguration, ChatPermissionLevel } from '../../../../../../chat/common/constants.js';
 import { AgentHostSessionSandbox } from '../../../browser/agentHostSessionSandbox.js';
-import { AgentHostPermissionPickerDelegate, isWellKnownAutoApproveSchema, isWellKnownClaudePermissionModeSchema, isWellKnownModeSchema, isWellKnownModeValue } from '../../../browser/agentHostPermissionPickerDelegate.js';
+import { AgentHostPermissionPickerDelegate, isWellKnownAutoApproveSchema, isWellKnownModeSchema, isWellKnownModeValue } from '../../../browser/agentHostPermissionPickerDelegate.js';
 import { getPermissionLevelMeta } from '../../../../copilotChatSessions/browser/permissionPicker.js';
 import { IAgentHostSessionsProvider } from '../../../../../common/agentHostSessionsProvider.js';
 import { ISessionsProvidersChangeEvent, ISessionsProvidersService } from '../../../../../browser/sessionsProvidersService.js';
@@ -1277,41 +1277,5 @@ suite('isWellKnownModeSchema', () => {
 			removed: false,
 			unknownSchema: false,
 		});
-	});
-});
-
-suite('isWellKnownClaudePermissionModeSchema', () => {
-	ensureNoDisposablesAreLeakedInTestSuite();
-
-	function schema(overrides: Partial<SessionConfigPropertySchema> = {}): SessionConfigPropertySchema {
-		return {
-			title: 'Approvals',
-			description: 'desc',
-			type: 'string',
-			enum: ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'],
-			...overrides,
-		} as SessionConfigPropertySchema;
-	}
-
-	test('matches the canonical permission-mode enum', () => {
-		assert.strictEqual(isWellKnownClaudePermissionModeSchema(schema()), true);
-	});
-
-	test('matches a subset that still contains "default"', () => {
-		assert.strictEqual(isWellKnownClaudePermissionModeSchema(schema({ enum: ['default', 'acceptEdits'] })), true);
-	});
-
-	test('rejects schemas that include unsupported SDK-only values', () => {
-		assert.strictEqual(isWellKnownClaudePermissionModeSchema(schema({ enum: ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions', 'dontAsk'] })), false);
-	});
-
-	test('rejects schemas missing "default" or containing custom values', () => {
-		assert.strictEqual(isWellKnownClaudePermissionModeSchema(schema({ enum: ['acceptEdits', 'plan'] })), false);
-		assert.strictEqual(isWellKnownClaudePermissionModeSchema(schema({ enum: ['default', 'custom'] })), false);
-	});
-
-	test('rejects non-string types and missing enums', () => {
-		assert.strictEqual(isWellKnownClaudePermissionModeSchema(schema({ type: 'number' as 'string' })), false);
-		assert.strictEqual(isWellKnownClaudePermissionModeSchema(schema({ enum: undefined })), false);
 	});
 });

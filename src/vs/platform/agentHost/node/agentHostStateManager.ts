@@ -36,7 +36,6 @@ import { type IChatSurfaceMeta, readChatSurfaceMeta } from '../common/meta/agent
 import { withAgentHostResources } from '../common/meta/agentHostResources.js';
 import { withRemoteSessionsCapability } from '../common/meta/agentRemoteSessionMeta.js';
 import { withAgentSessionGitHubReferences } from '../common/meta/agentSessionGitHubReferences.js';
-import { isPresentationOnlyToolCall, readToolCallMeta, toToolCallMeta } from '../common/meta/agentToolCallMeta.js';
 import { getSystemTurnActivity } from '../common/systemTurnActivity.js';
 import { collectAgentHostResources } from './agentHostResources.js';
 
@@ -206,8 +205,6 @@ interface IChatEntry {
 	ownConfigSchema?: SessionConfigSchema;
 	resolver?: RestoredChatResolver;
 	inFlight?: Promise<ChatState | undefined>;
-	/** The host only shows the chat: no agent runs in it and it is never saved. Recorded once at registration. */
-	readonly shownOnly?: boolean;
 	valid: boolean;
 }
 
@@ -837,11 +834,6 @@ export class AgentHostStateManager extends Disposable {
 	/** Returns already-hydrated state without triggering resolution or I/O. */
 	getChatState(chat: URI): ChatState | undefined {
 		return this._chatEntries.get(chat)?.state;
-	}
-
-	/** Whether the host only shows a registered chat, such as a model router's decisions: no agent runs in it and it is never saved. */
-	isShownOnlyChat(chat: URI): boolean {
-		return this._chatEntries.get(chat)?.shownOnly === true;
 	}
 
 	/** Returns the session that owns a registered chat, or `undefined` when the chat is not registered. */
@@ -1821,13 +1813,8 @@ export class AgentHostStateManager extends Disposable {
 	 * `storageResource` is recorded once as the resource the chat's persisted
 	 * data is keyed by; a caller creating a new chat applies the creation-time
 	 * rule ({@link creationTimeChatStorageResource}).
-	 *
-	 * `options.shownOnly` marks a chat the host adds to show something, such as
-	 * a model router's decisions: no agent runs in it and it is never saved, so
-	 * a pass that saves something for each of a session's chats leaves it out
-	 * ({@link isShownOnlyChat}).
 	 */
-	addChat(session: URI, chatUri: URI, storageResource: string, options?: { readonly title?: string; readonly turns?: Turn[]; readonly origin?: ChatOrigin; readonly providerData?: string; readonly inheritedTurnId?: string; readonly interactivity?: ChatInteractivity; readonly workingDirectories?: readonly string[]; readonly config?: ChatConfigState; readonly configSchema?: SessionConfigSchema; readonly provider?: string; readonly shownOnly?: boolean }): ChatSummary | undefined {
+	addChat(session: URI, chatUri: URI, storageResource: string, options?: { readonly title?: string; readonly turns?: Turn[]; readonly origin?: ChatOrigin; readonly providerData?: string; readonly inheritedTurnId?: string; readonly interactivity?: ChatInteractivity; readonly workingDirectories?: readonly string[]; readonly config?: ChatConfigState; readonly configSchema?: SessionConfigSchema; readonly provider?: string }): ChatSummary | undefined {
 		const entry = this._sessionStates.get(session);
 		if (!entry) {
 			this._logService.warn(`[AgentHostStateManager] addChat for unknown session: ${session}`);
@@ -1869,7 +1856,6 @@ export class AgentHostStateManager extends Disposable {
 			ownConfigSchema: options?.configSchema,
 			providerData: options?.providerData,
 			inheritedTurnId: options?.inheritedTurnId,
-			...(options?.shownOnly ? { shownOnly: true } : {}),
 			valid: true,
 		});
 		this.dispatchServerAction(session, { type: ActionType.SessionChatAdded, summary: chatSummary });
@@ -3004,9 +2990,6 @@ export class AgentHostStateManager extends Disposable {
 			const workingDirectories = this._sessionStates.get(channel)?.state.workingDirectories;
 			action = { ...action, _meta: withAgentSessionGitHubReferences({ _meta: action._meta, workingDirectories })._meta };
 		}
-		if (action.type === ActionType.ChatTurnCancelled && isAhpChatChannel(channel)) {
-			this._finalizeCancelledFusionPhases(channel, action.turnId);
-		}
 		let resultingState: unknown = undefined;
 		if (action.type === ActionType.RootConfigChanged && action.replace) {
 			action = {
@@ -3268,45 +3251,6 @@ export class AgentHostStateManager extends Disposable {
 		}
 
 		return resultingState;
-	}
-
-	private _finalizeCancelledFusionPhases(channel: URI, turnId: string): void {
-		const activeTurn = this.getChatState(channel)?.activeTurn;
-		if (activeTurn?.id !== turnId) {
-			return;
-		}
-		const now = Date.now();
-		for (const part of activeTurn.responseParts) {
-			if (part.kind !== ResponsePartKind.ToolCall) {
-				continue;
-			}
-			const toolCall = part.toolCall;
-			if ((toolCall.status !== ToolCallStatus.Streaming && toolCall.status !== ToolCallStatus.Running) || !isPresentationOnlyToolCall(toolCall)) {
-				continue;
-			}
-			const phase = readToolCallMeta(toolCall).fusionPhase;
-			if (phase?.status !== 'running') {
-				continue;
-			}
-			const _meta = {
-				...toolCall._meta,
-				...toToolCallMeta({ fusionPhase: { ...phase, status: 'cancelled', duration: phase.duration ?? Math.max(0, now - phase.startedAt) } }),
-			};
-			// Publish metadata before cancellation closes the turn, so clients reconcile the same snapshot.
-			this.dispatchServerAction(channel, toolCall.status === ToolCallStatus.Streaming ? {
-				type: ActionType.ChatToolCallDelta,
-				turnId,
-				toolCallId: toolCall.toolCallId,
-				_meta,
-			} : {
-				type: ActionType.ChatToolCallReady,
-				turnId,
-				toolCallId: toolCall.toolCallId,
-				invocationMessage: toolCall.invocationMessage,
-				confirmed: toolCall.confirmed,
-				_meta,
-			});
-		}
 	}
 
 	/**

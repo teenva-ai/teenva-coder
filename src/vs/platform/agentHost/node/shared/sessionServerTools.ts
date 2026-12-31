@@ -19,7 +19,6 @@ import { ActionType } from '../../common/state/sessionActions.js';
 import type { IAgentServerToolDefinition } from '../../common/agentServerTools.js';
 import type { AgentHostSessionModelOptions } from '../../common/agentHostSchema.js';
 import { ContextSizeConfigKey, getContextSizeForTier, modelContextTiers, withExplicitModelConfiguration, type ModelContextTier } from '../../common/agentModelConfiguration.js';
-import { isModelRouterModelId } from '../../common/modelRouter.js';
 import { ReasoningEffortConfigKey, reasoningEffortLevels, type ReasoningEffortLevel } from '../../common/reasoningEffort.js';
 import type { JsonPrimitive } from '../../common/state/protocol/state.js';
 import { PolicyState } from '../../common/state/protocol/channels-root/state.js';
@@ -475,8 +474,7 @@ export interface IAgentServiceSessionServerToolAccessor {
 	readonly getCreationDefaults: (source: URI, sourceTurnId?: string) => ISessionCreationDefaults | undefined;
 	/** Restores the target session and chat before deciding whether a message must be queued. */
 	readonly restoreChat: (session: URI, chat: URI, credentials?: IAgentHostCredentialSource) => Promise<void>;
-	/** @param model The model the prompt is sent with, recorded on its turn; omitted keeps the chat's current model. */
-	readonly startPrompt: (session: URI, chat: URI, prompt: string, delegation?: IAgentMessageDelegationMeta, credentials?: IAgentHostCredentialSource, model?: ModelSelection) => Promise<void>;
+	readonly startPrompt: (session: URI, chat: URI, prompt: string, delegation?: IAgentMessageDelegationMeta, credentials?: IAgentHostCredentialSource) => Promise<void>;
 	readonly createChat: (session: URI, chat: URI, options?: { title?: string; model?: ModelSelection; workingDirectories?: readonly URI[]; provider?: AgentProvider }, credentials?: IAgentHostCredentialSource) => Promise<void>;
 	/**
 	 * The agents a new chat of `session` may use (`create_session`'s `harness`): `undefined` unless chats of one session
@@ -982,9 +980,6 @@ async function resolveCreatedModelSelection(args: IResolvedCreateSessionArgs, pr
 	if (selection === undefined) {
 		throw new Error(`Invalid ${SessionServerToolName.CreateSession} input: ${requested} needs a model, but the new chat has no model to inherit. Pass \`model\` as well.`);
 	}
-	if (isModelRouterModelId(selection.id)) {
-		throw new Error(`Invalid ${SessionServerToolName.CreateSession} input: model "${selection.id}" is a model router, which chooses its own models and their options. Omit ${requested}, or pass a model that isn't a router.`);
-	}
 	const model = (await getModels()).find(candidate => candidate.provider === provider && candidate.id === selection.id);
 	if (!model) {
 		throw new Error(`Invalid ${SessionServerToolName.CreateSession} input: can't check ${requested} because model "${selection.id}" isn't among the available models right now. Retry, or pass \`model\` with an available model.`);
@@ -1038,12 +1033,9 @@ function getOfferedModels(accessor: Pick<ISessionServerToolAccessor, 'canCreateS
 
 /**
  * The `reasoningEffort` and `contextTier` values `create_session` accepts for a model, as
- * {@link resolveCreatedModelSelection} checks them: none for a model router or a locked option.
+ * {@link resolveCreatedModelSelection} checks them: none for a locked option.
  */
 function describeCreateSessionModelOptions(model: IAgentModelInfo): string | undefined {
-	if (isModelRouterModelId(model.id)) {
-		return undefined;
-	}
 	const options: string[] = [];
 	const effort = model.configSchema?.properties[ReasoningEffortConfigKey];
 	if (effort?.enum?.length && !effort.readOnly) {
@@ -1442,7 +1434,7 @@ export async function applyCreateSessionTool(accessor: ISessionServerToolAccesso
 		sourceSession: currentSession.toString(),
 		sourceChat: source?.toString(),
 		...(sourceTurnId !== undefined ? { sourceTurnId } : {}),
-	} : undefined, credentials, routerSelection(model));
+	} : undefined, credentials);
 	return { relationship: args.relationship, session: session.toString(), chat: chat.toString(), openLink: buildOpenSessionLinkUri(session) };
 }
 
@@ -1584,16 +1576,8 @@ async function createChat(accessor: ISessionServerToolAccessor, args: ICreateCha
 		sourceSession: currentSession.toString(),
 		sourceChat: source?.toString(),
 		...(sourceTurnId !== undefined ? { sourceTurnId } : {}),
-	} : undefined, credentials, routerSelection(args.model));
+	} : undefined, credentials);
 	return { session: args.session.toString(), chat: chat.toString(), openLink: buildOpenSessionLinkUri(args.session, getAgentHostChatId(chat)) };
-}
-
-/**
- * The model router a new chat was requested with. The host creates the chat on its provider's default and routes per
- * turn, so the first prompt has to carry the router for it to pick a model and remain the chat's selection.
- */
-function routerSelection(model: ModelSelection | undefined): ModelSelection | undefined {
-	return isModelRouterModelId(model?.id) ? model : undefined;
 }
 
 /** Executes the retired `create_chat` contract for sessions that advertised it previously. */

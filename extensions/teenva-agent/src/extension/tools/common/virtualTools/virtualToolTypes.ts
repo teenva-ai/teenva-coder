@@ -5,7 +5,6 @@
 
 import type { LanguageModelToolInformation, LanguageModelToolResult } from 'vscode';
 import { createServiceIdentifier } from '../../../../util/common/services';
-import { CancellationToken } from '../../../../util/vs/base/common/cancellation';
 import { IObservable } from '../../../../util/vs/base/common/observableInternal';
 import { VirtualTool } from './virtualTool';
 
@@ -48,12 +47,12 @@ export interface IToolGrouping {
 	 * Returns a list of tools that should be used for the given request.
 	 * Internally re-reads the request and conversation state.
 	 */
-	compute(query: string, token: CancellationToken): Promise<LanguageModelToolInformation[]>;
+	compute(): Promise<LanguageModelToolInformation[]>;
 
 	/**
 	 * Returns the complete tree of tools, used for diagnostic purposes.
 	 */
-	computeAll(query: string, token: CancellationToken): Promise<(LanguageModelToolInformation | VirtualTool)[]>;
+	computeAll(): Promise<(LanguageModelToolInformation | VirtualTool)[]>;
 }
 
 export interface IToolGroupingService {
@@ -71,50 +70,10 @@ export interface IToolGroupingService {
 
 export const IToolGroupingService = createServiceIdentifier<IToolGroupingService>('IToolGroupingService');
 
-export interface IToolGroupingCache {
-	_serviceBrand: undefined;
-
-	/**
-	 * Clears the tool group cache.
-	 */
-	clear(): Promise<void>;
-
-	/**
-	 * Saves the state of the cache.
-	 */
-	flush(): Promise<void>;
-
-	/**
-	 * Gets or inserts the grouping for the given set of tools.
-	 */
-	getDescription(tools: LanguageModelToolInformation[]): Promise<ISummarizedToolCategoryUpdatable>;
-}
-
-export const IToolGroupingCache = createServiceIdentifier<IToolGroupingCache>('IToolGroupingCache');
-
-
 export interface IToolCategorization {
 	/**
 	 * Called whenever new tools are added. The function should add each tool into
 	 * the appropriate virtual tool or top-level tool in the `root`.
 	 */
-	addGroups(query: string, root: VirtualTool, tools: LanguageModelToolInformation[], token: CancellationToken): Promise<void>;
-
-	/**
-	 * Recalculates the "embeddings" group, when enabled, so relevant tools
-	 * for the query are shown at the top level.
-	 */
-	recomputeEmbeddingRankings(query: string, root: VirtualTool, token: CancellationToken): Promise<void>;
-}
-
-export interface ISummarizedToolCategory {
-	summary: string;
-	name: string;
-	tools: LanguageModelToolInformation[];
-}
-
-export interface ISummarizedToolCategoryUpdatable {
-	category: ISummarizedToolCategory | undefined;
-	tools: LanguageModelToolInformation[];
-	update(up: ISummarizedToolCategory): void;
+	addGroups(root: VirtualTool, tools: LanguageModelToolInformation[]): Promise<void>;
 }

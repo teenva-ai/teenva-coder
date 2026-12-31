@@ -28,21 +28,12 @@ export interface ICustomizationMarketplaceInstallationAssociation {
 	readonly mediaType: string;
 	readonly installation: CustomizationMarketplaceInstallation;
 	readonly icon?: CustomizationMarketplaceIcon;
-	readonly url?: URI;
-	readonly homepage?: string;
 	readonly target: CustomizationMarketplaceInstallationAssociationTarget;
 }
 
 export type CustomizationMarketplaceInstallationAssociationTarget =
 	| { readonly kind: 'plugin'; readonly uri: URI }
-	| { readonly kind: 'mcp'; readonly id: string }
-	| {
-		readonly kind: 'copilotConnector';
-		readonly name: string;
-		readonly providerId: string;
-		readonly accountName: string;
-		readonly enterprise: boolean;
-	};
+	| { readonly kind: 'mcp'; readonly id: string };
 
 export class CustomizationMarketplaceInstallationAssociationCache extends Disposable {
 	private readonly _associations = new Map<string, ICustomizationMarketplaceInstallationAssociation>();
@@ -77,7 +68,5 @@ export function toAssociatedMarketplaceResource(association: ICustomizationMarke
 		representativeQueries: [],
 		installation: association.installation,
 		icon: association.icon,
-		...(association.url ? { url: association.url } : {}),
-		...(association.homepage ? { homepage: association.homepage } : {}),
 	};
 }

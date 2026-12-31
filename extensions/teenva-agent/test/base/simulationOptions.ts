@@ -3,7 +3,6 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 import minimist from 'minimist';
-import { EmbeddingType } from '../../src/platform/embeddings/common/embeddingsComputer';
 import { CacheMode } from './simulationContext';
 
 /** Number of runs that are stored in baseline.json */
@@ -94,7 +93,6 @@ export class SimulationOptions {
 	public readonly smartChatModel: string | undefined;
 	public readonly fastChatModel: string | undefined;
 	public readonly fastRewriteModel: string | undefined;
-	public readonly embeddingType: EmbeddingType | undefined;
 	public readonly boost: boolean;
 	public readonly parallelism: number;
 	public readonly lmCacheMode: CacheMode;
@@ -162,7 +160,6 @@ export class SimulationOptions {
 		this.smartChatModel = this.argv['smart-model'];
 		this.fastChatModel = this.argv['fast-model'];
 		this.fastRewriteModel = this.argv['fast-rewrite-model'];
-		this.embeddingType = cliOptionsToWellKnownEmbeddingsType(this.argv['embedding-model']);
 		this.parallelism = this.argv['parallelism'] ?? this.argv['p'] ?? 20;
 		this.modelCacheMode = this.argv['skip-model-cache'] ? CacheMode.Disable : CacheMode.Default;
 		this.lmCacheMode = (
@@ -249,7 +246,6 @@ export class SimulationOptions {
 			`  --external-cache-layers-path       Used to specify the path to the external cache layers`,
 			`  --grep                             Run a test which contains the passed-in string`,
 			`  --omit-grep                        Run a test which does not contain the passed-in string`,
-			`  --embedding-model                  Specify the model to use for the embedding endpoint (default: ada)`,
 			`                                     Values: ada, text3small, text3large`,
 			`  --list-models                      List available chat models`,
 			`  --model                            Specify the model to use for the chat endpoint (use --list-models to see valid options)`,
@@ -457,24 +453,6 @@ export class SimulationOptions {
 			throw new Error(`--seed must be an integer, but got: ${value}`);
 		}
 		return value >>> 0;
-	}
-}
-
-function cliOptionsToWellKnownEmbeddingsType(model: string | undefined): EmbeddingType | undefined {
-	switch (model) {
-		case 'text3small':
-		case EmbeddingType.text3small_512.id:
-			return EmbeddingType.text3small_512;
-
-		case 'metis':
-		case EmbeddingType.metis_1024_I16_Binary.id:
-			return EmbeddingType.metis_1024_I16_Binary;
-
-		case undefined:
-			return undefined;
-
-		default:
-			throw new Error(`Unknown embedding model: ${model}`);
 	}
 }
 

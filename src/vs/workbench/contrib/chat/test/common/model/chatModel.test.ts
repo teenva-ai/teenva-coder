@@ -451,38 +451,6 @@ suite('ChatModel', () => {
 		assert.deepStrictEqual(invocation?.icon, Codicon.beaker);
 	});
 
-	suite('Auto tier attribution', () => {
-		for (const isNotebook of [false, true]) {
-			test(`snapshots ${isNotebook ? 'notebook cell' : 'text'} edit tiers across rerouting and persistence`, () => {
-				const model = testDisposables.add(instantiationService.createInstance(ChatModel, undefined, { initialLocation: ChatAgentLocation.Chat, canUseTools: true }));
-				const request = model.addRequest({ text: 'edit', parts: [] }, { variables: [] }, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'copilot/auto');
-				const uri = isNotebook ? CellUri.generate(URI.file('/test.ipynb'), 0) : URI.file('/test.ts');
-				const operationLog = new ChatSessionOperationLog();
-				const buffers = [operationLog.createInitial(model)];
-
-				for (const autoTier of [undefined, 'efficiency', 'intelligence', undefined, 'fast'] as const) {
-					model.acceptResponseProgress(request, {
-						kind: 'textEdit', uri, edits: [{ range: new Range(1, 1, 1, 1), text: 'edit' }], done: false, autoTier,
-					}, true);
-					const mutation = operationLog.write(model);
-					if (mutation.op === 'replace') {
-						buffers.length = 0;
-					}
-					buffers.push(mutation.data);
-					operationLog.confirmWrite();
-				}
-
-				const serialized = [model.toJSON(), operationLog.read(VSBuffer.concat(buffers))];
-				assert.deepStrictEqual(serialized.map(value => {
-					const restored = testDisposables.add(instantiationService.createInstance(ChatModel, { value, serializer: undefined! }, { initialLocation: ChatAgentLocation.Chat, canUseTools: true }));
-					return restored.getRequests()[0].response!.response.value.map(part => part.kind === 'textEditGroup' || part.kind === 'notebookEditGroup'
-						? { kind: part.kind, tiers: part.editMetadata?.map(metadata => metadata.autoTier), batches: part.edits.length }
-						: { kind: part.kind });
-				}), serialized.map(() => [{ kind: isNotebook ? 'notebookEditGroup' : 'textEditGroup', tiers: [undefined, 'efficiency', 'intelligence', undefined, 'fast'], batches: 5 }]));
-			});
-		}
-	});
-
 	test('retained terminal identity survives chat serialization and restoration', () => {
 		const model = testDisposables.add(instantiationService.createInstance(ChatModel, undefined, { initialLocation: ChatAgentLocation.Chat, canUseTools: true }));
 		const request = model.addRequest({ text: 'run', parts: [] }, { variables: [] }, 0);
@@ -1618,20 +1586,6 @@ suite('Response', () => {
 		]);
 	});
 
-	test('what a model router reports later updates its row', () => {
-		const response = store.add(new Response([]));
-		const picked = { kind: 'autoModeResolution' as const, router: 'Daily Driver', resolved: { id: 'gpt-5.4-mini', name: 'GPT-5.4 mini' } };
-		response.updateContent({ kind: 'autoModeResolution', router: 'Daily Driver' });
-		response.updateContent(picked);
-		response.updateContent({ kind: 'markdownContent', content: new MarkdownString('Working on it.') });
-		response.updateContent({ ...picked, decisionChat: 'ahp-chat:/decisions' });
-
-		assert.deepStrictEqual(response.value.map(part => part.kind === 'autoModeResolution' ? part : { kind: part.kind }), [
-			{ ...picked, decisionChat: 'ahp-chat:/decisions' },
-			{ kind: 'markdownContent' },
-		]);
-	});
-
 	test('system notification remains distinct from later response content', () => {
 		const response = store.add(new Response([]));
 		response.updateContent({ kind: 'systemNotification', content: new MarkdownString('Background command completed') });
@@ -2258,15 +2212,6 @@ suite('Response', () => {
 		assert.strictEqual(response.getFinalResponse(), 'See https://example.com/ for details.');
 	});
 
-	test('getFinalResponse is the text of a model router decision drawn as a card, and of no other notification', () => {
-		const card = store.add(new Response([]));
-		card.updateContent({ kind: 'systemNotification', presentation: 'modelRouterDecision', content: new MarkdownString('**Sent to Haiku**\n\nIt matches the quick route.') });
-		const notice = store.add(new Response([]));
-		notice.updateContent({ kind: 'systemNotification', content: new MarkdownString('Background command completed') });
-
-		assert.deepStrictEqual([card.getFinalResponse(), notice.getFinalResponse()], ['**Sent to Haiku**\n\nIt matches the quick route.', '']);
-	});
-
 	test('getFinalResponse returns empty string when no markdown', () => {
 		const response = store.add(new Response([]));
 		response.updateContent({
@@ -2827,7 +2772,7 @@ suite('ChatResponseModel', () => {
 			response.updateContent(tool);
 			tool.setAuthenticationRequired({ id: 'server', name: 'Test MCP', resource: 'https://example.com/mcp' });
 			const authentication = pending(response);
-			tool.setAuthenticationRequired({ id: 'server', name: 'Test MCP (Connector)', resource: 'https://example.com/mcp' });
+			tool.setAuthenticationRequired({ id: 'server', name: 'Test MCP (Managed)', resource: 'https://example.com/mcp' });
 			const refreshedAuthentication = pending(response);
 			tool.requestConfirmation({ confirmationMessages: { title: 'Approve', message: new MarkdownString('Confirm'), confirmResults: true } });
 			IChatToolInvocation.confirmWith(tool, { type: ToolConfirmKind.UserAction });
@@ -2837,7 +2782,7 @@ suite('ChatResponseModel', () => {
 
 			assert.deepStrictEqual([authentication, refreshedAuthentication, postApproval, pending(response)], [
 				{ detail: 'Authenticate Test MCP to continue...', tools: ['tool'] },
-				{ detail: 'Authenticate Test MCP (Connector) to continue...', tools: ['tool'] },
+				{ detail: 'Authenticate Test MCP (Managed) to continue...', tools: ['tool'] },
 				{ detail: 'Approve tool result?', tools: ['tool'] },
 				{ detail: undefined, tools: [] },
 			]);

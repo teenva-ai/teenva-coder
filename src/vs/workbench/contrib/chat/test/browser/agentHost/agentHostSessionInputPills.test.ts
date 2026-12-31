@@ -401,7 +401,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible,
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 				supportsSessionWorkingSet: options?.supportsSessionWorkingSet ?? true,
 				sessionWorkingSetDiffs,
 				registerSessionFileChanges: (changes, undo, keep, openAll) => {
@@ -1888,7 +1887,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: viewModelChanged.event,
 			get viewModel() { return viewModel; },
@@ -2399,7 +2397,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: Event.None,
 			viewModel: upcastPartial<ChatViewModel>({ sessionResource }),
@@ -2731,7 +2728,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: Event.None,
 			viewModel: upcastPartial<ChatViewModel>({ sessionResource }),
@@ -3909,7 +3905,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: Event.None,
 			viewModel: upcastPartial<ChatViewModel>({ sessionResource }),
@@ -3995,7 +3990,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: Event.None,
 			viewModel: upcastPartial<ChatViewModel>({ sessionResource }),
@@ -4161,7 +4155,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: Event.None,
 			viewModel: upcastPartial<ChatViewModel>({ sessionResource }),
@@ -4314,7 +4307,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: Event.None,
 			viewModel: upcastPartial<ChatViewModel>({ sessionResource }),
@@ -4473,7 +4465,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: viewModelChanged.event,
 			get viewModel() { return viewModel; },
@@ -4547,7 +4538,6 @@ suite('AgentHostSessionInputPills', () => {
 			inputVisible: constObservable(true),
 			inputPart: upcastPartial<ChatInputPart>({
 				persistentContentContainerElement: persistentContent,
-				registerChatPetHorizontalPlatformProvider: () => Disposable.None,
 			}),
 			onDidChangeViewModel: Event.None,
 			viewModel: upcastPartial<ChatViewModel>({ sessionResource }),

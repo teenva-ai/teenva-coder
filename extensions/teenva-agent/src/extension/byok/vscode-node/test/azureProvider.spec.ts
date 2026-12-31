@@ -3,23 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BlockedExtensionService, IBlockedExtensionService } from '../../../../platform/chat/common/blockedExtensionService';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModelSupportedEndpoint } from '../../../../platform/endpoint/common/endpointProvider';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
-import { SyncDescriptor } from '../../../../util/vs/platform/instantiation/common/descriptors';
-import { createExtensionUnitTestingServices } from '../../../test/node/services';
 import { azureSupportedEndpointsForUrl, resolveAzureUrl } from '../azureProvider';
 
 describe('AzureBYOKModelProvider', () => {
 	const disposables = new DisposableStore();
-
-	beforeEach(() => {
-		const testingServiceCollection = createExtensionUnitTestingServices();
-
-		// Add IBlockedExtensionService which is required by CopilotLanguageModelWrapper
-		testingServiceCollection.define(IBlockedExtensionService, new SyncDescriptor(BlockedExtensionService));
-	});
 
 	afterEach(() => {
 		disposables.clear();

@@ -19,7 +19,7 @@ import { PromptsType } from '../../common/promptSyntax/promptTypes.js';
 import type { IAICustomizationWelcomePageImplementation, ICustomizationMigrationCategorySummary, IWelcomePageCallbacks } from './aiCustomizationWelcomePage.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { getDefaultHoverDelegate } from '../../../../../base/browser/ui/hover/hoverDelegateFactory.js';
-import { CONFIGURE_DICTATION_INSTRUCTIONS_ACTION_ID, CONFIGURE_VOICE_INSTRUCTIONS_ACTION_ID } from '../actions/configureVoiceInstructionsAction.js';
+import { CONFIGURE_DICTATION_INSTRUCTIONS_ACTION_ID } from '../actions/configureDictationInstructionsAction.js';
 
 const $ = DOM.$;
 
@@ -117,12 +117,6 @@ export class PromptLaunchersAICustomizationWelcomePage extends Disposable implem
 	];
 
 	private readonly standaloneCustomizations: IStandaloneCustomizationDescription[] = [
-		{
-			label: localize('voiceModeInstructions', "Voice Mode Instructions"),
-			icon: Codicon.voiceMode,
-			description: localize('voiceModeInstructionsDesc', "Customize Voice Mode behavior and terminology with voice.md."),
-			commandId: CONFIGURE_VOICE_INSTRUCTIONS_ACTION_ID,
-		},
 		{
 			label: localize('dictationInstructions', "Dictation Instructions"),
 			icon: Codicon.mic,
@@ -316,7 +310,7 @@ export class PromptLaunchersAICustomizationWelcomePage extends Disposable implem
 		if (!this.workspaceService.isSessionsWindow) {
 			const otherGrid = this.renderOverviewSection(
 				localize('overviewOtherCustomizations', "Other Customizations"),
-				localize('overviewOtherCustomizationsDescription', "Configure specialized voice and dictation behavior."),
+				localize('overviewOtherCustomizationsDescription', "Configure specialized dictation behavior."),
 				'welcome-prompts-other-section',
 			);
 			for (const customization of this.standaloneCustomizations) {

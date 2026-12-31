@@ -394,14 +394,14 @@ suite('AgentSideEffects — tool call telemetry', () => {
 		}]);
 	});
 
-	test('classifies tool calls in subagent chats by subagent kind and reports the phase model', () => {
+	test('classifies tool calls in subagent chats by subagent kind and reports the subagent model', () => {
 		setupSession();
 		agent.setModels([{ provider: 'mock', id: 'gpt-5.5', name: 'GPT 5.5', supportsVision: false }]);
 		startTurn('turn-1');
-		const runSubagentTool = (toolCallId: string, phase?: { subagentKind: 'fusionPhase'; model: string }) => {
+		const runSubagentTool = (toolCallId: string, extra?: { subagentKind: 'task'; model: string }) => {
 			const chatUri = buildSubagentChatUri(sessionUri, toolCallId);
 			stateManager.addChat(sessionKey, chatUri, creationTimeChatStorageResource(sessionKey, chatUri, buildDefaultChatUri(sessionKey)));
-			agent.fireProgress({ kind: 'subagent_started', chat: URI.parse(defaultChatUri), toolCallId, agentName: 'agent', agentDisplayName: 'Agent', ...phase });
+			agent.fireProgress({ kind: 'subagent_started', chat: URI.parse(defaultChatUri), toolCallId, agentName: 'agent', agentDisplayName: 'Agent', ...extra });
 			const turnId = stateManager.getActiveTurnId(chatUri) ?? 'missing-subagent-turn';
 			const fireOnChat = (action: ChatAction) => agent.fireProgress({ kind: 'action', resource: URI.parse(chatUri), action });
 			fireOnChat(chatToolCallStart(turnId, `${toolCallId}-view`, 'read_files', 'read_files'));
@@ -409,12 +409,12 @@ suite('AgentSideEffects — tool call telemetry', () => {
 			agent.fireProgress({ kind: 'subagent_completed', chat: URI.parse(defaultChatUri), toolCallId });
 		};
 		runSubagentTool('call-task');
-		runSubagentTool('fusion:fusion-1:phase-1', { subagentKind: 'fusionPhase', model: 'gpt-5.5' });
+		runSubagentTool('call-model', { subagentKind: 'task', model: 'gpt-5.5' });
 		completeTurn('turn-1');
 
 		assert.deepStrictEqual(agentHostToolEvents().map(({ data }) => ({ toolCallId: data.toolCallId, isSubagentSession: data.isSubagentSession, subagentKind: data.subagentKind, model: data.model })), [
 			{ toolCallId: 'call-task-view', isSubagentSession: true, subagentKind: 'task', model: undefined },
-			{ toolCallId: 'fusion:fusion-1:phase-1-view', isSubagentSession: true, subagentKind: 'fusionPhase', model: { trusted: true, value: 'gpt-5.5' } },
+			{ toolCallId: 'call-model-view', isSubagentSession: true, subagentKind: 'task', model: { trusted: true, value: 'gpt-5.5' } },
 		]);
 	});
 

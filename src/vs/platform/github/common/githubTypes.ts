@@ -114,8 +114,6 @@ export interface GitHubServiceOptions {
 	readonly fetch?: RequestFetch;
 	/** Browser bindings may follow opaque redirects for bodyless repository reads. */
 	readonly useBrowserRedirects?: boolean;
-	/** Product-owned endpoint for Connector catalog and management requests. */
-	readonly connectorsApiBaseUri?: string;
 	readonly telemetrySource?: GitHubTelemetrySource;
 	readonly clientMetadata?: GitHubClientMetadata;
 	readonly onDidChangeTelemetryLevel?: Event<TelemetryLevel>;

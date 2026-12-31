@@ -32,8 +32,6 @@ const PICKERS = new Set([
 	'sessions.agentHost.agentPicker',
 	'sessions.agentHost.runningSessionModePicker',
 	'sessions.agentHost.runningSessionConfigPicker',
-	'sessions.agentHost.runningSessionPermissionModePicker',
-	'sessions.agentHost.runningSessionCodexApprovalsPicker',
 ]);
 
 suite('Agent Host chat input pickers: session host scopes', () => {

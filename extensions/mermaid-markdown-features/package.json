@@ -283,8 +283,6 @@
     "zod": "4.4.3"
   },
   "dependencies": {
-    "@iconify-json/logos": "^1.2.0",
-    "@iconify-json/mdi": "^1.2.0",
     "@mermaid-js/layout-tidy-tree": "^1.0.1",
     "@mermaid-js/mermaid-zenuml": "^1.0.1",
     "@vscode/web-editors": "^0.0.2-104",

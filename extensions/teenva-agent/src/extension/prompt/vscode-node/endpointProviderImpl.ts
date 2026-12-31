@@ -6,24 +6,16 @@
 import { LanguageModelChat, lm, type ChatRequest } from 'vscode';
 import { IAuthenticationService } from '../../../platform/authentication/common/authentication';
 import { IConfigurationService } from '../../../platform/configuration/common/configurationService';
-import { ChatEndpointFamily, ChatModelFamily, EmbeddingsEndpointFamily, IChatModelInformation, ICompletionModelInformation, IEmbeddingModelInformation, IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
-import { AutoChatEndpoint } from '../../../platform/endpoint/node/autoChatEndpoint';
-import { IAutomodeService } from '../../../platform/endpoint/node/automodeService';
+import { ChatEndpointFamily, ChatModelFamily, IChatModelInformation, ICompletionModelInformation, IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
 import { CopilotChatEndpoint, CopilotUtilityChatEndpoint, CopilotUtilitySmallChatEndpoint } from '../../../platform/endpoint/node/copilotChatEndpoint';
-import { EmbeddingEndpoint } from '../../../platform/endpoint/node/embeddingsEndpoint';
-import { EmbeddingsModelFamily, IModelMetadataFetcher, ModelMetadataFetcher } from '../../../platform/endpoint/node/modelMetadataFetcher';
+import { IModelMetadataFetcher, ModelMetadataFetcher } from '../../../platform/endpoint/node/modelMetadataFetcher';
 import { ExtensionContributedChatEndpoint } from '../../../platform/endpoint/vscode-node/extChatEndpoint';
 import { ILogService } from '../../../platform/log/common/logService';
-import { IChatEndpoint, IEmbeddingsEndpoint } from '../../../platform/networking/common/networking';
+import { IChatEndpoint } from '../../../platform/networking/common/networking';
 import { ITelemetryService } from '../../../platform/telemetry/common/telemetry';
 import { Emitter, Event } from '../../../util/vs/base/common/event';
 import { Disposable } from '../../../util/vs/base/common/lifecycle';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
-
-const embeddingsModelFamilies: Record<EmbeddingsEndpointFamily, EmbeddingsModelFamily> = {
-	text3small: 'text-embedding-3-small',
-	metis: 'metis',
-};
 
 // Keep in sync with `BYOKUtilityModelDefault` in `src/vs/workbench/contrib/chat/common/constants.ts` and the `chat.byokUtilityModelDefault` enum in `chat.shared.contribution.ts`.
 const enum BYOKUtilityModelDefault {
@@ -40,11 +32,9 @@ export class ProductionEndpointProvider extends Disposable implements IEndpointP
 	readonly onDidModelsRefresh: Event<void> = this._onDidModelsRefresh.event;
 
 	private _chatEndpoints: Map<string, IChatEndpoint> = new Map();
-	private _embeddingEndpoints: Map<string, IEmbeddingsEndpoint> = new Map();
 	private readonly _modelFetcher: IModelMetadataFetcher;
 
 	constructor(
-		@IAutomodeService private readonly _autoModeService: IAutomodeService,
 		@ILogService protected readonly _logService: ILogService,
 		@IConfigurationService protected readonly _configService: IConfigurationService,
 		@IInstantiationService protected readonly _instantiationService: IInstantiationService,
@@ -60,7 +50,6 @@ export class ProductionEndpointProvider extends Disposable implements IEndpointP
 		// When new models come in from CAPI we want to clear our local caches and let the endpoints be recreated since there may be new info
 		this._register(this._modelFetcher.onDidModelsRefresh(() => {
 			this._chatEndpoints.clear();
-			this._embeddingEndpoints.clear();
 			this._onDidModelsRefresh.fire();
 		}));
 
@@ -140,17 +129,6 @@ export class ProductionEndpointProvider extends Disposable implements IEndpointP
 			return this._instantiationService.createInstance(ExtensionContributedChatEndpoint, model);
 		}
 
-		if (model.id === AutoChatEndpoint.pseudoModelId) {
-			try {
-				const allEndpoints = await this.getAllChatEndpoints();
-				// `await` so a routing failure is caught here rather than escaping
-				// the `try` and failing the whole request.
-				return await this._autoModeService.resolveAutoModeEndpoint(requestOrFamilyOrModel as ChatRequest, allEndpoints);
-			} catch {
-				return this.getChatEndpoint('copilot-utility');
-			}
-		}
-
 		// Utility-family aliases (published by LanguageModelAccess under the copilot vendor)
 		// have synthetic ids that don't map to any real CAPI model, so the lookup below
 		// would silently fall back to `copilot-utility`. Route them through the family
@@ -173,14 +151,6 @@ export class ProductionEndpointProvider extends Disposable implements IEndpointP
 	 * falling back to the parent model.
 	 */
 	private async _resolveFamily(family: string): Promise<IChatEndpoint> {
-		if (family === 'copilot-dictation-cleanup-nano') {
-			const modelMetadata = await this._modelFetcher.getChatModelFromCapiFamily('gpt-5.4-nano');
-			return this.getOrCreateChatEndpointInstance(modelMetadata);
-		}
-		if (family === 'copilot-dictation-cleanup-luna') {
-			const modelMetadata = await this._modelFetcher.getChatModelFromCapiFamily('gpt-5.6-luna');
-			return this.getOrCreateChatEndpointInstance(modelMetadata);
-		}
 		if (family === 'copilot-utility' || family === 'copilot-utility-small') {
 			return this._resolveUtilityFamily(family);
 		}
@@ -353,24 +323,6 @@ export class ProductionEndpointProvider extends Disposable implements IEndpointP
 				family,
 			},
 		);
-	}
-
-	async getEmbeddingsEndpoint(family?: EmbeddingsEndpointFamily): Promise<IEmbeddingsEndpoint> {
-		this._logService.trace(`Resolving embedding model`);
-		const modelMetadata = await this._modelFetcher.getEmbeddingsModel(embeddingsModelFamilies[family ?? 'metis']);
-		const model = await this.getOrCreateEmbeddingEndpointInstance(modelMetadata);
-		this._logService.trace(`Resolved embedding model`);
-		return model;
-	}
-
-	private async getOrCreateEmbeddingEndpointInstance(modelMetadata: IEmbeddingModelInformation): Promise<IEmbeddingsEndpoint> {
-		const modelId = modelMetadata.id;
-		let embeddingEndpoint = this._embeddingEndpoints.get(modelId);
-		if (!embeddingEndpoint) {
-			embeddingEndpoint = this._instantiationService.createInstance(EmbeddingEndpoint, modelMetadata);
-			this._embeddingEndpoints.set(modelId, embeddingEndpoint);
-		}
-		return embeddingEndpoint;
 	}
 
 	async getAllCompletionModels(forceRefresh?: boolean): Promise<ICompletionModelInformation[]> {

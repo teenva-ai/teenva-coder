@@ -7,7 +7,6 @@ import { Raw } from '@vscode/prompt-tsx';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CopilotToken } from '../../../../platform/authentication/common/copilotToken';
 import { IFetchMLOptions } from '../../../../platform/chat/common/chatMLFetcher';
-import { IChatQuotaService } from '../../../../platform/chat/common/chatQuotaService';
 import { ChatFetchResponseType, ChatLocation } from '../../../../platform/chat/common/commonTypes';
 import { IInteractionService } from '../../../../platform/chat/common/interactionService';
 import { ConfigKey } from '../../../../platform/configuration/common/configurationService';
@@ -20,9 +19,8 @@ import { ElectronFetchErrorChromiumDetails, ILogService } from '../../../../plat
 import { FinishedCallback, getGitHubCopilotRequestTe, OptionalChatRequestParams } from '../../../../platform/networking/common/fetch';
 import { FetchOptions, IFetcherService, IHeaders, Response } from '../../../../platform/networking/common/fetcherService';
 import { createCapiRequestBody, IChatEndpoint, ICreateEndpointBodyOptions } from '../../../../platform/networking/common/networking';
-import { NullChatWebSocketManager } from '../../../../platform/networking/node/chatWebSocketManager';
 import { NoopOTelService } from '../../../../platform/otel/common/noopOtelService';
-import { resolveOTelConfig } from '../../../../platform/otel/common/otelConfig';
+import { createDefaultOTelConfig } from '../../../../platform/otel/common/otelConfig';
 import { NullRequestLogger } from '../../../../platform/requestLogger/node/nullRequestLogger';
 import { NullExperimentationService } from '../../../../platform/telemetry/common/nullExperimentationService';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry';
@@ -68,7 +66,6 @@ describe('ChatMLFetcherImpl retry logic', () => {
 			logService,
 			disposables.add(new TestAuthenticationService()),
 			createMockInteractionService(),
-			createMockChatQuotaService(),
 			new TestCAPIClientService() as unknown as ICAPIClientService,
 			createMockConversationOptions(),
 			configurationService,
@@ -79,8 +76,7 @@ describe('ChatMLFetcherImpl retry logic', () => {
 				[ITelemetryService, telemetryService],
 				[ICAPIClientService, new TestCAPIClientService() as unknown as ICAPIClientService],
 			]).seal() as unknown as IInstantiationService,
-			new NullChatWebSocketManager(),
-			new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'test' })),
+			new NoopOTelService(createDefaultOTelConfig()),
 		));
 
 		// Skip delays in tests for faster execution
@@ -605,13 +601,6 @@ function createMockEndpoint(): IChatEndpoint {
 			throw new Error('Not implemented');
 		},
 	} as unknown as IChatEndpoint;
-}
-
-function createMockChatQuotaService(): IChatQuotaService {
-	return {
-		_serviceBrand: undefined,
-		processQuotaHeaders: () => { },
-	} as unknown as IChatQuotaService;
 }
 
 function createMockConversationOptions() {

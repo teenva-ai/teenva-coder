@@ -46,7 +46,7 @@ export async function run(fullPath: string, testFullName: string) {
 		configs: undefined,
 	};
 	const testingServiceCollection = await createSimulationAccessor(
-		{ chatModel: test.model, embeddingType: test.embeddingType },
+		{ chatModel: test.model },
 		simulationServicesOptions,
 		currentTestRunInfo
 	);

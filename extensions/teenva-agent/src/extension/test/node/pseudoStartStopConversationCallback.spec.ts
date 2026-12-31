@@ -243,18 +243,18 @@ suite('Tool stream throttling', () => {
 			(toolCallId, streamData) => updateCalls.push({ toolCallId, streamData }),
 		);
 		const processor = new PseudoStopStartResponseProcessor([], undefined, {
-			hiddenToolNames: new Set(['report_voice_progress']),
+			hiddenToolNames: new Set(['hidden_local_tool']),
 		});
 
 		responseSource.emitOne({
 			delta: {
 				text: '',
 				beginToolCalls: [
-					{ id: 'hidden', name: 'report_voice_progress' },
+					{ id: 'hidden', name: 'hidden_local_tool' },
 					{ id: 'visible', name: 'visible_tool' },
 				],
 				copilotToolCallStreamUpdates: [
-					{ id: 'hidden', name: 'report_voice_progress', arguments: '{"stage":"editing"}' },
+					{ id: 'hidden', name: 'hidden_local_tool', arguments: '{"value":0}' },
 					{ id: 'visible', name: 'visible_tool', arguments: '{"value":1}' },
 				],
 			},

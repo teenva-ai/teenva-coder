@@ -31,7 +31,6 @@ import { IStorageService, InMemoryStorageService } from '../../../../../platform
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { NullTelemetryService } from '../../../../../platform/telemetry/common/telemetryUtils.js';
 import { IWorkspaceContextService } from '../../../../../platform/workspace/common/workspace.js';
-import { IChatPetService } from '../../../../../workbench/contrib/chat/browser/chatPetService.js';
 import { Menus } from '../../../../../workbench/contrib/sessions/browser/menus.js';
 import { SessionArtifactIntegrationsEnabledContext } from '../../../../../workbench/contrib/sessions/common/contextkeys.js';
 import { ISessionsManagementService } from '../../../../../workbench/contrib/sessions/common/sessionsManagement.js';
@@ -78,7 +77,6 @@ suite('ChangesActionsBar', () => {
 		instantiationService.stub(IKeybindingService, new MockKeybindingService());
 		instantiationService.stub(ITelemetryService, NullTelemetryService);
 		instantiationService.stub(IHoverService, NullHoverService);
-		instantiationService.stub(IChatPetService, upcastPartial<IChatPetService>({}));
 		instantiationService.stub(ILogService, new NullLogService());
 		instantiationService.stub(IStorageService, store.add(new InMemoryStorageService()));
 		instantiationService.stub(INotificationService, upcastPartial<INotificationService>({ error: message => { errors.push(message instanceof Error ? message.message : message); } }));

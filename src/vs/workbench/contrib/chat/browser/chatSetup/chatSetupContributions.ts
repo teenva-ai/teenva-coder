@@ -455,45 +455,6 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 			}
 		}
 
-		class ManageAdditionalSpendAction extends Action2 {
-			constructor() {
-				super({
-					id: 'workbench.action.chat.manageAdditionalSpend',
-					title: localize2('manageAdditionalSpend', "Teenva AI"),
-					category: localize2('chat.category', 'Chat'),
-					f1: false,
-					precondition: ContextKeyExpr.and(
-						ChatContextKeys.Setup.hidden.negate(),
-						ChatContextKeys.Setup.disabledInWorkspace.negate(),
-						ContextKeyExpr.or(
-							ChatContextKeys.Entitlement.planPro,
-							ChatContextKeys.Entitlement.planProPlus,
-							ChatContextKeys.Entitlement.planMax,
-							ChatContextKeys.Entitlement.planEdu,
-						)
-					),
-					menu: {
-						id: MenuId.ChatTitleBarMenu,
-						group: 'a_first',
-						order: 1,
-						when: ContextKeyExpr.false(),
-					}
-				});
-			}
-
-			override async run(accessor: ServicesAccessor): Promise<void> {
-				const openerService = accessor.get(IOpenerService);
-				const telemetryService = accessor.get(ITelemetryService);
-				const defaultAccountService = accessor.get(IDefaultAccountService);
-				telemetryService.publicLog2<WorkbenchActionExecutedEvent, WorkbenchActionExecutedClassification>('workbenchActionExecuted', { id: 'workbench.action.chat.manageAdditionalSpend', from: 'command' });
-				const budgetsUrl = defaultAccountService.resolveGitHubUrl(GitHubPaths.billingBudgets);
-				if (!budgetsUrl) {
-					throw new Error(localize('githubUrlUnavailable', "The GitHub Enterprise URL is unavailable. Sign in and try again."));
-				}
-				openerService.open(URI.parse(budgetsUrl));
-			}
-		}
-
 		registerAction2(ChatSetupTriggerAction);
 		registerAction2(ChatSetupTriggerForceSignInDialogAction);
 		registerAction2(ChatSetupFromAccountsAction);
@@ -502,13 +463,12 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 		registerAction2(ChatSetupTriggerAnonymousWithoutDialogAction);
 		registerAction2(ChatSetupTriggerSupportAnonymousAction);
 		registerAction2(UpgradePlanAction);
-		registerAction2(ManageAdditionalSpendAction);
 
 		//#endregion
 
 		//#region Editor Context Menu
 
-		function registerGenerateCodeCommand(coreCommand: 'chat.internal.explain' | 'chat.internal.fix' | 'chat.internal.review', actualCommand: string): void {
+		function registerGenerateCodeCommand(coreCommand: 'chat.internal.explain' | 'chat.internal.fix'): void {
 
 			CommandsRegistry.registerCommand(coreCommand, async (accessor, ...args) => {
 				const commandService = accessor.get(ICommandService);
@@ -535,19 +495,11 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 
 						break;
 					}
-					case 'chat.internal.review': {
-						const result = await commandService.executeCommand(CHAT_SETUP_SUPPORT_ANONYMOUS_ACTION_ID, { telemetrySource: ChatSetupSource.CodeReview });
-						if (result) {
-							await commandService.executeCommand(actualCommand);
-						}
-						break;
-					}
 				}
 			});
 		}
-		registerGenerateCodeCommand('chat.internal.explain', 'teenva.agent.chat.explain');
-		registerGenerateCodeCommand('chat.internal.fix', 'teenva.agent.chat.fix');
-		registerGenerateCodeCommand('chat.internal.review', 'teenva.agent.chat.review');
+		registerGenerateCodeCommand('chat.internal.explain');
+		registerGenerateCodeCommand('chat.internal.fix');
 
 		const internalGenerateCodeContext = ContextKeyExpr.and(
 			ChatContextKeys.Setup.hidden.negate(),
@@ -576,16 +528,6 @@ export class ChatSetupContribution extends Disposable implements IWorkbenchContr
 				internalGenerateCodeContext,
 				EditorContextKeys.readOnly.negate()
 			)
-		});
-
-		MenuRegistry.appendMenuItem(MenuId.EditorContext, {
-			command: {
-				id: 'chat.internal.review',
-				title: localize('review', "Code Review"),
-			},
-			group: '1_chat',
-			order: 6,
-			when: internalGenerateCodeContext
 		});
 
 	}

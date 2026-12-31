@@ -9,8 +9,6 @@ import { Result } from '../../../util/common/result';
 import { CancellationToken } from '../../../util/vs/base/common/cancellation';
 import { Codicon } from '../../../util/vs/base/common/codicons';
 import { ThemeIcon } from '../../../util/vs/base/common/themables';
-import { IAuthenticationService } from '../../authentication/common/authentication';
-import { QuotaTokenRefreshRequest } from '../../authentication/common/quotaTokenRefresh';
 import { getRequestId, RequestId } from '../../networking/common/fetch';
 import { FetchOptions, IFetcherService, IHeaders, NO_FETCH_TELEMETRY, Response } from '../../networking/common/fetcherService';
 import { IRequestLogger, LoggedRequestKind } from '../../requestLogger/common/requestLogger';
@@ -34,7 +32,6 @@ export class CompletionsFetchService implements ICompletionsFetchService {
 	readonly _serviceBrand: undefined;
 
 	constructor(
-		@IAuthenticationService private authService: IAuthenticationService,
 		@IFetcherService private fetcherService: IFetcherService,
 		@IRequestLogger private readonly requestLogger: IRequestLogger,
 	) {
@@ -69,8 +66,7 @@ export class CompletionsFetchService implements ICompletionsFetchService {
 			})
 		};
 
-		const quotaRequest = new QuotaTokenRefreshRequest(JSON.stringify(['completions', url, params.model]), this.authService);
-		const fetchResponse = await this._fetchFromUrl(url, options, ct, quotaRequest);
+		const fetchResponse = await this._fetchFromUrl(url, options, ct);
 
 		if (fetchResponse.isError()) {
 			this._logCompletionsRequest(url, params, requestId, startTimeMs, fetchResponse);
@@ -102,7 +98,7 @@ export class CompletionsFetchService implements ICompletionsFetchService {
 		}
 	}
 
-	protected async _fetchFromUrl(url: string, options: Completions.Internal.FetchOptions, ct: CancellationToken, _quotaRequest: QuotaTokenRefreshRequest): Promise<Result<FetchResponse, Completions.CompletionsFetchFailure>> {
+	protected async _fetchFromUrl(url: string, options: Completions.Internal.FetchOptions, ct: CancellationToken): Promise<Result<FetchResponse, Completions.CompletionsFetchFailure>> {
 
 		const fetchAbortCtl = this.fetcherService.makeAbortController();
 

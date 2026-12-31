@@ -61,8 +61,6 @@ import { ViewPaneContainer } from '../../../browser/parts/views/viewPaneContaine
 import { IViewDescriptorService } from '../../../common/views.js';
 import { markOnboardingTarget } from '../../onboarding/browser/spotlight/onboardingTarget.js';
 import { CHAT_CATEGORY } from '../../chat/browser/actions/chatActions.js';
-import { ChatPetAchievementIds } from '../../chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../chat/browser/chatPetService.js';
 import { ChatContextKeys } from '../../chat/common/actions/chatContextKeys.js';
 import { createFileIconThemableTreeContainerScope } from '../../files/browser/views/explorerView.js';
 import { ACTIVE_GROUP, IEditorService, SIDE_GROUP } from '../../../services/editor/common/editorService.js';
@@ -123,26 +121,12 @@ export const desktopChangesEditorHeader = ContextKeyExpr.and(
 	ContextKeyExpr.or(ActiveEditorContext.isEqualTo(SessionChangesEditorInput.EDITOR_ID), DesktopChangesEditorTransitionContext)
 );
 const EMPTY_FILE_CHANGES_MIN_HEIGHT = 140;
-const CHAT_PET_CREATE_PULL_REQUEST_ACTION_IDS = new Set([
-	'create-pr',
-	'create-pr-auto-merge',
-	'create-pr-auto-squash',
-	'create-pr-auto-rebase',
-	'create-pr-agent-merge',
-	'teenva.agent.chat.createPullRequestCopilotCLIAgentSession.createPR',
-	'workbench.action.agentSessions.runSkill.createPR',
-]);
 
 /** Breathing room rendered beneath the last file row when the whole list fits. */
 const TREE_PANE_LIST_BOTTOM_PADDING = 12;
 
 /** The file changes section always reserves room for at least this many file rows. */
 const TREE_PANE_MIN_VISIBLE_ROWS = 5;
-
-export function unlockChatPetCreatePullRequestAchievement(actionId: string, chatPetService: IChatPetService): boolean {
-	return CHAT_PET_CREATE_PULL_REQUEST_ACTION_IDS.has(actionId)
-		&& chatPetService.unlockAchievement(ChatPetAchievementIds.CreatePullRequest);
-}
 
 // --- ButtonBar widget
 
@@ -244,7 +228,6 @@ class ChangesMenuWorkbenchButtonBarWidget extends Disposable implements IChanges
 		@IKeybindingService keybindingService: IKeybindingService,
 		@ITelemetryService telemetryService: ITelemetryService,
 		@IHoverService hoverService: IHoverService,
-		@IChatPetService chatPetService: IChatPetService,
 	) {
 		super();
 
@@ -296,7 +279,6 @@ class ChangesMenuWorkbenchButtonBarWidget extends Disposable implements IChanges
 			// Set the running label override
 			reader.store.add(buttonBar.onWillRun(e => {
 				runningLabelObs.set(e.action.label, undefined);
-				unlockChatPetCreatePullRequestAchievement(e.action.id, chatPetService);
 			}));
 
 			this._currentButtonBar = buttonBar;
@@ -412,7 +394,6 @@ class ChangesWorkbenchButtonBarWidget extends Disposable implements IChangesButt
 		@IMenuService menuService: IMenuService,
 		@IContextKeyService contextKeyService: IContextKeyService,
 		@IInstantiationService instantiationService: IInstantiationService,
-		@IChatPetService chatPetService: IChatPetService,
 		@ILogService private readonly logService: ILogService,
 		@IWorkspaceContextService workspaceContextService: IWorkspaceContextService,
 		@INotificationService notificationService: INotificationService,
@@ -447,12 +428,6 @@ class ChangesWorkbenchButtonBarWidget extends Disposable implements IChangesButt
 				}
 			}
 		));
-		this._register(buttonBar.onWillRun(e => {
-			const operation = changes.changesetOperationsObs.get().find(operation => operation.id === e.action.id);
-			if (!operation || !isSessionPullRequestOperation(operation)) {
-				unlockChatPetCreatePullRequestAchievement(e.action.id, chatPetService);
-			}
-		}));
 		// The button bar's action runner catches what an operation throws, such
 		// as a merge the agent host rejects, so report it here.
 		this._register(buttonBar.onDidRun(({ action, error }) => {
@@ -505,10 +480,6 @@ class ChangesWorkbenchButtonBarWidget extends Disposable implements IChangesButt
 				sendToChat: session ? options => createPullRequestChatRequest.send(session, options, op.pullRequestCreation, chat) : undefined,
 				onRestoreFocus: () => buttonBar.buttons[0]?.focus(),
 				reopen: formOpeners ? snapshot => formOpeners.open(op.pullRequestCreation, windowId, snapshot) : undefined,
-			}, options => {
-				if (!options.draft) {
-					unlockChatPetCreatePullRequestAchievement(op.id, chatPetService);
-				}
 			});
 		};
 		if (formOpeners) {

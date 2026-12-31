@@ -98,6 +98,6 @@ export class DictationDownloadActionViewItem extends MenuEntryActionViewItem {
 	}
 
 	protected override getHoverContents(): IManagedHoverContent {
-		return getDictationDownloadHoverContent(this._speechToTextService);
+		return getDictationDownloadHoverContent();
 	}
 }

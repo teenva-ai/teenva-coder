@@ -16,7 +16,6 @@ import { IDefaultAccountService } from '../../../../../../platform/defaultAccoun
 import { ServicesAccessor } from '../../../../../../platform/instantiation/common/instantiation.js';
 import { IWorkbenchContribution } from '../../../../../common/contributions.js';
 import { IAgentSdkSetupService, type AgentSdkSetupState } from '../../../../../services/agentHost/browser/agentSdkSetupService.js';
-import { ICodexAccountService } from '../../../../../services/agentHost/browser/codexAccountService.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../../../services/chat/common/chatEntitlementService.js';
 import { hasAnyModelTargetingSessionType } from '../sessionTypeAvailability.js';
 import { ChatInputNotificationActionKind, ChatInputNotificationSeverity, IChatInputNotification, IChatInputNotificationAction, IChatInputNotificationService } from '../../widget/input/chatInputNotificationService.js';
@@ -35,8 +34,6 @@ export interface IAgentSdkSetupStateInputs {
 	readonly downloadRequested: boolean;
 	/** Whether this agent has published any model — its own report of "I found an account". */
 	readonly hasModels: boolean;
-	/** State of an agent-owned sign-in route; absent when the agent has no such route. */
-	readonly agentAccountState?: 'unresolved' | 'needsSignIn' | 'available';
 }
 
 /**
@@ -61,9 +58,6 @@ export function getAgentSdkSetupState(inputs: IAgentSdkSetupStateInputs): AgentS
 	}
 	if (inputs.hasModels) {
 		return 'resolved';
-	}
-	if (inputs.agentAccountState !== undefined) {
-		return inputs.agentAccountState === 'needsSignIn' ? 'noAccount' : undefined;
 	}
 	// Agents without their own sign-in route need guidance only when Copilot is absent.
 	if (inputs.signedIn) {
@@ -98,35 +92,16 @@ function setupMarkdown(value: string): MarkdownString {
 }
 
 /** Builds one localized sentence for the available account and setup routes. */
-function noAccountDescription(setup: IAgentSdkSetupInfo, displayName: string, includeGitHubSignIn: boolean): IMarkdownString {
-	// Both nouns are the host's, and this string is trusted for two commands, so
-	// they are escaped rather than interpolated raw: `[]()` in a name would
+function noAccountDescription(setup: IAgentSdkSetupInfo, displayName: string): IMarkdownString {
+	// The noun is the host's, and this string is trusted for two commands, so
+	// it is escaped rather than interpolated raw: `[]()` in a name would
 	// otherwise synthesize a link to either one.
 	const name = escapeMarkdownSyntaxTokens(displayName);
-	const provider = setup.signInProviderName && escapeMarkdownSyntaxTokens(setup.signInProviderName);
 	// `command:` hrefs, so a link in the copy takes the same route a button would —
 	// funnel step and URL validation included. Both carry the agent id and nothing
 	// else: the docs command resolves the URL from the agent's own declaration.
 	const reload = createCommandUri(AGENT_SDK_SETUP_RELOAD_COMMAND_ID, setup.agent).toString();
 	const docs = setup.setupDocsUrl ? createCommandUri(AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID, setup.agent).toString() : undefined;
-	if (!includeGitHubSignIn) {
-		if (provider && docs) {
-			return setupMarkdown(localize('agentHost.sdkSetup.noAccountDescription.agentAll', "Sign in to {2} to use your {2} subscription, or [reload the configuration]({1}) if you have set up {0} elsewhere. For other ways to set up {0}, [learn more]({3}) on their docs.", name, reload, provider, docs));
-		}
-		if (provider) {
-			return setupMarkdown(localize('agentHost.sdkSetup.noAccountDescription.agentSignIn', "Sign in to {2} to use your {2} subscription, or [reload the configuration]({1}) if you have set up {0} elsewhere.", name, reload, provider));
-		}
-		if (docs) {
-			return setupMarkdown(localize('agentHost.sdkSetup.noAccountDescription.agentDocs', "[Reload the configuration]({1}) if you have set up {0} elsewhere. For other ways to set up {0}, [learn more]({2}) on their docs.", name, reload, docs));
-		}
-		return setupMarkdown(localize('agentHost.sdkSetup.noAccountDescription.agent', "[Reload the configuration]({1}) if you have set up {0} elsewhere.", name, reload));
-	}
-	if (provider && docs) {
-		return setupMarkdown(localize('agentHost.sdkSetup.noAccountDescription.all', "Sign in to GitHub to use Teenva AI models, sign in to {2} to use your {2} subscription, or [reload the configuration]({1}) if you have set up {0} elsewhere. For other ways to set up {0}, [learn more]({3}) on their docs.", name, reload, provider, docs));
-	}
-	if (provider) {
-		return setupMarkdown(localize('agentHost.sdkSetup.noAccountDescription.signIn', "Sign in to GitHub to use Teenva AI models, sign in to {2} to use your {2} subscription, or [reload the configuration]({1}) if you have set up {0} elsewhere.", name, reload, provider));
-	}
 	if (docs) {
 		return setupMarkdown(localize('agentHost.sdkSetup.noAccountDescription.docs', "Sign in to GitHub to use Teenva AI models or [reload the configuration]({1}) if you have set up {0} elsewhere. For other ways to set up {0}, [learn more]({2}) on their docs.", name, reload, docs));
 	}
@@ -183,13 +158,13 @@ export function hasAgentSdkSetupForSessionType(setups: readonly IAgentSdkSetupIn
 /**
  * Render one agent's banner, or `undefined` when it has nothing to say.
  *
- * Every string is a template this layer owns, filled with the proper nouns the
- * agent declared (`displayName`, `signInProviderName`) and varied by the routes
+ * Every string is a template this layer owns, filled with the proper noun the
+ * agent declared (`displayName`) and varied by the routes
  * it offers — nothing a person reads crosses the wire. The download lines
  * never tie the SDK to an account: it is the same SDK behind the Copilot proxy,
  * a subscription or a BYO key.
  */
-export function createAgentSdkSetupNotification(setup: IAgentSdkSetupInfo, displayName: string, state: AgentSdkSetupState | undefined, hasModels = false, includeGitHubSignIn = true): IChatInputNotification | undefined {
+export function createAgentSdkSetupNotification(setup: IAgentSdkSetupInfo, displayName: string, state: AgentSdkSetupState | undefined, hasModels = false): IChatInputNotification | undefined {
 	// Nothing to ask of a user who is already set up. An empty `displayName` means
 	// the host has not described this agent yet, and "Download the  Agent" is worse
 	// than none; the next root-state change is moments away.
@@ -221,17 +196,11 @@ export function createAgentSdkSetupNotification(setup: IAgentSdkSetupInfo, displ
 		};
 	}
 	const actions: IChatInputNotificationAction[] = [];
-	if (setup.signInProviderName) {
-		actions.push(action(localize('agentHost.sdkSetup.signInAction', "Sign in to {0}", setup.signInProviderName), AGENT_SDK_SETUP_SIGN_IN_COMMAND_ID));
-	}
-	if (includeGitHubSignIn) {
-		// The widget styles the final action as primary, so GitHub stays last.
-		actions.push(action(localize('agentHost.sdkSetup.gitHubSignInAction', "Sign in to GitHub"), AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID));
-	}
+	actions.push(action(localize('agentHost.sdkSetup.gitHubSignInAction', "Sign in to GitHub"), AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID));
 	return {
 		...base,
 		message: localize('agentHost.sdkSetup.noAccount', "Choose how you want to use {0}.", displayName),
-		description: noAccountDescription(setup, displayName, includeGitHubSignIn),
+		description: noAccountDescription(setup, displayName),
 		actions,
 	};
 }
@@ -244,7 +213,6 @@ export const AGENT_SDK_SETUP_DOWNLOAD_COMMAND_ID = 'workbench.action.chat.agentH
 export const AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID = 'workbench.action.chat.agentHost.openAgentSetupDocs';
 export const AGENT_SDK_SETUP_RELOAD_COMMAND_ID = 'workbench.action.chat.agentHost.reloadAgentConfiguration';
 export const AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID = 'workbench.action.chat.agentHost.signInToGitHubForAgent';
-export const AGENT_SDK_SETUP_SIGN_IN_COMMAND_ID = 'workbench.action.chat.agentHost.signInToAgent';
 
 /**
  * The banner's buttons. Commands rather than inline handlers because
@@ -264,7 +232,6 @@ registerAgentSdkSetupCommand(AGENT_SDK_SETUP_DOWNLOAD_COMMAND_ID, (setupService,
 registerAgentSdkSetupCommand(AGENT_SDK_SETUP_OPEN_DOCS_COMMAND_ID, (setupService, agent) => setupService.openSetupDocs(agent));
 registerAgentSdkSetupCommand(AGENT_SDK_SETUP_RELOAD_COMMAND_ID, (setupService, agent) => setupService.requestReload(agent));
 registerAgentSdkSetupCommand(AGENT_SDK_SETUP_GITHUB_SIGN_IN_COMMAND_ID, (setupService, agent) => setupService.signInToGitHub(agent));
-registerAgentSdkSetupCommand(AGENT_SDK_SETUP_SIGN_IN_COMMAND_ID, (setupService, agent) => setupService.signIn(agent));
 
 // #endregion
 
@@ -293,7 +260,6 @@ export class AgentHostSdkSetupNotificationContribution extends Disposable implem
 		@ILanguageModelsService private readonly _languageModelsService: ILanguageModelsService,
 		@IChatEntitlementService private readonly _chatEntitlementService: IChatEntitlementService,
 		@IAgentHostService private readonly _agentHostService: IAgentHostService,
-		@ICodexAccountService private readonly _codexAccountService: ICodexAccountService,
 	) {
 		super();
 		this._register(Event.any(
@@ -301,7 +267,6 @@ export class AgentHostSdkSetupNotificationContribution extends Disposable implem
 			this._chatEntitlementService.onDidChangeEntitlement,
 			this._defaultAccountService.onDidChangeDefaultAccount,
 			this._languageModelsService.onDidChangeLanguageModels,
-			this._codexAccountService.onDidChangeAccount,
 		)(() => this._update()));
 		// The host restarts (and a remote reconnects) behind a fresh root state, so
 		// re-bind rather than holding one subscription for the window's lifetime.
@@ -331,21 +296,12 @@ export class AgentHostSdkSetupNotificationContribution extends Disposable implem
 				continue;
 			}
 			const hasModels = hasAnyModelTargetingSessionType(this._languageModelsService, agentSdkSetupSessionType(setup.agent));
-			const codexAccount = this._codexAccountService.account;
-			const agentAccountState = setup.agent !== this._codexAccountService.agent
-				? undefined
-				: codexAccount.status === 'signedOut' || codexAccount.status === 'error'
-					? 'needsSignIn'
-					: codexAccount.status === 'signedIn'
-						? 'available'
-						: 'unresolved';
 			const state = getAgentSdkSetupState({
 				signedIn,
 				entitlementResolved,
 				download: setup.download,
 				downloadRequested: this._agentSdkSetupService.isDownloadPending(setup.agent),
 				hasModels,
-				agentAccountState,
 			});
 			// Before the render decision below, because `resolved` — the step the
 			// funnel exists to count — is exactly the state that renders nothing.
@@ -354,7 +310,7 @@ export class AgentHostSdkSetupNotificationContribution extends Disposable implem
 				this._lastReported.set(setup.agent, toReport);
 				this._agentSdkSetupService.reportSetupState(setup.agent, toReport);
 			}
-			const notification = createAgentSdkSetupNotification(setup, displayName, state, hasModels, !signedIn);
+			const notification = createAgentSdkSetupNotification(setup, displayName, state, hasModels);
 			if (!notification) {
 				continue;
 			}

@@ -7,12 +7,12 @@ import './media/chatWidget.css';
 import * as dom from '../../../../../base/browser/dom.js';
 import { StandardMouseEvent } from '../../../../../base/browser/mouseEvent.js';
 import { renderIcon } from '../../../../../base/browser/ui/iconLabel/iconLabels.js';
-import { Action, toAction } from '../../../../../base/common/actions.js';
+import { toAction } from '../../../../../base/common/actions.js';
 import { disposableTimeout, raceTimeout } from '../../../../../base/common/async.js';
 import { CancellationToken, CancellationTokenSource } from '../../../../../base/common/cancellation.js';
 import { isErrorWithActions, toErrorMessage } from '../../../../../base/common/errorMessage.js';
 import { CancellationError, isCancellationError, onUnexpectedError } from '../../../../../base/common/errors.js';
-import { Emitter, Event } from '../../../../../base/common/event.js';
+import { Event } from '../../../../../base/common/event.js';
 import { Disposable, DisposableMap, DisposableStore, IDisposable, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { autorun, constObservable, derived, derivedObservableWithCache, disposableObservableValue, IObservable, IReader, observableFromEvent, observableSignal, observableSignalFromEvent, observableValue, waitForState } from '../../../../../base/common/observable.js';
 import { isWeb } from '../../../../../base/common/platform.js';
@@ -45,7 +45,6 @@ import { AGENTIC_SIGN_IN_COMMAND_ID, FOCUS_NEW_SESSION_ENVIRONMENT_PICKER_COMMAN
 import { getSessionConfigProvider, IAgentHostSessionsProvider, isAgentHostEnvironmentAvailable, isAgentHostProvider, LOCAL_AGENT_HOST_PROVIDER_ID } from '../../common/agentHostSessionsProvider.js';
 import { NewSessionComposerFocusContext, NewSessionCreationProviderIdContext, bindNewSessionFolderPickerOffersNewWorktree } from '../../common/contextkeys.js';
 import { IsSessionsWindowContext } from '../../../../common/contextkeys.js';
-import { IAquariumService, IMountedToggleHandle } from '../aquarium.js';
 import { IWorkspacePickerNewWorktreeOption, IWorkspacePickerNoWorkspaceOption, IWorkspacePickerTrigger, WorkspacePicker } from './sessionWorkspacePicker.js';
 import { NewWorktreeChoice } from './newWorktreeChoice.js';
 import { NewWorktreeCheckbox } from './newWorktreeCheckbox.js';
@@ -56,7 +55,7 @@ import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { WebWorkspacePicker } from './webWorkspacePicker.js';
 import { SessionFolderPills } from './sessionFolderPills.js';
 import { IPickedSessionType, IPreferredSessionType } from './sessionTypePicker.js';
-import { INewChatComposerInputOptions, NEW_SESSION_PROMPT_PLACEHOLDER } from './newChatComposerInput.js';
+import { NEW_SESSION_PROMPT_PLACEHOLDER } from './newChatComposerInput.js';
 import { SharedChatInputComposer } from './sharedChatInputComposer.js';
 import { getDefaultSessionCreationEnvironment, getEnvironmentWorkspaceProvider, getFolderDevContainerEnvironmentLabel, getPickedSessionCreationEnvironment, getRemoteSessionCreationEnvironment, getSessionCreationEnvironments, ISessionCreationEnvironment, SessionEnvironmentPicker } from './sessionEnvironmentPicker.js';
 import { NoAgentHostEmptyState } from './noAgentHostEmptyState.js';
@@ -76,10 +75,8 @@ import { Codicon } from '../../../../../base/common/codicons.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { ChatInputTipPresenter } from '../../../chat/browser/widget/input/chatInputTipPresenter.js';
 import { chatInputStackClass, chatInputStackSlotClass, chatInputSurfaceStackClass, ChatInputStackSlot, setChatInputStackSlot } from '../../../chat/browser/widget/input/chatInputStack.js';
-import { IChatPetService } from '../../../chat/browser/chatPetService.js';
 import { IChatWidget } from '../../../chat/browser/chat.js';
 import { IChatContextPickService } from '../../../chat/browser/attachments/chatContextPickService.js';
-import type { IChatPetPlatformOccupation } from '../../../chat/browser/widget/chatPetWidget.js';
 import { IChatTipService } from '../../../chat/browser/chatTipService.js';
 import { ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
 import { ChatConfiguration, ChatModeKind } from '../../../chat/common/constants.js';
@@ -113,7 +110,6 @@ import { IAgentsWindowDraft } from '../../../../../platform/window/common/window
 import { reviveChatDraft } from '../../../chat/common/attachments/chatDraft.js';
 import { NewChatMigrationNotice } from './newChatMigrationNotice.js';
 import type { INewSessionInputController } from '../newSessionInputPresentation.js';
-import { NewChatConnectorRecommendations } from './newChatConnectorRecommendations.js';
 import { FOCUS_NEW_SESSION_ENVIRONMENT_PICKER_WHEN, FOCUS_NEW_SESSION_HARNESS_PICKER_WHEN, FOCUS_NEW_SESSION_WORKSPACE_PICKER_WHEN } from './newChatPickerKeybinding.js';
 import { WelcomeName } from './welcomeName.js';
 import { NewSessionWelcomeGraphic } from './newSessionWelcomeGraphic.js';
@@ -299,7 +295,6 @@ export class NewChatWidget extends Disposable {
 	private readonly _chatTipPresenter = this._register(new MutableDisposable<ChatInputTipPresenter>());
 	private _inputController: INewSessionInputController | undefined;
 	private _isChatTipSessionInitialized = false;
-	private _aquariumToggle: IMountedToggleHandle | undefined;
 
 	/** Recreates the draft once a better/late-registering provider can serve the folder (see {@link _createNewSession}). */
 	private readonly _pendingPreferredUpgrade = new MutableDisposable<IDisposable>();
@@ -338,9 +333,6 @@ export class NewChatWidget extends Disposable {
 	private _workspaceSessionOptionsHost: HTMLElement | undefined;
 	private _presentation: INewSessionPresentationController | undefined;
 	private _quickChatHeaderPickerHost: HTMLElement | undefined;
-	private _welcomeMessageTitle: HTMLElement | undefined;
-	private _welcomePetPlatform: HTMLElement | undefined;
-	private readonly _onDidChangeChatPetPlatform = this._register(new Emitter<void>());
 
 	/** The draft the composer shows: the provider's session, which it does not own. */
 	private readonly _session: IObservable<ISession | undefined>;
@@ -375,7 +367,6 @@ export class NewChatWidget extends Disposable {
 	constructor(
 		private readonly options: INewSessionViewOptions & {
 			readonly inputVisible?: IObservable<boolean>;
-			readonly petHostPreferred?: IObservable<boolean>;
 			readonly initialAttachments?: readonly IChatRequestVariableEntry[];
 		},
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
@@ -390,11 +381,9 @@ export class NewChatWidget extends Disposable {
 		@ISessionHostService private readonly sessionHostService: ISessionHostService,
 		@ISessionsProvidersService private readonly sessionsProvidersService: ISessionsProvidersService,
 		@ISessionsRecentWorkspacesService private readonly recentWorkspacesService: ISessionsRecentWorkspacesService,
-		@IAquariumService private readonly aquariumService: IAquariumService,
 		@IAgentHostFilterService private readonly agentHostFilterService: IAgentHostFilterService,
 		@IUriIdentityService private readonly uriIdentityService: IUriIdentityService,
 		@IAgentFeedbackService private readonly agentFeedbackService: IAgentFeedbackService,
-		@IChatPetService private readonly chatPetService: IChatPetService,
 		@IChatTipService private readonly chatTipService: IChatTipService,
 		@IOpenerService private readonly openerService: IOpenerService,
 		@IDefaultAccountService private readonly defaultAccountService: IDefaultAccountService,
@@ -784,18 +773,7 @@ export class NewChatWidget extends Disposable {
 			placeholder: NEW_SESSION_PROMPT_PLACEHOLDER,
 			onboardingTargetId: 'sessions.newSession.input',
 			supportsBackground: true,
-			...this._globalTargetOptions(),
 			deferredNotificationsEnabled,
-			petHostPreferred: this.options.petHostPreferred,
-			renderChatPet: this.options.renderChatPet,
-			getChatPetPlatformElements: () => [
-				...(this._welcomeMessageTitle ? [this._welcomeMessageTitle] : []),
-				...this._workspacePicker.getChatPetPlatformElements(),
-			],
-			getChatPetBasePlatformElement: () => this._workspacePickerRow?.classList.contains('new-chat-session-options') ? this._workspacePickerRow : undefined,
-			getChatPetJumpGameElement: () => this._welcomeMessageTitle,
-			onDidChangeChatPetPlatform: Event.any(this._workspacePicker.onDidChangeChatPetPlatform, this._onDidChangeChatPetPlatform.event),
-			setChatPetPlatformOccupation: occupation => this._setChatPetPlatformOccupation(occupation),
 			sessionTypePickerOptions: {
 				providerId: creationProviderId,
 				allowedProviders: derived(this, reader => {
@@ -1098,8 +1076,6 @@ export class NewChatWidget extends Disposable {
 		}
 		const welcomeMessage = dom.append(chatWidgetContent, dom.$('.new-session-welcome-message'));
 		const welcomeMessageTitle = dom.append(welcomeMessage, dom.$('h2.new-session-welcome-message-title'));
-		this._welcomeMessageTitle = welcomeMessageTitle;
-		this._welcomePetPlatform = dom.append(welcomeMessage, dom.$('span.new-session-welcome-pet-platform', { 'aria-hidden': 'true' }));
 		const welcomeMessageActions = dom.append(welcomeMessage, dom.$('.new-session-welcome-message-actions'));
 		this._register(this.instantiationService.createInstance(MenuWorkbenchToolBar, welcomeMessageActions, Menus.NewSessionWelcome, {
 			ariaLabel: localize('newSession.welcome.actions', "Welcome message actions"),
@@ -1139,27 +1115,9 @@ export class NewChatWidget extends Disposable {
 				this._welcomePhraseIndex,
 			);
 			chatWidgetContent.classList.toggle('welcome-phrases-visible', !!phrase);
-			this._onDidChangeChatPetPlatform.fire();
 			this._announceWelcomeMessage(phrase, inputVisible);
 		}));
 
-		if (this.options.renderAquarium !== false) {
-			this._aquariumToggle = this._register(this.aquariumService.mountToggle(element));
-		}
-		const aquariumAction = this._register(new Action(
-			'sessions.aquarium.showAction',
-			localize('aquariumAction', "Aquarium"),
-			undefined,
-			true,
-			() => this.aquariumService.toggleActionVisibility()
-		));
-		const petAction = this._register(new Action(
-			'sessions.chatPet.toggle',
-			localize('petAction', "Pet (/vscode-pet)"),
-			undefined,
-			true,
-			() => this.chatPetService.toggle()
-		));
 		this._register(dom.addDisposableListener(element, dom.EventType.CONTEXT_MENU, (e: MouseEvent) => {
 			const target = e.target as Node | null;
 			if (target && chatWidgetContent.contains(target)) {
@@ -1168,18 +1126,11 @@ export class NewChatWidget extends Disposable {
 
 			e.preventDefault();
 			e.stopPropagation();
-			aquariumAction.checked = this.aquariumService.actionVisible.get();
-			petAction.checked = this.chatPetService.enabled.get();
 			const anchor = new StandardMouseEvent(dom.getWindow(element), e);
 			this.contextMenuService.showContextMenu({
 				menuId: Menus.SessionChatBackgroundContext,
 				contextKeyService: this.contextKeyService,
 				getAnchor: () => anchor,
-				getActions: () => [
-					...(this.options.renderAquarium !== false ? [aquariumAction] : []),
-					...(this.options.renderChatPet !== false ? [petAction] : []),
-				],
-				getCheckedActionsRepresentation: () => 'checkbox',
 			});
 		}));
 
@@ -1203,7 +1154,7 @@ export class NewChatWidget extends Disposable {
 		this._trackScheduledDraftLabel(chatWidgetContent);
 		const belowInputSurfaces = dom.$(`.new-session-below-input-surfaces.${chatInputSurfaceStackClass}`);
 		// Files and other attachments can be dropped anywhere on the view, not only on the input.
-		this._newChatInput.render(chatWidgetContent, parent, { notices: belowInputSurfaces, dropTarget: element });
+		this._newChatInput.render(chatWidgetContent, { notices: belowInputSurfaces, dropTarget: element });
 		this._register(autorun(reader => {
 			const isQuickChat = this._isQuickChatComposer.read(reader);
 			const isWorkspacePickerQuickChat = this._isWorkspacePickerQuickChat.read(reader);
@@ -1229,10 +1180,6 @@ export class NewChatWidget extends Disposable {
 		this._register(belowInputSurfacesResizeObserver.observe(chatWidgetContainer));
 		this._register(belowInputSurfacesResizeObserver.observe(chatWidgetContent));
 		this._register(toDisposable(() => belowInputSurfaces.style.removeProperty('max-height')));
-		this._register(this.instantiationService.createInstance(NewChatConnectorRecommendations, {
-			getInputValue: () => this._newChatInput.getInputValue(),
-			onDidChangeInputValue: this._newChatInput.onDidChangeInput,
-		}, undefined));
 
 		// The tip, migration notice and worktree suggestion show one at a time, by priority,
 		// and only once the user started enough sessions.
@@ -1390,31 +1337,6 @@ export class NewChatWidget extends Disposable {
 		const phrase = phrases[phraseIndex % phrases.length];
 		title.textContent = phrase;
 		return phrase;
-	}
-
-	private _setChatPetPlatformOccupation(occupation: IChatPetPlatformOccupation | undefined): void {
-		const title = this._welcomeMessageTitle;
-		if (!title) {
-			return;
-		}
-		const bounds = title.getBoundingClientRect();
-		const platform = this._welcomePetPlatform;
-		const occupied = !!occupation
-			&& !!platform
-			&& bounds.width > 0
-			&& bounds.height > 0
-			&& occupation.centerX >= bounds.left
-			&& occupation.centerX <= bounds.right
-			&& Math.abs(occupation.top - bounds.top) < 1;
-		title.classList.toggle('chat-pet-platform-occupied', occupied);
-		if (occupied && platform) {
-			const platformParentBounds = platform.parentElement?.getBoundingClientRect() ?? bounds;
-			platform.style.left = `${occupation.centerX - platformParentBounds.left}px`;
-			platform.style.width = `${occupation.width}px`;
-		} else {
-			platform?.style.removeProperty('left');
-			platform?.style.removeProperty('width');
-		}
 	}
 
 	private _announceWelcomeMessage(phrase: string | undefined, inputVisible: boolean): void {
@@ -2740,14 +2662,9 @@ export class NewChatWidget extends Disposable {
 		};
 	}
 
-	/** Whether it is not a composer of a host of its own, such as a chat window's: those take neither the global composer actions nor Voice Mode. */
+	/** Whether it is not a composer of a host of its own, such as a chat window's: those take no global composer actions. */
 	private _isMainWindowComposer(): boolean {
 		return !this._draftHost;
-	}
-
-	/** What its input composer is a global target of: Voice Mode only for a composer of the main window. */
-	private _globalTargetOptions(): Pick<INewChatComposerInputOptions, 'voiceTarget'> {
-		return { voiceTarget: this._isMainWindowComposer() };
 	}
 
 	/** Shows the folders the user added to the session of the selection as pills in the input. */
@@ -3091,7 +3008,6 @@ export class NewChatWidget extends Disposable {
 		const presentation = store.add(this._presentation!.renderWorkspaceOptions(container, row, {
 			hoverDelegate: this._newChatInput.pickerHoverDelegate,
 			getRepositoryControlId: element => this._newChatInput.getRepositoryControlId(element),
-			onDidChangeLayout: () => this._onDidChangeChatPetPlatform.fire(),
 		}));
 		const sessionOptions = presentation.sessionTypePickerHost;
 		const environmentPicker = store.add(new MutableDisposable<ReturnType<SessionEnvironmentPicker['render']>>());
@@ -4490,7 +4406,6 @@ export class NewChatWidget extends Disposable {
 	}
 
 	setHostVisible(visible: boolean): void {
-		this._aquariumToggle?.setHostVisible(visible);
 		// Another composer can consume the shared draft while this host is hidden.
 		if (visible && this._detached && !this._session.get() && !this._newSessionCreation.value) {
 			this._seedWorkspaceDraft();

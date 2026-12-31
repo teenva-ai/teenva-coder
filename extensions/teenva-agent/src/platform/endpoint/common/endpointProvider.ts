@@ -10,7 +10,7 @@ import { createServiceIdentifier } from '../../../util/common/services';
 import { TokenizerType } from '../../../util/common/tokenizer';
 import { Event } from '../../../util/vs/base/common/event';
 import type { ChatRequest } from '../../../vscodeTypes';
-import { IChatEndpoint, IEmbeddingsEndpoint } from '../../networking/common/networking';
+import { IChatEndpoint } from '../../networking/common/networking';
 
 export type CustomModel = {
 	key_name: string;
@@ -122,11 +122,6 @@ export interface IModelBilling {
 	restricted_to?: string[];
 	token_prices?: IModelTokenPrices;
 	promo?: IModelPromo;
-	/**
-	 * Discount applied when this model is reached through Auto, as a fraction
-	 * (e.g. `0.1` for 10% off). Only set on models Auto can route to.
-	 */
-	auto_discount?: number;
 }
 
 export interface IModelAPIResponse {
@@ -173,12 +168,6 @@ export function isChatModelInformation(model: IModelAPIResponse): model is IChat
 	return model.capabilities.type === 'chat';
 }
 
-export function isEmbeddingModelInformation(model: IModelAPIResponse): model is IEmbeddingModelInformation {
-	return model.capabilities.type === 'embeddings';
-}
-
-export type IEmbeddingModelInformation = IModelAPIResponse & { capabilities: IEmbeddingModelCapabilities };
-
 export type ICompletionModelInformation = IModelAPIResponse & {
 	capabilities: ICompletionModelCapabilities;
 };
@@ -187,7 +176,7 @@ export function isCompletionModelInformation(model: IModelAPIResponse): model is
 	return model.capabilities.type === 'completion';
 }
 
-export type ChatEndpointFamily = 'copilot-utility' | 'copilot-utility-small' | 'copilot-dictation-cleanup-nano' | 'copilot-dictation-cleanup-luna';
+export type ChatEndpointFamily = 'copilot-utility' | 'copilot-utility-small';
 
 /**
  * A model family accepted by {@link IEndpointProvider.getChatEndpoint}: either
@@ -196,8 +185,6 @@ export type ChatEndpointFamily = 'copilot-utility' | 'copilot-utility-small' | '
  * editor autocomplete while still allowing arbitrary CAPI family strings.
  */
 export type ChatModelFamily = ChatEndpointFamily | (string & {});
-
-export type EmbeddingsEndpointFamily = 'text3small' | 'metis';
 
 export interface IEndpointProvider {
 	readonly _serviceBrand: undefined;
@@ -225,10 +212,6 @@ export interface IEndpointProvider {
 	 */
 	getChatEndpoint(requestOrFamily: LanguageModelChat | ChatRequest | ChatModelFamily): Promise<IChatEndpoint>;
 
-	/**
-	 * Get the CAPI embedding endpoint information
-	 */
-	getEmbeddingsEndpoint(family?: EmbeddingsEndpointFamily): Promise<IEmbeddingsEndpoint>;
 }
 
 export const IEndpointProvider = createServiceIdentifier<IEndpointProvider>('IEndpointProvider');

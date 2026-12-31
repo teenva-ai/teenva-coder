@@ -7,7 +7,6 @@ import * as dom from '../../../../../base/browser/dom.js';
 import { toAction } from '../../../../../base/common/actions.js';
 import { encodeBase64, VSBuffer } from '../../../../../base/common/buffer.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
-import { Event } from '../../../../../base/common/event.js';
 import { DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { constObservable } from '../../../../../base/common/observable.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
@@ -16,22 +15,16 @@ import { createSessionComparisonJudgePrompt } from '../../../../../platform/agen
 import { buildAgentMergePrompt } from '../../../../../platform/agentHost/common/agentMergePrompt.js';
 import { AgentSystemNotificationKind, toAgentSystemNotificationMeta } from '../../../../../platform/agentHost/common/meta/agentSystemNotificationMeta.js';
 import { MenuId } from '../../../../../platform/actions/common/actions.js';
-import { IAccessibilityService } from '../../../../../platform/accessibility/common/accessibility.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { asCssVariable } from '../../../../../platform/theme/common/colorUtils.js';
 import { CHAT_INPUT_PILLS_ROW_HEIGHT, ChatPillsRow, ChatPillsWidget } from '../../../../../workbench/browser/chatPills.js';
 import { ForkConversationActionId } from '../../../../../workbench/contrib/chat/browser/actions/chatForkActions.js';
 import { RestoreCheckpointActionId } from '../../../../../workbench/contrib/chat/browser/chatEditing/chatEditingActions.js';
 import { systemNotificationToChatPart } from '../../../../../workbench/contrib/chat/browser/agentSessions/agentHost/stateToProgressAdapter.js';
-import { ChatPetAccessoryIds } from '../../../../../workbench/contrib/chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../../workbench/contrib/chat/browser/chatPetService.js';
-import { ChatPetWidget } from '../../../../../workbench/contrib/chat/browser/widget/chatPetWidget.js';
 import { ChatInputPart } from '../../../../../workbench/contrib/chat/browser/widget/input/chatInputPart.js';
 import { ChatProgressAnimation } from '../../../../../workbench/contrib/chat/common/constants.js';
 import type { IChatRequestVariableEntry } from '../../../../../workbench/contrib/chat/common/attachments/chatVariableEntries.js';
 import type { IChatWidgetFixtureHandle, IChatWidgetFixtureOptions } from '../../../../../workbench/test/browser/componentFixtures/chat/chatWidget.fixture.js';
-import { FixtureMotionAccessibilityService } from '../../../../../workbench/test/browser/componentFixtures/chat/chatFixtureUtils.js';
-import { assertChatPetInScreenshot, configureChatPetFixtureFileRoot, FixtureChatPetService } from '../../../../../workbench/test/browser/componentFixtures/chat/chatPetFixtureUtils.js';
 import { fixtureResourceUri, readFixtureBinaryResource } from '../../../../../workbench/test/browser/componentFixtures/fixtureResourceLoader.js';
 import { ComponentFixtureContext, defineComponentFixture, defineThemedFixtureGroup, waitForFixtureCondition } from '../../../../../workbench/test/browser/componentFixtures/fixtureUtils.js';
 import { activeSessionViewBackground } from '../../../../../workbench/contrib/sessions/common/theme.js';
@@ -231,11 +224,7 @@ async function renderAssistantResponse(context: ComponentFixtureContext, withBac
 	}, false, false, host);
 }
 
-async function renderStickyProgress(context: ComponentFixtureContext, options: { pills?: boolean; inline?: boolean; background?: boolean; image?: boolean; pet?: boolean }): Promise<void> {
-	if (options.pet) {
-		context.container.classList.add('monaco-reduce-motion');
-		configureChatPetFixtureFileRoot(context.disposableStore);
-	}
+async function renderStickyProgress(context: ComponentFixtureContext, options: { pills?: boolean; inline?: boolean; background?: boolean; image?: boolean }): Promise<void> {
 	const image = options.image
 		? encodeBase64(VSBuffer.wrap(new Uint8Array(await readFixtureBinaryResource(fixtureResourceUri('src/vs/workbench/test/browser/componentFixtures/chat/media/generated-image.png')))))
 		: undefined;
@@ -245,15 +234,6 @@ async function renderStickyProgress(context: ComponentFixtureContext, options: {
 		stickyProgress: true,
 		persistentProgress: ChatProgressAnimation.Draw,
 		thinkingPhrases: ['Working'],
-		additionalServices: options.pet ? registration => {
-			registration.defineInstance(IChatPetService, context.disposableStore.add(new FixtureChatPetService({
-				enabled: true,
-				variant: 'insiders',
-				horizontalPosition: 0.5,
-				selectedAccessory: ChatPetAccessoryIds.CowboyHat,
-			})));
-			registration.defineInstance(IAccessibilityService, new FixtureMotionAccessibilityService(context.container, context.disposableStore));
-		} : undefined,
 		messages: [{
 			user: 'Review the earlier implementation while the agent keeps working.',
 			assistant: image ? [{
@@ -271,23 +251,8 @@ async function renderStickyProgress(context: ComponentFixtureContext, options: {
 			assistant: [{ kind: 'markdown', text: 'I am checking the remaining changes and their tests.' }],
 			responseComplete: false,
 		}],
-		decorateInputPart: options.pills || options.pet ? (inputPart, instantiationService) => {
-			if (options.pills) {
-				renderStatusPills(inputPart, instantiationService, context.disposableStore);
-			}
-			if (options.pet) {
-				context.disposableStore.add(instantiationService.createInstance(ChatPetWidget, {
-					parent: inputPart.element,
-					dragBounds: inputPart.inputContainerElement ?? inputPart.element,
-					movementBounds: context.container,
-					model: constObservable(undefined),
-					hasInput: constObservable(false),
-					inputChanged: Event.None,
-					getPlatformTop: petCenterX => inputPart.getChatPetPlatformTop(petCenterX),
-					getPlatforms: () => inputPart.getChatPetPlatforms(),
-					onDidChangePlatform: inputPart.onDidChangeChatPetHorizontalPlatforms,
-				}, undefined));
-			}
+		decorateInputPart: options.pills ? (inputPart, instantiationService) => {
+			renderStatusPills(inputPart, instantiationService, context.disposableStore);
 		} : undefined,
 		onRendered: value => handle = value,
 	});
@@ -297,14 +262,6 @@ async function renderStickyProgress(context: ComponentFixtureContext, options: {
 	if (image) {
 		await waitForFixtureCondition(() => !!context.container.querySelector('.chat-generated-image-result img'), 'Generated image preview did not render');
 		await Promise.all([...context.container.querySelectorAll<HTMLImageElement>('.chat-generated-image-result img')].map(image => image.decode()));
-	}
-	if (options.pet) {
-		await waitForFixtureCondition(() => {
-			const sprite = context.container.querySelector('.chat-pet-sprite:not(.hidden)');
-			const images = [...(sprite?.querySelectorAll<HTMLImageElement>('img.chat-pet-spritesheet[src]') ?? [])];
-			return images.length > 1 && images.every(image => image.complete && image.naturalWidth > 0);
-		}, 'The pet and its hat did not finish loading');
-		assertChatPetInScreenshot(context.container);
 	}
 	const { listWidget } = handle;
 	let previousHeight = -1;
@@ -552,21 +509,6 @@ export default defineThemedFixtureGroup({ path: 'sessions/chat/view/' }, {
 		deferPaint: true,
 		expectedVisualDescriptions: ['A generated image fades smoothly into the pinned progress backdrop without fading the progress label or reappearing beneath the row or behind the status pills. The wallpaper remains visible behind the pills.'],
 		render: context => renderStickyProgress(context, { pills: true, background: true, image: true }),
-	}),
-	StickyProgressWithPetAndBackground: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		virtualTime: { enabled: false },
-		deferPaint: true,
-		expectedVisualDescriptions: ['The teal pet and its cowboy hat sit in front of the generated image and progress backdrop, with neither the pet nor progress label faded or cut off. Standard themes fade the backdrop at its top edge; high contrast keeps a solid boundary. The wallpaper remains visible behind the status pills.'],
-		render: context => renderStickyProgress(context, { pills: true, background: true, image: true, pet: true }),
-	}),
-	StickyProgressWithPet: defineComponentFixture({
-		labels: { kind: 'screenshot' },
-		virtualTime: { enabled: false },
-		deferPaint: true,
-		expectedVisualDescriptions: ['Without a wallpaper, the teal pet and its cowboy hat remain above the pinned progress row and floating status controls.'],
-		render: context => renderStickyProgress(context, { pills: true, image: true, pet: true }),
 	}),
 	StickyProgressWithoutPillsWithBackground: defineComponentFixture({
 		labels: { kind: 'screenshot' },

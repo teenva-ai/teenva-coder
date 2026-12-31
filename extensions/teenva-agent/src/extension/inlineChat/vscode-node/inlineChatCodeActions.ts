@@ -6,7 +6,6 @@
 import * as vscode from 'vscode';
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { IIgnoreService } from '../../../platform/ignore/common/ignoreService';
-import { IReviewService } from '../../../platform/review/common/reviewService';
 import { extractImageAttributes } from '../../../util/common/imageUtils';
 import * as path from '../../../util/vs/base/common/path';
 import { Intent } from '../../common/constants';
@@ -26,18 +25,15 @@ export class QuickFixesProvider implements vscode.CodeActionProvider {
 	constructor(
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@IIgnoreService private readonly ignoreService: IIgnoreService,
-		@IReviewService private readonly reviewService: IReviewService,
 	) {
 	}
 
 	private static readonly fixKind = vscode.CodeActionKind.QuickFix.append('copilot');
 	private static readonly explainKind = vscode.CodeActionKind.QuickFix.append('explain').append('copilot');
-	private static readonly reviewKind = vscode.CodeActionKind.RefactorRewrite.append('review').append('copilot');
 
 	static readonly providedCodeActionKinds = [
 		this.fixKind,
 		this.explainKind,
-		this.reviewKind,
 	];
 
 	static getWarningOrErrorDiagnostics(diagnostics: ReadonlyArray<vscode.Diagnostic>): vscode.Diagnostic[] {
@@ -86,15 +82,6 @@ export class QuickFixesProvider implements vscode.CodeActionProvider {
 
 		if (vscode.workspace.getConfiguration('inlineChat').get('affordance') !== 'off') {
 			return codeActions;
-		}
-
-		if (this.reviewService.isCodeFeedbackEnabled() && !activeTextEditor.selection.isEmpty) {
-			const reviewAction = new AICodeAction(vscode.l10n.t('Review'), QuickFixesProvider.reviewKind);
-			reviewAction.command = {
-				title: reviewAction.title,
-				command: 'teenva.agent.chat.review',
-			};
-			codeActions.push(reviewAction);
 		}
 
 		const severeDiagnostics = QuickFixesProvider.getWarningOrErrorDiagnostics(context.diagnostics);

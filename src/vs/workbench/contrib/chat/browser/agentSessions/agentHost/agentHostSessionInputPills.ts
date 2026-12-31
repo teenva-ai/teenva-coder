@@ -896,10 +896,6 @@ export class AgentHostSessionInputPills extends Disposable {
 		pillSources.set(sources, undefined);
 		inputPills.element.classList.add('agent-host-session-input-pills');
 
-		this._register(this._widget.inputPart.registerChatPetHorizontalPlatformProvider({
-			onDidChange: inputPills.onDidChange,
-			getElements: () => inputPills.getPillItemElements(),
-		}));
 		const pillsVisible = observableFromEvent(this, inputPills.onDidChangeVisibility, () => inputPills.visible);
 		this._register(autorun(reader => {
 			const visible = pillsVisible.read(reader);

@@ -25,14 +25,13 @@ import { IChatEndpoint, ICreateEndpointBodyOptions, IEndpointBody } from '../../
 import { APIErrorResponse, ChatCompletion, FilterReason, FinishedCompletionReason, modelsWithoutResponsesContextManagement, openAIContextManagementCompactionType, OpenAIContextManagementResponse, rawMessageToCAPI, TokenLogProb } from '../../networking/common/openai';
 import { IToolDeferralService } from '../../networking/common/toolDeferralService';
 import { sendEngineMessagesTelemetry, sendResponsesApiCompactionTelemetry } from '../../networking/node/chatStream';
-import { IChatWebSocketManager } from '../../networking/node/chatWebSocketManager';
 import { IExperimentationService } from '../../telemetry/common/nullExperimentationService';
 import { ITelemetryService } from '../../telemetry/common/telemetry';
 import { TelemetryData } from '../../telemetry/common/telemetryData';
 import { getVerbosityForModelSync, modelSupportCacheBreakPoints } from '../common/chatModelCapabilities';
 import { rawPartAsCompactionData } from '../common/compactionDataContainer';
 import { rawPartAsPhaseData } from '../common/phaseDataContainer';
-import { getIndexOfStatefulMarker, getStatefulMarkerAndIndex, MISSING_STATEFUL_TOOL_RESULT } from '../common/statefulMarkerContainer';
+import { getStatefulMarkerAndIndex, MISSING_STATEFUL_TOOL_RESULT } from '../common/statefulMarkerContainer';
 import { rawPartAsThinkingEnvelope } from '../common/thinkingDataContainer';
 import { createResponsesStreamDumper } from './responsesApiDebugDump';
 
@@ -58,11 +57,7 @@ export function createResponsesRequestBody(accessor: ServicesAccessor, options: 
 	const compactThreshold = getResponsesApiCompactionThreshold(configService, expService, endpoint);
 	// compaction supported for all the models but works well for codex models and any future models after 5.3
 
-	const webSocketStatefulMarker = resolveWebSocketStatefulMarker(accessor, options, model);
-	// When WebSocket is in use, always defer to the WebSocket marker (which may be
-	// undefined if the connection is new or the summary state changed). Never fall
-	// back to the HTTP marker lookup in that case.
-	const ignoreStatefulMarker = !!options.ignoreStatefulMarker || !!options.useWebSocket;
+	const ignoreStatefulMarker = !!options.ignoreStatefulMarker;
 	const modeChanged = !!options.modeChanged;
 
 	// Tool search: when enabled, split tools into non-deferred (included in the request) and deferred
@@ -138,7 +133,7 @@ export function createResponsesRequestBody(accessor: ServicesAccessor, options: 
 	const supportsCacheBreakpoints = promptCacheBreakpointsEnabled && modelSupportsCacheBreakpoints;
 	const body: IEndpointBody = {
 		model,
-		...rawMessagesToResponseAPI(model, options.messages, ignoreStatefulMarker, webSocketStatefulMarker, {
+		...rawMessagesToResponseAPI(model, options.messages, ignoreStatefulMarker, {
 			toolsMap,
 			shouldLoadToolFromToolSearch,
 			modeChanged,
@@ -293,22 +288,6 @@ interface ResponseStreamEventWithResponseOutput {
 	};
 }
 
-function resolveWebSocketStatefulMarker(accessor: ServicesAccessor, options: ICreateEndpointBodyOptions, modelId: string): string | undefined {
-	if (options.ignoreStatefulMarker || !options.useWebSocket || !options.conversationId) {
-		return undefined;
-	}
-	const wsManager = accessor.get(IChatWebSocketManager);
-	const connectionKey = { conversationId: options.conversationId, modelId, connectionId: options.webSocketConnectionId };
-	// If client-side summarization state changed since the stateful marker
-	// was stored (new summary, or rollback removing a summary), the server's
-	// state no longer matches. Skip the marker so the full history is sent.
-	const connSummarizedAt = wsManager.getSummarizedAtRoundId(connectionKey);
-	if (options.summarizedAtRoundId !== connSummarizedAt) {
-		return undefined;
-	}
-	return wsManager.getStatefulMarker(connectionKey);
-}
-
 interface RawMessagesToResponseAPIOptions {
 	readonly toolsMap?: Map<string, OpenAiFunctionTool>;
 	readonly shouldLoadToolFromToolSearch?: (name: string) => boolean;
@@ -316,7 +295,7 @@ interface RawMessagesToResponseAPIOptions {
 	readonly supportsCacheBreakpoints?: boolean;
 }
 
-function rawMessagesToResponseAPI(modelId: string, messages: readonly Raw.ChatMessage[], ignoreStatefulMarker: boolean, webSocketStatefulMarker: string | undefined, options: RawMessagesToResponseAPIOptions = {}): { input: OpenAI.Responses.ResponseInputItem[]; previous_response_id?: string } {
+function rawMessagesToResponseAPI(modelId: string, messages: readonly Raw.ChatMessage[], ignoreStatefulMarker: boolean, options: RawMessagesToResponseAPIOptions = {}): { input: OpenAI.Responses.ResponseInputItem[]; previous_response_id?: string } {
 	const { toolsMap, shouldLoadToolFromToolSearch, modeChanged = false, supportsCacheBreakpoints = false } = options;
 	const latestCompactionMessageIndex = getLatestCompactionMessageIndex(messages);
 	const latestCompactionMessage = latestCompactionMessageIndex !== undefined ? createCompactionRoundTripMessage(messages[latestCompactionMessageIndex]) : undefined;
@@ -324,13 +303,7 @@ function rawMessagesToResponseAPI(modelId: string, messages: readonly Raw.ChatMe
 	let previousResponseId: string | undefined;
 	let markerIndex: number | undefined;
 
-	if (webSocketStatefulMarker) {
-		// WebSocket path: use the connection's current stateful marker if present in messages
-		markerIndex = getIndexOfStatefulMarker(webSocketStatefulMarker, messages);
-		if (markerIndex !== undefined) {
-			previousResponseId = webSocketStatefulMarker;
-		}
-	} else if (!ignoreStatefulMarker) {
+	if (!ignoreStatefulMarker) {
 		// HTTP path: look up the latest marker for this model from messages
 		const statefulMarkerAndIndex = getStatefulMarkerAndIndex(modelId, messages);
 		if (statefulMarkerAndIndex) {

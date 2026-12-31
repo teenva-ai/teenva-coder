@@ -24,8 +24,8 @@ import { DefaultAgentPrompt } from '../defaultAgentInstructions';
 import { PromptRegistry } from '../promptRegistry';
 import { TeenvaAgentPrompt } from '../teenvaPrompts';
 
-const AGENT_TOOLS = [ToolName.ReadFile, ToolName.FindTextInFiles, ToolName.Codebase, ToolName.ReplaceString, ToolName.MultiReplaceString, ToolName.CreateFile, ToolName.CoreRunInTerminal, ToolName.CoreManageTodoList];
-const ASK_TOOLS = [ToolName.ReadFile, ToolName.FindTextInFiles, ToolName.Codebase];
+const AGENT_TOOLS = [ToolName.ReadFile, ToolName.FindTextInFiles, ToolName.ReplaceString, ToolName.MultiReplaceString, ToolName.CreateFile, ToolName.CoreRunInTerminal, ToolName.CoreManageTodoList];
+const ASK_TOOLS = [ToolName.ReadFile, ToolName.FindTextInFiles];
 
 let disposables: DisposableStore;
 let instantiation: IInstantiationService;
@@ -55,7 +55,7 @@ test('only the Teenva model gets the short prompt, and only while the setting is
 test('it is clearly shorter than the default prompt and the same on every render', async () => {
 	const short = await render(TeenvaAgentPrompt, AGENT_TOOLS);
 	const standard = await render(DefaultAgentPrompt, AGENT_TOOLS);
-	expect(short.length).toBeLessThan(standard.length * 0.75);
+	expect(short.length).toBeLessThan(standard.length * 0.8);
 	expect(await render(TeenvaAgentPrompt, AGENT_TOOLS)).toBe(short);
 });
 

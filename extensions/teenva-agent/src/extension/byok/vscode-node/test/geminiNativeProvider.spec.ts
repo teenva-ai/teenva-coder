@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vscode from 'vscode';
-import { CopilotChatAttr, GenAiAttr, NoopOTelService, resolveOTelConfig } from '../../../../platform/otel/common/index';
+import { CopilotChatAttr, createDefaultOTelConfig, GenAiAttr, NoopOTelService } from '../../../../platform/otel/common/index';
 import type { IOTelService } from '../../../../platform/otel/common/otelService';
 import { CapturingOTelService } from '../../../../platform/otel/common/test/capturingOTelService';
 import { CapturingToken } from '../../../../platform/requestLogger/common/capturingToken';
@@ -95,8 +95,6 @@ function createRequestLogger(): IRequestLogger {
 		addEntry: () => undefined,
 		onDidChangeRequests: didChangeEmitter.event,
 		getRequests: () => [],
-		enableWorkspaceEditTracing: () => undefined,
-		disableWorkspaceEditTracing: () => undefined,
 	} as unknown as IRequestLogger;
 }
 
@@ -122,7 +120,7 @@ describe('GeminiNativeBYOKLMProvider', () => {
 			new TestLogService(),
 			createRequestLogger(),
 			new NullTelemetryService(),
-			otel ?? new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+			otel ?? new NoopOTelService(createDefaultOTelConfig()),
 		);
 		const model = {
 			id: 'gemini-2.0-flash',
@@ -203,7 +201,7 @@ describe('GeminiNativeBYOKLMProvider', () => {
 		});
 
 		const telemetry = new RecordingTelemetryService();
-		const provider = new GeminiNativeBYOKLMProvider(undefined, createStorageService(), new TestLogService(), createRequestLogger(), telemetry, new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })));
+		const provider = new GeminiNativeBYOKLMProvider(undefined, createStorageService(), new TestLogService(), createRequestLogger(), telemetry, new NoopOTelService(createDefaultOTelConfig()));
 		const model = {
 			id: 'gemini-2.0-flash',
 			name: 'Gemini 2.0 Flash',
@@ -270,7 +268,7 @@ describe('GeminiNativeBYOKLMProvider', () => {
 			new TestLogService(),
 			createRequestLogger(),
 			new NullTelemetryService(),
-			new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+			new NoopOTelService(createDefaultOTelConfig()),
 		);
 		const tokenSource = new vscode.CancellationTokenSource();
 		try {
@@ -306,7 +304,7 @@ describe('GeminiNativeBYOKLMProvider', () => {
 	it.skip('throws a clear error when no API key is configured (no silent return)', async () => {
 		const { GeminiNativeBYOKLMProvider } = await import('../geminiNativeProvider');
 		const storage = createStorageService({ getAPIKey: vi.fn().mockResolvedValue(undefined) });
-		const provider = new GeminiNativeBYOKLMProvider(undefined, storage, new TestLogService(), createRequestLogger(), new NullTelemetryService(), new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })));
+		const provider = new GeminiNativeBYOKLMProvider(undefined, storage, new TestLogService(), createRequestLogger(), new NullTelemetryService(), new NoopOTelService(createDefaultOTelConfig()));
 
 		const model: vscode.LanguageModelChatInformation = {
 			id: 'gemini-2.0-flash',

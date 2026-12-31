@@ -7,18 +7,12 @@ import assert from 'assert';
 import { CancellationToken } from '../../../../../../base/common/cancellation.js';
 import { Codicon } from '../../../../../../base/common/codicons.js';
 import { Emitter } from '../../../../../../base/common/event.js';
-import { URI } from '../../../../../../base/common/uri.js';
 import { upcastPartial } from '../../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
-import { createModelRouterModelMeta } from '../../../../../../platform/agentHost/common/modelRouter.js';
-import { agentHostConnectionKinds } from '../../../../../../platform/agentHost/test/common/testAgentHostResourceUriMappers.js';
 import { PolicyState, SessionModelInfo } from '../../../../../../platform/agentHost/common/state/sessionState.js';
-import { withAgentModelAutoTierPromotionsMeta, withAgentModelAutoTiersMeta, withAgentModelFusionMeta, withAgentModelRouterRoutesMeta, withAgentModelRouterSwitchingMeta, type IAgentModelAutoTierPromotion, type IAgentModelRouterRoute } from '../../../../../../platform/agentHost/common/meta/agentModelMeta.js';
-import { createLocalModelRowMeta } from '../../../../../../platform/agentHost/common/meta/localModelStatus.js';
 import { withAgentManagedModelDefaults, withAgentModelConfigurationDefaults } from '../../../../../../platform/agentHost/common/meta/agentModelConfigurationMeta.js';
 import { ILanguageModelChatMetadata } from '../../../common/languageModels.js';
 import { AgentHostLanguageModelProvider } from '../../../browser/agentSessions/agentHost/agentHostLanguageModelProvider.js';
-import { AgentHostModelRouterStatusService, getModelRouterModelSourceId } from '../../../browser/agentSessions/agentHost/agentHostModelRouterStatusService.js';
 
 suite('AgentHostLanguageModelProvider', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
@@ -55,46 +49,6 @@ suite('AgentHostLanguageModelProvider', () => {
 			{ keys: undefined, default: 'high', readOnly: true, managed: undefined },
 		]);
 	});
-	for (const kind of agentHostConnectionKinds) {
-		test(`a model router's row carries its file when it has one, its routes and whether it switches, and a host that sends only its file still gets a router row: ${kind.name}`, async () => {
-			// The routers this window registers with the host, and their files on this machine.
-			const registered = store.add(new AgentHostModelRouterStatusService());
-			const provider = store.add(new AgentHostLanguageModelProvider('agent-host-teenva', 'teenva', undefined, uri => kind.resourceUris.fromAgentHost(uri), registered));
-			const file = URI.file('/routers/daily.model-router.yaml');
-			const localFile = URI.file('/home/.agents/model-routers/review.model-router.yaml');
-			// As it arrives over the wire.
-			const wire = (meta: Record<string, unknown> | undefined) => JSON.parse(JSON.stringify(meta));
-			const routes: IAgentModelRouterRoute[] = [{ name: 'build', model: 'Claude Opus 5.5', effort: 'high', contextTokens: 1_000_000 }, { model: 'Claude Haiku 5.5' }];
-			const row = createModelRouterModelMeta('A router.', file);
-			provider.updateModels([
-				// A router is one by what its row carries, not by how this host names it.
-				makeModel('opaque-router-id', wire(withAgentModelRouterSwitchingMeta(withAgentModelRouterRoutesMeta(row, routes), 'auto'))),
-				makeModel('router-from-a-host-that-sends-only-its-file', wire(row)),
-				// A router a client registered with the host has no file there.
-				makeModel('router-a-client-registered', wire(withAgentModelRouterRoutesMeta(createModelRouterModelMeta('A router.', undefined), routes))),
-				// One this window registers has its file on this machine, once the window read it.
-				{ ...makeModel('router-this-window-registered', wire(createModelRouterModelMeta('A router.', undefined))), modelSourceId: getModelRouterModelSourceId('teenva', 'review') },
-				// A way of switching this window does not know is not shown.
-				makeModel('router-from-a-newer-host', wire({ ...row, 'vscode.chat.modelRouterSwitching': 'mid-turn' })),
-				makeModel('not-a-router'),
-			]);
-			const read = async () => (await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None)).map(({ metadata }) => [metadata.id, metadata.detailsResource && URI.revive(metadata.detailsResource).toString(), metadata.modelRouterRoutes, metadata.modelRouterSwitching]);
-			const beforeItsFileIsRead = (await read()).find(([id]) => id === 'router-this-window-registered');
-			let changes = 0;
-			store.add(provider.onDidChange(() => changes++));
-			registered.setRegistered(new Set(), new Map([['review', localFile]]));
-			const clientFile = kind.toClient(file).toString();
-			assert.deepStrictEqual({ beforeItsFileIsRead, changes }, { beforeItsFileIsRead: ['router-this-window-registered', undefined, [], undefined], changes: 1 });
-			assert.deepStrictEqual(await read(), [
-				['opaque-router-id', clientFile, routes, 'auto'],
-				['router-from-a-host-that-sends-only-its-file', clientFile, [], undefined],
-				['router-a-client-registered', undefined, routes, undefined],
-				['router-this-window-registered', localFile.toString(), [], undefined],
-				['router-from-a-newer-host', clientFile, [], undefined],
-				['not-a-router', undefined, undefined, undefined],
-			]);
-		});
-	}
 
 	test('announces the first models, even none, and later only models that changed', () => {
 		const provider = createProvider();
@@ -265,38 +219,9 @@ suite('AgentHostLanguageModelProvider', () => {
 		});
 	});
 
-	test('groups native autoTier without inventing a default or losing fast', async () => {
-		const provider = createProvider();
-		provider.updateModels([{
-			...makeModel('auto'),
-			configSchema: {
-				type: 'object', properties: {
-					autoTier: { type: 'string', title: 'Auto tier', enum: ['default', 'efficiency', 'balance', 'intelligence', 'fast'] },
-					contextTier: { type: 'string', title: 'Context', enum: ['default', 'long_context'] },
-				}
-			},
-		}]);
-		const [model] = await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None);
-		const properties = model.metadata.configurationSchema!.properties!;
-		assert.deepStrictEqual({
-			tier: { group: properties.autoTier.group, values: properties.autoTier.enum, default: properties.autoTier.default },
-			context: properties.contextTier.group,
-		}, {
-			tier: { group: 'navigation', values: ['default', 'efficiency', 'balance', 'intelligence', 'fast'], default: undefined },
-			context: 'tokens',
-		});
-	});
-
-	test('groups the Auto routing-profile picker where thinking level renders for other models', async () => {
+	test('groups thinking level and context size config keys', async () => {
 		const provider = createProvider();
 		provider.updateModels([
-			{
-				...makeModel('auto'),
-				configSchema: {
-					type: 'object',
-					properties: { tier: { type: 'string', title: 'Optimize for', enum: ['efficiency', 'balance', 'intelligence'], default: 'balance' } },
-				},
-			},
 			{
 				...makeModel('gpt-5'),
 				configSchema: {
@@ -314,8 +239,6 @@ suite('AgentHostLanguageModelProvider', () => {
 		assert.deepStrictEqual(
 			infos.map(info => Object.fromEntries(Object.entries(info.metadata.configurationSchema?.properties ?? {}).map(([key, property]) => [key, property.group]))),
 			[
-				// The Auto model has no thinking level, so its profile takes that slot.
-				{ tier: 'navigation' },
 				{ thinkingLevel: 'navigation', contextSize: 'tokens', somethingElse: undefined },
 			]
 		);
@@ -414,129 +337,13 @@ suite('AgentHostLanguageModelProvider', () => {
 		assert.deepStrictEqual({ autoPricing: auto?.metadata.pricing, autoMultiplier: auto?.metadata.multiplierNumeric, concretePricing: concrete?.metadata.pricing }, {
 			autoPricing: undefined, autoMultiplier: undefined, concretePricing: '2x',
 		});
-		// The picker describes the discount from `autoModelDiscountPercent`, alongside Auto's tiers.
+		// The picker describes the discount from `autoModelDiscountPercent`.
 		assert.strictEqual(auto?.metadata.tooltip, ILanguageModelChatMetadata.getAutoModelDescription());
 
 		// Concrete models get neither the discount detail nor the Auto tooltip.
 		assert.strictEqual(concrete?.metadata.detail, undefined);
 		assert.strictEqual(concrete?.metadata.tooltip, undefined);
 		assert.strictEqual(concrete?.metadata.autoModelDiscountPercent, undefined);
-	});
-
-	test('presents Auto as Fusion only when its host marks it so', async () => {
-		const provider = createProvider();
-		provider.updateModels([
-			{ ...makeModel('auto', withAgentModelFusionMeta(undefined)), name: 'Copilot Fusion' },
-			{ ...makeModel('gpt-5', withAgentModelFusionMeta(undefined)) },
-		]);
-		const infos = await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None);
-		const fusionOf = async (meta?: Record<string, unknown>) => {
-			const host = createProvider();
-			host.updateModels([makeModel('auto', meta)]);
-			return (await host.provideLanguageModelChatInfo(undefined, CancellationToken.None))[0].metadata.autoModelFusion;
-		};
-		assert.deepStrictEqual({
-			models: infos.map(m => ({ name: m.metadata.name, fusion: m.metadata.autoModelFusion, detail: m.metadata.detail, tooltip: m.metadata.tooltip })),
-			plain: await fusionOf(),
-			malformed: [await fusionOf({ 'vscode.chat.fusion': true }), await fusionOf({ 'vscode.chat.fusion': 'fusion' })],
-		}, {
-			models: [
-				{ name: 'Copilot Fusion', fusion: true, detail: undefined, tooltip: 'Copilot Fusion selects a single model or orchestrates multiple models to complete your task. [Learn more](https://aka.ms/vscode-copilot-fusion)' },
-				{ name: 'gpt-5', fusion: undefined, detail: undefined, tooltip: undefined },
-			],
-			plain: undefined,
-			malformed: [undefined, undefined],
-		});
-	});
-
-	test('carries the tier Fusion\'s host pins for inline chat, only on Fusion and only when well-formed', async () => {
-		const inlineTierOf = async (id: string, meta: Record<string, unknown> | undefined) => {
-			const host = createProvider();
-			host.updateModels([makeModel(id, meta)]);
-			return (await host.provideLanguageModelChatInfo(undefined, CancellationToken.None))[0].metadata.autoModelFusionInlineChatTier;
-		};
-		assert.deepStrictEqual({
-			pinned: await inlineTierOf('auto', withAgentModelFusionMeta(undefined, 'fast')),
-			notPinned: await inlineTierOf('auto', withAgentModelFusionMeta(undefined)),
-			notAuto: await inlineTierOf('gpt-5', withAgentModelFusionMeta(undefined, 'fast')),
-			malformed: await inlineTierOf('auto', { 'vscode.chat.fusion': { inlineChatTier: 1 } }),
-		}, { pinned: 'fast', notPinned: undefined, notAuto: undefined, malformed: undefined });
-	});
-
-	test('lists the provider\'s unavailable Auto tiers as disabled entries in the provider\'s order', async () => {
-		const tierOf = async (model: SessionModelInfo) => {
-			const host = createProvider();
-			host.updateModels([model]);
-			const property = (await host.provideLanguageModelChatInfo(undefined, CancellationToken.None))[0].metadata.configurationSchema?.properties?.tier;
-			return { enum: property?.enum, labels: property?.enumItemLabels, descriptions: property?.enumDescriptions, disabled: property?.enumItemDisabled, default: property?.default };
-		};
-		const configSchema: SessionModelInfo['configSchema'] = {
-			type: 'object',
-			properties: { tier: { type: 'string', title: 'Optimize for', enum: ['balance', 'hydrafusion'], enumLabels: ['Balance', 'High'], enumDescriptions: ['', 'Fusion'], default: 'balance' } },
-		};
-		const meta = withAgentModelAutoTiersMeta(undefined, {
-			tiers: [
-				{ id: 'balance', label: 'Balance', enabled: true },
-				{ id: 'premium', label: 'Premium', enabled: false },
-				{ id: 'hydrafusion', label: 'High', enabled: true },
-				{ id: 'hydrafusion-max', label: 'Max', enabled: false, message: 'This tier requires models that the user does not have access to.' },
-			],
-		});
-
-		assert.deepStrictEqual({
-			withUnavailable: await tierOf({ ...makeModel('auto', meta), configSchema }),
-			plain: await tierOf({ ...makeModel('auto'), configSchema }),
-			notAuto: await tierOf({ ...makeModel('gpt-5', meta), configSchema }),
-			allUnavailable: await tierOf({
-				...makeModel('auto', withAgentModelAutoTiersMeta(undefined, { tiers: [{ id: 'balance', label: 'Balance', enabled: false, message: 'Paused' }, { id: 'hydrafusion-max', label: 'Max', enabled: false }] })),
-				configSchema: { type: 'object', properties: { tier: { type: 'string', title: 'Optimize for', enum: [] } } },
-			}),
-		}, {
-			withUnavailable: {
-				enum: ['balance', 'premium', 'hydrafusion', 'hydrafusion-max'],
-				labels: ['Balance', 'Premium', 'High', 'Max'],
-				descriptions: ['', '', 'Fusion', 'This tier requires models that the user does not have access to.'],
-				disabled: [false, true, false, true],
-				default: 'balance',
-			},
-			plain: { enum: ['balance', 'hydrafusion'], labels: ['Balance', 'High'], descriptions: ['', 'Fusion'], disabled: undefined, default: 'balance' },
-			notAuto: { enum: ['balance', 'hydrafusion'], labels: ['Balance', 'High'], descriptions: ['', 'Fusion'], disabled: undefined, default: 'balance' },
-			allUnavailable: { enum: ['balance', 'hydrafusion-max'], labels: ['Balance', 'Max'], descriptions: ['Paused', ''], disabled: [true, true], default: undefined },
-		});
-	});
-
-	test('Fusion\'s discount comes only from the service\'s running tier promotions, never from Auto\'s own discount', async () => {
-		const day = 24 * 60 * 60 * 1000;
-		const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
-		const configSchema: SessionModelInfo['configSchema'] = {
-			type: 'object',
-			properties: { tier: { type: 'string', title: 'Effort Level', enum: ['balance', 'hydrafusion'], default: 'balance' } },
-		};
-		const running = { id: 'launch', message: 'Get 30% off', discountPercent: 30, tierIds: ['balance', 'hydrafusion', 'hydrafusion-max'], startsAt: iso(-day), endsAt: iso(day), showBanner: true };
-		const presented = async (fusion: boolean, promotions: IAgentModelAutoTierPromotion[]) => {
-			const provider = createProvider();
-			let meta = withAgentModelAutoTierPromotionsMeta({ discountPercent: 10 }, promotions);
-			meta = fusion ? withAgentModelFusionMeta(meta) : meta;
-			provider.updateModels([{ ...makeModel('auto', meta), configSchema }]);
-			const { metadata } = (await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None))[0];
-			return { detail: metadata.detail, discount: metadata.autoModelDiscountPercent, promotions: metadata.autoModelTierPromotions?.map(promotion => promotion.id) };
-		};
-
-		assert.deepStrictEqual({
-			running: await presented(true, [running]),
-			upcoming: await presented(true, [{ ...running, startsAt: iso(day), endsAt: iso(2 * day) }]),
-			ended: await presented(true, [{ ...running, startsAt: iso(-2 * day), endsAt: iso(-day) }]),
-			oneTier: await presented(true, [{ ...running, tierIds: ['hydrafusion'] }]),
-			none: await presented(true, []),
-			notFusion: await presented(false, [running]),
-		}, {
-			running: { detail: '30% discount', discount: undefined, promotions: ['launch'] },
-			upcoming: { detail: undefined, discount: undefined, promotions: undefined },
-			ended: { detail: undefined, discount: undefined, promotions: undefined },
-			oneTier: { detail: undefined, discount: undefined, promotions: ['launch'] },
-			none: { detail: undefined, discount: undefined, promotions: undefined },
-			notFusion: { detail: '10% discount', discount: 10, promotions: undefined },
-		});
 	});
 
 	test('shows the Auto tooltip but no detail when there is no positive discount', async () => {
@@ -555,24 +362,6 @@ suite('AgentHostLanguageModelProvider', () => {
 		auto = (await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None)).find(m => m.metadata.id === 'auto');
 		assert.strictEqual(auto?.metadata.detail, undefined, 'discountPercent 0 → no detail');
 		assert.strictEqual(auto?.metadata.autoModelDiscountPercent, undefined);
-	});
-
-	test('tags HydraFusion models as research previews and describes their routing', async () => {
-		const provider = createProvider();
-		provider.updateModels([
-			{ ...makeModel('hydrafusion'), name: 'HydraFusion' },
-			{ ...makeModel('hydrafusion-max'), name: 'HydraFusion Max' },
-			{ ...makeModel('gpt-5') },
-			{ ...makeModel('hydrafusion-max'), provider: 'claude', name: 'Other' },
-		]);
-
-		const infos = await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None);
-		assert.deepStrictEqual(infos.map(m => [m.metadata.id, m.metadata.detail, m.metadata.tooltip]), [
-			['hydrafusion', 'Research preview', 'HydraFusion routes the first eligible turn and may use multiple models.'],
-			['hydrafusion-max', 'Research preview', 'HydraFusion Max routes the first eligible turn and may use multiple models.'],
-			['gpt-5', undefined, undefined],
-			['hydrafusion-max', undefined, undefined],
-		]);
 	});
 
 	test('carries picker category, price category, and promo from model metadata', async () => {
@@ -827,18 +616,6 @@ suite('AgentHostLanguageModelProvider', () => {
 		});
 	});
 
-	test('a model router keeps its description, with its warning beside it', async () => {
-		const provider = createProvider();
-		provider.updateModels([makeModel('router', { ...createModelRouterModelMeta('A router.', URI.file('/routers/daily.model-router.yaml')), rowWarning: 'Route 2 (gone) is skipped.' })]);
-
-		const metadata = (await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None))[0].metadata;
-		assert.deepStrictEqual({ tooltip: metadata.tooltip, statusIcon: metadata.statusIcon?.id, warningText: metadata.warningText }, {
-			tooltip: 'A router.',
-			statusIcon: Codicon.warning.id,
-			warningText: { modelRouter: 'Route 2 (gone) is skipped.' },
-		});
-	});
-
 	test('derives the picker group from the model-id prefix, not the harness provider', async () => {
 		const provider = createProvider();
 		// The agent host reports every model under the harness provider (`teenva`);
@@ -869,23 +646,6 @@ suite('AgentHostLanguageModelProvider', () => {
 
 		const info = (await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None))[0];
 		assert.strictEqual(info.metadata.modelGroup, undefined);
-	});
-
-	test('groups on-device direct rows under the harness, not their sentinel provider prefix', async () => {
-		const provider = createProvider();
-		// The rows are published as `vscode-on-device/<alias>` with `_meta["vscode.localModel"]`.
-		provider.updateModels([
-			{ id: 'vscode-on-device/MAI-Code-1.1-Flash', provider: 'teenva', name: 'Example Flash 1.0', _meta: createLocalModelRowMeta({ familyId: 'mai-code-1.1-flash-local', contentId: 'c1', active: true }) },
-			{ id: 'vscode-on-device/Qwen-Coder', provider: 'teenva', name: 'Qwen Coder' },
-			{ id: 'openai/gpt-5-nano', provider: 'teenva', name: 'GPT-5 nano' },
-		]);
-
-		const infos = await provider.provideLanguageModelChatInfo(undefined, CancellationToken.None);
-		assert.deepStrictEqual(Object.fromEntries(infos.map(m => [m.metadata.id, m.metadata.modelGroup])), {
-			'vscode-on-device/MAI-Code-1.1-Flash': { id: 'teenva' },
-			'vscode-on-device/Qwen-Coder': { id: 'teenva' },
-			'openai/gpt-5-nano': { id: 'openai' },
-		});
 	});
 
 	test('keeps duplicate Codex model names distinct and provider scoped', async () => {

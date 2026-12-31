@@ -6,20 +6,7 @@
 import { isObject } from '../../../base/common/types.js';
 import { localize } from '../../../nls.js';
 import { createSchema, schemaProperty } from './agentHostSchema.js';
-import { getLocalModelSafetyDisclosure } from './localModel.js';
 import { reasoningEffortLevels } from './reasoningEffort.js';
-
-export const COPILOT_HYDRA_FUSION_MODEL_ID = 'hydrafusion';
-/** The runtime's HydraFusion Max model, which it only offers with HydraFusion v2 (`HYDRAFUSION_PLAN_V2`). */
-export const COPILOT_HYDRA_FUSION_MAX_MODEL_ID = 'hydrafusion-max';
-
-/** The runtime's HydraFusion routing models, which users see as Teenva AI Fusion's High and Max effort levels, in that order. */
-export const COPILOT_HYDRA_FUSION_MODEL_IDS: readonly string[] = [COPILOT_HYDRA_FUSION_MODEL_ID, COPILOT_HYDRA_FUSION_MAX_MODEL_ID];
-
-/** Whether the model id names one of the runtime's HydraFusion routing models. */
-export function isCopilotHydraFusionModelId(modelId: string | undefined): boolean {
-	return modelId !== undefined && COPILOT_HYDRA_FUSION_MODEL_IDS.includes(modelId);
-}
 
 /**
  * Root-config keys consumed exclusively by the Copilot CLI provider
@@ -64,11 +51,6 @@ export const enum CopilotCliConfigKey {
 	ExecutionSubagentDefaultControlled = 'executionSubagentDefaultControlled',
 	/** Whether the workbench model value is controlled by its configuration default. */
 	ExecutionSubagentModelDefaultControlled = 'executionSubagentModelDefaultControlled',
-	/** Enable the SDK cross-session store and Chronicle commands. */
-	LocalIndexEnabled = 'localIndexEnabled',
-	SessionSyncEnabled = 'sessionSyncEnabled',
-	SessionSyncPolicy = 'sessionSyncPolicy',
-	SessionSyncExcludeRepositories = 'sessionSyncExcludeRepositories',
 	/** Apply Opus 4.8-tuned system-prompt overrides on Opus 4.8 models. Off by default. */
 	Opus48Prompt = 'opus48Prompt',
 	/** Runtime adaptive Anthropic prompt-cache arm for Copilot SDK sessions; empty uses the runtime default. */
@@ -77,8 +59,6 @@ export const enum CopilotCliConfigKey {
 	CompactionAtRunEnd = 'compactionAtRunEnd',
 	/** Runtime context management variant for Copilot SDK sessions; empty uses the runtime default. */
 	ContextManagementVariant = 'contextManagementVariant',
-	/** Send recent user messages to CAPI so HydraFusion scores short follow-ups in context. Off by default. */
-	HydraFusionHistoryScoring = 'hydraFusionHistoryScoring',
 	/** Offer the runtime's client-side `run_program` tool for programmatic tool calling. Off by default. */
 	ProgrammaticToolCalling = 'programmaticToolCalling',
 	/** Run the runtime's purpose-built secret detection model in `/security-review`. Off by default. */
@@ -97,18 +77,8 @@ export const enum CopilotCliConfigKey {
 	MemoryModeDefaultControlled = 'memoryModeDefaultControlled',
 	/** Character budget for skill descriptions included in the Copilot SDK system message. */
 	SkillCharBudget = 'skillCharBudget',
-	/** Override Auto's "Optimize for" preference. */
-	AutoModeTierOverride = 'autoModeTierOverride',
 	/** Per-model capability overrides (family aliases) keyed by model id. */
 	ModelCapabilityOverrides = 'modelCapabilityOverrides',
-	/** Opt-in for on-device models (`chat.copilot.localModel.enabled`). Startup key; off by default. */
-	LocalModelEnabled = 'localModelEnabled',
-	/** Whether Auto may route to the active on-device model. Read live at dispatch. */
-	LocalModelUseInAuto = 'localModelUseInAuto',
-	/** Absolute path to the user's `llama-server`; empty means there is no llama.cpp to run. */
-	LocalModelLlamaServerPath = 'localModelLlamaServerPath',
-	/** Account-dependent part of the on-device gate, computed by the workbench: preview features allowed, signed in, AI features enabled. */
-	LocalModelAccountGate = 'localModelAccountGate',
 	/** Whether Copilot adds its `Co-authored-by` trailer to the commits it creates. On by default. */
 	IncludeCoAuthoredBy = 'includeCoAuthoredBy',
 	/** Ask in chat for the answers that `sudo -A`, `ssh`, and `git` prompts in agent shell commands need. Off by default. */
@@ -177,8 +147,6 @@ export const AgentHostCopilotExecutionSubagentModelSettingId = 'chat.agentHost.c
 
 export const DEFAULT_COPILOT_EXECUTION_SUBAGENT_MODEL = 'gpt-5.6-luna';
 
-export const CopilotLocalIndexEnabledSettingId = 'teenva.agent.chat.localIndex.enabled';
-
 export const AgentHostOpus48PromptEnabledSettingId = 'chat.agentHost.opus48Prompt.enabled';
 
 export const CopilotAdaptivePromptCacheVariantSettingId = 'chat.copilot.adaptivePromptCache.variant';
@@ -190,8 +158,6 @@ export const CopilotCompactionAtRunEndEnabledSettingId = 'chat.copilot.compactio
 
 export const CopilotContextManagementVariantSettingId = 'chat.copilot.contextManagement.variant';
 
-export const CopilotHydraFusionHistoryScoringEnabledSettingId = 'chat.copilot.hydraFusion.historyScoring.enabled';
-
 export const CopilotProgrammaticToolCallingEnabledSettingId = 'chat.copilot.programmaticToolCalling.enabled';
 
 export const CopilotSecurityReviewSecretDetectionEnabledSettingId = 'chat.copilot.securityReview.secretDetection.enabled';
@@ -199,12 +165,6 @@ export const CopilotSecurityReviewSecretDetectionEnabledSettingId = 'chat.copilo
 export const CopilotCodeReviewAgentEnabledSettingId = 'chat.copilot.codeReviewAgent.enabled';
 
 export const AgentHostCopilotProgressUpdatesPromptSettingId = 'chat.agentHost.copilot.progressUpdatesPrompt.enabled';
-
-/**
- * Root config key that hosts before Auto's tiers always came from the Copilot service read to launch the runtime
- * with `DYNAMIC_AUTO_TIERS`. Current hosts always do; clients keep sending `true` so older hosts present Auto the same way.
- */
-export const LegacyDynamicAutoTiersConfigKey = 'dynamicAutoTiers';
 
 export const AgentHostCopilotLocalMemoryEnabledSettingId = 'chat.copilot.memory.local.enabled';
 
@@ -214,8 +174,6 @@ export const copilotMemoryModeValues = ['system-prompt', 'user-prompt'] as const
 export type CopilotMemoryMode = typeof copilotMemoryModeValues[number];
 
 export const CopilotSkillCharBudgetSettingId = 'chat.copilot.skillCharBudget';
-
-export const CopilotAutoModeTierOverrideSettingId = 'teenva.agent.chat.autoModeTierOverride';
 
 export const AgentHostCopilotModelCapabilityOverridesSettingId = 'chat.agentHost.copilot.modelCapabilityOverrides';
 
@@ -424,31 +382,6 @@ export const copilotCliConfigSchema = createSchema({
 		description: localize('agentHost.config.executionSubagentModelDefaultControlled.description', "Whether the workbench execution subagent model setting has no explicit override. Used only to gate setting experiment telemetry."),
 		default: false,
 	}),
-	[CopilotCliConfigKey.LocalIndexEnabled]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.localIndexEnabled.title', "Local Session Index"),
-		description: localize('agentHost.config.localIndexEnabled.description', "Whether Teenva AI SDK sessions use the local cross-session store for Chronicle indexing and retrieval."),
-		default: true,
-	}),
-	[CopilotCliConfigKey.SessionSyncEnabled]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.sessionSync.title', "Session Sync"),
-		description: localize('agentHost.config.sessionSync.description', "Sync eligible Teenva AI conversations to GitHub for read-only access."),
-		default: false,
-	}),
-	[CopilotCliConfigKey.SessionSyncPolicy]: schemaProperty<'enabled' | 'disabled' | 'unmanaged'>({
-		type: 'string',
-		enum: ['enabled', 'disabled', 'unmanaged'],
-		title: localize('agentHost.config.sessionSyncPolicy.title', "Session Sync Policy"),
-		readOnly: true,
-	}),
-	[CopilotCliConfigKey.SessionSyncExcludeRepositories]: schemaProperty<string[]>({
-		type: 'array',
-		items: { type: 'string', title: localize('agentHost.config.sessionSyncExclusions.item', "Repository Pattern") },
-		title: localize('agentHost.config.sessionSyncExclusions.title', "Session Sync Repository Exclusions"),
-		description: localize('agentHost.config.sessionSyncExclusions.description', "Repositories excluded from Teenva AI session sync."),
-		default: [],
-	}),
 	[CopilotCliConfigKey.Opus48Prompt]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.opus48Prompt.title', "Opus 4.8 Agent Prompt"),
@@ -472,12 +405,6 @@ export const copilotCliConfigSchema = createSchema({
 		title: localize('agentHost.config.contextManagementVariant.title', "Context Management Variant"),
 		description: localize('agentHost.config.contextManagementVariant.description', "Selects an experimental context management variant for Teenva AI SDK sessions. Empty uses the runtime default."),
 		default: '',
-	}),
-	[CopilotCliConfigKey.HydraFusionHistoryScoring]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.hydraFusionHistoryScoring.title', "HydraFusion History Scoring"),
-		description: localize('agentHost.config.hydraFusionHistoryScoring.description', "When enabled, Teenva AI SDK sessions using HydraFusion send the previous user messages with each routing request, so short follow-ups such as \"go ahead\" are scored in the context of the task instead of on their own."),
-		default: false,
 	}),
 	[CopilotCliConfigKey.ProgrammaticToolCalling]: schemaProperty<boolean>({
 		type: 'boolean',
@@ -538,12 +465,6 @@ export const copilotCliConfigSchema = createSchema({
 		description: localize('agentHost.config.skillCharBudget.description', "Maximum number of characters available for skill descriptions in the Teenva AI SDK system message."),
 		default: DEFAULT_COPILOT_SKILL_CHAR_BUDGET,
 	}),
-	[CopilotCliConfigKey.AutoModeTierOverride]: schemaProperty<string>({
-		type: 'string',
-		title: localize('agentHost.config.autoModeTierOverride.title', "Auto Optimize for Override"),
-		description: localize('agentHost.config.autoModeTierOverride.description', "Overrides Auto's \"Optimize for\" preference. Accepts efficiency, balance, or intelligence. Applied when a session is created or resumed and when its model changes. Empty or unsupported values use the picker or service defaults."),
-		default: '',
-	}),
 	[CopilotCliConfigKey.ModelCapabilityOverrides]: schemaProperty<CopilotCliModelCapabilityOverrides>({
 		type: 'object',
 		title: localize('agentHost.config.modelCapabilityOverrides.title', "Model Capability Overrides"),
@@ -594,30 +515,6 @@ export const copilotCliConfigSchema = createSchema({
 			},
 		},
 		default: {},
-	}),
-	[CopilotCliConfigKey.LocalModelEnabled]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.localModelEnabled.title', "On-Device Models"),
-		description: localize('agentHost.config.localModelEnabled.description', "When enabled, Teenva AI SDK sessions can download and run on-device models. Changing this setting restarts the Teenva AI SDK client after active turns finish."),
-		default: false,
-	}),
-	[CopilotCliConfigKey.LocalModelUseInAuto]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.localModelUseInAuto.title', "Use On-Device Model in Auto"),
-		description: localize('agentHost.config.localModelUseInAuto.description', "When enabled, Auto can route turns to the active on-device model, with cloud fallback. {0}", getLocalModelSafetyDisclosure()),
-		default: false,
-	}),
-	[CopilotCliConfigKey.LocalModelLlamaServerPath]: schemaProperty<string>({
-		type: 'string',
-		title: localize('agentHost.config.localModelLlamaServerPath.title', "llama-server Path"),
-		description: localize('agentHost.config.localModelLlamaServerPath.description', "Absolute path to the llama-server executable that serves on-device models. Teenva Coder doesn't install llama.cpp."),
-		default: '',
-	}),
-	[CopilotCliConfigKey.LocalModelAccountGate]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.localModelAccountGate.title', "On-Device Models Allowed for Account"),
-		description: localize('agentHost.config.localModelAccountGate.description', "Whether the signed-in account allows on-device models. Set by the client."),
-		default: false,
 	}),
 	[CopilotCliConfigKey.IncludeCoAuthoredBy]: schemaProperty<boolean>({
 		type: 'boolean',

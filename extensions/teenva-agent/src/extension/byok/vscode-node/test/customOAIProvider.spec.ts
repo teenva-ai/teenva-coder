@@ -6,7 +6,6 @@
 import { Raw } from '@vscode/prompt-tsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as vscode from 'vscode';
-import { BlockedExtensionService, IBlockedExtensionService } from '../../../../platform/chat/common/blockedExtensionService';
 import { IChatMLFetcher } from '../../../../platform/chat/common/chatMLFetcher';
 import { ChatFetchResponseType, ChatLocation } from '../../../../platform/chat/common/commonTypes';
 import { IEndpointProvider } from '../../../../platform/endpoint/common/endpointProvider';
@@ -159,7 +158,6 @@ describe('Custom OpenAI reasoning replay through the tool loop', () => {
 		services.set(IFetcherService, fetcher);
 		services.set(IEndpointProvider, endpointProvider);
 		services.define(IChatMLFetcher, new SyncDescriptor(ChatMLFetcherImpl));
-		services.define(IBlockedExtensionService, new SyncDescriptor(BlockedExtensionService));
 		const accessor = disposables.add(services.createTestingAccessor());
 		const instantiation = accessor.get(IInstantiationService);
 		const storage: IBYOKStorageService = {

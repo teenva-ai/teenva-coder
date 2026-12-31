@@ -1307,7 +1307,7 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	width: 100%;
 	height: 100%;
 	box-sizing: border-box;
-	/* Above what the chat layers over its content, such as its sticky scroll, its pet and its scroll-down button, which the drop covers too. */
+	/* Above what the chat layers over its content, such as its sticky scroll and its scroll-down button, which the drop covers too. */
 	z-index: 20;
 
 	display: none;
@@ -2750,8 +2750,7 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	opacity: 1;
 }
 
-.chat-notification-widget .chat-warning-codicon .codicon-warning,
-.chat-quota-error-widget .codicon-warning {
+.chat-notification-widget .chat-warning-codicon .codicon-warning {
 	color: var(--vscode-notificationsWarningIcon-foreground) !important;
 	/* Have to override default styles which apply to all lists */
 }
@@ -3776,7 +3775,6 @@ have to be updated for changes to the rules above, or to support more deeply nes
 .chat-notification-widget,
 .chat-summary-list,
 .chat-used-context-list,
-.chat-quota-error-widget,
 .chat-rate-limited-widget {
 	border: var(--vscode-strokeThickness) solid var(--vscode-chat-requestBorder);
 	border-radius: var(--vscode-cornerRadius-small);
@@ -3949,7 +3947,7 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	line-height: unset;
 }
 
-.interactive-session .chat-used-context:is(.show-checkmarks, .chat-model-router-routing) .chat-used-context-label .monaco-button {
+.interactive-session .chat-used-context.show-checkmarks .chat-used-context-label .monaco-button {
 	gap: 4px;
 	margin-left: 0;
 }
@@ -3979,12 +3977,12 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	color: var(--vscode-icon-foreground) !important;
 }
 
-/* Hide the leading icon on collapsible parts by default; show-checkmarks restores it, and a model router's routing line always shows its icon */
+/* Hide the leading icon on collapsible parts by default; show-checkmarks restores it */
 .interactive-session .chat-used-context-label .monaco-icon-button > .codicon:first-child:not(.chat-collapsible-hover-chevron):not(.codicon-error-compact):not(.codicon-warning-compact) {
 	display: none;
 }
 
-.interactive-session .chat-used-context:is(.show-checkmarks, .chat-model-router-routing) .chat-used-context-label .monaco-icon-button > .codicon:first-child:not(.chat-collapsible-hover-chevron) {
+.interactive-session .chat-used-context.show-checkmarks .chat-used-context-label .monaco-icon-button > .codicon:first-child:not(.chat-collapsible-hover-chevron) {
 	display: inline-block;
 }
 
@@ -4770,7 +4768,6 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	background-image: linear-gradient(var(--vscode-toolbar-hoverBackground), var(--vscode-toolbar-hoverBackground));
 }
 
-.chat-quota-error-widget,
 .chat-rate-limited-widget {
 	padding: 8px 12px;
 	display: flex;
@@ -4780,13 +4777,11 @@ have to be updated for changes to the rules above, or to support more deeply nes
 		width: fit-content;
 	}
 
-	.chat-quota-error-button,
 	.chat-rate-limited-button {
 		margin-top: 6px;
 		margin-bottom: 2px;
 	}
 
-	.chat-quota-error-message,
 	.chat-rate-limited-message {
 		.rendered-markdown p {
 			margin: 0px;
@@ -5965,21 +5960,18 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	outline: none !important;
 }
 
-/* Standalone dictation / Voice Mode buttons (shown when the segmented voice pill
-	isn't active). Give them the same control tier as the send button they sit
-	beside — a 22×22 surface with the compact 12px glyph used by the agent /
-	model pickers — so the mic group reads as one consistent row in every state:
-	dictation idle / recording / preparing / connecting, and Voice Mode idle /
-	connecting / listening / speaking / disconnect.
+/* Standalone dictation buttons. Give them the same control tier as the send
+	button they sit beside — a 22×22 surface with the compact 12px glyph used by
+	the agent / model pickers — so the mic group reads as one consistent row in
+	every state: idle / recording / preparing / connecting.
 
-	When both modes are available, their outlines identify them as a paired
-	control. A lone action is left borderless to match the send button. */
+	When more than one dictation action is available, their outlines identify
+	them as a paired control. A lone action is left borderless to match the send
+	button. */
 .interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-mic-compact,
 .interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-mic-filled,
 .interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-mic-download-compact,
-.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-voice-mode-compact,
-.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-loading-compact,
-.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-debug-disconnect-compact {
+.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-loading-compact {
 	box-sizing: border-box;
 	width: 22px;
 	height: 22px;
@@ -5991,18 +5983,16 @@ have to be updated for changes to the rules above, or to support more deeply nes
 .chat-execute-toolbar.chat-voice-input-actions-multiple .monaco-action-bar .action-item > .action-label.codicon-mic-compact,
 .chat-execute-toolbar.chat-voice-input-actions-multiple .monaco-action-bar .action-item > .action-label.codicon-mic-filled,
 .chat-execute-toolbar.chat-voice-input-actions-multiple .monaco-action-bar .action-item > .action-label.codicon-mic-download-compact,
-.chat-execute-toolbar.chat-voice-input-actions-multiple .monaco-action-bar .action-item > .action-label.codicon-voice-mode-compact,
-.chat-execute-toolbar.chat-voice-input-actions-multiple .monaco-action-bar .action-item > .action-label.codicon-loading-compact,
-.chat-execute-toolbar.chat-voice-input-actions-multiple .monaco-action-bar .action-item > .action-label.codicon-debug-disconnect-compact {
+.chat-execute-toolbar.chat-voice-input-actions-multiple .monaco-action-bar .action-item > .action-label.codicon-loading-compact {
 	border: var(--vscode-strokeThickness) solid var(--vscode-input-border, var(--vscode-editorWidget-border));
 }
 
-.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label:is(.codicon-mic-compact, .codicon-mic-filled, .codicon-mic-download-compact, .codicon-voice-mode-compact, .codicon-loading-compact, .codicon-debug-disconnect-compact):focus-visible {
+.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label:is(.codicon-mic-compact, .codicon-mic-filled, .codicon-mic-download-compact, .codicon-loading-compact):focus-visible {
 	outline: none;
 	position: relative;
 }
 
-.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label:is(.codicon-mic-compact, .codicon-mic-filled, .codicon-mic-download-compact, .codicon-voice-mode-compact, .codicon-loading-compact, .codicon-debug-disconnect-compact):focus-visible::after {
+.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label:is(.codicon-mic-compact, .codicon-mic-filled, .codicon-mic-download-compact, .codicon-loading-compact):focus-visible::after {
 	content: '';
 	position: absolute;
 	inset: -1px;
@@ -6011,43 +6001,8 @@ have to be updated for changes to the rules above, or to support more deeply nes
 	pointer-events: none;
 }
 
-@keyframes chat-voice-icon-glow {
-	0%,
-	100% {
-		box-shadow: 0 0 2px var(--chat-voice-icon-glow-color);
-	}
-
-	50% {
-		box-shadow: 0 0 5px var(--chat-voice-icon-glow-color);
-	}
-}
-
-/* Voice mode mic glyph: tinted with the same theme-derived accent as the ambient
-	glow (published as `--voice-accent` by the glow controller). The glow keeps the
-	button's resting shape — only its color and the pulse change between states, so
-	the control never morphs from a circle into a rounded square mid-session. */
-.chat-input-container.voice-active .chat-input-toolbars .action-label.codicon-voice-mode-compact {
-	--chat-voice-icon-glow-color: color-mix(in srgb, var(--voice-accent, var(--vscode-charts-blue, #58a6ff)) 40%, transparent);
-	color: var(--voice-accent, var(--vscode-charts-blue, #58a6ff)) !important;
-	border-radius: var(--vscode-cornerRadius-circle);
-}
-
-.monaco-workbench.monaco-enable-motion .chat-input-container.voice-active.voice-listening .chat-input-toolbars .action-label.codicon-voice-mode-compact,
-.monaco-workbench.monaco-enable-motion .chat-input-container.voice-active.voice-speaking .chat-input-toolbars .action-label.codicon-voice-mode-compact {
-	animation: chat-voice-icon-glow 1.4s ease-in-out infinite;
-}
-
-/* Voice mode: green disconnect button. This has to out-specify the blanket
-	`icon-foreground !important` rule that colors every toolbar codicon, so it
-	carries the full toolbar path rather than a short `.chat-input-container`
-	prefix — with equal `!important` the higher specificity wins, and the short
-	form silently lost the cascade and rendered grey. */
-.interactive-session .chat-input-toolbars > .chat-execute-toolbar .monaco-action-bar .action-item > .action-label.codicon-debug-disconnect-compact {
-	color: var(--vscode-charts-green, #3fb950) !important;
-}
-
 /*
- * Voice mode connecting indicator: only spin the spinner glyph, not the whole
+ * Dictation connecting indicator: only spin the spinner glyph, not the whole
  * button. Otherwise the action-label (including its hover background) rotates
  * along with the icon.
  */

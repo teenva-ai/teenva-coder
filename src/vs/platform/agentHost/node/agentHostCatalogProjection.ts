@@ -9,7 +9,6 @@ import { stableStringify } from '../../../base/common/objects.js';
 import { URI } from '../../../base/common/uri.js';
 import { IValidator, ValidationError, ValidatorBase, ValidatorType, vArray, vBoolean, vEnum, vObj, vOptionalProp } from '../../../base/common/validation.js';
 import { AH_META_DEV_CONTAINER_WORKTREE_DB_KEY, isAgentDevContainerWorktreeHandle } from '../common/meta/agentDevContainerWorktreeMeta.js';
-import { CODEX_SESSION_MODEL_META_KEY, readCodexSessionModel } from '../common/meta/codexSessionModel.js';
 import { readRemoteSessionOrigin, REMOTE_SESSION_ORIGIN_METADATA_KEY } from '../common/meta/agentRemoteSessionMeta.js';
 import { SESSION_INITIATOR_METADATA_KEY } from '../common/meta/agentSessionInitiatorMeta.js';
 import { SESSION_META_ARTIFACTS_KEY } from '../common/sessionArtifacts.js';
@@ -372,12 +371,6 @@ const devContainerWorktreeValidator = new RefinedValidator(plainObject(vObj({
 	? value
 	: { message: 'Expected valid Dev Container worktree metadata.' });
 
-const codexSessionModelValidator = new RefinedValidator(plainObject(vObj({
-	id: boundedString(),
-})), value => readCodexSessionModel({ _meta: { [CODEX_SESSION_MODEL_META_KEY]: value } })
-	? value
-	: { message: 'Expected a canonical Codex provider model selection.' });
-
 export const agentHostCatalogSessionOriginValidator = plainObject(vObj({
 	kind: vEnum(SessionOriginKind.Automation),
 	purpose: vOptionalProp(vEnum('scheduledChat')),
@@ -411,7 +404,6 @@ const metadataValidator = plainObject(vObj({
 	[SESSION_META_EHCLI_ADOPTABLE_KEY]: vOptionalProp(vBoolean()),
 	[SESSION_META_EHCLI_ADOPTED_KEY]: vOptionalProp(vBoolean()),
 	[AH_META_DEV_CONTAINER_WORKTREE_DB_KEY]: vOptionalProp(devContainerWorktreeValidator),
-	[CODEX_SESSION_MODEL_META_KEY]: vOptionalProp(codexSessionModelValidator),
 }));
 
 const workingDirectoriesValidator = new RefinedValidator(

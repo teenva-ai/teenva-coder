@@ -17,7 +17,6 @@ import type { IAgentCreateSessionConfig, IAgentModelInfo, IAgentSessionMetadata 
 import type { IAgentHostCredentialSource } from '../../common/agentHostCredentials.js';
 import type { AgentHostSessionModelOptions } from '../../common/agentHostSchema.js';
 import { modelConfigurationSourceKey } from '../../common/agentModelConfiguration.js';
-import { modelRouterModelId } from '../../common/modelRouter.js';
 import { PolicyState } from '../../common/state/protocol/channels-root/state.js';
 import { SessionStatus } from '../../common/state/protocol/channels-session/state.js';
 import { ActionType } from '../../common/state/sessionActions.js';
@@ -109,7 +108,7 @@ suite('SessionServerTools', () => {
 			getModelsForCredentials: overrides?.getModelsForCredentials ?? (async () => []),
 			getCreationDefaults: overrides?.getCreationDefaults ?? (() => undefined),
 			restoreChat: overrides?.restoreChat ?? (async () => { }),
-			startPrompt: overrides?.startPrompt ?? (async (session, chat, prompt, delegation, credentials, model) => { overrides?.onPrompt?.(session, chat, prompt, delegation, credentials, model); }),
+			startPrompt: overrides?.startPrompt ?? (async (session, chat, prompt, delegation, credentials) => { overrides?.onPrompt?.(session, chat, prompt, delegation, credentials); }),
 			createChat: overrides?.createChat ?? (async (session, chat, options, credentials) => { overrides?.onCreateChat?.(session, chat, options, credentials); }),
 			prepareChatWorkingDirectory: overrides?.prepareChatWorkingDirectory ?? (async (_session, directory) => prepared(directory)),
 			renameChat: overrides?.renameChat ?? (async (session, chat, title) => { overrides?.onRenameChat?.(session, chat, title); return { title }; }),
@@ -2657,8 +2656,7 @@ suite('SessionServerTools', () => {
 			provider: 'copilot', id: 'gpt-locked', name: 'GPT Locked', supportsVision: false,
 			configSchema: { type: 'object', properties: { thinkingLevel: { type: 'string', title: 'Effort Level', enum: ['high'], readOnly: true } } },
 		};
-		const routerModel: IAgentModelInfo = { provider: 'copilot', id: modelRouterModelId('daily'), name: 'Daily', supportsVision: false };
-		const allModels = [model, configured, other, claudeModel, autoModel, lockedModel, routerModel];
+		const allModels = [model, configured, other, claudeModel, autoModel, lockedModel];
 		/** The calling chat runs `gpt-configured` at Extra High on its 1M window, its effort picked by default. */
 		const inherited: ModelSelection = { id: 'gpt-configured', config: { thinkingLevel: 'xhigh', contextSize: 1_000_000, [modelConfigurationSourceKey('thinkingLevel')]: 'default', [modelConfigurationSourceKey('contextSize')]: 'explicit' } };
 		const source = URI.parse(buildDefaultChatUri('copilot:/s1'));
@@ -2698,19 +2696,6 @@ suite('SessionServerTools', () => {
 				offIndependent: await createdModels('independent', requests, 'off'),
 				offCurrentSession: await createdModels('currentSession', requests, 'off'),
 			}, { independent: expected, currentSession: expected, offIndependent: expectedOff, offCurrentSession: expectedOff });
-		});
-
-		test('starts a chat requested with a model router on that router, so its first turn is routed', async () => {
-			const prompted = async (relationship: 'currentSession' | 'independent') => {
-				const models: (ModelSelection | undefined)[] = [];
-				const { accessor } = recordingAccessor({ startPrompt: async (_session, _chat, _prompt, _delegation, _credentials, model) => { models.push(model); } });
-				for (const model of [modelRouterModelId('daily'), 'gpt-other', undefined]) {
-					await applyCreateSessionTool(accessor, { relationship, prompt: 'p', title: 'T', ...(model !== undefined ? { model } : {}) }, source);
-				}
-				return models;
-			};
-			const expected = [{ id: modelRouterModelId('daily') }, undefined, undefined];
-			assert.deepStrictEqual({ independent: await prompted('independent'), currentSession: await prompted('currentSession') }, { independent: expected, currentSession: expected });
 		});
 
 		const explicit = (key: string) => ({ [modelConfigurationSourceKey(key)]: 'explicit' });
@@ -2808,7 +2793,6 @@ suite('SessionServerTools', () => {
 				['effort on Auto', { model: 'auto', reasoningEffort: 'high' }],
 				['single context window', { model: 'claude-opus', contextTier: 'long_context', relationship: 'independent' }],
 				['locked option', { model: 'gpt-locked', reasoningEffort: 'high' }],
-				['model router', { model: modelRouterModelId('daily'), reasoningEffort: 'high', contextTier: 'default' }],
 				['no model to inherit', { contextTier: 'long_context' }, { provider: 'copilot' }],
 				['inherited model unavailable', { reasoningEffort: 'high' }, { provider: 'copilot', model: { id: 'gpt-retired' } }],
 			];
@@ -2831,7 +2815,6 @@ suite('SessionServerTools', () => {
 					'effort on Auto': 'Invalid create_session input: model "auto" has no reasoning effort option. Omit reasoningEffort.',
 					'single context window': 'Invalid create_session input: model "claude-opus" has a single context window, so contextTier doesn\'t apply. Omit contextTier, or pass a model with a larger context window.',
 					'locked option': 'Invalid create_session input: reasoningEffort is locked for model "gpt-locked" and can\'t be changed. Omit reasoningEffort.',
-					'model router': `Invalid create_session input: model "${modelRouterModelId('daily')}" is a model router, which chooses its own models and their options. Omit reasoningEffort and contextTier, or pass a model that isn't a router.`,
 					'no model to inherit': 'Invalid create_session input: contextTier needs a model, but the new chat has no model to inherit. Pass `model` as well.',
 					'inherited model unavailable': 'Invalid create_session input: can\'t check reasoningEffort because model "gpt-retired" isn\'t among the available models right now. Retry, or pass `model` with an available model.',
 				},
@@ -2902,7 +2885,7 @@ suite('SessionServerTools', () => {
 			let modelOptions: AgentHostSessionModelOptions = 'off';
 			let scoped = false;
 			const host = new AgentServerToolHost(stateManager, [createSessionServerToolGroup(createAccessor({
-				getModels: () => [routerModel, lockedModel, configured, disabled, claudeModel, autoModel, codexModel],
+				getModels: () => [lockedModel, configured, disabled, claudeModel, autoModel, codexModel],
 				canCreateSessions: provider => provider !== 'codex',
 				getSessionModelOptions: () => modelOptions,
 				usesCredentialScopedModels: () => scoped,
@@ -2932,7 +2915,7 @@ suite('SessionServerTools', () => {
 				inline: {
 					listModels: false,
 					model: createSessionModelOptionsDescription,
-					deferredModel: `${createSessionModelOptionsDescription}\n\nAvailable models by agent:\nclaude:\n- claude-opus (Claude Opus): reasoningEffort low|medium|high|max\ncopilot:\n- auto (Auto)\n- gpt-configured (GPT Configured): reasoningEffort low|medium|high|xhigh, default medium; contextTier long_context\n- gpt-locked (GPT Locked)\n- ${routerModel.id} (Daily)`,
+					deferredModel: `${createSessionModelOptionsDescription}\n\nAvailable models by agent:\nclaude:\n- claude-opus (Claude Opus): reasoningEffort low|medium|high|max\ncopilot:\n- auto (Auto)\n- gpt-configured (GPT Configured): reasoningEffort low|medium|high|xhigh, default medium; contextTier long_context\n- gpt-locked (GPT Locked)`,
 				},
 				scopedInline: { listModels: false, model: createSessionModelOptionsDescription, deferredModel: undefined },
 				tool: { listModels: true, model: `${createSessionModelOptionsDescription} Call \`list_models\` to see the models and the options each accepts.`, deferredModel: undefined },

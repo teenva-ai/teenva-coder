@@ -23,10 +23,9 @@ import { CapturingTelemetryService as PlatformCapturingTelemetryService } from '
 import { TelemetryTrustedValue } from '../../../telemetry/common/telemetryUtils.js';
 import { createAgentModelByokMeta } from '../../common/agentModelByokMeta.js';
 import { getTelemetryChatSessionId } from '../../common/agentTelemetryCorrelation.js';
-import { AgentModelSourceUnavailableError, AgentPolicyError, AgentSession, COPILOT_CLI_AGENT_PROVIDER_ID, IAgent, type AgentModelCallFinishedOutcome, type IAgentTurnTokenUsage } from '../../common/agent.js';
+import { AgentModelSourceUnavailableError, AgentPolicyError, AgentSession, IAgent, type AgentModelCallFinishedOutcome, type IAgentTurnTokenUsage } from '../../common/agent.js';
 import { AgentHostClientType } from '../../common/agentHostClientInfo.js';
 import { AgentHostClientConnectionKind, AgentHostLaunchKind, AgentHostTransportKind, type IAgentHostClientTelemetryContext } from '../../common/agentHostTelemetry.js';
-import { COPILOT_HYDRA_FUSION_MAX_MODEL_ID, COPILOT_HYDRA_FUSION_MODEL_ID } from '../../common/copilotCliConfig.js';
 import { AgentHostOverlapProviderPreparationConfigKey, platformSessionSchema, type SessionMode } from '../../common/agentHostSchema.js';
 import { SessionConfigKey } from '../../common/sessionConfigKeys.js';
 import { ActionType, type ChatAction, type ChatUsageAction } from '../../common/state/sessionActions.js';
@@ -35,7 +34,6 @@ import { withEphemeralSessionMeta } from '../../common/meta/agentEphemeralSessio
 import { toAgentMergeMessageMeta } from '../../common/meta/agentMergeMessageMeta.js';
 import { buildChatUri, buildDefaultChatUri, buildSubagentChatUri, buildSubagentSessionUri, ChatOriginKind, createErrorResponsePart, getErrorResponsePart, type Message, MessageKind, type ModelSelection, PendingMessageKind, ResponsePartKind, ROOT_STATE_URI, SessionStatus } from '../../common/state/sessionState.js';
 import { AhpErrorCodes } from '../../common/state/sessionProtocol.js';
-import { AgentSystemNotificationKind, toAgentSystemNotificationMeta } from '../../common/meta/agentSystemNotificationMeta.js';
 import { IAgentHostCheckpointService, NULL_CHECKPOINT_SERVICE } from '../../common/agentHostCheckpointService.js';
 import { IAgentHostChatContributions } from '../../common/agentHostChatContributionsService.js';
 import { IAgentHostTerminalManager } from '../../node/agentHostTerminalManager.js';
@@ -1359,76 +1357,6 @@ suite('AgentSideEffects — turn tracker telemetry', () => {
 		});
 	});
 
-	test('reports a HydraFusion cascade as one root turn while phase tool calls keep the phase model', () => {
-		setupSession();
-		agent.setModels([
-			{ provider: 'mock', id: 'gpt-6-sol', name: 'GPT 6 Sol', supportsVision: false },
-			{ provider: 'mock', id: 'gpt-6-astra', name: 'GPT 6 Astra', supportsVision: false },
-		]);
-		startTurn('turn-parent');
-		// Example cascade: the primary phase renders inline in the root chat; the judge and repair
-		// phases each get a presentation-only child chat, and the repair phase runs tools in it.
-		const runPhase = (phaseToolCallId: string, model: string, tools: readonly string[]) => {
-			const phaseChatUri = buildSubagentChatUri(sessionUri, phaseToolCallId);
-			stateManager.addChat(sessionKey, phaseChatUri, creationTimeChatStorageResource(sessionKey, phaseChatUri, buildDefaultChatUri(sessionKey)));
-			agent.fireProgress({ kind: 'subagent_started', chat: URI.parse(defaultChatUri), toolCallId: phaseToolCallId, agentName: 'hydrafusion-phase', agentDisplayName: phaseToolCallId, subagentKind: 'fusionPhase', model });
-			const turnId = stateManager.getActiveTurnId(phaseChatUri) ?? 'missing-phase-turn';
-			for (const tool of tools) {
-				const toolCallId = `${phaseToolCallId}-${tool}`;
-				fire(chatToolCallStart(turnId, toolCallId, tool, tool), phaseChatUri);
-				fire(chatToolCallComplete(turnId, toolCallId, { success: true, pastTenseMessage: `ran ${tool}` }), phaseChatUri);
-			}
-			return turnId;
-		};
-		const judgeTurnId = runPhase('fusion:fusion-1:judge', 'gpt-6-sol', []);
-		const repairTurnId = runPhase('fusion:fusion-1:repair', 'gpt-6-astra', ['view', 'bash']);
-		// The provider closes every phase chat when the root turn goes idle.
-		agent.fireProgress({ kind: 'subagent_completed', chat: URI.parse(defaultChatUri), toolCallId: 'fusion:fusion-1:judge' });
-		agent.fireProgress({ kind: 'subagent_completed', chat: URI.parse(defaultChatUri), toolCallId: 'fusion:fusion-1:repair' });
-		fire(chatTurnComplete('turn-parent', 1000));
-
-		assert.deepStrictEqual({
-			phaseChatsTracked: judgeTurnId !== 'missing-phase-turn' && repairTurnId !== 'missing-phase-turn',
-			completed: completedEvents().map(event => {
-				const data = event.data as Record<string, unknown>;
-				return { turnId: data.turnId, isSubagentSession: data.isSubagentSession };
-			}),
-			phaseTools: telemetry.events.filter(event => event.eventName === 'agentHost.toolInvoked').map(event => {
-				const data = event.data as Record<string, unknown>;
-				return { toolCallId: data.toolCallId, subagentKind: data.subagentKind, model: capturedModel(data).value };
-			}),
-		}, {
-			phaseChatsTracked: true,
-			completed: [{ turnId: 'turn-parent', isSubagentSession: false }],
-			phaseTools: [
-				{ toolCallId: 'fusion:fusion-1:repair-view', subagentKind: 'fusionPhase', model: 'gpt-6-astra' },
-				{ toolCallId: 'fusion:fusion-1:repair-bash', subagentKind: 'fusionPhase', model: 'gpt-6-astra' },
-			],
-		});
-	});
-
-	test('reports the root turn as the parent of a subagent launched inside a HydraFusion phase', () => {
-		setupSession();
-		startTurn('turn-parent');
-		const phaseToolCallId = 'fusion:fusion-1:phase-1';
-		stateManager.addChat(sessionKey, buildSubagentChatUri(sessionUri, phaseToolCallId), creationTimeChatStorageResource(sessionKey, buildSubagentChatUri(sessionUri, phaseToolCallId), buildDefaultChatUri(sessionKey)), { origin: { kind: ChatOriginKind.Tool, chat: defaultChatUri, toolCallId: phaseToolCallId } });
-		stateManager.addChat(sessionKey, buildSubagentChatUri(sessionUri, 'call-task'), creationTimeChatStorageResource(sessionKey, buildSubagentChatUri(sessionUri, 'call-task'), buildDefaultChatUri(sessionKey)), { origin: { kind: ChatOriginKind.Tool, chat: defaultChatUri, toolCallId: 'call-task' } });
-		const chat = URI.parse(defaultChatUri);
-		agent.fireProgress({ kind: 'subagent_started', chat, toolCallId: phaseToolCallId, agentName: 'hydrafusion-phase', agentDisplayName: 'Main pass', subagentKind: 'fusionPhase' });
-		agent.fireProgress({ kind: 'subagent_started', chat, toolCallId: 'call-task', agentName: 'explore', agentDisplayName: 'Explore', parentToolCallId: phaseToolCallId });
-		agent.fireProgress({ kind: 'subagent_completed', chat, toolCallId: 'call-task' });
-		agent.fireProgress({ kind: 'subagent_completed', chat, toolCallId: phaseToolCallId });
-		fire(chatTurnComplete('turn-parent', 1000));
-
-		assert.deepStrictEqual(completedEvents().map(event => {
-			const data = event.data as Record<string, unknown>;
-			return { parentToolCallId: data.parentToolCallId, subagentKind: data.subagentKind, parentTurnId: data.parentTurnId };
-		}), [
-			{ parentToolCallId: 'call-task', subagentKind: 'task', parentTurnId: 'turn-parent' },
-			{ parentToolCallId: undefined, subagentKind: undefined, parentTurnId: undefined },
-		]);
-	});
-
 	test('attributes subagent model-call attempt durations only to the subagent turn', () => {
 		setupSession();
 		startTurn('turn-parent-finished');
@@ -1642,121 +1570,6 @@ suite('AgentSideEffects — turn tracker telemetry', () => {
 		}, {
 			model: { trusted: true, value: 'gpt-5.5' },
 			modelSelectionKind: 'auto',
-		});
-	});
-
-	test('uses the resolved usage model while preserving HydraFusion selection', () => {
-		sinon.stub(agent, 'id').value(COPILOT_CLI_AGENT_PROVIDER_ID);
-		setupSession();
-		agent.setModels([
-			{ provider: 'mock', id: COPILOT_HYDRA_FUSION_MODEL_ID, name: 'HydraFusion', supportsVision: false },
-			{ provider: 'mock', id: COPILOT_HYDRA_FUSION_MAX_MODEL_ID, name: 'HydraFusion Max', supportsVision: false },
-			{ provider: 'mock', id: 'gpt-5.5', name: 'GPT 5.5', supportsVision: false },
-		]);
-		startTurn('turn-explicit', 'hello', COPILOT_HYDRA_FUSION_MODEL_ID);
-		fire({ type: ActionType.ChatUsage, turnId: 'turn-explicit', usage: { model: 'gpt-5.5' } });
-		fire(chatTurnComplete('turn-explicit', 1000));
-
-		agent.chatModel = { id: COPILOT_HYDRA_FUSION_MODEL_ID };
-		startTurn('turn-default');
-		fire({ type: ActionType.ChatError, turnId: 'turn-default', duration: 1000, part: createErrorResponsePart({ errorType: 'query', message: 'failed before routing' }) });
-
-		startTurn('turn-max', 'hello', COPILOT_HYDRA_FUSION_MAX_MODEL_ID);
-		fire({ type: ActionType.ChatUsage, turnId: 'turn-max', usage: { model: 'gpt-5.5' } });
-		fire(chatTurnComplete('turn-max', 1000));
-
-		assert.deepStrictEqual(completedEvents().map(event => {
-			const data = event.data as Record<string, unknown>;
-			return {
-				model: capturedModel(data),
-				modelSelectionKind: data.modelSelectionKind,
-				result: data.result,
-			};
-		}), [
-			{ model: { trusted: true, value: 'gpt-5.5' }, modelSelectionKind: 'hydrafusion', result: 'success' },
-			{ model: { trusted: true, value: COPILOT_HYDRA_FUSION_MODEL_ID }, modelSelectionKind: 'hydrafusion', result: 'error' },
-			{ model: { trusted: true, value: 'gpt-5.5' }, modelSelectionKind: 'hydrafusionMax', result: 'success' },
-		]);
-	});
-
-	test('classifies Copilot Fusion turns by their Auto tier and records the HydraFusion model that routed them', () => {
-		sinon.stub(agent, 'id').value(COPILOT_CLI_AGENT_PROVIDER_ID);
-		setupSession();
-		agent.setModels([
-			{ provider: 'mock', id: 'auto', name: 'Copilot Fusion', supportsVision: false },
-			{ provider: 'mock', id: 'gpt-5.5', name: 'GPT 5.5', supportsVision: false },
-		]);
-		const fusionMilestone = (turnId: string, fusionModel: string): ChatAction => ({
-			type: ActionType.ChatResponsePart,
-			turnId,
-			part: {
-				kind: ResponsePartKind.SystemNotification,
-				content: { markdown: 'Selected Single workflow' },
-				_meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress, fusionStatus: 'selected', fusionModel }),
-			},
-		});
-
-		startTurn('turn-high', 'hello', { id: 'auto', config: { tier: 'hydrafusion' } });
-		fire(fusionMilestone('turn-high', COPILOT_HYDRA_FUSION_MODEL_ID));
-		fire({ type: ActionType.ChatUsage, turnId: 'turn-high', usage: { model: 'gpt-5.5' } });
-		fire(chatTurnComplete('turn-high', 1000));
-
-		// Cancelled before routing finished: only the selected tier is known.
-		startTurn('turn-max', 'hello', { id: 'auto', config: { tier: COPILOT_HYDRA_FUSION_MAX_MODEL_ID } });
-		fire({ type: ActionType.ChatTurnCancelled, turnId: 'turn-max', duration: 1000 });
-
-		startTurn('turn-standard', 'hello', { id: 'auto', config: { tier: 'balance' } });
-		fire(chatTurnComplete('turn-standard', 1000));
-
-		startTurn('turn-legacy', 'hello', { id: 'auto', config: { autoTier: 'max' } });
-		fire(chatTurnComplete('turn-legacy', 1000));
-
-		startTurn('turn-unknown', 'hello', { id: 'auto', config: { tier: 'experimental tier' } });
-		fire(chatTurnComplete('turn-unknown', 1000));
-
-		startTurn('turn-failed', 'hello', { id: 'auto', config: { tier: COPILOT_HYDRA_FUSION_MAX_MODEL_ID } });
-		fire(fusionMilestone('turn-failed', COPILOT_HYDRA_FUSION_MAX_MODEL_ID));
-		fire({ type: ActionType.ChatError, turnId: 'turn-failed', duration: 1000, part: createErrorResponsePart({ errorType: 'query', message: 'routing failed' }) });
-
-		assert.deepStrictEqual({
-			completed: completedEvents().map(event => {
-				const data = event.data as Record<string, unknown>;
-				return { turnId: data.turnId, modelSelectionKind: data.modelSelectionKind, autoTier: data.autoTier, fusionModel: data.fusionModel };
-			}),
-			failed: failedEvents().map(event => {
-				const data = event.data as Record<string, unknown>;
-				return { turnId: data.turnId, autoTier: data.autoTier, fusionModel: data.fusionModel };
-			}),
-		}, {
-			completed: [
-				{ turnId: 'turn-high', modelSelectionKind: 'hydrafusion', autoTier: 'hydrafusion', fusionModel: 'hydrafusion' },
-				{ turnId: 'turn-max', modelSelectionKind: 'hydrafusionMax', autoTier: 'hydrafusion-max', fusionModel: undefined },
-				{ turnId: 'turn-standard', modelSelectionKind: 'auto', autoTier: 'balance', fusionModel: undefined },
-				{ turnId: 'turn-legacy', modelSelectionKind: 'auto', autoTier: 'intelligence', fusionModel: undefined },
-				{ turnId: 'turn-unknown', modelSelectionKind: 'auto', autoTier: 'other', fusionModel: undefined },
-				{ turnId: 'turn-failed', modelSelectionKind: 'hydrafusionMax', autoTier: 'hydrafusion-max', fusionModel: 'hydrafusion-max' },
-			],
-			failed: [
-				{ turnId: 'turn-failed', autoTier: 'hydrafusion-max', fusionModel: 'hydrafusion-max' },
-			],
-		});
-	});
-
-	test('does not classify another provider model named HydraFusion as the routing mode', () => {
-		setupSession();
-		agent.setModels([
-			{ provider: 'mock', id: COPILOT_HYDRA_FUSION_MODEL_ID, name: 'HydraFusion', supportsVision: false },
-		]);
-		startTurn('turn-explicit', 'hello', COPILOT_HYDRA_FUSION_MODEL_ID);
-		fire(chatTurnComplete('turn-explicit', 1000));
-
-		const data = completedEvents()[0].data as Record<string, unknown>;
-		assert.deepStrictEqual({
-			model: capturedModel(data),
-			modelSelectionKind: data.modelSelectionKind,
-		}, {
-			model: { trusted: true, value: COPILOT_HYDRA_FUSION_MODEL_ID },
-			modelSelectionKind: 'explicit',
 		});
 	});
 

@@ -54,7 +54,6 @@ export class WorkbenchGitHubService extends GitHubService implements IWorkbenchG
 		super({
 			credentialProvider,
 			useBrowserRedirects: true,
-			connectorsApiBaseUri: _productService.defaultChatAgent?.mcpConnectorsUrl,
 			telemetrySource: isWeb ? 'web' : 'workbench',
 			clientMetadata: createGitHubClientMetadata(_productService, 'workbench', 'browser'),
 			onDidChangeTelemetryLevel: Event.map(Event.filter(configurationService.onDidChangeConfiguration, event =>

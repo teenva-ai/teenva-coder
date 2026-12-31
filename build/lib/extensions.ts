@@ -210,7 +210,8 @@ function fromLocalEsbuild(extensionPath: string, esbuildConfigFileName: string, 
 	// Ensure those externals are included in the packaged built-in extension.
 	const packagedDependenciesByExtension: Record<string, string[]> = {
 		'git': ['@vscode/fs-copyfile'],
-		// playwright + playwright-core: BrowserSession dynamic-imports these at runtime (headless browser tools).
+		// BrowserSession dynamic-imports playwright-core at runtime (headless browser tools).
+		// `playwright` is listed only to find the matching playwright-core; `.vscodeignore` leaves it out.
 		'teenva-agent': ['@vscode/copilot-typescript-server-plugin', 'playwright', 'playwright-core'],
 	};
 	const packagedDependencies = packagedDependenciesByExtension[extensionName] ?? [];
@@ -538,8 +539,8 @@ const unusedTypeScriptLibFiles = new Set([
  * Whether the built-in extensions need the file at `relativePath` (a path with `/` separators,
  * relative to the package folder) of the TypeScript that they share. They use only `package.json`
  * and the files in `lib`, and of those neither the compiler (`tsc`), nor the `typescriptServices`
- * bundle, nor the type declarations other than the standard library's, `typescript.d.ts` and
- * `protocol.d.ts`. `.moduleignore` leaves out more of them when the product is packaged.
+ * bundle, nor the translated messages in the folders inside `lib`, nor the type declarations other
+ * than the standard library's, `typescript.d.ts` and `protocol.d.ts`. `.moduleignore` leaves out more of them when the product is packaged.
  */
 export function isPackagedTypeScriptFile(relativePath: string): boolean {
 	const [first, second, ...rest] = relativePath.split('/');
@@ -549,8 +550,12 @@ export function isPackagedTypeScriptFile(relativePath: string): boolean {
 	if (first !== 'lib') {
 		return false;
 	}
-	if (second === undefined || rest.length > 0) {
+	if (second === undefined) {
 		return true;
+	}
+	// The only folders inside `lib` hold translated messages. Without them TypeScript uses English.
+	if (rest.length > 0 || !second.includes('.')) {
+		return false;
 	}
 	if (unusedTypeScriptLibFiles.has(second)) {
 		return false;

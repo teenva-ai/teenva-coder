@@ -394,20 +394,6 @@ suite('AgentSideEffects — turn hang telemetry', () => {
 		}]);
 	}));
 
-	test('Fusion phase progress does not count as an in-flight tool for hang classification', () => runWithFakedTimers({}, async () => {
-		setupSession();
-		startTurn('turn-fusion');
-		fire(chatToolCallStart('turn-fusion', 'fusion:workflow:phase', 'hydrafusion_phase', 'Main pass', { _meta: { toolKind: 'fusionPhase' } }));
-		fire(chatToolCallReady('turn-fusion', 'fusion:workflow:phase', 'Main pass', { confirmed: ToolCallConfirmationReason.NotNeeded, _meta: { toolKind: 'fusionPhase' } }));
-		await timeout(TURN_HANG_THRESHOLD_MS);
-
-		assert.deepStrictEqual(hangEvents().map(event => ({
-			hangReason: event.data.hangReason,
-			toolId: event.data.toolId,
-			inFlightToolCallCount: event.data.inFlightToolCallCount,
-		})), [{ hangReason: 'stalledAfterProgress', toolId: undefined, inFlightToolCallCount: 0 }]);
-	}));
-
 	test('tags a silent long-running tool call as runningTool, then reports a real stall once it completes', () => runWithFakedTimers({}, async () => {
 		setupSession();
 		startTurn('turn-tool');
@@ -690,26 +676,6 @@ suite('AgentSideEffects — turn hang telemetry', () => {
 				{ hangReason: 'noProgress', currentStage: 'provider' },
 			],
 		);
-	}));
-
-	test('does not report an idle HydraFusion phase chat as hung', () => runWithFakedTimers({}, async () => {
-		setupSession();
-		startTurn('turn-root');
-		// A review phase's chat opens after its single call and stays idle until the root turn ends.
-		agent.fireProgress({
-			kind: 'subagent_started',
-			chat: URI.parse(defaultChatUri),
-			toolCallId: 'fusion:fusion-1:judge',
-			agentName: 'hydrafusion-phase',
-			agentDisplayName: 'Review',
-			subagentKind: 'fusionPhase',
-			model: 'gpt-6-sol',
-		});
-		await timeout(TURN_HANG_THRESHOLD_MS);
-
-		assert.deepStrictEqual(hangEvents().map(e => ({ turnId: e.data.turnId, isSubagentSession: e.data.isSubagentSession })), [
-			{ turnId: 'turn-root', isSubagentSession: false },
-		]);
 	}));
 
 	test('does not report a turn that a truncation removed from the chat', () => runWithFakedTimers({}, async () => {

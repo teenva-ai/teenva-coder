@@ -5,11 +5,9 @@
 
 import assert from 'assert';
 import { $, append } from '../../../../../../../../base/browser/dom.js';
-import { isManagedHoverTooltipMarkdownString } from '../../../../../../../../base/browser/ui/hover/hover.js';
 import { mainWindow } from '../../../../../../../../base/browser/window.js';
 import { IAction } from '../../../../../../../../base/common/actions.js';
 import { Emitter, Event } from '../../../../../../../../base/common/event.js';
-import { isMarkdownString } from '../../../../../../../../base/common/htmlContent.js';
 import { ResolvedKeybinding } from '../../../../../../../../base/common/keybindings.js';
 import { toDisposable } from '../../../../../../../../base/common/lifecycle.js';
 import { constObservable, IObservable, observableValue } from '../../../../../../../../base/common/observable.js';
@@ -37,7 +35,6 @@ import { ModelPickerActionItem, IModelPickerDelegate } from '../../../../../brow
 import { ModelPickerWidget } from '../../../../../browser/widget/input/modelPicker/modelPickerWidget.js';
 import { IModelPickerComparison, IModelPickerComparisonState } from '../../../../../browser/widget/input/modelPicker/modelPickerComparison.js';
 import { ILanguageModelChatMetadata, ILanguageModelChatMetadataAndIdentifier, ILanguageModelsService } from '../../../../../common/languageModels.js';
-import { SessionType } from '../../../../../common/chatSessionsService.js';
 import { ChatConfiguration } from '../../../../../common/constants.js';
 import { NullLanguageModelsService } from '../../../../common/languageModels.js';
 import '../../../../../browser/widget/media/chat.css';
@@ -109,7 +106,6 @@ suite('ModelPickerActionItem', () => {
 			comparisonBusy: options.comparisonBusy,
 			currentModel,
 			setModel: () => { },
-			setModelProgrammatically: () => { },
 			getModels: () => { modelReads++; return models; },
 			getPresentationOptions: () => ({
 				showManageModelsAction: false,
@@ -507,64 +503,6 @@ suite('ModelPickerActionItem', () => {
 		assert.strictEqual(getHoverContents(), 'Models • First\n\nCompare Models');
 	});
 
-	test('a chat on Copilot Fusion or a HydraFusion model shown as a Fusion tier names it in its label and describes Fusion in its hover', () => {
-		const auto = createModel('auto');
-		const fusion: ILanguageModelChatMetadataAndIdentifier = {
-			...auto,
-			metadata: {
-				...auto.metadata, name: 'Copilot Fusion', autoModelFusion: true, autoModelProviderTiers: true,
-				configurationSchema: { properties: { tier: { type: 'string', group: 'navigation', title: 'Effort Level', enum: ['balance', 'hydrafusion', 'hydrafusion-max'], enumItemLabels: ['Standard', 'High', 'Max'], default: 'balance' } } },
-			},
-		};
-		const max = createModel('hydrafusion-max');
-		const hydraFusionMax: ILanguageModelChatMetadataAndIdentifier = { ...max, metadata: { ...max.metadata, name: 'HydraFusion Max', modelGroup: { id: 'teenva' }, configurationSchema: undefined } };
-		const read = (selected: ILanguageModelChatMetadataAndIdentifier) => {
-			const { domNode, getHoverContents } = renderPicker(selected, { models: [fusion, hydraFusionMax] });
-			const hover = getHoverContents();
-			return {
-				label: domNode.querySelector('.chat-input-picker-label')?.textContent,
-				hover: isManagedHoverTooltipMarkdownString(hover) && isMarkdownString(hover.markdown) ? { markdown: hover.markdown.value, fallback: hover.markdownNotSupportedFallback } : hover,
-			};
-		};
-		const description = 'Copilot Fusion selects a single model or orchestrates multiple models to complete your task.';
-		const learnMore = '[Learn more](https://aka.ms/vscode-copilot-fusion)';
-		assert.deepStrictEqual({ fusion: read(fusion), hydraFusionMax: read(hydraFusionMax) }, {
-			fusion: {
-				label: 'Copilot Fusion',
-				hover: { markdown: `Models • Copilot Fusion\n\n${description} ${learnMore}`, fallback: `Models • Copilot Fusion\n\n${description}` },
-			},
-			hydraFusionMax: {
-				label: 'Copilot Fusion',
-				hover: { markdown: `Models • Copilot Fusion Max\n\n${description} ${learnMore}`, fallback: `Models • Copilot Fusion Max\n\n${description}` },
-			},
-		});
-	});
-
-	test('a cached Auto that has not loaded yet is named Copilot Fusion in both its label and its hover', () => {
-		const auto = createModel('auto');
-		const { domNode, getHoverContents } = renderPicker({ ...auto, metadata: { ...auto.metadata, name: 'Auto' } }, { models: [] });
-		const hover = getHoverContents();
-		assert.deepStrictEqual({
-			label: domNode.querySelector('.chat-input-picker-label')?.textContent,
-			hover: isManagedHoverTooltipMarkdownString(hover) ? hover.markdownNotSupportedFallback : hover,
-		}, {
-			label: 'Copilot Fusion',
-			hover: 'Models • Copilot Fusion\n\nCopilot Fusion selects a single model or orchestrates multiple models to complete your task.',
-		});
-	});
-
-	test('a directly selected on-device model reads "<model> · On-device", as in the Copilot CLI and app', () => {
-		const model = createModel('MAI Code 1.1 Flash');
-		const { domNode } = renderPicker({ ...model, metadata: { ...model.metadata, id: 'vscode-on-device/MAI-Code-1.1-Flash', targetChatSessionType: SessionType.AgentHostCopilot } });
-		assert.deepStrictEqual({
-			label: domNode.querySelector('.chat-input-picker-label')?.textContent,
-			ariaLabel: domNode.querySelector('.model-picker-name')?.getAttribute('aria-label'),
-		}, {
-			label: 'MAI Code 1.1 Flash \u00b7 On-device',
-			ariaLabel: 'Models, MAI Code 1.1 Flash \u00b7 On-device',
-		});
-	});
-
 	test('includes the gap in the minimum width only when the configuration section is visible', () => {
 		const model = createModel('A model name long enough to reach its minimum width');
 		const states = [true, false].map(showConfiguration => {
@@ -660,7 +598,6 @@ suite('ModelPickerActionItem', () => {
 		const delegate: IModelPickerDelegate = {
 			currentModel: constObservable(undefined),
 			setModel: model => selections.push(model.identifier),
-			setModelProgrammatically: () => { },
 			getModels: () => models,
 			getPresentationOptions: () => ({
 				showManageModelsAction: false,

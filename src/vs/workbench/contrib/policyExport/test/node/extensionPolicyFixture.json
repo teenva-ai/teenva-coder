@@ -6,66 +6,9 @@
 			"category": "InteractiveSession",
 			"description": "Whether to enable next edit suggestions (NES). NES can propose a next edit based on your recent changes."
 		},
-		"teenva.agent.chat.reviewSelection.enabled": {
-			"name": "CopilotReviewSelection",
-			"minimumVersion": "1.104",
-			"category": "InteractiveSession",
-			"description": "Enables code review on current selection."
-		},
-		"teenva.agent.chat.reviewAgent.enabled": {
-			"name": "CopilotReviewAgent",
-			"minimumVersion": "1.104",
-			"category": "InteractiveSession",
-			"description": "Enables the code review agent."
-		},
 		"teenva.agent.chat.claudeAgent.enabled": {
 			"policyReference": {
 				"name": "Claude3PIntegration"
-			}
-		},
-		"teenva.agent.chat.otel.enabled": {
-			"policyReference": {
-				"name": "CopilotOtelEnabled"
-			}
-		},
-		"teenva.agent.chat.otel.exporterType": {
-			"policyReference": {
-				"name": "CopilotOtelProtocol"
-			}
-		},
-		"teenva.agent.chat.otel.protocol": {
-			"policyReference": {
-				"name": "CopilotOtelOtlpProtocol"
-			}
-		},
-		"teenva.agent.chat.otel.otlpEndpoint": {
-			"policyReference": {
-				"name": "CopilotOtelEndpoint"
-			}
-		},
-		"teenva.agent.chat.otel.captureContent": {
-			"policyReference": {
-				"name": "CopilotOtelCaptureContent"
-			}
-		},
-		"teenva.agent.chat.otel.serviceName": {
-			"policyReference": {
-				"name": "CopilotOtelServiceName"
-			}
-		},
-		"teenva.agent.chat.otel.resourceAttributes": {
-			"policyReference": {
-				"name": "CopilotOtelResourceAttributes"
-			}
-		},
-		"teenva.agent.chat.otel.headers": {
-			"policyReference": {
-				"name": "CopilotOtelHeaders"
-			}
-		},
-		"teenva.agent.chat.otel.outfile": {
-			"policyReference": {
-				"name": "CopilotOtelOutfile"
 			}
 		}
 	}

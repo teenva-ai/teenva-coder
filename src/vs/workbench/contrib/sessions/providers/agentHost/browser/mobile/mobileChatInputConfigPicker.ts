@@ -23,8 +23,6 @@ import { type ILanguageModelChatMetadataAndIdentifier } from '../../../../../cha
 import { IChatPhoneInputPresenter } from '../../../../../chat/browser/widget/input/chatPhoneInputPresenter.js';
 import { renderModelChipChevron } from '../../../../../chat/browser/widget/input/chatInputPickerActionItem.js';
 import { getModelProviderIcon } from '../../../../../chat/browser/widget/input/modelPicker/modelProviderIcons.js';
-import { ChatPetAchievementIds, didExplicitlySwitchChatPetModel } from '../../../../../chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../../chat/browser/chatPetService.js';
 import { Menus } from '../../../../browser/menus.js';
 import { SessionUsesCombinedConfigPickerContext, IsPhoneLayoutContext } from '../../../../common/contextkeys.js';
 import { type IAgentHostSessionsProvider, isAgentHostProvider } from '../../../../common/agentHostSessionsProvider.js';
@@ -88,7 +86,6 @@ class MobileChatInputConfigPicker extends Disposable {
 		@INewChatModelPickerService private readonly _newChatModelPickerService: INewChatModelPickerService,
 		@ISessionModelSelection private readonly _selectionModel: ISessionModelSelection,
 		@IUriIdentityService private readonly _uriIdentityService: IUriIdentityService,
-		@IChatPetService private readonly _chatPetService: IChatPetService,
 	) {
 		super();
 		this._session = source.session;
@@ -96,13 +93,13 @@ class MobileChatInputConfigPicker extends Disposable {
 		this._register(this._newChatModelPickerService.registerModelPicker({
 			getDomNode: () => this._triggerElement,
 			open: () => { void this.show(); },
-			switchToModel: modelIdentifier => this._switchToModel(modelIdentifier),
+			switchToModel: modelIdentifier => this._selectionModel.selectModel(modelIdentifier),
 		}));
 		this._register(autorun(reader => {
 			if (this._phonePresenter.supportsUnifiedConfiguration?.read(reader)) {
 				reader.store.add(this._phonePresenter.registerSessionModelPicker({
 					getSessionContext: () => createChatPhoneInputSessionContext(this._session.read(undefined), this._chat.read(undefined)),
-					selectModel: identifier => this._switchToModel(identifier),
+					selectModel: identifier => this._selectionModel.selectModel(identifier),
 				}));
 			}
 		}));
@@ -285,15 +282,6 @@ class MobileChatInputConfigPicker extends Disposable {
 		this._triggerElement.setAttribute('aria-disabled', isResolving ? 'true' : 'false');
 	}
 
-	private _switchToModel(modelIdentifier: string): boolean {
-		const previousModelIdentifier = this._selectionModel.state.get().currentModel?.identifier;
-		const selected = this._selectionModel.selectModel(modelIdentifier);
-		if (selected && didExplicitlySwitchChatPetModel(previousModelIdentifier, modelIdentifier)) {
-			this._chatPetService.unlockAchievement(ChatPetAchievementIds.ModelSwitch);
-		}
-		return selected;
-	}
-
 	async show(anchor = this._triggerElement): Promise<void> {
 		if (!anchor) {
 			return;
@@ -321,7 +309,7 @@ class MobileChatInputConfigPicker extends Disposable {
 			await this._phonePresenter.showCombinedModeAndModelSheet(trigger, {
 				kind: 'session',
 				getSessionContext: () => createChatPhoneInputSessionContext(this._session.get(), this._chat.get()),
-				selectModel: modelIdentifier => this._switchToModel(modelIdentifier),
+				selectModel: modelIdentifier => this._selectionModel.selectModel(modelIdentifier),
 			});
 			const afterCtx = this._getContext();
 			if (beforeCtx && afterCtx && matchesChatPhoneInputTarget(target, createChatPhoneInputSessionContext(afterCtx.session, afterCtx.chat), this._uriIdentityService)) {

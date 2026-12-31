@@ -18,10 +18,8 @@ import { localize } from '../../../../../../nls.js';
 import { InstantiationType, registerSingleton } from '../../../../../../platform/instantiation/common/extensions.js';
 import { createDecorator } from '../../../../../../platform/instantiation/common/instantiation.js';
 import { IModePickerDelegate } from './modePickerActionItem.js';
-import { ILanguageModelsService, isAutoLanguageModel } from '../../../common/languageModels.js';
 import { IModelPickerDelegate } from './modelPicker/modelPickerActionItem.js';
 import { getModelProviderIcon } from './modelPicker/modelProviderIcons.js';
-import { isPendingLegacyAutoModel } from './modelPicker/modelPickerPresentation.js';
 
 export interface IChatPhoneInputSessionContext {
 	readonly providerId: string;
@@ -203,7 +201,6 @@ export class MobileChatInputCombinedPickerActionItem extends BaseActionViewItem 
 		private readonly _modeDelegate: IModePickerDelegate,
 		private readonly _modelDelegate: IModelPickerDelegate,
 		@IChatPhoneInputPresenter private readonly _presenter: IChatPhoneInputPresenter,
-		@ILanguageModelsService private readonly _languageModelsService: ILanguageModelsService,
 	) {
 		super(undefined, action);
 	}
@@ -264,11 +261,8 @@ export class MobileChatInputCombinedPickerActionItem extends BaseActionViewItem 
 		if (currentModel && presentation.showModelIcon) {
 			dom.append(trigger, renderIcon(getModelProviderIcon(currentModel)));
 		}
-		// An Auto offered as Copilot Fusion stands for Auto under its own name.
-		const models = this._modelDelegate.getModels();
-		const labelText = (isPendingLegacyAutoModel(currentModel, this._languageModelsService, presentation.hasLiveModelCatalog ? models : undefined) ? undefined : currentModel?.metadata.name)
-			?? models.find(model => isAutoLanguageModel(model) && model.metadata.autoModelFusion)?.metadata.name
-			?? localize('chatPhoneInput.fusionLabel', "Teenva AI Fusion");
+		const labelText = currentModel?.metadata.name
+			?? localize('chatPhoneInput.autoLabel', "Auto");
 		const labelSpan = dom.append(trigger, dom.$('span.chat-input-picker-label'));
 		labelSpan.textContent = labelText;
 

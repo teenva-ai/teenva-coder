@@ -10,13 +10,6 @@
 // - These IDs should be used in package.json
 // - These IDs should only be registered if they appear in the package.json (meaning the command palette) or if the command needs to be supported when both extensions are loaded/active.
 
-export const CMDOpenPanelClient = 'teenva.agent.generate';
-export const CMDOpenPanelChat = 'teenva.agent.chat.openSuggestionsPanel'; // "teenva.agent.chat.generate" is already being used
-
-export const CMDAcceptCursorPanelSolutionClient = 'teenva.agent.acceptCursorPanelSolution';
-export const CMDNavigatePreviousPanelSolutionClient = 'teenva.agent.previousPanelSolution';
-export const CMDNavigateNextPanelSolutionClient = 'teenva.agent.nextPanelSolution';
-
 export const CMDToggleStatusMenuClient = 'teenva.agent.toggleStatusMenu';
 export const CMDToggleStatusMenuChat = 'teenva.agent.chat.toggleStatusMenu';
 
@@ -31,6 +24,3 @@ export const CMDOpenLogsClient = 'teenva.agent.openLogs';
 
 // Existing chat command reused for diagnostics
 export const CMDCollectDiagnosticsChat = 'teenva.agent.debug.collectDiagnostics';
-
-// Context variable that enable/disable panel-specific commands
-export const CopilotPanelVisible = 'teenva.agent.panelVisible';

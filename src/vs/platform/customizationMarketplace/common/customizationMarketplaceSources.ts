@@ -16,8 +16,6 @@ import { CustomizationMarketplaceQueryProgressCallback, ICustomizationMarketplac
 export const enum CustomizationMarketplaceConfiguration {
 	MarketplaceEnabled = 'chat.customizations.marketplace.enabled',
 	AgentFinderPublicFeedEnabled = 'chat.customizations.marketplace.sources.publicFeed.enabled',
-	CopilotConnectorsEnabled = 'chat.customizations.copilotConnectors.enabled',
-	CopilotConnectorSuggestionsEnabled = 'chat.customizations.copilotConnectors.suggestions.enabled',
 }
 
 export const CustomizationMarketplaceSources = {
@@ -37,11 +35,6 @@ export const CustomizationMarketplaceSources = {
 		displayName: localize('customizationMarketplace.githubFeed', "GitHub Feed"),
 		enablementSetting: CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled,
 		requiresMarketplaceVisibility: true,
-	},
-	CopilotConnectors: {
-		id: 'copilotConnectors',
-		displayName: localize('customizationMarketplace.copilotConnectors', "Teenva AI Connectors"),
-		enablementSetting: CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled,
 	},
 } as const satisfies Record<string, ICustomizationMarketplaceSourceInfo>;
 

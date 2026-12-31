@@ -25,7 +25,6 @@ import { ICustomizationHarnessService, ICustomizationMarketplaceInfo, ICustomiza
 import { TestInstantiationService } from '../../../../../../platform/instantiation/test/common/instantiationServiceMock.js';
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
 import { AuthenticationSessionsChangeEvent, IAuthenticationService } from '../../../../../services/authentication/common/authentication.js';
-import { ICopilotConnector, ICopilotConnectorsService } from '../../../browser/aiCustomization/copilotConnectorsService.js';
 import { CustomizationMarketplaceWorkbenchService, getProviderMarketplaceSourceId } from '../../../browser/aiCustomization/customizationMarketplaceWorkbenchService.js';
 import { getPluginCustomizationMarketplaceSourceId } from '../../../browser/aiCustomization/pluginCustomizationMarketplaceProvider.js';
 import { TestDataTelemetryService } from '../../../../../../platform/telemetry/test/common/testTelemetryService.js';
@@ -33,20 +32,21 @@ import { TestDataTelemetryService } from '../../../../../../platform/telemetry/t
 suite('CustomizationMarketplaceWorkbenchService', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
-	function createConnector(name: string, displayName = `Mail ${name}`): ICopilotConnector {
+	const otherSource = { id: 'otherSource', displayName: 'Other Source', enablementSetting: 'test.otherSource.enabled' };
+
+	function createOtherEntry(identifier: string, score?: number): ICustomizationMarketplaceEntry {
 		return {
-			name, displayName, description: 'Search mail', tags: [], keywords: [], capabilities: [], representativeQueries: [],
-			connectionStatus: 'not_connected', scopes: [], mcpServers: [],
+			identifier, displayName: `Mail ${identifier}`, description: 'Search mail', tags: [], capabilities: [], representativeQueries: [],
+			mediaType: CustomizationMarketplaceMediaType.McpServer, score,
 		};
 	}
-
 
 	function createConfiguration(enabledIds: readonly string[]) {
 		const configuration = new TestConfigurationService({
 			[ChatConfiguration.PluginsEnabled]: true,
 			[CustomizationMarketplaceConfiguration.MarketplaceEnabled]: true,
 			[CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled]: enabledIds.includes(CustomizationMarketplaceSources.AgentFinderPublicFeed.id),
-			[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: enabledIds.includes(CustomizationMarketplaceSources.CopilotConnectors.id),
+			[otherSource.enablementSetting]: enabledIds.includes(otherSource.id),
 		});
 		store.add(configuration.onDidChangeConfigurationEmitter);
 		return configuration;
@@ -60,20 +60,10 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		}());
 	}
 
-	function registerConnectorService(
+	function registerHarnessServices(
 		instantiationService: TestInstantiationService,
 		marketplaceSearchProvider?: ICustomizationMarketplaceSearchProvider,
-		connectorsService: ICopilotConnectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override readonly onDidChange = Event.None;
-			override readonly onDidChangeAccount = Event.None;
-			override readonly onDidDisconnect = Event.None;
-			override readonly connectors = [];
-			override readonly connectedMcpServers = [];
-			override readonly authorizationRequired = false;
-			override readonly connectionStateKnown = false;
-		}(),
 	): void {
-		instantiationService.stub(ICopilotConnectorsService, connectorsService);
 		const harness = { id: 'local', label: 'Local', icon: { id: 'vm' }, marketplaceSearchProvider } satisfies IHarnessDescriptor;
 		instantiationService.stub(ICustomizationHarnessService, new class extends mock<ICustomizationHarnessService>() {
 			override readonly activeHarness = observableValue(this, harness.id);
@@ -93,7 +83,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 	function createService(
 		configuration: TestConfigurationService,
 		platformService: ICustomizationMarketplaceService,
-		connectorsService: ICopilotConnectorsService,
 		marketplaceSearchProvider?: ICustomizationMarketplaceSearchProvider,
 		marketplaceManagementProvider?: ICustomizationMarketplaceManagementProvider,
 		pluginMarketplaceReferences: readonly IMarketplaceReference[] = [],
@@ -132,7 +121,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			configuration,
 			normalizedPlatformService,
 			pluginMarketplaceService,
-			connectorsService,
 			harnessService,
 			store.add(new TestInstantiationService()),
 			defaultAccountService,
@@ -147,9 +135,9 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			identifier: `public-${index}`, displayName: `Mail server ${index}`, description: '', score: 100 - index,
 			mediaType: CustomizationMarketplaceMediaType.McpServer, tags: [], capabilities: [], representativeQueries: [],
 		}));
-		const connectors = Array.from({ length: 30 }, (_, index) => createConnector(`connector-${index}`));
+		const otherEntries = Array.from({ length: 30 }, (_, index) => createOtherEntry(`other-${index}`, 90.5));
 		const nativeRequests: ICustomizationMarketplaceSourceQuery[] = [];
-		const connectorCalls: CancellationToken[] = [];
+		const otherCalls: CancellationToken[] = [];
 		const harnessProvider: ICustomizationMarketplaceSearchProvider = {
 			async query(_session, options) {
 				nativeRequests.push(options);
@@ -158,20 +146,19 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				return { items, total: publicEntries.length, nextCursor: offset + items.length < publicEntries.length ? String(offset + items.length) : undefined };
 			},
 		};
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			cacheToken = CancellationToken.None;
-			override async getConnectorsSnapshot(token: CancellationToken) {
-				connectorCalls.push(token);
-				return { connectors, cacheToken: this.cacheToken };
+		const platformService = new class extends mock<ICustomizationMarketplaceService>() {
+			override readonly sources = [otherSource];
+			override readonly allSources = this.sources;
+			override async query(options: ICustomizationMarketplaceQuery, token: CancellationToken): Promise<ICustomizationMarketplacePage> {
+				otherCalls.push(token);
+				const offset = Number(options.cursor?.token ?? 0);
+				const items = otherEntries.slice(offset, offset + (options.pageSize ?? 24)).map(item => ({ ...item, score: options.query ? item.score : undefined, sourceId: otherSource.id }));
+				const end = offset + items.length;
+				return { items, total: otherEntries.length, nextCursor: end < otherEntries.length ? { token: String(end) } : undefined };
 			}
 		}();
-		const platformService = new class extends mock<ICustomizationMarketplaceService>() {
-			override readonly sources = [CustomizationMarketplaceSources.McpGallery];
-			override readonly allSources = this.sources;
-			override async query() { return { items: [], total: 0 }; }
-		}();
-		const service = createService(configuration, platformService, connectorsService, harnessProvider);
-		return { configuration, service, publicEntries, connectors, connectorsService, nativeRequests, connectorCalls };
+		const service = createService(configuration, platformService, harnessProvider);
+		return { configuration, service, publicEntries, otherEntries, platformService, nativeRequests, otherCalls };
 	}
 
 
@@ -201,7 +188,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				};
 			}
 		}();
-		const service = createService(configuration, platformService, new class extends mock<ICopilotConnectorsService>() { }());
+		const service = createService(configuration, platformService);
 		await assert.rejects(service.query({ sourceIds: [CustomizationMarketplaceSources.AgentFinderPublicFeed.id] }, CancellationToken.None), isCancellationError);
 		const page = await service.query({}, CancellationToken.None);
 
@@ -210,7 +197,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			items: page.items.map(item => item.sourceId),
 			platformRequests,
 		}, {
-			sources: [CustomizationMarketplaceSources.McpGallery.id, CustomizationMarketplaceSources.CopilotConnectors.id],
+			sources: [CustomizationMarketplaceSources.McpGallery.id],
 			items: [CustomizationMarketplaceSources.McpGallery.id],
 			platformRequests: [{ query: '', mediaType: undefined, pageSize: 30, cursor: undefined, sourceIds: [CustomizationMarketplaceSources.McpGallery.id] }],
 		});
@@ -239,7 +226,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		const service = createService(
 			configuration,
 			platformService,
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			undefined,
 			undefined,
 			[],
@@ -316,7 +302,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		const service = createService(
 			configuration,
 			platformService,
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			undefined,
 			provider,
 			[parseMarketplaceReference('local/ignored-marketplace')!],
@@ -343,16 +328,13 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		}, {
 			allSources: [
 				[CustomizationMarketplaceSources.AgentFinderPublicFeed.id, CustomizationMarketplaceSources.AgentFinderPublicFeed.displayName],
-				[CustomizationMarketplaceSources.CopilotConnectors.id, 'Copilot Connectors'],
 				[unavailableSourceId, 'unavailable-kit'],
 				[sourceId, 'vscode-team-kit'],
 			],
 			enabledSources: [
-				[CustomizationMarketplaceSources.CopilotConnectors.id, 'Copilot Connectors'],
 				[sourceId, 'vscode-team-kit'],
 			],
 			disabledSources: [
-				[CustomizationMarketplaceSources.CopilotConnectors.id, 'Copilot Connectors'],
 			],
 			items: [[sourceId, 'Team Kit Plugin']],
 			queries: [{ query: '', mediaType: undefined, pageSize: 30, cursor: undefined }],
@@ -386,7 +368,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [];
 				override async query() { return { items: [], total: 0 }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			{ query: async () => ({ items: [], total: 0 }) },
 			provider,
 		);
@@ -429,7 +410,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			override readonly allSources = [];
 			override async query() { return { items: [], total: 0 }; }
 		}();
-		const service = createService(configuration, platformService, new class extends mock<ICopilotConnectorsService>() { }(), undefined, provider);
+		const service = createService(configuration, platformService, undefined, provider);
 		await Event.toPromise(service.onDidChangeSources);
 		const sourceChanges: (readonly string[] | undefined)[] = [];
 		store.add(service.onDidChangeSources(event => sourceChanges.push(event.sourceIds)));
@@ -480,7 +461,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			override readonly allSources = [];
 			override async query() { return { items: [], total: 0 }; }
 		}();
-		const service = createService(createConfiguration([]), platformService, new class extends mock<ICopilotConnectorsService>() { }(), undefined, provider);
+		const service = createService(createConfiguration([]), platformService, undefined, provider);
 		await Event.toPromise(service.onDidChangeSources);
 		const teamSources = () => service.sources.filter(source => source.teamProvided).map(source => source.displayName).sort();
 
@@ -515,7 +496,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			override async query() { return { items: [], total: 0 }; }
 		}();
 		const activeSessionResource = observableValue<URI>('activeSessionResource', URI.parse('vscode-chat-session://local/first'));
-		const service = createService(configuration, platformService, new class extends mock<ICopilotConnectorsService>() { }(), undefined, provider, [], undefined, undefined, undefined, undefined, activeSessionResource);
+		const service = createService(configuration, platformService, undefined, provider, [], undefined, undefined, undefined, undefined, activeSessionResource);
 		await Event.toPromise(service.onDidChangeSources);
 		const sourceChanges: (readonly string[] | undefined)[] = [];
 		store.add(service.onDidChangeSources(event => sourceChanges.push(event.sourceIds)));
@@ -568,7 +549,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				};
 			}
 		}());
-		registerConnectorService(instantiationService, {
+		registerHarnessServices(instantiationService, {
 			async query() {
 				githubFeedCalls++;
 				return { items: [] };
@@ -582,7 +563,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			items: page.items.map(item => [item.sourceId, item.displayName]),
 			platformCalls, githubFeedCalls, pluginCalls,
 		}, {
-			sources: [CustomizationMarketplaceSources.McpGallery.id, CustomizationMarketplaceSources.CopilotConnectors.id, customSourceId],
+			sources: [CustomizationMarketplaceSources.McpGallery.id, customSourceId],
 			items: [[customSourceId, 'Review']],
 			platformCalls: 1,
 			githubFeedCalls: 0,
@@ -611,7 +592,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			override isStrictMarketplacePolicyActive() { return false; }
 			override getMarketplaceReferences() { return references.filter(reference => reference !== undefined); }
 		}());
-		registerConnectorService(instantiationService);
+		registerHarnessServices(instantiationService);
 		const service = store.add(instantiationService.createInstance(CustomizationMarketplaceWorkbenchService));
 		const before = service.allSources.map(source => source.id);
 		const reference = parseMarketplaceReference('owner/catalog')!;
@@ -622,8 +603,8 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			before,
 			after: service.allSources.map(source => source.id),
 		}, {
-			before: [CustomizationMarketplaceSources.AgentFinderPublicFeed.id, CustomizationMarketplaceSources.CopilotConnectors.id, CustomizationMarketplaceSources.PluginMarketplaces.id],
-			after: [CustomizationMarketplaceSources.AgentFinderPublicFeed.id, CustomizationMarketplaceSources.CopilotConnectors.id, CustomizationMarketplaceSources.PluginMarketplaces.id, getPluginCustomizationMarketplaceSourceId(reference)],
+			before: [CustomizationMarketplaceSources.AgentFinderPublicFeed.id, CustomizationMarketplaceSources.PluginMarketplaces.id],
+			after: [CustomizationMarketplaceSources.AgentFinderPublicFeed.id, CustomizationMarketplaceSources.PluginMarketplaces.id, getPluginCustomizationMarketplaceSourceId(reference)],
 		});
 	});
 
@@ -652,7 +633,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				return pluginResult.p;
 			}
 		}());
-		registerConnectorService(instantiationService, {
+		registerHarnessServices(instantiationService, {
 			query: async () => {
 				calls.push('public');
 				return publicResult.p;
@@ -692,16 +673,14 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		});
 	});
 
-	test('starts GitHub Feed and Copilot Connectors before other sources without waiting for them', async () => {
+	test('starts GitHub Feed before other sources without waiting for them', async () => {
 		const configuration = new TestConfigurationService({
 			[CustomizationMarketplaceConfiguration.MarketplaceEnabled]: true,
 			[CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled]: true,
-			[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
 			[ChatConfiguration.PluginsEnabled]: true,
 		});
 		store.add(configuration.onDidChangeConfigurationEmitter);
 		const publicResult = new DeferredPromise<ICustomizationMarketplaceSourcePage>();
-		const connectorResult = new DeferredPromise<{ connectors: readonly ICopilotConnector[]; cacheToken: CancellationToken }>();
 		const pluginResult = new DeferredPromise<IPluginMarketplacePage>();
 		const calls: string[] = [];
 		const reference = parseMarketplaceReference('owner/catalog')!;
@@ -721,29 +700,22 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				return pluginResult.p;
 			}
 		}());
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() {
-				calls.push('connectors');
-				return connectorResult.p;
-			}
-		}();
-		registerConnectorService(instantiationService, {
+		registerHarnessServices(instantiationService, {
 			query: async () => {
 				calls.push('public');
 				return publicResult.p;
 			},
-		}, connectorsService);
+		});
 		const service = store.add(instantiationService.createInstance(CustomizationMarketplaceWorkbenchService));
 		const pending = service.query({ pageSize: 3 }, CancellationToken.None);
 		await Promise.resolve();
 		const started = [...calls];
 
 		await publicResult.complete({ items: [], total: 0 });
-		await connectorResult.complete({ connectors: [], cacheToken: CancellationToken.None });
 		await pluginResult.complete({ items: [], total: 0, errors: [] });
 		await pending;
 
-		assert.deepStrictEqual(started, ['public', 'connectors', 'plugin']);
+		assert.deepStrictEqual(started, ['public', 'plugin']);
 	});
 
 	test('preserves recoverable public feed failures through the renderer composition', async () => {
@@ -758,7 +730,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [CustomizationMarketplaceSources.McpGallery];
 				override async query() { return { items: [] }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			{
 				async query() {
 					return {
@@ -807,7 +778,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [CustomizationMarketplaceSources.McpGallery];
 				override async query() { return { items: [] }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			{
 				async query() { throw new Error('Feed retrieval must not search'); },
 				async getFeed(_session, id) {
@@ -857,7 +827,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [];
 				override async query() { return { items: [] }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			{
 				async query() { throw new Error('Unexpected search'); },
 				getFeed(_session, _feedId, token) {
@@ -930,7 +899,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [];
 				override async query() { return { items: [] }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			{
 				async query() { throw new Error('Unexpected search'); },
 				getFeed(_session, feedId) {
@@ -974,7 +942,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [];
 				override async query() { return { items: [] }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			undefined,
 			undefined,
 			[],
@@ -1013,7 +980,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [];
 				override async query() { return { items: [] }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			undefined,
 			undefined,
 			[],
@@ -1045,7 +1011,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				override readonly sources = [CustomizationMarketplaceSources.McpGallery];
 				override async query() { return { items: [] }; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			{
 				async query() { return { items: [] }; },
 				getRecoveryAction() {
@@ -1081,7 +1046,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 					override readonly sources = [];
 					override async query() { return { items: [] }; }
 				}(),
-				new class extends mock<ICopilotConnectorsService>() { }(),
 				{
 					async query() { throw new Error('Unexpected search'); },
 					getFeed(_session, _feedId, token) {
@@ -1104,49 +1068,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 	}
 
 
-	test('connector catalog recovery offers only ordinary sign-in', async () => {
-		const configuration = createConfiguration(['copilotConnectors']);
-		const signIns: CancellationToken[] = [];
-		let authorizationRequired = true;
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override get authorizationRequired() { return authorizationRequired; }
-			override async signIn(token: CancellationToken) { signIns.push(token); authorizationRequired = false; }
-		}();
-		const service = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() { }(), connectorsService);
-		const unrelated = service.getSourceRecoveryAction('agentFinder');
-		const action = service.getSourceRecoveryAction('copilotConnectors');
-		assert.ok(action);
-		await action.run(CancellationToken.None);
-		assert.deepStrictEqual({
-			unrelated, label: action.label, kind: action.kind, groupId: action.groupId,
-			signIns, afterSignIn: service.getSourceRecoveryAction('copilotConnectors'),
-		}, {
-			unrelated: undefined, label: 'Sign In', kind: 'signIn',
-			groupId: CustomizationMarketplaceRecoveryGroup.GitHubDefaultAccount,
-			signIns: [CancellationToken.None], afterSignIn: undefined,
-		});
-	});
-
-	test('connector recovery does not inspect Connector state while the experiment is disabled', () => {
-		const configuration = createConfiguration([]);
-		let authorizationReads = 0;
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override get authorizationRequired() {
-				authorizationReads++;
-				return true;
-			}
-		}();
-		const service = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() { }(), connectorsService);
-
-		assert.deepStrictEqual({
-			action: service.getSourceRecoveryAction(CustomizationMarketplaceSources.CopilotConnectors.id),
-			authorizationReads,
-		}, {
-			action: undefined,
-			authorizationReads: 0,
-		});
-	});
-
 	test('GitHub Feed exposes only the active harness recovery action', async () => {
 		const configuration = createConfiguration([CustomizationMarketplaceSources.AgentFinderPublicFeed.id]);
 		const recoveries: CancellationToken[] = [];
@@ -1164,7 +1085,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		const service = createService(
 			configuration,
 			new class extends mock<ICustomizationMarketplaceService>() { }(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			harnessProvider,
 		);
 
@@ -1190,8 +1110,8 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		const session = URI.parse('vscode-chat-session://local/session');
 		const team = { id: 'team', source: 'owner/team' };
 		const defaultMarketplace = { id: 'awesome-copilot', source: 'GitHub: github/awesome-copilot' };
-		const local = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() { }(), new class extends mock<ICopilotConnectorsService>() { }(), harnessProvider);
-		const agentHost = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() { }(), new class extends mock<ICopilotConnectorsService>() { }(), harnessProvider, new class extends mock<ICustomizationMarketplaceManagementProvider>() {
+		const local = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() { }(), harnessProvider);
+		const agentHost = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() { }(), harnessProvider, new class extends mock<ICustomizationMarketplaceManagementProvider>() {
 			override readonly onDidChange = Event.None;
 			override readonly onDidChangeMarketplaces = Event.None;
 			override async list() { return []; }
@@ -1234,11 +1154,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				};
 			},
 		};
-		const service = createService(configuration, platformService, new class extends mock<ICopilotConnectorsService>() {
-			override readonly onDidChange = Event.None;
-			override readonly connectors = [];
-			override readonly connectedMcpServers = [];
-		}(), harnessProvider);
+		const service = createService(configuration, platformService, harnessProvider);
 
 		const page = await service.query({ query: 'sdk' }, CancellationToken.None);
 
@@ -1274,11 +1190,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				};
 			}
 		}();
-		const service = createService(configuration, platformService, new class extends mock<ICopilotConnectorsService>() {
-			override readonly onDidChange = Event.None;
-			override readonly connectors = [];
-			override readonly connectedMcpServers = [];
-		}(), { query: async () => undefined });
+		const service = createService(configuration, platformService, { query: async () => undefined });
 
 		const page = await service.query({}, CancellationToken.None);
 
@@ -1291,61 +1203,8 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		});
 	});
 
-	test('composes the built-in catalog with Copilot connectors', async () => {
-		const configuration = new TestConfigurationService({
-			[CustomizationMarketplaceConfiguration.MarketplaceEnabled]: true,
-			[CustomizationMarketplaceConfiguration.AgentFinderPublicFeedEnabled]: true,
-			[CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled]: true,
-		});
-		store.add(configuration.onDidChangeConfigurationEmitter);
-		const builtinService = new class extends mock<ICustomizationMarketplaceService>() {
-			override readonly sources = [CustomizationMarketplaceSources.McpGallery];
-			override async query() { return { items: [] }; }
-		}();
-		const connector = createConnector('mail', 'Mail');
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override readonly onDidChange = Event.None;
-			override readonly connectors = [connector];
-			override readonly connectedMcpServers = [];
-			override async getConnectors() { return this.connectors; }
-			override async getConnectorsSnapshot() { return { connectors: this.connectors, cacheToken: CancellationToken.None }; }
-		}();
-		const service = createService(configuration, builtinService, connectorsService, {
-			async query() {
-				return {
-					items: [{
-						identifier: 'registry/server',
-						displayName: 'Registry server',
-						description: 'Registry result',
-						mediaType: CustomizationMarketplaceMediaType.McpServer,
-						tags: [],
-						capabilities: [],
-						representativeQueries: [],
-					}],
-				};
-			},
-		});
-
-		const page = await service.query({ mediaType: CustomizationMarketplaceMediaType.McpServer }, CancellationToken.None);
-
-		assert.deepStrictEqual(page.items.map(item => ({
-			sourceId: item.sourceId,
-			identifier: item.identifier,
-			installation: item.installation,
-		})), [{
-			sourceId: 'agentFinder',
-			identifier: 'registry/server',
-			installation: undefined,
-		}, {
-			sourceId: 'copilotConnectors',
-			identifier: 'mail',
-			installation: { kind: 'copilotConnector', name: 'mail' },
-		}]);
-	});
-
-
-	test('queries each native source independently when composing it with connectors', async () => {
-		const configuration = createConfiguration(['agentFinder', 'copilotConnectors']);
+	test('queries each native source independently', async () => {
+		const configuration = createConfiguration(['agentFinder']);
 		const baseSources = [CustomizationMarketplaceSources.McpGallery, CustomizationMarketplaceSources.AgentFinderPublicFeed];
 		const sourceRequests: (readonly string[] | undefined)[] = [];
 		const harnessRequests: ICustomizationMarketplaceSourceQuery[] = [];
@@ -1370,11 +1229,6 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				};
 			}
 		}();
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot() {
-				return { connectors: [createConnector('mail', 'Mail')], cacheToken: CancellationToken.None };
-			}
-		}();
 		const harnessProvider: ICustomizationMarketplaceSearchProvider = {
 			async query(_session, options) {
 				harnessRequests.push(options);
@@ -1391,7 +1245,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				};
 			},
 		};
-		const composed = createService(configuration, baseService, connectorsService, harnessProvider);
+		const composed = createService(configuration, baseService, harnessProvider);
 
 		const page = await composed.query({ pageSize: 24 }, CancellationToken.None);
 
@@ -1402,50 +1256,47 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		}, {
 			sourceRequests: [['mcpGallery']],
 			harnessRequests: [{ query: '', mediaType: undefined, pageSize: 24, cursor: undefined }],
-			resultSources: ['agentFinder', 'copilotConnectors', 'mcpGallery'],
+			resultSources: ['agentFinder', 'mcpGallery'],
 		});
 	});
 
 
-	for (const enabledIds of [[], ['agentFinder'], ['copilotConnectors'], ['agentFinder', 'copilotConnectors']]) {
+	for (const enabledIds of [[], ['agentFinder'], ['otherSource'], ['agentFinder', 'otherSource']]) {
 		test(`queries only selected sources: ${enabledIds.join(', ') || 'none'}`, async () => {
 			const fixture = createMixedFixture(enabledIds);
-			const options = { query: 'mail', pageSize: 24, sourceIds: ['agentFinder', 'copilotConnectors', 'unselected'] };
+			const options = { query: 'mail', pageSize: 24, sourceIds: ['agentFinder', 'otherSource', 'unselected'] };
 			const result = fixture.service.query(options, CancellationToken.None);
 			if (enabledIds.length) {
 				const page = await result;
-				assert.deepStrictEqual([...new Set(page.items.map(item => item.sourceId))], enabledIds);
+				assert.deepStrictEqual([...new Set(page.items.map(item => item.sourceId))].sort(), enabledIds);
 			} else {
 				await assert.rejects(result, isCancellationError);
 			}
 			assert.deepStrictEqual({
 				publicQueried: fixture.nativeRequests.length > 0,
-				connectorsQueried: fixture.connectorCalls.length > 0,
+				otherQueried: fixture.otherCalls.length > 0,
 				registeredSources: fixture.service.sources,
 			}, {
 				publicQueried: enabledIds.includes('agentFinder'),
-				connectorsQueried: enabledIds.includes('copilotConnectors'),
-				registeredSources: [CustomizationMarketplaceSources.McpGallery, CustomizationMarketplaceSources.AgentFinderPublicFeed, CustomizationMarketplaceSources.CopilotConnectors],
+				otherQueried: enabledIds.includes('otherSource'),
+				registeredSources: [otherSource, CustomizationMarketplaceSources.AgentFinderPublicFeed],
 			});
 		});
 	}
 
 
 	for (const query of [undefined, 'mail']) {
-		test(`mixed ${query ? 'ranked search' : 'native browsing'} pins a changing harness catalog across global pages`, async () => {
-			const fixture = createMixedFixture(['agentFinder', 'copilotConnectors']);
+		test(`mixed ${query ? 'ranked search' : 'native browsing'} combines platform and harness catalogs across global pages`, async () => {
+			const fixture = createMixedFixture(['agentFinder', 'otherSource']);
 			const pages: ICustomizationMarketplacePage[] = [];
 			const publicResults = fixture.publicEntries.map(item => ['agentFinder', item.identifier, item.score]);
-			const connectorResults = fixture.connectors.map(item => ['copilotConnectors', item.name, query ? 90 : undefined]);
-			const browseResults = publicResults.flatMap((item, index) => index < connectorResults.length ? [item, connectorResults[index]] : [item]);
+			const otherResults = fixture.otherEntries.map(item => ['otherSource', item.identifier, query ? 90.5 : undefined]);
+			const browseResults = publicResults.flatMap((item, index) => index < otherResults.length ? [otherResults[index], item] : [item]);
 			let cursor: ICustomizationMarketplaceCursor | undefined;
 			do {
 				const page = await fixture.service.query({ query, pageSize: 24, cursor }, CancellationToken.None);
 				pages.push(page);
 				cursor = page.nextCursor;
-				if (pages.length === 1) {
-					fixture.connectors.splice(0, fixture.connectors.length, createConnector('new', 'Mail'), createConnector('connector-29', 'Mail'));
-				}
 				assert.ok(pages.length <= 4, 'Pagination must reach exhaustion');
 			} while (cursor);
 			assert.deepStrictEqual({
@@ -1455,30 +1306,28 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				cursorKeys: pages.slice(0, -1).map(page => Object.keys(page.nextCursor!)),
 				nativePageSizes: [...new Set(fixture.nativeRequests.map(request => request.pageSize))],
 				nativeCalls: fixture.nativeRequests.length,
-				connectorCalls: fixture.connectorCalls.length,
 			}, {
 				lengths: [24, 24, 24, 3],
 				totals: [75, 75, 75, 75],
 				results: query
-					? [...publicResults.slice(0, 10), connectorResults[0], publicResults[10], ...connectorResults.slice(1), ...publicResults.slice(11)]
+					? [...publicResults.slice(0, 10), ...otherResults, ...publicResults.slice(10)]
 					: browseResults,
 				cursorKeys: [['token'], ['token'], ['token']],
 				nativePageSizes: [24],
 				nativeCalls: 9,
-				connectorCalls: 1,
 			});
 		});
 	}
 
 
 	for (const pageSize of [1, 3]) {
-		test(`queryless browsing preserves rotation and snapshots across ${pageSize}-entry pages and source exhaustion`, async () => {
-			const fixture = createMixedFixture(['agentFinder', 'copilotConnectors']);
+		test(`queryless browsing preserves rotation across ${pageSize}-entry pages and source exhaustion`, async () => {
+			const fixture = createMixedFixture(['agentFinder', 'otherSource']);
 			fixture.publicEntries.splice(7);
-			fixture.connectors.splice(4);
+			fixture.otherEntries.splice(4);
 			const expected = [
-				'public-0', 'connector-0', 'public-1', 'connector-1', 'public-2', 'connector-2',
-				'public-3', 'connector-3', 'public-4', 'public-5', 'public-6',
+				'other-0', 'public-0', 'other-1', 'public-1', 'other-2', 'public-2',
+				'other-3', 'public-3', 'public-4', 'public-5', 'public-6',
 			];
 			const pages: ICustomizationMarketplacePage[] = [];
 			let cursor: ICustomizationMarketplaceCursor | undefined;
@@ -1486,48 +1335,16 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				const page = await fixture.service.query({ pageSize, cursor }, CancellationToken.None);
 				pages.push(page);
 				cursor = page.nextCursor;
-				if (pages.length === 1) {
-					fixture.connectors.reverse();
-					fixture.connectors.push(createConnector('new'));
-				}
 				assert.ok(pages.length <= expected.length);
 			} while (cursor);
 			assert.deepStrictEqual({
 				pages: pages.map(page => page.items.map(item => item.identifier)),
 				totals: [...new Set(pages.map(page => page.total))],
 				publicCursorKeys: pages.slice(0, -1).map(page => Object.keys(page.nextCursor!)),
-				connectorReads: fixture.connectorCalls.length,
 			}, {
 				pages: Array.from({ length: Math.ceil(expected.length / pageSize) }, (_, index) => expected.slice(index * pageSize, (index + 1) * pageSize)),
 				totals: [11],
 				publicCursorKeys: pages.slice(0, -1).map(() => ['token']),
-				connectorReads: 1,
-			});
-		});
-	}
-
-
-	for (const query of [undefined, 'mail']) {
-		test(`account invalidation refuses buffered ${query ? 'search' : 'browse'} connectors before any catalog reads`, async () => {
-			const fixture = createMixedFixture(['agentFinder', 'copilotConnectors']);
-			const context = store.add(new CancellationTokenSource());
-			fixture.connectorsService.cacheToken = context.token;
-			const options = { query, pageSize: 2 };
-			const first = await fixture.service.query(options, CancellationToken.None);
-			context.cancel();
-			fixture.connectorsService.cacheToken = CancellationToken.None;
-			fixture.connectors.splice(0, fixture.connectors.length, createConnector('new-account', 'Mail'));
-			await assert.rejects(fixture.service.query({ ...options, cursor: first.nextCursor }, CancellationToken.None), /Start a new search/);
-			const readsBeforeNewSearch = [fixture.nativeRequests.length, fixture.connectorCalls.length];
-			const fresh = await fixture.service.query(options, CancellationToken.None);
-			assert.deepStrictEqual({
-				oldIds: first.items.map(item => item.identifier),
-				readsBeforeNewSearch,
-				fresh: fresh.items.map(item => [item.sourceId, item.identifier, item.score]),
-			}, {
-				oldIds: ['public-0', query ? 'public-1' : 'connector-0'],
-				readsBeforeNewSearch: [1, 1],
-				fresh: [['agentFinder', 'public-0', 100], ['copilotConnectors', 'new-account', query ? 100 : undefined]],
 			});
 		});
 	}
@@ -1553,7 +1370,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		const service = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() {
 			override readonly sources = [CustomizationMarketplaceSources.McpGallery];
 			override async query() { return { items: [] }; }
-		}(), new class extends mock<ICopilotConnectorsService>() { }(), harnessProvider);
+		}(), harnessProvider);
 		const first = await service.query({ query: 'mail', pageSize: 1 }, CancellationToken.None);
 		const second = await service.query({ query: 'mail', pageSize: 1, cursor: first.nextCursor }, CancellationToken.None);
 		assert.deepStrictEqual({
@@ -1572,16 +1389,16 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 
 
 	test('source toggles reject stale continuations and fresh queries do not touch the disabled source', async () => {
-		const fixture = createMixedFixture(['agentFinder', 'copilotConnectors']);
+		const fixture = createMixedFixture(['agentFinder', 'otherSource']);
 		const first = await fixture.service.query({ query: 'mail', pageSize: 24 }, CancellationToken.None);
-		await setEnabled(fixture.configuration, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
+		await setEnabled(fixture.configuration, otherSource.enablementSetting, false);
 		await assert.rejects(fixture.service.query({ query: 'mail', pageSize: 24, cursor: first.nextCursor }, CancellationToken.None), /Start a new search/);
-		const callsBefore = fixture.connectorCalls.length;
+		const callsBefore = fixture.otherCalls.length;
 		const fresh = await fixture.service.query({ query: 'mail', pageSize: 24 }, CancellationToken.None);
 		assert.deepStrictEqual({
 			sourceIds: [...new Set(fresh.items.map(item => item.sourceId))],
-			additionalConnectorCalls: fixture.connectorCalls.length - callsBefore,
-		}, { sourceIds: ['agentFinder'], additionalConnectorCalls: 0 });
+			additionalOtherCalls: fixture.otherCalls.length - callsBefore,
+		}, { sourceIds: ['agentFinder'], additionalOtherCalls: 0 });
 	});
 
 
@@ -1602,7 +1419,7 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		const service = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() {
 			override readonly sources = [CustomizationMarketplaceSources.McpGallery];
 			override async query() { return { items: [] }; }
-		}(), new class extends mock<ICopilotConnectorsService>() { }(), harnessProvider, undefined, [], marketplacePolicy);
+		}(), harnessProvider, undefined, [], marketplacePolicy);
 		const pending = service.query({ sourceIds: [CustomizationMarketplaceSources.AgentFinderPublicFeed.id] }, CancellationToken.None);
 		const cancelled = assert.rejects(pending, isCancellationError);
 		await configuration.setUserConfiguration('chat.plugins.strictMarketplaces', []);
@@ -1623,16 +1440,16 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 		}, {
 			publicCalls: 1,
 			tokensCancelled: [true],
-			sources: [CustomizationMarketplaceSources.McpGallery.id, CustomizationMarketplaceSources.CopilotConnectors.id],
+			sources: [CustomizationMarketplaceSources.McpGallery.id],
 			listening: false,
 		});
 	});
 
 
 	test('effective source changes cancel both transports, while unchanged settings preserve the request', async () => {
-		const configuration = createConfiguration(['agentFinder', 'copilotConnectors']);
+		const configuration = createConfiguration(['agentFinder', 'otherSource']);
 		const publicResponse = new DeferredPromise<ICustomizationMarketplaceSourcePage>();
-		const connectorResponse = new DeferredPromise<readonly ICopilotConnector[]>();
+		const otherResponse = new DeferredPromise<ICustomizationMarketplacePage>();
 		const tokens: CancellationToken[] = [];
 		const harnessProvider: ICustomizationMarketplaceSearchProvider = {
 			query(_session, _options, token) {
@@ -1640,24 +1457,21 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 				return publicResponse.p;
 			},
 		};
-		const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-			override async getConnectorsSnapshot(token: CancellationToken) {
-				tokens.push(token);
-				return { connectors: await connectorResponse.p, cacheToken: CancellationToken.None };
-			}
-		}();
 		const service = createService(configuration, new class extends mock<ICustomizationMarketplaceService>() {
-			override readonly sources = [CustomizationMarketplaceSources.McpGallery];
-			override async query() { return { items: [] }; }
-		}(), connectorsService, harnessProvider);
+			override readonly sources = [otherSource];
+			override query(_options: ICustomizationMarketplaceQuery, token: CancellationToken) {
+				tokens.push(token);
+				return otherResponse.p;
+			}
+		}(), harnessProvider);
 		const pending = service.query({ query: 'mail' }, CancellationToken.None);
 		const cancelled = assert.rejects(pending, isCancellationError);
-		await setEnabled(configuration, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, true);
+		await setEnabled(configuration, otherSource.enablementSetting, true);
 		const beforeToggle = tokens.map(token => token.isCancellationRequested);
-		await setEnabled(configuration, CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled, false);
+		await setEnabled(configuration, otherSource.enablementSetting, false);
 		await cancelled;
 		await publicResponse.complete({ items: [] });
-		await connectorResponse.complete([createConnector('mail')]);
+		await otherResponse.complete({ items: [] });
 		assert.deepStrictEqual({
 			beforeToggle,
 			afterToggle: tokens.map(token => token.isCancellationRequested),
@@ -1666,9 +1480,9 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 	});
 
 
-	test('unreachable connectors do not prevent harness catalog pagination', async () => {
-		const fixture = createMixedFixture(['agentFinder', 'copilotConnectors']);
-		const unavailable = sinon.stub(fixture.connectorsService, 'getConnectorsSnapshot').rejects(new Error('Connector catalog unavailable'));
+	test('an unreachable source does not prevent harness catalog pagination', async () => {
+		const fixture = createMixedFixture(['agentFinder', 'otherSource']);
+		const unavailable = sinon.stub(fixture.platformService, 'query').rejects(new Error('Other catalog unavailable'));
 		store.add(toDisposable(() => unavailable.restore()));
 		const options = { query: 'mail', pageSize: 24 };
 		const first = await fixture.service.query(options, CancellationToken.None);
@@ -1678,20 +1492,20 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 			lengths: [first.items.length, last.items.length],
 			errors: [first.sourceErrors, last.sourceErrors],
 			totals: [first.total, last.total],
-			connectorCalls: unavailable.callCount,
+			otherCalls: unavailable.callCount,
 		}, {
 			ids: fixture.publicEntries.map(item => item.identifier),
 			lengths: [24, 21],
-			errors: Array.from({ length: 2 }, () => [{ sourceId: 'copilotConnectors', message: 'Connector catalog unavailable' }]),
+			errors: Array.from({ length: 2 }, () => [{ sourceId: 'otherSource', message: 'Other catalog unavailable' }]),
 			totals: [undefined, undefined],
-			connectorCalls: 1,
+			otherCalls: 1,
 		});
 	});
 
 
 	for (const partial of [false, true]) {
 		test(`preserves ${partial ? 'partial' : 'empty'} harness catalog failures`, async () => {
-			const configuration = createConfiguration(['agentFinder', 'copilotConnectors']);
+			const configuration = createConfiguration(['agentFinder', 'otherSource']);
 			const harnessProvider: ICustomizationMarketplaceSearchProvider = {
 				query: async (_session, options) => {
 					if (!partial || options.cursor) {
@@ -1707,22 +1521,17 @@ suite('CustomizationMarketplaceWorkbenchService', () => {
 					};
 				},
 			};
-			const connectorsService = new class extends mock<ICopilotConnectorsService>() {
-				override async getConnectorsSnapshot() {
-					return { connectors: [createConnector('mail', 'Mail')], cacheToken: CancellationToken.None };
-				}
-			}();
 			const page = await createService(configuration, new class extends mock<ICustomizationMarketplaceService>() {
-				override readonly sources = [CustomizationMarketplaceSources.McpGallery];
-				override async query() { return { items: [] }; }
-			}(), connectorsService, harnessProvider).query({ query: 'mail', pageSize: 24 }, CancellationToken.None);
+				override readonly sources = [otherSource];
+				override async query() { return { items: [{ ...createOtherEntry('mail', 100), sourceId: otherSource.id }], total: 1 }; }
+			}(), harnessProvider).query({ query: 'mail', pageSize: 24 }, CancellationToken.None);
 			assert.deepStrictEqual({
 				ids: page.items.map(item => item.identifier),
 				errors: page.sourceErrors,
 				total: page.total,
 				next: page.nextCursor,
 			}, {
-				ids: partial ? ['public', 'mail'] : ['mail'],
+				ids: partial ? ['mail', 'public'] : ['mail'],
 				errors: [{ sourceId: 'agentFinder', message: 'Public feed unavailable' }],
 				total: undefined,
 				next: undefined,

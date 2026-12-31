@@ -7,9 +7,8 @@ import { vBoolean, vEnum, vNumber, vObj, vOptionalProp, vString, type ValidatorT
 
 export const ChatUserInteractionSpanName = 'vscode.chat.user_perceived_time_to_first_progress';
 export const ChatUserInteractionAttributePrefix = 'vscode.chat.user_interaction.';
-export const ReportChatUserInteractionCommand = 'teenva.agent.chat.otel.recordUserInteraction';
 
-/** Content-free wire contract shared by renderer and Agent Host. The extension mirrors this boundary. */
+/** Content-free wire contract shared by renderer and Agent Host. */
 export const chatUserInteractionValidator = vObj({
 	schemaVersion: vNumber(),
 	rendererId: vString(),

@@ -53,9 +53,7 @@ entry rather than requiring an unsupported mobile service. Provider
 configuration writes remain shared.
 
 Mobile does not include chat-background controls, settings, rendering, tinting
-or built-in background-generation tools. Its resource list is
-independent of the common workbench list, so background images, including both
-animated and still koi assets, are not copied into the package.
+or built-in background-generation tools.
 
 The same built-in `SKILL.md` definitions as desktop are packaged under
 `out/vs/sessions/skills/`, including the background-generation skill. Mobile

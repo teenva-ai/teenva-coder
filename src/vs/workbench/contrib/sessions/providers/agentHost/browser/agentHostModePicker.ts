@@ -31,8 +31,6 @@ import { IChat, ISession } from '../../../../../services/sessions/common/session
 import { ISessionChatSource } from '../../../../../services/sessions/browser/sessionHost.js';
 import { type ISessionConfigProvider, type ISessionsProvider } from '../../../common/sessionsProvider.js';
 import { reportNewChatPickerClosed } from '../../../browser/newChatPickerTelemetry.js';
-import { ChatPetAchievementIds, didExplicitlyEnableChatPetAutopilot } from '../../../../chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../chat/browser/chatPetService.js';
 import { getAgentHostModeIcon } from './agentHostModeIcon.js';
 import { AgentHostPermissionPickerDelegate, isWellKnownModeSchema } from './agentHostPermissionPickerDelegate.js';
 import { PermissionPicker } from '../../copilotChatSessions/browser/permissionPicker.js';
@@ -63,7 +61,6 @@ export abstract class AgentHostSessionEnumPicker extends Disposable {
 	private _slotElement: HTMLElement | undefined;
 	protected _triggerElement: HTMLElement | undefined;
 	private _pickerVisible = false;
-	private _pickerPresenter: ((anchor: HTMLElement) => Promise<void>) | undefined;
 
 	protected abstract readonly _property: string;
 	protected abstract readonly _pickerId: string;
@@ -165,8 +162,7 @@ export abstract class AgentHostSessionEnumPicker extends Disposable {
 	protected _getTriggerTooltip(tooltip: string): string { return tooltip; }
 	protected _getFooterActionItems(): readonly IActionListItem<IAgentHostSessionEnumPickerItem | IAction>[] { return []; }
 	protected _watchActionItems(_items: readonly IActionListItem<IAgentHostSessionEnumPickerItem | IAction>[]): IDisposable { return Disposable.None; }
-	protected _handleFooterActionItem(_item: IAgentHostSessionEnumPickerItem): boolean { return false; }
-	protected _onDidSelectValue(_previousValue: string, _selectedValue: string, _chat: URI): void { }
+	protected _onDidSelectValue(_previousValue: string, _selectedValue: string): void { }
 
 	protected _getActionItems(items: readonly IAgentHostSessionEnumPickerItem[], currentValue: string): IActionListItem<IAgentHostSessionEnumPickerItem | IAction>[] {
 		return items.map(item => ({
@@ -182,12 +178,7 @@ export abstract class AgentHostSessionEnumPicker extends Disposable {
 		return { getWidgetAriaLabel: () => this._getWidgetAriaLabel() };
 	}
 
-	/**
-	 * Optional list-widget options for the picker popup. Subclasses whose
-	 * option descriptions are long (e.g. the Codex approvals presets) return a
-	 * bounded `maxWidth` plus a `className`/`detailItemHeight` so the detail text
-	 * wraps within a compact box instead of stretching the popup horizontally.
-	 */
+	/** Optional list-widget options for the picker popup. */
 	protected _getListOptions(): IActionListOptions | undefined { return undefined; }
 
 	protected _isTriggerDisabled(): boolean {
@@ -287,10 +278,6 @@ export abstract class AgentHostSessionEnumPicker extends Disposable {
 		}
 	}
 
-	setPickerPresenter(presenter: (anchor: HTMLElement) => Promise<void>): void {
-		this._pickerPresenter = presenter;
-	}
-
 	protected _showPicker(anchor = this._triggerElement, onHide?: () => void, listOptions = this._getListOptions()): boolean {
 		if (!anchor || this._pickerVisible || this._actionWidgetService.isVisible) {
 			return false;
@@ -303,20 +290,6 @@ export abstract class AgentHostSessionEnumPicker extends Disposable {
 		if (this._isTriggerDisabled()) {
 			return false;
 		}
-		if (this._pickerPresenter) {
-			this._pickerVisible = true;
-			anchor.setAttribute('aria-expanded', 'true');
-			void this._pickerPresenter(anchor).finally(() => {
-				this._pickerVisible = false;
-				anchor.setAttribute('aria-expanded', 'false');
-				if (anchor.isConnected) {
-					anchor.focus();
-				}
-				onHide?.();
-			}).catch(onUnexpectedError);
-			return true;
-		}
-
 		const actionItems = this._getActionItems(ctx.items, ctx.currentValue);
 		actionItems.push(...this._getFooterActionItems());
 		const ariaTarget = this._triggerElement?.contains(anchor) ? anchor : this._triggerElement;
@@ -329,9 +302,6 @@ export abstract class AgentHostSessionEnumPicker extends Disposable {
 					return;
 				}
 				this._actionWidgetService.hide();
-				if (this._handleFooterActionItem(item)) {
-					return;
-				}
 				if (!ctx.items.some(candidate => candidate.value === item.value)) {
 					return;
 				}
@@ -345,7 +315,7 @@ export abstract class AgentHostSessionEnumPicker extends Disposable {
 					isPII: false,
 				});
 				ctx.provider.setSessionConfigValue(ctx.sessionId, ctx.chat, this._property, item.value)
-					.then(() => this._onDidSelectValue(ctx.currentValue, item.value, ctx.chat))
+					.then(() => this._onDidSelectValue(ctx.currentValue, item.value))
 					.catch(onUnexpectedError);
 			},
 			onHide: () => {
@@ -396,7 +366,6 @@ export class AgentHostModePicker extends AgentHostSessionEnumPicker {
 		@ISessionsProvidersService sessionsProvidersService: ISessionsProvidersService,
 		@ITelemetryService telemetryService: ITelemetryService,
 		@IHoverService hoverService: IHoverService,
-		@IChatPetService protected readonly _chatPetService: IChatPetService,
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@IPreferencesService private readonly _preferencesService: IPreferencesService,
@@ -490,12 +459,6 @@ export class AgentHostModePicker extends AgentHostSessionEnumPicker {
 			...super._getAccessibilityProvider(),
 			...getModePermissionsPickerAccessibilityProvider(this._permissionDelegate.isModePickerCombined.get()),
 		};
-	}
-
-	protected override _onDidSelectValue(previousValue: string, selectedValue: string): void {
-		if (didExplicitlyEnableChatPetAutopilot(previousValue, selectedValue)) {
-			this._chatPetService.unlockAchievement(ChatPetAchievementIds.AutopilotEnabled);
-		}
 	}
 
 	protected override _getListOptions(): IActionListOptions {

@@ -25,7 +25,6 @@ import { INotificationService } from '../../../notification/common/notification.
 import { TestNotificationService } from '../../../notification/test/common/testNotificationService.js';
 import { ITelemetryData } from '../../../telemetry/common/telemetry.js';
 import { NullTelemetryServiceShape } from '../../../telemetry/common/telemetryUtils.js';
-import { IWorkspaceContextService, Workspace, WorkspaceFolder } from '../../../workspace/common/workspace.js';
 import { AgentHostClientState, AgentHostProtocolClient } from '../../browser/agentHostProtocolClient.js';
 import { type IAgentCreateSessionConfig, IMcpNotification, isFatalAgentHostStartError, toFatalAgentHostStartError } from '../../common/agent.js';
 import { AGENT_HOST_CLIENT_PROXY_CHANNEL } from '../../common/agentHostClientProxyChannel.js';
@@ -85,7 +84,6 @@ suite('LocalAgentHostServiceClient events', () => {
 		readiness: IAgentHostOTelPolicyReadiness = { isReady: () => true, onDidChange: Event.None },
 		sendOTelPolicy?: (policy: IAgentHostOTelSettings, ready: boolean) => void,
 		protocolOverrides?: Partial<AgentHostProtocolClient>,
-		workspace = new Workspace('test', [], false, null, () => false),
 	) {
 		const onDidAction = disposables.add(new Emitter<ActionEnvelope>());
 		const onDidNotification = disposables.add(new Emitter<INotification>());
@@ -133,10 +131,6 @@ suite('LocalAgentHostServiceClient events', () => {
 		disposables.add(configurationService.onDidChangeConfigurationEmitter);
 		instantiationService.stub(IEnvironmentService, { logsHome: URI.file('/logs') } as Partial<IEnvironmentService>);
 		instantiationService.stub(INotificationService, new TestNotificationService());
-		instantiationService.stub(IWorkspaceContextService, {
-			getWorkspace: () => workspace,
-			getWorkspaceFolder: (directory: URI) => workspace.getFolder(directory),
-		});
 		instantiationService.stubInstance(AgentHostProtocolClient, protocolClient);
 		instantiationService.stubInstance(AgentHostStartupTelemetry, {
 			protocolConnected: () => { },
@@ -175,10 +169,7 @@ suite('LocalAgentHostServiceClient events', () => {
 		assert.deepStrictEqual([beforeStart, service.clientConnectionKind], [AgentHostClientConnectionKind.Local, AgentHostClientConnectionKind.Local]);
 	});
 
-	test('sends the owning workspace and negotiates the session URI for local management creation', async () => {
-		const folder = URI.file('/workspace/source');
-		const configPath = URI.file('/workspace/team.code-workspace');
-		const workspace = new Workspace('test', [new WorkspaceFolder({ uri: folder, name: 'source', index: 0 })], false, configPath, () => false);
+	test('negotiates the session URI for local management creation', async () => {
 		const tracked: URI[] = [];
 		const { service } = createService(undefined, undefined, undefined, {
 			rootState: { value: undefined, verifiedValue: undefined, onDidChange: Event.None, onWillApplyAction: Event.None, onDidApplyAction: Event.None },
@@ -187,7 +178,7 @@ suite('LocalAgentHostServiceClient events', () => {
 				_meta: { [AgentHostNativeImplementationMetaKey]: true, [AgentHostSessionUrisCapabilityMetaKey]: true },
 			}),
 			trackSessionCreate: session => { tracked.push(session); },
-		}, workspace);
+		});
 		const requests: IAgentCreateSessionConfig[] = [];
 		const managementService = new class extends mock<IAgentHostManagementService>() {
 			override async createSessionWithExtensions(config: IAgentCreateSessionConfig): Promise<URI> {
@@ -203,14 +194,11 @@ suite('LocalAgentHostServiceClient events', () => {
 
 		assert.deepStrictEqual({
 			schemes: [created.scheme, quickChat.scheme],
-			requests: requests.map(request => ({ session: request.session, workspace: request.sessionSyncWorkspace })),
+			requests: requests.map(request => request.session),
 			tracked,
 		}, {
 			schemes: ['ahp-session', 'ahp-session'],
-			requests: [
-				{ session: created, workspace: { kind: 'workspace', uri: configPath } },
-				{ session: quickChat, workspace: { kind: 'workspaceless' } },
-			],
+			requests: [created, quickChat],
 			tracked: [created, quickChat],
 		});
 	});
@@ -775,7 +763,6 @@ suite('registerAgentHostClientChannels', () => {
 		instantiationService.stub(IConfigurationService, new TestConfigurationService());
 		instantiationService.stub(IEnvironmentService, { logsHome: URI.file('/logs') } as Partial<IEnvironmentService>);
 		instantiationService.stub(INotificationService, notifications);
-		instantiationService.stub(IWorkspaceContextService, new class extends mock<IWorkspaceContextService>() { }());
 		instantiationService.stubInstance(AgentHostProtocolClient, protocolClient);
 		instantiationService.stubInstance(AgentHostStartupTelemetry, startupTelemetry);
 		instantiationService.set(IInstantiationService, instantiationService);

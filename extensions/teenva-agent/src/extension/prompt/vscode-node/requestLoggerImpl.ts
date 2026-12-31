@@ -27,9 +27,7 @@ import { Emitter } from '../../../util/vs/base/common/event';
 import { Iterable } from '../../../util/vs/base/common/iterator';
 import { IDisposable } from '../../../util/vs/base/common/lifecycle';
 import { generateUuid } from '../../../util/vs/base/common/uuid';
-import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
 import { renderDataPartToString, renderToolResultToStringNoBudget } from './requestLoggerToolResult';
-import { WorkspaceEditRecorder } from './workspaceEditRecorder';
 
 // Utility function to process deltas into a message string
 function processDeltasToMessage(deltas: IResponseDelta[]): string {
@@ -240,7 +238,6 @@ class LoggedToolCall implements ILoggedToolCall {
 		public readonly token: any | undefined,
 		public readonly time: number,
 		public readonly thinking?: ThinkingData,
-		public readonly edits?: { path: string; edits: string }[],
 		public readonly toolMetadata?: unknown,
 	) { }
 
@@ -269,7 +266,6 @@ class LoggedToolCall implements ILoggedToolCall {
 			time: new Date(this.time).toISOString(),
 			response: responseData,
 			thinking: thinking,
-			edits: this.edits ? this.edits.map(edit => ({ path: edit.path, edits: JSON.parse(edit.edits) })) : undefined,
 			toolMetadata: this.toolMetadata
 		};
 	}
@@ -280,13 +276,11 @@ export class RequestLogger extends AbstractRequestLogger {
 	private _didRegisterLinkProvider = false;
 	private readonly _entries: LoggedInfo[] = [];
 	private readonly _entryDisposables = new Map<string, IDisposable>();
-	private _workspaceEditRecorder: WorkspaceEditRecorder | undefined;
 	private readonly _onDidChangeDocument = this._register(new Emitter<Uri>());
 
 	constructor(
 		@ILogService private readonly _logService: ILogService,
 		@IConfigurationService private readonly _configService: IConfigurationService,
-		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 		@IChatDebugFileLoggerService private readonly _chatDebugFileLoggerService: IChatDebugFileLoggerService,
 	) {
 		super();
@@ -358,7 +352,6 @@ export class RequestLogger extends AbstractRequestLogger {
 	}
 
 	public override logToolCall(id: string, name: string, args: unknown, response: LanguageModelToolResult2, thinking?: ThinkingData): void {
-		const edits = this._workspaceEditRecorder?.getEditsAndReset();
 		// Extract toolMetadata from response if it exists
 		const toolMetadata = 'toolMetadata' in response ? (response as ExtendedLanguageModelToolResult).toolMetadata : undefined;
 		this._addEntry(new LoggedToolCall(
@@ -369,23 +362,8 @@ export class RequestLogger extends AbstractRequestLogger {
 			this.currentRequest,
 			Date.now(),
 			thinking,
-			edits,
 			toolMetadata
 		));
-	}
-
-	/** Start tracking edits made to the workspace for every tool call. */
-	public override enableWorkspaceEditTracing(): void {
-		if (!this._workspaceEditRecorder) {
-			this._workspaceEditRecorder = this._instantiationService.createInstance(WorkspaceEditRecorder);
-		}
-	}
-
-	public override disableWorkspaceEditTracing(): void {
-		if (this._workspaceEditRecorder) {
-			this._workspaceEditRecorder.dispose();
-			this._workspaceEditRecorder = undefined;
-		}
 	}
 
 	public override addPromptTrace(elementName: string, endpoint: IChatEndpointInfo, result: RenderPromptResult, trace: HTMLTracer): void {

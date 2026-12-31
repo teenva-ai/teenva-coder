@@ -37,7 +37,7 @@ suite('ChatDefaultModelNames', () => {
 		const names = store.add(new ChatDefaultModelNames(languageModelsService));
 		const read = () => ({ name: ChatDefaultModelNames.nameModel('auto'), refreshes });
 		const unpublished = read();
-		models = new Map([['copilot/auto', metadata('auto', 'Copilot Fusion')]]);
+		models = new Map([['copilot/auto', metadata('auto', 'Smart Auto')]]);
 		changed.fire('copilot');
 		const published = read();
 		models = new Map(models);
@@ -49,8 +49,8 @@ suite('ChatDefaultModelNames', () => {
 		names.dispose();
 		assert.deepStrictEqual({ unpublished, published, republished, renamed, disposed: ChatDefaultModelNames.nameModel('auto') }, {
 			unpublished: { name: undefined, refreshes: 0 },
-			published: { name: 'Copilot Fusion', refreshes: 1 },
-			republished: { name: 'Copilot Fusion', refreshes: 1 },
+			published: { name: 'Smart Auto', refreshes: 1 },
+			republished: { name: 'Smart Auto', refreshes: 1 },
 			renamed: { name: 'Auto', refreshes: 2 },
 			disposed: undefined,
 		});

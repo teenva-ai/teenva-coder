@@ -5,11 +5,9 @@
 
 import { Disposable, DisposableStore, MutableDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { Emitter, Event } from '../../../../../base/common/event.js';
-import { VSBuffer, encodeBase64 } from '../../../../../base/common/buffer.js';
-import { generateUuid } from '../../../../../base/common/uuid.js';
+import { VSBuffer } from '../../../../../base/common/buffer.js';
 import { computeLevenshteinDistance } from '../../../../../base/common/diff/diff.js';
 import { joinPath } from '../../../../../base/common/resources.js';
-import { isWeb } from '../../../../../base/common/platform.js';
 import { createDecorator } from '../../../../../platform/instantiation/common/instantiation.js';
 import { ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { IAction, toAction } from '../../../../../base/common/actions.js';
@@ -26,21 +24,15 @@ import { IStorageService, StorageScope } from '../../../../../platform/storage/c
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IEnvironmentService } from '../../../../../platform/environment/common/environment.js';
 import { DEFAULT_LOCAL_TRANSCRIPTION_MODEL, ILocalTranscriptionModelStatus, ILocalTranscriptionService, LocalTranscriptionModelState } from '../../../../../platform/localTranscription/common/localTranscription.js';
-import { IProductService } from '../../../../../platform/product/common/productService.js';
-import { IAuthenticationService } from '../../../../services/authentication/common/authentication.js';
 import { AccessibilitySignal, IAccessibilitySignalService } from '../../../../../platform/accessibilitySignal/browser/accessibilitySignalService.js';
 import { IAccessibilityService } from '../../../../../platform/accessibility/common/accessibility.js';
-import { AgentsVoiceStorageKeys } from '../../../agentsVoice/common/agentsVoice.js';
 import { ChatContextKeys } from '../../common/actions/chatContextKeys.js';
 import { ChatMessageRole, ILanguageModelsService } from '../../common/languageModels.js';
 import { IChatUtilityModelService } from '../../common/chatUtilityModelService.js';
 import { IPromptsService } from '../../common/promptSyntax/service/promptsService.js';
 import { createPcmCaptureNode } from '../pcmCaptureWorklet.js';
-import { getMediaCaptureWindow } from '../voiceClient/micCaptureService.js';
+import { mainWindow } from '../../../../../base/browser/window.js';
 import { resolveDictationLanguage } from './dictationLanguage.js';
-import { ChatEntitlement, IChatEntitlementService } from '../../../../services/chat/common/chatEntitlementService.js';
-import { IVoiceCodeTranscription, IVoiceCodeTranscriptionClient } from './voiceCodeTranscriptionClient.js';
-import { getTranscriptionWebSocketUrl } from '../voiceClient/voiceEndpoint.js';
 
 export const IChatSpeechToTextService = createDecorator<IChatSpeechToTextService>('chatSpeechToTextService');
 
@@ -64,10 +56,6 @@ export function stripDictationFillers(text: string): string {
 		.replace(/([,;])[ \t]*[,;]+/g, '$1')
 		.replace(/[ \t]{2,}/g, ' ')
 		.replace(/^[ \t]+|[ \t]+$/g, '');
-}
-
-export function selectAuthoritativeDictationTranscript(liveTranscript: string, backendTranscript: string | undefined): string {
-	return backendTranscript ?? liveTranscript;
 }
 
 export function selectFinalDictationTranscript(liveTranscript: string, backendTranscript: string | undefined, preserveLiveTranscript: boolean): string {
@@ -111,19 +99,27 @@ const PCM_CAPTURE_CHUNK_SIZE = 4096;
 /** Setting that enables the dictation feature; a kill-switch for rollout. */
 const ENABLED_SETTING = 'dictation.enabled';
 /**
- * Selects the dictation model. On-device model ids (e.g.
- * `nemotron-3.5-asr-streaming-0.6b`) run through {@link ILocalTranscriptionService};
- * the sentinel {@link DICTATION_MAI_MODEL_ID} routes to the cloud voice service instead.
+ * Selects the on-device dictation model (e.g. `nemotron-3.5-asr-streaming-0.6b`),
+ * which runs through {@link ILocalTranscriptionService}.
  */
 export const DICTATION_MODEL_SETTING = 'dictation.model';
 
 export const enum DictationSettingId {
 	ShowTranscript = 'dictation.showTranscript',
 	ShowButton = 'dictation.showButton',
+	Language = 'dictation.language',
 }
 
-/** `dictation.model` sentinel selecting the cloud transcription backend. */
-export const DICTATION_MAI_MODEL_ID = 'mai';
+/**
+ * Storage key for the microphone dictation records from. Keeps its historical
+ * value so an already selected microphone is preserved.
+ */
+export const DICTATION_MICROPHONE_STORAGE_KEY = 'agentsVoice.microphoneDevice';
+
+/** Media capture always runs in the main window, also for inputs in auxiliary windows. */
+export function getMediaCaptureWindow(targetWindow: Window & typeof globalThis): Window & typeof globalThis {
+	return targetWindow === mainWindow ? targetWindow : mainWindow;
+}
 
 /**
  * Experimental: when enabled, the final dictation transcript is passed through a
@@ -149,29 +145,14 @@ const LLM_CLEANUP_LUNA_MODEL_SELECTOR = { vendor: 'copilot', id: LLM_CLEANUP_LUN
 
 type DictationCleanupModel = 'none' | 'copilot-utility-small' | 'gpt-5.6-luna';
 
-/**
- * Which backend transcribes dictation audio:
- * - `nemo`: an on-device model via {@link ILocalTranscriptionService} (Foundry Local).
- * - `mai`: the cloud transcription service.
- */
-type DictationBackend = 'nemo' | 'mai';
+/** Reported as the transcription backend in telemetry: an on-device model via {@link ILocalTranscriptionService}. */
+const DICTATION_BACKEND = 'nemo';
 
 type BackendFinalizationResult = {
 	readonly text: string | undefined;
 	readonly timedOut: boolean;
 };
 
-export function isDictationEntitled(entitlement: ChatEntitlement, isInternal: boolean, usesMai: boolean): boolean {
-	return !usesMai || entitlement !== ChatEntitlement.Enterprise || isInternal;
-}
-
-export function resolveDictationBackend(configuredModel: string | undefined, policyModel: string | undefined, web: boolean): DictationBackend {
-	const model = policyModel ?? configuredModel;
-	return (web && policyModel === undefined) || model === DICTATION_MAI_MODEL_ID ? 'mai' : 'nemo';
-}
-
-/** How long to wait after `ptt_end` for the backend's final transcript before returning what we have. */
-const MAI_FINAL_TIMEOUT_MS = 35_000;
 /** How long to wait for the on-device backend to finish before returning its streamed transcript. */
 const NEMO_FINAL_TIMEOUT_MS = 8000;
 
@@ -187,14 +168,13 @@ type SpeechToTextSessionEvent = {
 	finalizeMs: number;
 	errorCode: string;
 	errorName: string;
-	closeCode: number;
 	cleanupModel: DictationCleanupModel;
 };
 type SpeechToTextSessionClassification = {
 	owner: 'meganrogge';
 	comment: 'Tracks usage and reliability of built-in dictation (speech-to-text), sliced by backend so backends can be compared.';
 	outcome: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'How the dictation session ended.' };
-	backend: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Which transcription backend was used (nemo on-device or mai cloud).' };
+	backend: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Which transcription backend was used (nemo on-device).' };
 	surface: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Which surface dictated: chat, editor, or terminal.' };
 	durationMs: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; isMeasurement: true; comment: 'Recording duration in milliseconds.' };
 	segments: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; isMeasurement: true; comment: 'Number of transcript segments returned.' };
@@ -204,7 +184,6 @@ type SpeechToTextSessionClassification = {
 	finalizeMs: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; isMeasurement: true; comment: 'Milliseconds from the user stopping recording until the final transcript resolved; the post-stop wait. -1 when not applicable.' };
 	errorCode: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'Short error identifier when the session failed, else empty.' };
 	errorName: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; comment: 'Error type reported by the platform when the session failed, else empty.' };
-	closeCode: { classification: 'SystemMetaData'; purpose: 'PerformanceAndHealth'; isMeasurement: true; comment: 'Voice websocket close code when a cloud dictation session failed, else 0.' };
 	cleanupModel: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The language model used to attempt dictation cleanup, or none when no model request was made.' };
 };
 
@@ -235,7 +214,7 @@ type SpeechToTextAccuracyEvent = {
 type SpeechToTextAccuracyClassification = {
 	owner: 'meganrogge';
 	comment: 'Measures how much dictated text the user edited before sending it, as a proxy for transcription accuracy, sliced by backend so backends can be compared. No transcript text is logged, only aggregate character metrics.';
-	backend: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Which transcription backend produced the dictated text (nemo on-device or mai cloud).' };
+	backend: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Which transcription backend produced the dictated text (nemo on-device).' };
 	surface: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Which surface dictated: chat, editor, or terminal.' };
 	submitted: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; isMeasurement: true; comment: 'Whether the measurement was taken at an actual input submission (true) versus the input being cleared or torn down without a confirmed send (false).' };
 	dictatedLength: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; isMeasurement: true; comment: 'Character length of the text originally inserted by dictation.' };
@@ -254,8 +233,6 @@ export interface IDictationAccuracyMeasurement {
 	readonly dictatedText: string;
 	/** The text occupying the dictated region at the moment it left the input. */
 	readonly submittedText: string;
-	/** Backend that produced the dictated text, captured when dictation finished. */
-	readonly backend: string;
 	/** Surface the dictation ran in, for slicing. */
 	readonly surface: ChatDictationSurface;
 	/** Whether this was measured at an actual submit versus a clear/teardown. */
@@ -323,8 +300,8 @@ export interface IChatSpeechToTextService {
 	switchMicrophone(window: Window & typeof globalThis, deviceId: string): Promise<AnalyserNode | undefined>;
 
 	/**
-	 * Whether speech-to-text is available for the current Copilot entitlement,
-	 * selected backend, and platform. Callers gate the dictation UI on this.
+	 * Whether speech-to-text is available for the current platform. Callers gate
+	 * the dictation UI on this.
 	 */
 	readonly isConfigured: boolean;
 
@@ -378,9 +355,6 @@ export interface IChatSpeechToTextService {
 
 	/** Abort an in-progress recording without keeping the transcript. */
 	cancel(): Promise<void>;
-
-	/** The backend selected for the current/most-recent session (`nemo` or `mai`). */
-	readonly currentBackend: string;
 
 	/**
 	 * Report how much a finished dictation was edited before it was submitted, as
@@ -443,11 +417,8 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 	get state(): ChatSpeechToTextState {
 		return this._state;
 	}
-	private _entitlementCheckScheduled = false;
 	private _startGeneration = 0;
 	private _startInProgress: number | undefined;
-	private _hasGitHubSession = false;
-	private _githubSessionGeneration = 0;
 
 	get isBusy(): boolean {
 		return this._state !== ChatSpeechToTextState.Idle || this._pendingStart !== undefined || this._pendingStop !== undefined || this._startInProgress !== undefined;
@@ -460,7 +431,6 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 	private readonly _recordingContextKey: IContextKey<boolean>;
 	private readonly _configuredContextKey: IContextKey<boolean>;
 	private readonly _preparingContextKey: IContextKey<boolean>;
-	private readonly _usesMaiContextKey: IContextKey<boolean>;
 
 	private _mediaStream: MediaStream | undefined;
 	private _audioContext: AudioContext | undefined;
@@ -477,28 +447,9 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 
 	private readonly _localSessionDisposables = this._register(new DisposableStore());
 
-	/** Backend selected for the in-progress session; set at `start`. */
-	private _activeBackend: DictationBackend = 'nemo';
-
-	// --- MAI cloud transcription session state. ---
-	/** Disposables for the active MAI session (transcription listener, etc.). */
-	private readonly _maiSessionDisposables = this._register(new DisposableStore());
-	/** Capture turn id for the active MAI push-to-talk turn. */
-	private _maiTurnId = '';
-	/** Resolves when the backend emits the final transcript after `ptt_end`. */
-	private _maiFinalTranscript: DeferredPromise<void> | undefined;
-	private _maiReceivedFinal = false;
-
 	get isConfigured(): boolean {
 		if (this._configurationService.getValue<boolean>(ENABLED_SETTING) === false) {
 			return false;
-		}
-		const backend = this._getBackend();
-		if (!this._isEntitledForBackend(backend)) {
-			return false;
-		}
-		if (backend === 'mai') {
-			return !!this._transcriptionWsUrl() && this._hasGitHubSession;
 		}
 		// On-device transcription needs no configuration — the model downloads
 		// on first use. It is only unavailable where the platform lacks native
@@ -527,7 +478,6 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 	private _sessionPartialUpdates = 0;
 	private _sessionErrorCode = '';
 	private _sessionErrorName = '';
-	private _sessionCloseCode = 0;
 	private _sessionSurface: ChatDictationSurface = 'chat';
 	/** Timestamp of the first streamed audio chunk, to measure transcription latency. */
 	private _firstAudioMs = 0;
@@ -556,62 +506,21 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		@ITelemetryService private readonly _telemetryService: ITelemetryService,
 		@IEnvironmentService private readonly _environmentService: IEnvironmentService,
 		@ILocalTranscriptionService private readonly _localTranscription: ILocalTranscriptionService,
-		@IVoiceCodeTranscriptionClient private readonly _transcriptionClient: IVoiceCodeTranscriptionClient,
-		@IAuthenticationService private readonly _authenticationService: IAuthenticationService,
-		@IProductService private readonly _productService: IProductService,
 		@IAccessibilitySignalService private readonly _accessibilitySignalService: IAccessibilitySignalService,
 		@IAccessibilityService private readonly _accessibilityService: IAccessibilityService,
 		@ILanguageModelsService private readonly _languageModelsService: ILanguageModelsService,
 		@IChatUtilityModelService private readonly _chatUtilityModelService: IChatUtilityModelService,
 		@IPromptsService private readonly _promptsService: IPromptsService,
-		@IChatEntitlementService private readonly _chatEntitlementService: IChatEntitlementService,
 	) {
 		super();
 		this._recordingContextKey = ChatContextKeys.speechToTextRecording.bindTo(contextKeyService);
 		this._configuredContextKey = ChatContextKeys.speechToTextConfigured.bindTo(contextKeyService);
 		this._preparingContextKey = ChatContextKeys.speechToTextPreparing.bindTo(contextKeyService);
-		this._usesMaiContextKey = ChatContextKeys.speechToTextUsesMai.bindTo(contextKeyService);
 		this._updateConfiguredContextKey();
-		void this._refreshGitHubSession();
-		this._register(this._authenticationService.onDidChangeSessions(e => {
-			if (e.providerId === 'github') {
-				void this._refreshGitHubSession();
-			}
-		}));
-		this._register(this._authenticationService.onDidRegisterAuthenticationProvider(e => {
-			if (e.id === 'github') {
-				void this._refreshGitHubSession();
-			}
-		}));
-		this._register(this._authenticationService.onDidUnregisterAuthenticationProvider(e => {
-			if (e.id === 'github') {
-				this._githubSessionGeneration++;
-				this._hasGitHubSession = false;
-				this._updateConfiguredContextKey();
-			}
-		}));
 		this._register(this._configurationService.onDidChangeConfiguration(e => {
-			if (e.affectsConfiguration(ENABLED_SETTING) || e.affectsConfiguration(DICTATION_MODEL_SETTING)) {
+			if (e.affectsConfiguration(ENABLED_SETTING)) {
 				this._updateConfiguredContextKey();
 			}
-		}));
-		this._register(this._chatEntitlementService.onDidChangeEntitlement(() => {
-			if (this._entitlementCheckScheduled) {
-				return;
-			}
-			this._entitlementCheckScheduled = true;
-			queueMicrotask(() => {
-				this._entitlementCheckScheduled = false;
-				if (this._store.isDisposed) {
-					return;
-				}
-				this._updateConfiguredContextKey();
-				const hasActiveOrStartingSession = this._state !== ChatSpeechToTextState.Idle || this._startInProgress !== undefined;
-				const backend = hasActiveOrStartingSession ? this._activeBackend : this._getBackend();
-				if (hasActiveOrStartingSession && !this._isEntitledForBackend(backend)) {
-					this.cancel();
-				}
-			});
 		}));
 	}
 
@@ -629,32 +538,15 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		}
 	}
 
-	/** Read the configured dictation backend, derived from the selected model. */
-	private _getBackend(): DictationBackend {
-		return resolveDictationBackend(
-			this._configurationService.getValue<string>(DICTATION_MODEL_SETTING),
-			this._configurationService.inspect<string>(DICTATION_MODEL_SETTING).policyValue,
-			isWeb,
-		);
-	}
-
-	private _isEntitledForBackend(backend: DictationBackend): boolean {
-		return isDictationEntitled(this._chatEntitlementService.entitlement, this._chatEntitlementService.isInternal, backend === 'mai');
-	}
-
-	get currentBackend(): string {
-		return this._activeBackend;
-	}
-
 	logDictationAccuracy(measurement: IDictationAccuracyMeasurement): void {
-		const { dictatedText, submittedText, backend, surface, submitted } = measurement;
+		const { dictatedText, submittedText, surface, submitted } = measurement;
 		if (!dictatedText) {
 			return;
 		}
 		const editDistance = computeLevenshteinDistance(dictatedText, submittedText);
 		const editRate = Math.min(1, editDistance / dictatedText.length);
 		this._telemetryService.publicLog2<SpeechToTextAccuracyEvent, SpeechToTextAccuracyClassification>('chatSpeechToText.accuracy', {
-			backend,
+			backend: DICTATION_BACKEND,
 			surface,
 			submitted,
 			dictatedLength: dictatedText.length,
@@ -664,31 +556,8 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		});
 	}
 
-	/** Dedicated transcription websocket endpoint used by the MAI backend. */
-	private _transcriptionWsUrl(): string {
-		return getTranscriptionWebSocketUrl(this._configurationService, this._productService);
-	}
-
 	private _updateConfiguredContextKey(): void {
-		this._usesMaiContextKey.set(this._getBackend() === 'mai');
 		this._configuredContextKey.set(this.isConfigured);
-	}
-
-	private async _refreshGitHubSession(): Promise<void> {
-		const generation = ++this._githubSessionGeneration;
-		try {
-			const sessions = await this._authenticationService.getSessions('github', [], { silent: true });
-			if (generation !== this._githubSessionGeneration || this._store.isDisposed) {
-				return;
-			}
-			const hasGitHubSession = sessions.length > 0;
-			if (this._hasGitHubSession !== hasGitHubSession) {
-				this._hasGitHubSession = hasGitHubSession;
-				this._updateConfiguredContextKey();
-			}
-		} catch (err) {
-			this._logService.warn('[chat-stt] could not refresh GitHub session state for cloud dictation', err);
-		}
 	}
 
 	private _setPreparingModel(preparing: boolean): void {
@@ -732,7 +601,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			: -1;
 		this._telemetryService.publicLog2<SpeechToTextSessionEvent, SpeechToTextSessionClassification>('chatSpeechToText.session', {
 			outcome,
-			backend: this._activeBackend,
+			backend: DICTATION_BACKEND,
 			surface: this._sessionSurface,
 			durationMs,
 			segments: this._sessionSegments,
@@ -742,7 +611,6 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			finalizeMs: this._finalizeMs,
 			errorCode: this._sessionErrorCode,
 			errorName: this._sessionErrorName,
-			closeCode: this._sessionCloseCode,
 			cleanupModel: this._sessionCleanupModel,
 		});
 		this._sessionStartMs = 0;
@@ -804,25 +672,10 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 	}
 
 	private async _start(window: Window & typeof globalThis, surface: ChatDictationSurface, generation: number): Promise<void> {
-		const backend = this._getBackend();
-		this._activeBackend = backend;
-
-		if (!this._isEntitledForBackend(backend)) {
-			this._notificationService.warn(localize('chatStt.maiEnterpriseUnavailable', "Cloud speech-to-text is not available for Teenva AI Enterprise accounts."));
-			return;
-		}
-
-		if (backend === 'nemo' && !this._localTranscription.isSupported) {
+		if (!this._localTranscription.isSupported) {
 			this._notificationService.notify({
 				severity: Severity.Warning,
 				message: localize('chatStt.notSupported', "On-device speech-to-text is not available on this platform."),
-			});
-			return;
-		}
-		if (backend === 'mai' && !this._transcriptionWsUrl()) {
-			this._notificationService.notify({
-				severity: Severity.Warning,
-				message: localize('chatStt.maiNotConfigured', "Cloud speech-to-text is not available: no voice service is configured."),
 			});
 			return;
 		}
@@ -830,7 +683,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		const startGeneration = ++this._startGeneration;
 		this._startInProgress = startGeneration;
 		try {
-			await this._startEntitled(window, surface, backend, generation, startGeneration);
+			await this._startSession(window, surface, generation, startGeneration);
 		} finally {
 			if (this._startInProgress === startGeneration) {
 				this._startInProgress = undefined;
@@ -838,12 +691,10 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		}
 	}
 
-	private async _startEntitled(window: Window & typeof globalThis, surface: ChatDictationSurface, backend: DictationBackend, generation: number, startGeneration: number): Promise<void> {
-		if (backend === 'nemo') {
-			await this._pendingLocalTeardown;
-			if (!this._isCurrentStart(generation, startGeneration, backend)) {
-				return;
-			}
+	private async _startSession(window: Window & typeof globalThis, surface: ChatDictationSurface, generation: number, startGeneration: number): Promise<void> {
+		await this._pendingLocalTeardown;
+		if (!this._isCurrentStart(generation, startGeneration)) {
+			return;
 		}
 		const captureWindow = getMediaCaptureWindow(window);
 		this._sessionStartMs = Date.now();
@@ -851,7 +702,6 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		this._sessionPartialUpdates = 0;
 		this._sessionErrorCode = '';
 		this._sessionErrorName = '';
-		this._sessionCloseCode = 0;
 		this._sessionSurface = surface;
 		this._firstAudioMs = 0;
 		this._firstTranscriptMs = 0;
@@ -868,7 +718,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		try {
 			stream = await this._acquireStream(captureWindow);
 		} catch (err) {
-			if (!this._isCurrentStart(generation, startGeneration, backend)) {
+			if (!this._isCurrentStart(generation, startGeneration)) {
 				return;
 			}
 			this._sessionErrorCode = this._sessionErrorCode || 'microphone';
@@ -878,7 +728,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			this._notificationService.error(localize('chatStt.micError', "Could not access the microphone for speech-to-text: {0}", toErrorMessage(err)));
 			throw err;
 		}
-		if (!this._isCurrentStart(generation, startGeneration, backend)) {
+		if (!this._isCurrentStart(generation, startGeneration)) {
 			stream.getTracks().forEach(track => track.stop());
 			return;
 		}
@@ -886,9 +736,9 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		this._mediaStream = stream;
 
 		try {
-			await this._startBackendSession(captureWindow, generation);
+			await this._startLocalSession(captureWindow, generation);
 		} catch (err) {
-			if (!this._isCurrentStart(generation, startGeneration, backend)) {
+			if (!this._isCurrentStart(generation, startGeneration)) {
 				return;
 			}
 			this._teardown();
@@ -898,7 +748,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			this._notificationService.error(localize('chatStt.connectError', "Could not start speech-to-text: {0}", toErrorMessage(err)));
 			throw err;
 		}
-		if (!this._isCurrentStart(generation, startGeneration, backend)) {
+		if (!this._isCurrentStart(generation, startGeneration)) {
 			this._cancelBackend();
 			this._teardown();
 			return;
@@ -907,7 +757,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		try {
 			await this._startCapture(captureWindow, stream);
 		} catch (err) {
-			if (!this._isCurrentStart(generation, startGeneration, backend)) {
+			if (!this._isCurrentStart(generation, startGeneration)) {
 				return;
 			}
 			// Capture setup (AudioContext/nodes) can fail after the mic and the
@@ -921,7 +771,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			this._notificationService.error(localize('chatStt.captureError', "Could not start audio capture for speech-to-text: {0}", toErrorMessage(err)));
 			throw err;
 		}
-		if (!this._isCurrentStart(generation, startGeneration, backend)) {
+		if (!this._isCurrentStart(generation, startGeneration)) {
 			this._cancelBackend();
 			this._teardown();
 			return;
@@ -936,21 +786,13 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		}
 	}
 
-	private _isCurrentStart(generation: number, startGeneration: number, backend: DictationBackend): boolean {
-		return generation === this._sessionGeneration && startGeneration === this._startGeneration && this._isEntitledForBackend(backend);
-	}
-
-	/** Start the transcription session for the active backend. */
-	private async _startBackendSession(window: Window & typeof globalThis, generation: number): Promise<void> {
-		if (this._activeBackend === 'mai') {
-			return this._startMaiSession(window, generation);
-		}
-		return this._startLocalSession(window, generation);
+	private _isCurrentStart(generation: number, startGeneration: number): boolean {
+		return generation === this._sessionGeneration && startGeneration === this._startGeneration;
 	}
 
 	/**
-	 * Record a transcript update on the shared cumulative surface and accumulate
-	 * the latency/stability telemetry, regardless of backend. `text` is the full
+	 * Record a transcript update on the cumulative surface and accumulate
+	 * the latency/stability telemetry. `text` is the full
 	 * cumulative transcript; `finalizedText` is its committed prefix; `isFinal`
 	 * marks the terminal update after the session stops.
 	 */
@@ -969,82 +811,6 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			text: stripDictationFillers(this._transcript),
 			finalizedText: stripDictationFillers(this._backendFinalizedText),
 		});
-	}
-
-	private async _startMaiSession(window: Window & typeof globalThis, generation: number): Promise<void> {
-		const authToken = await this._getGitHubToken();
-		if (generation !== this._sessionGeneration) {
-			return;
-		}
-		if (!authToken) {
-			this._sessionErrorCode = this._sessionErrorCode || 'connect.noauth';
-			throw new Error(localize('chatStt.maiSignIn', "Sign in to GitHub to use cloud dictation."));
-		}
-
-		this._maiTurnId = generateUuid();
-		this._maiReceivedFinal = false;
-		this._maiSessionDisposables.add(this._transcriptionClient.onTranscription(e => this._handleMaiTranscription(e)));
-		this._maiSessionDisposables.add(this._transcriptionClient.onError(error => {
-			this._logService.warn(`[chat-stt] transcription service error during dictation: ${error.detail}`);
-			if (error.terminal) {
-				this._failMaiSession(localize('chatStt.maiDisconnected', "Cloud dictation was disconnected."));
-			}
-		}));
-		this._maiSessionDisposables.add(this._transcriptionClient.onDidClose(code => {
-			this._sessionCloseCode = code;
-			this._failMaiSession(localize('chatStt.maiDisconnected', "Cloud dictation was disconnected."));
-		}));
-		this._setPreparingModel(true);
-		await this._transcriptionClient.connect(window, authToken);
-		if (generation !== this._sessionGeneration) {
-			return;
-		}
-		await this._transcriptionClient.startSession();
-		if (generation !== this._sessionGeneration) {
-			return;
-		}
-		this._setPreparingModel(false);
-		this._transcriptionClient.sendPttStart(this._maiTurnId);
-	}
-
-	private _handleMaiTranscription(e: IVoiceCodeTranscription): void {
-		this._logService.trace(`[chat-stt] mai transcription status=${e.status} revision=${e.revision} len=${e.text.length}`);
-		this._emitTranscript(e.text, e.committed, e.status === 'final');
-		if (e.status === 'final') {
-			this._maiReceivedFinal = true;
-			this._maiFinalTranscript?.complete();
-		}
-	}
-
-	private _failMaiSession(message: string): void {
-		if (this._activeBackend !== 'mai' || (this._state === ChatSpeechToTextState.Idle && !this._maiTurnId)) {
-			return;
-		}
-		this._sessionGeneration++;
-		this._startGeneration++;
-		this._sessionErrorCode = this._sessionErrorCode || 'disconnect';
-		this._logSessionTelemetry('error');
-		this._maiFinalTranscript?.complete();
-		this._cancelBackend();
-		this._teardown();
-		this._setState(ChatSpeechToTextState.Idle);
-		this._accessibilitySignalService.playSignal(AccessibilitySignal.dictationDisconnected);
-		this._notificationService.error(message);
-	}
-
-	/** Resolve the GitHub access token used to authenticate the voice websocket. */
-	private async _getGitHubToken(): Promise<string | undefined> {
-		try {
-			const sessions = await this._authenticationService.getSessions('github');
-			if (sessions[0]) {
-				return sessions[0].accessToken;
-			}
-			const session = await this._authenticationService.createSession('github', []);
-			return session.accessToken;
-		} catch (err) {
-			this._logService.warn('[chat-stt] could not resolve a GitHub session for cloud dictation', err);
-			return undefined;
-		}
 	}
 
 	/**
@@ -1066,7 +832,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		const cacheDir = joinPath(this._environmentService.cacheHome, 'chatDictationModels').fsPath;
 		const model = this._getModelId();
 		const language = resolveDictationLanguage(
-			this._configurationService.getValue('agents.voice.language'),
+			this._configurationService.getValue(DictationSettingId.Language),
 			window.navigator.language,
 		);
 		await local.start({ cacheDir, model, language });
@@ -1292,10 +1058,6 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			return;
 		}
 		this._logService.error('[chat-stt] failed to stream audio to transcription', err);
-		// A dropped connection leaves the socket closing, so the next audio chunk fails before a close event arrives.
-		if (this._activeBackend === 'mai' && !this._transcriptionClient.isConnected) {
-			this._accessibilitySignalService.playSignal(AccessibilitySignal.dictationDisconnected);
-		}
 		this._failSession('audio', localize('chatStt.audioError', "Speech-to-text stopped because audio could not be sent for transcription: {0}", toErrorMessage(err instanceof Error ? err : new Error(String(err)))));
 	}
 
@@ -1327,21 +1089,17 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		const stopMs = Date.now();
 		const liveTranscript = this._transcript;
 		let text = liveTranscript;
-		let hasAuthoritativeFinal = false;
 		try {
 			const finalization = await this._finishBackend();
 			if (generation !== this._sessionGeneration) {
 				return undefined;
 			}
-			hasAuthoritativeFinal = this._activeBackend === 'mai' && this._maiReceivedFinal;
-			text = hasAuthoritativeFinal
-				? selectAuthoritativeDictationTranscript(liveTranscript, finalization.text)
-				: selectFinalDictationTranscript(
-					liveTranscript,
-					finalization.text,
-					this._activeBackend !== 'mai' && options?.preserveLiveTranscript === true,
-				);
-			if (this._activeBackend === 'nemo' && finalization.timedOut && !stripDictationFillers(text)) {
+			text = selectFinalDictationTranscript(
+				liveTranscript,
+				finalization.text,
+				options?.preserveLiveTranscript === true,
+			);
+			if (finalization.timedOut && !stripDictationFillers(text)) {
 				this._sessionErrorCode = this._sessionErrorCode || 'transcribe.timeout';
 			}
 		} catch (err) {
@@ -1350,9 +1108,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 			}
 			this._sessionErrorCode = this._sessionErrorCode || 'transcribe';
 			this._logService.error('[chat-stt] final transcription failed', err);
-			if (this._activeBackend === 'nemo') {
-				this._notificationService.error(localize('chatStt.localTranscribeError', "Could not finish on-device speech-to-text: {0}", toErrorMessage(err)));
-			}
+			this._notificationService.error(localize('chatStt.localTranscribeError', "Could not finish on-device speech-to-text: {0}", toErrorMessage(err)));
 		}
 
 		const cleanupEnabled = this._configurationService.getValue<boolean>(LLM_CLEANUP_SETTING) === true;
@@ -1385,7 +1141,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		this._teardown();
 		this._setState(ChatSpeechToTextState.Idle);
 		const fillerStrippedText = stripDictationFillers(text);
-		return fillerStrippedText || (hasAuthoritativeFinal ? '' : undefined);
+		return fillerStrippedText || undefined;
 	}
 
 	/**
@@ -1514,26 +1270,9 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 	}
 
 	/**
-	 * Finish the active backend's turn and resolve with its final transcript:
-	 * the on-device service's `stop()`, or — for MAI — a `ptt_end` followed by a
-	 * short wait for the backend's final `transcription`.
+	 * Finish the on-device service's turn and resolve with its final transcript.
 	 */
 	private async _finishBackend(): Promise<BackendFinalizationResult> {
-		if (this._activeBackend === 'mai') {
-			const finalTranscript = this._maiFinalTranscript = new DeferredPromise<void>();
-			this._transcriptionClient.sendPttEnd(this._maiTurnId);
-			let timeout: ReturnType<typeof setTimeout> | undefined;
-			const receivedFinal = await Promise.race([
-				finalTranscript.p.then(() => true),
-				new Promise<false>(resolve => {
-					timeout = setTimeout(() => resolve(false), MAI_FINAL_TIMEOUT_MS);
-				}),
-			]).finally(() => clearTimeout(timeout));
-			if (!receivedFinal) {
-				this._logService.warn(`[chat-stt] cloud final transcription timed out after ${MAI_FINAL_TIMEOUT_MS}ms; using streamed transcript`);
-			}
-			return { text: this._transcript, timedOut: !receivedFinal };
-		}
 		const stop = this._localTranscription.stop();
 		const finalText = await raceTimeout(stop, NEMO_FINAL_TIMEOUT_MS);
 		if (finalText !== undefined) {
@@ -1572,12 +1311,8 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		await pendingStop;
 	}
 
-	/** Abort the active backend's session, discarding any transcript in flight. */
+	/** Abort the on-device session, discarding any transcript in flight. */
 	private _cancelBackend(): void {
-		if (this._activeBackend === 'mai') {
-			this._transcriptionClient.disconnect();
-			return;
-		}
 		this._localTranscription.cancel();
 	}
 
@@ -1595,7 +1330,7 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		// is deprecated and its `onaudioprocess` callback is throttled/stops on the
 		// main thread; the worklet runs on the audio thread and streams PCM reliably.
 		const node = await createPcmCaptureNode(window, ctx, PCM_CAPTURE_CHUNK_SIZE, samples => {
-			this._pushAudio(samples, window);
+			this._pushAudio(samples);
 		});
 
 		// The session may have been torn down while the module was loading.
@@ -1619,19 +1354,11 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 	 * Stream one captured PCM16 chunk to the active backend, recording the
 	 * first-chunk timestamp used for transcription-latency telemetry.
 	 */
-	private _pushAudio(samples: Float32Array, window: Window & typeof globalThis): void {
+	private _pushAudio(samples: Float32Array): void {
 		if (this._firstAudioMs === 0) {
 			this._firstAudioMs = Date.now();
 		}
 		const buffer = encodeRawPcm16Buffer(samples);
-		if (this._activeBackend === 'mai') {
-			try {
-				this._transcriptionClient.sendPttAudioChunk(this._maiTurnId, encodeBase64(buffer));
-			} catch (error) {
-				this._onAudioPushError(error);
-			}
-			return;
-		}
 		this._localTranscription.pushAudio(buffer).catch(err => this._onAudioPushError(err));
 	}
 
@@ -1708,25 +1435,15 @@ export class ChatSpeechToTextService extends Disposable implements IChatSpeechTo
 		// model reached a terminal state does not emit a model-prepare event.
 		this._prepareStartMs = 0;
 		this._localSessionDisposables.clear();
-		// Release the cloud transcription session and its listeners.
-		this._maiSessionDisposables.clear();
-		this._maiFinalTranscript?.complete();
-		this._maiFinalTranscript = undefined;
-		this._maiTurnId = '';
-		this._maiReceivedFinal = false;
-		if (this._activeBackend === 'mai') {
-			this._transcriptionClient.disconnect();
-		}
 		// Do not retain transcript text beyond the session that produced it.
 		this._finalizedText = '';
 		this._deltaText = '';
 		this._backendFinalizedText = '';
 	}
 
-	private async _acquireStream(window: Window & typeof globalThis, deviceId = this._storageService.get(AgentsVoiceStorageKeys.MicrophoneDevice, StorageScope.APPLICATION)): Promise<MediaStream> {
-		// Honor the microphone chosen for Voice Mode (shared setting) so both
-		// features record from the same device. Falls back to the system default
-		// if the stored device is stale/unplugged.
+	private async _acquireStream(window: Window & typeof globalThis, deviceId = this._storageService.get(DICTATION_MICROPHONE_STORAGE_KEY, StorageScope.APPLICATION)): Promise<MediaStream> {
+		// Honor the microphone chosen for dictation. Falls back to the system
+		// default if the stored device is stale/unplugged.
 		const audioConstraints: MediaTrackConstraints = {
 			channelCount: 1,
 			echoCancellation: true,

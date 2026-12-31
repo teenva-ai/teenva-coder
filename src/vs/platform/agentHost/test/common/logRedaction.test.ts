@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../base/test/common/utils.js';
-import { containsCredential, dropCredentialEntries, dropCredentialItems, errorCodeForLog, hasSignedUrlParameter, hasUrlUserinfo, identifierForLog, isSafeRegistryIdentifier, originsOnlyForLog, redactSecretsInText, reportDroppedStorageEntries } from '../../common/logRedaction.js';
+import { hasSignedUrlParameter, hasUrlUserinfo, originsOnlyForLog, redactSecretsInText } from '../../common/logRedaction.js';
 
 suite('logRedaction', () => {
 
@@ -76,61 +76,7 @@ suite('logRedaction', () => {
 		});
 	});
 
-	test('logs carry only error codes and validated identifiers', () => {
-		const withCode = Object.assign(new Error('connect ECONNRESET https://acct.blob.core.windows.net/c/m.gguf?sig=SECRET'), { code: 'ECONNRESET' });
-		const withUrlCode = Object.assign(new Error('x'), { code: 'https://x/?sig=SECRET' });
-		class LocalModelThing extends Error { override readonly name = 'LocalModelThing'; }
-		assert.deepStrictEqual({
-			codes: [withCode, withUrlCode, new TypeError('fetch failed for https://x/?sig=SECRET'), new LocalModelThing('m'), Object.assign(new Error('e'), { code: 404 }), 'https://x/?sig=SECRET', undefined].map(errorCodeForLog),
-			identifiers: ['mai-code-1.1-flash-local', 'Qwen3.5-4B-Q4-K-M', '5', 'x?sig=SECRET-local', 'Example Flash 1.0', '../x', '', 42].map(value => identifierForLog(value)),
-			registryIdentifiers: ['MAI-Code-1.1-Flash', '5', '.hidden', 'a/b', 'a'.repeat(129), 'x%73ig'].map(isSafeRegistryIdentifier),
-		}, {
-			codes: ['ECONNRESET', 'Error', 'TypeError', 'LocalModelThing', '404', 'error', 'error'],
-			identifiers: ['mai-code-1.1-flash-local', 'Qwen3.5-4B-Q4-K-M', '5', '<family>', '<family>', '<family>', '<family>', '<family>'],
-			registryIdentifiers: [true, true, false, false, false, false],
-		});
-	});
-
-	test('containsCredential walks keys, values and arrays, and fails closed beyond its bounds', () => {
-		let deep: unknown = 'ok';
-		for (let i = 0; i < 20; i++) {
-			deep = { child: deep };
-		}
-		const cases = {
-			clean: { familyId: 'mai-code-1.1-flash-local', sizes: [1, 2], licenseUrl: 'https://example.com/license?view=full', ok: true, nothing: null },
-			signedValue: { profile: { modelUri: 'https://acct.blob.core.windows.net/c/m.gguf?sv=1&sig=SECRET' } },
-			encodedValue: { licenseUrl: 'https://example.com/license?si=policy&%73ig=SECRET' },
-			signedKey: { 'c:/x?sig=SECRET|1|2': 'abc' },
-			inArray: [['fine', 'still fine', 'x&se=2030&sig=SECRET']],
-			userinfo: { proxy: 'https://user:SECRET@proxy.example.com' },
-			tooDeep: deep,
-			tooLarge: Array.from({ length: 20_000 }, (_, index) => index),
-			number: 42,
-		};
-		assert.deepStrictEqual(Object.fromEntries(Object.entries(cases).map(([name, value]) => [name, containsCredential(value)])), {
-			clean: false,
-			signedValue: true,
-			encodedValue: true,
-			signedKey: true,
-			inArray: true,
-			userinfo: true,
-			tooDeep: true,
-			tooLarge: true,
-			number: false,
-		});
+	test('hasUrlUserinfo finds userinfo in URLs', () => {
 		assert.deepStrictEqual({ userinfo: hasUrlUserinfo('see https://user:pw@host/x'), noUserinfo: hasUrlUserinfo('mail me@example.com, see https://host/x@y') }, { userinfo: true, noUserinfo: false });
-	});
-
-	test('the persistence scrubber drops only the offending entries and reports a redacted count', () => {
-		const items = dropCredentialItems(['a-local', 'b?sig=SECRET', 'c-local']);
-		const entries = dropCredentialEntries({ 'a-local': { contentId: 'x' }, 'b-local': { version: '5%26sig%3DSECRET' }, 'c?se=1&sig=SECRET': { contentId: 'y' } });
-		const warnings: string[] = [];
-		reportDroppedStorageEntries({ warn: message => warnings.push(message) }, 'localModel.catalog', items.dropped + entries.dropped);
-		reportDroppedStorageEntries({ warn: message => warnings.push(message) }, 'localModel.catalog', 0);
-		assert.deepStrictEqual({ items, entries, warnings }, {
-			items: { kept: ['a-local', 'c-local'], dropped: 1 },
-			entries: { kept: { 'a-local': { contentId: 'x' } }, dropped: 2 },
-			warnings: ['[LocalModel] Dropped 3 invalid or credential-bearing entries from localModel.catalog'],
-		});
 	});
 });

@@ -125,20 +125,6 @@
 		}
 	}
 
-	.monaco-list-row .agent-session-pending-voice-indicator {
-		display: none;
-		height: 16px;
-		align-items: center;
-		margin-left: 4px;
-		color: var(--vscode-charts-blue);
-		font-size: var(--vscode-codiconFontSize-compact);
-		pointer-events: none;
-
-		&.visible {
-			display: flex;
-		}
-	}
-
 	.monaco-list-row .agent-session-nap-attention {
 		display: none;
 		height: 16px;

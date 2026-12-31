@@ -23,7 +23,6 @@ import { CHAT_MODEL } from '../src/platform/configuration/common/configurationSe
 import { IEndpointProvider, ModelSupportedEndpoint } from '../src/platform/endpoint/common/endpointProvider';
 import { createProxyXtabEndpoint } from '../src/platform/endpoint/node/proxyXtabEndpoint';
 import { IModelConfig } from '../src/platform/endpoint/test/node/openaiCompatibleEndpoint';
-import { fileSystemServiceReadAsJSON } from '../src/platform/filesystem/common/fileSystemService';
 import { LogLevel } from '../src/platform/log/common/logService';
 import { IChatEndpoint } from '../src/platform/networking/common/networking';
 import { ParserWithCaching } from '../src/platform/parser/node/parserWithCaching';
@@ -150,7 +149,6 @@ async function prepareTestEnvironment(opts: SimulationOptions, jsonOutputPrinter
 		ParserWithCaching.CACHE_SIZE_PER_LANGUAGE = Math.max(5, 2 * opts.parallelism);
 		structureComputer.setCacheSize(Math.max(5, 2 * opts.parallelism));
 	}
-	fileSystemServiceReadAsJSON.enable();
 
 	const { allSuites, testsToRun, externalScenariosPath } = await loadTests(opts);
 
@@ -601,7 +599,6 @@ function createSimulationTestContext(
 		chatModel: opts.chatModel,
 		fastChatModel: opts.fastChatModel,
 		smartChatModel: opts.smartChatModel,
-		embeddingType: opts.embeddingType,
 		fastRewriteModel: opts.fastRewriteModel,
 		skipModelMetadataCache: opts.modelCacheMode === CacheMode.Disable,
 		customModelConfigs: customModelConfigMap,

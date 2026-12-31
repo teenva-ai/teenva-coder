@@ -407,18 +407,6 @@ suite('Copilot managed settings projection', () => {
 		assert.strictEqual(managedModelValue(), managedModelValue());
 	});
 
-	test('managedModelValue reads the Copilot Fusion name as Auto', () => {
-		const value = managedModelValue();
-		assert.deepStrictEqual(
-			{
-				topLevel: value({ managedSettings: { [COPILOT_TOP_LEVEL_MODEL_KEY]: ' Fusion ' } } as IPolicyData),
-				legacy: value({ managedSettings: { [COPILOT_MODEL_KEY]: 'fusion' } } as IPolicyData),
-				otherModel: value({ managedSettings: { [COPILOT_TOP_LEVEL_MODEL_KEY]: 'fusion-preview' } } as IPolicyData),
-			},
-			{ topLevel: 'auto', legacy: 'auto', otherModel: 'fusion-preview' },
-		);
-	});
-
 	test('managedDefaultModelPolicyValue locks chat.defaultModel only in enforced mode', () => {
 		const value = (mode?: string) => managedDefaultModelPolicyValue({ managedSettings: { [COPILOT_TOP_LEVEL_MODEL_KEY]: 'opus', ...(mode !== undefined ? { [COPILOT_MODEL_DEFAULT_MODE_KEY]: mode } : {}) } } as IPolicyData);
 		assert.deepStrictEqual(

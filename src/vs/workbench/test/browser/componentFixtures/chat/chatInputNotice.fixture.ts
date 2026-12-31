@@ -9,7 +9,6 @@ import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { ChatInputNoticeVariant, ChatInputNoticeWidget } from '../../../../contrib/chat/browser/widget/input/chatInputNoticeWidget.js';
 import { chatInputStackClass, chatInputStackSlotClass, ChatInputStackSlot, setChatInputStackSlot } from '../../../../contrib/chat/browser/widget/input/chatInputStack.js';
 import { ComponentFixtureContext, defineComponentFixture, defineThemedFixtureGroup } from '../fixtureUtils.js';
-import { localModelNoticeFixtures } from './localModelNoticeFixtures.js';
 
 /**
  * Mounts one notice above a stand-in chat input, inside a real stack.
@@ -89,8 +88,8 @@ function addOnboardingCard(context: ComponentFixtureContext): void {
 	const card = addNoticeStack(context, ChatInputNoticeVariant.Onboarding, 'fixture-card');
 	const copy = dom.append(card.domNode, dom.$('div'));
 	copy.style.paddingRight = 'var(--vscode-spacing-size240)';
-	dom.append(copy, dom.$('div')).textContent = 'Welcome to Voice Mode';
-	dom.append(copy, dom.$('div')).textContent = 'Choose how your agent speaks to you.';
+	dom.append(copy, dom.$('div')).textContent = 'Welcome to Dictation';
+	dom.append(copy, dom.$('div')).textContent = 'Speak to fill the chat input.';
 	card.addDismissAction({ onActivate: () => { } });
 }
 
@@ -126,6 +125,4 @@ function renderNoticesInCompactInput(context: ComponentFixtureContext): void {
 export default defineThemedFixtureGroup({ path: 'chat/input/' }, {
 	'Chat input notices': defineComponentFixture({ render: renderNotices }),
 	'Chat input notices in a compact input': defineComponentFixture({ render: renderNoticesInCompactInput }),
-	// The on-device model notice docked above a real chat input.
-	LocalModel: localModelNoticeFixtures,
 });

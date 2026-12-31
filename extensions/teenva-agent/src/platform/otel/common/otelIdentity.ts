@@ -21,19 +21,6 @@ export function filterIdentityAttributes<T>(attributes: Readonly<Record<string, 
 	return Object.fromEntries(Object.entries(attributes).filter(([key]) => allowed || !identityAttributes.has(key)));
 }
 
-/** Detect only after consent; explicit resource attributes override detected values. */
-export function identityResourceAttributes(attributes: Record<string, string>, allowed: boolean, detect: () => { username: string | undefined; hostname: string }): Record<string, string> {
-	if (!allowed) {
-		return filterIdentityAttributes(attributes, false);
-	}
-	const { username, hostname } = detect();
-	return {
-		...(username === undefined ? {} : { [StdAttr.PROCESS_USER_NAME]: username }),
-		[StdAttr.HOST_NAME]: hostname,
-		...attributes,
-	};
-}
-
 export function filterIdentitySpan(span: ICompletedSpanData, allowed: boolean): ICompletedSpanData {
 	return {
 		...span,

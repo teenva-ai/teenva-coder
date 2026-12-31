@@ -29,7 +29,7 @@ import { ITelemetryService } from '../../../../../../platform/telemetry/common/t
 import { IUserDataProfileService } from '../../../../../services/userDataProfile/common/userDataProfile.js';
 import { IVariableReference } from '../../chatModes.js';
 import { PromptsConfig } from '../config/config.js';
-import { AGENT_MD_FILENAME, CLAUDE_CONFIG_FOLDER, CLAUDE_LOCAL_MD_FILENAME, CLAUDE_MD_FILENAME, COPILOT_CONFIG_FOLDER, COPILOT_CUSTOM_INSTRUCTIONS_FILENAME, DICTATION_INSTRUCTIONS_FILENAME, getCleanPromptName, getSkillFolderName, GITHUB_CONFIG_FOLDER, IResolvedPromptSourceFolder, isInClaudeRulesFolder, VOICE_INSTRUCTIONS_FILENAME } from '../config/promptFileLocations.js';
+import { AGENT_MD_FILENAME, CLAUDE_CONFIG_FOLDER, CLAUDE_LOCAL_MD_FILENAME, CLAUDE_MD_FILENAME, COPILOT_CONFIG_FOLDER, COPILOT_CUSTOM_INSTRUCTIONS_FILENAME, DICTATION_INSTRUCTIONS_FILENAME, getCleanPromptName, getSkillFolderName, GITHUB_CONFIG_FOLDER, IResolvedPromptSourceFolder, isInClaudeRulesFolder } from '../config/promptFileLocations.js';
 import { PROMPT_LANGUAGE_ID, PromptFileSource, PromptsType, Target, getPromptsTypeForLanguageId } from '../promptTypes.js';
 import { IWorkspaceInstructionFile, PromptFilesLocator } from '../utils/promptFilesLocator.js';
 import { evaluateApplyToPattern, PromptFileParser, ParsedPromptFile, PromptHeaderAttributes } from '../promptFileParser.js';
@@ -918,15 +918,11 @@ export class PromptsService extends Disposable implements IPromptsService {
 		return result.sort((a, b) => a.uri.toString().localeCompare(b.uri.toString()));
 	}
 
-	public async getVoiceInstructions(token: CancellationToken): Promise<string | undefined> {
-		return this.getSpeechInstructions(VOICE_INSTRUCTIONS_FILENAME, 'voice', token);
-	}
-
 	public async getDictationInstructions(token: CancellationToken): Promise<string | undefined> {
 		return this.getSpeechInstructions(DICTATION_INSTRUCTIONS_FILENAME, 'dictation', token);
 	}
 
-	private async getSpeechInstructions(fileName: string, kind: 'voice' | 'dictation', token: CancellationToken): Promise<string | undefined> {
+	private async getSpeechInstructions(fileName: string, kind: 'dictation', token: CancellationToken): Promise<string | undefined> {
 		const userHome = await this.pathService.userHome();
 		if (token.isCancellationRequested) {
 			return undefined;
@@ -1284,7 +1280,6 @@ export class PromptsService extends Disposable implements IPromptsService {
 			file?: IPromptFileDiscoveryResult;
 			hooks?: Map<HookType, IParsedHookCommand[]>;
 			sourceUri?: URI;
-			hasDisabledClaudeHooks?: boolean;
 		};
 		const fileResults = await Promise.all(hookFiles.map(hookFile => this.queueDiscoveryRead(async (): Promise<HookFileResult> => {
 			const name = basename(hookFile.uri);
@@ -1349,9 +1344,8 @@ export class PromptsService extends Disposable implements IPromptsService {
 					};
 				}
 
-				// Skip Claude hooks when the setting is disabled (after parsing to check for commands)
+				// Skip Claude hooks when the setting is disabled
 				if (format === HookSourceFormat.Claude && useClaudeHooks === false) {
-					const hasAnyCommands = [...parsedHooks.values()].some(({ hooks: cmds }) => cmds.length > 0);
 					this.logger.trace(`[PromptsService] Skipping Claude hook file (disabled via setting): ${hookFile.uri}`);
 					return {
 						file: {
@@ -1359,7 +1353,6 @@ export class PromptsService extends Disposable implements IPromptsService {
 							skipReason: 'claude-hooks-disabled',
 							promptPath: this.withPromptPathMetadata(hookFile, name, hookFile.description),
 						},
-						hasDisabledClaudeHooks: hasAnyCommands,
 					};
 				}
 
@@ -1397,15 +1390,11 @@ export class PromptsService extends Disposable implements IPromptsService {
 
 		// Merge results from parallel processing
 		const files: IPromptFileDiscoveryResult[] = [];
-		let hasDisabledClaudeHooks = false;
 		const collectedHooks = new Map<HookType, IParsedHookCommand[]>();
 
-		for (const { file, hooks, sourceUri, hasDisabledClaudeHooks: disabled } of fileResults) {
+		for (const { file, hooks, sourceUri } of fileResults) {
 			if (file) {
 				files.push(file);
-			}
-			if (disabled) {
-				hasDisabledClaudeHooks = true;
 			}
 			if (hooks && sourceUri) {
 				for (const [hookType, commands] of hooks) {
@@ -1454,7 +1443,7 @@ export class PromptsService extends Disposable implements IPromptsService {
 		const result: ChatRequestHooks = Object.fromEntries(collectedHooks) as ChatRequestHooks;
 
 		this.logger.trace(`[PromptsService] Collected hooks: ${JSON.stringify(Object.keys(result))}`);
-		return { type: PromptsType.hook, files, sourceFolders, hooksInfo: { hooks: result, hasDisabledClaudeHooks }, durationInMillis: stopWatch.elapsed() };
+		return { type: PromptsType.hook, files, sourceFolders, hooksInfo: { hooks: result }, durationInMillis: stopWatch.elapsed() };
 	}
 
 	/**

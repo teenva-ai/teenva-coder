@@ -1546,12 +1546,10 @@ suite('Agent Host Session Config Picker', () => {
 		const newSessionIds = [
 			'sessions.agentHost.newSessionModePicker',
 			'sessions.agentHost.newSessionApprovePicker',
-			'sessions.agentHost.newSessionPermissionModePicker',
 		];
 		const runningSessionIds = [
 			'sessions.agentHost.runningSessionModePicker',
 			'sessions.agentHost.runningSessionConfigPicker',
-			'sessions.agentHost.runningSessionPermissionModePicker',
 		];
 
 		assert.deepStrictEqual({
@@ -1564,17 +1562,14 @@ suite('Agent Host Session Config Picker', () => {
 			newSessionSecondary: [
 				{ id: 'sessions.agentHost.newSessionModePicker', order: 0 },
 				{ id: 'sessions.agentHost.newSessionApprovePicker', order: 1 },
-				{ id: 'sessions.agentHost.newSessionPermissionModePicker', order: 2 },
 			],
 			runningSessionPrimary: [
 				{ id: 'sessions.agentHost.runningSessionModePicker', order: 0.1 },
 				{ id: 'sessions.agentHost.runningSessionConfigPicker', order: 0.2 },
-				{ id: 'sessions.agentHost.runningSessionPermissionModePicker', order: 0.3 },
 			],
 			runningSessionSecondary: [
 				{ id: 'sessions.agentHost.runningSessionModePicker', order: 9 },
 				{ id: 'sessions.agentHost.runningSessionConfigPicker', order: 10 },
-				{ id: 'sessions.agentHost.runningSessionPermissionModePicker', order: 11 },
 			],
 		});
 	});
@@ -1583,8 +1578,6 @@ suite('Agent Host Session Config Picker', () => {
 		const runningSessionIds = [
 			'sessions.agentHost.runningSessionModePicker',
 			'sessions.agentHost.runningSessionConfigPicker',
-			'sessions.agentHost.runningSessionPermissionModePicker',
-			'sessions.agentHost.runningSessionCodexApprovalsPicker',
 		];
 		const context = new Context(1, null);
 		context.setValue(ChatContextKeys.enabled.key, true);

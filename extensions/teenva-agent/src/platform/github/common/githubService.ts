@@ -3,7 +3,6 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Endpoints } from '@octokit/types';
 import { CCAModel } from '@vscode/copilot-api';
 import { createServiceIdentifier } from '../../../util/common/services';
 import { decodeBase64 } from '../../../util/vs/base/common/buffer';
@@ -25,23 +24,7 @@ export interface AuthOptions {
 	readonly createIfNone?: { readonly detail: string };
 }
 
-export type IGetRepositoryInfoResponseData = Endpoints['GET /repos/{owner}/{repo}']['response']['data'];
-
-export const IGithubRepositoryService = createServiceIdentifier<IGithubRepositoryService>('IGithubRepositoryService');
 export const IOctoKitService = createServiceIdentifier<IOctoKitService>('IOctoKitService');
-
-export interface IGithubRepositoryService {
-
-	_serviceBrand: undefined;
-
-	/**
-	 * Returns whether the given repository is available via GitHub APIs.
-	 * @param org The GitHub organization
-	 * @param repo The GitHub repository
-	 */
-	isAvailable(org: string, repo: string): Promise<boolean>;
-	getRepositoryInfo(owner: string, repo: string): Promise<IGetRepositoryInfoResponseData>;
-}
 
 export interface IOctoKitUser {
 	id: number;
@@ -63,53 +46,6 @@ export interface CCAEnabledResult {
 	 * Unexpected values (e.g. 429 rate-limit, 5xx) are also propagated for telemetry.
 	 */
 	statusCode?: number;
-}
-
-export interface CustomAgentListItem {
-	name: string;
-	repo_owner_id: number;
-	repo_owner: string;
-	repo_id: number;
-	repo_name: string;
-	display_name: string;
-	description: string;
-	tools: string[];
-	version: string;
-	argument_hint?: string;
-	metadata?: Record<string, string>;
-	target?: string;
-	config_error?: string;
-	model?: string;
-	disable_model_invocation?: boolean;
-	user_invocable?: boolean;
-	'mcp-servers'?: {
-		[serverName: string]: {
-			type: string;
-			command?: string;
-			args?: string[];
-			tools?: string[];
-			env?: { [key: string]: string };
-			headers?: { [key: string]: string };
-		};
-	};
-}
-
-export interface CustomAgentListOptions {
-	target?: 'github-copilot' | 'vscode';
-	excludeInvalidConfig?: boolean;
-	dedupe?: boolean;
-	includeSources?: ('repo' | 'org' | 'enterprise')[];
-}
-
-export interface CustomAgentListOptions {
-	target?: 'github-copilot' | 'vscode';
-	excludeInvalidConfig?: boolean;
-	dedupe?: boolean;
-	includeSources?: ('repo' | 'org' | 'enterprise')[];
-}
-
-export interface CustomAgentDetails extends CustomAgentListItem {
-	prompt: string;
 }
 
 export interface PullRequestFile {
@@ -197,32 +133,6 @@ export interface IOctoKitService {
 	 */
 	getPullRequestFromGlobalId(globalId: string, authOptions: AuthOptions): Promise<PullRequestSearchItem | null>;
 
-	/**
-	 * Gets the list of custom agents available for a repository.
-	 * This includes both repo-level and org/enterprise-level custom agents.
-	 * @param owner The repository owner
-	 * @param repo The repository name
-	 * @param options Optional filtering options:
-	 *   - targetPlatform: Only include agents for the specified platform.
-	 *   - excludeInvalidConfigs: Exclude agents with invalid configurations.
-	 *   - deduplicate: Remove duplicate agents from the result.
-	 *   - source: Filter agents by their source (repo, org, enterprise).
-	 * @param authOptions - Authentication options. By default, uses silent auth and throws {@link PermissiveAuthRequiredError} if not authenticated.
-	 * @returns An array of custom agent list items with basic metadata
-	 */
-	getCustomAgents(owner: string, repo: string, options: CustomAgentListOptions, authOptions: AuthOptions): Promise<CustomAgentListItem[]>;
-
-	/**
-	 * Gets the full configuration for a specific custom agent.
-	 * @param owner The repository owner
-	 * @param repo The repository name
-	 * @param agentName The name of the custom agent
-	 * @param version Optional git ref (branch, tag, or commit SHA) to fetch from
-	 * @param authOptions - Authentication options. By default, uses silent auth and throws {@link PermissiveAuthRequiredError} if not authenticated.
-	 * @returns The complete custom agent configuration including the prompt
-	 */
-	getCustomAgentDetails(owner: string, repo: string, agentName: string, version: string, authOptions: AuthOptions): Promise<CustomAgentDetails | undefined>;
-
 	/** Reads the saved prompt for an automation (or its exact revision) without prompting for access. */
 	getAutomationPrompt(owner: string, repo: string, automationId: string, revisionId: string | undefined): Promise<string | undefined>;
 
@@ -300,22 +210,6 @@ export interface IOctoKitService {
 	 * @returns True if the user is a member, false otherwise
 	 */
 	isUserMemberOfOrg(org: string, authOptions: AuthOptions): Promise<boolean>;
-
-	/**
-	 * Gets the list of repositories for an organization.
-	 * @param org The organization name
-	 * @param authOptions - Authentication options. By default, uses silent auth and throws {@link PermissiveAuthRequiredError} if not authenticated.
-	 * @param pageSize - Number of repositories to fetch per page (max and default: 100)
-	 * @returns An array of repository names
-	 */
-	getOrganizationRepositories(org: string, authOptions: AuthOptions, pageSize?: number): Promise<string[]>;
-
-	/**
-	 * Gets the custom instructions prompt for an organization.
-	 * @param orgLogin The organization login
-	 * @returns The prompt string or undefined if not available
-	 */
-	getOrgCustomInstructions(orgLogin: string, authOptions: AuthOptions): Promise<string | undefined>;
 
 	/**
 	 * Gets the list of repositories the authenticated user has access to.
@@ -599,14 +493,6 @@ export class BaseOctoKitService {
 			// 404 or other error means user is not a member
 			return false;
 		}
-	}
-
-	protected async getOrganizationRepositoriesWithToken(org: string, token: string, pageSize: number = 100): Promise<string[]> {
-		const result = await this._makeGHAPIRequest(`orgs/${org}/repos?per_page=${pageSize}&sort=updated`, 'GET', token, undefined, { silent404: true }, 'github-rest-get-org-repos');
-		if (!result || !Array.isArray(result) || result.length === 0) {
-			return [];
-		}
-		return result.map((repo: { name: string }) => repo.name);
 	}
 
 	protected async getUserRepositoriesWithToken(token: string, query?: string): Promise<{ owner: string; name: string }[]> {

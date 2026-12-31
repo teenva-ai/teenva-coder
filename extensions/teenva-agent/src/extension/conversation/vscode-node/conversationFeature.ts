@@ -10,11 +10,9 @@ import { IChatAgentService, terminalAgentName } from '../../../platform/chat/com
 import { IConversationOptions } from '../../../platform/chat/common/conversationOptions';
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { DevContainerConfigGeneratorArguments, IDevContainerConfigurationService } from '../../../platform/devcontainer/common/devContainerConfigurationService';
-import { ICombinedEmbeddingIndex } from '../../../platform/embeddings/common/vscodeIndex';
 import { IVSCodeExtensionContext } from '../../../platform/extContext/common/extensionContext';
 import { IGitCommitMessageService } from '../../../platform/git/common/gitCommitMessageService';
 import { ILogService } from '../../../platform/log/common/logService';
-import { ISettingsEditorSearchService } from '../../../platform/settingsEditor/common/settingsEditorSearchService';
 import { ITelemetryService } from '../../../platform/telemetry/common/telemetry';
 import { buildGitCommitCommand } from '../../../platform/terminal/common/shellQuoting';
 import { ChatExtGlobalPerfMark, markChatExtGlobal } from '../../../util/common/performance';
@@ -35,10 +33,7 @@ import { registerLinkCommands } from '../../linkify/vscode-node/commands';
 import { InlineCodeSymbolLinkifier } from '../../linkify/vscode-node/inlineCodeSymbolLinkifier';
 import { NotebookCellLinkifier } from '../../linkify/vscode-node/notebookCellLinkifier';
 import { SymbolLinkifier } from '../../linkify/vscode-node/symbolLinkifier';
-import { IntentDetector } from '../../prompt/node/intentDetector';
-import { SemanticSearchTextSearchProvider } from '../../workspaceSemanticSearch/node/semanticSearchTextSearchProvider';
 import { GitHubPullRequestProviders } from '../node/githubPullRequestProviders';
-import { startFeedbackCollection } from './feedbackCollection';
 import { generateTerminalFixes, setLastCommandMatchResult } from './terminalFixGenerator';
 
 /**
@@ -55,11 +50,6 @@ export class ConversationFeature implements IExtensionContribution {
 	/** The feature is marked as active the first time it is enabled. */
 	private _activated;
 
-	/** Whether or not the search provider has been registered */
-	private _searchProviderRegistered = false;
-	/** Whether or not the settings search provider has been registered */
-	private _settingsSearchProviderRegistered = false;
-
 	readonly id = 'conversationFeature';
 	readonly activationBlocker?: Promise<void>;
 
@@ -70,14 +60,12 @@ export class ConversationFeature implements IExtensionContribution {
 		@IConversationOptions private conversationOptions: IConversationOptions,
 		@IChatAgentService private chatAgentService: IChatAgentService,
 		@ITelemetryService private telemetryService: ITelemetryService,
-		@IAuthenticationService private readonly authenticationService: IAuthenticationService,
-		@ICombinedEmbeddingIndex private readonly embeddingIndex: ICombinedEmbeddingIndex,
+		@IAuthenticationService authenticationService: IAuthenticationService,
 		@IDevContainerConfigurationService private readonly devContainerConfigurationService: IDevContainerConfigurationService,
 		@IGitCommitMessageService private readonly gitCommitMessageService: IGitCommitMessageService,
 		@IMergeConflictService private readonly mergeConflictService: IMergeConflictService,
 		@ILinkifyService private readonly linkifyService: ILinkifyService,
 		@IVSCodeExtensionContext private readonly extensionContext: IVSCodeExtensionContext,
-		@ISettingsEditorSearchService private readonly settingsEditorSearchService: ISettingsEditorSearchService,
 	) {
 		this._enabled = false;
 		this._activated = false;
@@ -184,9 +172,7 @@ export class ConversationFeature implements IExtensionContribution {
 			this.logService.info('ConversationFeature: Activating contributions');
 			const options: IConversationOptions = this.conversationOptions;
 
-			this._activatedDisposables.add(this.registerProviders());
 			this._activatedDisposables.add(this.registerCommands(options));
-			this._activatedDisposables.add(this.registerRelatedInformationProviders());
 			this._activatedDisposables.add(this.registerParticipants(options));
 			this._activatedDisposables.add(this.instantiationService.createInstance(ContributionCollection, vscodeNodeChatContributions));
 		}
@@ -202,77 +188,6 @@ export class ConversationFeature implements IExtensionContribution {
 
 	private registerParticipants(options: IConversationOptions): IDisposable {
 		return this.chatAgentService.register(options);
-	}
-
-	private registerSearchProvider(): IDisposable | undefined {
-		if (this._searchProviderRegistered) {
-			return;
-		} else {
-			this._searchProviderRegistered = true;
-
-			// Don't register for no auth user or BYOK-only users
-			if (!this.authenticationService.anyGitHubSession || this.authenticationService.copilotToken?.isNoAuthUser) {
-				this.logService.debug('ConversationFeature: Skipping search provider registration - no GitHub session available');
-				return;
-			}
-
-			const provider = this.instantiationService.createInstance(SemanticSearchTextSearchProvider);
-			return combinedDisposable(
-				provider,
-				vscode.workspace.registerAITextSearchProvider('file', provider),
-			);
-		}
-	}
-
-	private registerSettingsSearchProvider(): IDisposable | undefined {
-		if (this._settingsSearchProviderRegistered) {
-			return;
-		}
-
-		this._settingsSearchProviderRegistered = true;
-
-		// Don't register for no auth user or or BYOK-only users
-		if (!this.authenticationService.anyGitHubSession || this.authenticationService.copilotToken?.isNoAuthUser) {
-			this.logService.debug('ConversationFeature: Skipping settings search provider registration - no GitHub session available');
-			return;
-		}
-
-		return vscode.ai.registerSettingsSearchProvider(this.settingsEditorSearchService);
-	}
-
-	private registerProviders(): IDisposable {
-		const disposables = new DisposableStore();
-		try {
-			const detectionProvider = this.registerParticipantDetectionProvider();
-			if (detectionProvider) {
-				disposables.add(detectionProvider);
-			}
-
-			const searchDisposable = this.registerSearchProvider();
-			if (searchDisposable) {
-				disposables.add(searchDisposable);
-			}
-
-			const settingsSearchDisposable = this.registerSettingsSearchProvider();
-			if (settingsSearchDisposable) {
-				disposables.add(settingsSearchDisposable);
-			}
-		} catch (err) {
-			this.logService.error(err, 'Registration of interactive providers failed');
-		}
-		return disposables;
-	}
-
-	private registerParticipantDetectionProvider() {
-		// Many BYOK models are slow and we don't want to risk invalid detection with those, at least for now.
-		if (!this.authenticationService.anyGitHubSession) {
-			return;
-		}
-
-		if ('registerChatParticipantDetectionProvider' in vscode.chat) {
-			const provider = this.instantiationService.createInstance(IntentDetector);
-			return vscode.chat.registerChatParticipantDetectionProvider(provider);
-		}
 	}
 
 	private registerCommands(options: IConversationOptions): IDisposable {
@@ -339,7 +254,6 @@ export class ConversationFeature implements IExtensionContribution {
 				const uri = URI.joinPath(this.extensionContext.globalStorageUri, 'copilotUserPreferences.md');
 				return vscode.commands.executeCommand('vscode.open', uri);
 			}),
-			this.instantiationService.invokeFunction(startFeedbackCollection),
 			registerLinkCommands(this.telemetryService),
 			this.linkifyService.registerGlobalLinkifier({
 				create: () => this.instantiationService.createInstance(InlineCodeSymbolLinkifier)
@@ -377,21 +291,6 @@ export class ConversationFeature implements IExtensionContribution {
 				break;
 		}
 		await vscode.commands.executeCommand(commandId, options);
-	}
-
-	private registerRelatedInformationProviders(): IDisposable {
-		const disposables = new DisposableStore();
-		[
-			vscode.ai.registerRelatedInformationProvider(
-				vscode.RelatedInformationType.CommandInformation,
-				this.embeddingIndex.commandIdIndex
-			),
-			vscode.ai.registerRelatedInformationProvider(
-				vscode.RelatedInformationType.SettingInformation,
-				this.embeddingIndex.settingsIndex
-			)
-		].forEach(d => disposables.add(d));
-		return disposables;
 	}
 
 	private registerTerminalQuickFixProviders() {

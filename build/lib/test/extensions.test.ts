@@ -14,7 +14,7 @@ import { createVscodeignoreFilter, getSharedExtensionDependencyStream, isPackage
 import { cleanNodeModules } from '../util.ts';
 
 suite('isPackagedTypeScriptFile', () => {
-	test('keeps package.json and lib, without the compiler, typescriptServices and most declarations', () => {
+	test('keeps package.json and lib, without the compiler, typescriptServices, translations and most declarations', () => {
 		const files = [
 			'',
 			'package.json',
@@ -50,8 +50,6 @@ suite('isPackagedTypeScriptFile', () => {
 			'lib/lib.es2015.d.ts',
 			'lib/typescript.d.ts',
 			'lib/protocol.d.ts',
-			'lib/cs',
-			'lib/cs/diagnosticMessages.generated.json',
 		]);
 	});
 });

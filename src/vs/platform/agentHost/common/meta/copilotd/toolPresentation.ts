@@ -38,7 +38,6 @@ const aliases: Readonly<Record<string, string>> = {
 	todowrite: 'update_todo', reply_to_comment: 'annotate_diff_line',
 	send_workspace_message: 'send_session_message', send_chat_message: 'send_session_message',
 	run_factory: 'run_dynamic_workflow', factories_manage: 'dynamic_workflows_manage',
-	session_store_sql: 'sql',
 	create_workspace: 'create_session', get_workspace: 'get_session',
 	list_workspaces_and_chats: 'list_sessions_and_chats',
 	open_pr_workspace: 'open_pr_session', open_issue_workspace: 'open_issue_session',

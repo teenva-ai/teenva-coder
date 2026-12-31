@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { customizationSearchMatchesAny, matchesCustomizationSearchQuery, splitCustomizationSearchWords } from '../../common/aiCustomizationSearch.js';
+import { customizationSearchMatchesAny, matchesCustomizationSearchQuery } from '../../common/aiCustomizationSearch.js';
 
 suite('Customization search', () => {
 	ensureNoDisposablesAreLeakedInTestSuite();
@@ -36,7 +36,6 @@ suite('Customization search', () => {
 				customizationSearchMatchesAny('missing', [undefined, 'handy-commands']),
 				customizationSearchMatchesAny(' ', []),
 			],
-			words: splitCustomizationSearchWords(' GitHub-issues_tracker.v2/api  docs '),
 		}, {
 			matches: [
 				'handy commands -> handy-commands: [{"start":0,"end":5},{"start":6,"end":14}]',
@@ -57,7 +56,6 @@ suite('Customization search', () => {
 				' -> anything: []',
 			],
 			any: [true, false, true],
-			words: ['github', 'issues', 'tracker', 'v2', 'api', 'docs'],
 		});
 	});
 });

@@ -33,7 +33,6 @@ import { scrollbarShadow } from '../../../../../platform/theme/common/colorRegis
 import { EDITOR_DRAG_AND_DROP_BACKGROUND } from '../../../../common/theme.js';
 import { ChatSubmitRequestOutcome, IChatSubmitRequestHandlerService } from '../../../chat/browser/chatSubmitRequestHandlerService.js';
 import { captureModelConfigurationServices, promptIfSelectedModelNeedsConfiguration } from '../../../chat/browser/teenvaAi/modelConfigurationPrompt.js';
-import { combineVoiceInput } from '../../../chat/browser/voiceClient/voiceInputUtils.js';
 import { ChatDynamicVariableModel } from '../../../chat/browser/attachments/chatDynamicVariables.js';
 import { getDynamicVariablesForWidget, getSelectedToolAndToolSetsForWidget } from '../../../chat/browser/attachments/chatVariables.js';
 import { createChatInputToolbarContext } from '../../../chat/browser/actions/chatExecuteActions.js';
@@ -71,7 +70,6 @@ import { MobileSessionTypePicker } from './mobile/mobileSessionTypePicker.js';
 import { createNewChatComposerLayout, getLabeledPickerResponsiveItems, hasSendableNewChatContent, IComposerRepositoryControls, INewChatComposerInputOptions, syncInputGitHubContextAttachments } from './newChatComposerInput.js';
 import { createSessionModelCommands, INewChatModelPickerService, NewChatModelPickerService } from './newChatModelPicker.js';
 import { createNewSessionControlToolbar } from './newSessionConfigToolbars.js';
-import { INewChatVoiceComposer, INewChatVoiceTargetService, NEW_CHAT_VOICE_SENTINEL, NewChatVoiceInputDecorations } from './newChatVoice.js';
 import { INewSessionComposer, INewSessionComposerPicker, INewSessionPromptOptionsController, INewSessionTargetLabels, NewSessionPromptOptionsState, NewSessionWorkspacePreselectionSource } from '../newSessionComposerService.js';
 import { NewSessionPromptOptionsPresenter } from './newSessionPromptOptions.js';
 import { NewChatUserInteraction } from './newChatUserInteraction.js';
@@ -87,6 +85,17 @@ import { installMobileChipLaneScroll } from '../mobile/mobileChipLaneScroll.js';
 import { shownChatOf } from '../../../../services/sessions/common/sessionPane.js';
 import { INotificationService } from '../../../../../platform/notification/common/notification.js';
 import { IClipboardService } from '../../../../../platform/clipboard/common/clipboardService.js';
+
+/** Append `text` after any text already in the input, inserting a single space when needed. */
+function combineInputTranscript(existing: string, text: string): string {
+	if (!existing) {
+		return text;
+	}
+	if (!text) {
+		return existing;
+	}
+	return /\s$/.test(existing) ? `${existing}${text}` : `${existing} ${text}`;
+}
 
 /** Body height the composer lays its chat widget out with; the transcript is hidden, so it only bounds the input. */
 const COMPOSER_LAYOUT_HEIGHT = 200;
@@ -169,7 +178,7 @@ class RepositoryConfigSeparatorActionViewItem extends ActionViewItem {
  * session provider: the Agents window model picker is contributed to the input
  * toolbar and the input's own model commands and notifications act on it.
  */
-export class SharedChatInputComposer extends Disposable implements INewSessionComposer, INewChatVoiceComposer {
+export class SharedChatInputComposer extends Disposable implements INewSessionComposer {
 	get selectEnvironment(): INewSessionComposer['selectEnvironment'] {
 		return this.options.selectEnvironment;
 	}
@@ -250,7 +259,6 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 		@ILanguageModelsService private readonly languageModelsService: ILanguageModelsService,
 		@IChatSubmitRequestHandlerService private readonly chatSubmitRequestHandlerService: IChatSubmitRequestHandlerService,
 		@IChatSlashCommandService private readonly chatSlashCommandService: IChatSlashCommandService,
-		@INewChatVoiceTargetService private readonly newChatVoiceTargetService: INewChatVoiceTargetService,
 		@ISessionsProvidersService private readonly sessionsProvidersService: ISessionsProvidersService,
 		@IWorkbenchLayoutService private readonly layoutService: IWorkbenchLayoutService,
 		@ISessionHost parentHost: ISessionHost,
@@ -298,13 +306,12 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 	// #region Rendering
 
 	/**
-	 * @param root The host's view, which bounds where the chat pet moves.
 	 * @param options.notices Where the input's notices show.
 	 * @param options.dropTarget The element around the input, such as the host's whole view, where what the input attaches,
 	 * such as a file, can be dropped. Only the input itself when not set. Drags that a pane around the view places, such as
 	 * a session, still go to the input over the input only.
 	 */
-	render(parent: HTMLElement, root: HTMLElement, options?: { readonly notices?: HTMLElement; readonly dropTarget?: HTMLElement }): void {
+	render(parent: HTMLElement, options?: { readonly notices?: HTMLElement; readonly dropTarget?: HTMLElement }): void {
 		const { input: container, controls } = createNewChatComposerLayout(parent, !!this.options.separateSessionControls, options?.notices);
 		this._container = container;
 		this._register(toDisposable(() => container.remove()));
@@ -324,16 +331,12 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 		this._register(composerFocusTracker.onDidFocus(() => composerFocusKey.set(true)));
 		this._register(composerFocusTracker.onDidBlur(() => composerFocusKey.set(false)));
 		const widgetInstantiationService = this._register(this._scopedInstantiationService.createChild(new ServiceCollection([IContextKeyService, widgetContextKeyService])));
-		// Voice Mode belongs to this composer while it is the voice input for a draft.
-		const ownsDraftVoiceSession = derived(this, reader => this.newChatVoiceTargetService.activeComposer.read(reader) === this
-			&& isEqual(this.newChatVoiceTargetService.currentVoiceInputResource.read(reader), NEW_CHAT_VOICE_SENTINEL));
 		const widget = this._widget = this._register(widgetInstantiationService.createInstance(
 			ChatWidget,
 			ChatAgentLocation.Chat,
 			undefined,
 			{
 				renderFollowups: false,
-				renderChatPet: this.options.renderChatPet,
 				renderInputOnTop: true,
 				renderSecondaryToolbar: false,
 				// Status indicators share the composer's controls row instead.
@@ -360,19 +363,6 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 				hostModelSelection: this._createHostModelSelection(),
 				draftAttachmentCapabilities: observeDraftAttachmentCapabilities(this.options.session, this.options.sessionTypePickerOptions?.providerId, this.sessionsProvidersService),
 				deferredNotificationsEnabled: this.options.deferredNotificationsEnabled,
-				ownsDraftVoiceSession,
-				resolveVoiceTarget: () => {
-					if (this.options.voiceTarget === false) {
-						return undefined;
-					}
-					const transition = this.newChatVoiceTargetService.beginVoiceTransition();
-					try {
-						this.newChatVoiceTargetService.setActive(this);
-					} finally {
-						transition.dispose();
-					}
-					return NEW_CHAT_VOICE_SENTINEL;
-				},
 				hostSubmit: {
 					canSubmit: derived(this, reader => this._canSendRequest.read(reader) && !this._sending.read(reader)),
 					hasContent: this.options.hasAdditionalSendContent,
@@ -396,7 +386,7 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 				resultEditorBackground: agentsPanelBackground,
 			},
 		));
-		widget.render(widgetContainer, root, this.options.petHostPreferred, this.options.setChatPetPlatformOccupation);
+		widget.render(widgetContainer);
 		if (this.options.hideChatWidgetWhileHidden) {
 			// The widget is a foreground chat only while its composer is visible, rather than for as long as it is rendered.
 			this._register(autorun(reader => widget.setVisible((this.options.hostVisible?.read(reader) ?? true) && (this.options.inputVisible?.read(reader) ?? true))));
@@ -439,20 +429,12 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 			const inputRow = tipContainer.nextElementSibling;
 			this._promptOptions.attach(widget.inputEditor, tipContainer.parentElement, dom.isHTMLElement(inputRow) ? inputRow : undefined);
 		}
-		this._register(this._registerVoiceTarget());
 		const inputContainer = widget.inputPart.inputContainerElement;
 		if (inputContainer) {
-			this._register(this.instantiationService.createInstance(NewChatVoiceInputDecorations, inputContainer, this.options.inputVisible ?? constObservable(true), ownsDraftVoiceSession));
 			if (this.options.onboardingTargetId) {
 				this._register(markOnboardingTarget(inputContainer, this.options.onboardingTargetId, { focusTarget: { element: inputContainer, focus: () => this.focus() } }));
 			}
 		}
-		this._register(widget.input.registerChatPetHorizontalPlatformProvider({
-			onDidChange: Event.any(this.options.onDidChangeChatPetPlatform ?? Event.None, this.sessionTypePicker.onDidChangeChatPetPlatform),
-			getElements: () => [...(this.options.getChatPetPlatformElements?.() ?? []), ...this.sessionTypePicker.getChatPetPlatformElements()],
-			getBaseElement: this.options.getChatPetBasePlatformElement,
-			getJumpGameElement: this.options.getChatPetJumpGameElement,
-		}));
 
 		this._renderSessionControls(controls, widgetInstantiationService);
 		this._restoreInput(widget);
@@ -734,21 +716,6 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 
 	get onDidChangeWorkspaceSelection(): Event<void> {
 		return this.options.onDidChangeWorkspaceSelection ?? Event.None;
-	}
-
-	/** Makes it a target of Voice Mode, the active one as it mounts and once it gains focus, unless its host keeps it out of Voice Mode. */
-	private _registerVoiceTarget(): IDisposable {
-		if (this.options.voiceTarget === false) {
-			return Disposable.None;
-		}
-		const store = new DisposableStore();
-		store.add(this.newChatVoiceTargetService.registerComposer(this));
-		store.add(this.onDidFocus(() => this.newChatVoiceTargetService.setActive(this)));
-		return store;
-	}
-
-	get routesWhileSessionActive(): boolean {
-		return this.options.voiceRoutesWhileSessionActive === true;
 	}
 
 	get attachments(): readonly IChatRequestVariableEntry[] {
@@ -1091,14 +1058,6 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 		return this._modelSelection.resolveComparisonModel(modelIdentifier);
 	}
 
-	getVoiceModels() {
-		return this._modelSelection.state.get().models;
-	}
-
-	selectVoiceModel(identifier: string): boolean {
-		return this._modelSelection.selectModel(identifier);
-	}
-
 	/** The id of the repository control action that renders `element`, if any. */
 	getRepositoryControlId(element: HTMLElement): string | undefined {
 		return this._repositoryToolbar?.getItemAction(element)?.id;
@@ -1189,7 +1148,7 @@ export class SharedChatInputComposer extends Disposable implements INewSessionCo
 		if (this._sending.get() || !this._widget) {
 			return false;
 		}
-		this.setInputValue(combineVoiceInput(this.getInputValue(), text));
+		this.setInputValue(combineInputTranscript(this.getInputValue(), text));
 		return this.submit();
 	}
 

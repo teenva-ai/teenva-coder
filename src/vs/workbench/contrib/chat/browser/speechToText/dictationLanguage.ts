@@ -57,9 +57,9 @@ function getConfiguredDisplayLanguage(): string | undefined {
 }
 
 /**
- * Resolve the on-device dictation language using the same setting semantics as
- * Voice Mode. Automatic follows the configured display language when supported,
- * then the system or browser locale, then the model's language detection.
+ * Resolve the on-device dictation language. Automatic follows the configured
+ * display language when supported, then the system or browser locale, then the
+ * model's language detection.
  */
 export function resolveDictationLanguage(configuredLanguage: unknown, browserLanguage: string | undefined, displayLanguage = getConfiguredDisplayLanguage()): string {
 	const configured = typeof configuredLanguage === 'string' ? configuredLanguage.trim() : '';

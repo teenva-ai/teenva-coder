@@ -15,7 +15,6 @@ import { Change, Repository } from '../../../platform/git/vscode/git';
 import { ILogService } from '../../../platform/log/common/logService';
 import { ITelemetryService, multiplexProperties } from '../../../platform/telemetry/common/telemetry';
 import { extUriBiasedIgnorePathCase } from '../../../util/vs/base/common/resources';
-import { IWorkspaceFileIndex } from '../../../platform/workspaceChunkSearch/node/workspaceFileIndex';
 
 // Create a mapping for the git status enum to put the actual status string in telemetry
 // The enum is a const enum and part of the public git extension API, so the order should stay stable
@@ -81,7 +80,6 @@ type RepoInfoTelemetryProperties = {
 };
 
 type RepoInfoTelemetryMeasurements = {
-	workspaceFileCount: number;
 	changedFileCount: number;
 	diffSizeBytes: number;
 	repoIndex: number;
@@ -121,7 +119,6 @@ export class RepoInfoTelemetry {
 		@IGitExtensionService private readonly _gitExtensionService: IGitExtensionService,
 		@ILogService private readonly _logService: ILogService,
 		@IFileSystemService private readonly _fileSystemService: IFileSystemService,
-		@IWorkspaceFileIndex private readonly _workspaceFileIndex: IWorkspaceFileIndex,
 		@IConfigurationService private readonly _configurationService: IConfigurationService,
 		@ICopilotTokenStore private readonly _copilotTokenStore: ICopilotTokenStore,
 	) { }
@@ -302,7 +299,6 @@ export class RepoInfoTelemetry {
 				isActiveRepository: isActiveRepository ? 'true' : 'false',
 			},
 			measurements: {
-				workspaceFileCount: 0,
 				changedFileCount: 0,
 				diffSizeBytes: 0,
 				repoIndex,
@@ -372,12 +368,7 @@ export class RepoInfoTelemetry {
 				isActiveRepository: isActiveRepository ? 'true' : 'false',
 			};
 
-			// Workspace file index will be used to get a rough count of files in the repository
-			// We need to call initialize here to have the count, but after first initialize call
-			// further calls are no-ops so only a hit first time.
-			await this._workspaceFileIndex.initialize();
 			const measurements: RepoInfoTelemetryMeasurements = {
-				workspaceFileCount: this._workspaceFileIndex.fileCount,
 				changedFileCount: 0, // Will be updated
 				diffSizeBytes: 0, // Will be updated
 				repoIndex,

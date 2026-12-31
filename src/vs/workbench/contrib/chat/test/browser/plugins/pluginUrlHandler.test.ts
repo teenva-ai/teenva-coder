@@ -33,7 +33,6 @@ import { IAuthenticationService } from '../../../../../services/authentication/c
 import { IWorkbenchEnvironmentService } from '../../../../../services/environment/common/environmentService.js';
 import { IHostService } from '../../../../../services/host/browser/host.js';
 import { PluginUrlHandler } from '../../../browser/pluginUrlHandler.js';
-import { ICopilotConnectorsService } from '../../../browser/aiCustomization/copilotConnectorsService.js';
 import { CustomizationMarketplaceWorkbenchService, getProviderMarketplaceSourceId } from '../../../browser/aiCustomization/customizationMarketplaceWorkbenchService.js';
 import { AICustomizationManagementCommands } from '../../../common/aiCustomizationWorkspaceService.js';
 import { SessionType } from '../../../common/chatSessionsService.js';
@@ -294,7 +293,6 @@ suite('PluginUrlHandler', () => {
 				override readonly onDidChangeMarketplaces = Event.None;
 				override isStrictMarketplacePolicyActive() { return false; }
 			}(),
-			new class extends mock<ICopilotConnectorsService>() { }(),
 			fixture.harnessService,
 			fixture.instantiationService,
 			new class extends mock<IDefaultAccountService>() {

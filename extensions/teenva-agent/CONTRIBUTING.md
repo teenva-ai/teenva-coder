@@ -76,9 +76,9 @@ Please include the following with each issue:
 - On Windows you need to run `Set-ExecutionPolicy Unrestricted` as admin in Powershell.
 - `pnpm install`
 - `pnpm run get_token`
-- Then you can run the build task with `Cmd+Shift+B` (or `Ctrl+Shift+B` if you are on Windows), or just start the "Launch Copilot Extension - Watch Mode" launch config to start the build then start debugging the extension.
+- Then you can run the build task with `Cmd+Shift+B` (or `Ctrl+Shift+B` if you are on Windows), or just start the "Launch Teenva Agent" launch config to start the build then start debugging the extension in the local Teenva Coder build.
 
-**Tip:** If "Launch Copilot Extension - Watch Mode" doesn't work for you, try using the "Launch Copilot Extension" debug configuration instead.
+**Tip:** If Teenva Coder is already running, use the "Attach to Extension Host" debug configuration instead.
 
 **Note:** Setup and running under Windows Subsystem for Linux (WSL) is supported by following the [VS Code setup instructions](https://github.com/microsoft/vscode/wiki/Selfhosting-on-Windows-WSL).
 
@@ -189,7 +189,7 @@ Please note:
 
 ### Project Architecture and Coding Standards
 
-For comprehensive information about the project architecture, coding standards, and development guidelines, please refer to the [Copilot Instructions](.github/copilot-instructions.md). This document includes:
+For comprehensive information about the project architecture, coding standards, and development guidelines, please refer to the [Teenva Agent instructions](AGENTS.md). This document includes:
 
 * **Project Overview**: Key features, tech stack, and capabilities
 * **Architecture Details**: Directory structure, service organization, and extension activation flow
@@ -197,7 +197,7 @@ For comprehensive information about the project architecture, coding standards, 
 * **Key Entry Points**: Where to make changes for specific features
 * **Development Guidelines**: Best practices for contributing to the codebase
 
-Understanding these guidelines is crucial for making effective contributions to the GitHub Copilot Chat extension.
+Understanding these guidelines is crucial for making effective contributions to the Teenva Agent extension.
 
 ### Layers
 
@@ -244,7 +244,7 @@ Here are some examples of code that will not be supported in web worker extensio
 * dependencies to other extensions that are unsupported in the web (for example `vscode.Git` extension)
 
 Running the extension out of sources in their runtimes:
-* `node`: just use the launch configuration ("Launch Copilot Extension")
+* `node`: just use the launch configuration ("Launch Teenva Agent")
 * `web`
   * ensure an entry `"browser": "./dist/web"` in `package.json`
   * run `pnpm run web`

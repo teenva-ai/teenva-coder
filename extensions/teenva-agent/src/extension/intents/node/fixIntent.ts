@@ -10,7 +10,7 @@ import { isNotebookCellOrNotebookChatInput } from '../../../util/common/notebook
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
 import { Intent } from '../../common/constants';
 import { GenericPanelIntentInvocation } from '../../context/node/resolvers/genericPanelIntentInvocation';
-import { IInlineFixFeatures, InlineFixIntentInvocation, InlineFixProps } from '../../context/node/resolvers/inlineFixIntentInvocation';
+import { InlineFixIntentInvocation, InlineFixProps } from '../../context/node/resolvers/inlineFixIntentInvocation';
 import { IIntent, IIntentInvocation, IIntentInvocationContext, IIntentSlashCommandInfo } from '../../prompt/node/intents';
 import { PromptElementCtor } from '../../prompts/node/base/promptElement';
 import { InlineFix3Prompt } from '../../prompts/node/inline/inlineChatFix3Prompt';
@@ -43,7 +43,6 @@ export class FixIntent implements IIntent {
 			const endpoint = await this.endpointProvider.getChatEndpoint(request);
 			return this.instantiationService.createInstance(GenericPanelIntentInvocation, this, location, endpoint, PanelChatFixPrompt, invocationContext.documentContext);
 		}
-		const attempt = request.attempt;
 		const endpoint = await this.endpointProvider.getChatEndpoint(request);
 
 		let prompt: PromptElementCtor<InlineFixProps, unknown>;
@@ -53,11 +52,6 @@ export class FixIntent implements IIntent {
 			prompt = InlineFix3Prompt;
 		}
 
-		const useWorkspaceChunksOnRetry = attempt > 1;
-		const features: IInlineFixFeatures = {
-			useWorkspaceChunksFromSelection: useWorkspaceChunksOnRetry,
-			useWorkspaceChunksFromDiagnostics: false
-		};
-		return this.instantiationService.createInstance(InlineFixIntentInvocation, this, location, endpoint, prompt, documentContext, features);
+		return this.instantiationService.createInstance(InlineFixIntentInvocation, this, location, endpoint, prompt, documentContext);
 	}
 }

@@ -22,7 +22,6 @@ import { createRegExp } from '../../../util/vs/base/common/strings';
 import { URI } from '../../../util/vs/base/common/uri';
 import { IInstantiationService } from '../../../util/vs/platform/instantiation/common/instantiation';
 import { Position, Range, TerminalShellExecutionCommandLineConfidence } from '../../../vscodeTypes';
-import { ConfigKey } from '../../configuration/common/configurationService';
 import { IDialogService } from '../../dialog/common/dialogService';
 import { IFileSystemService } from '../../filesystem/common/fileSystemService';
 import { FileType, RelativePattern } from '../../filesystem/common/fileTypes';
@@ -36,7 +35,6 @@ import { ILogService } from '../../log/common/logService';
 import { AlternativeContentFormat, getAlternativeNotebookDocumentProvider, IAlternativeNotebookContentService } from '../../notebook/common/alternativeContent';
 import { INotebookService, PipPackage, VariablesResult } from '../../notebook/common/notebookService';
 import { INotebookSummaryTracker } from '../../notebook/common/notebookSummaryTracker';
-import { IReviewService, ReviewComment, ReviewDiagnosticCollection } from '../../review/common/reviewService';
 import { AbstractSearchService } from '../../search/common/searchService';
 import { ITabsAndEditorsService, TabInfo } from '../../tabs/common/tabsAndEditorsService';
 import { IKnownTerminal, ITerminalService, ShellIntegrationQuality } from '../../terminal/common/terminalService';
@@ -237,76 +235,6 @@ export class SimulationFileSystemAdaptor implements IFileSystemService {
 
 	createFileSystemWatcher(glob: string | vscode.RelativePattern): vscode.FileSystemWatcher {
 		return this._delegate.createFileSystemWatcher(glob);
-	}
-}
-
-export class SimulationReviewService implements IReviewService {
-	declare _serviceBrand: undefined;
-
-	private diagnosticCollection = {
-		diagnosticCollection: new Map<string, readonly vscode.Diagnostic[]>(),
-		get(uri: vscode.Uri) {
-			return this.diagnosticCollection.get(uri.toString());
-		},
-		set(uri: vscode.Uri, diagnostics: readonly vscode.Diagnostic[] | undefined) {
-			if (diagnostics?.length) {
-				this.diagnosticCollection.set(uri.toString(), diagnostics);
-			} else {
-				this.diagnosticCollection.delete(uri.toString());
-			}
-		}
-	};
-
-	private _comments: ReviewComment[] = [];
-
-	updateContextValues(): void {
-	}
-
-	isCodeFeedbackEnabled(): boolean {
-		return ConfigKey.CodeFeedback.defaultValue;
-	}
-
-	isReviewDiffEnabled(): boolean {
-		return false;
-	}
-
-	isIntentEnabled(): boolean {
-		return ConfigKey.Advanced.ReviewIntent.defaultValue;
-	}
-
-	getDiagnosticCollection(): ReviewDiagnosticCollection {
-		return this.diagnosticCollection;
-	}
-
-	getReviewComments(): ReviewComment[] {
-		return this._comments.slice();
-	}
-
-	addReviewComments(comments: ReviewComment[]) {
-		this._comments.push(...comments);
-	}
-
-	collapseReviewComment(_comment: ReviewComment): void {
-	}
-
-	removeReviewComments(comments: ReviewComment[]) {
-		for (const comment of comments) {
-			const index = this._comments.indexOf(comment);
-			if (index !== -1) {
-				this._comments.splice(index, 1);
-			}
-		}
-	}
-
-	updateReviewComment(_comment: ReviewComment) {
-	}
-
-	findReviewComment(_threadOrComment: vscode.CommentThread | vscode.Comment): ReviewComment | undefined {
-		return undefined;
-	}
-
-	findCommentThread(comment: ReviewComment): vscode.CommentThread | undefined {
-		return undefined;
 	}
 }
 

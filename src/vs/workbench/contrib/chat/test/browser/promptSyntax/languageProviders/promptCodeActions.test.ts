@@ -251,7 +251,6 @@ suite('PromptCodeActionProvider', () => {
 			].join('\n');
 			const actions = await getCodeActions(content, 4, 11, PromptsType.agent);
 			assert.deepStrictEqual(actions.map(action => action.title), [
-				'Enable Built-in GitHub MCP Server',
 				'Install GitHub MCP Server from Marketplace'
 			]);
 		});

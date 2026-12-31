@@ -14,8 +14,6 @@ import { workbenchInstantiationService } from '../../../../../workbench/test/bro
 import { ChatInputNotificationActionKind, ChatInputNotificationSeverity, IChatInputNotification, IChatInputNotificationService } from '../../../../../workbench/contrib/chat/browser/widget/input/chatInputNotificationService.js';
 import { ChatInputNotificationWidget } from '../../../../../workbench/contrib/chat/browser/widget/input/chatInputNotificationWidget.js';
 import { mobileNewSessionPresentation } from '../../browser/mobileNewSessionPresentation.js';
-import '../../../../../base/browser/ui/segmentedIconToggle/segmentedIconToggle.css';
-import '../../../../../workbench/contrib/chat/browser/voiceInputMode/media/voiceInputMode.css';
 import '../../../../browser/parts/mobile/mobileChatShell.css';
 import '../../../../../workbench/contrib/sessions/browser/chat/media/chatWidget.css';
 import '../../../../../workbench/contrib/sessions/browser/chat/media/chatInput.css';
@@ -117,7 +115,7 @@ suite('Mobile composer presentation', () => {
 	}
 
 	for (const width of [320, 390]) {
-		test(`${width}px: segmented voice controls own separate touch targets beside Send`, () => {
+		test(`${width}px: the dictation microphone owns a separate touch target beside Send`, () => {
 			const root = createRoot('vs-dark', width);
 			root.style.setProperty('--vscode-input-border', 'transparent');
 			const composer = dom.append(root, dom.$('.sessions-shared-chat-input'));
@@ -133,39 +131,25 @@ suite('Mobile composer presentation', () => {
 			label.textContent = 'A model with a long display name';
 			const execute = dom.append(toolbars, dom.$('.chat-execute-toolbar'));
 			const actions = dom.append(dom.append(execute, dom.$('.monaco-action-bar')), dom.$('ul.actions-container'));
-			const voice = dom.append(actions, dom.$('li.action-item.monaco-segmented-icon-toggle-container.chat-voice-input-mode-item'));
-			const pill = dom.append(voice, dom.$('.monaco-segmented-icon-toggle.chat-voice-input-mode'));
-			const reel = dom.append(pill, dom.$('.monaco-segmented-icon-toggle-reel.chat-voice-input-mode-reel'));
-			const cells = ['dictation', 'voice', 'listen', 'mute'].map(mode =>
-				dom.append(reel, dom.$(`button.monaco-segmented-icon-toggle-cell.chat-voice-input-mode-cell.${mode}`, { type: 'button', 'aria-label': mode })));
+			const micItem = dom.append(actions, dom.$('li.action-item'));
+			const mic = dom.append(micItem, dom.$('a.action-label.codicon.codicon-mic-compact', { role: 'button' }));
 			const submitItem = dom.append(actions, dom.$('li.action-item.chat-submit-button'));
 			const submit = dom.append(submitItem, dom.$('a.action-label.codicon.codicon-arrow-up', { role: 'button' }));
 
-			const states = [[0, 1], [0], [1, 2], [1, 3]].map(visible => {
-				voice.classList.toggle('single', visible.length === 1);
-				cells.forEach((cell, index) => cell.classList.toggle('collapsed', !visible.includes(index)));
-				const activeCells = visible.map(index => cells[index]);
-				const touchTargets = activeCells.map(cell => {
-					const bounds = cell.getBoundingClientRect();
-					const x = bounds.left + bounds.width / 2;
-					const y = bounds.top + bounds.height / 2;
-					return bounds.width >= 44 && bounds.height >= 44 &&
-						[[bounds.left + 1, y], [bounds.right - 1, y], [x, bounds.top + 1], [x, bounds.bottom - 1]].every(([hitX, hitY]) =>
-							cell.contains(mainWindow.document.elementFromPoint(hitX, hitY)));
-				});
-				const last = activeCells.at(-1)!.getBoundingClientRect();
-				const send = submit.getBoundingClientRect();
-				return {
-					touchTargets,
-					separateFromSend: last.right <= send.left - 4,
-					withinComposer: send.right + 4 <= root.getBoundingClientRect().right,
-					collapsed: cells.filter((_, index) => !visible.includes(index)).every(cell =>
-						cell.getBoundingClientRect().width === 0 && mainWindow.getComputedStyle(cell).visibility === 'hidden'),
-				};
+			const micBounds = mic.getBoundingClientRect();
+			const x = micBounds.left + micBounds.width / 2;
+			const y = micBounds.top + micBounds.height / 2;
+			const send = submit.getBoundingClientRect();
+			assert.deepStrictEqual({
+				touchTarget: micBounds.width >= 36 && micBounds.height >= 36 &&
+					[-21.5, 21.5].every(offset => mic.contains(mainWindow.document.elementFromPoint(x, y + offset))),
+				separateFromSend: micBounds.right <= send.left - 4,
+				withinComposer: send.right + 4 <= root.getBoundingClientRect().right,
+			}, {
+				touchTarget: true,
+				separateFromSend: true,
+				withinComposer: true,
 			});
-			assert.deepStrictEqual(states, [2, 1, 2, 2].map(count => ({
-				touchTargets: Array(count).fill(true), separateFromSend: true, withinComposer: true, collapsed: true,
-			})));
 		});
 	}
 

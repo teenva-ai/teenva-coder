@@ -155,7 +155,6 @@ function processThinkingData(thinkingData: ThinkingData | undefined) {
 const EXCLUDED_TOOLS: ReadonlySet<string> = new Set([
 	// Meta / infrastructure: orchestration, prompts, and bookkeeping.
 	ToolName.CoreManageTodoList,
-	ToolName.ToolSearch,
 	ToolName.CoreAskQuestions,
 	ToolName.SwitchAgent,
 	ToolName.CoreConfirmationTool,
@@ -165,11 +164,9 @@ const EXCLUDED_TOOLS: ReadonlySet<string> = new Set([
 	ToolName.ResolveMemoryFileUri,
 	ToolName.Memory,
 	ToolName.Skill,
-	ToolName.SessionStoreSql,
 	ToolName.EditFilesPlaceholder,
 
 	// Read-only exploration, search, and diagnostics: gathering context is not progress.
-	ToolName.Codebase,
 	ToolName.FindFiles,
 	ToolName.FindTextInFiles,
 	ToolName.ReadFile,
@@ -179,8 +176,6 @@ const EXCLUDED_TOOLS: ReadonlySet<string> = new Set([
 	ToolName.SearchWorkspaceSymbols,
 	ToolName.GetScmChanges,
 	ToolName.FetchWebPage,
-	ToolName.GithubSemanticRepoSearch,
-	ToolName.GithubTextSearch,
 	ToolName.FindTestFiles,
 	ToolName.GetNotebookSummary,
 	ToolName.ReadCellOutput,

@@ -98,8 +98,8 @@ suite('ChatToolAuthenticationSubPart', () => {
 			cancelled,
 		}, {
 			presentation: {
-				title: 'MCP authentication requiredGitHub [Enterprise] (Connector)',
-				message: 'The MCP server GitHub [Enterprise] (Connector) requires authentication to continue this tool call.',
+				title: 'MCP authentication requiredGitHub [Enterprise]',
+				message: 'The MCP server GitHub [Enterprise] requires authentication to continue this tool call.',
 				messageLinks: 0,
 				buttons: ['Authenticate', 'Cancel', 'Disable for This Session'],
 			},

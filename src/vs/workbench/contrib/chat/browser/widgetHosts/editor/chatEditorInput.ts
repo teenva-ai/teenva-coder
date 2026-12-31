@@ -232,7 +232,7 @@ export class ChatEditorInput extends EditorInput implements IEditorCloseHandler 
 	}
 
 	/**
-	 * A chat that was opened from a session's chat, such as a subagent's or a model router's decisions, names
+	 * A chat that was opened from a session's chat, such as a subagent's, names
 	 * that session: several of them can have the same title.
 	 */
 	override getDescription(): string | undefined {

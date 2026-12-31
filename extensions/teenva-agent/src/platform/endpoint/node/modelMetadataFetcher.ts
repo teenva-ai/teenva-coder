@@ -20,9 +20,7 @@ import { getRequest } from '../../networking/common/networking';
 import { IRequestLogger } from '../../requestLogger/common/requestLogger';
 import { IExperimentationService } from '../../telemetry/common/nullExperimentationService';
 import { getModelCapabilityOverride } from '../common/chatModelCapabilities';
-import { IChatModelInformation, ICompletionModelInformation, IEmbeddingModelInformation, IModelAPIResponse, isChatModelInformation, isCompletionModelInformation, isEmbeddingModelInformation } from '../common/endpointProvider';
-
-export type EmbeddingsModelFamily = 'text-embedding-3-small' | 'metis';
+import { IChatModelInformation, ICompletionModelInformation, IModelAPIResponse, isChatModelInformation, isCompletionModelInformation } from '../common/endpointProvider';
 
 export interface IModelMetadataFetcher {
 
@@ -65,11 +63,6 @@ export interface IModelMetadataFetcher {
 	 */
 	getChatModelFromApiModel(model: LanguageModelChat): Promise<IChatModelInformation | undefined>;
 
-	/**
-	 * Retrieves an embeddings model by its family name
-	 * @param family The family of the model to fetch
-	 */
-	getEmbeddingsModel(family: EmbeddingsModelFamily): Promise<IEmbeddingModelInformation>;
 }
 
 /**
@@ -217,15 +210,6 @@ export class ModelMetadataFetcher extends Disposable implements IModelMetadataFe
 		}
 		if (!isChatModelInformation(resolvedModel)) {
 			throw new Error(await this._getErrorMessage(`Unable to resolve chat model: ${apiModel.id},${apiModel.name},${apiModel.version},${apiModel.family}`));
-		}
-		return resolvedModel;
-	}
-
-	public async getEmbeddingsModel(family: EmbeddingsModelFamily): Promise<IEmbeddingModelInformation> {
-		await this._taskSingler.getOrCreate(ModelMetadataFetcher.ALL_MODEL_KEY, this._fetchModels.bind(this));
-		const resolvedModel = this._familyMap.get(family)?.[0];
-		if (!resolvedModel || !isEmbeddingModelInformation(resolvedModel)) {
-			throw this._lastFetchError ?? new Error(await this._getErrorMessage(`Unable to resolve embeddings model with family selection: ${family}`));
 		}
 		return resolvedModel;
 	}

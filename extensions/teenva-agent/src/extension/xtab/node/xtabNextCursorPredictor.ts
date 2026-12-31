@@ -16,7 +16,6 @@ import { ILanguageDiagnosticsService } from '../../../platform/languages/common/
 import { ILogger } from '../../../platform/log/common/logService';
 import { OptionalChatRequestParams } from '../../../platform/networking/common/fetch';
 import { IChatEndpoint } from '../../../platform/networking/common/networking';
-import { IProxyModelsService } from '../../../platform/proxyModels/common/proxyModelsService';
 import { IExperimentationService } from '../../../platform/telemetry/common/nullExperimentationService';
 import { backwardCompatSetting } from '../../../util/common/backwardCompatSetting';
 import { ErrorUtils } from '../../../util/common/errors';
@@ -56,7 +55,6 @@ export class XtabNextCursorPredictor {
 		@IExperimentationService private readonly expService: IExperimentationService,
 		@ILanguageDiagnosticsService private readonly langDiagService: ILanguageDiagnosticsService,
 		@IEndpointProvider private readonly endpointProvider: IEndpointProvider,
-		@IProxyModelsService private readonly proxyModelsService: IProxyModelsService,
 	) {
 		this.isDisabled = false;
 	}
@@ -294,10 +292,8 @@ export class XtabNextCursorPredictor {
 	}
 
 	private determineModelName(): string {
-		// Priority: experiment-configured model name, then the first `CursorJumpChat`
-		// model advertised by the `/models` endpoint, then a hard-coded fallback.
+		// Priority: experiment-configured model name, then a hard-coded fallback.
 		return this.configService.getExperimentBasedConfig(ConfigKey.TeamInternal.InlineEditsNextCursorPredictionModelName, this.expService)
-			?? this.proxyModelsService.cursorJumpModels?.[0]?.name
 			?? DEFAULT_CURSOR_JUMP_MODEL_NAME;
 	}
 

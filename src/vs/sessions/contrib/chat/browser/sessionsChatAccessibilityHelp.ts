@@ -39,7 +39,7 @@ import { ISessionComparisonService } from '../../../../workbench/contrib/session
 import { buildSessionComparisonAccessibleContent, isJudgeSession, SessionComparisonResultFocused } from '../../../../workbench/contrib/sessions/browser/chat/sessionComparisonResult.js';
 import { SESSION_ACTIVITY_BAR_SETTING, SESSIONS_CHAT_TABS_DEFAULT, SESSIONS_CHAT_TABS_SETTING, SESSIONS_DRAFTS_ENABLED_SETTING, SESSIONS_SEND_LATER_ENABLED_SETTING, SESSIONS_LIST_GROUP_EXTERNAL_SESSIONS_SETTING, SESSIONS_LIST_INBOX_AUTO_ADVANCE_SETTING, SESSIONS_LIST_INBOX_ENABLED_SETTING, SESSIONS_LIST_INBOX_TABS_SETTING, SESSIONS_LIST_INBOX_WORKSPACES_FILTER_SETTING, SESSIONS_LIST_SHOW_AUTOMATION_SESSIONS_SETTING, SESSIONS_SIDEBAR_CUSTOMIZATIONS_CATEGORIES_SETTING, SessionsChatTabsMode } from '../../../../workbench/contrib/sessions/common/sessionConfig.js';
 import { CHAT_AUTOMATIONS_ENABLED_SETTING } from '../../../../workbench/contrib/chat/common/automations/automationsEnabled.js';
-import { AGENT_SESSIONS_RESPONSE_SELECTION_MENU_SETTING, AGENTS_PICKER_IN_ATTACH_CONTEXT_MENU_SETTING, COMPARE_AGENTS_ENABLED_SETTING, COMPARE_AGENTS_TOOLS_ENABLED_SETTING, ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING, ENVIRONMENT_PICKER_SETTING, NEW_SESSION_CONNECTOR_RECOMMENDATIONS_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING, WORKSPACE_OPT_OUT_SETTING } from '../../../../workbench/contrib/sessions/common/chatConstants.js';
+import { AGENT_SESSIONS_RESPONSE_SELECTION_MENU_SETTING, AGENTS_PICKER_IN_ATTACH_CONTEXT_MENU_SETTING, COMPARE_AGENTS_ENABLED_SETTING, COMPARE_AGENTS_TOOLS_ENABLED_SETTING, ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING, ENVIRONMENT_PICKER_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING, WORKSPACE_OPT_OUT_SETTING } from '../../../../workbench/contrib/sessions/common/chatConstants.js';
 import { logSettingExperimentTrigger } from '../../../../platform/telemetry/common/experimentTrigger.js';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
 import { IAgentHostFilterService } from '../../../../workbench/contrib/sessions/common/agentHostFilter.js';
@@ -47,7 +47,6 @@ import { IAccessibilityService } from '../../../../platform/accessibility/common
 import { RemoteAgentHostAutoConnectSettingId, RemoteAgentHostsEnabledSettingId } from '../../../../platform/agentHost/common/remoteAgentHostService.js';
 import { IChatEntitlementService } from '../../../../workbench/services/chat/common/chatEntitlementService.js';
 import { areDevContainerSamplesEnabled } from '../../../../workbench/contrib/sessions/common/devContainerAgentHostService.js';
-import { CustomizationMarketplaceConfiguration } from '../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
 import { KEYBINDING_CONTEXT_WEBVIEW_FIND_WIDGET_FOCUSED } from '../../../../workbench/contrib/webview/browser/webview.js';
 import { ChatConfiguration } from '../../../../workbench/contrib/chat/common/constants.js';
 import { getChatNativeComponentsRenderer } from '../../../../workbench/contrib/chat/browser/widget/chatContentParts/chatNativeComponents.js';
@@ -238,12 +237,6 @@ export class SessionsChatAccessibilityHelp implements IAccessibleViewImplementat
 		if (!isPhoneLayout(accessor.get(IWorkbenchLayoutService))) {
 			content.push(localize('sessionsChat.migrations', "When agent customizations need an update, a notice below the new-session input shows how many need attention. Use Tab to reach Review Migrations and open the Migrations page. Dismiss Migration Notice for This Workspace hides the notice for that workspace, including after restarting, and returns focus to the input."));
 		}
-		if (!isPhoneLayout(accessor.get(IWorkbenchLayoutService))
-			&& configurationService.getValue<boolean>(NEW_SESSION_CONNECTOR_RECOMMENDATIONS_SETTING) === true
-			&& configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.MarketplaceEnabled) === true
-			&& configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled) === true) {
-			content.push(localize('sessionsChat.connectorRecommendations', "Use Tab and Shift+Tab to reach a connector recommendation link and the Previous Tip and Next Tip actions. Activate the link to review the connector in the marketplace."));
-		}
 		content.push(localize('sessionsChat.promptTemplatePlaceholder', "When the new-session prompt contains a highlighted task placeholder, place the caret inside it and replace it{0} to type your task.", `<keybinding:${REPLACE_PROMPT_TEMPLATE_PLACEHOLDER_COMMAND_ID}>`));
 		content.push(configurationService.getValue<boolean>(ArtifactIntegrationsSettingId) === true
 			? localize('sessionsChat.feedbackComments.artifactIntegrations', "While the {0} setting is enabled, pull request failing-check and review-comment banners do not appear above the input. Open a recorded pull request artifact's details to review its checks and comments. In-product agent review comments still appear in a banner above the input. For sessions that support artifact integrations, the title bar does not offer Fix Checks, Mark Ready, Merge, or Open Pull Request; use the pull request artifact's pill and details instead. Create PR remains in the title bar.", ArtifactIntegrationsSettingId)
@@ -307,10 +300,8 @@ export class SessionsChatAccessibilityHelp implements IAccessibleViewImplementat
 		if (this._supportsChatBackgrounds) {
 			content.push(localize('sessionsChat.background', "When a chat background offers Celebrate, use Tab to reach it and Enter or Space to activate it."));
 		}
-		content.push(localize('sessionsChat.vscodePet', "Type /vscode-pet to show or hide the pet. Use Tab to focus it, Left and Right Arrow to move it, and Enter or Space to interact."));
 		content.push(localize('sessionsChat.dictation', "Use Dictate{0} to start or stop dictating into the input. Activate the control again to cancel speech-to-text model preparation.", '<keybinding:workbench.action.chat.toggleSpeechToText>'));
-		content.push(localize('sessionsChat.voiceMode', "Start or stop Voice Mode to interact with the agent using your microphone{0}.", '<keybinding:agentsVoice.startVoiceInChat>'));
-		content.push(localize('sessionsChat.micContextMenu', "To choose a microphone or turn off dictation or Voice Mode, focus the microphone button in the input toolbar and open its context menu (for example Shift+F10)."));
+		content.push(localize('sessionsChat.micContextMenu', "To choose a microphone or turn off dictation, focus the microphone button in the input toolbar and open its context menu (for example Shift+F10)."));
 		content.push(localize('sessionsChat.contextReferences', "Type # in the chat input to attach context. Use #file to reference a file or folder, or #session to reference another agent session and provide its context to the agent. Accept a suggestion with Tab or Enter. Openable references appear as buttons above the input; activate one to open it, or use its Remove button to detach it."));
 		content.push(localize('sessionsChat.pastedText', "Long pasted text is stored as an attached text item and replaced in the input with a numbered inline reference."));
 		content.push(localize('sessionsChat.pasteAsText', "To paste the clipboard as plain text, without converting it to Markdown or storing it as an attachment, invoke Paste as Text{0}.", '<keybinding:editor.action.pasteAsText>'));

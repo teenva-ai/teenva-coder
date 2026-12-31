@@ -24,11 +24,10 @@ import { createInMemoryFileService } from '../../../files/test/common/inMemoryFi
 import { InstantiationService } from '../../../instantiation/common/instantiationService.js';
 import { ServiceCollection } from '../../../instantiation/common/serviceCollection.js';
 import { ILogService, NullLogService } from '../../../log/common/log.js';
-import { AgentApprovalRequirement, AgentModelSourceUnavailableError, AgentPermissionKind, AgentSession, AgentSignal, IAgent, resolveAgentHostInstructions, resolveSubagentChatParent, SubagentChatSignal, type IAgentChatContext, type IAgentPermissionResponseContext, type IAgentToolPendingConfirmationSignal, type IAgentTurnModelRequest, type IAgentTurnModelResolution } from '../../common/agent.js';
+import { AgentApprovalRequirement, AgentPermissionKind, AgentSession, AgentSignal, IAgent, resolveAgentHostInstructions, resolveSubagentChatParent, SubagentChatSignal, type IAgentChatContext, type IAgentPermissionResponseContext, type IAgentToolPendingConfirmationSignal } from '../../common/agent.js';
 import { getTelemetryChatSessionId } from '../../common/agentTelemetryCorrelation.js';
 import { buildDefaultChangesetCatalog } from '../../common/changesetUri.js';
 import { readToolCallMeta } from '../../common/meta/agentToolCallMeta.js';
-import { readCodexSessionModel, withCodexSessionModel } from '../../common/meta/codexSessionModel.js';
 import { toAgentMergeMessageMeta } from '../../common/meta/agentMergeMessageMeta.js';
 import { toAgentMessageDelegationMeta } from '../../common/meta/agentMessageDelegationMeta.js';
 import { withEphemeralSessionMeta } from '../../common/meta/agentEphemeralSessionMeta.js';
@@ -38,11 +37,10 @@ import { pathRule, permissionGrantOptionId, PermissionGrantScope } from '../../c
 import { SessionConfigKey } from '../../common/sessionConfigKeys.js';
 import type { RootConfigChangedAction } from '../../common/state/protocol/actions.js';
 import { chatToolCallComplete, chatToolCallReady, chatToolCallStart, chatTurnComplete, chatTurnStarted } from '../common/chatActionBuilders.js';
-import { ChatStateSubscription } from '../../common/state/agentSubscription.js';
 import { ChangesSummary, ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputQuestionKind, ChatInputResponseKind, ChatOriginKind, ConfirmationOptionKind, type CustomizationEnablement, CustomizationEnablementKind, CustomizationType, McpAuthRequiredReason, McpServerStatus, SessionInputRequestKind } from '../../common/state/protocol/state.js';
-import { ActionType, ActionEnvelope, AuthRequiredReason, type ChatAction, type ChatInputCompletedAction, type ChatToolCallReadyAction, type INotification, type ProgressParams, type SessionAction, type StateAction } from '../../common/state/sessionActions.js';
+import { ActionType, ActionEnvelope, AuthRequiredReason, type ChatAction, type ChatInputCompletedAction, type ChatToolCallReadyAction, type INotification, type ProgressParams, type SessionAction } from '../../common/state/sessionActions.js';
 import { subagentChatUri } from '../../common/agentHostChatMinting.js';
-import { buildSubagentChatUri, buildChatUri, buildDefaultChatUri, ChatInteractivity, createErrorResponsePart, CustomizationLoadStatus, MessageAttachmentKind, MessageKind, withSessionGitState, type MessageAttachment, PendingMessageKind, readUsageInfoMeta, ResponsePartKind, ROOT_STATE_URI, SessionLifecycle, SessionStatus, ToolCallCancellationReason, ToolCallConfirmationReason, ToolCallContributorKind, ToolCallStatus, ToolResultContentType, TurnState, customizationId, type ChatInputRequest, type ClientPluginCustomization, type Customization, type ISessionGitHubState, type McpServerCustomization, type PluginCustomization, type ToolCallResult, type Turn } from '../../common/state/sessionState.js';
+import { buildSubagentChatUri, buildChatUri, buildDefaultChatUri, ChatInteractivity, createErrorResponsePart, CustomizationLoadStatus, MessageAttachmentKind, MessageKind, PendingMessageKind, readUsageInfoMeta, ResponsePartKind, ROOT_STATE_URI, SessionLifecycle, SessionStatus, ToolCallCancellationReason, ToolCallConfirmationReason, ToolCallContributorKind, ToolCallStatus, ToolResultContentType, TurnState, customizationId, type ChatInputRequest, type ClientPluginCustomization, type Customization, type ISessionGitHubState, type McpServerCustomization, type PluginCustomization, type ToolCallResult, type Turn } from '../../common/state/sessionState.js';
 import { IProductService } from '../../../product/common/productService.js';
 import { ITelemetryService, TelemetryLevel } from '../../../telemetry/common/telemetry.js';
 import { NullTelemetryService } from '../../../telemetry/common/telemetryUtils.js';
@@ -84,7 +82,7 @@ import { ISessionWorkspaceConversionService } from '../../node/chatContributions
 import { IAgentHostScheduledChatMoves } from '../../node/chatContributions/scheduledChatMoves/scheduledChatMovesService.js';
 import { IAgentHostResumeAfterRestart } from '../../node/chatContributions/resumeAfterRestart/resumeAfterRestartService.js';
 import { IAgentHostArchivedChatWorkspaceService } from '../../node/chatContributions/chatArchive/archivedChatWorkspaceService.js';
-import { AgentHostTelemetryReporter, IAgentHostTelemetryReporter, type IAgentHostAskQuestionsToolInvokedEvent, type IAgentHostTurnCompletedEvent } from '../../node/agentHostTelemetryReporter.js';
+import { AgentHostTelemetryReporter, IAgentHostTelemetryReporter, type IAgentHostAskQuestionsToolInvokedEvent } from '../../node/agentHostTelemetryReporter.js';
 import { IAgentHostSessionPromptService } from '../../node/agentHostSessionPromptService.js';
 import { AgentHostToolCallTracker, IAgentHostToolCallTracker } from '../../node/agentHostToolCallTracker.js';
 import { FolderIsolationService, IFolderIsolationService, type IFolderIsolationHost } from '../../node/chatContributions/folderIsolation/folderIsolation.js';
@@ -4172,130 +4170,6 @@ suite('AgentSideEffects', () => {
 
 	suite('handleAction — session/turnCancelled', () => {
 
-		for (const status of [ToolCallStatus.Streaming, ToolCallStatus.Running]) {
-			test(`client Stop records ${status} Fusion phase duration before abort without tool accounting`, () => {
-				setupSession();
-				disposables.add(sideEffects.registerProgressListener(agent));
-				const startedAt = Date.now() + (status === ToolCallStatus.Streaming ? 10_000 : -10_000);
-				const metadata = {
-					toolKind: 'fusionPhase',
-					fusionPhase: { fusionId: 'fusion-1', phaseId: 'phase-1', model: 'model-a', status: 'running', startedAt },
-				};
-				const emit = (action: ChatAction) => agent.fireProgress({ kind: 'action', resource: URI.parse(defaultChatUri), action });
-				emit(chatTurnStarted('fusion-turn', 'Run Fusion', new Date(startedAt).toISOString()));
-				emit(chatToolCallStart('fusion-turn', 'fusion-phase', 'hydrafusion_phase', 'Main pass', { _meta: metadata }));
-				if (status === ToolCallStatus.Running) {
-					emit(chatToolCallReady('fusion-turn', 'fusion-phase', 'Main pass', { confirmed: ToolCallConfirmationReason.NotNeeded, _meta: metadata }));
-				}
-				const activeTurn = stateManager.getChatState(defaultChatUri)?.activeTurn;
-				stateManager.dispatchClientAction(defaultChatUri, {
-					type: ActionType.ChatTurnCancelled, turnId: 'stale-turn', duration: 1000,
-				}, { clientId: 'test', clientSeq: 0 });
-				assert.strictEqual(stateManager.getChatState(defaultChatUri)?.activeTurn, activeTurn);
-				const live = disposables.add(new ChatStateSubscription(defaultChatUri, 'test', () => 1, () => { }));
-				live.handleSnapshot(stateManager.getChatState(defaultChatUri)!, stateManager.serverSeq);
-				const actions: ActionType[] = [];
-				disposables.add(stateManager.onDidEmitEnvelope(envelope => {
-					live.receiveEnvelope(envelope);
-					if (envelope.channel === defaultChatUri) {
-						actions.push(envelope.action.type);
-					}
-				}));
-				let turnAtAbort: Turn | undefined;
-				agent.abortSession = async session => {
-					agent.abortSessionCalls.push(session);
-					turnAtAbort = stateManager.getChatState(defaultChatUri)?.turns[0];
-					emit({
-						type: ActionType.ChatToolCallComplete, turnId: 'fusion-turn', toolCallId: 'fusion-phase',
-						result: { success: false, pastTenseMessage: 'Main pass ended' },
-						_meta: { ...metadata, fusionPhase: { ...metadata.fusionPhase, status: 'cancelled', duration: 999_999 } },
-					});
-				};
-				const cancellation = { type: ActionType.ChatTurnCancelled, turnId: 'fusion-turn', duration: 1000 } as const;
-				const clientSeq = live.applyOptimistic(cancellation);
-				const beforeStop = Date.now();
-				stateManager.dispatchClientAction(defaultChatUri, cancellation, { clientId: 'test', clientSeq });
-				sideEffects.handleAction(defaultChatUri, cancellation, 'test');
-				const afterStop = Date.now();
-
-				const state = stateManager.getChatState(defaultChatUri)!;
-				const turn = state.turns[0];
-				const part = turn.responseParts[0];
-				assert.ok(part.kind === ResponsePartKind.ToolCall);
-				const phase = readToolCallMeta(part.toolCall).fusionPhase;
-				assert.ok(phase?.duration !== undefined && Number.isFinite(phase.duration)
-					&& phase.duration >= Math.max(0, beforeStop - startedAt)
-					&& phase.duration <= Math.max(0, afterStop - startedAt));
-				const restored = disposables.add(new ChatStateSubscription(defaultChatUri, 'restored', () => 1, () => { }));
-				restored.handleSnapshot(structuredClone(state), stateManager.serverSeq);
-				assert.deepStrictEqual({
-					turnState: turn.state,
-					toolState: part.toolCall.status,
-					phase,
-					finalizedBeforeAbort: turnAtAbort === turn,
-					abortCalls: agent.abortSessionCalls.length,
-					actions,
-					liveTurns: live.verifiedValue?.turns,
-					liveActiveTurn: live.verifiedValue?.activeTurn,
-					restoredTurns: restored.verifiedValue?.turns,
-					restoredActiveTurn: restored.verifiedValue?.activeTurn,
-					pending: live.getPendingActions(),
-					toolEvents: telemetryService.events.filter(event => event.eventName === 'languageModelToolInvoked' || event.eventName === 'agentHost.toolInvoked'),
-					providerCompletions: agent.clientToolCallCompleteCalls,
-				}, {
-					turnState: TurnState.Cancelled,
-					toolState: ToolCallStatus.Cancelled,
-					phase: { ...metadata.fusionPhase, status: 'cancelled', duration: phase.duration },
-					finalizedBeforeAbort: true,
-					abortCalls: 1,
-					actions: [status === ToolCallStatus.Streaming ? ActionType.ChatToolCallDelta : ActionType.ChatToolCallReady, ActionType.ChatTurnCancelled, ActionType.ChatIsReadChanged, ActionType.ChatToolCallComplete],
-					liveTurns: [structuredClone(turn)],
-					liveActiveTurn: undefined,
-					restoredTurns: [structuredClone(turn)],
-					restoredActiveTurn: undefined,
-					pending: [],
-					toolEvents: [],
-					providerCompletions: [],
-				});
-			});
-		}
-
-		test('client Stop preserves completed Fusion durations and ordinary or invalid tool metadata', () => {
-			setupSession();
-			startTurn('fusion-turn');
-			const phase = { fusionId: 'fusion-1', phaseId: 'phase-1', model: 'model-a', status: 'running', startedAt: Date.now() - 1000 };
-			const cases = [
-				{ id: 'completed', metadata: { toolKind: 'fusionPhase', fusionPhase: { ...phase, status: 'succeeded', duration: 123 } } },
-				{ id: 'ordinary', metadata: { toolKind: 'terminal', fusionPhase: phase } },
-				{ id: 'invalid', metadata: { toolKind: 'fusionPhase', fusionPhase: { ...phase, startedAt: NaN } } },
-			];
-			for (const { id, metadata } of cases) {
-				stateManager.dispatchServerAction(defaultChatUri, chatToolCallStart('fusion-turn', id, id, id, { _meta: metadata }));
-				stateManager.dispatchServerAction(defaultChatUri, chatToolCallReady('fusion-turn', id, id, { confirmed: ToolCallConfirmationReason.NotNeeded, _meta: metadata }));
-			}
-			stateManager.dispatchServerAction(defaultChatUri, chatToolCallComplete('fusion-turn', 'completed', { success: true, pastTenseMessage: 'Phase completed' }, { _meta: cases[0].metadata }));
-			const actions: ActionType[] = [];
-			disposables.add(stateManager.onDidEmitEnvelope(envelope => {
-				if (envelope.channel === defaultChatUri) {
-					actions.push(envelope.action.type);
-				}
-			}));
-			stateManager.dispatchClientAction(defaultChatUri, {
-				type: ActionType.ChatTurnCancelled, turnId: 'fusion-turn', duration: 1000,
-			}, { clientId: 'test', clientSeq: 3 });
-			assert.deepStrictEqual({
-				actions,
-				parts: stateManager.getChatState(defaultChatUri)?.turns[0].responseParts.map(part => part.kind === ResponsePartKind.ToolCall ? {
-					id: part.toolCall.toolCallId, status: part.toolCall.status, metadata: part.toolCall._meta,
-				} : undefined),
-			}, {
-				actions: [ActionType.ChatTurnCancelled],
-				parts: cases.map(({ id, metadata }) => ({
-					id, status: id === 'completed' ? ToolCallStatus.Completed : ToolCallStatus.Cancelled, metadata,
-				})),
-			});
-		});
-
 		test('calls abortSession on the agent', async () => {
 			setupSession();
 			const clientContext = {
@@ -4328,230 +4202,6 @@ suite('AgentSideEffects', () => {
 	// ---- handleAction: chat/turnStarted model selection --------------------
 
 	suite('handleAction — chat/turnStarted model selection', () => {
-		function createCodexTurnHarness(meta?: Record<string, unknown>) {
-			const codexAgent = new MockAgent('codex');
-			disposables.add(toDisposable(() => codexAgent.dispose()));
-			const session = AgentSession.uri('codex', 'model-session');
-			const defaultChat = buildDefaultChatUri(session);
-			stateManager.createSession({
-				resource: session.toString(),
-				provider: 'codex',
-				title: 'Codex model session',
-				status: SessionStatus.Idle,
-				createdAt: new Date().toISOString(),
-				modifiedAt: new Date().toISOString(),
-				_meta: meta,
-				defaultChat: buildDefaultChatUri(session.toString()),
-			});
-			stateManager.dispatchServerAction(session.toString(), { type: ActionType.SessionReady });
-			const agents = observableValue<readonly IAgent[]>('codexAgents', [codexAgent]);
-			const effects = createTestSideEffects(disposables, stateManager, {
-				getAgent: () => codexAgent,
-				agents,
-				sessionDataService: createNullSessionDataService(),
-				hostLaunchKind: AgentHostLaunchKind.VSCodeMainProcess,
-			}, undefined, disposables.add(new AgentHostTelemetryService(telemetryService)));
-			return { codexAgent, defaultChat, effects, session };
-		}
-
-		suite('model routers', () => {
-			function startRoutedTurn(attachments?: MessageAttachment[]): void {
-				const action: ChatAction = {
-					type: ActionType.ChatTurnStarted,
-					turnId: 'turn-1',
-					startedAt: '2025-01-01T00:00:00.000Z',
-					message: { text: 'hello', origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' }, ...(attachments ? { attachments } : {}) },
-				};
-				// As on the server: the client's action reaches state before its side effects run.
-				stateManager.dispatchServerAction(defaultChatUri, action);
-				sideEffects.handleAction(defaultChatUri, action, 'client-1');
-			}
-
-			function routeWith(resolve: (request: IAgentTurnModelRequest) => Promise<IAgentTurnModelResolution>): string[] {
-				const requests: string[] = [];
-				Object.assign(agent, {
-					resolveTurnModel: (_chat: URI, request: IAgentTurnModelRequest) => {
-						requests.push(request.selection.id);
-						return resolve(request);
-					},
-				});
-				return requests;
-			}
-
-			test('tells the agent what is attached, the mode and where the work happens, and none of the content', async () => {
-				setupSession(URI.file('/work/shop-checkout').toString(), withSessionGitState(undefined, { uncommittedChanges: 12 }));
-				stateManager.setSessionConfig(sessionUri.toString(), {
-					schema: { type: 'object', properties: { mode: { type: 'string', title: 'Agent Mode', enum: ['interactive', 'plan', 'autopilot'], default: 'interactive', sessionMutable: true } } },
-					values: { mode: 'plan' },
-				});
-				const situations: IAgentTurnModelRequest['situation'][] = [];
-				routeWith(async request => {
-					situations.push(request.situation);
-					return { selection: undefined, notices: [] };
-				});
-				disposables.add(sideEffects.registerProgressListener(agent));
-
-				startRoutedTurn([
-					{ type: MessageAttachmentKind.Resource, uri: URI.file('/work/shop-checkout/src/cart.js').toString(), label: 'cart.js', displayKind: 'document' },
-					{ type: MessageAttachmentKind.EmbeddedResource, label: 'failure.png', data: 'c2VjcmV0', contentType: 'image/png' },
-				]);
-				await new Promise(r => setTimeout(r, 10));
-
-				assert.deepStrictEqual(situations, [{
-					workspace: 'shop-checkout',
-					uncommittedFiles: 12,
-					attachments: [{ kind: 'document', count: 1 }, { kind: 'image', count: 1 }],
-					mode: 'plan',
-				}]);
-			});
-
-			test('uses the model the agent resolves, and keeps the choice on every usage report', async () => {
-				setupSession();
-				const actions: StateAction[] = [];
-				disposables.add(stateManager.onDidEmitEnvelope(envelope => actions.push(envelope.action)));
-				const requests = routeWith(async () => ({ selection: { id: 'model-b' }, routed: { router: 'daily', chosenModel: 'model-b' }, notices: ['A notice.'] }));
-				disposables.add(sideEffects.registerProgressListener(agent));
-
-				startRoutedTurn();
-				await new Promise(r => setTimeout(r, 10));
-				agent.fireProgress({ kind: 'action', resource: URI.parse(defaultChatUri), action: { type: ActionType.ChatUsage, turnId: 'turn-1', usage: { inputTokens: 5, outputTokens: 1, model: 'model-b' } } });
-
-				assert.deepStrictEqual({
-					requests,
-					models: agent.changeModelCalls.map(call => call.model),
-					routedOnUsage: actions.flatMap(action => action.type === ActionType.ChatUsage ? [readUsageInfoMeta(action.usage).modelRouted?.chosenModel] : []),
-					notices: actions.flatMap(action => action.type === ActionType.ChatResponsePart && action.part.kind === ResponsePartKind.SystemNotification ? [action.part.content] : []),
-					turnUsage: readUsageInfoMeta(stateManager.getChatState(defaultChatUri)?.activeTurn?.usage).modelRouted,
-				}, {
-					requests: ['model-router:daily'],
-					models: [{ id: 'model-b' }],
-					routedOnUsage: ['model-b', 'model-b'],
-					notices: ['A notice.'],
-					turnUsage: { router: 'daily', chosenModel: 'model-b' },
-				});
-			});
-
-			test('shows a chat\'s model decisions as the turns of one read-only chat that each routed turn names with the turn of its decision, and does not tell the agent', async () => {
-				setupSession();
-				const decision = (id: string) => ({ decider: 'daily', label: 'Daily', outcome: 'Picked quick', turn: { id, message: { text: 'hello', origin: { kind: MessageKind.Tool } }, responseParts: [], usage: undefined, state: TurnState.Complete } satisfies Turn });
-				let asked = 0;
-				routeWith(async () => ({ selection: { id: 'model-b' }, routed: { router: 'daily', chosenModel: 'model-b' }, notices: [], decisions: [decision(`decision-${++asked}`)] }));
-				disposables.add(sideEffects.registerProgressListener(agent));
-
-				startRoutedTurn();
-				await new Promise(r => setTimeout(r, 10));
-				const complete = { type: ActionType.ChatTurnComplete, turnId: 'turn-1', duration: 1 } as ChatAction;
-				const next: ChatAction = { type: ActionType.ChatTurnStarted, turnId: 'turn-2', startedAt: '2025-01-01T00:00:01.000Z', message: { text: 'again', origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' } } };
-				for (const action of [complete, next]) {
-					stateManager.dispatchServerAction(defaultChatUri, action);
-					sideEffects.handleAction(defaultChatUri, action, 'client-1');
-				}
-				await new Promise(r => setTimeout(r, 10));
-
-				const chatState = stateManager.getChatState(defaultChatUri);
-				const named = [...chatState?.turns ?? [], ...(chatState?.activeTurn ? [chatState.activeTurn] : [])]
-					.flatMap(turn => turn.responseParts.flatMap(part => part.kind === ResponsePartKind.ToolCall ? [readToolCallMeta(part.toolCall)] : []));
-				const chats = stateManager.getSessionState(sessionUri.toString())?.chats.filter(chat => chat.origin?.kind === ChatOriginKind.Tool) ?? [];
-				assert.deepStrictEqual({
-					chats: chats.map(chat => ({ title: chat.title, parent: chat.origin?.kind === ChatOriginKind.Tool ? chat.origin.chat : undefined, interactivity: chat.interactivity, status: chat.status, turns: stateManager.getChatState(chat.resource)?.turns.map(turn => turn.id) })),
-					named: named.map(meta => [meta.subagentChatUri === chats[0]?.resource, meta['vscode.subagentChatTurnId']]),
-					toldAgent: agent.clientToolCallCompleteCalls,
-				}, {
-					chats: [{ title: 'Daily routing decisions', parent: defaultChatUri, interactivity: ChatInteractivity.ReadOnly, status: SessionStatus.Idle | SessionStatus.IsRead, turns: ['modelRouterDecision:turn-1:0', 'modelRouterDecision:turn-2:0'] }],
-					named: [[true, 'modelRouterDecision:turn-1:0'], [true, 'modelRouterDecision:turn-2:0']],
-					toldAgent: [],
-				});
-			});
-
-			test('never passes a router id to changeModel', async () => {
-				setupSession();
-				startRoutedTurn();
-				await new Promise(r => setTimeout(r, 10));
-				assert.deepStrictEqual(agent.changeModelCalls, [], 'an agent that cannot route keeps its model');
-
-				routeWith(async request => ({ selection: request.selection, notices: [] }));
-				const complete = { type: ActionType.ChatTurnComplete, turnId: 'turn-1', duration: 1 } as ChatAction;
-				const next: ChatAction = {
-					type: ActionType.ChatTurnStarted,
-					turnId: 'turn-2',
-					startedAt: '2025-01-01T00:00:01.000Z',
-					message: { text: 'again', origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' } },
-				};
-				for (const action of [complete, next]) {
-					stateManager.dispatchServerAction(defaultChatUri, action);
-					sideEffects.handleAction(defaultChatUri, action, 'client-1');
-				}
-				await new Promise(r => setTimeout(r, 10));
-				assert.deepStrictEqual(agent.changeModelCalls, [], 'a resolution that returns the router id is ignored');
-			});
-
-			test('does not route a turn that is no longer the chat\'s active turn', async () => {
-				setupSession();
-				const requests = routeWith(async () => ({ selection: { id: 'model-b' }, notices: [] }));
-				// The turn's preparation finished after another turn took its place: state never made it the active turn.
-				sideEffects.handleAction(defaultChatUri, {
-					type: ActionType.ChatTurnStarted,
-					turnId: 'turn-stale',
-					startedAt: '2025-01-01T00:00:00.000Z',
-					message: { text: 'hello', origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' } },
-				}, 'client-1');
-				await new Promise(r => setTimeout(r, 10));
-				assert.deepStrictEqual({ requests, models: agent.changeModelCalls }, { requests: [], models: [] });
-			});
-
-			test('a failed resolution keeps the chat\'s model and still sends the turn', async () => {
-				setupSession();
-				routeWith(() => Promise.reject(new Error('boom')));
-				startRoutedTurn();
-				await new Promise(r => setTimeout(r, 10));
-				assert.deepStrictEqual({ models: agent.changeModelCalls, sent: agent.sendMessageCalls.length }, { models: [], sent: 1 });
-			});
-
-			test('a router whose model source is unavailable fails the turn without sending it', async () => {
-				setupSession();
-				const errors: { errorType: string; errorCode?: number; message: string; resumable?: boolean }[] = [];
-				disposables.add(stateManager.onDidEmitEnvelope(({ action }) => {
-					if (action.type === ActionType.ChatError && action.part.kind === ResponsePartKind.Error) {
-						const { errorType, errorCode, message } = action.part.error;
-						errors.push({ errorType, errorCode, message, resumable: action.part.resumable });
-					}
-				}));
-				routeWith(() => Promise.reject(new AgentModelSourceUnavailableError('The router is gone.')));
-				startRoutedTurn();
-				await new Promise(r => setTimeout(r, 10));
-				assert.deepStrictEqual({ models: agent.changeModelCalls, sent: agent.sendMessageCalls.length, errors }, {
-					models: [], sent: 0,
-					// As for any model of an unavailable source: the agent never received the prompt, so there is nothing to resume.
-					errors: [{ errorType: 'modelSourceUnavailable', errorCode: AhpErrorCodes.ModelSourceUnavailable, message: 'The router is gone.', resumable: undefined }],
-				});
-			});
-
-			for (const [name, resolve] of [
-				['made no pick', async (): Promise<IAgentTurnModelResolution> => ({ selection: undefined, notices: [] })],
-				['failed', (): Promise<IAgentTurnModelResolution> => Promise.reject(new Error('boom'))],
-			] as const) {
-				test(`says on every usage report that the turn asked for a router that ${name}`, async () => {
-					setupSession();
-					const actions: StateAction[] = [];
-					disposables.add(stateManager.onDidEmitEnvelope(envelope => actions.push(envelope.action)));
-					routeWith(resolve);
-					disposables.add(sideEffects.registerProgressListener(agent));
-
-					startRoutedTurn();
-					await new Promise(r => setTimeout(r, 10));
-					agent.fireProgress({ kind: 'action', resource: URI.parse(defaultChatUri), action: { type: ActionType.ChatUsage, turnId: 'turn-1', usage: { inputTokens: 5, outputTokens: 1, model: 'model-a' } } });
-
-					// A restored turn's selection is the model it ran on, so this is what tells it apart from a model picked by hand.
-					assert.deepStrictEqual({
-						onUsage: actions.flatMap(action => action.type === ActionType.ChatUsage ? [readUsageInfoMeta(action.usage).modelRouterUnrouted] : []),
-						turnUsage: stateManager.getChatState(defaultChatUri)?.activeTurn?.usage,
-					}, {
-						onUsage: ['daily', 'daily'],
-						turnUsage: { inputTokens: 5, outputTokens: 1, model: 'model-a', _meta: { modelRouterUnrouted: 'daily' } },
-					});
-				});
-			}
-		});
 
 		test('calls changeModel on the agent before sending the message', async () => {
 			setupSession();
@@ -4643,75 +4293,6 @@ suite('AgentSideEffects', () => {
 				model: call.model,
 				chat: call.chat?.toString(),
 			})), [{ session: sessionUri.toString(), model: { id: 'gpt-5' }, chat: chatChannel }]);
-		});
-
-		test('stamps a successful default-chat Codex model selection before provider send', async () => {
-			const { codexAgent, defaultChat, effects, session } = createCodexTurnHarness();
-			const model = { id: '@provider=openai:gpt-5.6-sol' };
-			codexAgent.chatModel = model;
-			let modelAtSend: string | undefined;
-			const sent = new DeferredPromise<void>();
-			codexAgent.sendMessage = async () => {
-				modelAtSend = readCodexSessionModel(stateManager.getSessionState(session.toString()))?.id;
-				sent.complete();
-			};
-			const action = {
-				type: ActionType.ChatTurnStarted,
-				turnId: 'turn-1',
-				startedAt: '2025-01-01T00:00:00.000Z',
-				message: { text: 'hello', origin: { kind: MessageKind.User }, model },
-			} as const;
-			stateManager.dispatchServerAction(defaultChat, action);
-			effects.handleAction(defaultChat, action);
-			await sent.p;
-
-			assert.deepStrictEqual({
-				modelAtSend,
-				modelInState: readCodexSessionModel(stateManager.getSessionState(session.toString()))?.id,
-			}, {
-				modelAtSend: model.id,
-				modelInState: model.id,
-			});
-		});
-
-		test('does not stamp a rejected Codex model selection', async () => {
-			const original = { id: '@provider=openai:gpt-5.6-sol' };
-			const { codexAgent, defaultChat, effects, session } = createCodexTurnHarness(withCodexSessionModel(undefined, original));
-			codexAgent.chatModel = { id: '@provider=vscode-proxy:gpt-5.6-sol' };
-			codexAgent.chats.changeModel = async () => { throw new Error('model selection failed'); };
-			const failed = Event.toPromise(Event.filter(stateManager.onDidEmitEnvelope, envelope => envelope.action.type === ActionType.ChatError));
-			const action = {
-				type: ActionType.ChatTurnStarted,
-				turnId: 'turn-1',
-				startedAt: '2025-01-01T00:00:00.000Z',
-				message: { text: 'hello', origin: { kind: MessageKind.User }, model: codexAgent.chatModel },
-			} as const;
-			stateManager.dispatchServerAction(defaultChat, action);
-			effects.handleAction(defaultChat, action);
-			await failed;
-
-			assert.strictEqual(readCodexSessionModel(stateManager.getSessionState(session.toString()))?.id, original.id);
-		});
-
-		test('does not overwrite the session model from a Codex peer chat', async () => {
-			const original = { id: '@provider=openai:gpt-5.6-sol' };
-			const { codexAgent, effects, session } = createCodexTurnHarness(withCodexSessionModel(undefined, original));
-			const peer = buildChatUri(session.toString(), 'peer-1');
-			stateManager.addChat(session.toString(), peer, creationTimeChatStorageResource(session.toString(), peer, buildDefaultChatUri(session.toString())), { title: 'Peer', origin: { kind: ChatOriginKind.User } });
-			codexAgent.chatModel = { id: '@provider=vscode-proxy:gpt-5.6-sol' };
-			const sent = new DeferredPromise<void>();
-			codexAgent.sendMessage = async () => { sent.complete(); };
-			const action = {
-				type: ActionType.ChatTurnStarted,
-				turnId: 'turn-1',
-				startedAt: '2025-01-01T00:00:00.000Z',
-				message: { text: 'hello', origin: { kind: MessageKind.User }, model: codexAgent.chatModel },
-			} as const;
-			stateManager.dispatchServerAction(peer, action);
-			effects.handleAction(peer, action);
-			await sent.p;
-
-			assert.strictEqual(readCodexSessionModel(stateManager.getSessionState(session.toString()))?.id, original.id);
 		});
 	});
 
@@ -5008,43 +4589,6 @@ suite('AgentSideEffects', () => {
 				message: 'hello',
 			});
 		});
-
-		for (const phaseStatus of ['succeeded', 'failed', 'cancelled'] as const) {
-			test(`Fusion ${phaseStatus} phase is visible progress without tool execution accounting`, () => {
-				setupSession();
-				disposables.add(sideEffects.registerProgressListener(agent));
-				const metadata = {
-					toolKind: 'fusionPhase',
-					fusionPhase: { fusionId: 'fusion-1', phaseId: 'phase-1', model: 'model-a', status: 'running', startedAt: 0 },
-				};
-				const actions: ChatAction[] = [
-					chatTurnStarted('fusion-turn', 'Run Fusion', '2025-01-01T00:00:00.000Z'),
-					chatToolCallStart('fusion-turn', 'fusion:fusion-1:phase-1', 'hydrafusion_phase', 'Main pass', { _meta: metadata }),
-					chatToolCallReady('fusion-turn', 'fusion:fusion-1:phase-1', 'Main pass', { confirmed: ToolCallConfirmationReason.NotNeeded, _meta: metadata }),
-					{
-						type: ActionType.ChatToolCallComplete, turnId: 'fusion-turn', toolCallId: 'fusion:fusion-1:phase-1',
-						result: { success: phaseStatus === 'succeeded', pastTenseMessage: 'Main pass ended' },
-						_meta: { ...metadata, fusionPhase: { ...metadata.fusionPhase, status: phaseStatus } },
-					},
-					chatTurnComplete('fusion-turn', 1000),
-				];
-				for (const action of actions) {
-					agent.fireProgress({ kind: 'action', resource: URI.parse(defaultChatUri), action });
-				}
-
-				const completed = telemetryService.events.find(event => event.eventName === 'agentHost.turnCompleted')?.data as IAgentHostTurnCompletedEvent | undefined;
-				const phase = stateManager.getChatState(defaultChatUri)?.turns[0].responseParts[0];
-				assert.deepStrictEqual({
-					visibleProgress: typeof completed?.timeToFirstProgress === 'number',
-					substantiveProgress: completed?.timeToFirstSubstantiveProgress,
-					toolEvents: telemetryService.events.filter(event => event.eventName === 'languageModelToolInvoked' || event.eventName === 'agentHost.toolInvoked'),
-					providerCompletions: agent.clientToolCallCompleteCalls,
-					status: phase?.kind === ResponsePartKind.ToolCall ? readToolCallMeta(phase.toolCall).fusionPhase?.status : undefined,
-				}, {
-					visibleProgress: true, substantiveProgress: undefined, toolEvents: [], providerCompletions: [], status: phaseStatus,
-				});
-			});
-		}
 
 		test('stale completion does not clear active turn tool tracking', () => {
 			setupSession();

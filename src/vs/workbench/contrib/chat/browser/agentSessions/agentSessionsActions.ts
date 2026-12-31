@@ -14,7 +14,7 @@ import { IChatService } from '../../common/chatService/chatService.js';
 import { IChatSessionsService } from '../../common/chatSessionsService.js';
 import { CancellationToken } from '../../../../../base/common/cancellation.js';
 import { ChatContextKeyExprs, ChatContextKeys } from '../../common/actions/chatContextKeys.js';
-import { getChatSessionType, LocalChatSessionUri } from '../../common/model/chatUri.js';
+import { getChatSessionType } from '../../common/model/chatUri.js';
 import { IChatEditorOptions } from '../widgetHosts/editor/chatEditor.js';
 import { ChatViewId, IChatWidgetService } from '../chat.js';
 import { ACTIVE_GROUP, AUX_WINDOW_GROUP, PreferredGroup, SIDE_GROUP } from '../../../../services/editor/common/editorService.js';
@@ -950,7 +950,6 @@ export class DeleteAgentSessionAction extends BaseAgentSessionAction {
 		const chatSessionsService = accessor.get(IChatSessionsService);
 		const dialogService = accessor.get(IDialogService);
 		const widgetService = accessor.get(IChatWidgetService);
-		const commandService = accessor.get(ICommandService);
 
 		const confirmed = await dialogService.confirm({
 			message: sessions.length === 1
@@ -964,8 +963,6 @@ export class DeleteAgentSessionAction extends BaseAgentSessionAction {
 			return;
 		}
 
-		const deletedSessionIds: string[] = [];
-
 		for (const session of sessions) {
 			if (isLocalAgentSessionItem(session)) {
 				// Clear chat widget before deletion: local sessions are stored in-process and removal cannot fail.
@@ -973,12 +970,6 @@ export class DeleteAgentSessionAction extends BaseAgentSessionAction {
 
 				// Remove from storage
 				await chatService.removeHistoryEntry(session.resource);
-
-				// Track session ID for cloud cleanup
-				const sessionId = LocalChatSessionUri.parseLocalSessionId(session.resource);
-				if (sessionId) {
-					deletedSessionIds.push(sessionId);
-				}
 			} else if (isAgentHostAgentSessionItem(session)) {
 				// Delegate to the agent host session controller, which disposes the backend session and removes
 				// the item from the sidebar. Only clear the chat widget after a successful delete so that a
@@ -990,11 +981,6 @@ export class DeleteAgentSessionAction extends BaseAgentSessionAction {
 					dialogService.error(localize('deleteSession.error', "Failed to delete chat session: {0}", toErrorMessage(err)));
 				}
 			}
-		}
-
-		// Notify extensions to clean up cloud data (best effort)
-		if (deletedSessionIds.length > 0) {
-			commandService.executeCommand('teenva.agent.sessionSync.deleteSessionFromCloud', deletedSessionIds).catch(() => { /* best effort */ });
 		}
 	}
 }

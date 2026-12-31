@@ -9,7 +9,7 @@ import * as vscode from 'vscode';
 import type { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { ChatFetchResponseType, ChatLocation } from '../../../chat/common/commonTypes';
 import { DefaultsOnlyConfigurationService } from '../../../configuration/common/defaultsOnlyConfigurationService';
-import { NoopOTelService, resolveOTelConfig } from '../../../otel/common/index';
+import { createDefaultOTelConfig, NoopOTelService } from '../../../otel/common/index';
 import { CustomDataPartMimeTypes } from '../../common/endpointTypes';
 import { decodeStatefulMarker } from '../../common/statefulMarkerContainer';
 import { convertToApiChatMessage, ExtensionContributedChatEndpoint } from '../extChatEndpoint';
@@ -21,7 +21,7 @@ describe('ExtensionContributedChatEndpoint', () => {
 		const endpoint = new ExtensionContributedChatEndpoint(
 			languageModel,
 			createInstantiationService(),
-			new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+			new NoopOTelService(createDefaultOTelConfig()),
 			new DefaultsOnlyConfigurationService(),
 		);
 
@@ -47,7 +47,7 @@ describe('ExtensionContributedChatEndpoint', () => {
 		const endpoint = new ExtensionContributedChatEndpoint(
 			languageModel,
 			createInstantiationService(),
-			new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+			new NoopOTelService(createDefaultOTelConfig()),
 			new DefaultsOnlyConfigurationService(),
 		);
 
@@ -74,7 +74,7 @@ describe('ExtensionContributedChatEndpoint', () => {
 		const endpoint = new ExtensionContributedChatEndpoint(
 			languageModel,
 			createInstantiationService(),
-			new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+			new NoopOTelService(createDefaultOTelConfig()),
 			new DefaultsOnlyConfigurationService(),
 		);
 
@@ -134,7 +134,7 @@ describe('ExtensionContributedChatEndpoint', () => {
 		const endpoint = new ExtensionContributedChatEndpoint(
 			languageModel,
 			createInstantiationService(),
-			new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+			new NoopOTelService(createDefaultOTelConfig()),
 			new DefaultsOnlyConfigurationService(),
 		);
 
@@ -191,7 +191,7 @@ describe('ExtensionContributedChatEndpoint', () => {
 			const endpoint = new ExtensionContributedChatEndpoint(
 				languageModel,
 				createInstantiationService(),
-				new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' })),
+				new NoopOTelService(createDefaultOTelConfig()),
 				new DefaultsOnlyConfigurationService(),
 			);
 

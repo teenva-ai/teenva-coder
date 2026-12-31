@@ -39,7 +39,6 @@ import { HistoryWithInstructions } from '../panel/conversationHistory';
 import { CustomInstructions } from '../panel/customInstructions';
 import { CodeBlock } from '../panel/safeElements';
 import { Diagnostics } from './diagnosticsContext';
-import { InlineChatWorkspaceSearch } from './inlineChatWorkspaceSearch';
 import { LanguageServerContextPrompt } from './languageServerContextPrompt';
 import { ProjectedDocument } from './summarizedDocument/summarizeDocument';
 import { summarizeDocumentSync } from './summarizedDocument/summarizeDocumentHelpers';
@@ -80,7 +79,6 @@ export class InlineFix3Prompt extends PromptElement<InlineFixProps> {
 		}
 
 		const { query, history, chatVariables, } = this.props.promptContext;
-		const { useWorkspaceChunksFromDiagnostics, useWorkspaceChunksFromSelection } = this.props.features;
 
 		const adjustedSelection = projectedDocument.projectRange(selection);
 		const selectedLinesContent = document.getText(new Range(selection.start.line, 0, selection.end.line + 1, 0)).trimEnd();
@@ -154,7 +152,6 @@ export class InlineFix3Prompt extends PromptElement<InlineFixProps> {
 						}
 					</CompositeElement >
 					<Diagnostics /*priority={500}*/ documentContext={this.props.documentContext} diagnostics={diagnostics} />
-					<InlineChatWorkspaceSearch /*priority={200}*/ diagnostics={diagnostics} documentContext={this.props.documentContext} useWorkspaceChunksFromDiagnostics={useWorkspaceChunksFromDiagnostics} useWorkspaceChunksFromSelection={useWorkspaceChunksFromSelection} />
 					<ChatToolReferences promptContext={this.props.promptContext} />
 
 					<Tag name='userPrompt'>

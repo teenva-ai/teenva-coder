@@ -6,7 +6,6 @@
 import * as l10n from '@vscode/l10n';
 import { Raw } from '@vscode/prompt-tsx';
 import type { CancellationToken, ChatRequest, ChatResponseProgressPart, ChatResponseReferencePart, ChatResponseStream, ChatResult, LanguageModelToolInformation, Progress } from 'vscode';
-import { IAuthenticationChatUpgradeService } from '../../../platform/authentication/common/authenticationUpgrade';
 import { IChatDebugFileLoggerService } from '../../../platform/chat/common/chatDebugFileLoggerService';
 import { IChatHookService, SessionStartHookInput, SessionStartHookOutput, StopHookInput, StopHookOutput, SubagentStartHookInput, SubagentStartHookOutput, SubagentStopHookInput, SubagentStopHookOutput } from '../../../platform/chat/common/chatHookService';
 import { FetchStreamSource, IResponsePart } from '../../../platform/chat/common/chatMLFetcher';
@@ -39,7 +38,6 @@ import { DeferredPromise, raceCancellation, timeout } from '../../../util/vs/bas
 import { CancellationTokenSource } from '../../../util/vs/base/common/cancellation';
 import { CancellationError, isCancellationError } from '../../../util/vs/base/common/errors';
 import { Emitter } from '../../../util/vs/base/common/event';
-import { stringHash } from '../../../util/vs/base/common/hash';
 import { Disposable, IDisposable } from '../../../util/vs/base/common/lifecycle';
 import { Mutable } from '../../../util/vs/base/common/types';
 import { URI } from '../../../util/vs/base/common/uri';
@@ -58,7 +56,7 @@ import { ResponseProcessorContext } from '../../prompt/node/responseProcessorCon
 import { SummarizedConversationHistoryMetadata } from '../../prompts/node/agent/summarizedConversationHistory';
 import { ToolFailureEncountered, ToolResultMetadata } from '../../prompts/node/panel/toolCalling';
 import { getToolName, ToolName } from '../../tools/common/toolNames';
-import { IToolsService, ToolCallCancelledError } from '../../tools/common/toolsService';
+import { IToolsService } from '../../tools/common/toolsService';
 import { ReadFileParams } from '../../tools/node/readFileTool';
 import { isHookAbortError, processHookResults } from './hookResultProcessor';
 import { useCopilotAgentLoop } from '../../teenvaAgent/copilotLoopSetting';
@@ -97,10 +95,6 @@ export interface IToolCallingLoopOptions {
 	 * The current chat request
 	 */
 	request: ChatRequest;
-	/**
-	 * Enables deterministic Voice Mode progress for the top-level Agent loop.
-	 */
-	enableVoiceProgress?: boolean;
 	/**
 	 * A getter that returns true if VS Code has requested the extension to
 	 * gracefully yield. When set, it's likely that the editor will immediately
@@ -160,19 +154,6 @@ interface SubagentStopHookResult {
 	readonly reasons?: readonly string[];
 }
 
-type VoiceProgressPhase = 'investigating' | 'planning' | 'editing' | 'validating' | 'recovering';
-
-interface VoiceProgressToolInput {
-	readonly stage: VoiceProgressPhase;
-	readonly summary: string;
-}
-
-type VoiceProgressToolInputResult = { readonly input: VoiceProgressToolInput } | { readonly error: string };
-
-const voiceProgressPhases = new Set<VoiceProgressPhase>(['investigating', 'planning', 'editing', 'validating', 'recovering']);
-const voiceProgressSummaryMaxLength = 240;
-const unsafeVoiceProgressSummaryPattern = /[`*_#\[\]<>]|(?:https?:\/\/|file:\/\/)|(?:^|\s)(?:\.{0,2}[\\/]|[A-Za-z]:\\)|\b[\w.-]+\/[\w./-]+\b|\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b|\b(?:gh[pousr]_|AKIA)[A-Za-z0-9_-]+|\b[0-9a-f]{8}-[0-9a-f-]{27,}\b|\b[0-9a-f]{32,}\b/i;
-
 const editingToolNames = new Set<string>([
 	ToolName.ApplyPatch,
 	ToolName.CreateDirectory,
@@ -182,45 +163,6 @@ const editingToolNames = new Set<string>([
 	ToolName.EditNotebook,
 	ToolName.MultiReplaceString,
 	ToolName.ReplaceString,
-]);
-
-const validationToolNames = new Set<string>([
-	ToolName.CoreCreateAndRunTask,
-	ToolName.CoreRunTask,
-	ToolName.CoreRunTest,
-	ToolName.GetErrors,
-	ToolName.RunNotebookCell,
-]);
-
-const investigatingToolNames = new Set<string>([
-	ToolName.Codebase,
-	ToolName.VSCodeAPI,
-	ToolName.FindFiles,
-	ToolName.FindTextInFiles,
-	ToolName.ReadFile,
-	ToolName.ViewImage,
-	ToolName.ListDirectory,
-	ToolName.GetScmChanges,
-	ToolName.ReadProjectStructure,
-	ToolName.SearchWorkspaceSymbols,
-	ToolName.GetNotebookSummary,
-	ToolName.ReadCellOutput,
-	ToolName.FetchWebPage,
-	ToolName.FindTestFiles,
-	ToolName.GithubSemanticRepoSearch,
-	ToolName.GithubTextSearch,
-	ToolName.SearchSubagent,
-	ToolName.ExploreSubagent,
-	ToolName.CoreRunSubagent,
-	ToolName.ToolSearch,
-	ToolName.CoreReadPage,
-	ToolName.CoreScreenshotPage,
-]);
-
-const planningToolNames = new Set<string>([
-	ToolName.CoreManageTodoList,
-	ToolName.CoreReviewPlan,
-	ToolName.CoreAskQuestions,
 ]);
 
 function isEditingTool(name: string): boolean {
@@ -245,104 +187,6 @@ function isCodingAgentSubagentTool(name: string): boolean {
 
 function isCachedOutputTool(name: string): boolean {
 	return getToolName(name) === CACHED_OUTPUT_TOOL_NAME || name === CACHED_OUTPUT_TOOL_NAME;
-}
-
-function isInvestigatingTool(name: string): boolean {
-	const toolName = getToolName(name);
-	return investigatingToolNames.has(toolName) || /(?:^|_)(?:explore|find|grep|inspect|list|read|search)(?:_|$)/i.test(toolName);
-}
-
-function isPlanningTool(name: string): boolean {
-	const toolName = getToolName(name);
-	return planningToolNames.has(toolName) || /(?:askQuestions|artifact|plan|todo)/i.test(toolName);
-}
-
-function isValidationToolCall(call: IToolCall): boolean {
-	const name = getToolName(call.name);
-	if (validationToolNames.has(name)) {
-		return true;
-	}
-	return name === ToolName.CoreRunInTerminal && /\b(?:build|check|compile|lint|test|typecheck)\b/i.test(call.arguments);
-}
-
-function isVoiceProgressPhase(value: string): value is VoiceProgressPhase {
-	return voiceProgressPhases.has(value as VoiceProgressPhase);
-}
-
-function parseVoiceProgressToolInput(argumentsJson: string): VoiceProgressToolInputResult {
-	let value: unknown;
-	try {
-		value = JSON.parse(argumentsJson);
-	} catch {
-		return { error: 'the input must be valid JSON' };
-	}
-	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-		return { error: 'the input must be an object' };
-	}
-	const input = value as Record<string, unknown>;
-	if (Object.keys(input).some(key => key !== 'stage' && key !== 'summary')) {
-		return { error: 'only stage and summary are allowed' };
-	}
-	if (typeof input.stage !== 'string' || !isVoiceProgressPhase(input.stage)) {
-		return { error: 'stage must be investigating, planning, editing, validating, or recovering' };
-	}
-	if (typeof input.summary !== 'string') {
-		return { error: 'summary must be a string' };
-	}
-	const summary = input.summary.replace(/\s+/g, ' ').trim();
-	if (!summary) {
-		return { error: 'summary must not be empty' };
-	}
-	if (summary.length > voiceProgressSummaryMaxLength) {
-		return { error: `summary must be at most ${voiceProgressSummaryMaxLength} characters` };
-	}
-	if (unsafeVoiceProgressSummaryPattern.test(summary)) {
-		return { error: 'summary must use plain speech without markdown, paths, commands, identifiers, URLs, or secrets' };
-	}
-	return { input: { stage: input.stage, summary } };
-}
-
-function getVoiceProgressMessage(phase: VoiceProgressPhase, requestId: string): string {
-	let variants: readonly string[];
-	switch (phase) {
-		case 'investigating':
-			variants = [
-				l10n.t("I'm tracing the relevant code now."),
-				l10n.t("I'm looking through the code to find the right path."),
-				l10n.t("I'm investigating how this fits together."),
-			];
-			break;
-		case 'planning':
-			variants = [
-				l10n.t("I've got the context. I'm working out the approach."),
-				l10n.t("I'm mapping out the cleanest change now."),
-				l10n.t("I've found the path. I'm planning the update."),
-			];
-			break;
-		case 'editing':
-			variants = [
-				l10n.t("Found the spot. I'm making the change now."),
-				l10n.t("There it is. I'm updating the code."),
-				l10n.t("I've got the change point. Making the edit now."),
-			];
-			break;
-		case 'validating':
-			variants = [
-				l10n.t("Nice, that's in. I'm checking it now."),
-				l10n.t("The update's ready. I'm putting it through its checks."),
-				l10n.t("Good progress. I'm verifying everything now."),
-			];
-			break;
-		case 'recovering':
-			variants = [
-				l10n.t("That hit a snag. I'm switching approaches."),
-				l10n.t("Small detour. I'm trying a better route."),
-				l10n.t("Not quite. I've got another angle to try."),
-			];
-			break;
-	}
-	const index = (stringHash(`${requestId}:${phase}`, 0) >>> 0) % variants.length;
-	return variants[index];
 }
 
 /**
@@ -374,7 +218,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	private static readonly CODING_AGENT_REVIEW_ROUNDS = 8;
 	private static readonly CODING_AGENT_REVIEW_CALLS_PER_ROUND = 8;
 	private static readonly CODING_AGENT_REVIEW_READ_CHARS = 80_000;
-	private static readonly VOICE_PROGRESS_TOOL_NAME = 'report_voice_progress';
 
 	private toolCallResults: Record<string, LanguageModelToolResult2> = Object.create(null);
 	private toolCallRounds: IToolCallRound[] = [];
@@ -386,7 +229,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 	private toolsAvailableEmitted = false;
 	private lastHeaderRequestId: string | undefined;
 	private lastModelCallId: string | undefined;
-	private readonly reportedVoiceProgress = new Set<VoiceProgressPhase>();
 
 	/**
 	 * Output-limit nudges appended in this turn. The turn stops after three.
@@ -468,7 +310,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		@IEndpointProvider private readonly _endpointProvider: IEndpointProvider,
 		@ILogService protected readonly _logService: ILogService,
 		@IRequestLogger private readonly _requestLogger: IRequestLogger,
-		@IAuthenticationChatUpgradeService private readonly _authenticationChatUpgradeService: IAuthenticationChatUpgradeService,
 		@ITelemetryService protected readonly _telemetryService: ITelemetryService,
 		@IConfigurationService protected readonly _configurationService: IConfigurationService,
 		@IExperimentationService protected readonly _experimentationService: IExperimentationService,
@@ -883,81 +724,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		}
 	}
 
-	private isVoiceProgressEnabled(): boolean {
-		return Boolean(this.options.enableVoiceProgress && this.options.request.isVoiceModeInput && !this.options.request.subAgentInvocationId);
-	}
-
-	protected reportVoiceProgress(outputStream: ChatResponseStream | undefined, phase: VoiceProgressPhase, summary?: string): boolean {
-		if (!this.options.enableVoiceProgress || !this.options.request.isVoiceModeInput || this.options.request.subAgentInvocationId || this.reportedVoiceProgress.has(phase)) {
-			return false;
-		}
-		this.reportedVoiceProgress.add(phase);
-		outputStream?.voiceProgress(phase, summary ?? getVoiceProgressMessage(phase, this.options.request.id));
-		this._logService.info(`[VoiceProgress] emitted request=${this.options.request.id} phase=${phase} source=${summary ? 'model' : 'fallback'} stream=${Boolean(outputStream)}`);
-		return true;
-	}
-
-	protected getVoiceProgressFallbackPhase(round: IToolCallRound): VoiceProgressPhase | undefined {
-		const hasEditingTool = round.toolCalls.some(call => isEditingTool(call.name));
-		const validationFailed = round.toolCalls.some(call => getToolName(call.name) === ToolName.CoreTestFailure);
-		if (validationFailed || (hasEditingTool && this.reportedVoiceProgress.has('validating'))) {
-			return 'recovering';
-		}
-		if (!this.reportedVoiceProgress.has('editing') && hasEditingTool) {
-			return 'editing';
-		}
-		if (round.toolCalls.some(isValidationToolCall)) {
-			return 'validating';
-		}
-		if (round.toolCalls.some(call => isPlanningTool(call.name))) {
-			return 'planning';
-		}
-		if (round.toolCalls.some(call => isInvestigatingTool(call.name))) {
-			return 'investigating';
-		}
-		return undefined;
-	}
-
-	protected reportVoiceProgressForRound(outputStream: ChatResponseStream | undefined, round: IToolCallRound): void {
-		const phase = this.getVoiceProgressFallbackPhase(round);
-		if (!phase) {
-			return;
-		}
-		const emitted = this.reportVoiceProgress(outputStream, phase);
-		this._logService.info(`[VoiceProgress] fallback request=${this.options.request.id} phase=${phase} emitted=${emitted} tools=${round.toolCalls.map(call => getToolName(call.name)).join(',')}`);
-	}
-
-	protected ensureVoiceProgressTool(availableTools: LanguageModelToolInformation[]): LanguageModelToolInformation[] {
-		if (!this.isVoiceProgressEnabled() || availableTools.some(tool => tool.name === ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME)) {
-			return availableTools;
-		}
-		this._logService.info(`[VoiceProgress] injected tool request=${this.options.request.id} availableTools=${availableTools.length + 1}`);
-		return [...availableTools, {
-			name: ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME,
-			description: 'Report one concise factual spoken progress update to the user at a meaningful stage change. Call this in parallel with actual work when possible. Do not use it for acknowledgements, questions, confirmations, or the final response.',
-			inputSchema: {
-				type: 'object',
-				properties: {
-					stage: {
-						type: 'string',
-						enum: ['investigating', 'planning', 'editing', 'validating', 'recovering'],
-						description: 'The current work stage.',
-					},
-					summary: {
-						type: 'string',
-						minLength: 1,
-						maxLength: voiceProgressSummaryMaxLength,
-						description: 'A concise user-facing factual update in plain speech, without markdown, paths, commands, identifiers, secrets, reasoning, or raw source and tool output.',
-					},
-				},
-				required: ['stage', 'summary'],
-				additionalProperties: false,
-			},
-			tags: [],
-			source: undefined,
-		}];
-	}
-
 	/**
 	 * Exposes `read_cached_output` on the model request while the coding-agent loop is on. Not without other tools:
 	 * there is no output to read then, and a prompt without tool rounds makes the model call it again and again.
@@ -993,45 +759,19 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		return false;
 	}
 
-	protected processVoiceProgressToolCalls(outputStream: ChatResponseStream | undefined, toolCalls: readonly IToolCall[]): void {
-		if (!this.isVoiceProgressEnabled()) {
-			return;
-		}
-		for (const toolCall of toolCalls) {
-			if (toolCall.name !== ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME) {
-				continue;
-			}
-			const parsed = parseVoiceProgressToolInput(toolCall.arguments);
-			let resultMessage: string;
-			if ('error' in parsed) {
-				resultMessage = `Voice progress was not reported because ${parsed.error}.`;
-			} else if (this.reportVoiceProgress(outputStream, parsed.input.stage, parsed.input.summary)) {
-				resultMessage = 'Voice progress reported.';
-			} else {
-				resultMessage = `Voice progress for ${parsed.input.stage} was already reported.`;
-			}
-			this.toolCallResults[toolCall.id] = new LanguageModelToolResult2([new LanguageModelTextPart(resultMessage)]);
-			this._logService.info(`[VoiceProgress] processed model tool request=${this.options.request.id} call=${toolCall.id} valid=${!('error' in parsed)}`);
-		}
-	}
-
 	protected hasProductiveToolCalls(round: IToolCallRound): boolean {
-		return round.toolCalls.some(toolCall =>
-			toolCall.name !== ToolName.CoreTaskComplete
-			&& toolCall.name !== ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME
-		);
+		return round.toolCalls.some(toolCall => toolCall.name !== ToolName.CoreTaskComplete);
 	}
 
 	protected getPersistableToolCallingState(): { toolCallRounds: IToolCallRound[]; toolCallResults: Record<string, LanguageModelToolResult2> } {
 		const toolCallRounds: IToolCallRound[] = [];
 		const toolCallResults: Record<string, LanguageModelToolResult2> = {};
 		for (const round of this.toolCallRounds) {
-			const persistableRound = this.withoutVoiceProgressToolCalls(round);
-			if (!persistableRound.toolCalls.length && !persistableRound.response && !persistableRound.thinking && !persistableRound.statefulMarker && !persistableRound.compaction && !persistableRound.hookContext) {
+			if (!round.toolCalls.length && !round.response && !round.thinking && !round.statefulMarker && !round.compaction && !round.hookContext) {
 				continue;
 			}
-			toolCallRounds.push(persistableRound);
-			for (const toolCall of persistableRound.toolCalls) {
+			toolCallRounds.push(round);
+			for (const toolCall of round.toolCalls) {
 				const result = this.toolCallResults[toolCall.id];
 				if (result) {
 					toolCallResults[toolCall.id] = result;
@@ -1039,11 +779,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			}
 		}
 		return { toolCallRounds, toolCallResults };
-	}
-
-	private withoutVoiceProgressToolCalls(round: IToolCallRound): IToolCallRound {
-		const toolCalls = round.toolCalls.filter(toolCall => toolCall.name !== ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME);
-		return toolCalls.length === round.toolCalls.length ? round : { ...round, toolCalls };
 	}
 
 	/**
@@ -1559,8 +1294,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		this.agentSpan = agentSpan;
 		this.chatSessionIdForTools = chatSessionId;
 		this.toolsAvailableEmitted = false;
-		this.reportedVoiceProgress.clear();
-		this._logService.info(`[VoiceProgress] loop request=${this.options.request.id} configured=${Boolean(this.options.enableVoiceProgress)} voice=${Boolean(this.options.request.isVoiceModeInput)} subagent=${Boolean(this.options.request.subAgentInvocationId)} stream=${Boolean(outputStream)}`);
 
 		try {
 		while (true) {
@@ -1593,7 +1326,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 				agentSpan?.addEvent('turn_start', { turnId, ...(chatSessionId ? { [CopilotChatAttr.CHAT_SESSION_ID]: chatSessionId } : {}) });
 				this.resolveAutopilotProgress();
 				const result = await this.runOne(outputStream, i, token);
-				this.reportVoiceProgressForRound(outputStream, result.round);
 				if (lastRequestMessagesStartingIndexForRun === undefined) {
 					lastRequestMessagesStartingIndexForRun = result.lastRequestMessages.length - 1;
 				}
@@ -1660,7 +1392,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 							this.codingAgentNudge = brokenReplyNudge(result.response);
 						}
 						this._logService.info(`[ToolCallingLoop] Auto-retrying on error (attempt ${this.autopilotRetryCount}/${ToolCallingLoop.MAX_AUTOPILOT_RETRIES}): ${result.response.type}`);
-						this.reportVoiceProgress(outputStream, 'recovering');
 						const retryMode = this.options.request.permissionLevel;
 						if (retryMode === 'autopilot') {
 							this.showAutopilotProgress(outputStream, l10n.t('Autopilot: recovering from a request error\u2026'), l10n.t('Autopilot recovered from a request error'));
@@ -1830,7 +1561,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		const persistableState = this.getPersistableToolCallingState();
 		return {
 			...lastResult,
-			round: this.withoutVoiceProgressToolCalls(lastResult.round),
+			round: lastResult.round,
 			...persistableState,
 		};
 		} finally {
@@ -2053,12 +1784,9 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		availableTools = await this.getAvailableTools(outputStream, token);
 
 		// Ensure task_complete is available in autopilot mode so the model can signal completion
-		availableTools = this.ensureCachedOutputTool(this.ensureVoiceProgressTool(this.ensureAutopilotTools(availableTools)));
+		availableTools = this.ensureCachedOutputTool(this.ensureAutopilotTools(availableTools));
 
 		const isToolInputFailure = buildPromptResult.metadata.get(ToolFailureEncountered);
-		if (isToolInputFailure) {
-			this.reportVoiceProgress(outputStream, 'recovering');
-		}
 		const conversationSummary = buildPromptResult.metadata.get(SummarizedConversationHistoryMetadata);
 		if (conversationSummary) {
 			this.turn.setMetadata(conversationSummary);
@@ -2115,7 +1843,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 					const subagentInvocationId = getSubAgentInvocationId(context);
 					const responseProcessor = that._instantiationService.createInstance(PseudoStopStartResponseProcessor, [], undefined, {
 						subagentInvocationId,
-						hiddenToolNames: that.isVoiceProgressEnabled() ? new Set([ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME]) : undefined,
 					});
 					await responseProcessor.processResponse(this.context, inputStream, responseStream, token);
 				}
@@ -2251,7 +1978,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			});
 			this.codingAgentPreviousFetchEnd = codingAgentFetchEnd;
 		}
-		this.processVoiceProgressToolCalls(outputStream, toolCalls);
 		markChatExt(this.options.conversation.sessionId, ChatExtPerfMark.DidFetch);
 
 		// Store the server-echoed headerRequestId from the fetch response for subagent telemetry linking.
@@ -2310,16 +2036,6 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			}
 		}
 
-		// Validate authentication session upgrade and handle accordingly
-		if (
-			outputStream &&
-			toolCalls.some(tc => tc.name === ToolName.Codebase) &&
-			await this._authenticationChatUpgradeService.shouldRequestPermissiveSessionUpgrade()
-		) {
-			this._authenticationChatUpgradeService.showPermissiveSessionUpgradeInChat(outputStream, this.options.request);
-			throw new ToolCallCancelledError(new CancellationError());
-		}
-
 		await finalizeStreams(streamParticipants);
 		this._onDidReceiveResponse.fire({ interactionOutcome: interactionOutcomeComputer, response: fetchResult, toolCalls });
 
@@ -2337,9 +2053,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			thinkingItem?.updateWithFetchResult(fetchResult);
 
 			// Log the assistant message to the transcript
-			const transcriptToolRequests: ToolRequest[] = toolCalls
-				.filter(toolCall => toolCall.name !== ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME)
-				.map(tc => ({
+			const transcriptToolRequests: ToolRequest[] = toolCalls.map(tc => ({
 				toolCallId: tc.id,
 				name: tc.name,
 				arguments: tc.arguments,
@@ -2895,7 +2609,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 		agent.beginToolRound(last.toolCalls);
 		let stopped = false;
 		for (const call of last.toolCalls) {
-			if (call.name === ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME || this.toolCallResults[call.id]) {
+			if (this.toolCallResults[call.id]) {
 				continue;
 			}
 			if (stopped) {
@@ -2977,7 +2691,7 @@ export abstract class ToolCallingLoop<TOptions extends IToolCallingLoopOptions =
 			return;
 		}
 		for (const call of last.toolCalls) {
-			if (this.codingAgentResultIdsBeforeBuild.has(call.id) || call.name === ToolCallingLoop.VOICE_PROGRESS_TOOL_NAME) {
+			if (this.codingAgentResultIdsBeforeBuild.has(call.id)) {
 				continue;
 			}
 			const result = this.toolCallResults[call.id];

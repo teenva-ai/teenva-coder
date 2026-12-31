@@ -1646,7 +1646,6 @@ function setupAgentHostSuite(logger: Logger, config: {
 					'sessions.useWorktree': false,
 				} : {}),
 				'chat.allowAnonymousAccess': true,
-				'teenva.agent.chat.githubMcpServer.enabled': false,
 				'chat.agentHost.ahpJsonlLoggingEnabled': true,
 				'chat.agentHost.unsafeTestToken': 'smoketest-fake-agent-host-token',
 				// Verbose Copilot runtime logging for capturable failure diagnostics.

@@ -4,7 +4,6 @@
 	"recommendations": [
 		"oxc.oxc-vscode",
 		"github.vscode-pull-request-github",
-		"ms-vscode.vscode-github-issue-notebooks",
 		"ms-vscode.extension-test-runner",
 		"typescriptteam.native-preview",
 		"ms-vscode.ts-customized-language-service",

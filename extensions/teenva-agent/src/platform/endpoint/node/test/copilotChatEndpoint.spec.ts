@@ -20,7 +20,6 @@ import { IEnvService } from '../../../env/common/envService';
 import { IFetcherService } from '../../../networking/common/fetcherService';
 import { ICreateEndpointBodyOptions, IEndpointBody } from '../../../networking/common/networking';
 import { CAPIChatMessage } from '../../../networking/common/openai';
-import { IChatWebSocketManager } from '../../../networking/node/chatWebSocketManager';
 import { NullExperimentationService } from '../../../telemetry/common/nullExperimentationService';
 import { TestLogService } from '../../../testing/common/testLogService';
 import { ITelemetryService } from '../../../telemetry/common/telemetry';
@@ -67,7 +66,6 @@ const createMockServices = () => ({
 	instantiationService: {} as IInstantiationService,
 	configurationService: new InMemoryConfigurationService(new DefaultsOnlyConfigurationService()),
 	expService: new NullExperimentationService(),
-	chatWebSocketService: {} as IChatWebSocketManager,
 	logService: new TestLogService()
 });
 
@@ -151,7 +149,6 @@ describe('CopilotChatEndpoint - Reasoning Properties', () => {
 				mockServices.instantiationService,
 				mockServices.configurationService,
 				mockServices.expService,
-				mockServices.chatWebSocketService,
 				mockServices.logService
 			);
 
@@ -181,7 +178,6 @@ describe('CopilotChatEndpoint - Reasoning Properties', () => {
 				mockServices.instantiationService,
 				mockServices.configurationService,
 				mockServices.expService,
-				mockServices.chatWebSocketService,
 				mockServices.logService
 			);
 
@@ -221,7 +217,6 @@ describe('CopilotChatEndpoint - Reasoning Properties', () => {
 				mockServices.instantiationService,
 				mockServices.configurationService,
 				mockServices.expService,
-				mockServices.chatWebSocketService,
 				mockServices.logService
 			);
 
@@ -287,7 +282,6 @@ describe('CopilotChatEndpoint - Chat Completions token parameter (#328418)', () 
 			mockServices.instantiationService,
 			mockServices.configurationService,
 			mockServices.expService,
-			mockServices.chatWebSocketService,
 			mockServices.logService
 		);
 	};
@@ -448,7 +442,6 @@ describe('ChatEndpoint - Image Count Validation', () => {
 			mockServices.instantiationService,
 			mockServices.configurationService,
 			mockServices.expService,
-			mockServices.chatWebSocketService,
 			mockServices.logService
 		);
 
@@ -613,7 +606,6 @@ describe('ChatEndpoint - Kimi CAPI customization', () => {
 			mockServices.instantiationService,
 			mockServices.configurationService,
 			mockServices.expService,
-			mockServices.chatWebSocketService,
 			mockServices.logService
 		);
 
@@ -751,7 +743,6 @@ describe('ChatEndpoint - CAPI reasoning effort', () => {
 			mockServices.instantiationService,
 			mockServices.configurationService,
 			mockServices.expService,
-			mockServices.chatWebSocketService,
 			mockServices.logService
 		);
 
@@ -824,7 +815,6 @@ describe('ChatEndpoint - model picker notices', () => {
 			mockServices.instantiationService,
 			mockServices.configurationService,
 			mockServices.expService,
-			mockServices.chatWebSocketService,
 			mockServices.logService
 		);
 
@@ -882,7 +872,6 @@ describe('CopilotChatEndpoint - supportsToolSearch auth gating', () => {
 			mockServices.instantiationService,
 			mockServices.configurationService,
 			mockServices.expService,
-			mockServices.chatWebSocketService,
 			mockServices.logService
 		);
 	};

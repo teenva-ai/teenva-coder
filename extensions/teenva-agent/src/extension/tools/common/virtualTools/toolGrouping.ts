@@ -8,12 +8,11 @@ import { ConfigKey, HARD_TOOL_LIMIT, IConfigurationService } from '../../../../p
 import { IExperimentationService } from '../../../../platform/telemetry/common/nullExperimentationService';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry';
 import { equals as arraysEqual, uniqueFilter } from '../../../../util/vs/base/common/arrays';
-import { CancellationToken } from '../../../../util/vs/base/common/cancellation';
 import { Iterable } from '../../../../util/vs/base/common/iterator';
 import { IObservable } from '../../../../util/vs/base/common/observableInternal';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { LanguageModelTextPart, LanguageModelToolResult } from '../../../../vscodeTypes';
-import { EMBEDDINGS_GROUP_NAME, VIRTUAL_TOOL_NAME_PREFIX, VirtualTool } from './virtualTool';
+import { VIRTUAL_TOOL_NAME_PREFIX, VirtualTool } from './virtualTool';
 import { VirtualToolGrouper } from './virtualToolGrouper';
 import * as Constant from './virtualToolsConstants';
 import { IToolCategorization, IToolGrouping } from './virtualToolTypes';
@@ -74,7 +73,6 @@ export class ToolGrouping implements IToolGrouping {
 					"turnNo": { "classification": "SystemMetaData", "purpose": "PerformanceAndHealth", "comment": "Number of turns into the loop when this expansion was made", "isMeasurement": true },
 					"depth": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Nesting depth of the tool", "isMeasurement": true },
 					"preExpanded": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the tool was pre-expanded or expanded on demand", "isMeasurement": true },
-					"wasEmbedding": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Whether the tool was pre-expanded due to an embedding", "isMeasurement": true },
 					"totalTools": { "classification": "SystemMetaData", "purpose": "FeatureInsight", "comment": "Total number of tools available when this tool was called", "isMeasurement": true }
 				}
 			*/
@@ -85,7 +83,6 @@ export class ToolGrouping implements IToolGrouping {
 				isVirtual: tool instanceof VirtualTool ? 1 : 0,
 				depth: path.length - 1,
 				preExpanded: path.every(p => p.metadata.wasExpandedByDefault) ? 1 : 0,
-				wasEmbedding: path.some(p => p.name === EMBEDDINGS_GROUP_NAME) ? 1 : 0,
 				totalTools: this._tools.length,
 			});
 		}
@@ -120,19 +117,19 @@ export class ToolGrouping implements IToolGrouping {
 		this._expandOnNext.add(toolName);
 	}
 
-	async compute(query: string, token: CancellationToken): Promise<LanguageModelToolInformation[]> {
-		await this._doCompute(query, token);
+	async compute(): Promise<LanguageModelToolInformation[]> {
+		await this._doCompute();
 		return [...this._root.tools()].filter(uniqueFilter(t => t.name));
 	}
 
-	async computeAll(query: string, token: CancellationToken): Promise<(LanguageModelToolInformation | VirtualTool)[]> {
-		await this._doCompute(query, token);
+	async computeAll(): Promise<(LanguageModelToolInformation | VirtualTool)[]> {
+		await this._doCompute();
 		return this._root.contents;
 	}
 
-	private async _doCompute(query: string, token: CancellationToken) {
+	private async _doCompute() {
 		if (this._didToolsChange) {
-			await this._grouper.addGroups(query, this._root, this._tools.slice(), token);
+			await this._grouper.addGroups(this._root, this._tools.slice());
 			this._didToolsChange = false;
 		}
 
@@ -149,7 +146,6 @@ export class ToolGrouping implements IToolGrouping {
 		let trimDownTo = HARD_TOOL_LIMIT;
 
 		if (this._trimOnNextCompute) {
-			await this._grouper.recomputeEmbeddingRankings(query, this._root, token);
 			trimDownTo = Constant.TRIM_THRESHOLD;
 			this._trimOnNextCompute = false;
 		}

@@ -28,7 +28,6 @@ import { IWorkspaceSymbol } from '../../../search/common/search.js';
 import { IChatRequestVariableEntry } from '../attachments/chatVariableEntries.js';
 import { ChatAgentLocation, SessionTypeSelectionReason, ChatModeKind } from '../constants.js';
 import { IChatEditingSession } from '../editing/chatEditingService.js';
-import type { getAutoModelTier } from '../languageModels.js';
 import { IChatModel, IChatRequestModeInfo, IChatRequestModel, IChatRequestVariableData, IChatResponseModel, IExportableChatData, ISerializableChatData } from '../model/chatModel.js';
 import type { IChatModelReferenceDebugSnapshot } from '../model/chatModelStore.js';
 import { IChatAgentCommand, IChatAgentData, IChatAgentResult, UserSelectedTools } from '../participants/chatAgents.js';
@@ -39,7 +38,6 @@ import { IPreparedToolInvocation, IToolConfirmationMessages, IToolResult, IToolR
 import type { ChatToolInvocationSummary } from '../tools/toolInvocationSummary.js';
 import type { McpServerAuthenticateTarget } from '../../../../../platform/agentHost/common/state/sessionProtocol.js';
 import { ConfirmationOptionKind, type McpOAuthClient, type MessageOrigin } from '../../../../../platform/agentHost/common/state/protocol/state.js';
-import { AgentFusionPhaseStatus } from '../../../../../platform/agentHost/common/meta/agentToolCallMeta.js';
 import type { IAgentRuntimeModelConfiguration } from '../../../../../platform/agentHost/common/meta/agentModelConfigurationMeta.js';
 import type { IImageGenerationToolMetadata } from '../../../../../platform/agentHost/common/meta/agentImageGenerationMeta.js';
 import type { AiCreditsStatus } from '../../../../../platform/agentHost/common/meta/agentUsageMeta.js';
@@ -309,79 +307,6 @@ export interface IChatProgressMessage {
 	remove?: boolean;
 }
 
-/** A route of a model router as a routing decision lists it. */
-export interface IChatModelRouterDecisionRoute {
-	readonly route: string;
-	/** The name of the model the route runs on. */
-	readonly model?: string;
-	/** How well the route matched the message on its own, as a whole percentage. */
-	readonly percent: number;
-}
-
-/** A piece of the instructions of a question to a decision model: its own text, or what the router's file says there. */
-export type ChatModelRouterDecisionInstruction =
-	| { readonly kind: 'text'; readonly text: string }
-	| { readonly kind: 'guidance' | 'routes' };
-
-/** A question a decision model was asked. */
-export interface IChatModelRouterDecisionQuestion {
-	/** The question's name in the request. */
-	readonly name: string;
-	/** What the question asks, in a few words. */
-	readonly title?: string;
-	/** A `choice` picks one of the options, and a `score` rates on them as levels. */
-	readonly kind: 'choice' | 'score';
-	/** The instructions in order. Put together, with each include as the request has it, they are the instructions as sent. */
-	readonly instructions: readonly ChatModelRouterDecisionInstruction[];
-	/** The answers offered. None when they are the request's routes. */
-	readonly options: readonly { readonly value: string; readonly description: string }[];
-	readonly routesAreOptions?: boolean;
-}
-
-/** The request to the decision model behind a routing decision, in its parts and as it was sent. */
-export interface IChatModelRouterDecisionRequest {
-	/** The decision model that was asked. */
-	readonly model: string;
-	/** How long its answer took, or how long the router waited for none. */
-	readonly durationMs: number;
-	readonly answered: boolean;
-	/** What the decision model read beside the questions: text, or JSON written out. */
-	readonly input: string;
-	readonly inputKind: 'text' | 'json';
-	readonly questions: readonly IChatModelRouterDecisionQuestion[];
-	/** The routes offered, in the order and the words they were sent. */
-	readonly routes: readonly { readonly id: string; readonly description: string }[];
-	/** The router's guidance and its routes, word for word as the instructions have them where a piece includes them. */
-	readonly guidance?: string;
-	readonly routesText?: string;
-}
-
-/** A model router's decision about a message, which a chat draws as one card. */
-export interface IChatModelRouterDecision {
-	/** What became of the chat's model, such as "Sent to Claude Haiku 5.5". */
-	readonly title: string;
-	/** The effort the turn ran on, as it is shown, when the router set one. */
-	readonly effort?: string;
-	/** Why the turn ran on that model. */
-	readonly reason: IMarkdownString;
-	/** Every route with how well it matched, best first. */
-	readonly routes: readonly IChatModelRouterDecisionRoute[];
-	/** The route the turn ran on. */
-	readonly usedRoute: string;
-	/** The route the chat was on, when the turn moved it. */
-	readonly previousRoute?: string;
-	/** Whether how well the routes matched decided the turn. */
-	readonly matchDecided: boolean;
-	/** The request to the decision model, which the card shows in its parts under a fold. */
-	readonly request?: IChatModelRouterDecisionRequest;
-	/** The rest of the decision as text, folded under {@link detailsTitle} when there is no {@link request}. */
-	readonly details?: IMarkdownString;
-	readonly detailsTitle?: string;
-	/** The action that leads, for a decision the router can be changed for with AI. */
-	readonly primaryCommand?: Command;
-	readonly commands: readonly Command[];
-}
-
 export interface IChatSystemNotificationPart {
 	content: IMarkdownString;
 	kind: 'systemNotification';
@@ -396,16 +321,12 @@ export interface IChatSystemNotificationPart {
 	renderInlineTiming?: boolean;
 	/** Keep the notification visible after the response completes instead of folding it into the completed steps. */
 	alwaysVisible?: boolean;
-	/** Use a quiet transcript boundary, an always-visible workflow introduction or a model router decision's card instead of a progress row. */
-	presentation?: 'workspaceTransition' | 'workflow' | 'modelRouterDecision';
-	/** The decision the `modelRouterDecision` presentation draws. The content says the same as text, for where the card is not drawn. */
-	modelRouterDecision?: IChatModelRouterDecision;
+	/** Use a quiet transcript boundary, or an always-visible workflow introduction instead of a progress row. */
+	presentation?: 'workspaceTransition' | 'workflow';
 	/** Workspace folder name emphasized by the transition presentation. */
 	workspaceName?: string;
 	/** Complete accessible description for non-visual presentation and announcements. */
 	accessibilityLabel?: string;
-	/** The model the notification names. Its name is part of the content, where the logo of its provider can lead it. */
-	model?: { readonly id: string; readonly name: string };
 }
 
 export interface IChatTask extends IChatTaskDto {
@@ -506,8 +427,6 @@ export interface IChatCommandButton {
 	command: Command;
 	kind: 'command';
 	additionalCommands?: Command[]; // rendered as secondary buttons
-	/** Draws the command's own button as a secondary one too, where no action leads. */
-	secondary?: boolean;
 }
 
 export interface IChatMoveMessage {
@@ -522,8 +441,6 @@ export interface IChatTextEdit {
 	kind: 'textEdit';
 	done?: boolean;
 	isExternalEdit?: boolean;
-	/** The Auto routing tier that produced these edits. */
-	autoTier?: ReturnType<typeof getAutoModelTier>;
 }
 
 export interface IChatClearToPreviousToolInvocation {
@@ -537,7 +454,6 @@ export interface IChatNotebookEdit {
 	kind: 'notebookEdit';
 	done?: boolean;
 	isExternalEdit?: boolean;
-	autoTier?: IChatTextEdit['autoTier'];
 }
 
 export interface IChatWorkspaceFileEdit {
@@ -742,30 +658,6 @@ export interface IChatAutoModeResolutionPart {
 	 * of the pick; it already names the model.
 	 */
 	resolved?: { readonly id: string; readonly name: string; readonly reason?: string };
-	/** A router other than Auto, such as a host-side model router. */
-	router?: string;
-	/** The name of the route a host-side model router chose, when the route has one. */
-	routeName?: string;
-	/** The chosen route's `when`, when it decided the pick. */
-	preference?: string;
-	/** The thinking effort the router chose for this turn. */
-	effort?: string;
-	/** The context window a host-side model router asked for, in tokens. */
-	contextSize?: number;
-	/** Display name of the model the router moved off on this turn. */
-	switchedFrom?: string;
-	/** The router had no confident pick and used its first route. */
-	defaulted?: boolean;
-	/** The chat stayed on the model it was already running. */
-	kept?: boolean;
-	/** Set when the chat stayed on its model and the router changed its effort: the effort before this turn, or none when that was the model's default. */
-	effortChangedFrom?: { readonly effort?: string };
-	/** Auto is presented as Copilot Fusion, so the row names it that way. */
-	fusion?: boolean;
-	/** The chat that holds a host-side model router's decisions, when the host published one. The resolved row opens it. */
-	decisionChat?: string;
-	/** The request of {@link decisionChat} that holds this turn's decision. */
-	decisionRequestId?: string;
 }
 
 /**
@@ -1024,7 +916,7 @@ export interface IChatToolInvocationOtherClientData {
 
 export interface IChatToolInvocation {
 	readonly presentation: IPreparedToolInvocation['presentation'];
-	readonly toolSpecificData?: IChatTerminalToolInvocationData | ILegacyChatTerminalToolInvocationData | IChatToolInputInvocationData | IChatExtensionsContent | IChatPullRequestContent | IChatTodoListContent | IChatSubagentToolInvocationData | IChatSimpleToolInvocationData | IChatSearchToolInvocationData | IChatToolResourcesInvocationData | IChatModifiedFilesConfirmationData | IChatAgentFeedbackReviewConfirmationData | IChatSessionTargetData | IChatGeneratedImageData | IChatAutomationConfigurationData | IChatAutomationConfiguredData | IChatConnectorSuggestionData;
+	readonly toolSpecificData?: IChatTerminalToolInvocationData | ILegacyChatTerminalToolInvocationData | IChatToolInputInvocationData | IChatExtensionsContent | IChatPullRequestContent | IChatTodoListContent | IChatSubagentToolInvocationData | IChatSimpleToolInvocationData | IChatSearchToolInvocationData | IChatToolResourcesInvocationData | IChatModifiedFilesConfirmationData | IChatAgentFeedbackReviewConfirmationData | IChatSessionTargetData | IChatGeneratedImageData | IChatAutomationConfigurationData | IChatAutomationConfiguredData;
 	/** Active-only metadata that is omitted when the invocation is serialized. */
 	readonly otherClientToolCall?: IChatToolInvocationOtherClientData;
 	/**
@@ -1385,11 +1277,6 @@ export interface IChatPullRequestContent {
 
 export interface IChatSubagentToolInvocationData {
 	kind: 'subagent';
-	/** Reuse the compact pill for a phase summary without a child-chat navigation target. */
-	presentation?: 'phase';
-	phaseStatus?: AgentFusionPhaseStatus;
-	/** Content-free phase activity, not a tool name or a model-authored summary. */
-	activityDescription?: string;
 	/** Whether the child has reported a turn; false defers its entry, while undefined preserves legacy publication. */
 	hasStarted?: boolean;
 	isActive?: boolean;
@@ -1403,7 +1290,7 @@ export interface IChatSubagentToolInvocationData {
 	agentName?: string;
 	prompt?: string;
 	result?: string;
-	/** Chat-layer model identifier (raw provider id for phases), independent of its display name. */
+	/** Chat-layer model identifier, independent of its display name. */
 	modelId?: string;
 	modelName?: string;
 	modelConfiguration?: Record<string, unknown>;
@@ -1423,11 +1310,6 @@ export interface IChatSubagentToolInvocationData {
 	 * `undefined` preserves legacy navigation behavior based on the resource and opener.
 	 */
 	isChatAvailable?: boolean;
-}
-
-/** Phase status is authoritative; ordinary subagents retain their independently observed activity. */
-export function getSubagentIsActive(data: Pick<IChatSubagentToolInvocationData, 'presentation' | 'phaseStatus' | 'isActive'>): boolean | undefined {
-	return data.presentation === 'phase' ? data.phaseStatus === 'running' : data.isActive;
 }
 
 /**
@@ -1521,22 +1403,6 @@ export interface IChatAutomationConfigurationData {
 	readonly kind: 'automationConfiguration';
 	readonly expectedAutomationId: string;
 	readonly expectedEditableState: string;
-}
-
-/**
- * Active-only confirmation data for the connector suggestion tool. The confirmation shows the
- * suggested connector with its icon and description, and the agent's reason for suggesting it.
- * It is omitted when the invocation is serialized.
- */
-export interface IChatConnectorSuggestionData {
-	readonly kind: 'connectorSuggestion';
-	/** Catalog name of the offered connector, which the user's choice applies to. */
-	readonly name: string;
-	readonly displayName: string;
-	readonly description: string;
-	readonly icon?: UriComponents;
-	/** Written by the agent, so it is rendered as plain text. */
-	readonly reason: string;
 }
 
 export interface IChatModifiedFilesConfirmationData {
@@ -1690,10 +1556,6 @@ export interface IChatMcpStartingServer {
 	readonly background?: () => Promise<void>;
 }
 
-export interface IChatDisabledClaudeHooksPart {
-	readonly kind: 'disabledClaudeHooks';
-}
-
 /** A single approval option shown in the plan review dropdown button. */
 export interface IChatPlanApprovalAction {
 	/**
@@ -1833,7 +1695,6 @@ export type IChatProgress =
 	| IChatMcpServersStartingSlow
 	| IChatHookPart
 	| IChatExternalToolInvocationUpdate
-	| IChatDisabledClaudeHooksPart
 	| IChatAutoModeResolutionPart;
 
 export interface IChatFollowup {

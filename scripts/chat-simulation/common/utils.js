@@ -285,7 +285,6 @@ function writeSettings(userDataDir, mockServer, overrides) {
 		// delay that pollutes perf measurements.
 		'chat.mcp.discovery.enabled': false,
 		'chat.mcp.enabled': false,
-		'teenva.agent.chat.githubMcpServer.enabled': false,
 		'teenva.agent.chat.cli.mcp.enabled': false,
 		// Auto-approve all tool invocations (YOLO mode) so tool call
 		// scenarios don't block on confirmation dialogs.

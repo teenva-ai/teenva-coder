@@ -3,7 +3,6 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { CopilotUserQuotaInfo } from '../../chat/common/chatQuotaService';
 import { vArray, vBoolean, vEnum, vNullable, vNumber, vObj, vRequired, vString } from '../../configuration/common/validator';
 
 /**
@@ -265,10 +264,6 @@ export class CopilotToken {
 		return this.getTokenValue('editor_preview_features') !== '0';
 	}
 
-	isBlackbirdExternalIndexingEnabled(): boolean {
-		return this.getTokenValue('blackbird_external_indexing') === '1';
-	}
-
 	isMcpEnabled(): boolean {
 		// MCP is disabled if the flag is present and set to 0
 		return this.getTokenValue('mcp') !== '0';
@@ -280,10 +275,6 @@ export class CopilotToken {
 
 	getTokenValue(key: string): string | undefined {
 		return this.tokenMap.get(key);
-	}
-
-	isExpandedClientSideIndexingEnabled(): boolean {
-		return this._info.blackbird_clientside_indexing === true;
 	}
 
 	isFcv1(): boolean {
@@ -533,6 +524,46 @@ export function isStandardErrorEnvelope(obj: unknown): obj is StandardErrorEnvel
 
 //#endregion
 
+
+/**
+ * This is the quota info we get from the `copilot_internal/user` endpoint.
+ * It is accessed via the copilot token object
+ */
+export interface CopilotUserQuotaInfo {
+	quota_reset_date?: string;
+	quota_snapshots?: {
+		chat: {
+			quota_id: string;
+			entitlement: number;
+			remaining: number;
+			unlimited: boolean;
+			overage_count: number;
+			overage_permitted: boolean;
+			percent_remaining: number;
+			has_quota?: boolean;
+		};
+		completions: {
+			quota_id: string;
+			entitlement: number;
+			remaining: number;
+			unlimited: boolean;
+			overage_count: number;
+			overage_permitted: boolean;
+			percent_remaining: number;
+			has_quota?: boolean;
+		};
+		premium_interactions: {
+			quota_id: string;
+			entitlement: number;
+			remaining: number;
+			unlimited: boolean;
+			overage_count: number;
+			overage_permitted: boolean;
+			percent_remaining: number;
+			has_quota?: boolean;
+		};
+	};
+}
 
 /**
  * A server response containing the user info for the copilot user from the /copilot_internal/user endpoint

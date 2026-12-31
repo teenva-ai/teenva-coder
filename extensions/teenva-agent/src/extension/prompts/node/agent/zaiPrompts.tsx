@@ -86,9 +86,8 @@ class DefaultZaiAgentPrompt extends PromptElement<DefaultAgentPromptProps> {
 				- When using tools: Follow the JSON schema STRICTLY. Include ALL required properties<br />
 				- No permission needed before using tools<br />
 				- NEVER mention tool names to users. Instead of "I'll use {ToolName.CoreRunInTerminal}", say "I'll run the command in a terminal"<br />
-				- Call multiple tools in parallel when possible{tools[ToolName.Codebase] && <> (EXCEPTION: {ToolName.Codebase} MUST be called sequentially)</>}<br />
+				- Call multiple tools in parallel when possible<br />
 				{tools[ToolName.ReadFile] && <>- {ToolName.ReadFile}: Read large sections at once. Identify all needed sections and read in parallel<br /></>}
-				{tools[ToolName.Codebase] && <>- {ToolName.Codebase}: Use for semantic search when exact strings/patterns are unknown<br /></>}
 				{tools[ToolName.FindTextInFiles] && <>- {ToolName.FindTextInFiles}: Use to search within a single file instead of multiple {ToolName.ReadFile} calls<br /></>}
 				{tools[ToolName.CoreRunInTerminal] && <>- {ToolName.CoreRunInTerminal}: Run commands SEQUENTIALLY. Wait for output before running next command. NEVER use for file edits unless user explicitly requests it<br /></>}
 				{!tools.hasSomeEditTool && <>- NOTE: No file editing tools available. Ask user to enable them or provide codeblocks as fallback<br /></>}

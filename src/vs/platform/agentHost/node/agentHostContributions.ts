@@ -23,7 +23,6 @@ import { AgentCommandCompletionProvider } from './localCommands/agentLocalComman
 import { AgentHostSyncOperationContribution } from './agentHostSyncOperationProvider.js';
 import { AgentHostWorkspaceFiles } from './agentHostWorkspaceFiles.js';
 import { AgentHostChatCompletionProvider } from './agentHostChatCompletionProvider.js';
-import { CodexCompactCompletionProvider } from './codexCompactCommand.js';
 import { IAgentHostChatContributions } from '../common/agentHostChatContributionsService.js';
 import { registerBuiltInChatContributions } from './chatContributions/builtInChatContributions.js';
 import { GitHubPullRequestArtifactIntegration } from './artifactIntegrations/githubPullRequestArtifactIntegration.js';
@@ -44,10 +43,6 @@ export function activateAgentHostContributions(accessor: ServicesAccessor, insta
 			session => (stateManager.getSessionState(session)?.turns.length ?? 0) > 0,
 		)));
 		store.add(completions.registerProvider(new AgentCommandCompletionProvider(channel => stateManager.getSessionState(channel))));
-		store.add(completions.registerProvider(new CodexCompactCompletionProvider(
-			session => (stateManager.getSessionState(session)?.turns.length ?? 0) > 0,
-			session => stateManager.getSessionSummary(session)?.provider,
-		)));
 		store.add(registerBuiltInChatContributions(accessor.get(IAgentHostChatContributions)));
 		return store;
 	} catch (error) {

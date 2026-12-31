@@ -5,7 +5,6 @@
 
 import { reverseOrder, compareBy, numberComparator, sumBy } from '../../../../../base/common/arrays.js';
 import { IntervalTimer } from '../../../../../base/common/async.js';
-import { groupByMap } from '../../../../../base/common/collections.js';
 import { toDisposable, Disposable, DisposableStore } from '../../../../../base/common/lifecycle.js';
 import { mapObservableArrayCached, derived, IObservable, observableSignal, runOnChange, autorun } from '../../../../../base/common/observable.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
@@ -28,7 +27,8 @@ import { IAiEditTelemetryService, IDocumentAuthorship } from './aiEditTelemetry/
 
 const FOCUS_CORRELATION_DRAIN_TIMEOUT = 1_000;
 
-function getDetailsGroupingKey(source: TextModelEditSource, sourceKey = source.toKey(1)): string {
+function getDetailsGroupingKey(source: TextModelEditSource): string {
+	const sourceKey = source.toKey(1);
 	return source.props.$origin === 'agentHost' && (source.props.$$agentSessionId !== undefined || source.props.$$chatSessionId !== undefined)
 		? JSON.stringify([sourceKey, source.props.$$agentSessionId, source.props.$$sessionId, source.props.$$chatSessionId])
 		: sourceKey;
@@ -344,15 +344,9 @@ class TrackedDocumentInfo extends Disposable {
 				entry.modifiedCount += range.range.length;
 			}
 		}
-		// Apply the source cap before subdividing by Auto tier and HydraFusion model so no selected source loses contributions.
-		const sourceGroups = groupByMap(Array.from(telemetryKeys), ([, entry]) => getDetailsGroupingKey(entry.representative, entry.representative.toKey(1, { $autoTier: false, $fusionModel: false })));
-		const entries = Array.from(sourceGroups.values(), entries => ({
-			entries,
-			modifiedCount: sumBy(entries, ([, entry]) => entry.modifiedCount),
-		}))
-			.sort(reverseOrder(compareBy(group => group.modifiedCount, numberComparator)))
-			.slice(0, mode === 'longterm' ? 30 : 10)
-			.flatMap(group => group.entries);
+		const entries = Array.from(telemetryKeys)
+			.sort(reverseOrder(compareBy(([, entry]) => entry.modifiedCount, numberComparator)))
+			.slice(0, mode === 'longterm' ? 30 : 10);
 
 		for (const [, telemetryEntry] of entries) {
 			const repr = telemetryEntry.representative;
@@ -361,12 +355,10 @@ class TrackedDocumentInfo extends Disposable {
 			sendEditSourcesDetailsTelemetry(this._telemetryService, {
 				mode,
 				sourceKey: repr.toKey(1),
-				sourceKeyCleaned: repr.toKey(1, { $extensionId: false, $extensionVersion: false, $modelId: false, $autoTier: false, $fusionModel: false }),
+				sourceKeyCleaned: repr.toKey(1, { $extensionId: false, $extensionVersion: false, $modelId: false }),
 				extensionId: repr.props.$extensionId,
 				extensionVersion: repr.props.$extensionVersion,
 				modelId: repr.props.$modelId,
-				autoTier: repr.props.$autoTier,
-				fusionModel: repr.props.$fusionModel,
 				trigger,
 				languageId: this._doc.document.languageId.get(),
 				statsUuid: statsUuid,

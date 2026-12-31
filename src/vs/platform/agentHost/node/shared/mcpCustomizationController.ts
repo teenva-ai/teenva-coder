@@ -13,7 +13,7 @@ import { getMcpSkillCustomizationUri, getMcpSkillName } from '../../common/agent
 import { AgentSession } from '../../common/agent.js';
 import { ActionType } from '../../common/state/protocol/common/actions.js';
 import { isCustomizationEnabled } from '../../common/customizationEnablement.js';
-import { McpServerSource, readMcpServerDisplayName, readMcpServerSource, readMcpServerSourcePlugin, withMcpServerConnectorNameMeta, withMcpServerControllingSettingMeta, withMcpServerDisplayNameMeta, withMcpServerSourceMeta, withMcpServerSourcePluginMeta } from '../../common/meta/mcpCustomizationMeta.js';
+import { McpServerSource, readMcpServerDisplayName, readMcpServerSource, readMcpServerSourcePlugin, withMcpServerControllingSettingMeta, withMcpServerDisplayNameMeta, withMcpServerSourceMeta, withMcpServerSourcePluginMeta } from '../../common/meta/mcpCustomizationMeta.js';
 import { readCustomizationDiscoveryMeta, withCustomizationDiscoveryMeta } from '../../common/meta/customizationDiscoveryMeta.js';
 import { CustomizationLoadStatus, CustomizationType, McpServerStatus, type AhpMcpUiHostCapabilities, type Customization, type CustomizationEnablement, type McpServerCustomization, type McpServerState, type PluginCustomization, type SkillCustomization } from '../../common/state/protocol/channels-session/state.js';
 import { DEFAULT_MCP_APP, DEFAULT_MCP_APP_CAPABILITIES } from '../../common/state/protocol/mcpAppDefaults.js';
@@ -30,7 +30,7 @@ import { AgentHostStateManager, IAgentHostStateManager } from '../agentHostState
 export interface ISdkMcpServer {
 	/** Server name (used both as the customization name and the channel suffix). */
 	readonly name: string;
-	/** Optional Connector catalog name that does not participate in runtime identity. */
+	/** Optional display name that does not participate in runtime identity. */
 	readonly displayName?: string;
 	/** Current lifecycle state. */
 	readonly state: McpServerState;
@@ -238,11 +238,6 @@ export interface IMcpCustomizationControllerOptions {
 	 * server's current provenance. Published so clients can offer the setting without guessing from the name.
 	 */
 	readonly controllingSetting?: (serverName: string, provenance: IMcpServerProvenance) => string | undefined;
-	/**
-	 * Returns the canonical Copilot Connector name that owns a server, when the provider knows it. Published so
-	 * clients route the server's authentication through Connector authorization rather than an MCP token.
-	 */
-	readonly connectorName?: (serverName: string) => string | undefined;
 	/**
 	 * MCP App capabilities to advertise on every ready server. Defaults
 	 * to {@link DEFAULT_MCP_APP_CAPABILITIES}.
@@ -834,15 +829,12 @@ export class McpCustomizationController extends Disposable {
 			this._options.adoptPluginOwnership?.(existing, native.plugin.uri);
 		}
 		// `SessionCustomizationUpdated` replaces the whole customization, so keep opaque entries owned by others.
-		const meta = withMcpServerConnectorNameMeta(
-			withMcpServerControllingSettingMeta(
-				withMcpServerSourcePluginMeta(
-					withMcpServerDisplayNameMeta(withMcpServerSourceMeta(discovered ? { ...existingMeta, ...discovered._meta } : existingMeta, provenance.source ?? readMcpServerSource(discovered)), displayName),
-					provenance.sourcePlugin ?? readMcpServerSourcePlugin(discovered) ?? native?.plugin.name,
-				),
-				this._options.controllingSetting?.(serverName, provenance),
+		const meta = withMcpServerControllingSettingMeta(
+			withMcpServerSourcePluginMeta(
+				withMcpServerDisplayNameMeta(withMcpServerSourceMeta(discovered ? { ...existingMeta, ...discovered._meta } : existingMeta, provenance.source ?? readMcpServerSource(discovered)), displayName),
+				provenance.sourcePlugin ?? readMcpServerSourcePlugin(discovered) ?? native?.plugin.name,
 			),
-			this._options.connectorName?.(serverName),
+			this._options.controllingSetting?.(serverName, provenance),
 		);
 		const uri = provenance.sourceUri ?? discovered?.uri ?? this._mintTopLevelId(serverName);
 		const skills = this._skillChildren(id, serverName, state, channel, this._skills.get());

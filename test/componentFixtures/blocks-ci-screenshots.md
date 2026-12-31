@@ -15,21 +15,6 @@
 #### chat/chatCustomizationsHover/MigrationsAndMcpAuthentication/Light
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/a55932a54e2e3141e8887bf08c2d57bac522439e07bac1aa88f069cc9d2f8351)
 
-#### chat/chatPetAccessoryRig/chatPetAccessoryRig/AllAccessoriesFacing/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/53dc97e97d4f9e8d02d144012794cce528d3d25d659149df8c854f7c42e54d74)
-
-#### chat/chatPetAccessoryRig/chatPetAccessoryRig/AllRuntimeStates/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/52a7631f8a6714054e07db345ae85b18029e958476e99d6b79d0741d07784bee)
-
-#### chat/chatPetAccessoryRig/chatPetAccessoryRig/CoveredAntennaeComparison/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/8ce92ebc6cc359112d5e8e356f3556ca99906901736105c3b3af5d1840348b0c)
-
-#### chat/chatPetAccessoryRig/chatPetAccessoryRig/CriticalPoses/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/850e813a535b920e614f45c370874ea13e39b095d9930d51863afdb5c03abacd)
-
-#### chat/chatPetAccessoryRig/chatPetAccessoryRig/LiveEyeLayering/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/28743055f10abdf3c0a7809b2b3e830b7a04dc65157febf48215eecdf8b03772)
-
 #### chat/chatQuestionCarousel/MarkdownLinks/Light
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/ad8812b5df1fb2b0d49c8a66085bb6846cd7cf1caa3a2906fed847a95a770527)
 
@@ -38,9 +23,6 @@
 
 #### chat/input/chatInput/CopilotHarnessCompactPickers/Light
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/4f4844fd4de5dbd9191ca7200a6f2d56b5d04225cf84272767a6db8ec3e2ba38)
-
-#### chat/petAchievements/standaloneModal/chatPetAchievementsEditor/MixedSelected/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/6eae698ca25739514cb95bb71c4f6973e938a83a5f4e3dee7153c4c3a646c54b)
 
 #### chat/widget/chatWidget/PendingMessages/Queued/Light
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/a04677bc38f81c7a945a090c758a9fc87d2c0e06c601c9eb50b275534f294614)
@@ -107,18 +89,6 @@
 
 #### editor/wordWrapIndicator/WordWrapIndicatorViewportWrapping/Light
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/2945563f28440c62c812e2c80ac40620807822ec8b691bac9b79a85610b4fc50)
-
-#### sessions/accountMenu/petAchievementBadges/chatPetAchievementBadges/AllBadges/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/a92e0c554f09d1e7d3b864d0b1cd5c70c057b2acbe4fb67daadeba0cb8351eb8)
-
-#### sessions/chat/newWidget/newChatWidget/ConnectorRecommendations/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/8cdce8f119526757def55f60710f5767c0faa501b3c7b7deee7161bce2547ae8)
-
-#### sessions/chat/newWidget/newChatWidget/ConnectorRecommendationsPhoneWithNotices/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/a436ee3d8a04f9a229e532ca8a70369d311728b13e9547c7177e475778eb93cd)
-
-#### sessions/chat/newWidget/newChatWidget/ConnectorRecommendationsWithNotices/Light
-![screenshot](https://hediet-screenshots.azurewebsites.net/images/6e0f077b46507a00fd3c690dde5a74831d87554cfe8d934c107c05a8ea56b7b0)
 
 #### sessions/chat/newWidget/newChatWidget/MigrationsBackground/Light
 ![screenshot](https://hediet-screenshots.azurewebsites.net/images/5149a8f9af9d9904f5672439f0e5ded259fe9ccdb594cfc9ecf6fe2f59bd98c1)

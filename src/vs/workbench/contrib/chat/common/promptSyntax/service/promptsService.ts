@@ -601,7 +601,6 @@ export interface IAgentDiscoveryInfo extends IPromptDiscoveryInfo {
 
 export interface IConfiguredHooksInfo {
 	readonly hooks: ChatRequestHooks;
-	readonly hasDisabledClaudeHooks: boolean;
 }
 
 /**
@@ -718,12 +717,6 @@ export interface IPromptsService extends IDisposable {
 	 * Combines results from listAgentMDs (non-nested), listClaudeMDs, and listCopilotInstructionsMDs.
 	 */
 	listAgentInstructions(token: CancellationToken, logger?: Logger): Promise<IAgentInstructionFile[]>;
-
-	/**
-	 * Gets the combined voice customization from `~/.copilot/voice.md` and each
-	 * trusted workspace's `.github/voice.md`.
-	 */
-	getVoiceInstructions(token: CancellationToken): Promise<string | undefined>;
 
 	/**
 	 * Gets the combined dictation customization from `~/.copilot/dictation.md`

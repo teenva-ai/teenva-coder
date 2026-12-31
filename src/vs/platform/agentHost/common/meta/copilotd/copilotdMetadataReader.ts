@@ -120,11 +120,6 @@ export function readCopilotContext(source: IMetadataSource): Readonly<Record<str
 	return value && typeof value.cwd === 'string' ? value : undefined;
 }
 
-export function readCopilotAutoTierSwitchFailure(source: IMetadataSource): Readonly<Record<string, unknown>> | undefined {
-	const value = payload(source, 'copilot.autoTierSwitchFailure');
-	return value && ['requestedAutoTier', 'effectiveAutoTier', 'reason', 'eventId'].every(key => typeof value[key] === 'string') ? value : undefined;
-}
-
 export function readCopilotContextUsage(source: IMetadataSource): IAgentContextUsage | undefined {
 	const value = payload(source, 'copilot.usageInfo');
 	if (!value) {

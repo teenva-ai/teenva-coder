@@ -233,7 +233,7 @@ suite('PlanAgentProvider', () => {
 		});
 
 		// Set an unrelated config (using a different config key)
-		await mockConfigurationService.setConfig(ConfigKey.Advanced.FeedbackOnChange, true);
+		await mockConfigurationService.setConfig(ConfigKey.Advanced.NotebookSummaryExperimentEnabled, true);
 
 		assert.equal(eventFired, false);
 	});

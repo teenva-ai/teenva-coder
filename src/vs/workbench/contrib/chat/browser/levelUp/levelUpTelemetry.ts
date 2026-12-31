@@ -93,7 +93,7 @@ type LevelUpTopicViewedEvent = {
 type LevelUpTopicViewedClassification = {
 	owner: 'benibenj';
 	comment: 'Tracks which topics of Level Up with Teenva AI users look at, and how they get to them.';
-	topicId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The code-defined ID of the topic, such as checkpoints or connectors.' };
+	topicId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The code-defined ID of the topic, such as checkpoints or skills.' };
 	level: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The level of the topic: beginner, intermediate or advanced.' };
 	navigation: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'How the topic was reached: open (shown when the editor opened or was restored), list (selected in the list of topics), previous or next (the buttons at the end of a topic).' };
 };
@@ -107,19 +107,15 @@ type LevelUpActionRunEvent = {
 	actionId: string;
 	kind: string;
 	isPrimary: boolean;
-	connector?: string;
-	suggestedForWorkspace?: boolean;
 };
 
 type LevelUpActionRunClassification = {
 	owner: 'benibenj';
 	comment: 'Tracks which buttons and links of Level Up with Teenva AI users select, to see which techniques they try.';
 	topicId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The code-defined ID of the topic of the button or link.' };
-	actionId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The code-defined ID of the button or link, such as createInstructions or connect.' };
+	actionId: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'The code-defined ID of the button or link, such as createInstructions or createSkill.' };
 	kind: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'Whether it is a button or a link.' };
 	isPrimary: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; isMeasurement: true; comment: 'Whether it is the primary button of the topic.' };
-	connector?: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; comment: 'For a button that connects a connector, the catalog name of that connector, which is one of a fixed list in the code, such as githubcopilotslackmcp.' };
-	suggestedForWorkspace?: { classification: 'SystemMetaData'; purpose: 'FeatureInsight'; isMeasurement: true; comment: 'For a button that connects a connector, whether it was suggested because the workspace uses the service. Which file or package showed that is not sent.' };
 };
 
 export function logLevelUpActionRun(telemetryService: ITelemetryService, topic: ILevelUpTopic, action: ILevelUpAction, kind: LevelUpActionKind, isPrimary: boolean): void {
@@ -128,7 +124,6 @@ export function logLevelUpActionRun(telemetryService: ITelemetryService, topic: 
 		actionId: action.id,
 		kind,
 		isPrimary,
-		...(action.connector ? { connector: action.connector, suggestedForWorkspace: !!action.suggestedForWorkspace } : {}),
 	});
 }
 

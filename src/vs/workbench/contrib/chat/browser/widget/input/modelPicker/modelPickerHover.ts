@@ -14,17 +14,15 @@ import { MarkdownString } from '../../../../../../../base/common/htmlContent.js'
 import { DisposableStore } from '../../../../../../../base/common/lifecycle.js';
 import { formatTokenCount } from '../../../../../../../base/common/numbers.js';
 import { ThemeIcon } from '../../../../../../../base/common/themables.js';
-import { URI } from '../../../../../../../base/common/uri.js';
 import { localize } from '../../../../../../../nls.js';
 import { IOpenerService } from '../../../../../../../platform/opener/common/opener.js';
 import { defaultButtonStyles } from '../../../../../../../platform/theme/browser/defaultStyles.js';
 import { getModelContextWindowTotal, ILanguageModelChatMetadata, ILanguageModelChatMetadataAndIdentifier } from '../../../../common/languageModels.js';
 import { formatModelCost, getCreditsPerMillionTokensLabel, getMaxContextLabel, getModelCostMetrics, renderModelDescription } from './modelPickerDetails.js';
 import { MODEL_CONFIG_GROUP_CONTEXT, MODEL_CONFIG_GROUP_EFFORT } from './modelPickerModelConfig.js';
-import { getCategoryLabel, getPriceCategoryLabel, isAutoModel, isHighCostCategory, isHydraFusionModel, isMultiplierPricing } from './modelPickerPresentation.js';
+import { getCategoryLabel, getPriceCategoryLabel, isAutoModel, isHighCostCategory, isMultiplierPricing } from './modelPickerPresentation.js';
 
 const SUPPORTED_CONFIG_GROUPS: readonly string[] = [MODEL_CONFIG_GROUP_EFFORT, MODEL_CONFIG_GROUP_CONTEXT];
-export const HYDRA_FUSION_LEARN_MORE_URL = URI.parse('https://aka.ms/hydrafusion-blog');
 
 export interface IModelPickerHoverContent {
 	readonly element: HTMLElement;
@@ -40,10 +38,7 @@ export function getModelHoverContent(
 	descriptionOverride?: string,
 ): IModelPickerHoverContent | undefined {
 	const isAuto = isAutoModel(model);
-	// HydraFusion routes across models like Auto, so it is presented the same way: its detail
-	// as the badge and its description in place of a single model's category and pricing.
-	const isRouter = isAuto || isHydraFusionModel(model);
-	const promo = !isRouter && ILanguageModelChatMetadata.hasPromoDiscount(model.metadata) ? model.metadata.promo : undefined;
+	const promo = !isAuto && ILanguageModelChatMetadata.hasPromoDiscount(model.metadata) ? model.metadata.promo : undefined;
 	const container = dom.$('.chat-model-hover');
 	const disposables = new DisposableStore();
 	const tabbableElements: HTMLElement[] = [];
@@ -51,15 +46,15 @@ export function getModelHoverContent(
 	const titleRow = dom.$('.chat-model-hover-title-row');
 	titleRow.appendChild(dom.$('.chat-model-hover-name', undefined, model.metadata.name));
 	const tags = dom.$('.chat-model-hover-title-tags');
-	const categoryLabel = !isRouter && !promo ? getCategoryLabel(model.metadata.category) : undefined;
+	const categoryLabel = !isAuto && !promo ? getCategoryLabel(model.metadata.category) : undefined;
 	if (categoryLabel) {
 		tags.appendChild(dom.$('span.chat-model-hover-category', undefined, categoryLabel));
 	}
-	const priceCategoryLabel = !isRouter ? getPriceCategoryLabel(model.metadata.priceCategory) : undefined;
-	const badgeLabel = isRouter ? model.metadata.detail : priceCategoryLabel;
+	const priceCategoryLabel = !isAuto ? getPriceCategoryLabel(model.metadata.priceCategory) : undefined;
+	const badgeLabel = isAuto ? model.metadata.detail : priceCategoryLabel;
 	if (badgeLabel) {
 		const badge = dom.$('span.chat-model-hover-price-badge', undefined, badgeLabel);
-		if (!isRouter && isHighCostCategory(model.metadata.priceCategory)) {
+		if (!isAuto && isHighCostCategory(model.metadata.priceCategory)) {
 			badge.classList.add('high-cost');
 		}
 		tags.appendChild(badge);
@@ -93,7 +88,7 @@ export function getModelHoverContent(
 
 	let costInfoRendered = false;
 	let costTableRendered = false;
-	if (!isRouter && isUBB) {
+	if (!isAuto && isUBB) {
 		const metrics = getModelCostMetrics(model.metadata);
 
 		if (metrics.length > 0) {
@@ -143,38 +138,33 @@ export function getModelHoverContent(
 			appendCostSection(container, model.metadata.pricing);
 			costInfoRendered = true;
 		}
-	} else if (!isRouter && model.metadata.pricing) {
+	} else if (!isAuto && model.metadata.pricing) {
 		appendCostSection(container, model.metadata.pricing);
 		costInfoRendered = true;
 	}
 
 	const tooltip = descriptionOverride ?? model.metadata.tooltip;
 	const description = tooltip && !repeatsMessageBanner(model, tooltip) ? tooltip : undefined;
-	if (!costInfoRendered && (description || isHydraFusionModel(model))) {
-		const { element, learnMoreLink } = renderModelDescription(description ?? '', openerService, disposables, isHydraFusionModel(model) ? HYDRA_FUSION_LEARN_MORE_URL : undefined);
+	if (!costInfoRendered && description) {
+		const { element } = renderModelDescription(description, openerService, disposables);
 		element.classList.add('chat-model-hover-description');
 		container.appendChild(element);
-		if (learnMoreLink) {
-			tabbableElements.push(learnMoreLink);
-		}
 	}
 
 	const totalTokens = getModelContextWindowTotal(model.metadata);
-	if (!isRouter && !costTableRendered && totalTokens) {
+	if (!isAuto && !costTableRendered && totalTokens) {
 		const contextSection = dom.$('.chat-model-hover-context');
 		contextSection.appendChild(dom.$('.chat-model-hover-context-label', undefined, getMaxContextLabel()));
 		contextSection.appendChild(dom.$('.chat-model-hover-context-value', undefined, formatTokenCount(totalTokens)));
 		container.appendChild(contextSection);
 	}
 
-	// Auto has no per-model pricing to show, but it does expose an "Optimize for" preference,
-	// so the configurable section is not gated on `isAuto`.
 	if (model.metadata.configurationSchema?.properties) {
 		const configButtons: { group: string; label: string }[] = [];
 		const seenGroups = new Set<string>();
 		for (const propSchema of Object.values(model.metadata.configurationSchema.properties)) {
 			if (propSchema.enum && propSchema.enum.length >= 2 && propSchema.group && SUPPORTED_CONFIG_GROUPS.includes(propSchema.group) && !seenGroups.has(propSchema.group)) {
-				const label = isAuto && propSchema.group === MODEL_CONFIG_GROUP_EFFORT && !model.metadata.autoModelFusion ? localize('models.optimizeFor', "Optimize for") : propSchema.title ?? propSchema.description;
+				const label = propSchema.title ?? propSchema.description;
 				if (label) {
 					seenGroups.add(propSchema.group);
 					configButtons.push({ group: propSchema.group, label });

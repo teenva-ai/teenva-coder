@@ -11,15 +11,7 @@
 const PROVIDER_QUALIFIED_MODEL_ID_PREFIX = '@provider=';
 
 /**
- * Encodes a provider and model id as `@provider=<provider>:<modelId>`. Both halves
- * are url-encoded so names containing `:` or `/` round-trip cleanly.
- */
-export function toProviderQualifiedModelId(provider: string, modelId: string): string {
-	return `${PROVIDER_QUALIFIED_MODEL_ID_PREFIX}${encodeURIComponent(provider)}:${encodeURIComponent(modelId)}`;
-}
-
-/**
- * Splits an id made by {@link toProviderQualifiedModelId} into its provider and
+ * Splits an id of the form `@provider=<provider>:<modelId>` into its provider and
  * model id. Returns `undefined` for a bare id, a prefixed id without a `:`
  * separator, or one whose halves fail to url-decode.
  */

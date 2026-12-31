@@ -17,7 +17,7 @@ import { URI } from '../../../../../base/common/uri.js';
 import { localize } from '../../../../../nls.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { IPlatformCustomizationMarketplaceService } from '../../../../../platform/customizationMarketplace/common/platformCustomizationMarketplaceService.js';
-import { createLazyCustomizationMarketplaceProvider, CustomizationMarketplaceQueryProgressCallback, CustomizationMarketplaceRecoveryGroup, CustomizationMarketplaceService, ICustomizationMarketplaceBrowseSection, ICustomizationMarketplaceBrowseSections, ICustomizationMarketplaceBrowseSectionsProgress, ICustomizationMarketplacePage, ICustomizationMarketplaceQuery, ICustomizationMarketplaceQueryProgress, ICustomizationMarketplaceService, ICustomizationMarketplaceSourceInfo, ICustomizationMarketplaceSourceRecoveryAction, ICustomizationMarketplaceSourcesChangeEvent } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceService.js';
+import { createLazyCustomizationMarketplaceProvider, CustomizationMarketplaceQueryProgressCallback, CustomizationMarketplaceService, ICustomizationMarketplaceBrowseSection, ICustomizationMarketplaceBrowseSections, ICustomizationMarketplaceBrowseSectionsProgress, ICustomizationMarketplacePage, ICustomizationMarketplaceQuery, ICustomizationMarketplaceQueryProgress, ICustomizationMarketplaceService, ICustomizationMarketplaceSourceInfo, ICustomizationMarketplaceSourceRecoveryAction, ICustomizationMarketplaceSourcesChangeEvent } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceService.js';
 import { affectsCustomizationMarketplaceSources, CustomizationMarketplaceConfiguration, CustomizationMarketplaceSources, getEnabledCustomizationMarketplaceSources, queryEnabledCustomizationMarketplaceSources } from '../../../../../platform/customizationMarketplace/common/customizationMarketplaceSources.js';
 import { createMcpGalleryMarketplaceProviders, getAllMcpGalleryMarketplaceSourceInfos, getCustomizationMarketplaceSourceInfos } from '../../../../../platform/customizationMarketplace/common/mcpGalleryMarketplaceProvider.js';
 import { IDefaultAccountService } from '../../../../../platform/defaultAccount/common/defaultAccount.js';
@@ -29,7 +29,6 @@ import { IAuthenticationService } from '../../../../services/authentication/comm
 import { ChatConfiguration } from '../../common/constants.js';
 import { ICustomizationHarnessService, ICustomizationMarketplaceInfo, ICustomizationMarketplaceManagementProvider, ICustomizationMarketplaceSearchProvider } from '../../common/customizationHarnessService.js';
 import { IPluginMarketplaceService, parseMarketplaceReference } from '../../common/plugins/pluginMarketplaceService.js';
-import { CopilotConnectorsMarketplaceProvider, ICopilotConnectorsService } from './copilotConnectorsService.js';
 import { isAgentFinderPublicFeedAvailable } from './customizationMarketplaceConfiguration.js';
 import { isTeamProvidedVisible } from './customizationTeamProvenance.js';
 import { createPluginCustomizationMarketplaceProviders, getAllPluginCustomizationMarketplaceSourceInfos, getPluginCustomizationMarketplaceNavigationSourceId, getPluginCustomizationMarketplaceSourceInfos, isPluginMarketplaceAvailableInDiscover } from './pluginCustomizationMarketplaceProvider.js';
@@ -82,7 +81,7 @@ interface IAgentFinderBrowseFeedCacheEntry {
 	readonly expiresAt: number;
 }
 
-type CustomizationMarketplaceBrowseSourceCategory = 'mcpGallery' | 'copilotConnectors' | 'publicFeed' | 'pluginMarketplace' | 'providerMarketplace' | 'other';
+type CustomizationMarketplaceBrowseSourceCategory = 'mcpGallery' | 'publicFeed' | 'pluginMarketplace' | 'providerMarketplace' | 'other';
 
 type CustomizationMarketplaceBrowseSourceLoadedEvent = {
 	sourceCategory: CustomizationMarketplaceBrowseSourceCategory;
@@ -103,9 +102,6 @@ type CustomizationMarketplaceBrowseSourceLoadedClassification = {
 function getBrowseSourceCategory(sourceId: string): CustomizationMarketplaceBrowseSourceCategory {
 	if (sourceId === CustomizationMarketplaceSources.McpGallery.id) {
 		return 'mcpGallery';
-	}
-	if (sourceId === CustomizationMarketplaceSources.CopilotConnectors.id) {
-		return 'copilotConnectors';
 	}
 	if (sourceId === CustomizationMarketplaceSources.AgentFinderPublicFeed.id) {
 		return 'publicFeed';
@@ -179,7 +175,6 @@ export class CustomizationMarketplaceWorkbenchService extends Disposable impleme
 		return [
 			...(this.platformService.allSources ?? this.platformService.sources),
 			CustomizationMarketplaceSources.AgentFinderPublicFeed,
-			CustomizationMarketplaceSources.CopilotConnectors,
 			...sortMarketplaceSources([
 				...pluginSources,
 				...this.getProviderMarketplaceSources(true),
@@ -198,7 +193,6 @@ export class CustomizationMarketplaceWorkbenchService extends Disposable impleme
 		return [
 			...this.platformService.sources.filter(source => source.id !== CustomizationMarketplaceSources.AgentFinderPublicFeed.id),
 			...harnessSources,
-			CustomizationMarketplaceSources.CopilotConnectors,
 			...sortMarketplaceSources([
 				...pluginSources,
 				...this.getProviderMarketplaceSources(false),
@@ -223,7 +217,6 @@ export class CustomizationMarketplaceWorkbenchService extends Disposable impleme
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@IPlatformCustomizationMarketplaceService private readonly platformService: ICustomizationMarketplaceService,
 		@IPluginMarketplaceService private readonly pluginMarketplaceService: IPluginMarketplaceService,
-		@ICopilotConnectorsService private readonly copilotConnectorsService: ICopilotConnectorsService,
 		@ICustomizationHarnessService private readonly harnessService: ICustomizationHarnessService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
 		@IDefaultAccountService defaultAccountService: IDefaultAccountService,
@@ -251,7 +244,7 @@ export class CustomizationMarketplaceWorkbenchService extends Disposable impleme
 				affectsCustomizationMarketplaceSources(event, this.allSources)), anySource),
 			platformService.onDidChangeSources ?? Event.None,
 			Event.map(Event.fromObservableLight(this.harnessService.activeHarness), anySource),
-			// Session switches only change the session-bound sources; account-bound sources such as Copilot Connectors keep their results.
+			// Session switches only change the session-bound sources; other sources keep their results.
 			Event.map(Event.fromObservableLight(this.harnessService.activeSessionResource), () => ({ sourceIds: this.getSessionBoundSourceIds() })),
 			Event.map(defaultAccountService.onDidChangeDefaultAccount, anySource),
 			Event.map(Event.filter(authenticationService.onDidChangeSessions, event => {
@@ -431,8 +424,7 @@ export class CustomizationMarketplaceWorkbenchService extends Disposable impleme
 						return page ? { ...page, cacheToken } : { items: [], total: 0, cacheToken };
 					},
 				}), CustomizationMarketplaceSources.AgentFinderPublicFeed.id),
-				createLazyCustomizationMarketplaceProvider(CustomizationMarketplaceSources.CopilotConnectors.id, () => new CopilotConnectorsMarketplaceProvider(this.copilotConnectorsService, this.configurationService)),
-			], ['harness.githubFeed', CustomizationMarketplaceSources.CopilotConnectors.id]);
+			], ['harness.githubFeed']);
 		}
 		return this.service;
 	}
@@ -456,17 +448,7 @@ export class CustomizationMarketplaceWorkbenchService extends Disposable impleme
 				? this.marketplaceSearchProvider?.getRecoveryAction?.()
 				: undefined;
 		}
-		if (sourceId !== CustomizationMarketplaceSources.CopilotConnectors.id ||
-			this.configurationService.getValue<boolean>(CustomizationMarketplaceConfiguration.CopilotConnectorsEnabled) !== true ||
-			!this.copilotConnectorsService.authorizationRequired) {
-			return undefined;
-		}
-		return {
-			label: localize('customizationMarketplace.signIn', "Sign In"),
-			kind: 'signIn',
-			groupId: CustomizationMarketplaceRecoveryGroup.GitHubDefaultAccount,
-			run: token => this.copilotConnectorsService.signIn(token),
-		};
+		return undefined;
 	}
 
 	async getBrowseSections(options: Pick<ICustomizationMarketplaceQuery, 'sourceIds'>, token: CancellationToken, onProgress?: (progress: ICustomizationMarketplaceBrowseSectionsProgress) => void): Promise<ICustomizationMarketplaceBrowseSections | undefined> {

@@ -293,7 +293,7 @@ suite('ChatListRenderer', () => {
 					'bookkeeping', undefined, {},
 				);
 				await tool.didExecuteTool(undefined);
-				const notice = { kind: 'autoModeResolution', resolved: { id: 'gpt-6-luna', name: 'GPT-6 Luna' }, fusion: true } as const;
+				const notice = { kind: 'autoModeResolution', resolved: { id: 'gpt-6-luna', name: 'GPT-6 Luna' } } as const;
 				const answer = { kind: 'markdownContent', content: new MarkdownString('Detailed response') } as const;
 				const summary = { kind: 'markdownContent', content: new MarkdownString('Task completed: Done.') } as const;
 				const thinking = { kind: 'thinking', value: 'Reasoning' } as const;

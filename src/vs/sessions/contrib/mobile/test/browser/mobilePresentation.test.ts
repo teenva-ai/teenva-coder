@@ -130,19 +130,19 @@ suite('Mobile presentation composition', () => {
 				getBackground: () => ({ kind: 'codicons' }),
 			}));
 			assert.deepStrictEqual(factory.inputEditorOptions, mobile ? { fontSize: 16, lineHeight: 24 } : undefined);
-			const options: IChatViewOptions = { renderChatPet: false };
+			const options: IChatViewOptions = {};
 			factory.createNewChatView(false, options, instantiationService);
 			factory.createNewChatView(true, options, instantiationService);
 			factory.createChatView(instantiationService, options);
 			const passedOptions = createInstance.getCalls().map(call => call.args.at(-1) as IChatViewOptions);
 			assert.deepStrictEqual(passedOptions.map(value => ({
-				input: value.inputEditorOptions, icon: value.showEmptyStateIcon, welcome: typeof value.newSessionPresentation?.create, pet: value.renderChatPet,
+				input: value.inputEditorOptions, icon: value.showEmptyStateIcon, welcome: typeof value.newSessionPresentation?.create,
 				background: value.background?.hasBackground() ?? false,
 				composerPresentation: typeof value.newSessionInput?.createComposer,
 				isolationPresentation: typeof factory.newSessionInput?.createIsolationPicker,
 			})), Array.from({ length: 3 }, () => ({
 				input: mobile ? { fontSize: 16, lineHeight: 24 } : undefined,
-				icon: mobile ? false : undefined, welcome: 'function', pet: false,
+				icon: mobile ? false : undefined, welcome: 'function',
 				background: !mobile,
 				composerPresentation: mobile ? 'undefined' : 'function',
 				isolationPresentation: mobile ? 'undefined' : 'function',

@@ -11,7 +11,7 @@ import { classifyTask, promptTrimEnabled, TrimSessionMemo, type TaskSize } from 
  * Fewer tool schemas per request: less prompt for the model to read on every round, and fewer wrong-tool
  * choices. Two rules, both about what the task cannot need:
  *  - Ask and Plan only read, so they do not get the tools that write files or run commands.
- *  - Tools for a surface the request never mentions (browser, notebooks, the VS Code API, GitHub search)
+ *  - Tools for a surface the request never mentions (browser, notebooks)
  *    are left out. Say "notebook" or "browser" in the request and they are back.
  *  - A small, narrow task (see `classifyTask`: a fix, a rename, a named file) also loses the tools made for
  *    wide work: the search/explore/execution subagents, agent switching and the session history query,
@@ -92,12 +92,9 @@ const NOTEBOOK_TOOLS = new Set([
 	'edit_notebook_file', 'create_new_jupyter_notebook', 'run_notebook_cell', 'copilot_getNotebookSummary', 'read_notebook_cell_output',
 ]);
 
-const GITHUB_TOOLS = new Set(['github_repo', 'github_text_search']);
-const VSCODE_API_TOOLS = new Set(['get_vscode_api']);
-
 /** Tools made for wide work. A narrow change does not need them. */
 const SMALL_TASK_DROP = new Set([
-	'search_subagent', 'explore_subagent', 'execution_subagent', 'switch_agent', 'session_store_sql',
+	'search_subagent', 'explore_subagent', 'execution_subagent', 'switch_agent',
 ]);
 const IMAGE_TOOLS = new Set(['view_image']);
 const WEB_TOOLS = new Set(['fetch_webpage']);
@@ -107,8 +104,6 @@ const MENTIONS = {
 	image: /\b(image|images|picture|screenshot|png|jpe?g|gif|svg|webp|diagram|mockup|figma)\b/i,
 	web: /\b(url|docs?|documentation|website|web ?page|fetch|link)\b|https?:|www\./i,
 	notebook: /\b(notebook|jupyter|ipynb|cell)\b/i,
-	github: /\b(github|repo(?:sitory)? search|pull request|\bpr\b|issue #?\d+)\b/i,
-	vscodeApi: /\b(vs ?code|extension|extension api|package\.json contributes)\b/i,
 };
 
 export function trimCodingAgentTools<T extends { name: string }>(tools: readonly T[], context: TrimContext): TrimResult<T> {
@@ -123,12 +118,6 @@ export function trimCodingAgentTools<T extends { name: string }>(tools: readonly
 	}
 	if (!MENTIONS.notebook.test(prompt)) {
 		dropSets.push(NOTEBOOK_TOOLS);
-	}
-	if (!MENTIONS.github.test(prompt)) {
-		dropSets.push(GITHUB_TOOLS);
-	}
-	if (!MENTIONS.vscodeApi.test(prompt)) {
-		dropSets.push(VSCODE_API_TOOLS);
 	}
 	if (context.taskSize === 'small') {
 		if (!MENTIONS.delegation.test(prompt)) {
@@ -178,12 +167,12 @@ export const LOAD_TOOLS_NAME = 'load_tools';
 
 /** Tools sent with every request. The others wait until the model loads them. */
 const CORE_TOOLS = new Set([
-	'read_file', 'grep_search', 'file_search', 'list_dir', 'semantic_search', 'explore_code', 'find_references', 'runTests', 'run_tests',
+	'read_file', 'grep_search', 'file_search', 'list_dir', 'explore_code', 'find_references', 'runTests', 'run_tests',
 	'replace_string_in_file', 'multi_replace_string_in_file', 'apply_patch', 'insert_edit_into_file', 'edit_files',
 	'create_file', 'create_directory', 'run_in_terminal', 'get_terminal_output', 'manage_todo_list', 'get_errors',
 	'read_cached_output', 'remember_task', 'best_practices',
 	// The system prompt and the chat modes point at these.
-	'skill', 'task_complete', 'report_voice_progress', 'vscode_askQuestions', 'vscode_reviewPlan', 'switch_agent', 'tool_search',
+	'skill', 'task_complete', 'vscode_askQuestions', 'vscode_reviewPlan', 'switch_agent',
 ]);
 
 /** Tools that are loaded for one turn. */
@@ -200,7 +189,6 @@ export class CoreToolSet {
 		const wanted = (name: string) => CORE_TOOLS.has(name) || this.loaded.has(name)
 			|| (BROWSER_TOOLS.has(name) && needsBrowserTools(prompt))
 			|| (NOTEBOOK_TOOLS.has(name) && MENTIONS.notebook.test(prompt))
-			|| (GITHUB_TOOLS.has(name) && MENTIONS.github.test(prompt))
 			|| (WEB_TOOLS.has(name) && /https?:|www\./i.test(prompt))
 			|| (name === 'runSubagent' && /\bsub-?agents?\b/i.test(prompt))
 			|| (name === 'memory' && /\b(?:remember|memory|forget)\b/i.test(prompt))

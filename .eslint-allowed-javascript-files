@@ -29,7 +29,6 @@ eslint.config.js
 extensions/teenva-agent/.mocha-multi-reporters.js
 extensions/teenva-agent/.mocharc.js
 extensions/teenva-agent/.vscode-test.mjs
-extensions/teenva-agent/.vscode/extensions/visualization-runner/entry.js
 extensions/teenva-agent/script/electron/simulationWorkbenchMain.js
 extensions/teenva-agent/src/extension/completions-core/vscode-node/extension/test/run.js
 extensions/teenva-agent/src/platform/parser/test/node/fixtures/test.js

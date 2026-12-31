@@ -1,13 +1,11 @@
 ### Developing
-Prior to beginning these steps, please make sure you are running the latest version of VS Code Insiders.
+Prior to beginning these steps, make sure the Teenva Coder repository is built.
 - Follow the steps [here](../../../CONTRIBUTING.md#first-time-setup)
     - You may need to run `pnpm run compile` as well
-- Add the following to your VS Code `settings.json` (File -> Preferences -> Settings):
+- Make sure this setting is on in Teenva Coder (it is on by default):
     ```
-    "teenva.agent.chat.languageContext.typescript.enabled": true,
-	"teenva.agent.advanced.contextProviders": ["typescript-ai-context-provider"]
+    "teenva.agent.chat.languageContext.typescript.enabled": true
     ```
-- Run the `watch` task with `cmd+shift+B`
-- Start the "Launch Copilot Extension - TS Server in Debug Mode" launch config
+- Start the "Launch Teenva Agent with TypeScript Server Debugging" launch config
 - Navigate to a TS file to ensure the TS server starts
 - Start the "Attach to TypeScript Server" launch config

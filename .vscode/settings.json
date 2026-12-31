@@ -33,9 +33,6 @@
 		"editor.defaultFormatter": "rust-lang.rust-analyzer",
 		"editor.formatOnSave": true,
 	},
-	"[github-issues]": {
-		"editor.wordWrap": "on"
-	},
 	// --- Files ---
 	"files.trimTrailingWhitespace": true,
 	"files.insertFinalNewline": true,

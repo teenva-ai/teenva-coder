@@ -12,7 +12,6 @@ import { buildAnnotationsUri } from '../../../../../../platform/agentHost/common
 import { toAgentHostClientCustomization } from '../../../../../../workbench/contrib/chat/common/agentHostSessionCustomizations.js';
 import { getAgentHostChatId } from '../../../../../../platform/agentHost/common/agentHostChatIdentity.js';
 import { agentModelConfigurationReportKey } from '../../../../../../platform/agentHost/common/agentModelConfiguration.js';
-import { resolveSignedOutWindowGate, SignedOutWindowGate } from '../../../../../../workbench/services/sessions/browser/sessionsAuthGate.js';
 import { withSessionSandboxPolicy } from '../../../../../../platform/agentHost/common/meta/agentSandboxPolicyMeta.js';
 import { withChatSandboxState, withSessionSandboxState } from '../../../../../../platform/agentHost/common/meta/agentSandboxStateMeta.js';
 import { spy, stub } from 'sinon';
@@ -38,7 +37,6 @@ import { AgentHostCodexAgentEnabledSettingId, AgentHostPrewarmSessionsSettingId,
 import { getAgentHostExtensionInitializeResultMeta } from '../../../../../../platform/agentHost/common/agentHostExtensionProtocol.js';
 import { AgentHostAutonomousAutomationsCapabilityMetaKey, agentHostAutomationSessionOrigin } from '../../../../../../platform/agentHost/common/meta/agentHostAutomationsMeta.js';
 import { AgentHostCreateChatWorkspaceCapabilityMetaKey } from '../../../../../../platform/agentHost/common/meta/agentHostCreateChatWorkspaceMeta.js';
-import { CODEX_ACCOUNT_META_KEY } from '../../../../../../platform/agentHost/common/codexAccount.js';
 import type { IAgentSubscription } from '../../../../../../platform/agentHost/common/state/agentSubscription.js';
 import type { InitializeResult } from '../../../../../../platform/agentHost/common/state/protocol/common/commands.js';
 import { BackgroundWorkKind, type BackgroundShellWork, type BackgroundSubagentWork, type BackgroundWork } from '../../../../../../platform/agentHost/common/state/protocol/channels-chat/state.js';
@@ -1315,45 +1313,31 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('session types publish provider-neutral selection-time initialization', () => {
-		const configurationService = new TestConfigurationService();
-		configurationService.setUserConfiguration(AgentHostCodexAgentEnabledSettingId, true);
-		const codexAgent = { provider: CODEX_AGENT_PROVIDER_ID, displayName: 'Codex', description: '', models: [] } as AgentInfo;
-		const setup = { download: 'ready' as const, signInProviderName: 'ChatGPT' };
-		const rootState = (accountStatus: 'unknown' | 'signedIn' | 'signedOut', hasSetup = true): RootState => ({
-			agents: [codexAgent],
-			_meta: {
-				...(hasSetup ? { [agentSdkSetupStatusKey(CODEX_AGENT_PROVIDER_ID)]: setup } : {}),
-				[CODEX_ACCOUNT_META_KEY]: { status: accountStatus },
-			},
+		const agent = { provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo;
+		const setup = { download: 'ready' as const };
+		const rootState = (hasSetup = true): RootState => ({
+			agents: [agent],
+			_meta: hasSetup ? { [agentSdkSetupStatusKey('teenva')]: setup } : {},
 		});
-		agentHost.setRootState(rootState('unknown'));
-		const provider = createProvider(disposables, agentHost, undefined, { configurationService });
+		agentHost.setRootState(rootState());
+		const provider = createProvider(disposables, agentHost);
 		let changes = 0;
 		disposables.add(provider.onDidChangeSessionTypes(() => changes++));
 
 		const initialization = () => provider.sessionTypes[0]?.initializationOnSelection;
-		const windowGate = () => resolveSignedOutWindowGate(provider.sessionTypes.map(type => type.authRequirement), initialization()?.canInitializeWithoutGitHub);
 		const states = [initialization()];
-		const windowGates = [windowGate()];
-		agentHost.setRootState(rootState('signedIn'));
+		agentHost.setRootState(rootState());
 		states.push(initialization());
-		windowGates.push(windowGate());
-		agentHost.setRootState(rootState('signedOut'));
+		agentHost.setRootState(rootState(false));
 		states.push(initialization());
-		windowGates.push(windowGate());
-		agentHost.setRootState(rootState('signedOut', false));
-		states.push(initialization());
-		windowGates.push(windowGate());
 
-		assert.deepStrictEqual({ states, windowGates, changes, configRequests: agentHost.resolveSessionConfigRequests }, {
+		assert.deepStrictEqual({ states, changes, configRequests: agentHost.resolveSessionConfigRequests }, {
 			states: [
-				{ canInitializeWithoutGitHub: true },
-				{ canInitializeWithoutGitHub: true },
+				{ canInitializeWithoutGitHub: false },
 				{ canInitializeWithoutGitHub: false },
 				undefined,
 			],
-			windowGates: [SignedOutWindowGate.Proceed, SignedOutWindowGate.Proceed, SignedOutWindowGate.ForceGitHubSignIn, SignedOutWindowGate.ForceGitHubSignIn],
-			changes: 2,
+			changes: 1,
 			configRequests: [],
 		});
 	});
@@ -11138,26 +11122,6 @@ suite('LocalAgentHostSessionsProvider', () => {
 		}
 	}
 
-	test('comparison permissions translate allow-all intent to each target harness without copying the source mode', async () => {
-		const provider = createProvider(disposables, agentHost);
-		const sourceSessionType = provider.sessionTypes[0].id;
-		const source = provider.createNewSession(URI.file('/home/user/project'), sourceSessionType, {
-			permissionId: 'autoApprove',
-			modeId: 'interactive',
-		});
-		await waitForSessionConfig(provider, source, config => config?.values.mode === 'interactive' && config.values.autoApprove === 'autoApprove');
-
-		const claude = provider.getComparisonPermissionOptionForSession(source.sessionId, 'claude');
-		const codex = provider.getComparisonPermissionOptionForSession(source.sessionId, CODEX_AGENT_PROVIDER_ID);
-		assert.deepStrictEqual({
-			claude: claude && { id: claude.id, mode: claude.comparisonModeId, allowAll: claude.isAllowAll },
-			codex: codex && { id: codex.id, mode: codex.comparisonModeId, allowAll: codex.isAllowAll },
-		}, {
-			claude: { id: 'bypassPermissions', mode: undefined, allowAll: true },
-			codex: { id: 'full-access', mode: undefined, allowAll: true },
-		});
-	});
-
 	test('comparison permissions inherit a running chat without requiring an unsent draft', () => {
 		const provider = createProvider(disposables, agentHost);
 		fireSessionAdded(agentHost, 'evaluation-source');
@@ -11170,14 +11134,11 @@ suite('LocalAgentHostSessionsProvider', () => {
 			config: { schema: createVSCodeSessionConfigSchema(), values: { mode: 'plan', autoApprove: 'assisted' } },
 		});
 		const permission = provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', chat);
-		const translated = provider.getComparisonPermissionOptionForSession(session.sessionId, 'claude', chat);
 		assert.deepStrictEqual({
 			permission: permission && { id: permission.id, mode: permission.comparisonModeId },
-			translated: translated && { id: translated.id, allowAll: translated.isAllowAll },
 			withoutChat: provider.getPermissionOptionForSession(session.sessionId),
 		}, {
 			permission: { id: 'assisted', mode: 'plan' },
-			translated: { id: 'default', allowAll: undefined },
 			withoutChat: undefined,
 		});
 	});
@@ -19731,10 +19692,9 @@ suite('LocalAgentHostSessionsProvider', () => {
 		agentHost.setChatState(peer, { ...peerSummary, turns: [], config: { values: { autoApprove: 'autoApprove' } } });
 		await timeout(0);
 		const permission = provider.getComparisonPermissionOptionForSession(session.sessionId, 'teenva', peerResource);
-		const translated = provider.getComparisonPermissionOptionForSession(session.sessionId, 'claude', peerResource);
 		assert.deepStrictEqual({
-			before, permission: permission?.id, translated: translated?.id,
-		}, { before: undefined, permission: 'autoApprove', translated: 'bypassPermissions' });
+			before, permission: permission?.id,
+		}, { before: undefined, permission: 'autoApprove' });
 	}));
 
 	test('configuration leases await hidden chat values and survive visibility changes until every lease is released', () => runWithFakedTimers<void>({ useFakeTimers: true }, async () => {
@@ -19894,22 +19854,22 @@ suite('LocalAgentHostSessionsProvider', () => {
 	});
 
 	test('offers only the creation permission choices a resolved configuration can apply and policy allows, also for a quick chat', async () => {
-		agentHost.setAgents([{ provider: 'claude', displayName: 'Claude', description: '', models: [] } as AgentInfo]);
+		agentHost.setAgents([{ provider: 'teenva', displayName: 'Copilot', description: '', models: [] } as AgentInfo]);
 		const provider = createProvider(disposables, agentHost);
 		const restricted = createProvider(disposables, agentHost, undefined, { configurationService: createPolicyRestrictedConfigurationService() });
 		agentHost.resolveSessionConfigHandler = () => ({
-			schema: createVSCodeSessionConfigSchema({ permissionMode: { type: 'string', title: 'Permissions', enum: ['default', 'acceptEdits', 'plan', 'bypassPermissions'] } }),
+			schema: createVSCodeSessionConfigSchema({ autoApprove: { type: 'string', title: 'Permissions', enum: ['default', 'autoApprove'] } }),
 			values: {},
 		});
-		const config = await provider.resolveSessionConfigForCreation(undefined, 'claude', CancellationToken.None);
+		const config = await provider.resolveSessionConfigForCreation(undefined, 'teenva', CancellationToken.None);
 		assert.deepStrictEqual({
 			workspace: agentHost.resolveSessionConfigRequests.map(request => request.workingDirectory?.toString()),
-			applicable: provider.getPermissionOptionsForCreation('claude', config).map(option => option.id),
-			policyRestricted: restricted.getPermissionOptionsForCreation('claude', config).map(option => option.id),
+			applicable: provider.getPermissionOptionsForCreation('teenva', config).map(option => option.id),
+			policyRestricted: restricted.getPermissionOptionsForCreation('teenva', config).map(option => option.id),
 		}, {
 			workspace: [undefined],
-			applicable: ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
-			policyRestricted: ['default', 'plan'],
+			applicable: ['default', 'autoApprove'],
+			policyRestricted: ['default'],
 		});
 	});
 

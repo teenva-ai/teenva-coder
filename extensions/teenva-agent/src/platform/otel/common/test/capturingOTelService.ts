@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { Emitter, type Event } from '../../../../util/vs/base/common/event';
-import { resolveOTelConfig, type OTelConfig } from '../otelConfig';
+import { createDefaultOTelConfig, type OTelConfig } from '../otelConfig';
 import { SpanStatusCode, type ICompletedSpanData, type IOTelService, type ISpanEventData, type ISpanEventRecord, type ISpanHandle, type SpanOptions, type TraceContext } from '../otelService';
 
 /**
@@ -63,10 +63,7 @@ export class CapturingOTelService implements IOTelService {
 	}
 
 	constructor(config?: Partial<OTelConfig>) {
-		this.config = {
-			...resolveOTelConfig({ env: { 'COPILOT_OTEL_ENABLED': 'true' }, extensionVersion: '1.0.0', sessionId: 'test' }),
-			...config,
-		};
+		this.config = createDefaultOTelConfig(config);
 	}
 
 	startSpan(name: string, options?: SpanOptions): ISpanHandle {

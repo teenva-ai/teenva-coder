@@ -21,13 +21,6 @@ export interface IIgnoreService {
 
 	isEnabled: boolean;
 
-	/**
-	 * Whether or not regex context exclusions are enabled.
-	 * If they're not enabled, you can use the `asMinimatchPattern` method to get a minimatch pattern that works for the exclusion rules.
-	 * Otherwise you will need to do a `.filter()` on the files yourself.
-	 */
-	isRegexExclusionsEnabled: boolean;
-
 	dispose(): void;
 
 	init(): Promise<void>;
@@ -46,10 +39,6 @@ export class NullIgnoreService implements IIgnoreService {
 	dispose(): void { }
 
 	get isEnabled(): boolean {
-		return false;
-	}
-
-	get isRegexExclusionsEnabled(): boolean {
 		return false;
 	}
 

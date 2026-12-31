@@ -40,8 +40,7 @@ import { NotificationTelemetryId, type NotificationTelemetry } from '../../../..
 import { IProgressService, Progress, ProgressLocation } from '../../../../../../platform/progress/common/progress.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { CustomizationInstallationConfigurationService, ICustomizationInstallationConfigurationService } from '../../../browser/agentSessions/agentHost/customizationInstallationConfigurationService.js';
-import { AICustomizationManagementEditor, CopilotConnectorDetailOpenResult, isCurrentConnectorDetailNavigation, isCurrentPluginContributionNavigation } from '../../../browser/aiCustomization/aiCustomizationManagementEditor.js';
-import { ICopilotConnector, ICopilotConnectorsService } from '../../../browser/aiCustomization/copilotConnectorsService.js';
+import { AICustomizationManagementEditor, isCurrentMcpMarketplaceDetailNavigation, isCurrentPluginContributionNavigation } from '../../../browser/aiCustomization/aiCustomizationManagementEditor.js';
 import { IAICustomizationListItem } from '../../../browser/aiCustomization/aiCustomizationItemSource.js';
 import { IHarnessPluginDetailInput, PluginDetailInput } from '../../../browser/aiCustomization/customizationHarnessPlugins.js';
 import { ChatConfiguration } from '../../../common/constants.js';
@@ -133,50 +132,6 @@ suite('aiCustomizationManagementEditor', () => {
 			['Customizations', undefined],
 			['Customizations', undefined],
 		]);
-	});
-
-	test('opens a Copilot connector detail by display name', async () => {
-		const input = store.add(new AICustomizationManagementEditorInput());
-		const connector: ICopilotConnector = {
-			name: 'connector-catalog-entry-7f3a',
-			displayName: 'Linear',
-			description: 'Triage your open issues in Linear',
-			tags: [],
-			keywords: [],
-			capabilities: [],
-			representativeQueries: [],
-			connectionStatus: 'not_connected',
-			scopes: [],
-			mcpServers: [],
-		};
-		const opened: ICopilotConnector[] = [];
-		const selectedSections: AICustomizationManagementSection[] = [];
-		const harness = {
-			contentNavigationGeneration: 1,
-			input,
-			copilotConnectorsService: {
-				getConnectors: async () => [connector],
-			} as Pick<ICopilotConnectorsService, 'getConnectors'>,
-			selectSectionById: (section: AICustomizationManagementSection) => selectedSections.push(section),
-			showEmbeddedConnectorDetail: (candidate: ICopilotConnector) => opened.push(candidate),
-		};
-		const showCopilotConnectorDetail = Reflect.get(AICustomizationManagementEditor.prototype, 'showCopilotConnectorDetail') as (
-			this: typeof harness,
-			connectorName: string,
-			connectorDisplayName?: string,
-		) => Promise<CopilotConnectorDetailOpenResult>;
-
-		const result = await showCopilotConnectorDetail.call(harness, 'linear', 'Linear');
-
-		assert.deepStrictEqual({
-			result,
-			selectedSections,
-			opened: opened.map(candidate => candidate.name),
-		}, {
-			result: CopilotConnectorDetailOpenResult.Opened,
-			selectedSections: [AICustomizationManagementSection.McpServers],
-			opened: ['connector-catalog-entry-7f3a'],
-		});
 	});
 
 	test('rejects stale plugin contribution navigation', () => {
@@ -386,13 +341,13 @@ suite('aiCustomizationManagementEditor', () => {
 		});
 	});
 
-	test('rejects superseded connector detail navigation', () => {
+	test('rejects superseded MCP marketplace detail navigation', () => {
 		const requestInput = {};
 		assert.deepStrictEqual([
-			isCurrentConnectorDetailNavigation(2, 2, requestInput, requestInput),
-			isCurrentConnectorDetailNavigation(1, 2, requestInput, requestInput),
-			isCurrentConnectorDetailNavigation(2, 2, requestInput, {}),
-			isCurrentConnectorDetailNavigation(2, 2, undefined, undefined),
+			isCurrentMcpMarketplaceDetailNavigation(2, 2, requestInput, requestInput),
+			isCurrentMcpMarketplaceDetailNavigation(1, 2, requestInput, requestInput),
+			isCurrentMcpMarketplaceDetailNavigation(2, 2, requestInput, {}),
+			isCurrentMcpMarketplaceDetailNavigation(2, 2, undefined, undefined),
 		], [true, false, false, false]);
 	});
 
@@ -451,8 +406,8 @@ suite('aiCustomizationManagementEditor', () => {
 				},
 			},
 			mcpListWidget: {
-				revealAndSelectServer: (serverId: string | undefined, name: string, connectorName?: string) => {
-					calls.push(`mcp:${serverId}:${name}:${connectorName}`);
+				revealAndSelectServer: (serverId: string | undefined, name: string) => {
+					calls.push(`mcp:${serverId}:${name}`);
 					return true;
 				},
 			},
@@ -469,7 +424,6 @@ suite('aiCustomizationManagementEditor', () => {
 		await skillNavigation;
 		await revealInstalledCustomization.call(editor, { section: AICustomizationManagementSection.Plugins, name: 'Security plugin', uri: pluginUri });
 		await revealInstalledCustomization.call(editor, { section: AICustomizationManagementSection.McpServers, name: 'Security server', mcpServerId: 'security-server' });
-		await revealInstalledCustomization.call(editor, { section: AICustomizationManagementSection.McpServers, name: 'Mail', mcpConnectorName: 'mail' });
 
 		assert.deepStrictEqual({
 			beforeSectionLoaded,
@@ -482,9 +436,7 @@ suite('aiCustomizationManagementEditor', () => {
 				`section:${AICustomizationManagementSection.Plugins}`,
 				'plugin:/plugins/security',
 				`section:${AICustomizationManagementSection.McpServers}`,
-				'mcp:security-server:Security server:undefined',
-				`section:${AICustomizationManagementSection.McpServers}`,
-				'mcp:undefined:Mail:mail',
+				'mcp:security-server:Security server',
 			],
 		});
 	});
@@ -794,7 +746,7 @@ suite('aiCustomizationManagementEditor', () => {
 		markdownRendererService: { render(markdown: { value: string }): { element: HTMLElement; dispose(): void } };
 		editorPreviewDisposables: DisposableStore;
 		editorPreviewRenderScheduler: { cancel(): void; schedule(): void };
-		viewMode: 'list' | 'migration' | 'editor' | 'marketplaceDetail' | 'mcpDetail' | 'connectorDetail' | 'pluginDetail';
+		viewMode: 'list' | 'migration' | 'editor' | 'marketplaceDetail' | 'mcpDetail' | 'pluginDetail';
 		mcpInstallPage: MutableDisposable<never>;
 		mcpInstallPresenter: MutableDisposable<never>;
 		installationConfigurationService: ICustomizationInstallationConfigurationService;
@@ -1334,7 +1286,7 @@ suite('aiCustomizationManagementEditor', () => {
 		const visibilityChanges: boolean[] = [];
 		const focusedVisibility: boolean[] = [];
 		const state = { created: 0, visible: false, promptsFocused: 0, disposed: 0 };
-		const section = AICustomizationManagementSection.HarnessSettings;
+		const section = AICustomizationManagementSection.Extensions;
 		const harnessId = 'contributed-section-lifecycle-test';
 		editor.harnessService.activeHarness.set(harnessId, undefined);
 		editor.contributedSectionContainers.set(section, document.createElement('div'));
@@ -1897,9 +1849,9 @@ suite('aiCustomizationManagementEditor', () => {
 			dispose() { },
 		});
 		editor.contributedSectionContainers.set(AICustomizationManagementSection.Marketplace, document.createElement('div'));
-		editor.contributedSectionContainers.set(AICustomizationManagementSection.HarnessSettings, document.createElement('div'));
+		editor.contributedSectionContainers.set(AICustomizationManagementSection.Extensions, document.createElement('div'));
 		editor.contributedSectionWidgets.set(AICustomizationManagementSection.Marketplace, marketplace);
-		editor.contributedSectionWidgets.set(AICustomizationManagementSection.HarnessSettings, other);
+		editor.contributedSectionWidgets.set(AICustomizationManagementSection.Extensions, other);
 		const readVisibility = () => ({
 			marketplaceVisible,
 			otherVisible,
@@ -1918,7 +1870,7 @@ suite('aiCustomizationManagementEditor', () => {
 			return readVisibility();
 		});
 		editor.viewMode = 'list';
-		editor.selectedSection = AICustomizationManagementSection.HarnessSettings;
+		editor.selectedSection = AICustomizationManagementSection.Extensions;
 		editor.updateContentVisibility();
 		const switched = readVisibility();
 		editor.setVisible(false);
@@ -2177,9 +2129,10 @@ suite('aiCustomizationManagementEditor', () => {
 			sections: [{ id: section }],
 			sectionContextKey: { set() { } },
 			mcpListWidget: { setVisible() { }, focusSearch() { } },
+			goBackFromMcpDetail: () => { editor.viewMode = 'list'; },
 		});
 		editor.selectedSection = section;
-		editor.viewMode = 'connectorDetail';
+		editor.viewMode = 'mcpDetail';
 		const selectInSidebar = (browserEvent?: UIEvent) => editor.onDidChangeSidebarSelection({ elements: [{ id: section }], indexes: [0], browserEvent });
 
 		selectInSidebar();
@@ -2187,7 +2140,7 @@ suite('aiCustomizationManagementEditor', () => {
 		selectInSidebar(new MouseEvent('click'));
 
 		assert.deepStrictEqual({ afterProgrammaticSelection, afterUserSelection: editor.viewMode, selected: editor.selectedSection }, {
-			afterProgrammaticSelection: 'connectorDetail',
+			afterProgrammaticSelection: 'mcpDetail',
 			afterUserSelection: 'list',
 			selected: section,
 		});

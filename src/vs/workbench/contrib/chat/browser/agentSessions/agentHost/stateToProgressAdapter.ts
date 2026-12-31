@@ -19,7 +19,7 @@ import { Schemas } from '../../../../../../base/common/network.js';
 import { posix, win32 } from '../../../../../../base/common/path.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { generateUuid } from '../../../../../../base/common/uuid.js';
-import { getTurnError, MessageKind, ToolCallCancellationReason, ToolCallContributorKind, ToolCallRiskAssessmentStatus, ToolCallStatus, ResponsePartKind, TurnState, getInlineToolInput, getToolFileEdits, getToolOutputText, getToolSubagentContent, hasReportedUsage, ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputQuestionKind, ChatInputResponseKind, type ActiveTurn, type ChatInputAnswer, type ChatInputQuestion, type ChatInputRequest, type ICompletedToolCall, type InputRequestResponsePart, type Message, type TerminalCommandResult, type ToolCallPendingConfirmationState, type ToolCallState, type ToolResultSubagentContent, type Turn, FileEditKind, ToolResultContentType, type ToolResultContent, type UsageInfo, AHP_CHAT_SCHEME, type IModelRoutedInfo } from '../../../../../../platform/agentHost/common/state/sessionState.js';
+import { getTurnError, MessageKind, ToolCallCancellationReason, ToolCallContributorKind, ToolCallRiskAssessmentStatus, ToolCallStatus, ResponsePartKind, TurnState, getInlineToolInput, getToolFileEdits, getToolOutputText, getToolSubagentContent, hasReportedUsage, ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputQuestionKind, ChatInputResponseKind, type ActiveTurn, type ChatInputAnswer, type ChatInputQuestion, type ChatInputRequest, type ICompletedToolCall, type InputRequestResponsePart, type Message, type TerminalCommandResult, type ToolCallPendingConfirmationState, type ToolCallState, type ToolResultSubagentContent, type Turn, FileEditKind, ToolResultContentType, type ToolResultContent, type UsageInfo, AHP_CHAT_SCHEME } from '../../../../../../platform/agentHost/common/state/sessionState.js';
 import { readAgentPlanReview, type IAgentPlanReview } from '../../../../../../platform/agentHost/common/meta/agentPlanReview.js';
 import { ChatInputRequestPurpose, readChatInputRequestPurpose } from '../../../../../../platform/agentHost/common/meta/agentChatInputRequestMeta.js';
 import { getShellAuthenticationTitle, readShellAuthentication, type IShellAuthenticationPrompt } from '../../../../../../platform/agentHost/common/meta/agentShellAuthenticationMeta.js';
@@ -29,8 +29,6 @@ import { copilotCliToolInputContract, readToolCallMeta, readToolCallPresentation
 import { readImageGenerationToolMetadata } from '../../../../../../platform/agentHost/common/meta/agentImageGenerationMeta.js';
 import { readAttachmentDetail } from '../../../../../../platform/agentHost/common/meta/attachmentMeta.js';
 import { getCompletionDescription, readCompletionAttachmentMeta, restoreLegacySkillAttachment } from '../../../../../../platform/agentHost/common/meta/agentCompletionAttachmentMeta.js';
-import { COPILOT_HYDRA_FUSION_MODEL_ID } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
-import { modelRouterNameFromModelId } from '../../../../../../platform/agentHost/common/modelRouter.js';
 import { getChatErrorDetailsFromMeta, IChatErrorContext } from '../../../common/chatErrorMessages.js';
 import { AICustomizationManagementCommands, AICustomizationManagementSection } from '../../../common/aiCustomizationWorkspaceService.js';
 import { AGENT_HOST_SCHEME, createAgentHostResourceUriMapper, type IAgentHostResourceUriMapper, toAgentHostContentUri, toAgentHostUri } from '../../../../../../platform/agentHost/common/agentHostUri.js';
@@ -56,7 +54,6 @@ import {
 import { readAgentMessageDelegationMeta } from '../../../../../../platform/agentHost/common/meta/agentMessageDelegationMeta.js';
 import { isAgentMergeMessage } from '../../../../../../platform/agentHost/common/meta/agentMergeMessageMeta.js';
 import { readArtifactIntegrationNotice, readArtifactIntegrationRequest } from '../../../../../../platform/agentHost/common/meta/agentHostArtifactIntegrationMeta.js';
-import { getReasoningEffortLabel } from '../../../../../../platform/agentHost/common/reasoningEffort.js';
 import { AgentHookOutcome, AgentSystemNotificationKind, AgentSystemNotificationSeverity, AgentSystemNotificationWorkspaceKind, readAgentSystemNotificationMeta, type IAgentSystemNotificationHookMeta } from '../../../../../../platform/agentHost/common/meta/agentSystemNotificationMeta.js';
 import { isViewUnreviewedCommentsTool, isAddCommentTool } from '../../../../../../platform/agentHost/common/meta/agentFeedbackAnnotations.js';
 import { AGENT_HOST_SESSION_LINK_SCHEME, buildOpenSessionLinkUri, isCreateChatTool, isCreateSessionTool, isSendMessageTool, parseOpenSessionLinkChatId, parseOpenSessionLinkUri } from '../../../../../../platform/agentHost/common/openSessionLink.js';
@@ -71,8 +68,7 @@ import { ConfigureAutomationToolReferenceName } from '../../../common/automation
 import { OPEN_SESSION_COMPARISON_COMMAND_ID } from '../../../../../common/sessionComparisonConstants.js';
 import { resolveCopilotCliHookType } from '../../../common/promptSyntax/hookCopilotCliCompat.js';
 import { HOOK_METADATA } from '../../../common/promptSyntax/hookTypes.js';
-import { EDIT_DECISION_MODEL_ROUTER_COMMAND_ID, TUNE_DECISION_MODEL_ROUTER_COMMAND_ID, type IModelRouterDecisionTarget } from '../../chatManagement/modelRoutersEditorInput.js';
-import { formatCopilotCreditsLabel, getSubagentIsActive, ElicitationState, type ChatExternalEditKind, type IChatCommandButton, type ChatMcpAppData, type IChatAgentFeedbackReviewConfirmationData, type IChatAutomationConfiguredData, type IChatAutoModeResolutionPart, type IChatSystemNotificationPart, type IChatExternalEdit, type IChatGeneratedImageData, type IChatMarkdownContent, type IChatMcpAuthenticationRequiredServer, type IChatModifiedFilesConfirmationData, type IChatProgress, type IChatQuestion, type IChatQuestionAnswerValue, type IChatQuestionAnswers, type IChatSingleSelectAnswer, type IChatResponseErrorDetails, type IChatSearchToolInvocationData, type IChatSessionTargetData, type IChatSubagentToolInvocationData, type IChatTerminalToolInvocationData, type IChatThinkingPart, type IChatToolInputInvocationData, type IChatToolInvocationSerialized, type IChatUsage, type IChatUsagePromptTokenDetail, ToolConfirmKind, AgentFeedbackReviewCommandId } from '../../../common/chatService/chatService.js';
+import { formatCopilotCreditsLabel, ElicitationState, type ChatExternalEditKind, type ChatMcpAppData, type IChatAgentFeedbackReviewConfirmationData, type IChatAutomationConfiguredData, type IChatAutoModeResolutionPart, type IChatExternalEdit, type IChatGeneratedImageData, type IChatMarkdownContent, type IChatMcpAuthenticationRequiredServer, type IChatModifiedFilesConfirmationData, type IChatProgress, type IChatQuestion, type IChatQuestionAnswerValue, type IChatQuestionAnswers, type IChatSingleSelectAnswer, type IChatResponseErrorDetails, type IChatSearchToolInvocationData, type IChatSessionTargetData, type IChatSubagentToolInvocationData, type IChatTerminalToolInvocationData, type IChatThinkingPart, type IChatToolInputInvocationData, type IChatToolInvocationSerialized, type IChatUsage, type IChatUsagePromptTokenDetail, ToolConfirmKind, AgentFeedbackReviewCommandId } from '../../../common/chatService/chatService.js';
 import { isTerminalCommandPrompt, type IChatSessionHistoryItem } from '../../../common/chatSessionsService.js';
 import { type IQuotaSnapshot, type IRateLimitSnapshot } from '../../../../../services/chat/common/chatEntitlementService.js';
 import { ChatToolInvocation } from '../../../common/model/chatProgressTypes/chatToolInvocation.js';
@@ -103,31 +99,6 @@ export const BOOLEAN_FALSE_OPTION_ID = 'false';
 
 function getToolKind(call: ToolCallState) {
 	return getProtocolToolKind(call) ?? readToolCallPresentation(call).toolKind;
-}
-
-/** The model router decision of a turn: the chat that holds the router's decisions, and this decision's turn of that chat. */
-export interface IModelRouterDecisionRef {
-	readonly chat: string;
-	readonly turnId?: string;
-}
-
-/** The model router decision of a turn, when the host published one. The turn's routing row opens it. */
-export function readModelRouterDecision(responseParts: readonly ResponsePart[]): IModelRouterDecisionRef | undefined {
-	for (const part of responseParts) {
-		if (part.kind === ResponsePartKind.ToolCall && isModelRouterDecisionPart(part)) {
-			const meta = readToolCallMeta(part.toolCall);
-			return meta.subagentChatUri ? { chat: meta.subagentChatUri, turnId: meta['vscode.subagentChatTurnId'] } : undefined;
-		}
-	}
-	return undefined;
-}
-
-/**
- * Whether a response part is the tool call that names a turn's model router decisions chat. The turn's
- * routing row opens that chat, so the part gets no row of its own and is not content of the response.
- */
-export function isModelRouterDecisionPart(part: ResponsePart): boolean {
-	return part.kind === ResponsePartKind.ToolCall && getToolKind(part.toolCall) === 'modelRouterDecision';
 }
 
 const agentHostAskUserToolNames = new Set(['ask_user', 'AskUserQuestion', 'request_user_input']);
@@ -609,37 +580,7 @@ function getSubagentChatResource(tc: ToolCallState, subagentContent: ToolResultS
 	return readToolCallMeta(tc).subagentChatUri ?? subagentContent?.resource;
 }
 
-/** Refreshes a phase tile from protocol state while keeping the child chat the observer attached. */
-function updateFusionPhaseToolSpecificData(invocation: ChatToolInvocation, tc: ToolCallState, sessionResource: URI): void {
-	const previous = invocation.toolSpecificData?.kind === 'subagent' ? invocation.toolSpecificData : undefined;
-	const data = getSubagentToolSpecificData(tc, sessionResource);
-	invocation.toolSpecificData = data && previous?.chatResource
-		? { ...data, chatResource: previous.chatResource, isChatAvailable: previous.isChatAvailable }
-		: data;
-	invocation.notifyToolSpecificDataChanged();
-}
-
 function getSubagentToolSpecificData(tc: ToolCallState, sessionResource: URI): IChatSubagentToolInvocationData | undefined {
-	const phase = readToolCallMeta(tc).fusionPhase;
-	if (getToolKind(tc) === 'fusionPhase' && phase) {
-		const phaseStatus = tc.status === ToolCallStatus.Cancelled ? 'cancelled' : phase.status;
-		const isActive = getSubagentIsActive({ presentation: 'phase', phaseStatus });
-		return {
-			kind: 'subagent',
-			presentation: 'phase',
-			phaseStatus,
-			activityDescription: isActive ? readToolCallMeta(tc).progressMessage : undefined,
-			hasStarted: true,
-			isActive,
-			description: getSubagentTaskDescription(tc) ?? tc.displayName,
-			modelId: phase.model,
-			modelName: phase.model,
-			startedAt: phase.startedAt,
-			duration: phase.duration,
-			result: tc.status === ToolCallStatus.Completed ? getToolOutputText(tc) : undefined,
-			isChatAvailable: false,
-		};
-	}
 	const subagentContent = (tc.status === ToolCallStatus.Running || tc.status === ToolCallStatus.Completed) ? getToolSubagentContent(tc) : undefined;
 	if (!isSubagentTool(tc) && !subagentContent) {
 		return undefined;
@@ -802,22 +743,6 @@ export function systemNotificationToChatPart(content: StringOrMarkdown | undefin
 		};
 	}
 	switch (meta.kind) {
-		case AgentSystemNotificationKind.FusionProgress: {
-			// The workflow selection only names the HydraFusion model for the response footer; it is not shown.
-			if (meta.fusionStatus === 'selected') {
-				return undefined;
-			}
-			return {
-				kind: 'systemNotification',
-				content: markdown,
-				collapsible: true,
-				icon: meta.fusionStatus === 'failed' ? Codicon.error
-					: meta.fusionStatus === 'cancelled' ? Codicon.circleSlash
-						: meta.fusionStatus === 'degraded' ? Codicon.warning : Codicon.check,
-				// The notice of a failed routing names its fallback by the model's id, which the logo of its provider can lead.
-				...(meta.fusionFallbackModel ? { model: { id: meta.fusionFallbackModel, name: meta.fusionFallbackModel } } : {}),
-			};
-		}
 		case AgentSystemNotificationKind.ByokToolLimitExceeded:
 			return { kind: 'warning', content: withConfigureToolsLink(markdown.value), keepVisibleWhenCollapsed: true };
 		case AgentSystemNotificationKind.ManagedPluginPreparationFailure:
@@ -848,8 +773,6 @@ export function systemNotificationToChatPart(content: StringOrMarkdown | undefin
 					? localize('agentHost.workspaceTransition.worktree', "Workspace changed. This session is now working in {0} using an isolated worktree.", meta.workspaceName)
 					: localize('agentHost.workspaceTransition.folder', "Workspace changed. This session is now working directly in {0}.", meta.workspaceName),
 			};
-		case AgentSystemNotificationKind.ModelRouterSuggestion:
-			return { kind: 'systemNotification', content: markdown, icon: Codicon.lightbulb, alwaysVisible: true };
 		case AgentSystemNotificationKind.AutomaticAnswer:
 			return { kind: 'systemNotification', content: markdown, icon: Codicon.sparkle, alwaysVisible: true };
 		case AgentSystemNotificationKind.Hook:
@@ -866,9 +789,6 @@ export function systemNotificationToChatPart(content: StringOrMarkdown | undefin
 				keepVisibleWhenCollapsed: true,
 				mute: { commandId: AGENT_HOST_DISABLE_HOOK_WARNINGS_COMMAND_ID, tooltip: localize('agentHost.hookFailed.disable', "Disable Hook Warnings") },
 			} : undefined;
-		case AgentSystemNotificationKind.ModelRouterDecisionDetail:
-			// Part of the decision's own content, so it stays out of the completed-steps disclosure.
-			return { kind: 'systemNotification', content: markdown, icon: Codicon.listUnordered, collapsible: true, alwaysVisible: true };
 		case AgentSystemNotificationKind.AutomaticApprovalReviewTimedOut:
 			return { kind: 'systemNotification', content: markdown, icon: Codicon.clock, collapsible: true };
 		case AgentSystemNotificationKind.AutomaticApprovalReviewAborted:
@@ -890,91 +810,6 @@ export function systemNotificationToChatPart(content: StringOrMarkdown | undefin
 		default:
 			return { kind: 'systemNotification', content: markdown };
 	}
-}
-
-/**
- * The buttons under a routing decision, from the marker on its details. Tune with AI opens a new chat with the
- * model router skill about the decision, and Edit Manually opens the router to change by hand. They are named as
- * other such pairs are: Generate with AI for a customization, and Create Manually for an automation. A decision
- * the model gave no answer for says nothing about the router, so it has Edit Manually alone. A click finds the
- * router among the models as they are then, and says so when it is gone. A chat drawn without its models has no
- * buttons.
- */
-export function modelRouterDecisionToCommands(_meta: Record<string, unknown> | undefined, text: string, lookup: TurnModelLookup | undefined): IChatCommandButton | undefined {
-	const decision = _meta && readAgentSystemNotificationMeta({ _meta }).modelRouterDecision;
-	const model = decision && lookup?.toLanguageModelId(decision.router);
-	if (!decision || !model) {
-		return undefined;
-	}
-	const target: IModelRouterDecisionTarget = { model, action: decision.action, reason: decision.reason, route: decision.route, ...(decision.matches ? { matches: decision.matches } : {}), text };
-	const edit = {
-		id: EDIT_DECISION_MODEL_ROUTER_COMMAND_ID,
-		title: `$(edit) ${localize('agentHost.modelRouterDecision.edit', "Edit Manually")}`,
-		// A button is named by its tooltip, which so starts with what the button says.
-		tooltip: localize('agentHost.modelRouterDecision.edit.tooltip', "Edit Manually: open this router to change it yourself"),
-		arguments: [target],
-	};
-	if (decision.reason === 'noAnswer') {
-		return { kind: 'command', secondary: true, command: edit };
-	}
-	return {
-		kind: 'command',
-		secondary: true,
-		command: {
-			id: TUNE_DECISION_MODEL_ROUTER_COMMAND_ID,
-			title: `$(sparkle) ${localize('agentHost.modelRouterDecision.tune', "Tune with AI")}`,
-			tooltip: localize('agentHost.modelRouterDecision.tune.tooltip', "Tune with AI: open a new chat with the model router skill about this decision. Nothing is sent until you send it."),
-			arguments: [target],
-		},
-		additionalCommands: [edit],
-	};
-}
-
-/**
- * A routing decision's turn as one card, when its marker says the decision as a card. The card takes the place
- * of the turn's parts, which say the same as text for a client that does not draw it. That text stays the
- * card's content, which is what is copied and what the accessible view reads.
- */
-export function modelRouterDecisionToCard(turn: Turn, connectionAuthority: string, lookup: TurnModelLookup | undefined): IChatSystemNotificationPart | undefined {
-	const marker = turn.responseParts.findLast(part => part.kind === ResponsePartKind.SystemNotification && !!readAgentSystemNotificationMeta(part).modelRouterDecision?.card);
-	const decision = marker?.kind === ResponsePartKind.SystemNotification ? readAgentSystemNotificationMeta(marker).modelRouterDecision : undefined;
-	if (marker?.kind !== ResponsePartKind.SystemNotification || !decision?.card) {
-		return undefined;
-	}
-	const { card } = decision;
-	const textOf = (part: ResponsePart): string | undefined => {
-		if (part.kind === ResponsePartKind.Markdown) {
-			return part.content;
-		}
-		const converted = part.kind === ResponsePartKind.SystemNotification ? systemNotificationToChatPart(part.content, connectionAuthority, part._meta) : undefined;
-		return converted?.kind === 'systemNotification' ? converted.content.value : undefined;
-	};
-	// The marker's own text is a title, and under it the rest of the decision.
-	const rest = textOf(marker)?.trim() ?? '';
-	const titleEnd = rest.indexOf('\n');
-	const details = titleEnd === -1 ? '' : rest.slice(titleEnd).trim();
-	const buttons = modelRouterDecisionToCommands(marker._meta, turn.message.text, lookup);
-	const commands = buttons ? [buttons.command, ...(buttons.additionalCommands ?? [])] : [];
-	const primaryCommand = commands.find(command => command.id === TUNE_DECISION_MODEL_ROUTER_COMMAND_ID);
-	return {
-		kind: 'systemNotification',
-		content: new MarkdownString(turn.responseParts.map(textOf).filter(text => !!text).join('\n\n')),
-		presentation: 'modelRouterDecision',
-		alwaysVisible: true,
-		modelRouterDecision: {
-			title: card.title,
-			...(card.effort ? { effort: getReasoningEffortLabel(card.effort) } : {}),
-			reason: rawMarkdownToString(card.reason, connectionAuthority),
-			routes: card.routes,
-			usedRoute: decision.route,
-			...(card.previousRoute ? { previousRoute: card.previousRoute } : {}),
-			matchDecided: card.matchDecided,
-			...(card.request ? { request: card.request } : {}),
-			...(details ? { details: new MarkdownString(details), detailsTitle: titleEnd === -1 ? rest : rest.slice(0, titleEnd).trim() } : {}),
-			...(primaryCommand ? { primaryCommand } : {}),
-			commands: commands.filter(command => command !== primaryCommand),
-		},
-	};
 }
 
 /** Names the hook with its Local harness label, since Copilot names hook events as in its hook files (`sessionStart`). */
@@ -1030,27 +865,9 @@ function escapeHostText(hostText: string): string {
 		.replace(/:(?=\/\/)|(?<=www)\.|@/gi, '\\$&');
 }
 
-/** Keep live phase activity visible after its own milestones, but not after answer/tool content. */
+/** Keep live activity visible until answer/tool content arrives. */
 export function getAgentHostActivityProgressId(parts: readonly ResponsePart[]): string | undefined {
-	let shownMilestones = 0;
-	for (const part of parts) {
-		if (isModelRouterDecisionPart(part)) {
-			continue;
-		}
-		if (part.kind !== ResponsePartKind.SystemNotification) {
-			return undefined;
-		}
-		const meta = readAgentSystemNotificationMeta(part);
-		if (meta.kind !== AgentSystemNotificationKind.FusionProgress) {
-			return undefined;
-		}
-		// A workflow selection is not shown, so it cannot hide the row before it.
-		if (meta.fusionStatus !== 'selected') {
-			shownMilestones++;
-		}
-	}
-	// Each shown milestone needs a new activity row, rather than updating an earlier row now hidden by that milestone.
-	return shownMilestones ? `agentHost.chatActivity:fusion:${shownMilestones}` : 'agentHost.chatActivity';
+	return parts.length ? undefined : 'agentHost.chatActivity';
 }
 
 /**
@@ -1062,9 +879,9 @@ export function isSubagentTool(tc: ToolCallState): boolean {
 	return getToolKind(tc) === 'subagent' || isSubagentToolName(tc.toolName);
 }
 
-/** Returns whether the tool call can own a child chat: a subagent launch, a Fusion phase, or a call carrying discovery content. */
+/** Returns whether the tool call can own a child chat: a subagent launch or a call carrying discovery content. */
 export function canOwnSubagentChat(tc: ToolCallState): boolean {
-	return isSubagentTool(tc) || getToolKind(tc) === 'fusionPhase'
+	return isSubagentTool(tc)
 		|| ((tc.status === ToolCallStatus.Running || tc.status === ToolCallStatus.Completed) && getToolSubagentContent(tc) !== undefined);
 }
 
@@ -1106,17 +923,10 @@ export interface TurnModelLookup {
 	toActualModelId(rawModelId: string | undefined): string | undefined;
 	/** Returns the registered display name for a raw AHP model id. */
 	toModelDisplayName?(rawModelId: string): string | undefined;
-	/** Resolves response details, optionally naming an orchestration model without rewriting billed usage. */
-	toResponseDetails(rawModelId: string | undefined, usage: UsageInfo | undefined, responseModelId?: string): string | undefined;
-	/** Whether a raw AHP model id names this provider's fusion routing model. */
-	isFusionModel?(rawModelId: string | undefined): boolean;
-	/**
-	 * Returns the Auto model routing part carried by this usage report, if any. A report with nothing
-	 * new to show returns none, unless `settlesPendingRow` says a row that is still routing is waiting on it,
-	 * or `decision` gives the row a chat to open.
-	 * `previousRouted` is the chat's routing before this turn, which says whether a turn that kept its route changed anything.
-	 */
-	toAutoModeResolution?(usage: UsageInfo | undefined, settlesPendingRow?: boolean, previousRouted?: IModelRoutedInfo, decision?: IModelRouterDecisionRef): IChatAutoModeResolutionPart | undefined;
+	/** Resolves response details. */
+	toResponseDetails(rawModelId: string | undefined, usage: UsageInfo | undefined): string | undefined;
+	/** Returns the Auto model routing part carried by this usage report, if any. */
+	toAutoModeResolution?(usage: UsageInfo | undefined): IChatAutoModeResolutionPart | undefined;
 	/**
 	 * Returns the identity and display name of the model a turn bills to, reading Auto's pick
 	 * when it routed and folding back to "Auto" while explainability is hidden.
@@ -1137,27 +947,10 @@ export interface ITurnResponseModel {
 	readonly pricing?: string;
 }
 
-/** Fusion is the response-level model; constituent models remain in phase pills and usage. */
+/** Response details for the model that ran the turn. */
 export function turnToResponseDetails(turn: Turn | ActiveTurn | undefined, lookup?: TurnModelLookup): string | undefined {
-	const isFusionModel = (modelId: string | undefined) => lookup?.isFusionModel?.(modelId) ?? false;
-	const selectedModelId = turn?.message.model?.id;
-	let isFusion = isFusionModel(selectedModelId);
-	// Turns selected as Auto, or restored without a model, learn which fusion model ran from its progress.
-	let reportedModelId: string | undefined;
-	for (const part of turn?.responseParts ?? []) {
-		if (part.kind === ResponsePartKind.ToolCall && getToolKind(part.toolCall) === 'fusionPhase') {
-			isFusion = true;
-		} else if (part.kind === ResponsePartKind.SystemNotification) {
-			const meta = readAgentSystemNotificationMeta(part);
-			if (meta.kind === AgentSystemNotificationKind.FusionProgress) {
-				isFusion = true;
-				reportedModelId ??= isFusionModel(meta.fusionModel) ? meta.fusionModel : undefined;
-			}
-		}
-	}
-	const fusionModelId = reportedModelId ?? (isFusionModel(selectedModelId) ? selectedModelId : COPILOT_HYDRA_FUSION_MODEL_ID);
-	const turnLookup = lookup?.forTurn?.(selectedModelId) ?? lookup;
-	return turnLookup?.toResponseDetails(turn?.usage?.model, turn?.usage, isFusion ? fusionModelId : undefined);
+	const turnLookup = lookup?.forTurn?.(turn?.message.model?.id) ?? lookup;
+	return turnLookup?.toResponseDetails(turn?.usage?.model, turn?.usage);
 }
 
 /**
@@ -1191,46 +984,6 @@ export function formatTurnResponseDetails(
 		return [displayName, formatCopilotCreditsLabel(credits)].join(' • ');
 	}
 	return [displayName, model.pricing].filter(Boolean).join(' · ');
-}
-
-/** The routing of the last turn before `turnId` that a model router routed. */
-export function previousModelRouted(turns: readonly Turn[], turnId: string): IModelRoutedInfo | undefined {
-	const index = turns.findIndex(turn => turn.id === turnId);
-	for (let i = (index < 0 ? turns.length : index) - 1; i >= 0; i--) {
-		const routed = readUsageInfoMeta(turns[i].usage).modelRouted;
-		if (routed) {
-			return routed;
-		}
-	}
-	return undefined;
-}
-
-/**
- * Whether a model router has already picked for this chat. A later turn that selects it reports
- * only a move to another route, so there is no row to show while it decides. As on the host, a
- * model picked by hand or another router selected since then means it routes afresh.
- */
-export function isModelRouterPickSettled(turns: readonly Turn[], turnId: string, routerName: string | undefined): boolean {
-	if (!routerName) {
-		return false;
-	}
-	for (let i = turns.length - 1; i >= 0; i--) {
-		if (turns[i].id === turnId) {
-			continue;
-		}
-		const routed = readUsageInfoMeta(turns[i].usage).modelRouted;
-		if (routed) {
-			return routed.router === routerName;
-		}
-		// A turn since that pick that selected a model by hand, or another router. A restored turn
-		// that asked for a router and got no pick has the model it ran on as its selection, so the
-		// router it asked for is read from its usage, as the host does.
-		const requested = turns[i].message.model?.id;
-		if (requested && (modelRouterNameFromModelId(requested) ?? readUsageInfoMeta(turns[i].usage).modelRouterUnrouted) !== routerName) {
-			return false;
-		}
-	}
-	return false;
 }
 
 /** Converts an agent-host Auto routing result into the shared chat UI part. */
@@ -1586,12 +1339,11 @@ export function usageInfoToQuotas(usage: UsageInfo | undefined): IAgentHostQuota
 /**
  * Converts completed turns from the protocol state into session history items.
  *
- * Requests preserve the selected model. Response details use the actual model, except for Fusion's workflow label.
+ * Requests preserve the selected model. Response details use the actual model.
  * The `lookup` callback supplies the session-level fallback for missing model metadata.
  */
 export function turnsToHistory(backendSession: URI, turns: readonly Turn[], participantId: string, connectionAuthority: string, lookup?: TurnModelLookup, errorContext?: IChatErrorContext, terminalCommandPrefix?: string, resourceUris: IAgentHostResourceUriMapper = createAgentHostResourceUriMapper(connectionAuthority), errorDetailsProvider?: (turn: Turn) => IChatResponseErrorDetails | undefined, contextUsage?: IAgentContextUsage, managedPluginRetry?: IAgentHostManagedPluginRetryTarget, showHookFailures = false): IChatSessionHistoryItem[] {
 	const history: IChatSessionHistoryItem[] = [];
-	let previousRouted: IModelRoutedInfo | undefined;
 	for (const turn of turns) {
 		const rawModelId = turn.usage?.model;
 		const modelId = lookup?.toLanguageModelId(turn.message.model?.id ?? rawModelId);
@@ -1635,11 +1387,10 @@ export function turnsToHistory(backendSession: URI, turns: readonly Turn[], part
 		// Response parts — iterate the unified responseParts array
 		const parts: IChatProgress[] = [];
 		// History is settled, so an unresolved row would never flip to a routed one.
-		const autoModeResolution = turnLookup?.toAutoModeResolution?.(turn.usage, undefined, previousRouted, readModelRouterDecision(turn.responseParts));
+		const autoModeResolution = turnLookup?.toAutoModeResolution?.(turn.usage);
 		if (autoModeResolution?.resolved) {
 			parts.push(autoModeResolution);
 		}
-		previousRouted = readUsageInfoMeta(turn.usage).modelRouted ?? previousRouted;
 
 		const usage = usageInfoToChatUsage(turn.usage, turnLookup?.toModelDisplayName, turn === turns.at(-1) ? contextUsage : undefined);
 		if (usage) {
@@ -1650,12 +1401,7 @@ export function turnsToHistory(backendSession: URI, turns: readonly Turn[], part
 			parts.push(usage);
 		}
 
-		// A routing decision that says itself as a card is drawn as that card, in place of its parts.
-		const decisionCard = modelRouterDecisionToCard(turn, connectionAuthority, lookup);
-		if (decisionCard) {
-			parts.push(decisionCard);
-		}
-		for (const rp of decisionCard ? [] : turn.responseParts) {
+		for (const rp of turn.responseParts) {
 			switch (rp.kind) {
 				case ResponsePartKind.Markdown:
 					if (rp.content) {
@@ -1663,9 +1409,6 @@ export function turnsToHistory(backendSession: URI, turns: readonly Turn[], part
 					}
 					break;
 				case ResponsePartKind.ToolCall: {
-					if (isModelRouterDecisionPart(rp)) {
-						break;
-					}
 					const tc = rp.toolCall as ICompletedToolCall;
 					const fileEditParts = completedToolCallToEditParts(tc, connectionAuthority);
 					const serialized = completedToolCallToSerialized(tc, undefined, backendSession, connectionAuthority, resourceUris);
@@ -1687,11 +1430,6 @@ export function turnsToHistory(backendSession: URI, turns: readonly Turn[], part
 					break;
 				case ResponsePartKind.SystemNotification:
 					{
-						// A decision's buttons come before its details, which can open to more than a screen.
-						const decisionCommands = modelRouterDecisionToCommands(rp._meta, turn.message.text, lookup);
-						if (decisionCommands) {
-							parts.push(decisionCommands);
-						}
 						const progress = systemNotificationToChatPart(rp.content, connectionAuthority, rp._meta, managedPluginRetry, showHookFailures);
 						if (progress) {
 							parts.push(progress);
@@ -1713,7 +1451,7 @@ export function turnsToHistory(backendSession: URI, turns: readonly Turn[], part
 
 		// Error details for failed turns. Surfaced as the response's
 		// `errorDetails` (rather than inline markdown) so the chat renders a
-		// proper error — including the quota-exceeded upgrade affordance —
+		// proper error
 		// consistently with the live agent result.
 		let errorDetails: IChatResponseErrorDetails | undefined;
 		const turnError = getTurnError(turn);
@@ -2264,9 +2002,6 @@ export function activeTurnToProgress(sessionResource: URI, activeTurn: ActiveTur
 				}
 				break;
 			case ResponsePartKind.ToolCall: {
-				if (isModelRouterDecisionPart(rp)) {
-					break;
-				}
 				const tc = rp.toolCall;
 				const isOtherClientToolCall = tc.contributor?.kind === ToolCallContributorKind.Client
 					&& toolInvocationOptions
@@ -2885,9 +2620,8 @@ export function completedToolCallToSerialized(tc: ICompletedToolCall, subAgentIn
 
 	// Check for subagent content
 	const subagentContent = tc.status === ToolCallStatus.Completed ? getToolSubagentContent(tc) : undefined;
-	const fusionPhaseData = getToolKind(tc) === 'fusionPhase' ? getSubagentToolSpecificData(tc, sessionResource) : undefined;
-	const isSubagent = subagentContent || isSubagentTool(tc) || fusionPhaseData;
-	if (isSubagent && (tc.status === ToolCallStatus.Completed || fusionPhaseData)) {
+	const isSubagent = subagentContent || isSubagentTool(tc);
+	if (isSubagent && tc.status === ToolCallStatus.Completed) {
 		const resultText = tc.status === ToolCallStatus.Completed ? getToolOutputText(tc) : undefined;
 		const pastTenseMsg = isSuccess
 			? stringOrMarkdownToString(presentation.pastTenseMessage, connectionAuthority) ?? invocationMsg
@@ -2907,7 +2641,7 @@ export function completedToolCallToSerialized(tc: ICompletedToolCall, subAgentIn
 			presentation: undefined,
 			subAgentInvocationId: subAgentInvocationId,
 			summary: getToolSummary(tc, resourceUris),
-			toolSpecificData: fusionPhaseData ?? {
+			toolSpecificData: {
 				kind: 'subagent',
 				hasStarted: false,
 				description: getSubagentTaskDescription(tc) ?? tc.displayName,
@@ -3703,11 +3437,6 @@ export function updateRunningToolSpecificData(existing: ChatToolInvocation, tc: 
 		return;
 	}
 
-	if (getToolKind(tc) === 'fusionPhase') {
-		updateFusionPhaseToolSpecificData(existing, tc, sessionResource);
-		return;
-	}
-
 	const subagentContent = getToolSubagentContent(tc);
 	if (subagentContent) {
 		existing.toolSpecificData = {
@@ -3849,9 +3578,7 @@ export function finalizeToolInvocation(invocation: ChatToolInvocation, tc: ToolC
 	}
 
 	// Check for subagent content — set toolSpecificData so the UI renders a subagent widget
-	if (getToolKind(tc) === 'fusionPhase') {
-		updateFusionPhaseToolSpecificData(invocation, tc, backendSession);
-	} else if (isCompleted) {
+	if (isCompleted) {
 		const subagentContent = getToolSubagentContent(tc);
 		if (subagentContent) {
 			const resultText = getToolOutputText(tc);

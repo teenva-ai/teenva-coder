@@ -42,6 +42,15 @@ interface PlaywrightBrowser {
 	close(): Promise<void>;
 }
 
+/**
+ * A checkout has `playwright`, which re-exports its own `playwright-core`. The packaged editor ships
+ * only that `playwright-core`. The order matters in a checkout, where the nearest `playwright-core`
+ * can be another version that expects another Chromium.
+ */
+function loadPlaywright(): Promise<unknown> {
+	return import('playwright').catch(() => import('playwright-core'));
+}
+
 /** One headless page. It never moves the OS pointer. */
 export class BrowserSession {
 	private browser: PlaywrightBrowser | undefined;
@@ -50,7 +59,7 @@ export class BrowserSession {
 	/** `loader` lets tests replace the Playwright import. */
 	private readonly loader: () => Promise<unknown>;
 	constructor(loader?: () => Promise<unknown>) {
-		this.loader = loader ?? (() => import('playwright'));
+		this.loader = loader ?? loadPlaywright;
 	}
 
 	/** Screenshot at a given viewport size (5.4.F3). */

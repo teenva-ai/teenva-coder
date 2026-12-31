@@ -54,7 +54,6 @@ import { HookType } from '../../common/promptSyntax/hookTypes.js';
 import { CopilotChatSettingId, CopilotToolId } from '../../common/tools/copilotToolIds.js';
 import { ILanguageModelToolsConfirmationService } from '../../common/tools/languageModelToolsConfirmationService.js';
 import { TerminalToolId } from '../../common/tools/terminalToolIds.js';
-import { CopilotConnectorToolId } from '../../common/tools/copilotConnectorToolIds.js';
 import { CountTokensCallback, createToolSchemaUri, IBeginToolCallOptions, IExternalPreToolUseHookResult, ILanguageModelToolsService, IPreparedToolInvocation, isToolSet, IToolData, IToolImpl, IToolInvocation, IToolInvokedEvent, IToolResult, IToolResultInputOutputDetails, IToolSet, SpecedToolAliases, stringifyPromptTsxPart, ToolAndToolSetEnablementMap, ToolDataSource, ToolInvocationPresentation, toolMatchesModel, ToolSet, ToolSetForModel, VSCodeToolReference } from '../../common/tools/languageModelToolsService.js';
 import { IToolResultCompressor } from '../../common/tools/toolResultCompressor.js';
 import { getToolConfirmationAlert } from '../accessibility/chatAccessibilityProvider.js';
@@ -93,10 +92,8 @@ const toolIdsThatCannotBeAutoApproved = new Set([
 ]);
 
 // Always require confirmation, even when the session or the agent host auto-approves tool calls.
-// A connector suggestion is a choice that only the user can make, so it is never approved on their behalf.
 const toolIdsThatAlwaysRequireConfirmation: ReadonlySet<string> = new Set([
 	TerminalToolId.CreateAndRunTask,
-	CopilotConnectorToolId.Suggest,
 ]);
 
 // Fetch uses two tools: the model-facing 'copilot_fetchWebPage' and the internal
@@ -1444,11 +1441,6 @@ export class LanguageModelToolsService extends Disposable implements ILanguageMo
 		const fullReferenceName = this.getEligibleForAutoApprovalSpecialCase(toolData) ?? getToolFullReferenceName(toolData);
 		if (toolData.id === 'copilot_fetchWebPage') {
 			// Special case, this fetch will call an internal tool 'vscode_fetchWebPage_internal'
-			return true;
-		}
-		if (toolData.id === CopilotConnectorToolId.Suggest) {
-			// Connecting needs the user's own choice on the card and is never auto-approved, so restricting
-			// auto-approval would only add a generic prompt to the calls that show no card.
 			return true;
 		}
 		if (toolIdsThatCannotBeAutoApproved.has(toolData.id)) {

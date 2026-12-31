@@ -1,16 +1,16 @@
 ---
-applyTo: '**/*.spec.ts'
+applyTo: '**/*.spec.{ts,tsx}'
 description: Vitest unit testing guidelines
 ---
 
-Please follow these guidelines when writing unit tests using Vitest. These tests are `*.spec.ts`
+Please follow these guidelines when writing unit tests using Vitest. These tests are `*.spec.ts` and `*.spec.tsx` files.
 
 ## Best Practices
 
 - Prefer explicit Test/Mock classes over mutating real instances or creating adhoc one-off mocks.
     - Never use `as any` to override private methods or assign properties on real objects.
     - Mock versions of services are typically named `Mock*` or `Test*`, you can search to find whether one already exists.
-    - Some examples: `MockFileSystemService`, `MockChatResponseStream`, `TestTasksService`.
+    - Some examples: `MockFileSystemService`, `MockEndpoint`, `TestTasksService`.
 
 - If there is no preexisting implementation of a service that is appropriate to reuse in the test, then you can create a simple mock or stub implementation in a file under a `test/` folder near the interface definition.
     - A mock class should be configurable so that it can be shared and set up for different test scenarios.
@@ -19,7 +19,8 @@ Please follow these guidelines when writing unit tests using Vitest. These tests
 
 ```ts
 const serviceCollection = store.add(createExtensionUnitTestingServices());
-instantiationService = serviceCollection.createTestingAccessor().get(IInstantiationService);
+const accessor = serviceCollection.createTestingAccessor();
+const instantiationService = accessor.get(IInstantiationService);
 const mockFs = accessor.get(IFileSystemService) as MockFileSystemService;
 const testService = instantiationService.createInstance(SomeServiceToTest);
 ```
@@ -27,7 +28,7 @@ const testService = instantiationService.createInstance(SomeServiceToTest);
 - When asked to write new tests, add tests to cover the behavior of the code under test, especially things that are interesting, unexpected, or edge cases.
     - Avoid adding tests that simply repeat existing tests or cover trivial code paths.
 
-- If available, prefer the runTests tool to run tests over a terminal command.
+- Run a single test file with `npx vitest run <path/to/file.spec.ts>`.
 
 - Keep tests deterministic and fast.
     - Avoid starting real servers or performing network I/O.

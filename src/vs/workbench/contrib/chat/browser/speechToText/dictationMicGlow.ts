@@ -14,8 +14,8 @@ import { IColorTheme, IThemeService } from '../../../../../platform/theme/common
 import { isDark } from '../../../../../platform/theme/common/theme.js';
 import { inputBackground } from '../../../../../platform/theme/common/colors/inputColors.js';
 import { chatDictationActiveMicGlow } from '../../common/widget/chatColors.js';
-import { readVoiceGlowIntensity } from '../voiceClient/voiceGlow.js';
-import { createVoiceRimLight, IVoiceRimLight } from '../voiceClient/voiceGlowController.js';
+import { readDictationGlowIntensity } from './dictationGlow.js';
+import { createDictationRimLight, IDictationRimLight } from './dictationGlowController.js';
 import { ChatSpeechToTextState, IChatSpeechToTextService, isDictationActiveOnSurface } from './chatSpeechToTextService.js';
 
 export type DictationMicGlowPhase = 'off' | 'live' | 'settling';
@@ -48,10 +48,9 @@ const RESTING_LEVEL = 0.12;
 const REDUCED_MOTION_LEVEL = 0.45;
 
 /**
- * The color the mic glow paints with, tuned exactly as Voice Mode tunes its
- * listening rim — so an open microphone reads the same whichever feature opened
- * it. Themes that pin `chat.dictationActiveMicGlow` are tuned the same way, so
- * the treatment stays consistent even when the accent doesn't.
+ * The color the mic glow paints with. Themes that pin
+ * `chat.dictationActiveMicGlow` are tuned the same way, so the treatment stays
+ * consistent even when the accent doesn't.
  */
 export function resolveDictationMicAccent(theme: IColorTheme): Color | undefined {
 	return theme.getColor(chatDictationActiveMicGlow);
@@ -62,10 +61,9 @@ export function resolveDictationMicAccent(theme: IColorTheme): Color | undefined
  * open mic is obvious at a glance rather than being conveyed only by the filled
  * mic glyph.
  *
- * When a theme service is available the microphone wears the same rim light
- * Voice Mode paints on the chat input, scaled down to the button — so an open
- * microphone reads the same whichever feature opened it. Without one it falls
- * back to a flat inner glow drawn as a pseudo-element on `target`.
+ * When a theme service is available the microphone wears a rim light scaled
+ * down to the button. Without one it falls back to a flat inner glow drawn as
+ * a pseudo-element on `target`.
  */
 export function setupDictationMicGlow(
 	target: HTMLElement,
@@ -77,7 +75,7 @@ export function setupDictationMicGlow(
 	const store = new DisposableStore();
 	const window = getWindow(target);
 	const dataArray = { value: undefined as Uint8Array | undefined };
-	const rim = store.add(new MutableDisposable<IVoiceRimLight>());
+	const rim = store.add(new MutableDisposable<IDictationRimLight>());
 	let animationFrame: number | undefined;
 	let level = 0;
 
@@ -100,9 +98,8 @@ export function setupDictationMicGlow(
 
 	const animate = () => {
 		animationFrame = window.requestAnimationFrame(animate);
-		// Reuses Voice Mode's reduction, so both features agree on what "level" means.
 		const measured = service.state === ChatSpeechToTextState.Recording && service.analyserNode
-			? readVoiceGlowIntensity(service.analyserNode, dataArray)
+			? readDictationGlowIntensity(service.analyserNode, dataArray)
 			: RESTING_LEVEL;
 		setLevel(easeDictationMicLevel(level, shapeDictationMicLevel(measured)), true);
 	};
@@ -131,7 +128,7 @@ export function setupDictationMicGlow(
 		if (rim.value) {
 			rim.value.refresh(accent, kind, background);
 		} else {
-			rim.value = createVoiceRimLight(target, accent, kind, 'cool', background);
+			rim.value = createDictationRimLight(target, accent, kind, 'cool', background);
 		}
 	};
 

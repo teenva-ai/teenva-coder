@@ -124,7 +124,7 @@ export const searchCatalogResultValidator = vUnion(
 			categories: vOptionalProp(strings), compatibilityTags: vOptionalProp(strings), kind: vEnum('skill', 'mcp', 'plugin'),
 			displayName: vString(), description: vOptionalProp(vString()), publisher: vOptionalProp(vString()), pluginName: vOptionalProp(vString()),
 			marketplace: vOptionalProp(vString()), marketplaceSource: vOptionalProp(vString()), itemUrl: vOptionalProp(vString()), version: vOptionalProp(vString()),
-			repository: vOptionalProp(vString()), path: vOptionalProp(vString()), connectorIds: vOptionalProp(strings), installCount: vOptionalProp(vNumber()),
+			repository: vOptionalProp(vString()), path: vOptionalProp(vString()), installCount: vOptionalProp(vNumber()),
 			installable: vBoolean(), unavailableMessage: vOptionalProp(vString()),
 		})),
 	}),

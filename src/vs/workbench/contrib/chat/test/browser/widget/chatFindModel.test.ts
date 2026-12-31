@@ -122,10 +122,8 @@ suite('ChatFindModel', () => {
 		model.dispose();
 	});
 
-	test('indexes a model router decision drawn as a card, and no other notification', () => {
-		const decision = { title: 'Sent to Haiku', reason: new MarkdownString('It matches the **quick** route.'), routes: [{ route: 'quick', model: 'Haiku', percent: 100 }, { route: 'write', model: 'Sonnet', percent: 0 }], usedRoute: 'quick', matchDecided: true, commands: [] };
+	test('does not index a notification', () => {
 		const items = [
-			fakeResponse('resp1', [{ kind: 'systemNotification', presentation: 'modelRouterDecision', content: new MarkdownString('Sent to Haiku, and all the rest of the turn\'s text, with Sonnet'), modelRouterDecision: decision }]),
 			fakeResponse('resp2', [{ kind: 'systemNotification', content: new MarkdownString('Haiku finished') }]),
 		];
 		const model = new ChatFindModel(() => items);
@@ -134,8 +132,7 @@ suite('ChatFindModel', () => {
 			return model.matches.map(match => match.itemId).join(' ');
 		};
 
-		// The heading and the model of the shown route, and not the route under the fold.
-		assert.deepStrictEqual([count('Haiku'), count('Sonnet')], ['resp1 resp1', '']);
+		assert.deepStrictEqual([count('Haiku'), count('Sonnet')], ['', '']);
 		model.dispose();
 	});
 
@@ -175,14 +172,14 @@ suite('ChatFindModel', () => {
 	});
 
 	test('does not index error details the renderer replaces or omits', () => {
-		// Canceled responses drop the error part, and the quota/rate-limit variants render fixed
+		// Canceled responses drop the error part, and the rate-limit variant renders fixed
 		// copy instead of the message, so indexing it would count unreachable matches.
 		const canceled = fakeResponse('resp1', [], { message: 'needle failure' }) as unknown as Record<string, unknown>;
 		canceled.isCanceled = true;
-		const quota = fakeResponse('resp2', [], { message: 'needle failure' }) as unknown as Record<string, unknown>;
-		(quota.errorDetails as Record<string, unknown>).isQuotaExceeded = true;
+		const rateLimited = fakeResponse('resp2', [], { message: 'needle failure' }) as unknown as Record<string, unknown>;
+		(rateLimited.errorDetails as Record<string, unknown>).isRateLimited = true;
 
-		for (const item of [canceled, quota]) {
+		for (const item of [canceled, rateLimited]) {
 			const model = new ChatFindModel(() => [item as unknown as ChatTreeItem]);
 			model.setQuery('needle', { isRegex: false, matchCase: false, wholeWord: false });
 			assert.strictEqual(model.matches.length, 0);

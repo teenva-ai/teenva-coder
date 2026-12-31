@@ -57,7 +57,7 @@ import { IChatTipService } from '../../../browser/chatTipService.js';
 import { ChatSuggestedRequestService } from '../../../browser/sessionObserver/chatSuggestedRequestService.js';
 import { ChatUserInteraction, ChatUserInteractionTimingResult, IChatUserInteractionOptions } from '../../../browser/chatUserInteractionTelemetry.js';
 import { ILanguageModelsService } from '../../../common/languageModels.js';
-import { acceptAndAwaitSentRequest, ChatWidget, computeChatSessionStateIndicatorState, getImmediateSilentSlashCommandPart, IChatWidgetRequestAcceptedEvent, layoutChatWidgetForInputHeight, saveAllBeforeChatSend, shouldShowChatTip, shouldShowChatWelcome, shouldUnlockChatPetQueueOrSteeringMessage, shouldUnlockChatPetRequestRevision } from '../../../browser/widget/chatWidget.js';
+import { acceptAndAwaitSentRequest, ChatWidget, computeChatSessionStateIndicatorState, getImmediateSilentSlashCommandPart, IChatWidgetRequestAcceptedEvent, layoutChatWidgetForInputHeight, saveAllBeforeChatSend, shouldShowChatTip, shouldShowChatWelcome } from '../../../browser/widget/chatWidget.js';
 import { IChatListItemTemplate } from '../../../browser/widget/chatListRenderer.js';
 import { ChatViewPaneTarget, IChatAcceptInputOptions, IChatListItemRendererOptions, IChatScrollAnchor, IChatWidget, IChatWidgetService, IChatWidgetViewModelChangeEvent, IChatWidgetViewOptions } from '../../../browser/chat.js';
 import { ChatInputPart } from '../../../browser/widget/input/chatInputPart.js';
@@ -913,52 +913,6 @@ suite('ChatWidget', () => {
 		};
 	}
 
-	test('shows a request once the chat has it and a page of older history that was read for it has loaded, and holds auto-scroll until then', async () => {
-		const log: string[] = [];
-		const items = [upcastPartial<IChatRequestViewModel>({ id: 'turn-3', message: undefined })];
-		const cursor = observableValue<string | undefined>('cursor', 'page-2');
-		let listed = new Set<object>(items);
-		let holds = 0;
-		const viewModel = upcastPartial<ChatViewModel>({
-			getItems: () => items,
-			model: upcastPartial<IChatModel>({
-				olderHistoryCursor: cursor,
-				loadOlderHistory: async () => {
-					const page = cursor.get();
-					log.push(`load ${page}, holds ${holds}`);
-					items.unshift(upcastPartial<IChatRequestViewModel>({ id: page === 'page-2' ? 'turn-2' : 'turn-1', message: undefined }));
-					// A page arrives in steps, and the transcript refreshes after each.
-					batchHandler.revealPendingRequest();
-					cursor.set(page === 'page-2' ? 'page-1' : undefined, undefined);
-					log.push(`loaded ${page}`);
-				},
-			}),
-		});
-		const widget: ChatWidget = Object.assign(Object.create(ChatWidget.prototype), {
-			_viewModel: viewModel,
-			_visible: observableValue('visible', true),
-			_requestReveal: store.add(new MutableDisposable()),
-			_revealedRequestAutoScrollHold: store.add(new MutableDisposable()),
-			logService: new NullLogService(),
-			listWidget: {
-				hasElement: (item: object) => listed.has(item),
-				refresh: () => { listed = new Set(items); log.push('refresh'); },
-				reveal: (item: IChatRequestViewModel, relativeTop: number) => log.push(`reveal ${item.id} at ${relativeTop}, holds ${holds}`),
-				acquireAutoScrollHold: () => { holds++; return toDisposable(() => holds--); },
-			},
-		});
-		const batchHandler = widget as unknown as { revealPendingRequest(): void };
-
-		widget.revealRequest('turn-1');
-		await timeout(0);
-		await timeout(0);
-
-		assert.deepStrictEqual({ log, holds }, {
-			log: ['load page-2, holds 1', 'loaded page-2', 'load page-1, holds 1', 'loaded page-1', 'refresh', 'reveal turn-1 at 0, holds 0'],
-			holds: 0,
-		});
-	});
-
 	test('forwards sticky scroll DOM state from the list widget', () => {
 		const stickyScrollDomNode = mainWindow.document.createElement('div');
 		const onDidChangeStickyScrollDomNode = store.add(new Emitter<HTMLElement | undefined>()).event;
@@ -978,7 +932,7 @@ suite('ChatWidget', () => {
 	test('does not send a picker fallback over an existing agent host conversation model', () => {
 		const savedModelId = 'agent-host-codex:@provider=openai:future-model';
 		const fallbackModelId = 'agent-host-codex:@provider=vscode-proxy:default-model';
-		const routerModelId = 'agent-host-teenva:model-router:daily';
+		const teenvaModelId = 'agent-host-teenva:saved-daily';
 		const configuration = { thinkingLevel: 'medium' };
 		const scenarios = [
 			{ provider: 'codex', hasRequests: true, intendedModelId: savedModelId },
@@ -986,9 +940,7 @@ suite('ChatWidget', () => {
 			{ provider: 'codex', hasRequests: false, intendedModelId: savedModelId },
 			{ provider: undefined, hasRequests: true, intendedModelId: savedModelId },
 			{ provider: 'codex', hasRequests: true, intendedModelId: undefined },
-			// A model router is picked for each turn, so the turn names it rather than keeping the session's model.
-			{ provider: 'teenva', hasRequests: true, intendedModelId: routerModelId, intendedModelMetadata: { modelRouterRoutes: [] } },
-			{ provider: 'teenva', hasRequests: true, intendedModelId: routerModelId, intendedModelMetadata: {} },
+			{ provider: 'teenva', hasRequests: true, intendedModelId: teenvaModelId, intendedModelMetadata: {} },
 		];
 		const selections = scenarios.map(scenario => {
 			const widget = Object.create(ChatWidget.prototype) as ChatWidget;
@@ -1024,7 +976,6 @@ suite('ChatWidget', () => {
 			selectedFallback,
 			selectedFallback,
 			selectedFallback,
-			{ userSelectedModelId: routerModelId, userSelectedModelConfiguration: configuration },
 			{ userSelectedModelId: undefined, userSelectedModelConfiguration: undefined },
 		]);
 	});
@@ -1542,8 +1493,6 @@ suite('ChatWidget', () => {
 			chatSessionsService: { getChatSessionContribution: () => undefined },
 			welcomePart: store.add(new MutableDisposable()),
 			welcomeMessageContainer: container,
-			welcomeContentContainer: dom.$('.chat-welcome-content'),
-			welcomeContentSpacer: dom.$('.chat-welcome-content-spacer'),
 			instantiationService: {
 				createInstance: (_ctor: object, content: IChatViewWelcomeContent) => {
 					contents.push(content);
@@ -1755,25 +1704,6 @@ suite('ChatWidget', () => {
 			requestedTemplateId: request.id,
 			clickedTemplate: realTemplate,
 		});
-	});
-
-	test('only unlocks request revision for edited user submissions', () => {
-		assert.deepStrictEqual([
-			shouldUnlockChatPetRequestRevision(false, false),
-			shouldUnlockChatPetRequestRevision(false, true),
-			shouldUnlockChatPetRequestRevision(true, false),
-			shouldUnlockChatPetRequestRevision(true, true),
-		], [false, false, false, true]);
-	});
-
-	test('only unlocks queue or steering for queued user submissions', () => {
-		assert.deepStrictEqual([
-			shouldUnlockChatPetQueueOrSteeringMessage(false, undefined),
-			shouldUnlockChatPetQueueOrSteeringMessage(true, undefined),
-			shouldUnlockChatPetQueueOrSteeringMessage(false, ChatRequestQueueKind.Queued),
-			shouldUnlockChatPetQueueOrSteeringMessage(true, ChatRequestQueueKind.Queued),
-			shouldUnlockChatPetQueueOrSteeringMessage(true, ChatRequestQueueKind.Steering),
-		], [false, false, false, true, true]);
 	});
 
 	test('identifies only leading silent execute-immediately slash commands', () => {
@@ -3014,7 +2944,6 @@ suite('ChatWidget - acceptInput submission', () => {
 			dialogService: { value: mockObject<IDialogService>()() },
 			instantiationService: { value: instantiationService },
 			chatTipService: { value: mockObject<IChatTipService>()() },
-			chatPetService: { value: { unlockAchievement: () => { } } },
 			chatAccessibilityService: { value: { acceptRequest: () => { }, acceptResponse: () => { } } },
 			logService: { value: { debug: () => { } } },
 			telemetryService: { value: NullTelemetryService },

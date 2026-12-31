@@ -5,15 +5,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { NoopOTelService } from '../noopOtelService';
-import { resolveOTelConfig } from '../otelConfig';
+import { createDefaultOTelConfig } from '../otelConfig';
 import { SpanStatusCode } from '../otelService';
 
 describe('NoopOTelService', () => {
-	const config = resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' });
+	const config = createDefaultOTelConfig();
 	const service = new NoopOTelService(config);
 
-	it('has disabled config', () => {
-		expect(service.config.enabled).toBe(false);
+	it('has default in-memory capture settings', () => {
+		expect(service.config.captureContent).toBe(false);
+		expect(service.config.captureIdentity).toBe(false);
 	});
 
 	it('startSpan returns a noop handle', () => {

@@ -76,7 +76,7 @@ export interface IInitialProtocolUrls {
 	/**
 	 * The chat session to open in the window that opens for
 	 * the single entry of {@link openables}, as requested by
-	 * the `session` or `copilotCliSession` query parameter.
+	 * the `session` query parameter.
 	 * Only set when exactly one openable was requested so that
 	 * the session never goes to an ambiguous window.
 	 */

@@ -5,7 +5,6 @@
 
 import { Limiter } from '../../../base/common/async.js';
 import { type IAgentSessionMetadata } from '../common/agent.js';
-import { readCodexSessionModel } from '../common/meta/codexSessionModel.js';
 import { ChatOriginKind } from '../common/state/protocol/state.js';
 import { SessionStatus, withMigratedSessionGitHubState, withSessionExternal, withSessionStatusFlag } from '../common/state/sessionState.js';
 import { AGENT_HOST_CATALOG_PAYLOAD_VERSION, decodeAgentHostCatalogPayloadData, reviveAgentHostCatalogData, type AgentHostCatalogRevivedData } from './agentHostCatalogProjection.js';
@@ -146,7 +145,6 @@ export class AgentHostCatalogListReader {
 		status = withSessionStatusFlag(status, SessionStatus.IsArchived, data.isArchived);
 		// Payloads written by earlier versions record the session folder's GitHub state on its own.
 		const meta = withSessionExternal(withMigratedSessionGitHubState(data._meta, data.workingDirectories[0]?.toString()), registered.external);
-		const model = readCodexSessionModel({ _meta: meta });
 		return {
 			session: registered.session,
 			provider: registered.provider,
@@ -160,7 +158,6 @@ export class AgentHostCatalogListReader {
 			workingDirectories: [...data.workingDirectories],
 			changes: data.changes,
 			...(data.origin ? { origin: data.origin } : {}),
-			...(model ? { model } : {}),
 			chats: data.chats.map(chat => ({
 				chat: chat.uri,
 				summary: chat.summary,

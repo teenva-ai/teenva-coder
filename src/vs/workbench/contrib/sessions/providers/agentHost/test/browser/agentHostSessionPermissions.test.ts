@@ -13,51 +13,31 @@ suite('AgentHostSessionPermissions', () => {
 
 	test('captures exact native permissions without silently changing unknown values', () => {
 		assert.deepStrictEqual({
-			claude: getAgentHostSessionPermissionId('claude', { schema: { type: 'object', properties: {} }, values: { permissionMode: 'acceptEdits' } }),
-			codex: getAgentHostSessionPermissionId('codex', { schema: { type: 'object', properties: {} }, values: { 'codex.permissionsPreset': 'auto-review' } }),
-			unknown: getAgentHostSessionPermissionId('conforming-host', { schema: { type: 'object', properties: {} }, values: {} }),
-			native: getAgentHostSessionPermissionId('conforming-host', {
+			unknown: getAgentHostSessionPermissionId({ schema: { type: 'object', properties: {} }, values: {} }),
+			native: getAgentHostSessionPermissionId({
 				schema: { type: 'object', properties: { approvalMode: { type: 'string', title: 'Approval', enum: ['manual', 'allow-all'] } } },
 				values: { approvalMode: 'allow-all' },
 			}),
-		}, { claude: 'acceptEdits', codex: 'auto-review', unknown: undefined, native: 'autoApprove' });
+		}, { unknown: undefined, native: 'autoApprove' });
 	});
 
 	test('exposes exact provider choices and maps allow-all permissions without bypassing policy', () => {
 		assert.deepStrictEqual({
 			copilotOptions: getAgentHostSessionPermissionOptions('teenva', false, true).map(option => ({ id: option.id, label: option.label, default: option.isDefault, allowAll: option.isAllowAll, comparisonModeId: option.comparisonModeId })),
-			claudeOptions: getAgentHostSessionPermissionOptions('claude', false, true).map(option => ({ id: option.id, label: option.label, default: option.isDefault, allowAll: option.isAllowAll, comparisonModeId: option.comparisonModeId })),
-			codexOptions: getAgentHostSessionPermissionOptions('codex', false, true).map(option => ({ id: option.id, label: option.label, default: option.isDefault, allowAll: option.isAllowAll, comparisonModeId: option.comparisonModeId })),
 			copilotDefault: getAgentHostSessionPermissionConfig('teenva', 'default', false, true),
 			copilotAllowAll: getAgentHostSessionPermissionConfig('teenva', 'autoApprove', false, true),
 			copilotAssisted: getAgentHostSessionPermissionConfig('teenva', 'assisted', false, true),
-			claudeAllowAll: getAgentHostSessionPermissionConfig('claude', 'bypassPermissions', false, true),
-			codexAllowAll: getAgentHostSessionPermissionConfig('codex', 'full-access', false, true),
 			policyRestricted: getAgentHostSessionPermissionConfig('teenva', 'autoApprove', true, true),
-			unknownPermission: getAgentHostSessionPermissionConfig('codex', 'future', false, true),
+			unknownPermission: getAgentHostSessionPermissionConfig('teenva', 'future', false, true),
 		}, {
 			copilotOptions: [
 				{ id: 'default', label: 'Manual permissions', default: true, allowAll: undefined, comparisonModeId: undefined },
 				{ id: 'assisted', label: 'Assisted permissions', default: undefined, allowAll: undefined, comparisonModeId: undefined },
 				{ id: 'autoApprove', label: 'Allow all', default: undefined, allowAll: true, comparisonModeId: undefined },
 			],
-			claudeOptions: [
-				{ id: 'default', label: 'Ask Before Edits', default: true, allowAll: undefined, comparisonModeId: undefined },
-				{ id: 'acceptEdits', label: 'Edit Automatically', default: undefined, allowAll: undefined, comparisonModeId: undefined },
-				{ id: 'plan', label: 'Plan Mode', default: undefined, allowAll: undefined, comparisonModeId: undefined },
-				{ id: 'auto', label: 'Auto Mode', default: undefined, allowAll: undefined, comparisonModeId: undefined },
-				{ id: 'bypassPermissions', label: 'Bypass Permissions', default: undefined, allowAll: true, comparisonModeId: undefined },
-			],
-			codexOptions: [
-				{ id: 'default', label: 'Default Permissions', default: true, allowAll: undefined, comparisonModeId: undefined },
-				{ id: 'auto-review', label: 'Auto-Review', default: undefined, allowAll: undefined, comparisonModeId: undefined },
-				{ id: 'full-access', label: 'Full Access', default: undefined, allowAll: true, comparisonModeId: undefined },
-			],
 			copilotDefault: { mode: 'interactive', autoApprove: 'default' },
 			copilotAllowAll: { mode: 'interactive', autoApprove: 'autoApprove' },
 			copilotAssisted: { mode: 'interactive', autoApprove: 'assisted' },
-			claudeAllowAll: { permissionMode: 'bypassPermissions' },
-			codexAllowAll: { mode: 'interactive', 'codex.permissionsPreset': 'full-access' },
 			policyRestricted: undefined,
 			unknownPermission: undefined,
 		});
@@ -76,7 +56,7 @@ suite('AgentHostSessionPermissions', () => {
 				values: { approvalMode: 'allow-all', effectiveApprovalMode: 'assisted', availableApprovalModes: ['manual', 'assisted'] },
 			};
 			assert.deepStrictEqual({
-				current: getAgentHostSessionPermissionId(agentProvider, config),
+				current: getAgentHostSessionPermissionId(config),
 				choices: getAgentHostSessionPermissionOptions(agentProvider, false, true, config).map(option => option.id),
 				manual: getAgentHostSessionPermissionConfig(agentProvider, 'default', false, true, config),
 				assisted: getAgentHostSessionPermissionConfig(agentProvider, 'assisted', false, true, config),
@@ -114,24 +94,4 @@ suite('AgentHostSessionPermissions', () => {
 		}, { readOnly: undefined, malformed: undefined });
 	});
 
-	for (const permission of [
-		{ provider: 'claude', key: 'permissionMode', value: 'acceptEdits' },
-		{ provider: 'codex', key: 'codex.permissionsPreset', value: 'auto-review' },
-	]) {
-		test(`preserves ${permission.provider} native permissions alongside generic approval settings`, () => {
-			const config: ResolveSessionConfigResult = {
-				schema: {
-					type: 'object', properties: {
-						[permission.key]: { type: 'string', title: 'Permissions', enum: ['default', permission.value] },
-						autoApprove: { type: 'string', title: 'Approvals', enum: ['default', 'autoApprove'] },
-					}
-				},
-				values: { [permission.key]: permission.value, autoApprove: 'autoApprove' },
-			};
-			assert.deepStrictEqual({
-				current: getAgentHostSessionPermissionId(permission.provider, config),
-				creation: getAgentHostSessionPermissionConfig(permission.provider, permission.value, false, true, config),
-			}, { current: permission.value, creation: { [permission.key]: permission.value } });
-		});
-	}
 });

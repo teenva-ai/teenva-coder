@@ -42,8 +42,6 @@ import { agentSlashCommandToMarkdown, agentToMarkdown } from './widget/chatConte
 import { IWorkbenchEnvironmentService } from '../../../services/environment/common/environmentService.js';
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
 import { AICustomizationManagementCommands, AICustomizationManagementSection } from './aiCustomization/aiCustomizationManagement.js';
-import { IChatPetService } from './chatPetService.js';
-import { CHAT_PET_BLOBBY_COMMAND_ID } from './chatPetColors.js';
 import { ChatSessionArchiveActionWording, ChatSessionArchiveActionWordingSettingId, getChatSessionArchiveActionWording } from '../../../../platform/chat/common/sessionArchiveActions.js';
 
 export class ChatSlashCommandsContribution extends Disposable {
@@ -63,34 +61,11 @@ export class ChatSlashCommandsContribution extends Disposable {
 		@IAgentHostUntitledProvisionalSessionService agentHostProvisionalService: IAgentHostUntitledProvisionalSessionService,
 		@IAgentHostSessionWorkingDirectoryResolver agentHostWorkingDirectoryResolver: IAgentHostSessionWorkingDirectoryResolver,
 		@IWorkspaceContextService workspaceContextService: IWorkspaceContextService,
-		@IChatPetService chatPetService: IChatPetService,
 		@IWorkbenchEnvironmentService private readonly environmentService: IWorkbenchEnvironmentService,
 		@IAgentHostConnectionsService connectionsService: IAgentHostConnectionsService,
 	) {
 		super();
 
-		this._store.add(slashCommandService.registerSlashCommand({
-			command: 'vscode-pet',
-			detail: nls.localize('vscodePet', "Toggle an interactive Teenva Coder pet (Experimental)"),
-			sortText: 'z3_vscodePet',
-			executeImmediately: true,
-			silent: true,
-			locations: [ChatAgentLocation.Chat]
-		}, async () => {
-			chatPetService.toggle();
-		}));
-		this._register(slashCommandService.registerSlashCommand({
-			command: 'blobby',
-			detail: nls.localize('blobby', "Show Blobby or open its color customization"),
-			sortText: 'z3_blobby',
-			executeImmediately: true,
-			executeDuringRequest: true,
-			silent: true,
-			locations: [ChatAgentLocation.Chat],
-			when: ContextKeyExpr.and(ChatContextKeys.enabled, ChatContextKeys.Setup.hidden.negate()),
-		}, async () => {
-			await commandService.executeCommand(CHAT_PET_BLOBBY_COMMAND_ID);
-		}));
 		const clearCommandRegistration = this._register(new MutableDisposable());
 		const registerClearCommand = () => {
 			const wording = getChatSessionArchiveActionWording(configurationService);

@@ -469,7 +469,7 @@ function projectCopilotModel(model: ModelSelection, vscode: boolean): ModelSelec
 		return model;
 	}
 	const config = { ...model.config };
-	for (const [key, alias] of [['thinkingLevel', 'reasoningEffort'], ['tier', 'autoTier']]) {
+	for (const [key, alias] of [['thinkingLevel', 'reasoningEffort']]) {
 		const source = vscode ? alias : key;
 		const target = vscode ? key : alias;
 		if (Object.hasOwn(config, source)) {
@@ -4328,9 +4328,6 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
 				// VS Code receives one spelling before generic configuration code applies schema defaults.
 				if (properties.thinkingLevel) {
 					delete properties.reasoningEffort;
-				}
-				if (properties.tier) {
-					delete properties.autoTier;
 				}
 				return { ...model, configSchema: { ...model.configSchema, properties } };
 			}),

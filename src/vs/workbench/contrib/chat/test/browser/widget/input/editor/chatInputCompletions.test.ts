@@ -343,18 +343,18 @@ suite('AgentHostInputCompletionsBase', () => {
 
 	test('preserves slash command filter text so Monaco can fuzzy rank it', async () => {
 		const languageFeaturesService = new LanguageFeaturesService();
-		const completions = store.add(new TestAgentHostInputCompletions(languageFeaturesService, new TestChatSessionsService('/vscode-pet'), CompletionItemKind.Text, ['/']));
+		const completions = store.add(new TestAgentHostInputCompletions(languageFeaturesService, new TestChatSessionsService('/clear'), CompletionItemKind.Text, ['/']));
 		store.add(completions.register());
-		const model = store.add(createTextModel('/pet', null, undefined, URI.parse('test:input')));
+		const model = store.add(createTextModel('/cle', null, undefined, URI.parse('test:input')));
 		const provider = languageFeaturesService.completionProvider.ordered(model)[0];
 
 		const result = await provider.provideCompletionItems(model, new Position(1, 5), { triggerKind: CompletionTriggerKind.Invoke }, CancellationToken.None);
 
 		assert.deepStrictEqual(result, {
 			suggestions: [{
-				label: '/vscode-pet',
-				insertText: '/vscode-pet',
-				filterText: '/vscode-pet',
+				label: '/clear',
+				insertText: '/clear',
+				filterText: '/clear',
 				sortText: '000000',
 				range: new Range(1, 5, 1, 5),
 				kind: CompletionItemKind.Text,

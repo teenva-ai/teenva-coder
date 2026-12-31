@@ -12,7 +12,6 @@ import { Extensions, IConfigurationRegistry } from '../../../../platform/configu
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { AccessibleViewRegistry } from '../../../../platform/accessibility/browser/accessibleViewRegistry.js';
 import { IAgentHostTerminalService } from '../../../../workbench/contrib/terminal/browser/agentHostTerminalService.js';
-import { IAquariumService } from '../../../../workbench/contrib/sessions/browser/aquarium.js';
 import { IChatWindowService } from '../../../../workbench/contrib/chatWindow/browser/chatWindow.js';
 import { IWindowCanvasService } from '../../../../workbench/contrib/sessions/browser/windowCanvas.js';
 import { WindowCanvasService } from '../../../../workbench/contrib/sessions/browser/windowCanvasService.js';
@@ -22,7 +21,6 @@ import { MobileKeybindingService } from './mobileKeybindingService.js';
 import { MobileNullAgentHostTerminalService } from './mobileNullAgentHostTerminalService.js';
 import { MobileAgentHostSandboxRepairService } from './mobileAgentHostSandboxRepairService.js';
 import { IAgentHostSandboxRepairService } from '../../../../workbench/contrib/chat/browser/agentSessions/agentHost/agentHostSandboxRepairService.js';
-import { MobileNullAquariumService } from './mobileNullAquariumService.js';
 import { NullChatWindowService } from '../../../../workbench/contrib/chatWindow/browser/nullChatWindowService.js';
 import { MobileQuickInputService } from './mobileQuickInputService.js';
 import { ISessionsListPresentation } from '../../../../workbench/contrib/sessions/browser/sessionsListPresentation.js';
@@ -89,8 +87,6 @@ registerSingleton(IAgentHostTerminalService, MobileNullAgentHostTerminalService,
 // The sandbox warning has no Repair action without a terminal. See MobileAgentHostSandboxRepairService.
 registerSingleton(IAgentHostSandboxRepairService, MobileAgentHostSandboxRepairService, InstantiationType.Delayed);
 
-// The aquarium easter egg does not exist on the phone. See MobileNullAquariumService.
-registerSingleton(IAquariumService, MobileNullAquariumService, InstantiationType.Delayed);
 registerSingleton(IChatWindowService, NullChatWindowService, InstantiationType.Delayed);
 registerSingleton(IWindowCanvasService, WindowCanvasService, InstantiationType.Delayed);
 registerSingleton(ISessionsListPresentation, MobileSessionsListPresentation, InstantiationType.Delayed);

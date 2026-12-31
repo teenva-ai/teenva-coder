@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 /*
- * The notice above a chat input. Five producers - notification, voice and
- * dictation introductions, getting-started tip, sub-session tip - share this
+ * The notice above a chat input. Four producers - notification, dictation
+ * introduction, getting-started tip, sub-session tip - share this
  * frame so the space looks the same whoever is filling it. Producers can still
  * change their own padding or density.
  *
@@ -149,10 +149,9 @@
 
 /*
  * The housing for a device <select> inside a first-run card - the microphone in
- * the dictation card, the microphone in the voice card. The housing draws the
- * surface and the select inside it stays transparent, so there is one border
- * rather than two, while the select keeps its real dropdown, keyboard handling
- * and screen-reader semantics.
+ * the dictation card. The housing draws the surface and the select inside it
+ * stays transparent, so there is one border rather than two, while the select
+ * keeps its real dropdown, keyboard handling and screen-reader semantics.
  */
 .chat-input-notice-picker {
 	position: relative;

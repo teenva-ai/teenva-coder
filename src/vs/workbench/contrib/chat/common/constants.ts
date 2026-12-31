@@ -139,8 +139,6 @@ export enum ChatConfiguration {
 	NotifyWindowOnConfirmation = 'chat.notifyWindowOnConfirmation',
 	NotifyWindowOnResponseReceived = 'chat.notifyWindowOnResponseReceived',
 	ChatViewSessionsEnabled = 'chat.viewSessions.enabled',
-	SessionSyncEnabled = 'chat.sessionSync.enabled',
-	SessionSyncExcludeRepositories = 'chat.sessionSync.excludeRepositories',
 	ChatViewSessionsGrouping = 'chat.viewSessions.grouping',
 	ChatViewSessionsOrientation = 'chat.viewSessions.orientation',
 	ChatViewSessionsOpenChatIn = 'chat.viewSessions.openChatIn',
@@ -166,7 +164,6 @@ export enum ChatConfiguration {
 	ReviewInDiffEditor = 'chat.editing.reviewInDiffEditor',
 	EditorWorkingSetEnabled = 'chat.editor.workingSet.enabled',
 	GrowthNotificationEnabled = 'chat.growthNotification.enabled',
-	ChatClosedPromoNotification = 'chat.closedPromoNotification',
 	TitleBarSignInEnabled = 'chat.titleBar.signIn.enabled',
 	WelcomePageSignInEnabled = 'chat.welcomePage.signIn.enabled',
 	WelcomePageSignInStyle = 'chat.welcomePage.signIn.style',
@@ -240,11 +237,6 @@ export function getCopilotHarnessIntroductionMode(configurationService: IConfigu
 	return mode === CopilotHarnessIntroductionMode.NewSession || mode === CopilotHarnessIntroductionMode.AfterRequest
 		? mode
 		: CopilotHarnessIntroductionMode.Off;
-}
-
-export const enum ChatClosedPromoNotification {
-	None = 'none',
-	CopilotIconPopup = 'copilotIconPopup',
 }
 
 /** How the Welcome page asks signed-out users to sign in with GitHub. */
@@ -871,8 +863,6 @@ function getVisibleNonLocalEditorChatSessionTypes(
 }
 
 export const MANAGE_CHAT_COMMAND_ID = 'workbench.action.chat.manage';
-/** The editor that lists model routers, which opens beside the Language Models editor. {@link MANAGE_CHAT_COMMAND_ID} takes it to show that one of the two. */
-export const MODEL_ROUTERS_EDITOR_ID = 'workbench.editor.modelRouters';
 export const CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID = 'workbench.action.chat.openAgentHostChat';
 export { CHAT_SUBAGENT_RESOURCE_QUERY_PARAM, getAgentHostSessionResource } from '../../../../platform/agentHost/common/agentHostSessionIdentity.js';
 

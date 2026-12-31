@@ -16,24 +16,11 @@ export const START_BUILTIN_GROUPING_AFTER_TOOL_COUNT = 20; // Lower bound above 
  */
 export const TRIM_THRESHOLD = HARD_TOOL_LIMIT * 3 / 4; // 96, currently
 
-/**
- * By default we group all MCP/extension tools together. If the number of tools
- * the toolset contains is above this limit, we'll instead categorize tools
- * within the toolset into groups.
- */
-export const GROUP_WITHIN_TOOLSET = HARD_TOOL_LIMIT / 8; // 16, currently
-
 /** Minimum number of tools in a toolset to group, vs always just including them individually. */
 export const MIN_TOOLSET_SIZE_TO_GROUP = 2;
 
-/** Number of tool embedding matches to include. */
-export const NUM_EMBED_MATCHED_TOOLS = 10;
-
 /** Maximum number of tools and groups that will be presented to the LLM when all collapsed. */
-export const TOOLS_AND_GROUPS_LIMIT = HARD_TOOL_LIMIT - NUM_EMBED_MATCHED_TOOLS - 30;
+export const TOOLS_AND_GROUPS_LIMIT = HARD_TOOL_LIMIT - 40;
 
 /** Maximum visible fallback-tree frontier after replacing one collapsed group. */
 export const FALLBACK_TREE_FRONTIER_LIMIT = HARD_TOOL_LIMIT - TOOLS_AND_GROUPS_LIMIT + 1;
-
-/** Maximum number of groups to process in a single LLM request for bulk description. */
-export const MAX_GROUPS_PER_CHUNK = 16;

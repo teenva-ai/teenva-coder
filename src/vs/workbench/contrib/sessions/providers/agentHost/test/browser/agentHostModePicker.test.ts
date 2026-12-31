@@ -34,7 +34,6 @@ import { NullOpenerService } from '../../../../../../../platform/opener/test/com
 import { IStorageService } from '../../../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../../../platform/telemetry/common/telemetry.js';
 import { NullTelemetryService } from '../../../../../../../platform/telemetry/common/telemetryUtils.js';
-import { IChatPetService } from '../../../../../chat/browser/chatPetService.js';
 import { IChatPhoneInputPresenter } from '../../../../../chat/browser/widget/input/chatPhoneInputPresenter.js';
 import { resetShownWarnings } from '../../../../../chat/common/chatPermissionWarnings.js';
 import { ChatConfiguration, ChatPermissionLevel } from '../../../../../chat/common/constants.js';
@@ -199,7 +198,6 @@ suite('AgentHostModePicker', () => {
 				return undefined;
 			},
 		});
-		instantiationService.stub(IChatPetService, { unlockAchievement: () => false });
 		instantiationService.stub(IChatPhoneInputPresenter, { enabled: phone });
 		instantiationService.stub(IWorkbenchEnvironmentService, { remoteAuthority: undefined });
 		instantiationService.stub(IAgentHostEnablementService, { enabled: constObservable(true), managedSandboxEnforced, managedSandboxAllowsBypass: constObservable(false) });

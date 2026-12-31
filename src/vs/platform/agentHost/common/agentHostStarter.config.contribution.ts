@@ -76,7 +76,6 @@ import { computerUseConfigurationProperties } from './computerUseConfiguration.j
 import { chatMoveConfigurationProperties } from './chatMoveConfiguration.js';
 import { titleGenerationConfigurationProperties } from './titleGenerationConfiguration.js';
 import { isAhpJsonlLoggingEnabled } from './ahpJsonlLogger.js';
-import { MODEL_ROUTER_DEFAULT_DECISION_MODEL, ModelRouterDecisionModelConfigKey, ModelRouterDecisionModelSettingId, ModelRouterEnabledConfigKey, ModelRouterEnabledSettingId } from './modelRouterConfig.js';
 
 // Settings consumed by the agent host starter (`electronAgentHostStarter.ts`
 // and `nodeAgentHostStarter.ts`) to populate the spawned agent host process's
@@ -300,22 +299,6 @@ configurationRegistry.registerConfiguration({
 			experiment: { mode: 'auto' },
 			agentHost: { key: AgentHostMarkdownPlanRichLinksEnabledConfigKey },
 		},
-		[ModelRouterEnabledSettingId]: {
-			type: 'boolean',
-			markdownDescription: nls.localize('chat.copilot.modelRouter.enabled', "When enabled, Teenva AI in Agent Host sessions offers each model router in `~/.agents/model-routers/` and `~/.copilot/model-routers/` as a model. A router picks a model for each turn from the routes you write. The routers on this machine are also registered with the remote agent hosts that Teenva Coder connects to directly, such as over SSH, a tunnel, WSL or a dev container, so that sessions there offer them too. Every client connected to such a host can read the text of a registered router. Routers are not registered with a machine reached through GitHub Environments, which offers the routers in its own folders. The built-in `model-router` skill can write and check routers."),
-			default: false,
-			scope: ConfigurationScope.APPLICATION,
-			tags: ['preview', 'advanced', 'experimental'],
-			agentHost: { key: ModelRouterEnabledConfigKey },
-		},
-		[ModelRouterDecisionModelSettingId]: {
-			type: 'string',
-			markdownDescription: nls.localize('chat.copilot.modelRouter.decisionModel', "The id of the Teenva AI decision model that picks a model router's route for each turn, such as `{0}` or `{1}`. The model must be one your account can use; otherwise routers use their first route. Empty uses the default decision model. Requires `#{2}#`.", MODEL_ROUTER_DEFAULT_DECISION_MODEL, 'microsoft-decision-1-1', ModelRouterEnabledSettingId),
-			default: MODEL_ROUTER_DEFAULT_DECISION_MODEL,
-			scope: ConfigurationScope.APPLICATION,
-			tags: ['preview', 'advanced', 'experimental'],
-			agentHost: { key: ModelRouterDecisionModelConfigKey },
-		},
 		[AgentHostOverlapProviderPreparationSettingId]: {
 			type: 'boolean',
 			description: nls.localize('chat.agentHost.experimental.overlapProviderPreparation', "When enabled, agents prepare their session for a new turn, such as starting the runtime session, while the turn-start checkpoint is captured instead of after it. This can shorten the time to the first response, especially on the first turn of a session."),
@@ -423,7 +406,7 @@ configurationRegistry.registerConfiguration({
 		},
 		[AgentHostMcpToolRoutingEnabledSettingId]: {
 			type: 'boolean',
-			description: nls.localize('chat.agentHost.experimental.mcpToolRouting', "When enabled and tool search is available, agent-host sessions offer routing tools for configured MCP servers and Connectors, using server names and cached MCP tool metadata to discover relevant servers. Selecting a routing tool can request authentication and waits for the server's current tools. Connector-owned servers do not show proactive sign-in hints when this setting is enabled. Other servers without routing tools retain proactive sign-in hints. Newly created sessions pick up changes to this setting."),
+			description: nls.localize('chat.agentHost.experimental.mcpToolRouting', "When enabled and tool search is available, agent-host sessions offer routing tools for configured MCP servers, using server names and cached MCP tool metadata to discover relevant servers. Selecting a routing tool can request authentication and waits for the server's current tools. Other servers without routing tools retain proactive sign-in hints. Newly created sessions pick up changes to this setting."),
 			default: true,
 			tags: ['experimental', 'advanced'],
 			experiment: { mode: 'auto' },
@@ -489,8 +472,6 @@ configurationRegistry.registerConfiguration({
 			default: false,
 			scope: ConfigurationScope.APPLICATION,
 			tags: ['experimental', 'advanced'],
-			// Owns `CopilotOtelEnabled`; the agent-chat setting `teenva.agent.chat.otel.enabled`
-			// attaches to it via a `policyReference` in the extension's package.json.
 			policy: {
 				name: 'CopilotOtelEnabled',
 				category: PolicyCategory.InteractiveSession,

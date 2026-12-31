@@ -11,7 +11,6 @@ import { URI } from '../../../../../base/common/uri.js';
 import { createDecorator } from '../../../../instantiation/common/instantiation.js';
 import { ILogService } from '../../../../log/common/log.js';
 import { AgentHostResumeSessionsAfterRestartConfigKey, AgentHostResumeSessionsMode, platformRootSchema, resumesSessionsAfterShutdown } from '../../../common/agentHostSchema.js';
-import { isModelRouterModelId, withRoutedModel } from '../../../common/modelRouter.js';
 import { ActionType, type ActionEnvelope, type ChatAction } from '../../../common/state/sessionActions.js';
 import { chatSummaryFromState, getErrorResponsePart, SessionStatus, TurnState, type ModelSelection, type URI as ProtocolURI } from '../../../common/state/sessionState.js';
 import { IAgentConfigurationService } from '../../agentConfigurationService.js';
@@ -227,11 +226,11 @@ export class AgentHostResumeAfterRestart extends Disposable implements IAgentHos
 		return { session, chat, provider, ...(model ? { model } : {}) };
 	}
 
-	/** The model the working chat runs on: its turn's, or else its provider's, since a model router is not a model. */
+	/** The model the working chat runs on: its turn's, or else its provider's. */
 	private _getChatModel(session: ProtocolURI, chat: ProtocolURI): ModelSelection | undefined {
 		const state = this._stateManager.getChatState(chat);
 		const requested = state?.activeTurn?.message.model;
-		if (requested && !isModelRouterModelId(requested.id)) {
+		if (requested) {
 			return requested;
 		}
 		let providerModel: ModelSelection | undefined;
@@ -240,7 +239,7 @@ export class AgentHostResumeAfterRestart extends Disposable implements IAgentHos
 		} catch (error) {
 			this._logService.warn(`[AgentHostResumeAfterRestart] Failed to read the model of ${chat}: ${toErrorMessage(error)}`);
 		}
-		return providerModel ?? (state && withRoutedModel(state, requested));
+		return providerModel;
 	}
 
 	private _takeRecordedChats(): readonly IResumeAfterRestartChat[] {

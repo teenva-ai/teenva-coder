@@ -6,10 +6,8 @@
 import type { LanguageModelToolInformation } from 'vscode';
 
 export const VIRTUAL_TOOL_NAME_PREFIX = 'activate_';
-export const EMBEDDINGS_GROUP_NAME = VIRTUAL_TOOL_NAME_PREFIX + 'embeddings';
 
 export interface IVirtualToolMetadata {
-	wasEmbeddingsMatched?: boolean;
 	wasExpandedByDefault?: boolean;
 	canBeCollapsed?: boolean;
 	possiblePrefix?: string;
@@ -40,7 +38,6 @@ export class VirtualTool {
 		this.isExpanded = other.isExpanded;
 		this.metadata.wasExpandedByDefault = other.metadata.wasExpandedByDefault;
 		this.metadata.canBeCollapsed = other.metadata.canBeCollapsed;
-		this.metadata.wasEmbeddingsMatched = other.metadata.wasEmbeddingsMatched;
 		this.lastUsedOnTurn = other.lastUsedOnTurn;
 	}
 

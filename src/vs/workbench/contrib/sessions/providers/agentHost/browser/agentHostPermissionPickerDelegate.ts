@@ -14,8 +14,6 @@ import { IAgentHostEnablementService } from '../../../../../../platform/agentHos
 import { AgentHostCustomTerminalToolEnabledSettingId } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
 import { SessionConfigKey } from '../../../../../../platform/agentHost/common/sessionConfigKeys.js';
 import { getAvailableSessionApprovalValues, getEffectiveSessionApprovalValue, getSessionApprovalProperty, isSessionConfigWritable, getWithheldSessionApprovalValues, readSessionApprovalLevel, writeSessionApprovalLevel } from '../../../../../../platform/agentHost/common/sessionConfigProperties.js';
-import { narrowClaudePermissionMode } from '../../../../../../platform/agentHost/common/claudeSessionConfigKeys.js';
-import { narrowCodexPermissionsPreset } from '../../../../../../platform/agentHost/common/codexSessionConfigKeys.js';
 import { SessionConfigPropertySchema } from '../../../../../../platform/agentHost/common/state/protocol/commands.js';
 import { ChatConfiguration, ChatPermissionLevel, isChatPermissionLevel } from '../../../../chat/common/constants.js';
 import { disableGlobalAutoApproveForPermissionSelection, isApprovalLevelDisabledByKnownPolicy, isAutoApprovePolicyRestricted } from '../../../../chat/common/agentHostConfigPolicy.js';
@@ -33,9 +31,6 @@ import { CopilotCLISessionType } from './baseAgentHostSessionsProvider.js';
 import { IChatPhoneInputPresenter } from '../../../../chat/browser/widget/input/chatPhoneInputPresenter.js';
 import { IWorkbenchEnvironmentService } from '../../../../../services/environment/common/environmentService.js';
 import { equalsUnavailablePermissionLevels, isWellKnownAutoApproveSchema, isWellKnownModeSchema, IUnavailablePermissionLevel, shouldCombineModeAndPermissions } from '../../../../chat/browser/agentSessions/agentHost/agentHostModePickerPresentation.js';
-
-const REQUIRED_PERMISSION_MODE_VALUE = 'default';
-const REQUIRED_CODEX_APPROVALS_VALUE = 'default';
 
 export { isWellKnownAutoApproveSchema, isWellKnownModeSchema };
 
@@ -322,37 +317,4 @@ export class AgentHostPermissionPickerDelegate extends Disposable implements IPe
 
 export function isWellKnownModeValue(schema: SessionConfigPropertySchema, value: string): boolean {
 	return isWellKnownModeSchema(schema) && schema.enum!.some(candidate => String(candidate) === value);
-}
-
-/**
- * Returns `true` when a `permissionMode` session-config property uses the
- * Claude SDK's well-known permission-mode value set and includes `default`.
- */
-export function isWellKnownClaudePermissionModeSchema(schema: SessionConfigPropertySchema): boolean {
-	if (schema.type !== 'string' || !Array.isArray(schema.enum) || schema.enum.length === 0) {
-		return false;
-	}
-	if (!schema.enum.includes(REQUIRED_PERMISSION_MODE_VALUE)) {
-		return false;
-	}
-	return schema.enum.every(value => narrowClaudePermissionMode(value) !== undefined);
-}
-
-/**
- * Returns `true` when a `codex.permissionsPreset` session-config property uses
- * the Codex permissions-preset value set and includes `default`.
- *
- * Codex collapses its three security axes (sandbox × approval policy ×
- * approvals reviewer) into a single user-facing preset; this guard lets the
- * dedicated {@link AgentHostCodexApprovalsPicker} claim the property while the
- * generic per-property picker stands down.
- */
-export function isWellKnownCodexApprovalsSchema(schema: SessionConfigPropertySchema): boolean {
-	if (schema.type !== 'string' || !Array.isArray(schema.enum) || schema.enum.length === 0) {
-		return false;
-	}
-	if (!schema.enum.includes(REQUIRED_CODEX_APPROVALS_VALUE)) {
-		return false;
-	}
-	return schema.enum.every(value => narrowCodexPermissionsPreset(value) !== undefined);
 }

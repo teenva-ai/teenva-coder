@@ -65,7 +65,6 @@ import { ISharedWebContentExtractorService } from '../../../../../../platform/we
 import { reviveChatDraft, serializeChatDraft } from '../../../common/attachments/chatDraft.js';
 import { ILogService, NullLogService } from '../../../../../../platform/log/common/log.js';
 import { IMcpGalleryManifestService } from '../../../../../../platform/mcp/common/mcpGalleryManifest.js';
-import { NullManagedSettingsService } from '../../../../../../platform/policy/common/copilotManagedSettings.js';
 import { ConfigurationTarget, IConfigurationService, type IConfigurationValue } from '../../../../../../platform/configuration/common/configuration.js';
 import { ContextKeyService } from '../../../../../../platform/contextkey/browser/contextKeyService.js';
 import { ContextKeyExpr, IContextKeyService, type ContextKeyValue } from '../../../../../../platform/contextkey/common/contextkey.js';
@@ -74,7 +73,6 @@ import { TERMINAL_AUTO_APPROVE_SETTING_ID, URL_AUTO_APPROVE_SETTING_ID } from '.
 import { permissionGrantOptionId, PermissionGrantScope } from '../../../../../../platform/agentHost/common/permissionRules.js';
 import { SAVE_SANDBOX_PATH, SAVE_SESSION_SANDBOX_PATH, SAVE_WORKSPACE_SANDBOX_PATH } from '../../../../../../platform/agentHost/common/sandboxPathGrant.js';
 import { readAgentPermissionResponseMeta } from '../../../../../../platform/agentHost/common/meta/agentPermissionResponseMeta.js';
-import { withMcpServerConnectorNameMeta } from '../../../../../../platform/agentHost/common/meta/mcpCustomizationMeta.js';
 import { AgentSandboxSettingId } from '../../../../../../platform/sandbox/common/settings.js';
 import { ChatHookFilesLocationsSettingId, type IChatSensitiveEditLocation } from '../../../../../../platform/chat/common/chatSettings.js';
 import { AgentHostProtocolClient } from '../../../../../../platform/agentHost/browser/agentHostProtocolClient.js';
@@ -111,7 +109,7 @@ import { ActionType, AuthRequiredReason, isSessionAction, isChatAction, Notifica
 import { chatToolCallComplete, chatToolCallReady, chatToolCallStart, chatTurnComplete, chatTurnStarted } from '../../../../../../platform/agentHost/test/common/chatActionBuilders.js';
 import { AhpErrorCodes, AHP_AUTH_REQUIRED, AHP_NOT_FOUND, JsonRpcErrorCodes, ProtocolError, type DispatchActionParams, type IStateSnapshot, type JsonRpcRequest, type ProtocolMessage } from '../../../../../../platform/agentHost/common/state/sessionProtocol.js';
 import { BackgroundWorkKind, ChatInteractivity, ConfirmationOptionKind, CustomizationEnablementKind, CustomizationType, McpAuthRequiredReason, McpServerStatus, SessionInputRequestKind, SessionOriginKind, type AgentCustomization, type ChatInputAnswer, type ChatInputRequest, type ClientPluginCustomization, type ProtectedResourceMetadata, type SessionActiveClient, type ToolDefinition, type Turn, type UsageInfo } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
-import { ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputQuestionKind, ChatInputResponseKind, ChatOriginKind, SessionLifecycle, SessionStatus, TurnState, ToolCallStatus, ToolCallCancellationReason, ToolCallConfirmationReason, ToolCallContributorKind, ToolCallRiskAssessmentKind, ToolCallRiskAssessmentStatus, createSessionState, createChatState, createDefaultChatSummary, createErrorResponsePart, buildChatUri, buildDefaultChatUri, parseChatUri, isAhpChatChannel, createActiveTurn, isAhpRootChannel, PolicyState, ResponsePartKind, ROOT_STATE_URI, StateComponents, buildSubagentChatUri, buildSubagentSessionUri, ToolResultContentType, MessageAttachmentKind, MessageKind, PendingMessageKind, withMessageRequestHiddenFromTranscript, withFolderScopeGitState, withSessionGitState, withSessionMultiRootMetadata, SESSION_META_EHCLI_ADOPTABLE_KEY, SESSION_META_EHCLI_ADOPTED_KEY, type SessionState, type SessionSummary, type ChatState, type ISessionWithDefaultChat, RootState, type ToolCallState, type AgentInfo, type Message, type MessageAttachment, type MessageChatAttachment, type IModelRoutedInfo, type ResponsePart } from '../../../../../../platform/agentHost/common/state/sessionState.js';
+import { ChatInputAnswerState, ChatInputAnswerValueKind, ChatInputQuestionKind, ChatInputResponseKind, ChatOriginKind, SessionLifecycle, SessionStatus, TurnState, ToolCallStatus, ToolCallCancellationReason, ToolCallConfirmationReason, ToolCallContributorKind, ToolCallRiskAssessmentKind, ToolCallRiskAssessmentStatus, createSessionState, createChatState, createDefaultChatSummary, createErrorResponsePart, buildChatUri, buildDefaultChatUri, parseChatUri, isAhpChatChannel, createActiveTurn, isAhpRootChannel, PolicyState, ResponsePartKind, ROOT_STATE_URI, StateComponents, buildSubagentChatUri, buildSubagentSessionUri, ToolResultContentType, MessageAttachmentKind, MessageKind, PendingMessageKind, withMessageRequestHiddenFromTranscript, withFolderScopeGitState, withSessionGitState, withSessionMultiRootMetadata, SESSION_META_EHCLI_ADOPTABLE_KEY, SESSION_META_EHCLI_ADOPTED_KEY, type SessionState, type SessionSummary, type ChatState, type ISessionWithDefaultChat, RootState, type ToolCallState, type AgentInfo, type Message, type MessageAttachment, type MessageChatAttachment } from '../../../../../../platform/agentHost/common/state/sessionState.js';
 import { CompletionItemKind as AhpCompletionItemKind, type CreateChatParams, type InitializeResult } from '../../../../../../platform/agentHost/common/state/protocol/commands.js';
 import { sessionReducer, chatReducer } from '../../../../../../platform/agentHost/common/state/sessionReducers.js';
 import { IDefaultAccountService } from '../../../../../../platform/defaultAccount/common/defaultAccount.js';
@@ -132,7 +130,6 @@ import { ChatEntitlement, IChatEntitlementService } from '../../../../../service
 import { IChatAgentData, IChatAgentImplementation, IChatAgentRequest, IChatAgentResult, IChatAgentService } from '../../../common/participants/chatAgents.js';
 import { CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID, CHAT_SUBAGENT_RESOURCE_QUERY_PARAM, ChatAIDisabledSettingId, ChatAgentLocation, ChatConfiguration, ChatModeKind, ChatPermissionLevel } from '../../../common/constants.js';
 import { migrateLegacyTerminalToolSpecificData } from '../../../common/chat.js';
-import { autoModeRoutingTitle } from '../../../common/chatAutoModeExplainability.js';
 import { ChatErrorLevel, ChatRequestQueueKind, ElicitationState, IChatService, IRemotePendingRequest, IChatMarkdownContent, IChatMcpAuthenticationRequired, IChatProgress, IChatSubagentToolInvocationData, IChatTerminalToolInvocationData, IChatToolInputInvocationData, IChatToolInvocation, IChatToolInvocationSerialized, IChatUsage, ToolConfirmKind, type IChatPlanReviewResult, type IChatResponseErrorDetails } from '../../../common/chatService/chatService.js';
 import { IChatDebugService } from '../../../common/chatDebugService.js';
 import { IChatEditingService, IChatEditingSession, IChatEditingSessionProvider } from '../../../common/editing/chatEditingService.js';
@@ -3170,7 +3167,7 @@ suite('AgentHostChatContribution', () => {
 				});
 			});
 		}
-		for (const config of [{ thinkingLevel: 'low', contextSize: 272_000, tier: 'efficiency' }, { reasoningEffort: 'low', contextTier: 'long_context', autoTier: 'fast' }, { contextTier: 'default' }, { contextTier: 'long_context' }]) {
+		for (const config of [{ thinkingLevel: 'low', contextSize: 272_000 }, { reasoningEffort: 'low', contextTier: 'long_context' }, { contextTier: 'default' }, { contextTier: 'long_context' }]) {
 			test(`model config uses its advertised keys on Message.model: ${JSON.stringify(config)}`, async () => {
 				const models = new Map([['agent-host-copilot:auto', upcastPartial<ILanguageModelChatMetadata>({ id: 'auto', name: 'Auto' })]]);
 				const { startRequest } = await openWireSession({ languageModels: models });
@@ -5207,11 +5204,8 @@ suite('AgentHostChatContribution', () => {
 				const configurationStore = disposables.add(new ChatModelConfigurationStore(
 					() => 'chat.modelConfiguration.panel.agent-host-copilot',
 					() => false,
-					constObservable(false),
 					instantiationService.get(ILanguageModelsService),
 					instantiationService.get(IStorageService),
-					new NullManagedSettingsService(),
-					new NullLogService(),
 				));
 				const intent = new IntendedModelSlot();
 				const syncInput = (): void => inputModel.setState({
@@ -6136,9 +6130,9 @@ suite('AgentHostChatContribution', () => {
 				const defaultChat = buildDefaultChatUri(backendSession.toString());
 				agentHostService.sessionStates.set(backendSession.toString(), { ...sessionState, defaultChat, chats: [{ resource: defaultChat, title: sessionState.title, status: sessionState.status, modifiedAt: new Date().toISOString(), origin: { kind: ChatOriginKind.User }, provider }] });
 				const { inputModel, inputState } = createDraftInputModel({ attachments: [], mode: { id: 'agent', kind: ChatModeKind.Agent }, selectedModel: undefined, inputText: '', selections: [], contrib: {} });
-				// The model the chat is meant to run on is not offered for now, as a model router that its window has yet to register again.
-				const router = { identifier: `${vendor}:model-router:daily`, metadata: upcastPartial<ILanguageModelChatMetadata>({ id: 'model-router:daily', name: 'Daily' }) };
-				Object.defineProperty(inputModel, 'intendedModel', { value: { modelId: router.identifier, model: router, reason: ModelSelectionReason.SessionRestore, configuration: { effort: 'low' }, configurationIsTransient: true } });
+				// The model the chat is meant to run on is not offered for now.
+				const saved = { identifier: `${vendor}:saved-daily`, metadata: upcastPartial<ILanguageModelChatMetadata>({ id: 'saved-daily', name: 'Daily' }) };
+				Object.defineProperty(inputModel, 'intendedModel', { value: { modelId: saved.identifier, model: saved, reason: ModelSelectionReason.SessionRestore, configuration: { effort: 'low' }, configurationIsTransient: true } });
 				let turns = 1;
 				chatService.setSession(sessionResource, upcastPartial<IChatModel>({
 					sessionResource,
@@ -6160,11 +6154,11 @@ suite('AgentHostChatContribution', () => {
 				inputModel.setState({ ...standIn, inputText: 'first' });
 				await timeout(500);
 				// The host's draft, as after a reconnect, names the model the chat is meant to run on: the input is told so, not left with the one it shows.
-				fireRemoteDraft(agentHostService, backendSession, { text: 'from the host', origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' } });
+				fireRemoteDraft(agentHostService, backendSession, { text: 'from the host', origin: { kind: MessageKind.User }, model: { id: 'saved-daily' } });
 				const whileStandInShows = read();
 				// An input that holds the chat's model keeps the settings it has.
-				inputModel.setState({ selectedModel: router, modelConfiguration: { effort: 'medium' }, modelConfigurationIsTransient: false });
-				fireRemoteDraft(agentHostService, backendSession, { text: 'from the host again', origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' } });
+				inputModel.setState({ selectedModel: saved, modelConfiguration: { effort: 'medium' }, modelConfigurationIsTransient: false });
+				fireRemoteDraft(agentHostService, backendSession, { text: 'from the host again', origin: { kind: MessageKind.User }, model: { id: 'saved-daily' } });
 				const whileItsModelShows = read();
 				// A draft of the chat's model, which the user chose, names it as the host does while it is not offered.
 				inputModel.setState({ inputText: 'chosen', selectedModelReason: ModelSelectionReason.UserSelection });
@@ -6176,10 +6170,10 @@ suite('AgentHostChatContribution', () => {
 				};
 			};
 			const expected = (vendor: string) => ({
-				drafts: ['next: model-router:daily {"effort":"low"}', 'first: fallback {"effort":"high"}', 'chosen: model-router:daily {"effort":"medium"}'],
+				drafts: ['next: saved-daily {"effort":"low"}', 'first: fallback {"effort":"high"}', 'chosen: saved-daily {"effort":"medium"}'],
 				// The model with its own settings, not those of the one the input shows.
-				whileStandInShows: { model: `${vendor}:model-router:daily`, configuration: { effort: 'low' }, transient: true },
-				whileItsModelShows: { model: `${vendor}:model-router:daily`, configuration: { effort: 'medium' }, transient: false },
+				whileStandInShows: { model: `${vendor}:saved-daily`, configuration: { effort: 'low' }, transient: true },
+				whileItsModelShows: { model: `${vendor}:saved-daily`, configuration: { effort: 'medium' }, transient: false },
 			});
 
 			assert.deepStrictEqual({ ownAgent: await run('copilot'), otherAgent: await run('claude') }, { ownAgent: expected('agent-host-copilot'), otherAgent: expected('agent-host-claude') });
@@ -11596,179 +11590,6 @@ suite('AgentHostChatContribution', () => {
 			]);
 		}));
 
-		test('a model router row that is picking a model settles when its router keeps the chat\'s pick', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-			const languageModels = new Map<string, ILanguageModelChatMetadata>([
-				['agent-host-copilot:model-router:daily', upcastPartial<ILanguageModelChatMetadata>({ name: 'Daily Driver' })],
-				['agent-host-copilot:gpt-5.4-mini', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.4 mini' })],
-			]);
-			const { sessionHandler, agentHostService, chatAgentService } = createContribution(disposables, { languageModels });
-			const { turnPromise, collected, session, turnId, fire } = await startTurn(sessionHandler, agentHostService, chatAgentService, disposables, {
-				userSelectedModelId: 'agent-host-copilot:model-router:daily',
-			});
-
-			// No earlier turn says this router already picked for the chat, so the row is already showing when the kept pick arrives.
-			fire({
-				type: 'chat/usage',
-				session,
-				turnId,
-				usage: { _meta: { modelRouted: { router: 'daily', chosenModel: 'gpt-5.4-mini', kept: true, firstTurnOnly: true } } },
-			} as ChatAction);
-			fire({ type: 'chat/turnComplete', endedAt: '2025-01-01T00:00:00.000Z', session, turnId } as ChatAction);
-			await turnPromise;
-
-			assert.deepStrictEqual(collected.flat().flatMap(part => part.kind === 'autoModeResolution' ? [[part.router, part.resolved?.name, part.kept]] : []), [
-				['Daily Driver', undefined, undefined],
-				['daily', 'GPT-5.4 mini', true],
-			]);
-		}));
-
-		test('a model router\'s row opens the chat that holds its decisions, and the decision gets no row of its own', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-			const languageModels = new Map<string, ILanguageModelChatMetadata>([
-				['agent-host-copilot:model-router:daily', upcastPartial<ILanguageModelChatMetadata>({ name: 'Daily Driver' })],
-				['agent-host-copilot:gpt-5.4-mini', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.4 mini' })],
-			]);
-			const { sessionHandler, agentHostService, chatAgentService } = createContribution(disposables, { languageModels });
-			const { turnPromise, collected, session, turnId, fire } = await startTurn(sessionHandler, agentHostService, chatAgentService, disposables, {
-				userSelectedModelId: 'agent-host-copilot:model-router:daily',
-			});
-			const decisionChat = buildSubagentChatUri(session.toString(), 'decisions');
-
-			fire({ type: 'chat/usage', session, turnId, usage: { _meta: { modelRouted: { router: 'daily', chosenModel: 'gpt-5.4-mini' } } } } as ChatAction);
-			fire({ type: 'chat/toolCallStart', session, turnId, toolCallId: 'decision', toolName: 'model_router_decision', displayName: 'Model Router Decision', _meta: { toolKind: 'modelRouterDecision', subagentChatUri: decisionChat, 'vscode.subagentChatTurnId': 'decision-turn' } } as ChatAction);
-			fire({ type: 'chat/turnComplete', endedAt: '2025-01-01T00:00:00.000Z', session, turnId } as ChatAction);
-			await turnPromise;
-
-			assert.deepStrictEqual(collected.flat().flatMap((part): unknown[] => part.kind === 'autoModeResolution' ? [[autoModeRoutingTitle(part), part.decisionChat, part.decisionRequestId]] : part.kind === 'toolInvocation' ? [part.toolCallId] : []), [
-				['Daily Driver picking a model', undefined, undefined],
-				['daily picked GPT-5.4 mini', undefined, undefined],
-				['daily picked GPT-5.4 mini', decisionChat, 'decision-turn'],
-			]);
-		}));
-
-		test('a restored model router turn opens its decisions chat while the host has one, also when it stayed as it was', async () => {
-			const languageModels = new Map<string, ILanguageModelChatMetadata>([
-				['agent-host-copilot:model-router:daily', upcastPartial<ILanguageModelChatMetadata>({ name: 'Daily Driver' })],
-				['agent-host-copilot:gpt-5.4-mini', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.4 mini' })],
-			]);
-			const { sessionHandler, agentHostService } = createContribution(disposables, { languageModels });
-			const backend = AgentSession.uri('copilot', 'routed-decisions');
-			const defaultChat = buildDefaultChatUri(backend.toString());
-			const decisionChat = buildSubagentChatUri(backend.toString(), 'decisions');
-			const summary: SessionSummary = {
-				resource: backend.toString(), provider: 'copilot', title: 'Routed', status: SessionStatus.Idle,
-				createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
-			};
-			const main = createDefaultChatSummary(summary, defaultChat);
-			agentHostService.sessionStates.set(backend.toString(), { ...createSessionState(summary), lifecycle: SessionLifecycle.Ready, defaultChat, chats: [main] });
-			const decision: ResponsePart = {
-				kind: ResponsePartKind.ToolCall,
-				toolCall: {
-					status: ToolCallStatus.Completed, toolCallId: 'decision', toolName: 'model_router_decision', displayName: 'Model Router Decision', invocationMessage: 'daily: Stayed on gpt-5.4-mini',
-					confirmed: ToolCallConfirmationReason.NotNeeded, success: true, pastTenseMessage: 'daily: Stayed on gpt-5.4-mini',
-					_meta: { toolKind: 'modelRouterDecision', subagentChatUri: decisionChat },
-				},
-			};
-			const routedTurn = (id: string, modelRouted: IModelRoutedInfo, responseParts: ResponsePart[]): Turn => ({
-				id, state: TurnState.Complete, message: { text: id, origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' } }, responseParts,
-				usage: { inputTokens: 1, outputTokens: 1, _meta: { modelRouted } },
-			});
-			agentHostService.chatStates.set(defaultChat, {
-				...createChatState(main),
-				turns: [
-					routedTurn('picked', { router: 'daily', chosenModel: 'gpt-5.4-mini' }, []),
-					routedTurn('asked-and-stayed', { router: 'daily', chosenModel: 'gpt-5.4-mini', kept: true }, [decision]),
-					// A host that restarted has the routing of a turn, and no longer its decisions.
-					routedTurn('stayed', { router: 'daily', chosenModel: 'gpt-5.4-mini', kept: true }, []),
-				],
-			});
-			const session = disposables.add(await sessionHandler.provideChatSessionContent(URI.from({ scheme: 'agent-host-copilot', path: backend.path }), CancellationToken.None));
-
-			assert.deepStrictEqual(session.history.flatMap(item => item.type === 'response' ? [item.parts.flatMap((part): unknown[] => part.kind === 'autoModeResolution' ? [[autoModeRoutingTitle(part), part.decisionChat]] : part.kind === 'toolInvocationSerialized' ? [part.toolCallId] : [])] : []), [
-				[['daily picked GPT-5.4 mini', undefined]],
-				[['daily stayed on GPT-5.4 mini', decisionChat]],
-				[],
-			]);
-		});
-
-		test('a chat on a model router shows its pick and what changed since, not the turns that stayed as they were', async () => {
-			const languageModels = new Map<string, ILanguageModelChatMetadata>([
-				['agent-host-copilot:model-router:daily', upcastPartial<ILanguageModelChatMetadata>({ name: 'Daily Driver' })],
-				['agent-host-copilot:gpt-5.4-mini', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.4 mini' })],
-				['agent-host-copilot:gpt-5.5', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.5' })],
-			]);
-			const { sessionHandler, agentHostService } = createContribution(disposables, { languageModels });
-			const backend = AgentSession.uri('copilot', 'routed');
-			const defaultChat = buildDefaultChatUri(backend.toString());
-			const summary: SessionSummary = {
-				resource: backend.toString(), provider: 'copilot', title: 'Routed', status: SessionStatus.Idle,
-				createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
-			};
-			const main = createDefaultChatSummary(summary, defaultChat);
-			agentHostService.sessionStates.set(backend.toString(), { ...createSessionState(summary), lifecycle: SessionLifecycle.Ready, defaultChat, chats: [main] });
-			// The router moves a chat when the work changes, so it routes every turn.
-			const routedTurn = (id: string, modelRouted: IModelRoutedInfo): Turn => ({
-				id, state: TurnState.Complete, message: { text: id, origin: { kind: MessageKind.User }, model: { id: 'model-router:daily' } }, responseParts: [],
-				usage: { inputTokens: 1, outputTokens: 1, _meta: { modelRouted } },
-			});
-			agentHostService.chatStates.set(defaultChat, {
-				...createChatState(main),
-				turns: [
-					routedTurn('picked', { router: 'daily', chosenModel: 'gpt-5.4-mini', effort: 'low' }),
-					routedTurn('stayed', { router: 'daily', chosenModel: 'gpt-5.4-mini', effort: 'low', kept: true }),
-					routedTurn('stayed-with-more-effort', { router: 'daily', chosenModel: 'gpt-5.4-mini', effort: 'high', kept: true }),
-					routedTurn('moved', { router: 'daily', chosenModel: 'gpt-5.5', effort: 'high', switchedFrom: 'gpt-5.4-mini' }),
-					routedTurn('stayed-again', { router: 'daily', chosenModel: 'gpt-5.5', effort: 'high', kept: true }),
-					// The chat keeps its route, and the route now runs on another model.
-					routedTurn('route-on-another-model', { router: 'daily', chosenModel: 'gpt-5.4-mini', effort: 'high', kept: true }),
-					// A turn without an effort runs on the model's default.
-					routedTurn('stayed-on-default-effort', { router: 'daily', chosenModel: 'gpt-5.4-mini', kept: true }),
-					routedTurn('stayed-with-an-effort-again', { router: 'daily', chosenModel: 'gpt-5.4-mini', effort: 'medium', kept: true }),
-				],
-			});
-			const session = disposables.add(await sessionHandler.provideChatSessionContent(URI.from({ scheme: 'agent-host-copilot', path: backend.path }), CancellationToken.None));
-
-			assert.deepStrictEqual(session.history.flatMap(item => item.type === 'response' ? [item.parts.flatMap(part => part.kind === 'autoModeResolution' ? [autoModeRoutingTitle(part)] : [])] : []), [
-				['daily picked GPT-5.4 mini \u00b7 Low effort'],
-				[],
-				['daily changed effort from Low to High'],
-				['daily switched from GPT-5.4 mini to GPT-5.5 \u00b7 High effort'],
-				[],
-				['daily switched from GPT-5.5 to GPT-5.4 mini \u00b7 High effort'],
-				['daily changed effort from High to the model\'s default'],
-				['daily changed effort from the model\'s default to Medium'],
-			]);
-		});
-
-		test('Copilot Fusion routing shows only the resolved part', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-			const languageModels = new Map<string, ILanguageModelChatMetadata>([
-				['agent-host-copilot:auto', upcastPartial<ILanguageModelChatMetadata>({ name: 'Copilot Fusion', autoModelFusion: true })],
-				['agent-host-copilot:gpt-5.4-mini', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.4 mini' })],
-			]);
-			const reason = 'Copilot Fusion selected GPT-5.4 mini since the task has low complexity.';
-			const runTurn = async (routed: boolean) => {
-				const { sessionHandler, agentHostService, chatAgentService } = createContribution(disposables, { languageModels });
-				const { turnPromise, collected, session, turnId, fire } = await startTurn(sessionHandler, agentHostService, chatAgentService, disposables, {
-					userSelectedModelId: 'agent-host-copilot:auto',
-				});
-				if (routed) {
-					fire({
-						type: 'chat/usage',
-						session,
-						turnId,
-						usage: { model: 'gpt-5.4-mini', _meta: { autoModeResolved: { chosenModel: 'gpt-5.4-mini', selectionReason: reason } } },
-					} as ChatAction);
-				}
-				fire({ type: 'chat/turnComplete', endedAt: '2025-01-01T00:00:00.000Z', session, turnId } as ChatAction);
-				await turnPromise;
-				return collected.flat().filter(part => part.kind === 'autoModeResolution');
-			};
-
-			assert.deepStrictEqual({ standard: await runTurn(true), highOrMax: await runTurn(false) }, {
-				standard: [{ kind: 'autoModeResolution', resolved: { id: 'gpt-5.4-mini', name: 'GPT-5.4 mini', reason }, fusion: true }],
-				highOrMax: [],
-			});
-		}));
-
 		test('Auto routing does not show an unresolved part for a host-handled slash command', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
 			const languageModels = new Map<string, ILanguageModelChatMetadata>([
 				['agent-host-copilot:auto', upcastPartial<ILanguageModelChatMetadata>({ name: 'Auto' })],
@@ -11982,47 +11803,6 @@ suite('AgentHostChatContribution', () => {
 				}, {
 					details: 'Opus 4.7', credits: undefined, inputTokens: 100, outputTokens: 20,
 				});
-			}));
-		}
-
-		for (const cancelled of [false, true]) {
-			test(`Fusion response footer keeps the selected workflow model (cancelled: ${cancelled})`, () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-				const languageModels = new Map<string, ILanguageModelChatMetadata>([
-					['agent-host-copilot:hydrafusion', upcastPartial<ILanguageModelChatMetadata>({ name: 'Copilot Fusion High' })],
-					['agent-host-copilot:gpt-5.6-sol', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.6 Sol' })],
-				]);
-				const { sessionHandler, agentHostService, chatAgentService } = createContribution(disposables, { languageModels, provider: 'teenva' });
-				const cts = disposables.add(new CancellationTokenSource());
-				const { turnPromise, session, turnId, fire, collected } = await startTurn(sessionHandler, agentHostService, chatAgentService, disposables, {
-					userSelectedModelId: 'agent-host-copilot:hydrafusion', cancellationToken: cts.token,
-				});
-				fire({ type: 'chat/usage', session, turnId, usage: { model: 'gpt-5.6-sol', inputTokens: 100, outputTokens: 20, _meta: { copilotUsage: { totalNanoAiu: 15_500_000_000 } } } } as ChatAction);
-				if (cancelled) {
-					cts.cancel();
-				} else {
-					fire({ type: 'chat/turnComplete', endedAt: '2025-01-01T00:00:00.000Z', session, turnId } as ChatAction);
-				}
-				const result = await turnPromise;
-				const usage = collected.flat().findLast(part => part.kind === 'usage');
-				assert.deepStrictEqual({
-					details: result.details, actualModelId: usage?.actualModelId, credits: usage?.copilotCredits,
-				}, {
-					details: 'Copilot Fusion High • 15.5 credits', actualModelId: 'agent-host-copilot:gpt-5.6-sol', credits: 15.5,
-				});
-			}));
-		}
-
-		for (const cost of [undefined, 2]) {
-			test(`Fusion footer uses registered model metadata and preserves pricing (cost: ${cost})`, () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-				const languageModels = new Map<string, ILanguageModelChatMetadata>([
-					['agent-host-copilot:hydrafusion', upcastPartial<ILanguageModelChatMetadata>({ name: 'HydraFusion Preview', pricing: '2x', multiplierNumeric: 2 })],
-					['agent-host-copilot:gpt-5.6-sol', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.6 Sol', pricing: '1x', multiplierNumeric: 1 })],
-				]);
-				const { sessionHandler, agentHostService, chatAgentService } = createContribution(disposables, { languageModels, provider: 'teenva' });
-				const { turnPromise, session, turnId, fire } = await startTurn(sessionHandler, agentHostService, chatAgentService, disposables, { userSelectedModelId: 'agent-host-copilot:hydrafusion' });
-				fire({ type: 'chat/usage', session, turnId, usage: { model: 'gpt-5.6-sol', inputTokens: 100, _meta: cost === undefined ? {} : { copilotUsage: { totalNanoAiu: cost * 1_000_000_000 } } } } as ChatAction);
-				fire({ type: 'chat/turnComplete', endedAt: '2025-01-01T00:00:00.000Z', session, turnId } as ChatAction);
-				assert.strictEqual((await turnPromise).details, cost === undefined ? 'HydraFusion Preview · 2x' : 'HydraFusion Preview • 2 credits');
 			}));
 		}
 
@@ -12265,37 +12045,6 @@ suite('AgentHostChatContribution', () => {
 				credits: 5.0,
 				modelId: 'agent-host-copilot:openrouter/amazon/nova-micro-v1',
 				modelName: 'OpenRouter/Amazon: Nova Micro 1.0',
-			});
-		}));
-
-		test('Fusion repeated ready events update the same phase presentation without creating a child chat', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-			const { sessionHandler, agentHostService, chatAgentService } = createContribution(disposables);
-			const { turnPromise, collected, session, turnId, fire } = await startTurn(sessionHandler, agentHostService, chatAgentService, disposables);
-			const toolCallId = 'fusion:workflow:primary';
-			const metadata = (model: string, status: string, progressMessage?: string) => ({
-				toolKind: 'fusionPhase', subagentDescription: 'Main pass', progressMessage,
-				fusionPhase: { fusionId: 'workflow', phaseId: 'primary', model, status, startedAt: 1000 },
-			});
-			fire({ type: 'chat/toolCallStart', session, turnId, toolCallId, toolName: 'hydrafusion_phase', displayName: 'Main pass', _meta: metadata('model-a', 'running') } as ChatAction);
-			fire({ type: 'chat/toolCallReady', session, turnId, toolCallId, invocationMessage: 'Main pass', confirmed: 'not-needed', _meta: metadata('model-a', 'running', 'Generating output') } as ChatAction);
-			await timeout(10);
-			const phaseInvocation = () => collected.flat().filter((part): part is IChatToolInvocation => part.kind === 'toolInvocation').find(part => part.toolCallId === toolCallId);
-			const initial = phaseInvocation();
-			const firstModel = initial?.toolSpecificData?.kind === 'subagent' ? initial.toolSpecificData.modelName : undefined;
-			fire({ type: 'chat/toolCallReady', session, turnId, toolCallId, invocationMessage: 'Main pass', confirmed: 'not-needed', _meta: metadata('model-b', 'running', 'Running a tool') } as ChatAction);
-			await timeout(10);
-			const switched = phaseInvocation();
-			const switchedData = switched?.toolSpecificData?.kind === 'subagent' ? switched.toolSpecificData : undefined;
-			const running = { model: switchedData?.modelName, activity: switchedData?.activityDescription, chat: switchedData?.chatResource };
-			fire({ type: 'chat/toolCallComplete', session, turnId, toolCallId, result: { success: true, pastTenseMessage: 'Main pass completed', content: [] }, _meta: metadata('model-b', 'succeeded') } as ChatAction);
-			fire({ type: 'chat/turnComplete', session, turnId, endedAt: '2025-01-01T00:00:00.000Z' } as ChatAction);
-			await turnPromise;
-			assert.deepStrictEqual({
-				firstModel, running, sameInvocation: !!initial && initial === switched,
-				completed: phaseInvocation()?.state.get().type,
-			}, {
-				firstModel: 'model-a', running: { model: 'model-b', activity: 'Running a tool', chat: undefined },
-				sameInvocation: true, completed: IChatToolInvocation.StateKind.Completed,
 			});
 		}));
 
@@ -16099,115 +15848,6 @@ suite('AgentHostChatContribution', () => {
 			});
 		}
 
-		test('usage hover names unpublished HydraFusion token totals as Copilot Fusion only for Copilot CLI', async () => {
-			const modelTotals = async (provider: string) => {
-				const { sessionHandler, agentHostService } = createContribution(disposables, { languageModels: new Map(), provider });
-				const sessionUri = AgentSession.uri(provider, 'sess-fusion-usage-hover');
-				agentHostService.sessionStates.set(sessionUri.toString(), {
-					...createSessionState({
-						resource: sessionUri.toString(), provider, title: 'Test',
-						status: SessionStatus.Idle, createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
-					}),
-					lifecycle: SessionLifecycle.Ready,
-					turns: [{
-						id: 'fusion',
-						message: { text: 'Request', origin: { kind: MessageKind.User }, model: { id: 'hydrafusion-max' } },
-						responseParts: [],
-						usage: {
-							model: 'hydrafusion-max', inputTokens: 100, outputTokens: 20,
-							_meta: { turnTokenTotals: [{ model: 'hydrafusion-max', inputTokens: 100, cachedTokens: 0, outputTokens: 20 }] },
-						},
-						state: TurnState.Complete,
-					}],
-				});
-				const session = await sessionHandler.provideChatSessionContent(URI.from({ scheme: 'agent-host-copilot', path: '/sess-fusion-usage-hover' }), CancellationToken.None);
-				disposables.add(toDisposable(() => session.dispose()));
-				const response = session.history.find(item => item.type === 'response');
-				const usage = response?.type === 'response' ? response.parts.find((part): part is IChatUsage => part.kind === 'usage') : undefined;
-				return usage?.modelTotals?.map(total => total.model);
-			};
-			assert.deepStrictEqual({ copilotCli: await modelTotals('teenva'), other: await modelTotals('claude') }, {
-				copilotCli: ['Copilot Fusion Max'],
-				other: ['hydrafusion-max'],
-			});
-		});
-
-		test('restored Fusion response footers keep their workflow label independently of other turns, only for Copilot CLI', async () => {
-			const footers = async (provider: string) => {
-				const languageModels = new Map<string, ILanguageModelChatMetadata>([
-					['agent-host-copilot:gpt-5.6-sol', upcastPartial<ILanguageModelChatMetadata>({ name: 'GPT-5.6 Sol' })],
-				]);
-				const { sessionHandler, agentHostService } = createContribution(disposables, { languageModels, provider });
-				const sessionUri = AgentSession.uri(provider, 'sess-fusion-footers');
-				const usage = { model: 'gpt-5.6-sol', inputTokens: 100, outputTokens: 20, _meta: { copilotUsage: { totalNanoAiu: 15_500_000_000 } } };
-				const fusionMessage = { text: 'Fusion request', origin: { kind: MessageKind.User }, model: { id: 'hydrafusion' } } as const;
-				agentHostService.sessionStates.set(sessionUri.toString(), {
-					...createSessionState({
-						resource: sessionUri.toString(), provider, title: 'Test',
-						status: SessionStatus.Idle, createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
-					}),
-					lifecycle: SessionLifecycle.Ready,
-					turns: [
-						{ id: 'fusion', message: fusionMessage, responseParts: [], usage, state: TurnState.Complete },
-						{ id: 'ordinary', message: { ...fusionMessage, model: { id: 'gpt-5.6-sol' } }, responseParts: [], usage, state: TurnState.Complete },
-						{ id: 'max', message: { ...fusionMessage, model: { id: 'hydrafusion-max' } }, responseParts: [], usage, state: TurnState.Complete },
-					],
-					activeTurn: { id: 'active-fusion', startedAt: '2025-01-01T00:00:00.000Z', message: fusionMessage, responseParts: [], usage },
-				});
-				const session = await sessionHandler.provideChatSessionContent(URI.from({ scheme: 'agent-host-copilot', path: '/sess-fusion-footers' }), CancellationToken.None);
-				disposables.add(toDisposable(() => session.dispose()));
-				return {
-					details: session.history.filter(item => item.type === 'response').map(item => item.details),
-					activeActualModel: session.progressObs?.get().find(part => part.kind === 'usage')?.actualModelId,
-				};
-			};
-			assert.deepStrictEqual({ copilotCli: await footers('teenva'), other: await footers('claude') }, {
-				copilotCli: {
-					details: ['Copilot Fusion High • 15.5 credits', 'GPT-5.6 Sol • 15.5 credits', 'Copilot Fusion Max • 15.5 credits', 'Copilot Fusion High • 15.5 credits'],
-					activeActualModel: 'agent-host-copilot:gpt-5.6-sol',
-				},
-				other: {
-					details: ['GPT-5.6 Sol • 15.5 credits', 'GPT-5.6 Sol • 15.5 credits', 'GPT-5.6 Sol • 15.5 credits', 'GPT-5.6 Sol • 15.5 credits'],
-					activeActualModel: 'agent-host-copilot:gpt-5.6-sol',
-				},
-			});
-		});
-
-		test('Fusion response footers name the Fusion tier they ran as', async () => {
-			const footers = async () => {
-				const languageModels = new Map<string, ILanguageModelChatMetadata>([
-					['agent-host-copilot:auto', upcastPartial<ILanguageModelChatMetadata>({
-						name: 'Copilot Fusion', autoModelFusion: true,
-						configurationSchema: {
-							properties: {
-								tier: { type: 'string', enum: ['balance', 'hydrafusion', 'hydrafusion-max'], enumItemLabels: ['Standard', 'High', 'Max'] },
-							},
-						},
-						autoModelProviderTiers: true,
-					})],
-				]);
-				const { sessionHandler, agentHostService } = createContribution(disposables, { languageModels, provider: 'teenva' });
-				const sessionUri = AgentSession.uri('teenva', 'sess-fusion-footers');
-				const usage = { model: 'gpt-5.6-sol', inputTokens: 100, outputTokens: 20, _meta: { copilotUsage: { totalNanoAiu: 15_500_000_000 } } };
-				const message = (model: string) => ({ text: 'Fusion request', origin: { kind: MessageKind.User }, model: { id: model } } as const);
-				agentHostService.sessionStates.set(sessionUri.toString(), {
-					...createSessionState({
-						resource: sessionUri.toString(), provider: 'teenva', title: 'Test',
-						status: SessionStatus.Idle, createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString(),
-					}),
-					lifecycle: SessionLifecycle.Ready,
-					turns: [
-						{ id: 'max', message: message('hydrafusion-max'), responseParts: [], usage, state: TurnState.Complete },
-						{ id: 'balance', message: message('hydrafusion'), responseParts: [], usage, state: TurnState.Complete },
-					],
-				});
-				const session = await sessionHandler.provideChatSessionContent(URI.from({ scheme: 'agent-host-copilot', path: '/sess-fusion-footers' }), CancellationToken.None);
-				disposables.add(toDisposable(() => session.dispose()));
-				return session.history.filter(item => item.type === 'response').map(item => item.details);
-			};
-			assert.deepStrictEqual(await footers(), ['Copilot Fusion Max • 15.5 credits', 'Copilot Fusion High • 15.5 credits']);
-		});
-
 		test('restored Copilot turns reporting the same bare model id are each attributed to the model they selected', async () => {
 			const { sessionHandler, agentHostService } = createContribution(disposables, { ...createClashingByokLanguageModelTestData('gpt-6-luna', 'gpt-6-luna'), provider: 'teenva' });
 			const sessionUri = AgentSession.uri('teenva', 'sess-byok-clash');
@@ -17807,69 +17447,6 @@ suite('AgentHostChatContribution', () => {
 				assert.strictEqual(termData.terminalCommandOutput?.text, 'file1\r\nfile2');
 				assert.strictEqual(termData.terminalCommandState?.exitCode, 0);
 			}
-		});
-
-		test('names a subagent billed to an unpublished HydraFusion model as Copilot Fusion only for Copilot CLI', async () => {
-			const subagentModelName = async (provider: string) => {
-				const { sessionHandler, agentHostService } = createContribution(disposables, { languageModels: new Map(), provider });
-				const sessionUri = AgentSession.uri(provider, 'subagent-unpublished-fusion');
-				const defaultChatUri = buildDefaultChatUri(sessionUri.toString());
-				const childChatUri = buildSubagentChatUri(sessionUri.toString(), 'tc-subagent');
-				const summary = { resource: sessionUri.toString(), provider, title: 'Test', status: SessionStatus.Idle, createdAt: new Date().toISOString(), modifiedAt: new Date().toISOString() };
-				agentHostService.sessionStates.set(sessionUri.toString(), {
-					...createSessionState(summary),
-					lifecycle: SessionLifecycle.Ready,
-					defaultChat: defaultChatUri,
-					chats: [{
-						resource: childChatUri,
-						title: 'Research',
-						status: SessionStatus.InProgress,
-						modifiedAt: new Date().toISOString(),
-						origin: { kind: ChatOriginKind.Tool, chat: defaultChatUri, toolCallId: 'tc-subagent' },
-						interactivity: ChatInteractivity.ReadOnly,
-					}],
-					turns: [{
-						id: 'turn-1',
-						message: { text: 'research', origin: { kind: MessageKind.User } },
-						state: TurnState.Complete,
-						responseParts: [{
-							kind: ResponsePartKind.ToolCall,
-							toolCall: {
-								status: ToolCallStatus.Completed,
-								toolCallId: 'tc-subagent',
-								toolName: 'task',
-								displayName: 'Delegating task',
-								invocationMessage: 'Delegating task',
-								confirmed: ToolCallConfirmationReason.NotNeeded,
-								success: true,
-								content: [{ type: ToolResultContentType.Subagent, resource: buildSubagentSessionUri(sessionUri.toString(), 'tc-subagent'), title: 'Research' }],
-							},
-						}],
-						usage: undefined,
-					}],
-				} as SessionState);
-				agentHostService.sessionStates.set(childChatUri, {
-					...createSessionState({ ...summary, resource: childChatUri, title: 'Research' }),
-					lifecycle: SessionLifecycle.Ready,
-					turns: [],
-					activeTurn: {
-						id: 'child-turn-active',
-						startedAt: '2025-01-01T00:00:00.000Z',
-						message: { text: 'research', origin: { kind: MessageKind.User } },
-						responseParts: [],
-						usage: { model: 'hydrafusion' },
-					},
-				} as SessionState);
-				const chatSession = await sessionHandler.provideChatSessionContent(URI.from({ scheme: 'agent-host-copilot', path: '/subagent-unpublished-fusion' }), CancellationToken.None);
-				disposables.add(toDisposable(() => chatSession.dispose()));
-				const response = chatSession.history[1];
-				const toolPart = response?.type === 'response' ? response.parts[0] as IChatToolInvocation : undefined;
-				return toolPart?.toolSpecificData?.kind === 'subagent' ? toolPart.toolSpecificData.modelName : undefined;
-			};
-			assert.deepStrictEqual({ copilotCli: await subagentModelName('teenva'), other: await subagentModelName('claude') }, {
-				copilotCli: 'Copilot Fusion High',
-				other: 'hydrafusion',
-			});
 		});
 
 		test('restores failed subagent calls from the chat catalog when tool metadata was lost', async () => {
@@ -29107,7 +28684,7 @@ suite('AgentHostChatContribution', () => {
 			}, {
 				running: 0,
 				waiting: 1,
-				serverName: 'Example (Connector)',
+				serverName: 'Example',
 				resolved: 0,
 			});
 		}));
@@ -29216,62 +28793,6 @@ suite('AgentHostChatContribution', () => {
 			const prompts = await runTurn(sessionHandler, agentHostService, chatAgentService, resource, seq, { customizations: [authRequiredCustomization()] });
 			assert.deepStrictEqual(prompts.map(prompt => prompt.servers.read(undefined).map(server => server.id)), [['/mcp-1']]);
 		}));
-
-		for (const routingEnabled of [false, true]) {
-			for (const screenReader of [false, true]) {
-				test(`Connector proactive authentication respects routing=${routingEnabled}, screenReader=${screenReader}`, () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-					const { sessionHandler, agentHostService, chatAgentService, instantiationService } = createContribution(disposables, {
-						configOverrides: { [AgentHostMcpToolRoutingEnabledSettingId]: routingEnabled },
-					});
-					sinon.stub(instantiationService.get(IAccessibilityService), 'isScreenReaderOptimized').returns(screenReader);
-					const notification = new NoOpNotification();
-					const prompt = sinon.stub(instantiationService.get(INotificationService), 'prompt').returns(notification);
-					const resource = URI.from({ scheme: 'agent-host-copilot', path: '/mcp-auth-connector' });
-					const prompts = await runTurn(sessionHandler, agentHostService, chatAgentService, resource, { v: 1 }, {
-						customizations: [{
-							...authRequiredCustomization(),
-							_meta: withMcpServerConnectorNameMeta(undefined, 'workiq'),
-						}],
-					});
-					assert.deepStrictEqual({
-						servers: prompts.map(part => part.servers.read(undefined).map(server => server.id)),
-						notifications: prompt.callCount,
-					}, {
-						servers: !routingEnabled && !screenReader ? [['/mcp-1']] : [],
-						notifications: !routingEnabled && screenReader ? 1 : 0,
-					});
-				}));
-			}
-		}
-
-		for (const screenReader of [false, true]) {
-			test(`withdraws proactive authentication when Connector ownership arrives with screenReader=${screenReader}`, () => runWithFakedTimers({ useFakeTimers: true }, async () => {
-				const { sessionHandler, agentHostService, chatAgentService, instantiationService } = createContribution(disposables, {
-					configOverrides: { [AgentHostMcpToolRoutingEnabledSettingId]: true },
-				});
-				sinon.stub(instantiationService.get(IAccessibilityService), 'isScreenReaderOptimized').returns(screenReader);
-				const notification = new NoOpNotification();
-				const close = sinon.spy(notification, 'close');
-				const prompt = sinon.stub(instantiationService.get(INotificationService), 'prompt').returns(notification);
-				const prompts = await runTurn(sessionHandler, agentHostService, chatAgentService,
-					URI.from({ scheme: 'agent-host-copilot', path: '/mcp-auth-connector-discovered' }), { v: 1 }, {
-					customizations: [authRequiredCustomization()],
-					customizationChanges: [[{
-						...authRequiredCustomization(),
-						_meta: withMcpServerConnectorNameMeta(undefined, 'workiq'),
-					}]],
-				});
-				assert.deepStrictEqual({
-					parts: prompts.map(part => ({ isUsed: part.isUsed, servers: part.servers.read(undefined) })),
-					notifications: prompt.callCount,
-					closed: close.callCount,
-				}, {
-					parts: screenReader ? [] : [{ isUsed: true, servers: [] }],
-					notifications: screenReader ? 1 : 0,
-					closed: screenReader ? 1 : 0,
-				});
-			}));
-		}
 
 		for (const routingServers of [['GitHub MCP'], ['other-server'], [], 'GitHub MCP', ['GitHub MCP', 1]]) {
 			test(`uses actual routing registration for sign-in hints: ${JSON.stringify(routingServers)}`, () => runWithFakedTimers({ useFakeTimers: true }, async () => {

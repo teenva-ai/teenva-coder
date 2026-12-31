@@ -161,7 +161,6 @@ suite('Sessions - New Nested Session composer', () => {
 					folder: trigger().textContent,
 					canPickFolder: trigger().tabIndex === 0,
 					worktreeOffered: !repository.hidden && repositoryControls.visible.get(),
-					petPlatforms: controls.getChatPetPlatformElements().length,
 				};
 			},
 			repositoryState() {
@@ -190,12 +189,12 @@ suite('Sessions - New Nested Session composer', () => {
 			ws: { ...ws.state(), items: ws.shown[0] },
 			wl: { ...wl.state(), items: wl.shown[0] },
 			singleFolder: { ...singleFolder.state(), items: singleFolder.shown[0] },
-			oldHostOrCloud: { visible: oldHostOrCloud.state().visible, worktreeOffered: oldHostOrCloud.state().worktreeOffered, petPlatforms: oldHostOrCloud.state().petPlatforms },
+			oldHostOrCloud: { visible: oldHostOrCloud.state().visible, worktreeOffered: oldHostOrCloud.state().worktreeOffered },
 		}, {
-			ws: { visible: true, folder: 'repo', canPickFolder: true, worktreeOffered: true, petPlatforms: 1, items: ['repo', 'recent', 'Chat', '', 'Browse...', 'Open Folder...'] },
-			wl: { visible: true, folder: 'Chat', canPickFolder: true, worktreeOffered: false, petPlatforms: 1, items: ['recent', 'Chat', '', 'Browse...', 'Open Folder...'] },
-			singleFolder: { visible: true, folder: 'repo', canPickFolder: false, worktreeOffered: true, petPlatforms: 1, items: undefined },
-			oldHostOrCloud: { visible: false, worktreeOffered: false, petPlatforms: 0 },
+			ws: { visible: true, folder: 'repo', canPickFolder: true, worktreeOffered: true, items: ['repo', 'recent', 'Chat', '', 'Browse...', 'Open Folder...'] },
+			wl: { visible: true, folder: 'Chat', canPickFolder: true, worktreeOffered: false, items: ['recent', 'Chat', '', 'Browse...', 'Open Folder...'] },
+			singleFolder: { visible: true, folder: 'repo', canPickFolder: false, worktreeOffered: true, items: undefined },
+			oldHostOrCloud: { visible: false, worktreeOffered: false },
 		});
 	});
 

@@ -21,7 +21,6 @@ import { MarkdownString, type IMarkdownString } from '../../../../../../base/com
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 import { AgentHostAutoReplyAnswer } from '../../../../../../platform/agentHost/common/agentHostSchema.js';
 import type { ChatInputRequestWithPlanReview } from '../../../../../../platform/agentHost/common/agentHostPlanReview.js';
-import { isCopilotHydraFusionModelId } from '../../../../../../platform/agentHost/common/copilotCliConfig.js';
 import { toAgentMessageDelegationMeta } from '../../../../../../platform/agentHost/common/meta/agentMessageDelegationMeta.js';
 import { ChatInputRequestPurpose, withChatInputRequestPurpose } from '../../../../../../platform/agentHost/common/meta/agentChatInputRequestMeta.js';
 import { toToolCallMeta } from '../../../../../../platform/agentHost/common/meta/agentToolCallMeta.js';
@@ -30,7 +29,7 @@ import { buildOpenSessionLinkUri, parseOpenSessionLinkChatId, parseOpenSessionLi
 import { toAgentMergeMessageMeta } from '../../../../../../platform/agentHost/common/meta/agentMergeMessageMeta.js';
 import { AgentHostArtifactNoticeMetaKey, AgentHostArtifactRequestMetaKey, AgentHostArtifactRunMetaKey } from '../../../../../../platform/agentHost/common/meta/agentHostArtifactIntegrationMeta.js';
 import { createTestArtifactRequestPresentation } from '../../../../../../platform/artifactIntegrations/test/common/artifactIntegrationTestUtils.js';
-import { AgentHookOutcome, AgentSystemNotificationKind, AgentSystemNotificationSeverity, AgentSystemNotificationWorkspaceKind, toAgentSystemNotificationMeta, type IAgentModelRouterDecisionMeta, type ModelRouterDecisionReason } from '../../../../../../platform/agentHost/common/meta/agentSystemNotificationMeta.js';
+import { AgentHookOutcome, AgentSystemNotificationKind, AgentSystemNotificationSeverity, AgentSystemNotificationWorkspaceKind, toAgentSystemNotificationMeta } from '../../../../../../platform/agentHost/common/meta/agentSystemNotificationMeta.js';
 import { toAgentWorkspaceContinuationMessageMeta } from '../../../../../../platform/agentHost/common/meta/agentWorkspaceContinuationMeta.js';
 import { getComputerUseActivationAnswers, withComputerUseActivationCard, withComputerUseSetupCard } from '../../../../../../platform/agentHost/common/meta/computerUse.js';
 import { createShellAuthenticationRequest } from '../../../../../../platform/agentHost/common/meta/agentShellAuthenticationMeta.js';
@@ -45,7 +44,7 @@ import { ChatTranscriptContextAttachmentDisplayKind, IChatRequestTranscriptConte
 import { ChatRequestOriginKind } from '../../../common/chatRequestOrigin.js';
 import { ElicitationState, IChatToolInvocation, IChatToolInvocationSerialized, ToolConfirmKind, type IChatMarkdownContent, type IChatPlanReviewResult, type IChatProgress, type IChatTerminalToolInvocationData, type IChatThinkingPart, type IChatToolInputInvocationData, type IChatUsage } from '../../../common/chatService/chatService.js';
 import { isToolResultInputOutputDetails, type IToolResultInputOutputDetails, ToolDataSource, ToolInvocationPresentation } from '../../../common/tools/languageModelToolsService.js';
-import { appendToolOutput, modelRouterDecisionToCommands, turnsToHistory as rawTurnsToHistory, activeTurnToProgress as rawActiveTurnToProgress, completedToolCallToEditParts, completedToolCallToSerialized, containsAutomaticReplyAnswer, createInputRequestCarousel, createShellAuthenticationCarousel, getAgentHostActivityProgressId, systemNotificationToChatPart, messageAttachmentsToVariableData, shouldObserveSubagentChat, toolCallStateToInvocation as rawToolCallStateToInvocation, toolCallStateToPreparedInvocation as rawToolCallStateToPreparedInvocation, toolCallStateToStreamingInvocation, finalizeToolInvocation as rawFinalizeToolInvocation, isModelRouterPickSettled, previousModelRouted, updateRunningToolSpecificData as rawUpdateRunningToolSpecificData, updateStreamingToolInvocation, usageInfoToAutoModeResolution, usageInfoToChatUsage, usageInfoToQuotas, formatTurnResponseDetails, rewriteAgentHostLinkTarget, rewriteMarkdownLinks, turnToResultMetadata, type TurnModelLookup } from '../../../browser/agentSessions/agentHost/stateToProgressAdapter.js';
+import { appendToolOutput, turnsToHistory as rawTurnsToHistory, activeTurnToProgress as rawActiveTurnToProgress, completedToolCallToEditParts, completedToolCallToSerialized, containsAutomaticReplyAnswer, createInputRequestCarousel, createShellAuthenticationCarousel, systemNotificationToChatPart, messageAttachmentsToVariableData, shouldObserveSubagentChat, toolCallStateToInvocation as rawToolCallStateToInvocation, toolCallStateToPreparedInvocation as rawToolCallStateToPreparedInvocation, toolCallStateToStreamingInvocation, finalizeToolInvocation as rawFinalizeToolInvocation, updateRunningToolSpecificData as rawUpdateRunningToolSpecificData, updateStreamingToolInvocation, usageInfoToAutoModeResolution, usageInfoToChatUsage, usageInfoToQuotas, formatTurnResponseDetails, rewriteAgentHostLinkTarget, rewriteMarkdownLinks, turnToResultMetadata, type TurnModelLookup } from '../../../browser/agentSessions/agentHost/stateToProgressAdapter.js';
 import { getQuotaReset } from '../../../../../services/chat/common/chatEntitlementService.js';
 import { AGENT_HOST_RETRY_MANAGED_PLUGINS_COMMAND_ID } from '../../../browser/agentSessions/agentHost/agentHostManagedPluginRetry.js';
 import { getGitHubIssueOrPullRequestAttachments } from '../../../browser/widget/input/editor/chatPasteProviders.js';
@@ -132,11 +131,7 @@ function makeLookup(prefix: string, displayNames: Record<string, string>, fallba
 			return r ? `${prefix}${r}` : undefined;
 		},
 		toModelDisplayName: raw => displayNames[raw],
-		isFusionModel: raw => isCopilotHydraFusionModelId(raw),
-		toResponseDetails: (raw, usage, responseModelId) => {
-			if (responseModelId) {
-				return formatTurnResponseDetails({ name: displayNames[responseModelId] ?? 'HydraFusion' }, undefined, usage);
-			}
+		toResponseDetails: (raw) => {
 			const r = resolveRaw(raw);
 			return r ? displayNames[r] : undefined;
 		},
@@ -242,208 +237,9 @@ suite('stateToProgressAdapter', () => {
 		});
 	});
 
-	test('Fusion phases use subagent pills without inventing child chats', () => {
-		const phase = { fusionId: 'fusion-1', phaseId: 'phase-1', model: 'model-a', status: 'running', startedAt: 1000 };
-		const running = createToolCallState({
-			toolCallId: 'fusion:phase-1', toolName: 'hydrafusion_phase', displayName: 'Main pass',
-			_meta: { toolKind: 'fusionPhase', subagentDescription: 'Main pass', fusionPhase: phase, progressMessage: 'Generating output' },
-		});
-		const invocation = toolCallStateToInvocation(running);
-		assert.deepStrictEqual(invocation.toolSpecificData, {
-			kind: 'subagent', presentation: 'phase', phaseStatus: 'running', activityDescription: 'Generating output',
-			hasStarted: true, isActive: true, description: 'Main pass',
-			modelId: 'model-a', modelName: 'model-a', startedAt: 1000, duration: undefined, result: undefined, isChatAvailable: false,
-		});
-		assert.strictEqual(shouldObserveSubagentChat(running), false);
-		const switched = { ...running, _meta: { ...running._meta, fusionPhase: { ...phase, model: 'model-b' } } };
-		rawUpdateRunningToolSpecificData(invocation, switched, URI.file('/'), 'local');
-		assert.strictEqual(invocation.toolSpecificData?.kind === 'subagent' ? invocation.toolSpecificData.modelName : undefined, 'model-b');
-
-		const completed = createCompletedToolCall({
-			toolCallId: running.toolCallId, toolName: running.toolName, displayName: running.displayName,
-			_meta: { ...switched._meta, fusionPhase: { ...phase, model: 'model-b', status: 'succeeded', duration: 2000 } },
-			content: [{ type: ToolResultContentType.Text, text: 'Main pass completed' }],
-		});
-		rawFinalizeToolInvocation(invocation, completed, URI.file('/'), 'local');
-		const serialized = completedToolCallToSerialized(completed, undefined, URI.file('/'), 'local');
-		assert.deepStrictEqual({
-			live: invocation.toolSpecificData,
-			history: serialized.toolSpecificData,
-		}, {
-			live: { kind: 'subagent', presentation: 'phase', phaseStatus: 'succeeded', activityDescription: undefined, hasStarted: true, isActive: false, description: 'Main pass', modelId: 'model-b', modelName: 'model-b', startedAt: 1000, duration: 2000, result: 'Main pass completed', isChatAvailable: false },
-			history: { kind: 'subagent', presentation: 'phase', phaseStatus: 'succeeded', activityDescription: undefined, hasStarted: true, isActive: false, description: 'Main pass', modelId: 'model-b', modelName: 'model-b', startedAt: 1000, duration: 2000, result: 'Main pass completed', isChatAvailable: false },
-		});
-	});
-
-	test('Fusion milestones hide workflow selections and render terminal statuses with specific icons', () => {
-		assert.deepStrictEqual((['selected', 'completed', 'failed', 'cancelled', 'degraded'] as const).map(fusionStatus => {
-			const part = systemNotificationToChatPart('Fusion milestone', 'local', toAgentSystemNotificationMeta({
-				kind: AgentSystemNotificationKind.FusionProgress,
-				fusionStatus,
-			}));
-			return part?.kind === 'systemNotification' ? { content: part.content.value, icon: part.icon?.id, collapsible: part.collapsible, presentation: part.presentation } : part;
-		}), [
-			undefined,
-			{ content: 'Fusion milestone', icon: Codicon.check.id, collapsible: true, presentation: undefined },
-			{ content: 'Fusion milestone', icon: Codicon.error.id, collapsible: true, presentation: undefined },
-			{ content: 'Fusion milestone', icon: Codicon.circleSlash.id, collapsible: true, presentation: undefined },
-			{ content: 'Fusion milestone', icon: Codicon.warning.id, collapsible: true, presentation: undefined },
-		]);
-	});
-
-	test('the notice of a failed Fusion routing keeps the host\'s text and names its fallback model for the logo', () => {
-		const notice = (fusionFallbackModel?: string) => {
-			const part = systemNotificationToChatPart('Copilot Fusion routing failed; continuing with claude-opus-5.5', 'local', toAgentSystemNotificationMeta({
-				kind: AgentSystemNotificationKind.FusionProgress, fusionStatus: 'degraded', fusionFallbackModel,
-			}));
-			return part?.kind === 'systemNotification' ? { content: part.content.value, model: part.model } : part;
-		};
-		assert.deepStrictEqual({ named: notice('claude-opus-5.5'), unnamed: notice() }, {
-			named: { content: 'Copilot Fusion routing failed; continuing with claude-opus-5.5', model: { id: 'claude-opus-5.5', name: 'claude-opus-5.5' } },
-			// A host that does not name the fallback model.
-			unnamed: { content: 'Copilot Fusion routing failed; continuing with claude-opus-5.5', model: undefined },
-		});
-	});
-
-	test('a model router decision\'s details fold under a summary and stay out of the completed steps', () => {
-		const detail = systemNotificationToChatPart({ markdown: 'Routes offered (2)\n\n- **quick**: Small edits.' }, 'local', toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.ModelRouterDecisionDetail }));
-		assert.deepStrictEqual(detail?.kind === 'systemNotification' ? { collapsible: detail.collapsible, alwaysVisible: detail.alwaysVisible } : detail, { collapsible: true, alwaysVisible: true });
-	});
-
-	test('a model router decision has a button to tune its router with AI and one to edit it, and only the second when the decision got no answer', () => {
-		const lookup = makeLookup('agent-host:', {});
-		const matches = [{ route: 'haiku', percent: 30 }, { route: 'opus', percent: 20 }];
-		const marked = (reason: ModelRouterDecisionReason, matched = false) => toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.ModelRouterDecisionDetail, modelRouterDecision: { router: 'model-router:daily', action: 'stayed', reason, route: 'opus', routeReference: 'claude-opus', ...(matched ? { matches } : {}) } });
-		// A button is named by its tooltip, so the tooltip starts with the button's label.
-		const buttons = (part: ReturnType<typeof modelRouterDecisionToCommands>) => part && [part.secondary, part.command, ...(part.additionalCommands ?? [])].map(command => typeof command === 'object' ? `${command.title} ${command.tooltip?.startsWith(`${command.title.replace(/^\$\(\w+\) /, '')}: `)} ${JSON.stringify(command.arguments)}` : command);
-		const target = (reason: ModelRouterDecisionReason, matched = false) => JSON.stringify([{ model: 'agent-host:model-router:daily', action: 'stayed', reason, route: 'opus', ...(matched ? { matches } : {}), text: 'fix it' }]);
-		assert.deepStrictEqual([
-			buttons(modelRouterDecisionToCommands(marked('noClearFit', true), 'fix it', lookup)),
-			buttons(modelRouterDecisionToCommands(marked('carriedOn'), 'fix it', lookup)),
-			buttons(modelRouterDecisionToCommands(marked('noAnswer'), 'fix it', lookup)),
-			buttons(modelRouterDecisionToCommands(marked('noClearFit'), 'fix it', undefined)),
-			buttons(modelRouterDecisionToCommands(toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.ModelRouterDecisionDetail }), 'fix it', lookup)),
-		], [
-			[true, `$(sparkle) Tune with AI true ${target('noClearFit', true)}`, `$(edit) Edit Manually true ${target('noClearFit', true)}`],
-			[true, `$(sparkle) Tune with AI true ${target('carriedOn')}`, `$(edit) Edit Manually true ${target('carriedOn')}`],
-			[true, `$(edit) Edit Manually true ${target('noAnswer')}`],
-			undefined,
-			undefined,
-		]);
-	});
-
 	test('an answer the user\'s assistant gave stays out of the completed steps', () => {
 		const notice = systemNotificationToChatPart('Answered by your assistant: stderr', 'local', toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.AutomaticAnswer }));
 		assert.deepStrictEqual(notice?.kind === 'systemNotification' ? notice.alwaysVisible : notice, true);
-	});
-
-	test('a model router decision that says itself as a card is one card in place of its parts, and its parts otherwise', () => {
-		const lookup = makeLookup('agent-host:', {});
-		const decision = { router: 'model-router:daily', action: 'moved', reason: 'newWork', route: 'quick', matches: [{ route: 'quick', percent: 90 }] } as const;
-		const request = { model: 'decider', durationMs: 1000, answered: true, input: 'rename this', inputKind: 'text' as const, questions: [{ name: 'model', kind: 'choice' as const, instructions: [{ kind: 'text' as const, text: 'Pick.' }], options: [], routesAreOptions: true }], routes: [{ id: 'quick', description: 'Haiku. Use for: Lookups.' }] };
-		const card = { title: 'Switched to Haiku', effort: 'medium', reason: 'It matches the **quick** route.', routes: [{ route: 'quick', model: 'Haiku', percent: 90 }, { route: 'feature', model: 'Opus', percent: 0 }], matchDecided: true, previousRoute: 'feature', request };
-		const decisionTurn = (marker: IAgentModelRouterDecisionMeta) => createTurn({
-			message: message('rename this', MessageKind.Tool),
-			responseParts: [
-				{ kind: ResponsePartKind.Markdown, id: 'answer', content: '**Switched to Haiku** · Medium effort' },
-				{ kind: ResponsePartKind.SystemNotification, content: { markdown: '1 other route didn\'t match\n\n| feature | 0% |' }, _meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.ModelRouterDecisionDetail }) },
-				{ kind: ResponsePartKind.SystemNotification, content: { markdown: 'What the router was sent\n\nDecided by decider in 1s.' }, _meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.ModelRouterDecisionDetail, modelRouterDecision: marker }) },
-			],
-		});
-		const partsOf = (turn: Turn, modelLookup: TurnModelLookup | undefined) => turnsToHistory(URI.parse('ahp-session:/decisions'), [turn], 'participant', modelLookup).find(item => item.type === 'response')?.parts ?? [];
-		const drawn = partsOf(decisionTurn({ ...decision, card }), lookup);
-		const shown = drawn[0]?.kind === 'systemNotification' ? drawn[0] : undefined;
-		const target = [{ model: 'agent-host:model-router:daily', action: 'moved', reason: 'newWork', route: 'quick', matches: [{ route: 'quick', percent: 90 }], text: 'rename this' }];
-		assert.deepStrictEqual({
-			drawn: drawn.map(part => part.kind),
-			presentation: shown?.presentation,
-			alwaysVisible: shown?.alwaysVisible,
-			// The text of the parts the card stands for, which is what is copied and read out.
-			content: shown?.content.value,
-			decision: shown?.modelRouterDecision && { ...shown.modelRouterDecision, reason: shown.modelRouterDecision.reason.value, details: shown.modelRouterDecision.details?.value, primaryCommand: shown.modelRouterDecision.primaryCommand?.id, commands: shown.modelRouterDecision.commands.map(command => `${command.id} ${JSON.stringify(command.arguments)}`) },
-			// A chat drawn without its models has the card without its buttons.
-			withoutModels: partsOf(decisionTurn({ ...decision, card }), undefined).map(part => part.kind === 'systemNotification' ? [part.modelRouterDecision?.primaryCommand, part.modelRouterDecision?.commands] : part.kind),
-			// A host that does not say the decision as a card has its text, with the buttons before the details.
-			withoutCard: partsOf(decisionTurn(decision), lookup).map(part => part.kind),
-		}, {
-			drawn: ['systemNotification'],
-			presentation: 'modelRouterDecision',
-			alwaysVisible: true,
-			content: '**Switched to Haiku** · Medium effort\n\n1 other route didn\'t match\n\n| feature | 0% |\n\nWhat the router was sent\n\nDecided by decider in 1s.',
-			decision: {
-				title: 'Switched to Haiku', effort: 'Medium', reason: 'It matches the **quick** route.',
-				routes: card.routes, usedRoute: 'quick', previousRoute: 'feature', matchDecided: true,
-				// The request to the decision model as the host sent it, which the card shows in its parts.
-				request,
-				details: 'Decided by decider in 1s.', detailsTitle: 'What the router was sent',
-				primaryCommand: 'workbench.action.chat.tuneDecisionModelRouter',
-				commands: [`workbench.action.chat.editDecisionModelRouter ${JSON.stringify(target)}`],
-			},
-			withoutModels: [[undefined, []]],
-			withoutCard: ['markdownContent', 'systemNotification', 'command', 'systemNotification'],
-		});
-	});
-
-	test('Fusion selections from other hosts are not shown, including their workflow hint', () => {
-		assert.deepStrictEqual([
-			'Using Single: one solver will work on your request.',
-			'Selected Single workflow\n\nUsing Single: one solver will work on your request.',
-		].map(content => systemNotificationToChatPart(content, 'remote', {
-			kind: AgentSystemNotificationKind.FusionProgress,
-			fusionStatus: 'selected',
-			'vscode.chat.fusionDescription': 'Using Single: one solver will work on your request.',
-		})), [undefined, undefined]);
-	});
-
-	test('Fusion activity derives from phase status, with tool cancellation overriding stale metadata', () => {
-		const snapshots = (['running', 'succeeded', 'failed', 'cancelled'] as const).map(status => {
-			const invocation = toolCallStateToInvocation(createToolCallState({
-				_meta: {
-					toolKind: 'fusionPhase', progressMessage: 'Generating output',
-					fusionPhase: { fusionId: 'fusion-1', phaseId: 'phase-1', model: 'model-a', status, startedAt: 1000 },
-				},
-			}));
-			const data = invocation.toolSpecificData;
-			assert.ok(data?.kind === 'subagent');
-			return { status: data.phaseStatus, isActive: data.isActive, activity: data.activityDescription };
-		});
-		const cancelled = completedToolCallToSerialized({
-			toolCallId: 'phase-1', toolName: 'hydrafusion_phase', displayName: 'Main pass',
-			invocationMessage: 'Running main pass',
-			status: ToolCallStatus.Cancelled, reason: ToolCallCancellationReason.Denied,
-			_meta: { toolKind: 'fusionPhase', fusionPhase: { fusionId: 'fusion-1', phaseId: 'phase-1', model: 'model-a', status: 'running', startedAt: 1000 } },
-		}, undefined, URI.file('/'), 'local').toolSpecificData;
-		assert.deepStrictEqual({
-			snapshots,
-			cancelled: cancelled?.kind === 'subagent' ? { status: cancelled.phaseStatus, isActive: cancelled.isActive } : undefined,
-		}, {
-			snapshots: [
-				{ status: 'running', isActive: true, activity: 'Generating output' },
-				{ status: 'succeeded', isActive: false, activity: undefined },
-				{ status: 'failed', isActive: false, activity: undefined },
-				{ status: 'cancelled', isActive: false, activity: undefined },
-			],
-			cancelled: { status: 'cancelled', isActive: false },
-		});
-	});
-
-	test('Fusion activity advances past shown milestones but yields to actual response content', () => {
-		const milestone = { kind: ResponsePartKind.SystemNotification, content: 'Main pass failed', _meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress }) } as const;
-		const selected = { kind: ResponsePartKind.SystemNotification, content: 'Selected Single workflow', _meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress, fusionStatus: 'selected' }) } as const;
-		const routerDecision: ToolCallResponsePart = { kind: ResponsePartKind.ToolCall, toolCall: createToolCallState({ _meta: toToolCallMeta({ toolKind: 'modelRouterDecision' }) }) };
-		assert.deepStrictEqual([
-			// The routing row shows a model router's decision, so its tool call is not response content.
-			getAgentHostActivityProgressId([routerDecision, milestone]),
-			getAgentHostActivityProgressId([]),
-			getAgentHostActivityProgressId([milestone]),
-			getAgentHostActivityProgressId([milestone, milestone]),
-			// A hidden workflow selection keeps updating the row before it.
-			getAgentHostActivityProgressId([selected]),
-			getAgentHostActivityProgressId([selected, milestone]),
-			getAgentHostActivityProgressId([milestone, { kind: ResponsePartKind.Markdown, id: 'answer', content: 'Final answer' }]),
-			getAgentHostActivityProgressId([selected, { kind: ResponsePartKind.Markdown, id: 'answer', content: 'Final answer' }]),
-			getAgentHostActivityProgressId([{ kind: ResponsePartKind.SystemNotification, content: 'Other notification' }]),
-		], ['agentHost.chatActivity:fusion:1', 'agentHost.chatActivity', 'agentHost.chatActivity:fusion:1', 'agentHost.chatActivity:fusion:2', 'agentHost.chatActivity', 'agentHost.chatActivity:fusion:1', undefined, undefined, undefined]);
 	});
 
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
@@ -2010,67 +1806,6 @@ suite('stateToProgressAdapter', () => {
 			]);
 		});
 
-		test('Fusion response details preserve credits while phase pills and usage retain concrete models', () => {
-			const turn = createTurn({
-				message: { ...message('Fusion'), model: { id: 'hydrafusion' } },
-				usage: { model: 'gpt-5', inputTokens: 100, outputTokens: 20, _meta: { copilotUsage: { totalNanoAiu: 15_500_000_000 } } },
-				responseParts: [{
-					kind: ResponsePartKind.ToolCall,
-					toolCall: createCompletedToolCall({
-						toolName: 'hydrafusion_phase', displayName: 'Main pass',
-						_meta: { toolKind: 'fusionPhase', fusionPhase: { fusionId: 'fusion-1', phaseId: 'main', model: 'gpt-5', status: 'succeeded', startedAt: 1000, duration: 2000 } },
-					}),
-				}],
-			});
-			const history = turnsToHistory(URI.file('/'), [turn], 'p', makeLookup('agent-host-copilot:', { 'gpt-5': 'GPT-5' }));
-			const response = history.find(item => item.type === 'response');
-			const phase = response?.parts.find(part => part.kind === 'toolInvocationSerialized')?.toolSpecificData;
-			const usage = response?.parts.find(part => part.kind === 'usage');
-			assert.deepStrictEqual({
-				details: response?.details,
-				phaseModel: phase?.kind === 'subagent' ? phase.modelName : undefined,
-				actualModelId: usage?.actualModelId,
-				credits: usage?.copilotCredits,
-				tokens: [usage?.promptTokens, usage?.completionTokens],
-				billedModel: turn.usage?.model,
-			}, {
-				details: 'HydraFusion • 15.5 credits', phaseModel: 'gpt-5',
-				actualModelId: 'agent-host-copilot:gpt-5', credits: 15.5, tokens: [100, 20], billedModel: 'gpt-5',
-			});
-		});
-
-		test('Fusion footer identification is per-turn, including restored events without a selected model', () => {
-			const usage = { model: 'gpt-5', _meta: { copilotUsage: { totalNanoAiu: 0 } } };
-			const turns = [
-				createTurn({ message: { ...message('Before usage'), model: { id: 'hydrafusion' } } }),
-				createTurn({
-					usage, responseParts: [{
-						kind: ResponsePartKind.SystemNotification, content: 'Routing failed',
-						_meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress, fusionStatus: 'degraded' }),
-					}]
-				}),
-				createTurn({
-					usage, responseParts: [{
-						kind: ResponsePartKind.ToolCall,
-						toolCall: createCompletedToolCall({ _meta: { toolKind: 'fusionPhase' } }),
-					}]
-				}),
-				createTurn({ usage }),
-				createTurn({ message: { ...message('Max before usage'), model: { id: 'hydrafusion-max' } } }),
-				createTurn({
-					message: { ...message('Max via Auto'), model: { id: 'auto' } },
-					usage, responseParts: [{
-						kind: ResponsePartKind.SystemNotification, content: 'Selected Single workflow',
-						_meta: toAgentSystemNotificationMeta({ kind: AgentSystemNotificationKind.FusionProgress, fusionStatus: 'selected', fusionModel: 'hydrafusion-max' }),
-					}]
-				}),
-			];
-			const history = turnsToHistory(URI.file('/'), turns, 'p', makeLookup('agent-host-copilot:', { 'gpt-5': 'GPT-5', 'hydrafusion-max': 'HydraFusion Max' }, 'hydrafusion'));
-			assert.deepStrictEqual(history.filter(item => item.type === 'response').map(item => item.details), [
-				'HydraFusion', 'HydraFusion • 0 credits', 'HydraFusion • 0 credits', 'GPT-5', 'HydraFusion Max', 'HydraFusion Max • 0 credits',
-			]);
-		});
-
 		test('restores Auto model routing with the shared chat UI part', () => {
 			const turn = createTurn({
 				usage: {
@@ -2120,12 +1855,12 @@ suite('stateToProgressAdapter', () => {
 				usageInfoToAutoModeResolution({ model: chosenModel, _meta: { autoModeResolved: { chosenModel, selectionReason } } }, name)?.resolved?.reason;
 
 			assert.deepStrictEqual({
-				endsTheSentence: reasonFor('gpt-6.1-terra', 'GPT-6.1 Terra', 'Copilot Fusion selected gpt-6.1-terra.'),
+				endsTheSentence: reasonFor('gpt-6.1-terra', 'GPT-6.1 Terra', 'Auto selected gpt-6.1-terra.'),
 				besideLongerIds: reasonFor('gpt-5', 'GPT-5', 'Auto selected gpt-5 over gpt-5-mini and gpt-5.4 for its fit.'),
 				alreadyNamed: reasonFor('o3', 'OpenAI/o3', 'Auto selected OpenAI/o3 for its fit.'),
 				unknownModel: reasonFor('raptor-mini', undefined, 'Auto selected raptor-mini for its fit.'),
 			}, {
-				endsTheSentence: 'Copilot Fusion selected GPT-6.1 Terra.',
+				endsTheSentence: 'Auto selected GPT-6.1 Terra.',
 				besideLongerIds: 'Auto selected GPT-5 over gpt-5-mini and gpt-5.4 for its fit.',
 				alreadyNamed: 'Auto selected OpenAI/o3 for its fit.',
 				unknownModel: 'Auto selected raptor-mini for its fit.',
@@ -2142,30 +1877,6 @@ suite('stateToProgressAdapter', () => {
 			if (response.type !== 'response') { return; }
 
 			assert.deepStrictEqual(response.parts.filter(part => part.kind === 'autoModeResolution'), []);
-		});
-
-		test('a model router is settled after its first pick for a chat', () => {
-			const picked = createTurn({ id: 'turn-1', usage: { _meta: { modelRouted: { router: 'daily', chosenModel: 'opus' } } } });
-			const selecting = (model: string) => createTurn({ id: 'turn-2', message: { text: 'Hello', origin: { kind: MessageKind.User }, model: { id: model } } });
-			// After a restart a turn's selection is the model it ran on; its usage says which router it asked for, if any.
-			const restoredUnrouted = (router: string) => createTurn({ id: 'turn-2', message: { text: 'Hello', origin: { kind: MessageKind.User }, model: { id: 'opus' } }, usage: { inputTokens: 5, outputTokens: 1, _meta: { modelRouterUnrouted: router } } });
-			assert.deepStrictEqual({
-				firstTurn: isModelRouterPickSettled([picked], 'turn-1', 'daily'),
-				laterTurn: isModelRouterPickSettled([picked, createTurn({ id: 'turn-2' })], 'turn-3', 'daily'),
-				afterItsOwnUnroutedTurn: isModelRouterPickSettled([picked, selecting('model-router:daily')], 'turn-3', 'daily'),
-				afterItsOwnRestoredUnroutedTurn: isModelRouterPickSettled([picked, restoredUnrouted('daily')], 'turn-3', 'daily'),
-				afterAnotherRoutersRestoredUnroutedTurn: isModelRouterPickSettled([picked, restoredUnrouted('other')], 'turn-3', 'daily'),
-				afterAHandPickedModel: isModelRouterPickSettled([picked, selecting('opus')], 'turn-3', 'daily'),
-				afterAnotherRouterWasSelected: isModelRouterPickSettled([picked, selecting('model-router:other')], 'turn-3', 'daily'),
-				anotherRouter: isModelRouterPickSettled([picked], 'turn-2', 'other'),
-				notARouter: isModelRouterPickSettled([picked], 'turn-2', undefined),
-			}, { firstTurn: false, laterTurn: true, afterItsOwnUnroutedTurn: true, afterItsOwnRestoredUnroutedTurn: true, afterAnotherRoutersRestoredUnroutedTurn: false, afterAHandPickedModel: false, afterAnotherRouterWasSelected: false, anotherRouter: false, notARouter: false });
-		});
-
-		test('the routing a turn is compared with is the last one before it', () => {
-			const routedTurn = (id: string, chosenModel: string) => createTurn({ id, usage: { _meta: { modelRouted: { router: 'daily', chosenModel } } } });
-			const turns = [routedTurn('turn-1', 'haiku'), createTurn({ id: 'turn-2' }), routedTurn('turn-3', 'opus')];
-			assert.deepStrictEqual(['turn-1', 'turn-3', 'turn-4'].map(turnId => previousModelRouted(turns, turnId)?.chosenModel), [undefined, 'haiku', 'opus']);
 		});
 
 		test('falls back to session-level model when turn has no usage.model', () => {
@@ -3759,7 +3470,7 @@ suite('stateToProgressAdapter', () => {
 					},
 					requiredScopes: ['repo'],
 				},
-			}, undefined, URI.parse('other-agent://tenant/conversations/opaque-session?revision=1'), 'remote', 'frontend', undefined, undefined, 'Example MCP (Connector)');
+			}, undefined, URI.parse('other-agent://tenant/conversations/opaque-session?revision=1'), 'remote', 'frontend', undefined, undefined, 'Example MCP (Managed)');
 
 			const state = invocation.state.get();
 			assert.strictEqual(state.type, IChatToolInvocation.StateKind.WaitingForAuthentication);
@@ -3776,7 +3487,7 @@ suite('stateToProgressAdapter', () => {
 				server: {
 					id: 'frontend/opaque/server-id:with/slashes',
 					target: { kind: AuthenticateTargetKind.McpServer, session: URI.parse('other-agent://tenant/conversations/opaque-session?revision=1').toString(), customizationId: 'opaque/server-id:with/slashes' },
-					name: 'Example MCP (Connector)',
+					name: 'Example MCP (Managed)',
 					resource: 'https://mcp.example.com',
 					oauthClient: {
 						clientId: 'configured-client-id',

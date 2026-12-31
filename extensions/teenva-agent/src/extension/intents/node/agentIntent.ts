@@ -18,12 +18,10 @@ import { ISessionTranscriptService } from '../../../platform/chat/common/session
 import { ConfigKey, IConfigurationService } from '../../../platform/configuration/common/configurationService';
 import { isAnthropicFamily, isXAiFamily, modelCanUseApplyPatchExclusively, modelCanUseReplaceStringExclusively, modelSupportsApplyPatch, modelSupportsMultiReplaceString, modelSupportsReplaceString, modelSupportsSimplifiedApplyPatchInstructions } from '../../../platform/endpoint/common/chatModelCapabilities';
 import { IEndpointProvider } from '../../../platform/endpoint/common/endpointProvider';
-import { IAutomodeService } from '../../../platform/endpoint/node/automodeService';
-import { SEARCH_AGENT_FAMILY } from '../../../platform/endpoint/node/searchAgentChatEndpoint';
 import { IEnvService } from '../../../platform/env/common/envService';
 import { ILogService } from '../../../platform/log/common/logService';
 import { IEditLogService } from '../../../platform/multiFileEdit/common/editLogService';
-import { CUSTOM_TOOL_SEARCH_NAME, isAnthropicContextEditingEnabled } from '../../../platform/networking/common/anthropic';
+import { isAnthropicContextEditingEnabled } from '../../../platform/networking/common/anthropic';
 import { IChatEndpoint, isCAPIEndpoint } from '../../../platform/networking/common/networking';
 import { modelsWithoutResponsesContextManagement, nanoAiuToCredits } from '../../../platform/networking/common/openai';
 import { INotebookService } from '../../../platform/notebook/common/notebookService';
@@ -76,7 +74,7 @@ import { multiReplaceStringPrimaryDescription } from '../../tools/node/multiRepl
 import { replaceStringBatchDescription } from '../../tools/node/replaceStringTool';
 import { getAgentMaxRequests } from '../common/agentConfig';
 import { addCacheBreakpoints } from './cacheBreakpoints';
-import { EditCodeIntent, EditCodeIntentInvocation, EditCodeIntentInvocationOptions, mergeMetadata, toNewChatReferences } from './editCodeIntent';
+import { EditCodeIntent, EditCodeIntentInvocation, EditCodeIntentInvocationOptions } from './editCodeIntent';
 import { ToolCallingLoop } from './toolCallingLoop';
 
 function isResponsesCompactionContextManagementEnabled(endpoint: IChatEndpoint, configurationService: IConfigurationService, experimentationService: IExperimentationService): boolean {
@@ -239,16 +237,11 @@ export const getAgentTools = async (accessor: ServicesAccessor, request: vscode.
 	allowTools[ToolName.CoreRunTest] = await testService.hasAnyTests();
 	allowTools[ToolName.CoreRunTask] = tasksService.getTasks().length > 0;
 
-	// The specialized subagents and semantic search only work when the main
-	// agent is on CAPI. semantic_search relies on embeddings that require a
-	// Copilot token source, so on BYOK / custom endpoints it can abort the chat
-	// turn (e.g. when the GitHub auth provider is unavailable). Keep it off
-	// there. See https://github.com/microsoft/vscode/issues/322525.
+	// The specialized subagents only work when the main agent is on CAPI.
 	if (!isCAPIEndpoint(model)) {
 		allowTools[ToolName.SearchSubagent] = false;
 		allowTools[ToolName.ExploreSubagent] = false;
 		allowTools[ToolName.ExecutionSubagent] = false;
-		allowTools[ToolName.Codebase] = false;
 	} else {
 		const searchSubagentEnabled = configurationService.getExperimentBasedConfig(ConfigKey.Advanced.SearchSubagentToolEnabled, experimentationService);
 		const exploreAgentEnabled = configurationService.getExperimentBasedConfig(ConfigKey.ExploreAgentEnabled, experimentationService);
@@ -263,7 +256,7 @@ export const getAgentTools = async (accessor: ServicesAccessor, request: vscode.
 			})
 			: [];
 
-		const searchAgentAvailable = allEndpoints.some(e => e.family === SEARCH_AGENT_FAMILY);
+		const searchAgentAvailable = allEndpoints.some(e => e.family === 'search-agent');
 		allowTools[ToolName.SearchSubagent] = searchSubagentEnabled && exploreAgentEnabled && searchAgentAvailable;
 		allowTools[ToolName.ExploreSubagent] = searchSubagentEnabled && !exploreAgentEnabled && searchAgentAvailable;
 
@@ -275,10 +268,6 @@ export const getAgentTools = async (accessor: ServicesAccessor, request: vscode.
 
 	const getSCMChangesEnabled = configurationService.getExperimentBasedConfig(ConfigKey.Advanced.GetChangedFilesToolEnabled, experimentationService);
 	allowTools[ToolName.GetScmChanges] = getSCMChangesEnabled;
-
-	allowTools[ToolName.SessionStoreSql] = true;
-
-	allowTools[CUSTOM_TOOL_SEARCH_NAME] = !!model.supportsToolSearch;
 
 	if (isXAiFamily(model)) {
 		allowTools[ToolName.CoreManageTodoList] = false;
@@ -372,7 +361,6 @@ export class AgentIntent extends EditCodeIntent {
 		@ICodeMapperService codeMapperService: ICodeMapperService,
 		@IWorkspaceService workspaceService: IWorkspaceService,
 		@IChatSessionService chatSessionService: IChatSessionService,
-		@IAutomodeService private readonly _automodeService: IAutomodeService,
 		@ILogService private readonly _logService: ILogService,
 		@IToolsService private readonly _toolsService: IToolsService,
 		@ITelemetryService private readonly _telemetryService: ITelemetryService,
@@ -593,8 +581,6 @@ export class AgentIntent extends EditCodeIntent {
 
 			stream.markdown(l10n.t('Compacted conversation.'));
 			const lastTurn = conversation.getLatestTurn();
-			// Next turn if using auto will select a new endpoint
-			this._automodeService.invalidateRouterCache(request);
 
 			const chatResult: vscode.ChatResult = {
 				metadata: {
@@ -660,7 +646,6 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 		@ICodeMapperService codeMapperService: ICodeMapperService,
 		@IEnvService envService: IEnvService,
 		@IPromptPathRepresentationService promptPathRepresentationService: IPromptPathRepresentationService,
-		@IEndpointProvider endpointProvider: IEndpointProvider,
 		@IWorkspaceService workspaceService: IWorkspaceService,
 		@IToolsService toolsService: IToolsService,
 		@IConfigurationService configurationService: IConfigurationService,
@@ -670,7 +655,6 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 		@INotebookService notebookService: INotebookService,
 		@ILogService private readonly logService: ILogService,
 		@IExperimentationService private readonly expService: IExperimentationService,
-		@IAutomodeService private readonly automodeService: IAutomodeService,
 		@IOTelService protected override readonly otelService: IOTelService,
 		@ISessionTranscriptService private readonly sessionTranscriptService: ISessionTranscriptService,
 		@IAutomaticInstructionsCollector private readonly _automaticInstructionsCollector: IAutomaticInstructionsCollector,
@@ -680,7 +664,7 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 		// so the server-managed compaction threshold (Responses API) is keyed to the
 		// selected tier rather than the model's full native window. See
 		// applyContextSizeOverride for the cost rationale.
-		super(intent, location, applyContextSizeOverride(endpoint, request), request, intentOptions, instantiationService, codeMapperService, envService, promptPathRepresentationService, endpointProvider, workspaceService, toolsService, configurationService, editLogService, commandService, telemetryService, notebookService, otelService);
+		super(intent, location, applyContextSizeOverride(endpoint, request), request, intentOptions, instantiationService, codeMapperService, envService, promptPathRepresentationService, workspaceService, toolsService, configurationService, editLogService, commandService, telemetryService, notebookService, otelService);
 	}
 
 	public override getAvailableTools(): Promise<vscode.LanguageModelToolInformation[]> {
@@ -707,16 +691,7 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 		}
 		await this.instantiationService.createInstance(CustomInstructionsReferenceLogger).logReferences(promptContext.conversation?.sessionId, promptContext.chatVariables.references, collectInstructionsInExtension);
 
-
-		// Add any references from the codebase invocation to the request
-		const codebase = await this._getCodebaseReferences(promptContext, token);
-
-		let variables = promptContext.chatVariables;
-		let toolReferences: vscode.ChatPromptReference[] = [];
-		if (codebase) {
-			toolReferences = toNewChatReferences(variables, codebase.references);
-			variables = new ChatVariablesCollection([...variables.references, ...toolReferences]);
-		}
+		const variables = promptContext.chatVariables;
 
 		const tools = promptContext.tools?.availableTools;
 		const toolSearchEnabled = !!this.endpoint.supportsToolSearch;
@@ -768,7 +743,7 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 				chatVariables: variables,
 				tools: promptContext.tools && {
 					...promptContext.tools,
-					toolReferences: this.stableToolReferences.filter((r) => r.name !== ToolName.Codebase),
+					toolReferences: this.stableToolReferences,
 				}
 			},
 			location: this.location,
@@ -1090,10 +1065,6 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 
 		return {
 			...result,
-			// The codebase tool is not actually called/referenced in the edit prompt, so we ned to
-			// merge its metadata so that its output is not lost and it's not called repeatedly every turn
-			// todo@connor4312/joycerhl: this seems a bit janky
-			metadata: codebase ? mergeMetadata(result.metadata, codebase.metadatas) : result.metadata,
 			// Don't report file references that came in via chat variables in an editing session, unless they have warnings,
 			// because they are already displayed as part of the working set
 			// references: result.references.filter((ref) => this.shouldKeepReference(editCodeStep, ref, toolReferences, chatVariables)),
@@ -1352,9 +1323,6 @@ export class AgentIntentInvocation extends EditCodeIntentInvocation implements I
 				this.logService.warn(`[ConversationHistorySummarizer] background compaction round ${bgResult.toolCallRoundId} not found in toolCallRounds or history — summary dropped`);
 			}
 		}
-		// Invalidate the auto mode router cache so the next getChatEndpoint()
-		// call re-evaluates which model to use after compaction.
-		this.automodeService.invalidateRouterCache(this.request);
 	}
 
 	/**

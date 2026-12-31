@@ -10,9 +10,9 @@ import { StaticGitHubAuthenticationService } from '../../../../platform/authenti
 import { ChatFetchResponseType, ChatResponse } from '../../../../platform/chat/common/commonTypes';
 import { IEndpointProvider } from '../../../../platform/endpoint/common/endpointProvider';
 import { MockEndpoint } from '../../../../platform/endpoint/test/node/mockEndpoint';
-import type { IChatEndpoint, IEmbeddingsEndpoint } from '../../../../platform/networking/common/networking';
+import type { IChatEndpoint } from '../../../../platform/networking/common/networking';
 import { GenAiAttr, StdAttr } from '../../../../platform/otel/common/genAiAttributes';
-import { resolveOTelConfig } from '../../../../platform/otel/common/otelConfig';
+import { createDefaultOTelConfig } from '../../../../platform/otel/common/otelConfig';
 import { ICompletedSpanData, IOTelService } from '../../../../platform/otel/common/otelService';
 import { InMemoryOTelService } from '../../../../platform/otel/node/inMemoryOTelService';
 import { CancellationToken } from '../../../../util/vs/base/common/cancellation';
@@ -50,7 +50,6 @@ class IdentityTestEndpointProvider implements IEndpointProvider {
 	async getAllCompletionModels() { return []; }
 	async getAllChatEndpoints(): Promise<IChatEndpoint[]> { return [await this.getChatEndpoint()]; }
 	async getChatEndpoint(): Promise<IChatEndpoint> { return this._instantiationService.createInstance(MockEndpoint, 'test'); }
-	async getEmbeddingsEndpoint(): Promise<IEmbeddingsEndpoint> { throw new Error('Not used by identity tests'); }
 }
 
 class IdentityTestAuthentication extends StaticGitHubAuthenticationService {
@@ -84,10 +83,7 @@ describe('ToolCallingLoop identity attribution', () => {
 		const services = disposables.add(createExtensionUnitTestingServices());
 		services.define(IEndpointProvider, new SyncDescriptor(IdentityTestEndpointProvider));
 		services.define(IAuthenticationService, new SyncDescriptor(IdentityTestAuthentication, [undefined]));
-		otel = new InMemoryOTelService(resolveOTelConfig({
-			env: {}, settingEnabled: true, settingCaptureIdentity: captureIdentity, settingCaptureContent: false,
-			extensionVersion: 'test', sessionId: 'test',
-		}));
+		otel = new InMemoryOTelService(createDefaultOTelConfig({ captureIdentity, captureContent: false }));
 		services.define(IOTelService, otel);
 		const accessor = disposables.add(services.createTestingAccessor());
 		const instantiation = accessor.get(IInstantiationService);

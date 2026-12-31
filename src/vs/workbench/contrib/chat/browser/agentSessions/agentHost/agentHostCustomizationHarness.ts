@@ -604,7 +604,7 @@ class AgentHostMcpServerOperations extends Disposable implements ICustomizationM
  * server: the host names a receipt's server by configuration key, which other sources can share.
  */
 export function findAgentHostMcpServerInstallation(server: IAgentHostMcpServer, installations: readonly IRecordedCustomizationMarketplaceResource[]): IRecordedCustomizationMarketplaceResource | undefined {
-	if (server.isClientBundled || server.isPluginProvided || server.connectorName || server.hostConfiguration || (server.source && server.source !== 'user')) {
+	if (server.isClientBundled || server.isPluginProvided || server.hostConfiguration || (server.source && server.source !== 'user')) {
 		return undefined;
 	}
 	const matches = installations.filter(installation => {
@@ -685,9 +685,6 @@ function getAgentHostMcpServerScope(server: IAgentHostMcpServer, workingDirector
 }
 
 function getAgentHostMcpServerSupplier(server: IAgentHostMcpServer): ICustomizationMcpServerSupplier | undefined {
-	if (server.connectorName) {
-		return { kind: 'connector', id: server.connectorName, ...(server.displayName ? { label: server.displayName } : {}) };
-	}
 	return server.source === 'account' || server.source === 'managed' ? { kind: 'account', id: server.source } : undefined;
 }
 

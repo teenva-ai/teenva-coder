@@ -171,7 +171,7 @@ export type ChatFetchError = WithCopilotServiceRequestId & (
 	/**
 	 * We requested conversation, but didn't come up with any results because the rate limit was exceeded.
 	 */
-	| { type: ChatFetchResponseType.RateLimited; reason: string; reasonDetail?: string; requestId: string; serverRequestId: string | undefined; retryAfter: number | undefined; rateLimitKey: string; isAuto: boolean; capiError?: { code?: string; message?: string } }
+	| { type: ChatFetchResponseType.RateLimited; reason: string; reasonDetail?: string; requestId: string; serverRequestId: string | undefined; retryAfter: number | undefined; rateLimitKey: string; capiError?: { code?: string; message?: string } }
 	/**
 	 * We requested conversation, but didn't come up with any results because the free tier quota was exceeded.
 	 */
@@ -234,15 +234,8 @@ function getRateLimitMessage(fetchResult: ChatFetchError, copilotPlan: string | 
 		});
 	}
 	if (fetchResult.capiError?.code?.startsWith('model_overloaded') || fetchResult.capiError?.code?.startsWith('upstream_provider_rate_limit')) {
-		if (fetchResult.isAuto) {
-			return l10n.t({
-				message: 'Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0}. [Learn More]({1})',
-				args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-				comment: [`{Locked=']({'}`]
-			});
-		}
 		return l10n.t({
-			message: 'Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0} or consider switching to Auto. [Learn More]({1})',
+			message: 'Sorry, the upstream model provider is currently experiencing high demand. Please try again in {0}. [Learn More]({1})',
 			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
 			comment: [`{Locked=']({'}`]
 		});
@@ -266,45 +259,22 @@ function getRateLimitMessage(fetchResult: ChatFetchError, copilotPlan: string | 
 		if (fetchResult.retryAfter) {
 			const resetDate = new Date(Date.now() + fetchResult.retryAfter * 1000);
 			const resetDateString = resetDate.toLocaleString(undefined, { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-			if (fetchResult.isAuto) {
-				return l10n.t({
-					message: 'You\'ve reached your weekly rate limit. Please wait for your limit to reset on {0}. [Learn More]({1})',
-					args: [resetDateString, 'https://aka.ms/github-copilot-rate-limit-error'],
-					comment: [`{Locked=']({'}`]
-				});
-			}
-
 			return l10n.t({
-				message: 'You\'ve reached your weekly rate limit. Please switch to the Auto model to continue working or wait for your limit to reset on {0}. [Learn More]({1})',
+				message: 'You\'ve reached your weekly rate limit. Please wait for your limit to reset on {0}. [Learn More]({1})',
 				args: [resetDateString, 'https://aka.ms/github-copilot-rate-limit-error'],
 				comment: [`{Locked=']({'}`]
 			});
 		}
 
-		if (fetchResult.isAuto) {
-			return l10n.t({
-				message: 'You\'ve reached your weekly rate limit. Please wait {0} for your limit to reset. [Learn More]({1})',
-				args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-				comment: [`{Locked=']({'}`]
-			});
-		}
-
 		return l10n.t({
-			message: 'You\'ve reached your weekly rate limit. Please switch to the Auto model to continue working or wait {0} for your limit to reset. [Learn More]({1})',
+			message: 'You\'ve reached your weekly rate limit. Please wait {0} for your limit to reset. [Learn More]({1})',
 			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
 			comment: [`{Locked=']({'}`]
 		});
 	}
 	if (fetchResult.capiError?.code?.startsWith('user_model_rate_limited')) {
-		if (fetchResult.isAuto) {
-			return l10n.t({
-				message: 'You\'ve hit the rate limit for this model. Please try again in {0}. [Learn More]({1})',
-				args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-				comment: [`{Locked=']({'}`]
-			});
-		}
 		return l10n.t({
-			message: 'You\'ve hit the rate limit for this model. Please try switching to Auto or try again in {0}. [Learn More]({1})',
+			message: 'You\'ve hit the rate limit for this model. Please try again in {0}. [Learn More]({1})',
 			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
 			comment: [`{Locked=']({'}`]
 		});
@@ -318,29 +288,15 @@ function getRateLimitMessage(fetchResult: ChatFetchError, copilotPlan: string | 
 	}
 
 	if (fetchResult?.capiError?.code && fetchResult?.capiError?.message) {
-		if (fetchResult.isAuto) {
-			return l10n.t({
-				message: 'Sorry, you have been rate-limited. Please wait {0} before trying again. [Learn More]({1})\n\nServer Error: {2}\nError Code: {3}',
-				args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error', fetchResult.capiError.message, fetchResult.capiError.code],
-				comment: [`{Locked=']({'}`]
-			});
-		}
 		return l10n.t({
-			message: 'Sorry, you have been rate-limited. Please wait {0} before trying again or consider switching to Auto. [Learn More]({1})\n\nServer Error: {2}\nError Code: {3}',
+			message: 'Sorry, you have been rate-limited. Please wait {0} before trying again. [Learn More]({1})\n\nServer Error: {2}\nError Code: {3}',
 			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error', fetchResult.capiError.message, fetchResult.capiError.code],
 			comment: [`{Locked=']({'}`]
 		});
 	}
 
-	if (fetchResult.isAuto) {
-		return l10n.t({
-			message: 'Sorry, your request was rate-limited. Please wait {0} before trying again. [Learn More]({1})',
-			args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
-			comment: [`{Locked=']({'}`]
-		});
-	}
 	return l10n.t({
-		message: 'Sorry, your request was rate-limited. Please wait {0} before trying again or consider switching to Auto. [Learn More]({1})',
+		message: 'Sorry, your request was rate-limited. Please wait {0} before trying again. [Learn More]({1})',
 		args: [retryAfterString, 'https://aka.ms/github-copilot-rate-limit-error'],
 		comment: [`{Locked=']({'}`]
 	});

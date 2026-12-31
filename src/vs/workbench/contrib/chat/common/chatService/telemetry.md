@@ -24,7 +24,7 @@ to select the Copilot-classified population.
 Only the category is emitted, not custom vendor names or BYOK bridge identifiers.
 
 This is selection context, not an assertion about every model call: Auto,
-HydraFusion, fallbacks, and provider-side model overrides can route differently.
+fallbacks, and provider-side model overrides can route differently.
 The existing `model` field retains its completion-time lookup behavior.
 
 ## Reporting examples

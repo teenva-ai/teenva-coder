@@ -11,9 +11,7 @@ import { MockEndpoint } from '../../platform/endpoint/test/node/mockEndpoint';
 import type { IResponseDelta } from '../../platform/networking/common/fetch';
 import type { IMakeChatRequestOptions } from '../../platform/networking/common/networking';
 import { DisposableStore } from '../../util/vs/base/common/lifecycle';
-import { SyncDescriptor } from '../../util/vs/platform/instantiation/common/descriptors';
 import { IInstantiationService } from '../../util/vs/platform/instantiation/common/instantiation';
-import { BlockedExtensionService, IBlockedExtensionService } from '../../platform/chat/common/blockedExtensionService';
 import { CopilotLanguageModelWrapper } from '../conversation/vscode-node/languageModelAccess';
 import { createExtensionUnitTestingServices } from '../test/node/services';
 
@@ -24,7 +22,6 @@ let insta: IInstantiationService;
 
 beforeEach(() => {
 	const services = createExtensionUnitTestingServices(disposables);
-	services.define(IBlockedExtensionService, new SyncDescriptor(BlockedExtensionService));
 	insta = services.createTestingAccessor().get(IInstantiationService);
 	wrapper = disposables.add(insta.createInstance(CopilotLanguageModelWrapper));
 });

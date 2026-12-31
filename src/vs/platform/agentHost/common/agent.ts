@@ -18,7 +18,7 @@ import type { AgentHostClientType } from './agentHostClientInfo.js';
 import type { AgentMessageProvenance } from './agentMessageProvenance.js';
 import type { IAgentHostCredentialSource } from './agentHostCredentials.js';
 import type { IAgentHostProcessExitEvent } from './agentHostProcessExit.js';
-import type { AgentHostPrewarmSkipReason, CodexModelProvider, IAgentTurnTelemetryCorrelation, IAgentHostClientTelemetryContext, IAgentProviderSendStageRecorder, IAgentProviderTurnTelemetryContext } from './agentHostTelemetry.js';
+import type { AgentHostPrewarmSkipReason, IAgentTurnTelemetryCorrelation, IAgentHostClientTelemetryContext, IAgentProviderSendStageRecorder, IAgentProviderTurnTelemetryContext } from './agentHostTelemetry.js';
 import type { IAgentChatInputResponseMeta } from './meta/agentChatInputResponseMeta.js';
 import type { AgentPermissionDecisionSource } from './meta/agentPermissionResponseMeta.js';
 import type { IChatSurfaceMeta } from './meta/agentChatSurfaceMeta.js';
@@ -31,9 +31,8 @@ import type { CanvasState } from './state/protocol/channels-canvas/state.js';
 import { subagentChatUri, type ChatUriFormat } from './agentHostChatMinting.js';
 import { ProtectedResourceMetadata, type AnnotationsSummary, type BackgroundWork, type Changeset, type ChatInteractivity, type ChatOrigin, type ConfigSchema, type MessageAttachment, type ModelSelection, type AgentSelection, type SessionActiveClient, type SessionOrigin, type ToolCallPendingConfirmationState, type ToolDefinition, ChangesSummary } from './state/protocol/state.js';
 import type { ActionOrigin, AuthRequiredParams, SessionAction, ChatAction, ProgressParams } from './state/sessionActions.js';
-import { AHP_CHAT_SCHEME, ChatInputResponseKind, ChatOriginKind, SessionStatus, type AgentCapabilities, type ClientPluginCustomization, type Customization, type ErrorInfo, type ISessionFolderPickerDecision, type Message, type PendingMessage, type ChatInputAnswer, type SessionMeta, type ToolCallResult, type Turn, type PolicyState, type IModelRoutedInfo } from './state/sessionState.js';
+import { AHP_CHAT_SCHEME, ChatInputResponseKind, ChatOriginKind, SessionStatus, type AgentCapabilities, type ClientPluginCustomization, type Customization, type ErrorInfo, type ISessionFolderPickerDecision, type Message, type PendingMessage, type ChatInputAnswer, type SessionMeta, type ToolCallResult, type Turn, type PolicyState } from './state/sessionState.js';
 import type { IAgentDecisionsRequest, IAgentDecisionsResult } from './agentDecisions.js';
-import type { IModelRouterSituation } from './modelRouterSituation.js';
 
 /** Permission response provenance and its originating client. */
 export interface IAgentPermissionResponseContext {
@@ -613,7 +612,6 @@ export interface IAgentCustomizationMarketplaceSearchItem {
 	readonly version?: string;
 	readonly repository?: string;
 	readonly path?: string;
-	readonly connectorIds?: readonly string[];
 	readonly installCount?: number;
 	readonly installable: boolean;
 	readonly unavailableMessage?: string;
@@ -1022,10 +1020,6 @@ export function protectedResourcesRequireGitHubCopilotSignIn(resources: readonly
 		resource.resource === GITHUB_COPILOT_PROTECTED_RESOURCE.resource && resource.required !== false);
 }
 
-export type IAgentSessionSyncWorkspace =
-	| { readonly kind: 'folder' | 'workspace'; readonly uri: URI }
-	| { readonly kind: 'workspaceless' };
-
 export interface IAgentCreateSessionConfig {
 	readonly credentials?: IAgentHostCredentialSource;
 	readonly provider?: AgentProvider;
@@ -1052,8 +1046,6 @@ export interface IAgentCreateSessionConfig {
 	 */
 	readonly workingDirectories?: readonly URI[];
 	readonly config?: Record<string, unknown>;
-	/** Settings scope for local session sync; sent over the desktop management channel only. */
-	readonly sessionSyncWorkspace?: IAgentSessionSyncWorkspace;
 	/**
 	 * Eagerly claim the active client role for the new session. When provided,
 	 * the server initializes the session with this client as the active
@@ -1186,8 +1178,6 @@ export interface IAgentChatContext {
 	/** The owning turn's immutable admission snapshot, supplied only for its send. */
 	readonly turnTelemetryContext?: IAgentProviderTurnTelemetryContext;
 	readonly turnTelemetryCorrelation?: IAgentTurnTelemetryCorrelation;
-	/** Records provider-owned dispatch facts on the addressed turn, before progress can complete it. */
-	readonly reportCodexModelProvider?: (provider: CodexModelProvider) => void;
 	/**
 	 * Records, before progress can complete the addressed turn, that its send
 	 * found a provider session started before the first message: without a
@@ -1330,8 +1320,6 @@ export function resolveAgentHostInstructions(context?: URI | IAgentChatContext):
 
 /** Fully resolved options for creating one chat. */
 export interface IAgentCreateChatOptions {
-	/** `null` means a desktop session without a known owning workspace; don't export it. */
-	readonly sessionSyncWorkspace?: IAgentSessionSyncWorkspace | null;
 	/** Whether the owning session is transient and should skip durable-only provider work. */
 	readonly isEphemeral?: boolean;
 	/**
@@ -1341,11 +1329,6 @@ export interface IAgentCreateChatOptions {
 	 * carries no destination the permission layer can check against the scope.
 	 */
 	readonly hasScopedEditSurface?: boolean;
-	/**
-	 * Whether the owning chat surface is an inline chat (editor or terminal), where
-	 * latency matters more than routing depth, so Copilot Fusion runs at its fast tier.
-	 */
-	readonly isInlineChatSurface?: boolean;
 	/**
 	 * Authoritative initial title supplied to host creation. When present, it
 	 * takes precedence over a generated fork placeholder; explicit provenance
@@ -1378,10 +1361,9 @@ export interface IAgentCreateChatOptions {
 }
 
 /** The surface-scoped {@link IAgentCreateChatOptions} for a chat whose owning session `surface` created. */
-export function getChatSurfaceOptions(surface: IChatSurfaceMeta['surface'] | undefined): Pick<IAgentCreateChatOptions, 'hasScopedEditSurface' | 'isInlineChatSurface'> {
+export function getChatSurfaceOptions(surface: IChatSurfaceMeta['surface'] | undefined): Pick<IAgentCreateChatOptions, 'hasScopedEditSurface'> {
 	return {
 		...(surface === 'editorInline' ? { hasScopedEditSurface: true } : {}),
-		...(surface === 'editorInline' || surface === 'terminal' ? { isInlineChatSurface: true } : {}),
 	};
 }
 
@@ -2087,8 +2069,8 @@ export interface IAgentToolPendingConfirmationSignal {
 
 export type AgentSubagentTaskModelSource = 'task_argument' | 'subagent_configuration' | 'custom_agent_definition' | 'unset';
 
-/** `task` is a delegated subagent; `fusionPhase` is a presentation-only chat for one HydraFusion phase of the parent turn. */
-export type AgentSubagentKind = 'task' | 'fusionPhase';
+/** `task` is a delegated subagent. */
+export type AgentSubagentKind = 'task';
 
 /**
  * A subagent was spawned by a tool call. The host creates a child session
@@ -2349,43 +2331,6 @@ export interface IAgentChatCanvasWatchHost {
  * The {@link IAgentService} dispatches to the appropriate agent based on
  * the agent id.
  */
-export interface IAgentTurnModelRequest {
-	readonly turnId: string;
-	/** The turn's selection, such as `model-router:<name>`. */
-	readonly selection: ModelSelection;
-	readonly text: string;
-	readonly previousTurns: readonly Turn[];
-	/** The turn's custom agent, whose own model can take the place of a router's pick. */
-	readonly agent?: AgentSelection;
-	/** Facts about the turn besides its message, such as what is attached. Never content. */
-	readonly situation?: IModelRouterSituation;
-}
-
-export interface IAgentTurnModelResolution {
-	/** The concrete model for this turn, or `undefined` to keep the chat's current model. */
-	readonly selection: ModelSelection | undefined;
-	/** What was chosen and why, recorded on the turn's usage. */
-	readonly routed?: IModelRoutedInfo;
-	/** Short notices shown in the turn. */
-	readonly notices: readonly string[];
-	/** The decisions asked of a model to resolve this turn, which the host shows so a pick can be checked. */
-	readonly decisions?: readonly IAgentTurnModelDecision[];
-}
-
-/** A decision an agent asked a model for to resolve a turn's model, as a chat shows it. */
-export interface IAgentTurnModelDecision {
-	/** Who decided, by an id that stays the same across turns, such as a model router's name. A chat's decisions by one decider are shown together. */
-	readonly decider: string;
-	/** The decider's display name. */
-	readonly label: string;
-	/** What was done with the answer, such as "Picked quick". */
-	readonly outcome: string;
-	/** A finished turn: its message is what was sent, and its response is what came back. */
-	readonly turn: Turn;
-	/** The model did not answer. */
-	readonly failed?: boolean;
-}
-
 /** How {@link IAgent.setChatWorkingDirectory} changes a chat's folders. */
 export interface IAgentChatWorkingDirectoryOptions {
 	readonly replaceSessionWorkspace?: boolean;
@@ -2464,8 +2409,7 @@ export interface IAgent {
 	/**
 	 * Settles once no running turn uses a model of the model source `id`, so the
 	 * host can remove a {@link IAgentModelSource.draining draining} source
-	 * without ending those turns. A source that is a model router settles at
-	 * once: a turn it routed runs on one of the agent's own models. Required
+	 * without ending those turns. Required
 	 * with {@link setModelSources}.
 	 */
 	whenModelSourceIdle?(id: string, token: CancellationToken): Promise<void>;
@@ -2491,24 +2435,10 @@ export interface IAgent {
 	completeWithUtilityModel?(request: IAgentCompletionRequest, githubToken: string, token: CancellationToken): Promise<IAgentUtilityModelCompletionResult>;
 
 	/**
-	 * Chooses the model for a main-agent turn that selected a model router
-	 * (`model-router:<key>`). The host never passes a router id to `changeModel`, and removes
-	 * it from turns of agents without this method. Throws an
-	 * {@link AgentModelSourceUnavailableError} when the router is one a client registered as a
-	 * model source and it can't route the turn: the turn then fails instead of running on the
-	 * chat's current model.
-	 */
-	resolveTurnModel?(chat: URI, request: IAgentTurnModelRequest, context: IAgentChatContext, token: CancellationToken): Promise<IAgentTurnModelResolution>;
-
-	/**
 	 * Asks a decision model one-off yes/no, choice or score questions as the given account (the
 	 * host's own when omitted), rejecting with typed error data (`agentDecisionErrorData`) when unavailable.
-	 * Gates are kept per account and origin so a background client's failures never pause model routing.
 	 */
-	askDecisions?(request: IAgentDecisionsRequest, origin: 'modelRouter' | 'client', credentials: IAgentHostCredentialSource | undefined, token: CancellationToken): Promise<IAgentDecisionsResult>;
-
-	/** Refresh live Connector state, optionally reinitializing only the named Connector. */
-	refreshConnectorSessions?(forceConnectorName?: string): Promise<void>;
+	askDecisions?(request: IAgentDecisionsRequest, credentials: IAgentHostCredentialSource | undefined, token: CancellationToken): Promise<IAgentDecisionsResult>;
 
 	/** List SDK-owned installations, excluding runtime-only and client-provided plugins. */
 	listPluginInstallations?(session?: URI, chat?: URI): Promise<readonly IAgentPluginInstallation[]>;

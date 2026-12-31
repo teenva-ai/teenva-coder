@@ -25,11 +25,10 @@ export const enum CustomizationMcpServerState {
  */
 export interface ICustomizationMcpServerSupplier {
 	/**
-	 * `extension`: an installed extension. `connector`: a connector of the signed-in account, which supplies
-	 * its servers while it is connected. `account`: the signed-in account or its organization.
+	 * `extension`: an installed extension. `account`: the signed-in account or its organization.
 	 */
-	readonly kind: 'extension' | 'connector' | 'account';
-	/** The extension's identifier, the connector's name, or what supplies the server for the account. */
+	readonly kind: 'extension' | 'account';
+	/** The extension's identifier or what supplies the server for the account. */
 	readonly id: string;
 	/** Localized name of the supplier, when the harness knows it. */
 	readonly label?: string;
@@ -50,7 +49,7 @@ export interface ICustomizationMcpServer {
 	readonly definitionUri?: URI;
 	/** The plugin that provides the server. Such servers are removed with their plugin. */
 	readonly pluginId?: string;
-	/** Who supplies the server, when an extension, a connector, or the account does. */
+	/** Who supplies the server, when an extension or the account does. */
 	readonly supplier?: ICustomizationMcpServerSupplier;
 	/** Whether {@link ICustomizationMcpServerOperations.uninstall} can remove the server on its own. */
 	readonly removable: boolean;

@@ -175,8 +175,7 @@ export function resolveConfiguredModel(
 
 /**
  * The name of the model a configured value (`auto`, a family, or an id) selects. Each harness
- * publishes its own models, so the value is resolved in each harness's models as chat would. Auto is
- * named as the Copilot Fusion a harness presents it as, like the model picker does.
+ * publishes its own models, so the value is resolved in each harness's models as chat would.
  */
 export function getConfiguredModelDisplayName(value: string, models: readonly ILanguageModelChatMetadataAndIdentifier[]): string | undefined {
 	const pools = new Map<string | undefined, ILanguageModelChatMetadataAndIdentifier[]>();
@@ -189,8 +188,7 @@ export function getConfiguredModelDisplayName(value: string, models: readonly IL
 		}
 	}
 	const selected = [...pools.values()].map(pool => resolveConfiguredModel(value, pool)).filter(model => model !== undefined);
-	return (selected.find(model => model.metadata.autoModelFusion)
-		?? selected.find(model => !model.metadata.targetChatSessionType)
+	return (selected.find(model => !model.metadata.targetChatSessionType)
 		?? selected[0])?.metadata.name;
 }
 

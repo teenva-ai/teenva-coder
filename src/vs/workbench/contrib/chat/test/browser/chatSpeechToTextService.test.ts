@@ -12,14 +12,11 @@ import { Emitter, Event } from '../../../../../base/common/event.js';
 import { DisposableStore, toDisposable } from '../../../../../base/common/lifecycle.js';
 import { URI } from '../../../../../base/common/uri.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
-import { ChatSpeechToTextService, ChatSpeechToTextState, createDictationCleanupSystemPrompt, isDictationEntitled, resolveDictationBackend, selectAuthoritativeDictationTranscript, selectFinalDictationTranscript, stripDictationFillers } from '../../browser/speechToText/chatSpeechToTextService.js';
+import { ChatSpeechToTextService, ChatSpeechToTextState, createDictationCleanupSystemPrompt, selectFinalDictationTranscript, stripDictationFillers } from '../../browser/speechToText/chatSpeechToTextService.js';
 import { resolveDictationLanguage } from '../../browser/speechToText/dictationLanguage.js';
-import { ChatEntitlement } from '../../../../services/chat/common/chatEntitlementService.js';
 import { ILanguageModelChatRequestOptions, ILanguageModelChatResponse, ILanguageModelChatSelector, ILanguageModelsService } from '../../common/languageModels.js';
 import { ChatUtilityModelService, IChatUtilityModelService } from '../../common/chatUtilityModelService.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
-import { AccessibilitySignal } from '../../../../../platform/accessibilitySignal/browser/accessibilitySignalService.js';
-import { IVoiceCodeTranscriptionClient, IVoiceCodeTranscriptionError } from '../../browser/speechToText/voiceCodeTranscriptionClient.js';
 import { ILocalTranscriptionModelStatus, LocalTranscriptionModelState } from '../../../../../platform/localTranscription/common/localTranscription.js';
 
 type CleanupTestService = {
@@ -42,37 +39,15 @@ type CleanupTestService = {
 
 type ConfiguredTestService = {
 	_configurationService: { getValue: () => boolean };
-	_getBackend: () => 'mai';
-	_isEntitledForBackend: () => boolean;
-	_transcriptionWsUrl: () => string;
-	_hasGitHubSession: boolean;
 	_localTranscription: { isSupported: boolean };
 	readonly isConfigured: boolean;
 };
 
-type MaiSessionTestService = {
-	_sessionGeneration: number;
-	_maiTurnId: string;
-	_sessionCloseCode: number;
-	_maiSessionDisposables: DisposableStore;
-	_transcriptionClient: Pick<IVoiceCodeTranscriptionClient, 'connect' | 'startSession' | 'sendPttStart' | 'onTranscription' | 'onError' | 'onDidClose'>;
-	_logService: { warn(message: string): void };
-	_getGitHubToken: () => Promise<string>;
-	_setPreparingModel: (preparing: boolean) => void;
-	_failMaiSession: (message: string) => void;
-	_startMaiSession: (window: Window & typeof globalThis, generation: number) => Promise<void>;
-};
-
 type FinalizationTestService = {
-	_activeBackend: 'nemo' | 'mai';
 	_localTranscription: {
 		stop: () => Promise<string>;
 		cancel: () => Promise<void>;
 	};
-	_maiFinalTranscript: DeferredPromise<void> | undefined;
-	_maiTurnId: string;
-	_maiReceivedFinal: boolean;
-	_transcriptionClient: Pick<IVoiceCodeTranscriptionClient, 'sendPttEnd'>;
 	_finalizedText: string;
 	_deltaText: string;
 	_logService: Pick<Console, 'warn'>;
@@ -80,22 +55,8 @@ type FinalizationTestService = {
 	_finishBackend: () => Promise<{ text: string | undefined; timedOut: boolean }>;
 };
 
-type MaiTeardownTestService = FinalizationTestService & {
-	_prepareStartMs: number;
-	_backendFinalizedText: string;
-	_localSessionDisposables: DisposableStore;
-	_maiSessionDisposables: DisposableStore;
-	_stopCapture: () => void;
-	_setPreparingModel: (preparing: boolean) => void;
-	_completeDownloadNotification: () => void;
-	_teardown: () => void;
-	_transcriptionClient: Pick<IVoiceCodeTranscriptionClient, 'sendPttEnd' | 'disconnect'>;
-};
-
 type StopTestService = {
 	_sessionGeneration: number;
-	_activeBackend: 'nemo' | 'mai';
-	_maiReceivedFinal: boolean;
 	_finalizedText: string;
 	_deltaText: string;
 	_sessionErrorCode: string;
@@ -143,40 +104,12 @@ type StartupFailureTestService = {
 	_failSession: (errorCode: string, message: string) => void;
 };
 
-type MaiFailureTestService = {
-	_activeBackend: 'nemo' | 'mai';
-	_state: ChatSpeechToTextState;
-	_maiTurnId: string;
-	_sessionGeneration: number;
-	_startGeneration: number;
-	_sessionErrorCode: string;
-	_maiFinalTranscript: DeferredPromise<void> | undefined;
-	_logSessionTelemetry: (outcome: string) => void;
-	_cancelBackend: () => void;
-	_teardown: () => void;
-	_setState: (state: ChatSpeechToTextState) => void;
-	_accessibilitySignalService: { playSignal: (signal: unknown) => void };
-	_notificationService: { error: (message: string) => void };
-	_failMaiSession: (message: string) => void;
-};
-
-type AudioPushTestService = {
-	_activeBackend: 'mai';
-	_firstAudioMs: number;
-	_maiTurnId: string;
-	_transcriptionClient: Pick<IVoiceCodeTranscriptionClient, 'sendPttAudioChunk'>;
-	_onAudioPushError: (error: unknown) => void;
-	_pushAudio: (samples: Float32Array, window: Window & typeof globalThis) => void;
-};
-
 type AudioFailureTestService = {
-	_activeBackend: 'nemo' | 'mai';
 	_state: ChatSpeechToTextState;
 	_startInProgress: number | undefined;
 	_sessionGeneration: number;
 	_startGeneration: number;
 	_sessionErrorCode: string;
-	_transcriptionClient: Pick<IVoiceCodeTranscriptionClient, 'isConnected'>;
 	_logService: { error: (message: string, error: unknown) => void };
 	_logSessionTelemetry: (outcome: string) => void;
 	_cancelBackend: () => void;
@@ -191,48 +124,18 @@ suite('ChatSpeechToTextService', () => {
 
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
-	test('allows dictation without a paid plan and restricts MAI for external Enterprise users', () => {
-		assert.deepStrictEqual({
-			signedOutLocal: isDictationEntitled(ChatEntitlement.Unknown, false, false),
-			byokLocal: isDictationEntitled(ChatEntitlement.Unavailable, false, false),
-			freeLocal: isDictationEntitled(ChatEntitlement.Free, false, false),
-			proLocal: isDictationEntitled(ChatEntitlement.Pro, false, false),
-			signedOutMai: isDictationEntitled(ChatEntitlement.Unknown, false, true),
-			byokMai: isDictationEntitled(ChatEntitlement.Unavailable, false, true),
-			freeMai: isDictationEntitled(ChatEntitlement.Free, false, true),
-			proMai: isDictationEntitled(ChatEntitlement.Pro, false, true),
-			enterpriseLocal: isDictationEntitled(ChatEntitlement.Enterprise, false, false),
-			enterpriseMai: isDictationEntitled(ChatEntitlement.Enterprise, false, true),
-			internalEnterpriseMai: isDictationEntitled(ChatEntitlement.Enterprise, true, true),
-		}, {
-			signedOutLocal: true,
-			byokLocal: true,
-			freeLocal: true,
-			proLocal: true,
-			signedOutMai: true,
-			byokMai: true,
-			freeMai: true,
-			proMai: true,
-			enterpriseLocal: true,
-			enterpriseMai: false,
-			internalEnterpriseMai: true,
-		});
-	});
-
-	test('requires a GitHub session before cloud dictation is configured', () => {
+	test('is configured only when dictation is enabled and on-device transcription is supported', () => {
 		const service = Object.create(ChatSpeechToTextService.prototype) as ConfiguredTestService;
 		service._configurationService = { getValue: () => true };
-		service._getBackend = () => 'mai';
-		service._isEntitledForBackend = () => true;
-		service._transcriptionWsUrl = () => 'wss://voice.example.com';
 		service._localTranscription = { isSupported: true };
+		const supported = service.isConfigured;
+		service._localTranscription = { isSupported: false };
+		const unsupported = service.isConfigured;
+		service._localTranscription = { isSupported: true };
+		service._configurationService = { getValue: () => false };
+		const disabled = service.isConfigured;
 
-		service._hasGitHubSession = false;
-		const signedOut = service.isConfigured;
-		service._hasGitHubSession = true;
-		const signedIn = service.isConfigured;
-
-		assert.deepStrictEqual({ signedOut, signedIn }, { signedOut: false, signedIn: true });
+		assert.deepStrictEqual({ supported, unsupported, disabled }, { supported: true, unsupported: false, disabled: false });
 	});
 
 	test('returns the streamed transcript when on-device finalization times out', async () => {
@@ -241,7 +144,6 @@ suite('ChatSpeechToTextService', () => {
 		const stop = new DeferredPromise<string>();
 		let cancellations = 0;
 		const service = Object.create(ChatSpeechToTextService.prototype) as FinalizationTestService;
-		service._activeBackend = 'nemo';
 		service._finalizedText = 'streamed transcript';
 		service._deltaText = '';
 		service._logService = { warn: message => warnings.push(message) };
@@ -270,132 +172,11 @@ suite('ChatSpeechToTextService', () => {
 		await service._pendingLocalTeardown;
 	});
 
-	test('waits for the dedicated MAI final until the backend deadline', async () => {
-		const clock = sinon.useFakeTimers();
-		const warnings: string[] = [];
-		const sentTurns: string[] = [];
-		const service = Object.create(ChatSpeechToTextService.prototype) as FinalizationTestService;
-		service._activeBackend = 'mai';
-		service._maiTurnId = 'turn-1';
-		service._maiReceivedFinal = false;
-		service._finalizedText = 'streamed transcript';
-		service._deltaText = '';
-		service._logService = { warn: message => warnings.push(message) };
-		service._transcriptionClient = {
-			sendPttEnd: turnId => sentTurns.push(turnId),
-		};
-
-		store.add(toDisposable(() => clock.restore()));
-		let settled = false;
-		const resultPromise = service._finishBackend().then(result => {
-			settled = true;
-			return result;
-		});
-		await clock.tickAsync(4000);
-		assert.strictEqual(settled, false);
-		await clock.tickAsync(31_000);
-
-		assert.deepStrictEqual({
-			result: await resultPromise,
-			sentTurns,
-			warnings,
-		}, {
-			result: { text: 'streamed transcript', timedOut: true },
-			sentTurns: ['turn-1'],
-			warnings: ['[chat-stt] cloud final transcription timed out after 35000ms; using streamed transcript'],
-		});
-	});
-
-	test('teardown releases a pending MAI final wait immediately', async () => {
-		const clock = sinon.useFakeTimers();
-		const warnings: string[] = [];
-		let disconnects = 0;
-		const service = Object.create(ChatSpeechToTextService.prototype) as MaiTeardownTestService;
-		service._activeBackend = 'mai';
-		service._maiTurnId = 'turn-1';
-		service._maiReceivedFinal = false;
-		service._finalizedText = 'streamed transcript';
-		service._deltaText = '';
-		service._backendFinalizedText = '';
-		service._prepareStartMs = 0;
-		service._localSessionDisposables = new DisposableStore();
-		service._maiSessionDisposables = new DisposableStore();
-		service._logService = { warn: message => warnings.push(message) };
-		service._stopCapture = () => { };
-		service._setPreparingModel = () => { };
-		service._completeDownloadNotification = () => { };
-		service._transcriptionClient = {
-			sendPttEnd: () => { },
-			disconnect: () => { disconnects++; },
-		};
-
-		let waiter: DeferredPromise<void> | undefined;
-		try {
-			let settled = false;
-			const resultPromise = service._finishBackend().then(result => {
-				settled = true;
-				return result;
-			});
-			waiter = service._maiFinalTranscript;
-			service._teardown();
-			await clock.tickAsync(0);
-
-			assert.deepStrictEqual({
-				settled,
-				result: settled ? await resultPromise : undefined,
-				disconnects,
-				warnings,
-				pendingTimers: clock.countTimers(),
-			}, {
-				settled: true,
-				result: { text: '', timedOut: false },
-				disconnects: 1,
-				warnings: [],
-				pendingTimers: 0,
-			});
-		} finally {
-			waiter?.complete();
-			await clock.tickAsync(0);
-			service._localSessionDisposables.dispose();
-			service._maiSessionDisposables.dispose();
-			clock.restore();
-		}
-	});
-
-	test('returns an explicit empty authoritative MAI final', async () => {
-		const states: ChatSpeechToTextState[] = [];
-		const service = Object.create(ChatSpeechToTextService.prototype) as StopTestService;
-		service._sessionGeneration = 0;
-		service._activeBackend = 'mai';
-		service._maiReceivedFinal = true;
-		service._finalizedText = 'stale partial';
-		service._deltaText = '';
-		service._sessionErrorCode = '';
-		service._flushCapture = undefined;
-		service._finishBackend = async () => ({ text: '', timedOut: false });
-		service._stopCapture = () => { };
-		service._setState = state => states.push(state);
-		service._accessibilitySignalService = { playSignal: () => { } };
-		service._configurationService = { getValue: () => false };
-		service._logSessionTelemetry = () => { };
-		service._teardown = () => { };
-
-		assert.deepStrictEqual({
-			result: await service._stopAndTranscribe(0),
-			states,
-		}, {
-			result: '',
-			states: [ChatSpeechToTextState.Transcribing, ChatSpeechToTextState.Idle],
-		});
-	});
-
 	test('reports an empty on-device finalization timeout as an error', async () => {
 		const states: ChatSpeechToTextState[] = [];
 		const outcomes: string[] = [];
 		const service = Object.create(ChatSpeechToTextService.prototype) as StopTestService;
 		service._sessionGeneration = 0;
-		service._activeBackend = 'nemo';
-		service._maiReceivedFinal = false;
 		service._finalizedText = 'um';
 		service._deltaText = '';
 		service._sessionErrorCode = '';
@@ -426,8 +207,6 @@ suite('ChatSpeechToTextService', () => {
 		const outcomes: string[] = [];
 		const service = Object.create(ChatSpeechToTextService.prototype) as StopTestService;
 		service._sessionGeneration = 0;
-		service._activeBackend = 'nemo';
-		service._maiReceivedFinal = false;
 		service._finalizedText = 'partial transcript';
 		service._deltaText = '';
 		service._sessionErrorCode = '';
@@ -542,8 +321,6 @@ suite('ChatSpeechToTextService', () => {
 			const error = new Error('native inference failed');
 			const service = Object.create(ChatSpeechToTextService.prototype) as StopTestService;
 			service._sessionGeneration = 0;
-			service._activeBackend = 'nemo';
-			service._maiReceivedFinal = false;
 			service._finalizedText = transcript;
 			service._deltaText = '';
 			service._sessionErrorCode = '';
@@ -603,132 +380,31 @@ suite('ChatSpeechToTextService', () => {
 		});
 	});
 
-	test('fails an active MAI startup when its connection closes before recording', () => {
-		const calls: string[] = [];
-		const service = Object.create(ChatSpeechToTextService.prototype) as MaiFailureTestService;
-		service._activeBackend = 'mai';
-		service._state = ChatSpeechToTextState.Idle;
-		service._maiTurnId = 'turn-1';
-		service._sessionGeneration = 2;
-		service._startGeneration = 4;
-		service._sessionErrorCode = '';
-		service._maiFinalTranscript = undefined;
-		service._logSessionTelemetry = outcome => calls.push(`telemetry:${outcome}`);
-		service._cancelBackend = () => calls.push('cancel');
-		service._teardown = () => calls.push('teardown');
-		service._setState = state => calls.push(`state:${state}`);
-		service._accessibilitySignalService = { playSignal: signal => calls.push(signal === AccessibilitySignal.dictationDisconnected ? 'signal:dictationDisconnected' : 'signal:unexpected') };
-		service._notificationService = { error: message => calls.push(`error:${message}`) };
-
-		service._failMaiSession('disconnected');
-
-		assert.deepStrictEqual({
-			sessionGeneration: service._sessionGeneration,
-			startGeneration: service._startGeneration,
-			errorCode: service._sessionErrorCode,
-			calls,
-		}, {
-			sessionGeneration: 3,
-			startGeneration: 5,
-			errorCode: 'disconnect',
-			calls: ['telemetry:error', 'cancel', 'teardown', `state:${ChatSpeechToTextState.Idle}`, 'signal:dictationDisconnected', 'error:disconnected'],
-		});
-	});
-
-	test('does not play the disconnected sound when no MAI session is active', () => {
-		const calls: string[] = [];
-		const service = Object.create(ChatSpeechToTextService.prototype) as MaiFailureTestService;
-		service._activeBackend = 'mai';
-		service._state = ChatSpeechToTextState.Idle;
-		service._maiTurnId = '';
-		service._accessibilitySignalService = { playSignal: () => calls.push('signal') };
-		service._notificationService = { error: () => calls.push('error') };
-
-		service._failMaiSession('disconnected');
-		service._activeBackend = 'nemo';
-		service._state = ChatSpeechToTextState.Recording;
-		service._maiTurnId = 'turn-1';
-		service._failMaiSession('disconnected');
-
-		assert.deepStrictEqual(calls, []);
-	});
-
-	test('routes synchronous MAI audio send failures through session failure handling', () => {
-		const error = new Error('socket closed');
-		const failures: unknown[] = [];
-		const service = Object.create(ChatSpeechToTextService.prototype) as AudioPushTestService;
-		service._activeBackend = 'mai';
-		service._firstAudioMs = 0;
-		service._maiTurnId = 'turn-1';
-		service._transcriptionClient = {
-			sendPttAudioChunk: () => { throw error; },
-		};
-		service._onAudioPushError = caught => failures.push(caught);
-
-		assert.doesNotThrow(() => service._pushAudio(new Float32Array([0.5]), mainWindow));
-		assert.deepStrictEqual(failures, [error]);
-	});
-
-	function failAudioPush(backend: 'nemo' | 'mai', isConnected: boolean): { errorCode: string; calls: string[] } {
+	test('fails the session and notifies when audio cannot be sent for transcription', () => {
 		const calls: string[] = [];
 		const service = Object.create(ChatSpeechToTextService.prototype) as AudioFailureTestService;
-		service._activeBackend = backend;
 		service._state = ChatSpeechToTextState.Recording;
 		service._startInProgress = undefined;
 		service._sessionGeneration = 2;
 		service._startGeneration = 4;
 		service._sessionErrorCode = '';
-		service._transcriptionClient = { isConnected };
 		service._logService = { error: () => { } };
 		service._logSessionTelemetry = outcome => calls.push(`telemetry:${outcome}`);
 		service._cancelBackend = () => calls.push('cancel');
 		service._teardown = () => calls.push('teardown');
 		service._setState = state => calls.push(`state:${state}`);
-		service._accessibilitySignalService = { playSignal: signal => calls.push(signal === AccessibilitySignal.dictationDisconnected ? 'signal:dictationDisconnected' : 'signal:unexpected') };
+		service._accessibilitySignalService = { playSignal: () => calls.push('signal') };
 		service._notificationService = { error: () => calls.push('error') };
 
 		service._onAudioPushError(new Error('audio failed'));
 
-		return { errorCode: service._sessionErrorCode, calls };
-	}
-
-	test('plays the disconnected sound before the notification when cloud audio fails on a closed connection', () => {
-		assert.deepStrictEqual(failAudioPush('mai', false), {
+		assert.deepStrictEqual({ errorCode: service._sessionErrorCode, calls }, {
 			errorCode: 'audio',
-			calls: ['signal:dictationDisconnected', 'telemetry:error', 'cancel', 'teardown', `state:${ChatSpeechToTextState.Idle}`, 'error'],
+			calls: ['telemetry:error', 'cancel', 'teardown', `state:${ChatSpeechToTextState.Idle}`, 'error'],
 		});
 	});
 
-	test('does not play the disconnected sound for audio failures on an open cloud connection or on-device', () => {
-		const withoutSignal = ['telemetry:error', 'cancel', 'teardown', `state:${ChatSpeechToTextState.Idle}`, 'error'];
-		assert.deepStrictEqual({
-			openCloudConnection: failAudioPush('mai', true).calls,
-			onDevice: failAudioPush('nemo', false).calls,
-		}, {
-			openCloudConnection: withoutSignal,
-			onDevice: withoutSignal,
-		});
-	});
-
-	test('uses MAI on web and preserves the configured backend on desktop', () => {
-		assert.deepStrictEqual({
-			webWithLocalModel: resolveDictationBackend('nemotron-3.5-asr-streaming-0.6b', undefined, true),
-			webWithMai: resolveDictationBackend('mai', undefined, true),
-			webWithLocalPolicy: resolveDictationBackend('nemotron-3.5-asr-streaming-0.6b', 'nemotron-3.5-asr-streaming-0.6b', true),
-			webWithMaiPolicy: resolveDictationBackend('nemotron-3.5-asr-streaming-0.6b', 'mai', true),
-			desktopWithLocalModel: resolveDictationBackend('nemotron-3.5-asr-streaming-0.6b', undefined, false),
-			desktopWithMai: resolveDictationBackend('mai', undefined, false),
-		}, {
-			webWithLocalModel: 'mai',
-			webWithMai: 'mai',
-			webWithLocalPolicy: 'nemo',
-			webWithMaiPolicy: 'mai',
-			desktopWithLocalModel: 'nemo',
-			desktopWithMai: 'mai',
-		});
-	});
-
-	test('resolves the dictation language from Voice Mode configuration, display language, and browser locale', () => {
+	test('resolves the dictation language from configuration, display language, and browser locale', () => {
 		assert.deepStrictEqual({
 			explicit: resolveDictationLanguage('fr-FR', 'de-DE'),
 			explicitWithDisplayLanguage: resolveDictationLanguage('fr-FR', 'de-DE', 'ja'),
@@ -799,88 +475,6 @@ suite('ChatSpeechToTextService', () => {
 			noLiveTranscript: 'backend transcript',
 			hiddenLiveTranscript: 'backend transcript',
 		});
-	});
-
-	test('uses an explicit MAI final transcript even when it is shorter than the partial', () => {
-		const partial = 'write a focused test for MAI final result selection today.';
-		const final = 'write a short test.';
-
-		assert.deepStrictEqual({
-			partialLength: partial.length,
-			finalLength: final.length,
-			selection: selectAuthoritativeDictationTranscript(partial, final),
-		}, {
-			partialLength: 58,
-			finalLength: 19,
-			selection: final,
-		});
-	});
-
-	test('uses an explicit empty MAI final to clear a stale partial', () => {
-		assert.strictEqual(
-			selectAuthoritativeDictationTranscript('stale partial', ''),
-			'',
-		);
-	});
-
-	test('starts MAI dictation on its dedicated transcription connection', async () => {
-		const calls: string[] = [];
-		const service = Object.create(ChatSpeechToTextService.prototype) as MaiSessionTestService;
-		service._sessionGeneration = 3;
-		service._maiSessionDisposables = new DisposableStore();
-		service._getGitHubToken = async () => 'github-token';
-		service._setPreparingModel = preparing => calls.push(`preparing:${preparing}`);
-		service._transcriptionClient = {
-			connect: async () => { calls.push('connect'); },
-			startSession: async () => { calls.push('startSession'); },
-			sendPttStart: turnId => calls.push(`pttStart:${turnId}`),
-			onTranscription: Event.None,
-			onError: Event.None,
-			onDidClose: Event.None,
-		};
-
-		await service._startMaiSession(mainWindow, 3);
-
-		assert.deepStrictEqual(calls, ['preparing:true', 'connect', 'startSession', 'preparing:false', `pttStart:${service._maiTurnId}`]);
-		service._maiSessionDisposables.dispose();
-	});
-
-	test('keeps non-terminal errors active and records the socket close code', async () => {
-		const emitters = new DisposableStore();
-		const errorEmitter = emitters.add(new Emitter<IVoiceCodeTranscriptionError>());
-		const closeEmitter = emitters.add(new Emitter<number>());
-		const failures: string[] = [];
-		const service = Object.create(ChatSpeechToTextService.prototype) as MaiSessionTestService;
-		service._sessionGeneration = 3;
-		service._sessionCloseCode = 0;
-		service._maiSessionDisposables = new DisposableStore();
-		service._logService = { warn: () => { } };
-		service._getGitHubToken = async () => 'github-token';
-		service._setPreparingModel = () => { };
-		service._failMaiSession = message => failures.push(message);
-		service._transcriptionClient = {
-			connect: async () => { },
-			startSession: async () => { },
-			sendPttStart: () => { },
-			onTranscription: Event.None,
-			onError: errorEmitter.event,
-			onDidClose: closeEmitter.event,
-		};
-		await service._startMaiSession(mainWindow, 3);
-
-		errorEmitter.fire({ detail: 'capture limit reached', terminal: false });
-		assert.deepStrictEqual(failures, []);
-
-		closeEmitter.fire(4008);
-		assert.deepStrictEqual({
-			closeCode: service._sessionCloseCode,
-			failureCount: failures.length,
-		}, {
-			closeCode: 4008,
-			failureCount: 1,
-		});
-		service._maiSessionDisposables.dispose();
-		emitters.dispose();
 	});
 
 	test('cleanup prompt guides list formatting with ordering cues', () => {

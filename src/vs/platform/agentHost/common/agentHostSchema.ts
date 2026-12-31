@@ -13,7 +13,6 @@ import { MissionControlUseLocalCredentialsConfigKey } from './missionControlEnvi
 import type { IShellInitScript } from './shellInitScript.js';
 import type { SessionConfigPropertySchema, SessionConfigSchema } from './state/protocol/commands.js';
 import { JsonRpcErrorCodes, ProtocolError } from './state/sessionProtocol.js';
-import { MODEL_ROUTER_DEFAULT_DECISION_MODEL, ModelRouterDecisionModelConfigKey, ModelRouterEnabledConfigKey } from './modelRouterConfig.js';
 import { NeedsYouDecisionsConfigKey, InboxPrioritiesDecisionsConfigKey } from './agentDecisions.js';
 
 // ---- Schema builder --------------------------------------------------------
@@ -628,9 +627,6 @@ export const AgentHostMcpSkillsServerApprovalsConfigKey = 'mcpSkillsServerApprov
 /** Host-persisted per-extension-identity decisions for starting extensions and reading sensitive environment variables. */
 export const AgentHostExtensionPermissionApprovalsConfigKey = 'extensionPermissionApprovals';
 
-/** Root config key forwarded from the renderer for Copilot connector discovery. */
-export const AgentHostMcpConnectorsEnabledConfigKey = 'mcpConnectorsEnabled';
-
 /** Root config key forwarded from the renderer enabling the runtime's `MCP_SKILLS` feature. */
 export const AgentHostMcpSkillsEnabledConfigKey = 'mcpSkillsEnabled';
 
@@ -1176,12 +1172,6 @@ export const platformRootSchema = createSchema({
 		],
 		default: 'utility',
 	}),
-	[AgentHostMcpConnectorsEnabledConfigKey]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.mcpConnectorsEnabled.title', "Teenva AI Connectors"),
-		description: localize('agentHost.config.mcpConnectorsEnabled.description', "Whether Teenva AI agent sessions expose MCP servers provided by connected Teenva AI Connectors."),
-		default: false,
-	}),
 	[AgentHostMcpSkillsEnabledConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',
 		title: localize('agentHost.config.mcpSkillsEnabled.title', "MCP Skills"),
@@ -1277,18 +1267,6 @@ export const platformRootSchema = createSchema({
 		title: localize('agentHost.config.gitTurnCheckpoints.title', "Git Turn Checkpoints"),
 		description: localize('agentHost.config.gitTurnCheckpoints.description', "Whether the Agent Host captures git checkpoints when a session starts and at the start and end of each turn."),
 		default: false,
-	}),
-	[ModelRouterEnabledConfigKey]: schemaProperty<boolean>({
-		type: 'boolean',
-		title: localize('agentHost.config.modelRouterEnabled.title', "Model Routers"),
-		description: localize('agentHost.config.modelRouterEnabled.description', "Whether model routers are offered as Teenva AI models: the routers in ~/.agents/model-routers and ~/.copilot/model-routers, and the routers that clients register."),
-		default: false,
-	}),
-	[ModelRouterDecisionModelConfigKey]: schemaProperty<string>({
-		type: 'string',
-		title: localize('agentHost.config.modelRouterDecisionModel.title', "Model Router Decision Model"),
-		description: localize('agentHost.config.modelRouterDecisionModel.description', "The id of the decision model that picks a model router's route for each turn. Empty uses the default decision model."),
-		default: MODEL_ROUTER_DEFAULT_DECISION_MODEL,
 	}),
 	[NeedsYouDecisionsConfigKey]: schemaProperty<boolean>({
 		type: 'boolean',

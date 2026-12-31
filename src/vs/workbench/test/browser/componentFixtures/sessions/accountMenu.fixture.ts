@@ -13,7 +13,6 @@ import { URI } from '../../../../../base/common/uri.js';
 import { ITextResourceConfigurationService } from '../../../../../editor/common/services/textResourceConfiguration.js';
 import { IMenuService } from '../../../../../platform/actions/common/actions.js';
 import { MenuService } from '../../../../../platform/actions/common/menuService.js';
-import { AgentHostCodexAgentEnabledSettingId } from '../../../../../platform/agentHost/common/agentService.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { TestConfigurationService } from '../../../../../platform/configuration/test/common/testConfigurationService.js';
 import { ContextKeyService } from '../../../../../platform/contextkey/browser/contextKeyService.js';
@@ -24,19 +23,12 @@ import { HoverService } from '../../../../../platform/hover/browser/hoverService
 import { ILayoutService } from '../../../../../platform/layout/browser/layoutService.js';
 import { IMarkdownRendererService, MarkdownRendererService } from '../../../../../platform/markdown/browser/markdownRenderer.js';
 import { TitleBarAccountWidget } from '../../../../../sessions/contrib/accountMenu/browser/account.contribution.js';
-import { chatPetAchievements, ChatPetAchievementIds } from '../../../../contrib/chat/browser/chatPetAchievements.js';
-import { IChatPetService } from '../../../../contrib/chat/browser/chatPetService.js';
 import { IChatStatusItemService } from '../../../../contrib/chat/browser/chatStatus/chatStatusItemService.js';
-import { ICodexAccountService, ICodexAccountViewInfo } from '../../../../services/agentHost/browser/codexAccountService.js';
 import { ACCOUNTS_AVATAR_SETTING, IAuthenticationService } from '../../../../services/authentication/common/authentication.js';
 import { ChatEntitlement, IChatEntitlementService } from '../../../../services/chat/common/chatEntitlementService.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
 import { TestTextResourceConfigurationService } from '../../workbenchTestServices.js';
-import { configureChatPetFixtureFileRoot, FixtureChatPetService, waitForChatPetAchievementPreviews } from '../chat/chatPetFixtureUtils.js';
 import { ComponentFixtureContext, createEditorServices, defineComponentFixture, defineThemedFixtureGroup, registerWorkbenchServices, waitForFixtureCondition } from '../fixtureUtils.js';
-
-type UsageState = 'both' | 'weeklyOnly' | 'fiveHourOnly' | 'unavailable' | 'withoutReset';
-type HoveredLimit = 'fiveHour' | 'weekly';
 
 const profileImageDataUri = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#5b5fc7"/><circle cx="32" cy="24" r="12" fill="#f8f8f8"/><path d="M12 64c2-16 10-24 20-24s18 8 20 24" fill="#f8f8f8"/></svg>')}`;
 
@@ -50,7 +42,7 @@ interface IFixtureAccount {
 const gitHubAccount: IFixtureAccount = { providerId: 'github', providerName: 'GitHub', icon: URI.parse(profileImageDataUri), entitlement: ChatEntitlement.Enterprise };
 const accountWithoutGitHubCredential: IFixtureAccount = { providerId: 'microsoft', providerName: 'Microsoft', icon: undefined, entitlement: ChatEntitlement.Unresolved };
 
-async function renderAccountMenu(context: ComponentFixtureContext, usageState: UsageState, { hoveredLimit, fixtureAccount = gitHubAccount }: { hoveredLimit?: HoveredLimit; fixtureAccount?: IFixtureAccount } = {}): Promise<void> {
+async function renderAccountMenu(context: ComponentFixtureContext, fixtureAccount: IFixtureAccount = gitHubAccount): Promise<void> {
 	const { container, disposableStore } = context;
 	container.classList.add('agent-sessions-workbench');
 	container.style.width = '448px';
@@ -59,36 +51,16 @@ async function renderAccountMenu(context: ComponentFixtureContext, usageState: U
 	container.style.boxSizing = 'border-box';
 	container.style.position = 'relative';
 	container.style.backgroundColor = 'var(--vscode-sideBar-background)';
-	configureChatPetFixtureFileRoot(disposableStore);
 
-	const now = Math.floor(Date.now() / 1000);
-	const weekly = { usedPercent: 35, windowDurationMins: 7 * 24 * 60, resetsAt: now + 5 * 24 * 60 * 60 };
-	const fiveHour = { usedPercent: 12, windowDurationMins: 5 * 60, resetsAt: now + 2 * 60 * 60 };
-	const account: ICodexAccountViewInfo = {
-		status: 'signedIn',
-		email: 'alex@example.com',
-		planType: 'plus',
-		profileImageDataUri,
-		rateLimit: usageState === 'weeklyOnly' ? weekly : undefined,
-		rateLimits: usageState === 'both' ? [weekly, fiveHour]
-			: usageState === 'fiveHourOnly' ? [fiveHour]
-				: usageState === 'withoutReset' ? [{ ...weekly, usedPercent: 100, resetsAt: undefined }, { ...fiveHour, usedPercent: 0, resetsAt: undefined }]
-					: undefined,
-	};
 	const defaultAccount = new class extends mock<IDefaultAccount>() {
 		override readonly accountName = 'Alex';
 		override readonly sessionId = 'fixture-session';
 		override readonly authenticationProvider = { id: fixtureAccount.providerId, name: fixtureAccount.providerName, scopes: [], enterprise: false };
 	}();
 	const configurationService = new TestConfigurationService({
-		[AgentHostCodexAgentEnabledSettingId]: true,
 		[ACCOUNTS_AVATAR_SETTING]: true,
 	});
 	disposableStore.add(configurationService.onDidChangeConfigurationEmitter);
-	const chatPetService = disposableStore.add(new FixtureChatPetService({
-		enabled: true,
-		unlockedAchievements: [ChatPetAchievementIds.FirstChatMessage, ChatPetAchievementIds.IntegratedBrowserShared, ChatPetAchievementIds.ModelSwitch],
-	}));
 	const instantiationService = createEditorServices(disposableStore, {
 		colorTheme: context.theme,
 		fileIconTheme: context.fileIconTheme,
@@ -100,7 +72,6 @@ async function renderAccountMenu(context: ComponentFixtureContext, usageState: U
 			registry.define(IMarkdownRendererService, MarkdownRendererService);
 			registry.defineInstance(ITextResourceConfigurationService, new TestTextResourceConfigurationService(configurationService));
 			registry.defineInstance(IEditorService, new class extends mock<IEditorService>() { }());
-			registry.defineInstance(IChatPetService, chatPetService);
 			registry.definePartialInstance(IDefaultAccountService, {
 				onDidChangeDefaultAccount: Event.None,
 				currentDefaultAccount: defaultAccount,
@@ -115,13 +86,6 @@ async function renderAccountMenu(context: ComponentFixtureContext, usageState: U
 					account: { id: 'fixture-account', label: defaultAccount.accountName, icon: fixtureAccount.icon },
 					scopes: [],
 				}],
-			});
-			registry.definePartialInstance(ICodexAccountService, {
-				agent: 'codex',
-				account,
-				onDidChangeAccount: Event.None,
-				signIn: () => { },
-				signOut: () => { },
 			});
 			registry.definePartialInstance(IChatEntitlementService, {
 				entitlement: fixtureAccount.entitlement,
@@ -165,70 +129,28 @@ async function renderAccountMenu(context: ComponentFixtureContext, usageState: U
 	if (!panel) {
 		throw new Error('Account popover fixture did not open the account panel.');
 	}
-	// The title bar avatar has no src without an account icon; the Codex avatar always has one.
-	const expectedImages = fixtureAccount.icon ? 2 : 1;
+	// The title bar avatar has no src without an account icon.
+	const expectedImages = fixtureAccount.icon ? 1 : 0;
 	await waitForFixtureCondition(() => {
 		const images = [...container.querySelectorAll<HTMLImageElement>('img[src]')];
 		return images.length === expectedImages && images.every(image => image.complete && image.naturalWidth > 0);
 	}, 'Account popover fixture did not load its local avatars');
 	await Promise.all([...container.querySelectorAll<HTMLImageElement>('img[src]')].map(image => image.decode()));
-	await waitForChatPetAchievementPreviews(container, chatPetAchievements.length);
-	if (hoveredLimit) {
-		const rateLimitRows = panel.querySelectorAll<HTMLElement>('.sessions-account-titlebar-panel-provider-metric-row.secondary[tabindex="0"]');
-		const row = rateLimitRows[hoveredLimit === 'fiveHour' ? 0 : 1];
-		if (!row) {
-			throw new Error(`Missing ${hoveredLimit} rate-limit row.`);
-		}
-		row.focus();
-		const keyboardEvent = new row.ownerDocument.defaultView!.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true });
-		Object.defineProperty(keyboardEvent, 'keyCode', { value: 13 });
-		row.dispatchEvent(keyboardEvent);
-	}
 	const containerTop = container.getBoundingClientRect().top;
 	const contentBottom = Math.max(...Array.from(container.querySelectorAll<HTMLElement>('.monaco-hover, .sessions-account-titlebar-panel'), element => element.getBoundingClientRect().bottom));
 	container.style.height = `${Math.ceil(contentBottom - containerTop) + 24}px`;
 }
 
 export default defineThemedFixtureGroup({ path: 'sessions/' }, {
-	WeeklyAndFiveHourLimits: defineComponentFixture({
+	Default: defineComponentFixture({
 		deferPaint: true,
 		labels: { kind: 'screenshot' },
 		additionalThemes: ['darkHighContrast', 'lightHighContrast'],
-		render: context => renderAccountMenu(context, 'both'),
-	}),
-	WeeklyLimitOnly: defineComponentFixture({
-		deferPaint: true,
-		labels: { kind: 'screenshot' },
-		render: context => renderAccountMenu(context, 'weeklyOnly'),
-	}),
-	FiveHourLimitOnly: defineComponentFixture({
-		deferPaint: true,
-		labels: { kind: 'screenshot' },
-		render: context => renderAccountMenu(context, 'fiveHourOnly'),
-	}),
-	UsageUnavailable: defineComponentFixture({
-		deferPaint: true,
-		labels: { kind: 'screenshot' },
-		render: context => renderAccountMenu(context, 'unavailable'),
-	}),
-	LimitsWithoutReset: defineComponentFixture({
-		deferPaint: true,
-		labels: { kind: 'screenshot' },
-		render: context => renderAccountMenu(context, 'withoutReset'),
-	}),
-	FiveHourLimitHover: defineComponentFixture({
-		deferPaint: true,
-		labels: { kind: 'screenshot' },
-		render: context => renderAccountMenu(context, 'both', { hoveredLimit: 'fiveHour' }),
-	}),
-	WeeklyLimitHover: defineComponentFixture({
-		deferPaint: true,
-		labels: { kind: 'screenshot' },
-		render: context => renderAccountMenu(context, 'both', { hoveredLimit: 'weekly' }),
+		render: context => renderAccountMenu(context),
 	}),
 	AccountWithoutGitHubCredential: defineComponentFixture({
 		deferPaint: true,
 		labels: { kind: 'screenshot' },
-		render: context => renderAccountMenu(context, 'unavailable', { fixtureAccount: accountWithoutGitHubCredential }),
+		render: context => renderAccountMenu(context, accountWithoutGitHubCredential),
 	}),
 });

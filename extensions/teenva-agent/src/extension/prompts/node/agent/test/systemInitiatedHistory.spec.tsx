@@ -6,7 +6,6 @@
 import { Raw } from '@vscode/prompt-tsx';
 import { afterAll, beforeAll, expect, suite, test } from 'vitest';
 import type { ChatRequest, LanguageModelChat, LanguageModelChatMessage, LanguageModelChatMessage2, LanguageModelChatRequestOptions, LanguageModelResponsePart2 } from 'vscode';
-import { BlockedExtensionService, IBlockedExtensionService } from '../../../../../platform/chat/common/blockedExtensionService';
 import { IChatMLFetcher, IFetchMLOptions } from '../../../../../platform/chat/common/chatMLFetcher';
 import { ChatLocation } from '../../../../../platform/chat/common/commonTypes';
 import { MockChatMLFetcher } from '../../../../../platform/chat/test/common/mockChatMLFetcher';
@@ -75,7 +74,6 @@ suite('System-initiated task continuation', () => {
 		const services = createExtensionUnitTestingServices();
 		services.define(IConversationStore, new SyncDescriptor(ConversationStore));
 		services.define(IIntentService, new SyncDescriptor(IntentService));
-		services.define(IBlockedExtensionService, new SyncDescriptor(BlockedExtensionService));
 		fetcher = new CapturingFetcher();
 		services.define(IChatMLFetcher, fetcher);
 		accessor = services.createTestingAccessor();

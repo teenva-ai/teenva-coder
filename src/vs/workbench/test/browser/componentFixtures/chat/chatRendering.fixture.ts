@@ -498,9 +498,9 @@ function renderModelRouting(context: ComponentFixtureContext): Promise<void> {
 			responseComplete: false,
 			assistant: [
 				{ kind: 'tool', toolId: 'read_file', displayName: 'Read file', invocationMessage: 'Read the review skill', complete: true },
-				{ kind: 'autoModeResolution', resolved: { id: 'gpt-6-luna', name: 'GPT-6 Luna' }, fusion: true },
+				{ kind: 'autoModeResolution', resolved: { id: 'gpt-6-luna', name: 'GPT-6 Luna' } },
 				{ kind: 'tool', toolId: 'grep', displayName: 'Search', invocationMessage: 'Searched for routing rows', complete: true },
-				{ kind: 'autoModeResolution', resolved: { id: 'claude-opus-5.5', name: 'Claude Opus 5.5', reason: 'Auto selected claude-opus-5.5 for its fit to your request because of high reasoning needs.' }, fusion: true },
+				{ kind: 'autoModeResolution', resolved: { id: 'claude-opus-5.5', name: 'Claude Opus 5.5', reason: 'Auto selected claude-opus-5.5 for its fit to your request because of high reasoning needs.' } },
 			],
 		}],
 	});

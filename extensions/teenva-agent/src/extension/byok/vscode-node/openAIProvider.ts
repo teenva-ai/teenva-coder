@@ -31,10 +31,6 @@ export class OAIBYOKLMProvider extends AbstractOpenAICompatibleLMProvider<OpenAI
 	private _apiKey: string | undefined;
 	private _modelDiscovery: { apiKey: string; expiresAt: number; models: Promise<OpenAICompatibleLanguageModelChatInformation<OpenAIProviderConfig>[]> } | undefined;
 
-	get apiKey(): string | undefined {
-		return this._apiKey;
-	}
-
 	override updateKnownModels(knownModels: BYOKKnownModels | undefined): void {
 		super.updateKnownModels(knownModels);
 		if (knownModels) {

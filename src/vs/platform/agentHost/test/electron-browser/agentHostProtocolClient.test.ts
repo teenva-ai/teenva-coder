@@ -46,7 +46,6 @@ import { agentHostStateReceiveLimits } from '../../common/agentHostChannel.js';
 import { negotiateAgentHostProtocolVersion } from '../../common/agentHostProtocolCompatibility.js';
 import { AgentHostPermissionMode, AgentHostResourceIdentity, AgentHostResourcePermissionError, IAgentHostResourceService, LOCAL_AGENT_HOST_RESOURCE_IDENTITY } from '../../common/agentHostResourceService.js';
 import { buildAnnotationsUri } from '../../common/annotationsUri.js';
-import { CODEX_SESSION_MODEL_META_KEY, withCodexSessionModel } from '../../common/meta/codexSessionModel.js';
 import { toAgentPermissionResponseMeta } from '../../common/meta/agentPermissionResponseMeta.js';
 import { ConfigurationTarget, type IConfigurationValue } from '../../../configuration/common/configuration.js';
 import { CompletionItemKind, ContentEncoding, ReconnectResultType, type InitializeParams, type ReconnectParams } from '../../common/state/protocol/commands.js';
@@ -64,7 +63,6 @@ import { mainWindow } from '../../../../base/browser/window.js';
 import { AUTOMATION_CATALOG_URI, buildChatUri, buildDefaultChatUri, createChatState, createSessionState, CustomizationType, MessageAttachmentKind, MessageKind, PendingMessageKind, readSessionExternal, readSessionWorkspaceless, ROOT_STATE_URI, SessionStatus, StateComponents, ToolCallConfirmationReason, ToolCallStatus, TurnState, customizationId, withSessionExternal, withSessionWorkspaceless, type AgentInfo, type ChatState, type Message, type SessionState } from '../../common/state/sessionState.js';
 import { AgentHostTransportFailureReason, NonReconnectableTransportError, parseProtocolMessage, type IClientTransport, type IProtocolTransport, type ITransportCloseDetails } from '../../common/state/sessionTransport.js';
 import { TestConfigurationService, TestExperimentConfigurationService } from '../../../configuration/test/common/testConfigurationService.js';
-import { LegacyDynamicAutoTiersConfigKey } from '../../common/copilotCliConfig.js';
 import { ITelemetryService, TelemetryConfiguration, TelemetryLevel, TELEMETRY_SETTING_ID } from '../../../telemetry/common/telemetry.js';
 import { NullTelemetryService } from '../../../telemetry/common/telemetryUtils.js';
 import type { IAssignmentService } from '../../../assignment/common/assignment.js';
@@ -229,19 +227,6 @@ function getRootConfig(notification: JsonRpcNotification): Record<string, RootCo
 
 function findLastRootConfigNotification(messages: readonly ProtocolTransportMessage[], configKey: string): JsonRpcNotification {
 	return findRootConfigNotification([...messages].reverse(), configKey);
-}
-
-function getDynamicAutoTiersUpdates(messages: readonly ProtocolTransportMessage[]): RootConfigValue[] {
-	return messages.flatMap(message => {
-		if (!hasKey(message, { method: true }) || message.method !== 'dispatchAction') {
-			return [];
-		}
-		const params = (message as JsonRpcNotification).params as ITestRootConfigNotificationParams | undefined;
-		const config = params?.action?.config;
-		return params?.action?.type === ActionType.RootConfigChanged && config && Object.hasOwn(config, LegacyDynamicAutoTiersConfigKey)
-			? [config[LegacyDynamicAutoTiersConfigKey]]
-			: [];
-	});
 }
 
 function findLastManagedSettingsNotification(messages: readonly ProtocolTransportMessage[]): ProtocolTransportMessage {
@@ -2975,38 +2960,6 @@ suite('AgentHostProtocolClient', () => {
 		assert.deepStrictEqual(sessions.map(s => readSessionExternal(s._meta)), [true]);
 	});
 
-	test('listSessions reads only valid provider-qualified Codex models from namespaced metadata', async () => {
-		const { client, transport } = createClient();
-		const resultPromise = client.listSessions();
-		const sent = transport.sentMessages[0] as JsonRpcRequest;
-		const summary = (id: string, _meta?: Record<string, unknown>) => ({
-			resource: `agent-session://codex/${id}`,
-			provider: 'codex',
-			title: id,
-			status: SessionStatus.Idle,
-			createdAt: new Date(1000).toISOString(),
-			modifiedAt: new Date(2000).toISOString(),
-			...(_meta ? { _meta } : {}),
-		});
-		transport.fireMessage({
-			jsonrpc: '2.0',
-			id: sent.id,
-			result: {
-				items: [
-					summary('valid', withCodexSessionModel(undefined, { id: '@provider=openai:gpt-5.6-sol' })),
-					summary('malformed', { [CODEX_SESSION_MODEL_META_KEY]: { id: 'gpt-5.6-sol' } }),
-					summary('absent'),
-				],
-			},
-		});
-
-		assert.deepStrictEqual((await resultPromise).map(session => session.model), [
-			{ id: '@provider=openai:gpt-5.6-sol' },
-			undefined,
-			undefined,
-		]);
-	});
-
 	test('listSessions preserves client-addressed remote working directories across reload', async () => {
 		const { client, transport } = createClient();
 		const remoteDirectory = URI.parse('vscode-remote://ssh-remote+host/workspace');
@@ -4260,14 +4213,6 @@ suite('AgentHostProtocolClient', () => {
 			onConnect: false,
 			afterAssignment: { [AgentHostArtifactIntegrationsConfigKey]: true, [AgentMergeConfigKey.Enabled]: false },
 		});
-	});
-
-	test('tells a tunnel to take Auto\'s tiers from the service, for hosts that still read the legacy key', async () => {
-		const { client, transport } = createClientForIdentity('tunnel:host');
-
-		await connectClient(client, transport);
-
-		assert.deepStrictEqual(getDynamicAutoTiersUpdates(transport.sentMessages), [true]);
 	});
 
 	test('ignores configuration changes from layers excluded by global mirroring', async () => {
@@ -8304,30 +8249,6 @@ suite('AgentHostProtocolClient', () => {
 				{ state: AgentHostClientState.Reconnecting, available: false },
 				{ state: AgentHostClientState.Connected, available: true },
 			]);
-		});
-
-		test('re-forwards the legacy Dynamic Auto Tiers value to a remote after reconnect', async () => {
-			const { client, transports } = createFactoryClient();
-			await completeHandshake(transports[0], client.connect());
-
-			const { transport, request } = await beginRecovery(client, transports);
-			const whileDisconnected = getDynamicAutoTiersUpdates(transport.sentMessages);
-			const reconnected = Event.toPromise(Event.filter(client.onDidChangeConnectionState, state => state === AgentHostClientState.Connected));
-			transport.fireMessage({
-				jsonrpc: '2.0', id: request.id,
-				result: { type: ReconnectResultType.Replay, actions: [], missing: [] },
-			});
-			await reconnected;
-
-			assert.deepStrictEqual({
-				initialConnection: getDynamicAutoTiersUpdates(transports[0].sentMessages),
-				whileDisconnected,
-				reconnected: getDynamicAutoTiersUpdates(transport.sentMessages),
-			}, {
-				initialConnection: [true],
-				whileDisconnected: [],
-				reconnected: [true],
-			});
 		});
 
 		for (const recovery of ['replay', 'snapshot', 'freshInitialize'] as const) {

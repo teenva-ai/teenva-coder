@@ -50,7 +50,6 @@ import { IChatContentPartRenderContext } from '../../../../browser/widget/chatCo
 import { ChatMarkdownContentPart, IChatMarkdownContentPartOptions } from '../../../../browser/widget/chatContentParts/chatMarkdownContentPart.js';
 import { ChatMarkdownDecorationsRenderer } from '../../../../browser/widget/chatContentParts/chatMarkdownDecorationsRenderer.js';
 import { ChatMarkdownAnchorService, IChatMarkdownAnchorService } from '../../../../browser/widget/chatContentParts/chatMarkdownAnchorService.js';
-import { IChatPetService } from '../../../../browser/chatPetService.js';
 import { IChatImageCarouselService } from '../../../../browser/chatImageCarouselService.js';
 import { ChatContentMarkdownRenderer } from '../../../../browser/widget/chatContentMarkdownRenderer.js';
 import { EditorPool, DiffEditorPool } from '../../../../browser/widget/chatContentParts/chatContentCodePools.js';
@@ -208,9 +207,6 @@ suite('ChatMarkdownContentPart', () => {
 		chatSessionsService = new MockChatSessionsService();
 		instantiationService.stub(IChatSessionsService, chatSessionsService);
 		instantiationService.stub(IChatMarkdownAnchorService, disposables.add(new ChatMarkdownAnchorService()));
-		instantiationService.stub(IChatPetService, new class extends mock<IChatPetService>() {
-			override unlockAchievement(): boolean { return false; }
-		}());
 		instantiationService.stub(ILinkPresentationService, {
 			_serviceBrand: undefined,
 			onDidChangeLinkPresentationRules: Event.None,

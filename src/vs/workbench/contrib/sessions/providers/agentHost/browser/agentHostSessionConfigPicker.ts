@@ -65,7 +65,6 @@ import { CHANGES_VIEW_ID } from '../../../common/changes.js';
 import { ISessionsProvidersService } from '../../../browser/sessionsProvidersService.js';
 import { getFocusedSessionChatSource, IFocusedSessionHostService, InSessionHostScopeContext, ISessionChatSource, ISessionHost, ISessionHostService } from '../../../../../services/sessions/browser/sessionHost.js';
 import { IChatPhoneInputPresenter } from '../../../../chat/browser/widget/input/chatPhoneInputPresenter.js';
-import { createChatPhoneInputSessionContext } from '../../../browser/chatPhoneInputContext.js';
 import { ISessionsService } from '../../../browser/sessionsService.js';
 import type { ISessionsProvider } from '../../../common/sessionsProvider.js';
 import { type IAgentHostSessionsProvider, isAgentHostProvider, LOCAL_AGENT_HOST_PROVIDER_ID, REMOTE_AGENT_HOST_PROVIDER_RE } from '../../../common/agentHostSessionsProvider.js';
@@ -81,8 +80,6 @@ import { SessionConfigKey } from '../../../../../../platform/agentHost/common/se
 import { AGENT_HOST_CHECKOUT_CHANGESET_OPERATION_ID } from '../../../../../../platform/agentHost/common/agentHostChangesetOperationService.js';
 import { CheckoutOperationPreAction, checkoutOperationMeta, isCheckoutOperationDirtyWorkingTreeErrorData } from '../../../../../../platform/agentHost/common/meta/agentCheckoutOperationMeta.js';
 import { ProtocolError } from '../../../../../../platform/agentHost/common/state/sessionProtocol.js';
-import { AgentHostClaudePermissionModePicker } from './agentHostClaudePermissionModePicker.js';
-import { AgentHostCodexApprovalsPicker } from './agentHostCodexApprovalsPicker.js';
 import { getOrganizationDefaultApprovalLevel, isAutoApproveValuePolicyRestricted } from '../../../../chat/common/agentHostConfigPolicy.js';
 import { getPermissionLevelBadge } from '../../../../chat/browser/agentSessions/agentHost/agentHostModePickerPresentation.js';
 import { ensureSelectedBranchPickerItem, filterBranchPickerItems, getBranchPickerListOptions, IPinnedBranchGroup, takePinnedBranchItems } from '../../../../chat/browser/agentSessions/agentHost/agentHostBranchPicker.js';
@@ -2338,39 +2335,9 @@ export class AgentHostSessionConfigPickerContribution extends Disposable impleme
 			NEW_SESSION_APPROVE_PICKER_ID,
 			(_action, _options, scopedInstantiationService) => this._createNewSessionPermissionPicker(scopedInstantiationService),
 		));
-		this._register(actionViewItemService.register(
-			Menus.NewSessionControl,
-			NEW_SESSION_PERMISSION_MODE_PICKER_ID,
-			(_action, _options, scopedInstantiationService) => {
-				const host = scopedInstantiationService.invokeFunction(accessor => accessor.get(ISessionHost));
-				return this._createEnumPermissionPicker(scopedInstantiationService.createInstance(AgentHostClaudePermissionModePicker, host), host);
-			},
-		));
-		this._register(actionViewItemService.register(
-			Menus.NewSessionControl,
-			NEW_SESSION_CODEX_APPROVALS_PICKER_ID,
-			(_action, _options, scopedInstantiationService) => {
-				const host = scopedInstantiationService.invokeFunction(accessor => accessor.get(ISessionHost));
-				return this._createEnumPermissionPicker(scopedInstantiationService.createInstance(AgentHostCodexApprovalsPicker, host), host);
-			},
-		));
 		registerRunningSessionPicker(
 			RUNNING_SESSION_CONFIG_PICKER_ID,
 			this._createRunningSessionPermissionPickerFactory(),
-		);
-		registerRunningSessionPicker(
-			RUNNING_SESSION_PERMISSION_MODE_PICKER_ID,
-			(_action, _options, scopedInstantiationService) => {
-				const host = scopedInstantiationService.invokeFunction(accessor => accessor.get(ISessionHost));
-				return this._createEnumPermissionPicker(scopedInstantiationService.createInstance(AgentHostClaudePermissionModePicker, host), host);
-			},
-		);
-		registerRunningSessionPicker(
-			RUNNING_SESSION_CODEX_APPROVALS_PICKER_ID,
-			(_action, _options, scopedInstantiationService) => {
-				const host = scopedInstantiationService.invokeFunction(accessor => accessor.get(ISessionHost));
-				return this._createEnumPermissionPicker(scopedInstantiationService.createInstance(AgentHostCodexApprovalsPicker, host), host);
-			},
 		);
 	}
 
@@ -2495,17 +2462,6 @@ export class AgentHostSessionConfigPickerContribution extends Disposable impleme
 		return new PickerActionViewItem(picker, delegate);
 	}
 
-	private _createEnumPermissionPicker(picker: AgentHostClaudePermissionModePicker | AgentHostCodexApprovalsPicker, host: ISessionHost): PickerActionViewItem {
-		if (this._phonePresenter.supportsUnifiedConfiguration?.get()) {
-			picker.setPickerPresenter(anchor => this._phonePresenter.showCombinedModeAndModelSheet(anchor, {
-				kind: 'session',
-				getSessionContext: () => createChatPhoneInputSessionContext(host.session.get(), host.chat.get()),
-				initialSection: 'permissions',
-			}));
-		}
-		return new PickerActionViewItem(picker);
-	}
-
 	/**
 	 * Inside a running chat widget, use the workbench
 	 * {@link PermissionPickerActionItem} so it matches the standard chat-input
@@ -2548,52 +2504,6 @@ export class NewSessionApprovePickerAction extends Action2 {
 				id: Menus.NewSessionControl,
 				group: 'navigation',
 				order: 1,
-				when: ContextKeyExpr.and(ChatContextKeys.enabled, ContextKeyExpr.or(IsActiveSessionLocalAgentHost, IsActiveSessionRemoteAgentHost)),
-			}],
-		});
-	}
-
-	override async run(): Promise<void> { }
-}
-
-const NEW_SESSION_PERMISSION_MODE_PICKER_ID = 'sessions.agentHost.newSessionPermissionModePicker';
-
-export class NewSessionPermissionModePickerAction extends Action2 {
-	constructor() {
-		super({
-			id: NEW_SESSION_PERMISSION_MODE_PICKER_ID,
-			title: localize2('agentHostNewSessionPermissionModePicker', "Approvals"),
-			f1: false,
-			menu: [{
-				id: Menus.NewSessionControl,
-				group: 'navigation',
-				order: 2,
-				when: ContextKeyExpr.and(ChatContextKeys.enabled, ContextKeyExpr.or(IsActiveSessionLocalAgentHost, IsActiveSessionRemoteAgentHost)),
-			}],
-		});
-	}
-
-	override async run(): Promise<void> { }
-}
-
-// ---- New session Codex approvals picker (NewSessionControl) ----
-// Codex-specific "Approvals" chip. Shares the NewSessionControl navigation
-// group with the Claude permission-mode picker (order 2); the two are
-// mutually exclusive because each hides itself when the active session's
-// schema doesn't expose its backing property.
-
-const NEW_SESSION_CODEX_APPROVALS_PICKER_ID = 'sessions.agentHost.newSessionCodexApprovalsPicker';
-
-export class NewSessionCodexApprovalsPickerAction extends Action2 {
-	constructor() {
-		super({
-			id: NEW_SESSION_CODEX_APPROVALS_PICKER_ID,
-			title: localize2('agentHostNewSessionCodexApprovalsPicker', "Approvals"),
-			f1: false,
-			menu: [{
-				id: Menus.NewSessionControl,
-				group: 'navigation',
-				order: 3,
 				when: ContextKeyExpr.and(ChatContextKeys.enabled, ContextKeyExpr.or(IsActiveSessionLocalAgentHost, IsActiveSessionRemoteAgentHost)),
 			}],
 		});
@@ -2659,61 +2569,6 @@ export class RunningSessionConfigPickerAction extends Action2 {
 	override async run(): Promise<void> { }
 }
 
-const RUNNING_SESSION_PERMISSION_MODE_PICKER_ID = 'sessions.agentHost.runningSessionPermissionModePicker';
-
-export class RunningSessionPermissionModePickerAction extends Action2 {
-	constructor() {
-		super({
-			id: RUNNING_SESSION_PERMISSION_MODE_PICKER_ID,
-			title: localize2('agentHostRunningSessionPermissionModePicker', "Approvals"),
-			f1: false,
-			menu: [{
-				id: MenuId.ChatInput,
-				group: 'navigation',
-				order: 0.3,
-				when: ContextKeyExpr.and(ChatContextKeys.enabled, ChatContextKeyExprs.isAgentHostSession, InSessionHostScopeContext, ExperimentalSessionComposerLayout),
-			}, {
-				id: MenuId.ChatInputSecondary,
-				group: 'navigation',
-				order: 11,
-				when: ContextKeyExpr.and(ChatContextKeys.enabled, ChatContextKeyExprs.isAgentHostSession, InSessionHostScopeContext, LegacySessionComposerLayout),
-			}],
-		});
-	}
-
-	override async run(): Promise<void> { }
-}
-
-// ---- Running session Codex approvals picker ----
-// Codex-specific "Approvals" chip for a running session. Mutually exclusive
-// with the Claude permission-mode picker (order 11) — each hides when its
-// backing property is absent from the active session's schema.
-
-const RUNNING_SESSION_CODEX_APPROVALS_PICKER_ID = 'sessions.agentHost.runningSessionCodexApprovalsPicker';
-
-export class RunningSessionCodexApprovalsPickerAction extends Action2 {
-	constructor() {
-		super({
-			id: RUNNING_SESSION_CODEX_APPROVALS_PICKER_ID,
-			title: localize2('agentHostRunningSessionCodexApprovalsPicker', "Approvals"),
-			f1: false,
-			menu: [{
-				id: MenuId.ChatInput,
-				group: 'navigation',
-				order: 0.4,
-				when: ContextKeyExpr.and(ChatContextKeys.enabled, ChatContextKeyExprs.isAgentHostSession, InSessionHostScopeContext, ExperimentalSessionComposerLayout),
-			}, {
-				id: MenuId.ChatInputSecondary,
-				group: 'navigation',
-				order: 12,
-				when: ContextKeyExpr.and(ChatContextKeys.enabled, ChatContextKeyExprs.isAgentHostSession, InSessionHostScopeContext, LegacySessionComposerLayout),
-			}],
-		});
-	}
-
-	override async run(): Promise<void> { }
-}
-
 
 // ---- Running session mode picker (before approvals) ----
 
@@ -2767,12 +2622,8 @@ export function registerAgentHostSessionConfigPickerActions(): IDisposable {
 	const store = new DisposableStore();
 
 	store.add(registerAction2(NewSessionApprovePickerAction));
-	store.add(registerAction2(NewSessionPermissionModePickerAction));
-	store.add(registerAction2(NewSessionCodexApprovalsPickerAction));
 	store.add(registerAction2(NewSessionModePickerAction));
 	store.add(registerAction2(RunningSessionConfigPickerAction));
-	store.add(registerAction2(RunningSessionPermissionModePickerAction));
-	store.add(registerAction2(RunningSessionCodexApprovalsPickerAction));
 	store.add(registerAction2(RunningSessionModePickerAction));
 
 	return store;

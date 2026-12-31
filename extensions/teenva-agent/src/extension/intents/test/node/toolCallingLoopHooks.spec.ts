@@ -8,7 +8,7 @@ import type { CancellationToken, ChatRequest, LanguageModelToolInformation } fro
 import { IChatHookService, SessionStartHookInput, StopHookInput, SubagentStartHookInput, SubagentStopHookInput } from '../../../../platform/chat/common/chatHookService';
 import { MockChatHookService } from './mockChatHookService';
 import { NoopOTelService } from '../../../../platform/otel/common/noopOtelService';
-import { resolveOTelConfig } from '../../../../platform/otel/common/otelConfig';
+import { createDefaultOTelConfig } from '../../../../platform/otel/common/otelConfig';
 import { IOTelService } from '../../../../platform/otel/common/otelService';
 import { CancellationTokenSource } from '../../../../util/vs/base/common/cancellation';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
@@ -124,7 +124,7 @@ describe('ToolCallingLoop SessionStart hook', () => {
 		const serviceCollection = disposables.add(createExtensionUnitTestingServices());
 		// Must define the mock service BEFORE creating the accessor
 		serviceCollection.define(IChatHookService, mockChatHookService);
-		serviceCollection.define(IOTelService, new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'test' })));
+		serviceCollection.define(IOTelService, new NoopOTelService(createDefaultOTelConfig()));
 
 		const accessor = serviceCollection.createTestingAccessor();
 		instantiationService = accessor.get(IInstantiationService);
@@ -405,7 +405,7 @@ describe('ToolCallingLoop SubagentStart hook', () => {
 
 		const serviceCollection = disposables.add(createExtensionUnitTestingServices());
 		serviceCollection.define(IChatHookService, mockChatHookService);
-		serviceCollection.define(IOTelService, new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'test' })));
+		serviceCollection.define(IOTelService, new NoopOTelService(createDefaultOTelConfig()));
 
 		const accessor = serviceCollection.createTestingAccessor();
 		instantiationService = accessor.get(IInstantiationService);
@@ -558,7 +558,7 @@ describe('ToolCallingLoop Stop hook', () => {
 
 		const serviceCollection = disposables.add(createExtensionUnitTestingServices());
 		serviceCollection.define(IChatHookService, mockChatHookService);
-		serviceCollection.define(IOTelService, new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'test' })));
+		serviceCollection.define(IOTelService, new NoopOTelService(createDefaultOTelConfig()));
 
 		const accessor = serviceCollection.createTestingAccessor();
 		instantiationService = accessor.get(IInstantiationService);
@@ -736,7 +736,7 @@ describe('ToolCallingLoop SubagentStop hook', () => {
 
 		const serviceCollection = disposables.add(createExtensionUnitTestingServices());
 		serviceCollection.define(IChatHookService, mockChatHookService);
-		serviceCollection.define(IOTelService, new NoopOTelService(resolveOTelConfig({ env: {}, extensionVersion: '0.0.0', sessionId: 'test' })));
+		serviceCollection.define(IOTelService, new NoopOTelService(createDefaultOTelConfig()));
 
 		const accessor = serviceCollection.createTestingAccessor();
 		instantiationService = accessor.get(IInstantiationService);

@@ -196,8 +196,6 @@ import '../workbench/contrib/search/browser/searchQuickAccess.contribution.js';
 
 // Voice: speech-to-text is a first-class phone input
 import '../workbench/contrib/speech/browser/speech.contribution.js';
-import '../workbench/contrib/agentsVoice/browser/agentsVoice.contribution.js';
-import './contrib/chat/browser/voiceBridge.contribution.js';
 
 // Text files and editors (chat opens files and diffs through the editor service)
 import '../workbench/contrib/files/browser/files.contribution.js';
@@ -271,9 +269,6 @@ import './contrib/chat/browser/chat.contribution.js';
 import './contrib/chat/browser/sharedChatInputComposer.contribution.js';
 import './contrib/chat/browser/requestOriginProvider.contribution.js';
 import './contrib/sessions/browser/customizationsToolbar.contribution.js';
-
-// Coupling debt: NewChatWidget takes IAquariumService in its constructor.
-import './contrib/aquarium/browser/aquarium.contribution.js';
 
 // Sessions list
 import './contrib/sessions/browser/sessions.contribution.js';

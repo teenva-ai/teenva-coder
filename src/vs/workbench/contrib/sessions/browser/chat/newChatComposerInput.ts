@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Event } from '../../../../../base/common/event.js';
 import { IHoverDelegate } from '../../../../../base/browser/ui/hover/hoverDelegate.js';
+import { Event } from '../../../../../base/common/event.js';
 import { IDisposable } from '../../../../../base/common/lifecycle.js';
 import { IObservable } from '../../../../../base/common/observable.js';
 import { IChatViewOptions } from '../parts/chatView.js';
@@ -22,7 +22,6 @@ import type { IChat, ISession } from '../../../../services/sessions/common/sessi
 import { NewSessionWorkspacePreselectionSource } from '../newSessionComposerService.js';
 import type { NewChatUserInteraction } from './newChatUserInteraction.js';
 import type { ISessionTypePickerOptions } from './sessionTypePicker.js';
-import type { IChatPetPlatformOccupation } from '../../../chat/browser/widget/chatPetWidget.js';
 
 /**
  * The attachments with the input's GitHub issue and pull request links kept as
@@ -196,24 +195,4 @@ export interface INewChatComposerInputOptions {
 	readonly sendButtonLabelOnly?: IObservable<boolean>;
 	readonly modelPickerComparison?: IModelPickerComparison;
 	readonly deferredNotificationsEnabled?: IObservable<boolean>;
-	readonly petHostPreferred?: IObservable<boolean>;
-	readonly renderChatPet?: boolean;
-	readonly getChatPetPlatformElements?: () => readonly HTMLElement[];
-	readonly getChatPetBasePlatformElement?: () => HTMLElement | undefined;
-	readonly getChatPetJumpGameElement?: () => HTMLElement | undefined;
-	readonly onDidChangeChatPetPlatform?: Event<void>;
-	readonly setChatPetPlatformOccupation?: (occupation: IChatPetPlatformOccupation | undefined) => void;
-	/**
-	 * Keep this composer a valid voice target even while a created session
-	 * is active. Used by the in-session "new chat" composer so dictation
-	 * creates a parallel chat instead of routing to the parent session's
-	 * chat widget. The welcome composer leaves this unset.
-	 */
-	readonly voiceRoutesWhileSessionActive?: boolean;
-	/**
-	 * Whether it can be the target of Voice Mode, which addresses one composer of the whole workbench: the composer it last
-	 * mounted or focused. Unset, it can; a composer of a host of its own, such as a chat window's, cannot, so that it never
-	 * takes Voice Mode from the main window's composer.
-	 */
-	readonly voiceTarget?: boolean;
 }

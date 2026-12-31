@@ -5,8 +5,6 @@
 
 import { IMatch, matchesContiguousSubString, matchesWords } from '../../../../base/common/filters.js';
 
-const customizationSearchSeparators = /[\s\-_./]+/;
-
 /**
  * Normalizes text so that `_` behaves like the other word separators known to
  * {@link matchesWords}. The replacement keeps string length unchanged so that
@@ -50,13 +48,4 @@ export function customizationSearchMatchesAny(query: string, values: readonly (s
 		return true;
 	}
 	return values.some(value => !!value && !!matchesCustomizationSearchQuery(query, value));
-}
-
-/**
- * Splits a Customizations search query into lowercase words using the same
- * separators as {@link matchesCustomizationSearchQuery}, for surfaces that
- * score words independently (for example relevance-ranked connectors).
- */
-export function splitCustomizationSearchWords(query: string): string[] {
-	return query.toLowerCase().split(customizationSearchSeparators).filter(word => word.length > 0);
 }

@@ -389,60 +389,26 @@ suite('Sessions - Set Chat Background tool', () => {
 		});
 	});
 
-	test('sets bundled koi presets without importing images and describes them for undo', async () => {
-		const t = setup(undefined);
-		const dark = await t.invoke({ preset: 'koi-dark' });
-		const layout = await t.invoke({ layout: 'center' });
-		t.themeService.setTheme(new TestColorTheme({}, ColorScheme.LIGHT));
-		const light = await t.invoke({ preset: 'koi-light' });
-		const removed = await t.invoke({ preset: 'none' });
-
-		assert.deepStrictEqual({
-			results: [dark, layout, light, removed].map(({ message, output }) => ({ message, output })),
-			darkSetting: t.configurationService.getValue(AGENT_SESSIONS_PREFERRED_DARK_CHAT_BACKGROUND_IMAGE_SETTING),
-			store: await t.listStore(),
-		}, {
-			results: [{
-				message: 'Set the chat background to Koi Dark',
-				output: { colorScheme: 'dark', background: { kind: 'koi-dark', layout: 'repeat' }, previous: { kind: 'none' } },
-			}, {
-				message: 'Changed the chat background layout',
-				output: { colorScheme: 'dark', background: { kind: 'koi-dark', layout: 'center' }, previous: { kind: 'koi-dark', layout: 'repeat' } },
-			}, {
-				message: 'Set the chat background to Koi Light',
-				output: { colorScheme: 'light', background: { kind: 'koi-light', layout: 'repeat' }, previous: { kind: 'none' } },
-			}, {
-				message: 'Removed the chat background',
-				output: { colorScheme: 'light', background: { kind: 'none' }, previous: { kind: 'koi-light', layout: 'repeat' } },
-			}],
-			darkSetting: 'koi-dark',
-			store: [],
-		});
-	});
-
-	test('applies a layout passed with a Koi preset and ignores it for other presets', async () => {
+	test('ignores a layout passed with a preset', async () => {
 		const t = setup();
 		const results = [];
-		for (const parameters of [{ preset: 'koi-dark', layout: 'center' }, { preset: 'codicons', layout: 'stretch' }, { preset: 'none', layout: 'stretch' }]) {
+		for (const parameters of [{ preset: 'codicons', layout: 'stretch' }, { preset: 'none', layout: 'stretch' }]) {
 			results.push(await t.invoke(parameters));
 		}
 
-		const ignored = '"layout" was ignored because only images and the Koi presets have a layout.';
+		const ignored = '"layout" was ignored because only images have a layout.';
 		assert.deepStrictEqual({
 			results: results.map(({ error, message, output }) => error ?? { message, output }),
 			layout: t.backgroundService.getBackgroundImageLayout(),
 		}, {
 			results: [{
-				message: 'Set the chat background to Koi Dark',
-				output: { colorScheme: 'dark', background: { kind: 'koi-dark', layout: 'center' }, previous: { kind: 'none' } },
-			}, {
 				message: 'Set the chat background to Codicons',
-				output: { colorScheme: 'dark', background: { kind: 'codicons' }, previous: { kind: 'koi-dark', layout: 'center' }, note: ignored },
+				output: { colorScheme: 'dark', background: { kind: 'codicons' }, previous: { kind: 'none' }, note: ignored },
 			}, {
 				message: 'Removed the chat background',
 				output: { colorScheme: 'dark', background: { kind: 'none' }, previous: { kind: 'codicons' }, note: ignored },
 			}],
-			layout: 'center',
+			layout: 'repeat',
 		});
 	});
 
@@ -525,7 +491,7 @@ suite('Sessions - Set Chat Background tool', () => {
 			errors: [
 				'Pass "image", "preset", or "layout".',
 				'"image" must be a non-empty file path.',
-				'"preset" must be one of: codicons, koi-light, koi-dark, none.',
+				'"preset" must be one of: codicons, none.',
 				'"layout" must be one of: repeat, stretch, center, top, top-right, top-left, bottom, bottom-right, bottom-left, left, right.',
 				'Pass either "image" or "preset", not both.',
 				'There is no background image to lay out. Pass "image" together with "layout".',

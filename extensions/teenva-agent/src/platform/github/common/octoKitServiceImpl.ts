@@ -10,7 +10,7 @@ import { ILogService } from '../../log/common/logService';
 import { IFetcherService } from '../../networking/common/fetcherService';
 import { ITelemetryService } from '../../telemetry/common/telemetry';
 import { AssignableActor, getAssignableActorsWithAssignableUsers, getAssignableActorsWithSuggestedActors, getErrorCode, PullRequestSearchItem } from './githubAPI';
-import { AuthOptions, BaseOctoKitService, CCAEnabledResult, CreatedPullRequest, CustomAgentDetails, CustomAgentListItem, CustomAgentListOptions, GitHubIssueSearchItem, IOctoKitService, IOctoKitUser, PermissiveAuthRequiredError, PullRequestFile, RepositoryComparison } from './githubService';
+import { AuthOptions, BaseOctoKitService, CCAEnabledResult, CreatedPullRequest, GitHubIssueSearchItem, IOctoKitService, IOctoKitUser, PermissiveAuthRequiredError, PullRequestFile, RepositoryComparison } from './githubService';
 
 export class OctoKitService extends BaseOctoKitService implements IOctoKitService {
 	declare readonly _serviceBrand: undefined;
@@ -72,78 +72,6 @@ export class OctoKitService extends BaseOctoKitService implements IOctoKitServic
 			throw new PermissiveAuthRequiredError();
 		}
 		return this.getPullRequestFromSessionWithToken(globalId, authToken);
-	}
-
-	async getCustomAgents(owner: string, repo: string, options: CustomAgentListOptions, authOptions: AuthOptions): Promise<CustomAgentListItem[]> {
-		try {
-			const authToken = (await this._getPermissiveSession(authOptions))?.accessToken;
-			if (!authToken) {
-				this._logService.trace('No authentication token available for getCustomAgents');
-				throw new PermissiveAuthRequiredError();
-			}
-			const response = await this._capiClientService.makeRequest<Response>({
-				method: 'GET',
-				headers: {
-					Authorization: `Bearer ${authToken}`,
-				}
-			}, {
-				type: RequestType.CopilotCustomAgents,
-				owner,
-				repo,
-				target: options?.target,
-				exclude_invalid_config: options?.excludeInvalidConfig,
-				dedupe: options?.dedupe,
-				include_sources: options?.includeSources
-			});
-			if (!response.ok) {
-				throw new Error(`Failed to fetch custom agents for ${owner} ${repo}: ${response.statusText}`);
-			}
-			const data = await response.json() as {
-				agents?: CustomAgentListItem[];
-			};
-			if (data && Array.isArray(data.agents)) {
-				return data.agents;
-			}
-			throw new Error('Invalid response format');
-		} catch (e) {
-			if (e instanceof PermissiveAuthRequiredError) {
-				this._logService.trace('[getCustomAgents] No permissive GitHub session');
-			} else {
-				this._logService.error(e);
-			}
-			return [];
-		}
-	}
-
-	async getCustomAgentDetails(owner: string, repo: string, agentName: string, version: string, authOptions: AuthOptions): Promise<CustomAgentDetails | undefined> {
-		try {
-			const authToken = (await this._getPermissiveSession(authOptions))?.accessToken;
-			if (!authToken) {
-				this._logService.trace('No authentication token available for getCustomAgentDetails');
-				throw new PermissiveAuthRequiredError();
-			}
-
-			const response = await this._capiClientService.makeRequest<Response>({
-				method: 'GET',
-				headers: {
-					Authorization: `Bearer ${authToken}`,
-				}
-			}, { type: RequestType.CopilotCustomAgentsDetail, owner, repo, version, customAgentName: agentName });
-
-			if (!response.ok) {
-				if (response.status === 404) {
-					this._logService.trace(`Custom agent '${agentName}' not found for ${owner}/${repo}`);
-					return undefined;
-				}
-				throw new Error(`Failed to fetch custom agent details for ${agentName}: ${response.statusText}`);
-			}
-
-			const data = await response.json() as CustomAgentDetails;
-			return data;
-		} catch (e) {
-			this._logService.error(e);
-			return undefined;
-		}
 	}
 
 	async getAutomationPrompt(owner: string, repo: string, automationId: string, revisionId: string | undefined): Promise<string | undefined> {
@@ -235,44 +163,6 @@ export class OctoKitService extends BaseOctoKitService implements IOctoKitServic
 			return false;
 		}
 		return this.isUserMemberOfOrgWithToken(org, authToken);
-	}
-
-	async getOrganizationRepositories(org: string, authOptions: AuthOptions, pageSize?: number): Promise<string[]> {
-		const authToken = (await this._getPermissiveSession(authOptions))?.accessToken;
-		if (!authToken) {
-			this._logService.trace('No authentication token available for getOrganizationRepositories');
-			throw new PermissiveAuthRequiredError();
-		}
-		return this.getOrganizationRepositoriesWithToken(org, authToken, pageSize);
-	}
-
-	async getOrgCustomInstructions(orgLogin: string, authOptions: AuthOptions): Promise<string | undefined> {
-		try {
-			const authToken = (await this._getPermissiveSession(authOptions))?.accessToken;
-			if (!authToken) {
-				throw new Error('No authentication token available');
-			}
-			const response = await this._capiClientService.makeRequest<Response>({
-				method: 'GET',
-				headers: {
-					Authorization: `Bearer ${authToken}`,
-				}
-			}, {
-				type: RequestType.OrgCustomInstructions,
-				orgLogin
-			});
-			if (!response.ok) {
-				if (response.status === 404) {
-					return undefined;
-				}
-				throw new Error(`Failed to fetch custom instructions for org ${orgLogin}: ${response.statusText}`);
-			}
-			const data = await response.json() as { prompt: string };
-			return data.prompt;
-		} catch (e) {
-			this._logService.error(e);
-			return undefined;
-		}
 	}
 
 	async getUserRepositories(authOptions: AuthOptions, query?: string): Promise<{ owner: string; name: string }[]> {

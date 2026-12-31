@@ -26,7 +26,6 @@ import { equals } from '../../../../../../base/common/objects.js';
 import { localize } from '../../../../../../nls.js';
 import { IActionListOptions, ActionListItemKind, IActionListDelegate, IActionListItem, IActionListItemInlineToggle } from '../../../../../../platform/actionWidget/browser/actionList.js';
 import { IActionWidgetService } from '../../../../../../platform/actionWidget/browser/actionWidget.js';
-import { getCodexApprovalsPickerListOptions, showCodexPermissionsChangeNotice } from '../../../../../../platform/agentHost/browser/codexApprovalsPicker.js';
 import { createAgentHostSandboxToggle, equalsAgentHostSandboxTogglePresentation, getAgentHostSandboxCollapsedState, preserveAgentHostSandboxToggleSelection } from '../../../../../../platform/agentHost/browser/agentHostSandboxToggle.js';
 import { IAgentHostEnablementService } from '../../../../../../platform/agentHost/common/agentHostEnablementService.js';
 import { affectsAgentHostProviderPreference, IAgentConnection, IAgentHostService, isLocalAgentHostProviderDisabledByPolicy } from '../../../../../../platform/agentHost/common/agentService.js';
@@ -36,8 +35,6 @@ import { SessionConfigKey } from '../../../../../../platform/agentHost/common/se
 import { CLOUD_SANDBOX_AGENT_PROVIDER } from '../../../../../../platform/agentHost/common/cloudSandboxAgentHost.js';
 import { filterSessionConfigValues, getAvailableSessionApprovalValues, getEffectiveSessionApprovalValue, getSessionApprovalProperty, isChatConfigProperty, getSessionConfigPresentationKey, getSessionModeProperty, getSessionWorkspaceProperties, isSessionConfigWritable, readSessionApprovalLevel, SessionApprovalLevel, validateChatPickerConfigWrite, writeSessionApprovalLevel } from '../../../../../../platform/agentHost/common/sessionConfigProperties.js';
 import { readSessionSandboxPolicy } from '../../../../../../platform/agentHost/common/meta/agentSandboxPolicyMeta.js';
-import { ClaudeSessionConfigKey } from '../../../../../../platform/agentHost/common/claudeSessionConfigKeys.js';
-import { CodexSessionConfigKey } from '../../../../../../platform/agentHost/common/codexSessionConfigKeys.js';
 import type { ResolveSessionConfigResult, SessionConfigCompletionsResult, SessionConfigPropertySchema, SessionConfigSchema, SessionConfigValueItem } from '../../../../../../platform/agentHost/common/state/protocol/commands.js';
 import type { SessionState } from '../../../../../../platform/agentHost/common/state/protocol/state.js';
 import { StateComponents, type ChatState, type SessionConfigState } from '../../../../../../platform/agentHost/common/state/sessionState.js';
@@ -85,7 +82,6 @@ export type AgentHostPickerSection = 'mode' | 'permissions';
 
 const LEARN_MORE_VALUE = '__agentHostChatInputPicker.learnMore__';
 const PERMISSIONS_LEARN_MORE_URL = 'https://aka.ms/vscode/docs/permissions';
-const CODEX_APPROVALS_LEARN_MORE_URL = 'https://developers.openai.com/codex/concepts/sandboxing#how-you-control-it';
 
 export { isWellKnownAutoApproveSchema };
 
@@ -147,22 +143,6 @@ function getConfigIcon(property: string, value: unknown | undefined): ThemeIcon 
 			return Codicon.sparkle;
 		}
 		return Codicon.key;
-	}
-	if (property === ClaudeSessionConfigKey.PermissionMode && typeof value === 'string') {
-		switch (value) {
-			case 'default': return Codicon.shield;
-			case 'acceptEdits': return Codicon.edit;
-			case 'plan': return Codicon.lightbulb;
-			case 'auto': return Codicon.sparkle;
-			case 'bypassPermissions': return Codicon.warning;
-		}
-	}
-	if (property === CodexSessionConfigKey.PermissionsPreset && typeof value === 'string') {
-		switch (value) {
-			case 'default': return Codicon.shield;
-			case 'auto-review': return Codicon.sparkle;
-			case 'full-access': return Codicon.warning;
-		}
 	}
 	return undefined;
 }
@@ -268,9 +248,6 @@ function getEnumValueDescription(schema: SessionConfigPropertySchema, value: unk
 }
 
 export function getConfigPickerTriggerHover(property: string, schema: SessionConfigPropertySchema, value: unknown | undefined, isReadOnly: boolean, sandboxed = false): string {
-	if (property === CodexSessionConfigKey.PermissionsPreset) {
-		return getEnumValueDescription(schema, value) ?? schema.description ?? schema.title;
-	}
 	if (property !== SessionConfigKey.AutoApprove) {
 		return schema.description ?? schema.title;
 	}
@@ -298,10 +275,7 @@ export function getConfigPickerItemHover(property: string, item: IConfigPickerIt
 }
 
 function getPermissionsLearnMoreUrl(property: string): string | undefined {
-	if (property === CodexSessionConfigKey.PermissionsPreset) {
-		return CODEX_APPROVALS_LEARN_MORE_URL;
-	}
-	if (property === ClaudeSessionConfigKey.PermissionMode || property === SessionConfigKey.AutoApprove) {
+	if (property === SessionConfigKey.AutoApprove) {
 		return PERMISSIONS_LEARN_MORE_URL;
 	}
 	return undefined;
@@ -316,8 +290,6 @@ export function getConfigPickerListOptions(property: string): IActionListOptions
 			return { minWidth: 300, anchorPosition: AnchorPosition.BELOW };
 		case SessionConfigKey.Branch:
 			return { maxVisibleItems: BRANCH_PICKER_MAX_VISIBLE_ITEMS };
-		case CodexSessionConfigKey.PermissionsPreset:
-			return getCodexApprovalsPickerListOptions();
 		default:
 			return undefined;
 	}
@@ -1405,15 +1377,6 @@ export class AgentHostChatInputPicker extends Disposable {
 			}
 		}
 		await this._setValue(context, value, property);
-		const viewModel = this._widget.viewModel;
-		if (property === CodexSessionConfigKey.PermissionsPreset && this._isCurrentTarget(context) && viewModel?.model.hasActiveRequest.get()) {
-			const requestId = viewModel.model.lastRequest?.id;
-			const message = await showCodexPermissionsChangeNotice(this._dialogService, context.value, value);
-			if (message && this._isCurrentTarget(context) && this._widget.viewModel === viewModel
-				&& this._readContext(property)?.value === value && viewModel.model.lastRequest?.id === requestId) {
-				await this._widget.acceptInput(message, { cancelCurrentRequest: true, preserveInput: true });
-			}
-		}
 	}
 
 	private async _setValue(

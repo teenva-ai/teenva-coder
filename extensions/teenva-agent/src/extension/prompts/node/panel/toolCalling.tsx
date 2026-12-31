@@ -36,7 +36,6 @@ import { IInstantiationService, ServicesAccessor } from '../../../../util/vs/pla
 import { ServiceCollection } from '../../../../util/vs/platform/instantiation/common/serviceCollection';
 import { LanguageModelDataPart, LanguageModelDataPart2, LanguageModelPartAudience, LanguageModelPromptTsxPart, LanguageModelTextPart, LanguageModelTextPart2, LanguageModelToolMCPSource, LanguageModelToolResult } from '../../../../vscodeTypes';
 import { isImageDataPart } from '../../../conversation/common/languageModelChatMessageHelpers';
-import { IResultMetadata } from '../../../prompt/common/conversation';
 import { getSubAgentInvocationId, IBuildPromptContext, IToolCall, IToolCallRound } from '../../../prompt/common/intents';
 import { getStandardTelemetryToolName } from '../../../prompt/node/telemetry';
 import { toJsonSchema } from '../../../tools/common/toJsonSchema';
@@ -405,7 +404,6 @@ const toolsCalledInParallel = new Set<ToolName>([
 	ToolName.FindFiles,
 	ToolName.FindTextInFiles,
 	ToolName.ListDirectory,
-	ToolName.Codebase,
 	ToolName.GetErrors,
 	ToolName.GetScmChanges,
 	ToolName.GetNotebookSummary,
@@ -1050,25 +1048,6 @@ export class ToolResult extends PrimitiveToolResult<IToolResultProps> {
 		}
 
 		return <McpLinkedResourceToolResult resourceUri={URI.revive(parsed.uri)} mimeType={parsed.underlyingMimeType} count={this.linkedResources.length} />;
-	}
-}
-
-export interface IToolCallResultWrapperProps extends BasePromptElementProps {
-	toolCallResults: IResultMetadata['toolCallResults'];
-}
-
-// Wrapper around ToolResult to allow rendering prompts
-export class ToolCallResultWrapper extends PromptElement<IToolCallResultWrapperProps> {
-	async render(): Promise<PromptPiece | undefined> {
-		return (
-			<>
-				{Object.entries(this.props.toolCallResults ?? {}).map(([toolCallId, toolCallResult]) => (
-					<ToolMessage toolCallId={toolCallId}>
-						<ToolResult content={toolCallResult.content} toolCallId={undefined} />
-					</ToolMessage>
-				))}
-			</>
-		);
 	}
 }
 

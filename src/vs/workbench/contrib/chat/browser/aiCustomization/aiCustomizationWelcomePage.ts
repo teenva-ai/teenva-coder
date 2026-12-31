@@ -60,7 +60,6 @@ export interface IInstalledCustomizationTarget {
 	readonly name: string;
 	readonly uri?: URI;
 	readonly mcpServerId?: string;
-	readonly mcpConnectorName?: string;
 	readonly promptDetail?: IAICustomizationListItem;
 	readonly pluginDetail?: IAgentPluginItem;
 	readonly mcpDetail?: IMcpServerDetailInput;

@@ -7,7 +7,7 @@ import type { CancellationToken } from 'vscode';
 import { IFileSystemService } from '../../../../../platform/filesystem/common/fileSystemService';
 import { FileType } from '../../../../../platform/filesystem/common/fileTypes';
 import { IIgnoreService } from '../../../../../platform/ignore/common/ignoreService';
-import { shouldAlwaysIgnoreFile } from '../../../../../platform/workspaceChunkSearch/node/workspaceFileIndex';
+import { shouldAlwaysIgnoreFile } from './ignoredFiles';
 import { isDefined } from '../../../../../util/vs/base/common/types';
 import { URI } from '../../../../../util/vs/base/common/uri';
 import { ServicesAccessor } from '../../../../../util/vs/platform/instantiation/common/instantiation';

@@ -40,7 +40,7 @@ import { MultiDiffEditorInput } from '../../../multiDiffEditor/browser/multiDiff
 import { CellUri, ICellEditOperation } from '../../../notebook/common/notebookCommon.js';
 import { INotebookService } from '../../../notebook/common/notebookService.js';
 import { chatEditingSessionIsReady, ChatEditingSessionState, ChatEditKind, getMultiDiffSourceUri, IChatEditingSession, IEditSessionEntryDiff, IModifiedEntryTelemetryInfo, IModifiedFileEntry, ISnapshotEntry, IStreamingEdits, ModifiedFileEntryState } from '../../common/editing/chatEditingService.js';
-import { IChatEditMetadata, IChatResponseModel } from '../../common/model/chatModel.js';
+import { IChatResponseModel } from '../../common/model/chatModel.js';
 import { IChatProgress, IChatWorkspaceEdit } from '../../common/chatService/chatService.js';
 import { ChatAgentLocation } from '../../common/constants.js';
 import { IChatEditingCheckpointTimeline } from './chatEditingCheckpointTimeline.js';
@@ -279,7 +279,7 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 				if (entry instanceof ChatEditingModifiedNotebookEntry) {
 					await entry.restoreModifiedModelFromSnapshot(content);
 				} else {
-					await entry.acceptAgentEdits(uri, [{ range: new Range(1, 1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), text: content }], true, undefined, {});
+					await entry.acceptAgentEdits(uri, [{ range: new Range(1, 1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), text: content }], true, undefined);
 				}
 
 				if (state !== ModifiedFileEntryState.Modified) {
@@ -555,24 +555,24 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 		let didComplete = false;
 
 		return {
-			pushText: (edits, isLastEdits, metadata) => {
+			pushText: (edits, isLastEdits) => {
 				sequencer.queue(async () => {
 					if (!this.isDisposed) {
-						await this._acceptEdits(resource, edits, isLastEdits, responseModel, metadata);
+						await this._acceptEdits(resource, edits, isLastEdits, responseModel);
 					}
 				});
 			},
-			pushNotebookCellText: (cell, edits, isLastEdits, metadata) => {
+			pushNotebookCellText: (cell, edits, isLastEdits) => {
 				sequencer.queue(async () => {
 					if (!this.isDisposed) {
-						await this._acceptEdits(cell, edits, isLastEdits, responseModel, metadata);
+						await this._acceptEdits(cell, edits, isLastEdits, responseModel);
 					}
 				});
 			},
-			pushNotebook: (edits, isLastEdits, metadata) => {
+			pushNotebook: (edits, isLastEdits) => {
 				sequencer.queue(async () => {
 					if (!this.isDisposed) {
-						await this._acceptEdits(resource, edits, isLastEdits, responseModel, metadata);
+						await this._acceptEdits(resource, edits, isLastEdits, responseModel);
 					}
 				});
 			},
@@ -584,7 +584,7 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 				didComplete = true;
 				sequencer.queue(async () => {
 					if (!this.isDisposed) {
-						await this._acceptEdits(resource, [], true, responseModel, {});
+						await this._acceptEdits(resource, [], true, responseModel);
 						await this._resolve(responseModel.requestId, inUndoStop, resource);
 						completePromise.complete();
 					}
@@ -1030,7 +1030,7 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 		}
 	}
 
-	private async _acceptEdits(resource: URI, textEdits: (TextEdit | ICellEditOperation)[], isLastEdits: boolean, responseModel: IChatResponseModel, metadata: IChatEditMetadata): Promise<void> {
+	private async _acceptEdits(resource: URI, textEdits: (TextEdit | ICellEditOperation)[], isLastEdits: boolean, responseModel: IChatResponseModel): Promise<void> {
 		const entry = await this._getOrCreateModifiedFileEntry(resource, NotExistBehavior.Create, this._getTelemetryInfoForModel(responseModel));
 
 		// Record edit operations in the timeline if there are actual edits
@@ -1038,7 +1038,7 @@ export class ChatEditingSession extends Disposable implements IChatEditingSessio
 			this._recordEditOperations(entry, resource, textEdits, responseModel);
 		}
 
-		await entry.acceptAgentEdits(resource, textEdits, isLastEdits, responseModel, metadata);
+		await entry.acceptAgentEdits(resource, textEdits, isLastEdits, responseModel);
 	}
 
 	private _getTelemetryInfoForModel(responseModel: IChatResponseModel): IModifiedEntryTelemetryInfo {

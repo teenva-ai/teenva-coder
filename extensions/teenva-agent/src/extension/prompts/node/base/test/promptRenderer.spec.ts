@@ -15,7 +15,6 @@ class ThrowingEndpointProvider implements IEndpointProvider {
 	declare readonly _serviceBrand: undefined;
 	readonly onDidModelsRefresh = Event.None;
 	async getChatEndpoint(): Promise<never> { throw new Error('no utility model'); }
-	async getEmbeddingsEndpoint(): Promise<never> { throw new Error('not implemented'); }
 	async getAllChatEndpoints(): Promise<never[]> { return []; }
 	async getAllCompletionModels(): Promise<never[]> { return []; }
 }

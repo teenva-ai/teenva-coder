@@ -7,7 +7,6 @@ import * as dom from '../../../../../../base/browser/dom.js';
 import { $, AnimationFrameScheduler, DisposableResizeObserver } from '../../../../../../base/browser/dom.js';
 import { Codicon } from '../../../../../../base/common/codicons.js';
 import { Event } from '../../../../../../base/common/event.js';
-import { MarkdownString } from '../../../../../../base/common/htmlContent.js';
 import { Lazy } from '../../../../../../base/common/lazy.js';
 import { DisposableMap, DisposableStore, IDisposable, MutableDisposable } from '../../../../../../base/common/lifecycle.js';
 import { autorun, IObservable, observableValue } from '../../../../../../base/common/observable.js';
@@ -21,7 +20,7 @@ import { ITelemetryService } from '../../../../../../platform/telemetry/common/t
 import { IInstantiationService } from '../../../../../../platform/instantiation/common/instantiation.js';
 import { IConfigurationService } from '../../../../../../platform/configuration/common/configuration.js';
 import { IMarkdownRenderer } from '../../../../../../platform/markdown/browser/markdownRenderer.js';
-import { getSubagentIsActive, IChatHookPart, IChatToolInvocation, IChatToolInvocationSerialized, isLegacyChatTerminalToolInvocationData, ToolConfirmKind } from '../../../common/chatService/chatService.js';
+import { IChatHookPart, IChatToolInvocation, IChatToolInvocationSerialized, isLegacyChatTerminalToolInvocationData, ToolConfirmKind } from '../../../common/chatService/chatService.js';
 import { IChatRendererContent, isResponseVM } from '../../../common/model/chatViewModel.js';
 import { IRunSubagentToolInputParams } from '../../../common/tools/builtinTools/runSubagentTool.js';
 import { ChatTreeItem } from '../../chat.js';
@@ -34,7 +33,6 @@ import { buildPhrasePool } from './chatThinkingContentPart.js';
 import { ChatThinkingStyleContentPart, createThinkingIcon, setThinkingIcon } from './chatThinkingStyleContentPart.js';
 import { ChatToolInvocationPart } from './toolInvocationParts/chatToolInvocationPart.js';
 import { getToolInvocationIcon } from './toolInvocationParts/chatToolPartUtilities.js';
-import { FusionPhasePillActionViewItem, type ISubagentPhaseContext } from './fusionPhasePillActionViewItem.js';
 import { IInlineSubagentDetailsContext, ISubagentActivity, SubagentChatToolbar } from './chatSubagentOpenChat.js';
 import './media/chatSubagentContent.css';
 
@@ -236,14 +234,8 @@ export class ChatSubagentContentPart extends ChatThinkingStyleContentPart implem
 		return data?.kind === 'subagent' ? data.chatResource : undefined;
 	}
 
-	private _isPhasePresentation(): boolean {
-		const data = this._subagentToolInvocation.toolSpecificData;
-		return data?.kind === 'subagent' && data.presentation === 'phase';
-	}
-
 	/**
-	 * Hosts the compact subagent pill: real subagents use their chat menu action,
-	 * while phase summaries have no navigation target. A subagent's chat resource
+	 * Hosts the compact subagent pill. A subagent's chat resource
 	 * can arrive later, so the tool-completion autorun also updates this presentation.
 	 */
 	private _updateOpenChatLink(): void {
@@ -257,17 +249,14 @@ export class ChatSubagentContentPart extends ChatThinkingStyleContentPart implem
 		if (this._openChatToolbar) {
 			return;
 		}
-		const isPhase = this._isPhasePresentation();
 		const container = $('.chat-subagent-open-chat-toolbar');
 		this.headerContainer.appendChild(container);
-		this._openChatToolbar = this._register(this.instantiationService.createInstance(SubagentChatToolbar, container, isPhase
-			? (action, options) => this.instantiationService.createInstance(FusionPhasePillActionViewItem, undefined, action, { ...options, showElapsedOnly: true }, false)
-			: undefined));
+		this._openChatToolbar = this._register(this.instantiationService.createInstance(SubagentChatToolbar, container));
 		this._updateOpenChatOnlyMode();
 	}
 
 	private _updateOpenChatOnlyMode(): void {
-		const openChatOnly = !!this._getChatResource() || this._isPhasePresentation();
+		const openChatOnly = !!this._getChatResource();
 		this.domNode.classList.toggle('chat-subagent-open-chat-only', openChatOnly);
 		if (openChatOnly) {
 			this.setExpanded(false);
@@ -313,16 +302,7 @@ export class ChatSubagentContentPart extends ChatThinkingStyleContentPart implem
 				...(parentResolvedModelId ? { parentResolvedModelId } : {}),
 				...(this.isActive && displayedTool ? { activeToolCallId: displayedTool.callId, activeToolLabel: displayedTool.label, activeToolIcon: displayedTool.icon, activeToolSubagent: displayedTool.subagent } : {}),
 			};
-			if (data?.kind === 'subagent' && data.presentation === 'phase') {
-				this._openChatToolbar.setContext({
-					...commonContext,
-					presentation: 'phase',
-					phaseStatus: data.phaseStatus,
-					activityLabel: data.activityDescription ? new MarkdownString().appendText(data.activityDescription).value : undefined,
-					...(chatResource ? { chatResource, isChatAvailable: data.isChatAvailable } : {}),
-				} satisfies ISubagentPhaseContext);
-			} else if (chatResource) {
-				this._openChatToolbar.setContext({ ...commonContext, chatResource, isChatAvailable: data?.kind === 'subagent' ? data.isChatAvailable : undefined });
+			if (chatResource) {				this._openChatToolbar.setContext({ ...commonContext, chatResource, isChatAvailable: data?.kind === 'subagent' ? data.isChatAvailable : undefined });
 			} else {
 				this._openChatToolbar.setContext({
 					...commonContext,
@@ -379,9 +359,9 @@ export class ChatSubagentContentPart extends ChatThinkingStyleContentPart implem
 		this.modelName = modelName;
 		this.credits = credits;
 		this.isInitiallyComplete = IChatToolInvocation.isComplete(toolInvocation);
-		this.isExternallyActive = toolInvocation.toolSpecificData?.kind === 'subagent' && getSubagentIsActive(toolInvocation.toolSpecificData) === true;
+		this.isExternallyActive = toolInvocation.toolSpecificData?.kind === 'subagent' && toolInvocation.toolSpecificData.isActive === true;
 		this.isActive = toolInvocation.toolSpecificData?.kind === 'subagent'
-			? getSubagentIsActive(toolInvocation.toolSpecificData) ?? !this.isInitiallyComplete
+			? toolInvocation.toolSpecificData.isActive ?? !this.isInitiallyComplete
 			: !this.isInitiallyComplete;
 		this.subagentActivity = toolInvocation.toolSpecificData?.kind === 'subagent' ? toolInvocation.toolSpecificData.activity : undefined;
 		this._subagentToolInvocation = toolInvocation;
@@ -656,7 +636,7 @@ export class ChatSubagentContentPart extends ChatThinkingStyleContentPart implem
 		if (force && this._subagentToolInvocation.toolSpecificData?.kind === 'subagent') {
 			const data = this._subagentToolInvocation.toolSpecificData;
 			// An independently observed child can outlive the completed parent response.
-			if (data.hasStarted === true && getSubagentIsActive(data) === true) {
+			if (data.hasStarted === true && data.isActive === true) {
 				return;
 			}
 			data.isActive = false;
@@ -696,7 +676,7 @@ export class ChatSubagentContentPart extends ChatThinkingStyleContentPart implem
 			return;
 		}
 		this._updateOpenChatToolbarContext();
-		const isActive = getSubagentIsActive(toolInvocation.toolSpecificData);
+		const isActive = toolInvocation.toolSpecificData.isActive;
 		if (isActive === undefined) {
 			return;
 		}
@@ -743,7 +723,7 @@ export class ChatSubagentContentPart extends ChatThinkingStyleContentPart implem
 
 	private getNestedSubagentActivity(toolInvocation: IChatToolInvocation | IChatToolInvocationSerialized): ISubagentActivity | undefined {
 		const data = toolInvocation.toolSpecificData;
-		if (!toolInvocation.subAgentInvocationId || data?.kind !== 'subagent' || data.presentation === 'phase') {
+		if (!toolInvocation.subAgentInvocationId || data?.kind !== 'subagent') {
 			return undefined;
 		}
 		return {

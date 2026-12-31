@@ -39,24 +39,6 @@
     ],
     "policies": [
         {
-            "key": "agents.voice.enabled",
-            "name": "AgentsVoice",
-            "category": "InteractiveSession",
-            "minimumVersion": "1.137",
-            "localization": {
-                "description": {
-                    "key": "agents.voice.enabled",
-                    "value": "Enable the Voice Mode panel in the chat view for voice-driven coding conversations."
-                }
-            },
-            "type": "boolean",
-            "default": false,
-            "included": true,
-            "agentHost": {
-                "status": "enforced"
-            }
-        },
-        {
             "key": "chat.agent.enabled",
             "name": "ChatAgentMode",
             "category": "InteractiveSession",
@@ -287,10 +269,7 @@
             "included": true,
             "agentHost": {
                 "status": "enforced"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.captureContent"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.captureIdentity",
@@ -308,10 +287,7 @@
             "included": false,
             "agentHost": {
                 "status": "partial"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.captureIdentity"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.enabled",
@@ -329,10 +305,7 @@
             "included": true,
             "agentHost": {
                 "status": "enforced"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.enabled"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.exporterType",
@@ -374,10 +347,7 @@
             "included": true,
             "agentHost": {
                 "status": "partial"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.exporterType"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.headers",
@@ -395,10 +365,7 @@
             "included": false,
             "agentHost": {
                 "status": "partial"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.headers"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.otlpEndpoint",
@@ -416,10 +383,7 @@
             "included": true,
             "agentHost": {
                 "status": "enforced"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.otlpEndpoint"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.otlpProtocol",
@@ -437,10 +401,7 @@
             "included": false,
             "agentHost": {
                 "status": "enforced"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.protocol"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.outfile",
@@ -458,10 +419,7 @@
             "included": true,
             "agentHost": {
                 "status": "enforced"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.outfile"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.resourceAttributes",
@@ -479,10 +437,7 @@
             "included": false,
             "agentHost": {
                 "status": "enforced"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.resourceAttributes"
-            ]
+            }
         },
         {
             "key": "chat.agentHost.otel.serviceName",
@@ -500,10 +455,7 @@
             "included": false,
             "agentHost": {
                 "status": "enforced"
-            },
-            "referencedSettings": [
-                "teenva.agent.chat.otel.serviceName"
-            ]
+            }
         },
         {
             "key": "chat.approvedAccountOrganizations",
@@ -550,24 +502,6 @@
                 "description": {
                     "key": "chat.copilotCliCommand.enabled.policy",
                     "value": "Controls whether VS Code provides the copilot command for GitHub Copilot CLI. When disabled, VS Code setup on Windows and the Linux DEB and RPM packages don't add the command to PATH and remove the entry they added, VS Code doesn't install GitHub Copilot CLI, and integrated terminals don't include the command. A GitHub Copilot CLI that was installed separately isn't affected."
-                }
-            },
-            "type": "boolean",
-            "default": true,
-            "included": true,
-            "agentHost": {
-                "status": "enforced"
-            }
-        },
-        {
-            "key": "chat.customizations.copilotConnectors.enabled",
-            "name": "ChatCopilotConnectors",
-            "category": "InteractiveSession",
-            "minimumVersion": "1.144",
-            "localization": {
-                "description": {
-                    "key": "chat.customizations.copilotConnectors.enabled",
-                    "value": "Enables Copilot connectors in the unified marketplace and exposes connected connector MCP servers in Chat Customizations and Copilot agent sessions."
                 }
             },
             "type": "boolean",
@@ -876,24 +810,6 @@
             }
         },
         {
-            "key": "chat.sessionSync.enabled",
-            "name": "CopilotSessionSync",
-            "category": "InteractiveSession",
-            "minimumVersion": "1.121",
-            "localization": {
-                "description": {
-                    "key": "chat.sessionSync.enabled.policy",
-                    "value": "Enable session sync to GitHub.com for cross-device Copilot session history. When disabled by organization policy, session data is kept local only."
-                }
-            },
-            "type": "boolean",
-            "default": false,
-            "included": true,
-            "agentHost": {
-                "status": "enforced"
-            }
-        },
-        {
             "key": "chat.temporaryDefaultToLocalHarness",
             "name": "ChatTemporaryDefaultToLocalHarness",
             "category": "InteractiveSession",
@@ -1167,42 +1083,6 @@
             "included": false,
             "agentHost": {
                 "status": "enforced"
-            }
-        },
-        {
-            "key": "teenva.agent.chat.reviewAgent.enabled",
-            "name": "CopilotReviewAgent",
-            "category": "InteractiveSession",
-            "minimumVersion": "1.104",
-            "localization": {
-                "description": {
-                    "key": "teenva.agent.chat.reviewAgent.enabled",
-                    "value": "Enables the code review agent."
-                }
-            },
-            "type": "boolean",
-            "default": true,
-            "included": true,
-            "agentHost": {
-                "status": "notApplicable"
-            }
-        },
-        {
-            "key": "teenva.agent.chat.reviewSelection.enabled",
-            "name": "CopilotReviewSelection",
-            "category": "InteractiveSession",
-            "minimumVersion": "1.104",
-            "localization": {
-                "description": {
-                    "key": "teenva.agent.chat.reviewSelection.enabled",
-                    "value": "Enables code review on current selection."
-                }
-            },
-            "type": "boolean",
-            "default": true,
-            "included": true,
-            "agentHost": {
-                "status": "notApplicable"
             }
         },
         {

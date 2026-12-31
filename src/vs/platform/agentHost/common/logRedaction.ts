@@ -112,59 +112,6 @@ export function originsOnlyForLog(text: string): string {
 	}));
 }
 
-/** Bounds of {@link containsCredential}: values nested deeper or larger than this count as credential-bearing. */
-const CREDENTIAL_SCAN_MAX_DEPTH = 8;
-const CREDENTIAL_SCAN_MAX_NODES = 10_000;
-
-/**
- * Whether `value` holds credential-like text (a signed-URL parameter or a URL with userinfo) in any string, array item
- * or object key; fails closed beyond the scan bounds. The check at every Agent Host storage boundary of the on-device
- * model code, so no SAS URL or token is persisted. Pure.
- */
-export function containsCredential(value: unknown): boolean {
-	let budget = CREDENTIAL_SCAN_MAX_NODES;
-	const isCredentialText = (text: string) => hasSignedUrlParameter(text) || hasUrlUserinfo(text);
-	const visit = (item: unknown, depth: number): boolean => {
-		if (--budget < 0) {
-			return true;
-		}
-		if (typeof item === 'string') {
-			return isCredentialText(item);
-		}
-		if (!item || typeof item !== 'object') {
-			return false;
-		}
-		if (depth >= CREDENTIAL_SCAN_MAX_DEPTH) {
-			return true;
-		}
-		if (Array.isArray(item)) {
-			return item.some(child => visit(child, depth + 1));
-		}
-		return Object.entries(item).some(([key, child]) => isCredentialText(key) || visit(child, depth + 1));
-	};
-	return visit(value, 0);
-}
-
-/** `items` without those that hold a credential ({@link containsCredential}), and how many were dropped. Pure. */
-export function dropCredentialItems<T>(items: readonly T[]): { readonly kept: T[]; readonly dropped: number } {
-	const kept = items.filter(item => !containsCredential(item));
-	return { kept, dropped: items.length - kept.length };
-}
-
-/** `record` without the entries whose key or value holds a credential ({@link containsCredential}), and how many were dropped. Pure. */
-export function dropCredentialEntries<T>(record: Readonly<Record<string, T>>): { readonly kept: Record<string, T>; readonly dropped: number } {
-	const entries = Object.entries(record);
-	const kept = entries.filter(([key, value]) => !containsCredential(key) && !containsCredential(value));
-	return { kept: Object.fromEntries(kept), dropped: entries.length - kept.length };
-}
-
-/** Logs (without any of the dropped content) that `dropped` invalid or credential-bearing entries were left out of `store`. */
-export function reportDroppedStorageEntries(log: { warn(message: string): void } | undefined, store: string, dropped: number): void {
-	if (dropped > 0) {
-		log?.warn(`[LocalModel] Dropped ${dropped} invalid or credential-bearing ${dropped === 1 ? 'entry' : 'entries'} from ${store}`);
-	}
-}
-
 /** A copy of `headers` for logs: URL-valued headers lose their query and every other value is redacted as text. Pure. */
 export function redactHeadersForLog(headers: IHeaders): IHeaders {
 	const result: IHeaders = Object.create(null);
@@ -173,31 +120,4 @@ export function redactHeadersForLog(headers: IHeaders): IHeaders {
 		result[name] = typeof value === 'string' ? redact(value) : Array.isArray(value) ? value.map(redact) : value;
 	}
 	return result;
-}
-
-const LOGGABLE_CODE = /^[A-Za-z0-9_.-]{1,64}$/;
-
-/** The code, or else the name, of a thrown value for logs; never its message, which may hold a URL or a path. Pure. */
-export function errorCodeForLog(error: unknown): string {
-	const code = error && typeof error === 'object' ? (error as { readonly code?: unknown }).code : undefined;
-	if (typeof code === 'string' && LOGGABLE_CODE.test(code)) {
-		return code;
-	}
-	if (typeof code === 'number' && Number.isSafeInteger(code)) {
-		return String(code);
-	}
-	return error instanceof Error && LOGGABLE_CODE.test(error.name) ? error.name : 'error';
-}
-
-/**
- * Whether `value` may serve as a registry identifier: `[A-Za-z0-9][A-Za-z0-9._-]{0,127}` with no signed-URL parameter.
- * The one check for every identifier read from a registry, cache, foreign manifest or persisted state. Pure.
- */
-export function isSafeRegistryIdentifier(value: unknown): value is string {
-	return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value) && !hasSignedUrlParameter(value);
-}
-
-/** One of our own identifiers for a log line when it passes {@link isSafeRegistryIdentifier}, else `placeholder`; registry free text is never logged. Pure. */
-export function identifierForLog(value: unknown, placeholder = '<family>'): string {
-	return isSafeRegistryIdentifier(value) ? value : placeholder;
 }

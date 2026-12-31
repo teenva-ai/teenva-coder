@@ -23,7 +23,7 @@ export function createSessionComparisonHarness(
 		throw new Error(localize('comparison.permissionsUnavailable', "The current permissions are unavailable for comparison. Update the source chat permissions and try again."));
 	}
 	if (!isModelComparisonSupported(model)) {
-		throw new Error(localize('comparison.fixedModelRequired', "Comparison attempts require a fixed model or Teenva AI Fusion."));
+		throw new Error(localize('comparison.fixedModelRequired', "Comparison attempts require a fixed model."));
 	}
 	const filtered = filterConfigurationToSchema(configuration, model.metadata.configurationSchema);
 	if (Object.entries(configuration).some(([key, value]) => {

@@ -14,7 +14,6 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../../ba
 import { createTextModel } from '../../../../../../../editor/test/common/testTextModel.js';
 import { ILinkPresentationService } from '../../../../../../../platform/dataChannel/common/dataChannel.js';
 import { workbenchInstantiationService } from '../../../../../../test/browser/workbenchTestServices.js';
-import { IChatPetService } from '../../../../browser/chatPetService.js';
 import { IChatToolRiskAssessmentService } from '../../../../browser/tools/chatToolRiskAssessmentService.js';
 import { ChatContentMarkdownRenderer } from '../../../../browser/widget/chatContentMarkdownRenderer.js';
 import { EditorPool } from '../../../../browser/widget/chatContentParts/chatContentCodePools.js';
@@ -42,7 +41,6 @@ suite('ToolConfirmationSubPart', () => {
 		instantiationService.stub(ILanguageModelToolsService, { getTool: () => undefined });
 		instantiationService.stub(ILanguageModelToolsConfirmationService, { getPreConfirmActions: () => [] });
 		instantiationService.stub(IChatToolRiskAssessmentService, { isEnabled: () => false });
-		instantiationService.stub(IChatPetService, { unlockAchievement: () => false });
 		instantiationService.stub(IChatWidgetService, {});
 		instantiationService.stub(ITerminalChatService, {});
 		instantiationService.stub(IChatSessionsService, new MockChatSessionsService());

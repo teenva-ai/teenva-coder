@@ -22,7 +22,7 @@ import { ThemeIcon } from '../../../../../../base/common/themables.js';
 import { URI } from '../../../../../../base/common/uri.js';
 import { localize, localize2 } from '../../../../../../nls.js';
 import { IActionViewItemService } from '../../../../../../platform/actions/browser/actionViewItemService.js';
-import { HiddenItemStrategy, IWorkbenchToolBarOptions, WorkbenchToolBar } from '../../../../../../platform/actions/browser/toolbar.js';
+import { HiddenItemStrategy, WorkbenchToolBar } from '../../../../../../platform/actions/browser/toolbar.js';
 import { Action2, IMenuService, MenuId, MenuItemAction, registerAction2 } from '../../../../../../platform/actions/common/actions.js';
 import { getAgentHostChatId, isAhpChatChannel } from '../../../../../../platform/agentHost/common/state/sessionState.js';
 import { IAgentRuntimeModelConfiguration } from '../../../../../../platform/agentHost/common/meta/agentModelConfigurationMeta.js';
@@ -57,13 +57,7 @@ export interface IOpenSubagentChatContext {
 	readonly isChatAvailable?: boolean;
 	readonly parentSessionResource?: string;
 	readonly title?: string;
-	/** The chat keeps the title it has, where `title` only labels the pill. */
-	readonly keepChatTitle?: boolean;
-	/** The request of the chat to show, when the pill is about one of them and not the chat as a whole. */
-	readonly revealRequestId?: string;
 	readonly agentType?: string;
-	/** The pill's icon, when what opens the chat has one of its own. */
-	readonly icon?: ThemeIcon;
 	/** Open the subagent chat to the side (in a new group) rather than in place. */
 	readonly toSide?: boolean;
 	readonly confirmationCount?: number;
@@ -101,7 +95,6 @@ export class SubagentChatToolbar extends Disposable {
 
 	constructor(
 		container: HTMLElement,
-		actionViewItemProvider: IWorkbenchToolBarOptions['actionViewItemProvider'],
 		@IInstantiationService instantiationService: IInstantiationService,
 		@IActionViewItemService actionViewItemService: IActionViewItemService,
 		@IMenuService menuService: IMenuService,
@@ -123,11 +116,11 @@ export class SubagentChatToolbar extends Disposable {
 		));
 		this.toolbar = this._register(instantiationService.createInstance(WorkbenchToolBar, container, {
 			hiddenItemStrategy: HiddenItemStrategy.Ignore,
-			actionViewItemProvider: actionViewItemProvider ?? ((item, options) => actionViewItemService.lookUp(MenuId.ChatSubagentContent, CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID)?.(item, options, instantiationService, getWindow(container).vscodeWindowId)
-				?? instantiationService.createInstance(OpenSubagentChatActionViewItem, undefined, item, options, !environmentService.isSessionsWindow && !ChatContextKeys.inSessionsChat.getValue(contextKeyService))),
+			actionViewItemProvider: (item, options) => actionViewItemService.lookUp(MenuId.ChatSubagentContent, CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID)?.(item, options, instantiationService, getWindow(container).vscodeWindowId)
+				?? instantiationService.createInstance(OpenSubagentChatActionViewItem, undefined, item, options, !environmentService.isSessionsWindow && !ChatContextKeys.inSessionsChat.getValue(contextKeyService)),
 		}));
 		this.toolbar.setActions([action]);
-		if (!actionViewItemProvider && !actionViewItemService.lookUp(MenuId.ChatSubagentContent, CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID)) {
+		if (!actionViewItemService.lookUp(MenuId.ChatSubagentContent, CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID)) {
 			this._register(Event.once(Event.filter(actionViewItemService.onDidChange, menuId => menuId === MenuId.ChatSubagentContent))(() => {
 				this.toolbar.setActions([action]);
 				this.toolbar.context = this.context;
@@ -154,7 +147,7 @@ export function renderSubagentChatLinks(element: HTMLElement, parentSessionResou
 			continue;
 		}
 		const container = $('span.chat-subagent-open-chat-inline');
-		const toolbar = store.add(instantiationService.createInstance(SubagentChatToolbar, container, undefined));
+		const toolbar = store.add(instantiationService.createInstance(SubagentChatToolbar, container));
 		toolbar.setContext({ chatResource, parentSessionResource, title: anchor.textContent ?? '' });
 		anchor.replaceWith(container);
 	}
@@ -295,14 +288,11 @@ function createEditorOpenSubagentAction(action: IAction, chatWidgetService: ICha
  */
 async function openSubagentChatEditor(chatWidgetService: IChatWidgetService, context: IOpenSubagentChatContext, resource: URI): Promise<void> {
 	const parent = context.parentSessionResource ? chatWidgetService.getWidgetBySessionResource(URI.parse(context.parentSessionResource)) : undefined;
-	const widget = await chatWidgetService.openSession(resource, !context.toSide && parent && isIChatViewViewContext(parent.viewContext) ? ACTIVE_GROUP : SIDE_GROUP, {
+	await chatWidgetService.openSession(resource, !context.toSide && parent && isIChatViewViewContext(parent.viewContext) ? ACTIVE_GROUP : SIDE_GROUP, {
 		pinned: true,
 		revealIfOpened: true,
-		title: context.title && !context.keepChatTitle ? { preferred: context.title } : undefined,
+		title: context.title ? { preferred: context.title } : undefined,
 	});
-	if (widget && context.revealRequestId) {
-		chatWidgetService.revealRequest(widget.viewModel?.sessionResource ?? resource, context.revealRequestId);
-	}
 }
 
 class OpenSubagentChatAction extends Action2 {
@@ -392,7 +382,7 @@ export class OpenSubagentChatActionViewItem extends BaseActionViewItem {
 	constructor(
 		context: unknown,
 		action: IAction,
-		options: IActionViewItemOptions & { readonly showElapsedOnly?: boolean },
+		options: IActionViewItemOptions,
 		openInEditor: boolean = false,
 		@IMarkdownRendererService private readonly markdownRendererService: IMarkdownRendererService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
@@ -405,7 +395,7 @@ export class OpenSubagentChatActionViewItem extends BaseActionViewItem {
 	) {
 		super(context, openInEditor ? createEditorOpenSubagentAction(action, chatWidgetService, notificationService) : createOpenSubagentAction(action), options);
 		this._sourceAction = action;
-		this._showElapsedOnly = options.showElapsedOnly ?? openInEditor;
+		this._showElapsedOnly = openInEditor;
 		if (this._action instanceof Action) {
 			this._register(this._action);
 		}
@@ -722,7 +712,7 @@ export class OpenSubagentChatActionViewItem extends BaseActionViewItem {
 	}
 
 	protected get statusIcon(): ThemeIcon {
-		return this.status === 'failed' ? Codicon.error : this.pillContext?.icon ?? Codicon.commentDiscussion;
+		return this.status === 'failed' ? Codicon.error : Codicon.commentDiscussion;
 	}
 
 	private _updateStatus(): void {

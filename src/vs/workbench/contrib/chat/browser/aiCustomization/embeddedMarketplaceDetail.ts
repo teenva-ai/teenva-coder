@@ -181,18 +181,16 @@ export class EmbeddedMarketplaceDetail extends Disposable {
 		const state = this.installService.getInstallState(resource);
 		const target = getLocationTarget(state);
 		const statePresentation = getInstallStatePresentation(state);
-		const isConnector = resource.installation?.kind === 'copilotConnector';
 		return [
 			resource.displayName,
-			!isConnector ? resource.publisher : undefined,
+			resource.publisher,
 			resource.description,
 			statePresentation ? [statePresentation.summary, ...statePresentation.details].join('\n') : undefined,
 			formatList(localize('marketplaceDetail.queries', "Get started"), resource.representativeQueries.slice(0, maxRepresentativeQueries)),
 			localize('marketplaceDetail.typeAccessible', "Type: {0}", getMarketplaceTypeLabel(resource)),
-			!isConnector && resource.publisher ? localize('marketplaceDetail.publisherAccessible', "Publisher: {0}", resource.publisher) : undefined,
+			resource.publisher ? localize('marketplaceDetail.publisherAccessible', "Publisher: {0}", resource.publisher) : undefined,
 			resource.version ? localize('marketplaceDetail.versionAccessible', "Version: {0}", resource.version) : undefined,
 			localize('marketplaceDetail.sourceAccessible', "Source: {0}", this.options.getSourceLabel(resource.sourceId)),
-			isConnector && resource.homepage ? localize('marketplaceDetail.homepageAccessible', "Homepage: {0}", resource.homepage) : undefined,
 			formatList(localize('marketplaceDetail.tags', "Tags"), resource.tags),
 			resource.repository ? localize('marketplaceDetail.repositoryAccessible', "Repository: {0}", getRepositoryLabel(resource.repository)) : undefined,
 			target ? localize('marketplaceDetail.locationAccessible', "Location: {0}", target.fsPath || target.toString()) : undefined,
@@ -211,10 +209,9 @@ export class EmbeddedMarketplaceDetail extends Disposable {
 		this.locationFactEl = undefined;
 
 		this.titleEl.textContent = resource.displayName;
-		const isConnector = resource.installation?.kind === 'copilotConnector';
-		const publisherUrl = isConnector ? undefined : getPublisherUrl(resource);
+		const publisherUrl = getPublisherUrl(resource);
 		renderCustomizationDetailLink(this.headerLinkEl, {
-			label: isConnector ? undefined : resource.publisher,
+			label: resource.publisher,
 			target: publisherUrl,
 			onOpen: target => void this.options.openExternal(target),
 			hoverService: this.hoverService,
@@ -224,7 +221,7 @@ export class EmbeddedMarketplaceDetail extends Disposable {
 		this.descriptionEl.textContent = resource.description || localize('marketplaceDetail.noDescription', "No description provided.");
 		this.renderQueries(resource);
 		this.appendFact(localize('marketplaceDetail.type', "Type"), getMarketplaceTypeLabel(resource));
-		if (!isConnector && resource.publisher) {
+		if (resource.publisher) {
 			this.appendFact(localize('marketplaceDetail.publisher', "Publisher"), this.createLink(resource.publisher, publisherUrl));
 		}
 		if (resource.version) {
@@ -232,9 +229,6 @@ export class EmbeddedMarketplaceDetail extends Disposable {
 		}
 		const sourceLabel = this.options.getSourceLabel(resource.sourceId);
 		this.appendFact(localize('marketplaceDetail.source', "Source"), this.createLink(sourceLabel, resource.externalUrl ?? resource.url ?? resource.repository));
-		if (isConnector && resource.homepage) {
-			this.appendFact(localize('marketplaceDetail.homepage', "Homepage"), this.createLink(resource.homepage, resource.homepage));
-		}
 		if (resource.tags.length) {
 			this.appendFact(localize('marketplaceDetail.tags', "Tags"), resource.tags.join(', '));
 		}
@@ -365,10 +359,6 @@ export class EmbeddedMarketplaceDetail extends Disposable {
 	}
 
 	private renderInstallAction(resource: ICustomizationMarketplaceResource, state: CustomizationMarketplaceInstallState): void {
-		if (resource.installation?.kind === 'copilotConnector') {
-			this.renderConnectorAction(resource, state);
-			return;
-		}
 		const setupUrl = state.kind === 'unavailable' ? state.setupUrl : undefined;
 		const label = state.kind === 'installed'
 			? localize('marketplaceDetail.installed', "Installed")
@@ -415,87 +405,6 @@ export class EmbeddedMarketplaceDetail extends Disposable {
 				const message = state.kind === 'missing'
 					? localize('marketplaceDetail.repairError', "Could not repair {0}. {1}", resource.displayName, getErrorMessage(error))
 					: localize('marketplaceDetail.installError', "Could not install {0}. {1}", resource.displayName, getErrorMessage(error));
-				this.notificationService.error(message);
-			}
-		}));
-	}
-
-	private renderConnectorAction(resource: ICustomizationMarketplaceResource, state: CustomizationMarketplaceInstallState): void {
-		const setupUrl = state.kind === 'unavailable' ? state.setupUrl : undefined;
-		const label = state.kind === 'installed'
-			? localize('marketplaceDetail.disconnect', "Disconnect")
-			: state.kind === 'missing'
-				? localize('marketplaceDetail.reconnect', "Reconnect")
-				: state.kind === 'installing'
-					? localize('marketplaceDetail.connecting', "Connecting...")
-					: state.kind === 'repairing'
-						? localize('marketplaceDetail.reconnecting', "Reconnecting...")
-						: state.kind === 'uninstalling'
-							? localize('marketplaceDetail.disconnecting', "Disconnecting...")
-							: state.kind === 'checking'
-								? localize('marketplaceDetail.checkingConnection', "Checking...")
-								: setupUrl
-									? localize('marketplaceDetail.viewSetup', "View Setup")
-									: state.kind === 'error' || state.kind === 'unavailable'
-										? localize('marketplaceDetail.unavailable', "Unavailable")
-										: localize('marketplaceDetail.connect', "Connect");
-		const action = state.kind === 'installed'
-			? () => this.installService.uninstall(resource)
-			: state.kind === 'missing' && !state.repairUnavailableMessage
-				? () => this.installService.repair(resource)
-				: state.kind === 'available'
-					? () => this.options.install(resource)
-					: setupUrl
-						? () => this.options.openExternal(setupUrl)
-						: undefined;
-		const button = this.installActionDisposables.add(new Button(this.titleActionsEl, {
-			...defaultButtonStyles,
-			secondary: state.kind === 'installed',
-			ariaLabel: localize('marketplaceDetail.actionAria', "{0} {1}", label, resource.displayName),
-		}));
-		if (state.kind !== 'installed') {
-			this.primaryActionButton = button;
-		}
-		button.label = label;
-		button.enabled = action !== undefined;
-		button.element.setAttribute('aria-busy', String(state.kind === 'installing' || state.kind === 'checking' || state.kind === 'repairing' || state.kind === 'uninstalling'));
-		if (state.kind === 'installing' || state.kind === 'repairing') {
-			const cancel = this.installActionDisposables.add(new Button(this.titleActionsEl, {
-				...defaultButtonStyles,
-				secondary: true,
-				ariaLabel: state.kind === 'installing'
-					? localize('marketplaceDetail.cancelConnectingAria', "Cancel connecting {0}", resource.displayName)
-					: localize('marketplaceDetail.cancelReconnectingAria', "Cancel reconnecting {0}", resource.displayName),
-			}));
-			this.primaryActionButton = cancel;
-			cancel.label = localize('marketplaceDetail.cancel', "Cancel");
-			this.installActionDisposables.add(cancel.onDidClick(() => this.installService.cancelConnectorOperation(resource)));
-		}
-		if (!action) {
-			return;
-		}
-		this.installActionDisposables.add(button.onDidClick(async () => {
-			try {
-				await action();
-				if (state.kind === 'installed') {
-					status(localize('marketplaceDetail.disconnectedStatus', "Disconnected {0}.", resource.displayName));
-				} else if (state.kind === 'missing') {
-					status(localize('marketplaceDetail.reconnectedStatus', "Reconnected {0}.", resource.displayName));
-				} else if (state.kind === 'available') {
-					status(localize('marketplaceDetail.connectedStatus', "Connected {0}.", resource.displayName));
-				}
-			} catch (error) {
-				if (isCancellationError(error)) {
-					status(state.kind === 'missing'
-						? localize('marketplaceDetail.reconnectCancelledStatus', "Reconnection cancelled for {0}.", resource.displayName)
-						: localize('marketplaceDetail.connectCancelledStatus', "Connection cancelled for {0}.", resource.displayName));
-					return;
-				}
-				const message = state.kind === 'installed'
-					? localize('marketplaceDetail.disconnectError', "Could not disconnect {0}. {1}", resource.displayName, getErrorMessage(error))
-					: state.kind === 'missing'
-						? localize('marketplaceDetail.reconnectError', "Could not reconnect {0}. {1}", resource.displayName, getErrorMessage(error))
-						: localize('marketplaceDetail.connectError', "Could not connect {0}. {1}", resource.displayName, getErrorMessage(error));
 				this.notificationService.error(message);
 			}
 		}));

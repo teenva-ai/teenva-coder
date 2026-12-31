@@ -33,7 +33,6 @@ import { IWorkspaceContextService } from '../../../../../../../platform/workspac
 import { IsSessionsWindowContext } from '../../../../../../common/contextkeys.js';
 import { ISCMService } from '../../../../../scm/common/scm.js';
 import { IAgentSdkSetupService } from '../../../../../../services/agentHost/browser/agentSdkSetupService.js';
-import { ICodexAccountService } from '../../../../../../services/agentHost/browser/codexAccountService.js';
 import { IChatEntitlementService } from '../../../../../../services/chat/common/chatEntitlementService.js';
 import { TestChatEntitlementService, TestContextService } from '../../../../../../test/common/workbenchTestServices.js';
 import { OpenDelegationPickerAction } from '../../../../browser/actions/chatExecuteActions.js';
@@ -145,7 +144,6 @@ suite('DelegationSessionPickerActionItem', () => {
 			override getLanguageModelIds() { return []; }
 		}());
 		instantiationService.stub(IAgentSdkSetupService, { setups: [] });
-		instantiationService.stub(ICodexAccountService, { account: { status: 'unknown' } });
 		instantiationService.stub(ISCMService, new class extends mock<ISCMService>() {
 			override readonly repositories = [];
 		}());

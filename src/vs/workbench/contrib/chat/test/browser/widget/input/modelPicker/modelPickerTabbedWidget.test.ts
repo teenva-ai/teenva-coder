@@ -47,13 +47,9 @@ import { IResourceEditorInput } from '../../../../../../../../platform/editor/co
 import { ITabbedModelPickerContext, TabbedModelPicker } from '../../../../../browser/widget/input/modelPicker/modelPickerTabbedWidget.js';
 import { IModelPickerOrganizationSupport } from '../../../../../browser/widget/input/modelPicker/modelPickerItemPrimitives.js';
 import { ILanguageModelChatMetadata, ILanguageModelChatMetadataAndIdentifier, ILanguageModelProviderDescriptor, ILanguageModelsService, IModelConfigurationAccess, IModelControlEntry, IModelsControlManifest } from '../../../../../common/languageModels.js';
-import { withoutFusionEffortLevel, type IModelConfigPropertySchema } from '../../../../../browser/widget/input/modelPicker/modelPickerModelConfig.js';
 import { ChatConfiguration } from '../../../../../common/constants.js';
 import { COPILOT_MODEL_DEFAULT_MODE_KEY, COPILOT_TOP_LEVEL_MODEL_KEY, IManagedSettingsService, ManagedSettingsData } from '../../../../../../../../platform/policy/common/copilotManagedSettings.js';
 import { IModelPickerComparison, IModelPickerComparisonState, ModelComparisonAvailableContext, ModelComparisonPickerFocusedContext } from '../../../../../browser/widget/input/modelPicker/modelPickerComparison.js';
-import { createLocalModelPickerPresentation, IModelPickerLocalModels } from '../../../../../browser/widget/input/modelPicker/modelPickerLocalModelItems.js';
-import { SessionType } from '../../../../../common/chatSessionsService.js';
-import { ILocalModelFamilyV1, ILocalModelStatusV1 } from '../../../../../../../../platform/agentHost/common/localModel.js';
 import { markOnboardingTarget } from '../../../../../../onboarding/browser/spotlight/onboardingTarget.js';
 import { SpotlightPresentation } from '../../../../../../onboarding/browser/spotlight/spotlightPresentation.js';
 import { ISpotlightPayload, SPOTLIGHT_PRESENTATION_KIND } from '../../../../../../onboarding/browser/spotlight/spotlightTypes.js';
@@ -119,43 +115,6 @@ function createAutoModel(): ILanguageModelChatMetadataAndIdentifier {
 	};
 }
 
-function createHydraFusionModel(): ILanguageModelChatMetadataAndIdentifier {
-	const hydra = model('hydrafusion', false);
-	return { ...hydra, metadata: { ...hydra.metadata, name: 'HydraFusion', modelGroup: { id: 'teenva' }, detail: 'Research preview', tooltip: 'HydraFusion routes the first eligible turn and may use multiple models.' } };
-}
-
-/** The name the agent host gives Auto when it presents it as Fusion. */
-const copilotFusionName = 'Copilot Fusion';
-
-/** Copilot Fusion as the agent host presents it: Auto with the provider's tiers, HydraFusion's among them. */
-function createFusionModel(): ILanguageModelChatMetadataAndIdentifier {
-	const auto = createAutoModel();
-	return {
-		...auto,
-		metadata: {
-			...auto.metadata,
-			name: copilotFusionName,
-			autoModelFusion: true,
-			autoModelProviderTiers: true,
-			configurationSchema: {
-				properties: {
-					tier: {
-						type: 'string', group: 'navigation', title: 'Effort Level',
-						enum: ['balance', 'hydrafusion', 'hydrafusion-max'],
-						enumItemLabels: ['Standard', 'High', 'Max'],
-						default: 'balance',
-					},
-				}
-			},
-		},
-	};
-}
-
-function createHydraFusionMaxModel(): ILanguageModelChatMetadataAndIdentifier {
-	const max = model('hydrafusion-max', false);
-	return { ...max, metadata: { ...max.metadata, name: 'HydraFusion Max', modelGroup: { id: 'teenva' }, detail: 'Research preview', tooltip: 'HydraFusion Max routes the first eligible turn and may use multiple models.' } };
-}
-
 suite('TabbedModelPicker', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 	const models = [model('First'), model('Second'), model('Fixed', false)];
@@ -189,10 +148,6 @@ suite('TabbedModelPicker', () => {
 		beforeSave?: (values: IStringDictionary<unknown>) => Promise<void>;
 		comparison?: IModelPickerComparison;
 		comparisonModels?: ILanguageModelChatMetadataAndIdentifier[];
-		localModels?: IModelPickerLocalModels;
-		onCreateModelRouter?: () => void;
-		onEditModelRouter?: (file: URI) => void;
-		canEditModelRouter?: (file: URI) => boolean;
 	} = {}) {
 		const container = dom.append(document.body, dom.$('.monaco-workbench.monaco-reduce-motion'));
 		container.style.cssText = '--vscode-spacing-size60: 6px; --vscode-spacing-size160: 16px; --vscode-spacing-size200: 20px; --vscode-spacing-size280: 28px;';
@@ -314,7 +269,6 @@ suite('TabbedModelPicker', () => {
 		const context: ITabbedModelPickerContext = {
 			agentModelPreferences: options.agentModelPreferences,
 			comparison: options.comparison,
-			localModels: options.localModels,
 			models: availableModels, selectedModelId: options.selectedModelId ?? availableModels[0]?.identifier,
 			comparisonModels: options.comparisonModels,
 			pinnedModelIds: options.pinnedModelIds ?? [],
@@ -325,9 +279,6 @@ suite('TabbedModelPicker', () => {
 			onSelect: model => selections.push(model.identifier),
 			onTogglePin: (id, pinned) => { if (pinned) { pins.push(id); } },
 			onManageModels: () => { },
-			onCreateModelRouter: options.onCreateModelRouter,
-			onEditModelRouter: options.onEditModelRouter,
-			canEditModelRouter: options.canEditModelRouter,
 			onDidToggleOtherModels: () => { },
 			onDidSearch: () => { },
 			onConfigurationChanged: (...change) => configurationChanges.push(change),
@@ -483,7 +434,7 @@ suite('TabbedModelPicker', () => {
 			finish: () => finished = true,
 		};
 		const promotional = { ...models[0], metadata: { ...models[0].metadata, promo: { id: 'offer', discountPercent: 25, message: 'Temporary offer.' } } };
-		const { popup, picker, selections, values } = createPicker({ models: [createAutoModel(), createHydraFusionModel(), promotional, ...models.slice(1)], comparison, showManageModels: true });
+		const { popup, picker, selections, values } = createPicker({ models: [createAutoModel(), promotional, ...models.slice(1)], comparison, showManageModels: true });
 		const hides: boolean[] = [];
 		disposables.add(picker.onDidHide(event => hides.push(event.finishedComparison)));
 		const searchAction = element(popup, '[data-id="search"]');
@@ -523,7 +474,7 @@ suite('TabbedModelPicker', () => {
 			heading: popup.querySelector('.action-list-header-text')?.textContent,
 			addProvider: !!popup.querySelector('[data-id="addProvider"]'),
 			comparisonScope: element(popup, '.action-widget').classList.contains('model-picker-comparison'),
-			routing: listRows(popup).some(label => label === 'Auto' || label === 'HydraFusion'),
+			routing: listRows(popup).some(label => label === 'Auto'),
 			checks: offered('menuitemcheckbox'),
 			checkboxes: popup.querySelectorAll('.chat-model-picker-comparison-checkbox').length,
 			buttons: buttons(),
@@ -1076,7 +1027,7 @@ suite('TabbedModelPicker', () => {
 			getVariants: () => [], addVariant: () => { }, removeVariant: () => { },
 			finish: () => { },
 		};
-		const result = createPicker({ models: [createAutoModel(), createHydraFusionModel(), ...models], comparison });
+		const result = createPicker({ models: [createAutoModel(), ...models], comparison });
 		element(result.popup, '[aria-label="Compare Models"]').click();
 		// Check the first row ("First").
 		element(result.popup, '.chat-model-picker-model').click();
@@ -1102,51 +1053,6 @@ suite('TabbedModelPicker', () => {
 		}, {
 			checked: ['First'],
 			comparisonSelections: ['copilot/First'],
-		});
-	});
-
-	test('comparison offers Fusion and its tiers without standalone HydraFusion or single-model selection', async () => {
-		const fusion = createFusionModel();
-		const state = observableValue<IModelPickerComparisonState | undefined>('comparison', undefined);
-		const comparison: IModelPickerComparison = {
-			available: constObservable(true), summary: constObservable(undefined), state, label: 'Compare Models',
-			start: () => state.set({
-				title: 'Attempts', description: 'Select models.', summary: '', selectedModelIds: [],
-				multiple: true, maxSelections: 10, canGoBack: false, canGoNext: false, canFinish: false,
-			}, undefined),
-			cancel: () => state.set(undefined, undefined), reset: () => state.set(undefined, undefined),
-			select: id => state.set({ ...state.get()!, selectedModelIds: [id] }, undefined),
-			setCount: () => { }, back: () => { }, next: () => { }, finish: () => { },
-			getVariants: () => [], addVariant: () => { }, removeVariant: () => { },
-		};
-		const { popup, selections, values } = createPicker({
-			models: [fusion, createHydraFusionModel(), createHydraFusionMaxModel(), ...models],
-			selectedModelId: 'copilot/hydrafusion',
-			comparison,
-		});
-		element(popup, '[aria-label="Compare Models"]').click();
-		const rows = listRows(popup);
-		element(popup, '.chat-model-picker-model').click();
-		openDetails(popup, copilotFusionName);
-		const tiers = [...popup.querySelectorAll<HTMLElement>('.chat-model-card [role="radio"]')].map(tier => tier.textContent);
-		element(popup, '.chat-model-card [role="radio"]:last-child').click();
-		await timeout(0);
-		goBack(popup);
-
-		assert.deepStrictEqual({
-			fusionVisible: rows.includes(copilotFusionName),
-			standaloneHydraFusion: rows.some(label => label === 'HydraFusion' || label === 'HydraFusion Max'),
-			tiers,
-			configuration: values.get(fusion.identifier),
-			checked: selectedModels(popup),
-			selections,
-		}, {
-			fusionVisible: true,
-			standaloneHydraFusion: false,
-			tiers: ['Standard', 'High', 'Max'],
-			configuration: { tier: 'hydrafusion-max' },
-			checked: [copilotFusionName],
-			selections: [],
 		});
 	});
 
@@ -1599,61 +1505,6 @@ suite('TabbedModelPicker', () => {
 		});
 	}
 
-	test('a model router\'s Details show its routes, pin it and open its file', () => {
-		const resource = URI.file('/routers/daily.model-router.yaml');
-		const router: ILanguageModelChatMetadataAndIdentifier = {
-			identifier: 'copilot/model-router:daily',
-			metadata: {
-				...model('Daily Driver', false).metadata, id: 'model-router:daily', detail: 'Model router', tooltip: 'First to build, Second for quick questions.',
-				detailsResource: resource, modelRouterRoutes: [{ name: 'build', model: 'First', effort: 'high' }, { model: 'Second' }],
-			},
-		};
-		const { popup, picker, openedEditors, pins } = createPicker({ models: [...models, router], selectedModelId: router.identifier });
-		openDetails(popup, 'Daily Driver');
-		const details = {
-			routes: Array.from(popup.querySelectorAll('.chat-model-card-route'), route => route.textContent),
-			file: element(popup, '.chat-model-card-definition-file a').textContent,
-			// Details used to open the file itself.
-			opened: openedEditors.length,
-			visible: picker.isVisible,
-		};
-		element(popup, '[aria-label="Pin Model"]').click();
-		element(popup, '.chat-model-card-definition-file a').click();
-		assert.deepStrictEqual({ details, pins, opened: openedEditors, visible: picker.isVisible }, {
-			details: { routes: ['build (default)FirstHigh', 'Second'], file: 'daily.model-router.yaml', opened: 0, visible: true },
-			pins: ['copilot/model-router:daily'],
-			opened: [{ resource }],
-			visible: false,
-		});
-	});
-
-	test('a model router\'s Details open the router where routers are changed, when the chat offers that, and its file when it is not changed there', () => {
-		const resource = URI.file('/routers/daily.model-router.yaml');
-		// A router that is not changed there, as one a remote agent host reads from its own folders.
-		const elsewhere = URI.file('/elsewhere/review.model-router.yaml');
-		const routerOf = (name: string, id: string, file: URI): ILanguageModelChatMetadataAndIdentifier => ({
-			identifier: `copilot/model-router:${id}`,
-			metadata: { ...model(name, false).metadata, id: `model-router:${id}`, detailsResource: file, modelRouterRoutes: [{ model: 'First' }] },
-		});
-		const router = routerOf('Daily Driver', 'daily', resource);
-		const edited: string[] = [];
-		const open = (name: string) => {
-			const { popup, picker, openedEditors } = createPicker({
-				models: [...models, router, routerOf('Review', 'review', elsewhere)], selectedModelId: router.identifier,
-				onEditModelRouter: file => edited.push(file.toString()), canEditModelRouter: file => file.path === resource.path,
-			});
-			openDetails(popup, name);
-			const link = element(popup, '.chat-model-card-definition-file a');
-			link.click();
-			return { link: link.textContent, opened: openedEditors, visible: picker.isVisible };
-		};
-		assert.deepStrictEqual({ changedThere: open('Daily Driver'), elsewhere: open('Review'), edited }, {
-			changedThere: { link: 'Edit Router', opened: [], visible: false },
-			elsewhere: { link: 'review.model-router.yaml', opened: [{ resource: elsewhere }], visible: false },
-			edited: [resource.toString()],
-		});
-	});
-
 	test('required models without a source still explain the restriction', () => {
 		const { popup } = createPicker({ agentModelPreferences: { models: ['First'], required: true } });
 		const notice = element(popup, '.chat-model-picker-agent-notice');
@@ -1679,32 +1530,6 @@ suite('TabbedModelPicker', () => {
 		const { popup } = createPicker({ agentModelPreferences: { models: ['First'], required: false } });
 		assert.strictEqual(popup.querySelector('.chat-model-picker-agent-notice'), null);
 	});
-
-	for (const initiallyAuto of [false, true]) {
-		test(`provider changes retain the popup size when opened with ${initiallyAuto ? 'Auto' : 'a manual model'} selected`, () => {
-			const older = model('example-5.5');
-			const auto = createAutoModel();
-			const local = model('Local');
-			const { popup } = createPicker({
-				models: [older, model('example-5.6'), auto, createHydraFusionModel(), {
-					...local, identifier: 'ollama/local', metadata: { ...local.metadata, vendor: 'ollama' },
-				}],
-				selectedModelId: initiallyAuto ? auto.identifier : older.identifier,
-			});
-			const bounds = () => {
-				const { width, height, x, y } = element(popup, '.chat-model-picker-widget').getBoundingClientRect();
-				return { width, height, x, y };
-			};
-			const initial = bounds();
-			const firstRow = listRows(popup)[0];
-			element(popup, '.chat-model-picker-tabbar [aria-label="Ollama"]').click();
-			const otherProvider = bounds();
-			element(popup, '.chat-model-picker-tabbar [aria-label="Copilot"]').click();
-			assert.deepStrictEqual({ measurable: initial.height > 0, firstRow, otherProvider, restored: bounds() }, {
-				measurable: true, firstRow: 'Auto', otherProvider: initial, restored: initial,
-			});
-		});
-	}
 
 	test('remembers whether Other Models was expanded when the picker reopens', async () => {
 		const older = model('example-5.5');
@@ -1902,11 +1727,6 @@ suite('TabbedModelPicker', () => {
 		});
 	});
 
-	/** The labels of the options in the open details' tier control: Auto's "Optimize for", or Fusion's "Effort Level". */
-	function autoTiers(popup: HTMLElement): string[] {
-		return Array.from(popup.querySelectorAll('.tabbed-action-list-details :is([role="radiogroup"][aria-label="Optimize for"], [role="radiogroup"][aria-label="Effort Level"]) [role="radio"]'), option => option.textContent ?? '');
-	}
-
 	function chooseOption(popup: HTMLElement, label: string): void {
 		const option = Array.from(popup.querySelectorAll<HTMLElement>('.tabbed-action-list-details [role="radio"]')).find(option => option.textContent === label);
 		assert.ok(option, label);
@@ -1919,291 +1739,10 @@ suite('TabbedModelPicker', () => {
 		row.click();
 	}
 
-	test('HydraFusion without an Auto to join is a plain entry of its own, without a description or flyout', () => {
-		const auto = model('auto', false);
-		const hydra = createHydraFusionModel();
-		const result = createPicker({ models: [auto, hydra, ...models], selectedModelId: auto.identifier });
-		const row = Array.from(result.popup.querySelectorAll<HTMLElement>('.chat-model-picker-model'))
-			.find(row => row.querySelector('.title')?.textContent === 'HydraFusion');
-		assert.ok(row);
-		const snapshot = {
-			leading: listRows(result.popup).slice(0, 2),
-			detail: row.querySelector('.detail')?.textContent ?? '',
-			ariaLabel: row.getAttribute('aria-label'),
-			chevron: !!row.querySelector('.action-list-submenu-indicator.has-submenu'),
-		};
-		row.click();
-		assert.deepStrictEqual({ ...snapshot, selections: result.selections }, {
-			leading: ['auto', 'HydraFusion'],
-			detail: '',
-			ariaLabel: 'HydraFusion, Research preview',
-			chevron: false,
-			selections: [hydra.identifier],
-		});
-	});
-
-	test('outside Fusion, HydraFusion is a model of its own beside Auto, with Default and Max as its tiers', async () => {
-		const auto = createAutoModel();
-		const hydra = createHydraFusionModel();
-		const max = createHydraFusionMaxModel();
-		const result = createPicker({ models: [...models, auto, hydra, max], selectedModelId: models[0].identifier });
-		const hydraFusionRow = () => {
-			const row = Array.from(result.popup.querySelectorAll('.chat-model-picker-model')).find(row => row.querySelector('.title')?.textContent === 'HydraFusion')!;
-			return { checked: row.getAttribute('aria-checked'), readout: row.querySelector('.action-label')?.textContent };
-		};
-		const card = () => ({
-			dialog: result.popup.querySelector('.tabbed-action-list-details')?.getAttribute('aria-label'),
-			name: result.popup.querySelector('.tabbed-action-list-details .chat-model-card-name')?.textContent,
-			description: result.popup.querySelector('.tabbed-action-list-details .chat-model-card > .chat-model-card-description')?.textContent,
-			headings: Array.from(result.popup.querySelectorAll('.tabbed-action-list-details .chat-model-card-section-title'), heading => heading.textContent),
-			options: Array.from(result.popup.querySelectorAll('.tabbed-action-list-details [role="radiogroup"][aria-label="Copilot Fusion effort level"] [role="radio"]'), option => option.textContent),
-			active: result.popup.querySelector('.tabbed-action-list-details [role="radio"][aria-checked="true"]')?.textContent,
-		});
-		const list = { rows: listRows(result.popup), hydraFusion: hydraFusionRow() };
-		openDetails(result.popup, 'Auto');
-		const autoOptions = autoTiers(result.popup);
-		goBack(result.popup);
-		openDetails(result.popup, 'HydraFusion');
-		const opened = card();
-		chooseOption(result.popup, 'Max');
-		await timeout(0);
-		const chosen = card();
-		goBack(result.popup);
-		const listWithMax = hydraFusionRow();
-		// HydraFusion's row keeps standing for Max while another model is in use.
-		selectRow(result.popup, 'First');
-		reopen(result);
-		const remembered = hydraFusionRow();
-		assert.deepStrictEqual({ list, autoOptions, opened, chosen, listWithMax, remembered, selections: result.selections }, {
-			list: { rows: ['Auto', 'HydraFusion', '--', 'First', 'Fixed', 'Second'], hydraFusion: { checked: 'false', readout: 'Default' } },
-			autoOptions: ['Efficiency', 'Balance', 'Intelligence'],
-			opened: { dialog: 'HydraFusion Details', name: 'HydraFusion', description: 'HydraFusion routes the first eligible turn and may use multiple models. Learn more', headings: [], options: ['Default', 'Max'], active: 'Default' },
-			chosen: { dialog: 'HydraFusion Details', name: 'HydraFusion', description: 'HydraFusion routes the first eligible turn and may use multiple models. Learn more', headings: [], options: ['Default', 'Max'], active: 'Max' },
-			listWithMax: { checked: 'true', readout: 'Max' },
-			remembered: { checked: 'false', readout: 'Max' },
-			selections: [max.identifier, models[0].identifier],
-		});
-	});
-
-	test('HydraFusion\'s row keeps standing for a tier the chat started on after another model is chosen', () => {
-		const max = createHydraFusionMaxModel();
-		const result = createPicker({ models: [...models, createAutoModel(), createHydraFusionModel(), max], selectedModelId: max.identifier });
-		const readout = () => Array.from(result.popup.querySelectorAll('.chat-model-picker-model')).find(row => row.querySelector('.title')?.textContent === 'HydraFusion')?.querySelector('.action-label')?.textContent;
-		const initial = readout();
-		selectRow(result.popup, 'First');
-		reopen(result);
-		assert.deepStrictEqual({ initial, afterSwitching: readout(), selections: result.selections }, {
-			initial: 'Max',
-			afterSwitching: 'Max',
-			selections: [models[0].identifier],
-		});
-	});
-
-	test('HydraFusion\'s row carries an organization default of either tier, standing for it until another tier is chosen', () => {
-		const result = createPicker({ policyDefault: 'hydrafusion-max', models: [...models, createAutoModel(), createHydraFusionModel(), createHydraFusionMaxModel()], selectedModelId: models[0].identifier });
-		const readout = Array.from(result.popup.querySelectorAll('.chat-model-picker-model')).find(row => row.querySelector('.title')?.textContent === 'HydraFusion')?.querySelector('.action-label')?.textContent;
-		const defaults = defaultBadgeModels(result.popup);
-		openDetails(result.popup, 'HydraFusion');
-		const details = result.popup.querySelector('.tabbed-action-list-details .chat-model-card-org-default')?.textContent;
-		assert.deepStrictEqual({ readout, defaults, details }, {
-			readout: 'Max',
-			defaults: ['HydraFusion'],
-			details: 'Your organization sets HydraFusion Max as the default for new chats. You can choose another model for this chat.',
-		});
-	});
-
 	/** Reopens the picker on the latest selection, as the chat input does. */
 	function reopen(result: ReturnType<typeof createPicker>): void {
 		result.picker.show(result.anchor, { ...result.context, selectedModelId: result.selections.at(-1) ?? result.context.selectedModelId });
 	}
-
-	test('HydraFusion has no tiers of its own without HydraFusion Max from Copilot, and is never one of Auto\'s', () => {
-		const otherBase = createHydraFusionMaxModel();
-		const other = { ...otherBase, identifier: 'claude/hydrafusion-max', metadata: { ...otherBase.metadata, name: 'Other Max', modelGroup: { id: 'claude' } } };
-		const result = createPicker({ models: [...models, createAutoModel(), createHydraFusionModel(), other], selectedModelId: models[0].identifier });
-		const hydraFusionDetails = !!result.popup.querySelector('[role="button"][aria-label^="HydraFusion Details"]');
-		openDetails(result.popup, 'Auto');
-		assert.deepStrictEqual({ hydraFusionDetails, autoOptions: autoTiers(result.popup) }, { hydraFusionDetails: false, autoOptions: ['Efficiency', 'Balance', 'Intelligence'] });
-	});
-
-	test('Fusion with the provider\'s tiers offers Standard, High, and Max once, routing all three through Fusion, with a badge for the tier shown', async () => {
-		const fusion = createFusionModel();
-		const day = 24 * 60 * 60 * 1000;
-		const providerFusion: ILanguageModelChatMetadataAndIdentifier = {
-			...fusion,
-			metadata: {
-				...fusion.metadata,
-				autoModelProviderTiers: true,
-				// As the agent host presents it: while the service promotes Fusion's tiers, Fusion has no discount of its own.
-				autoModelDiscountPercent: undefined,
-				autoModelTierPromotions: [{ id: 'launch', message: 'Get 30% off Fusion Max.', discountPercent: 30, tierIds: ['hydrafusion-max'], startsAt: new Date(Date.now() - day).toISOString() }],
-				configurationSchema: {
-					properties: {
-						tier: { type: 'string', group: 'navigation', title: 'Effort Level', enum: ['balance', 'hydrafusion', 'hydrafusion-max'], enumItemLabels: ['Standard', 'High', 'Max'], enumDescriptions: ['Standard from the service.', 'High from the service.', 'Max from the service.'], default: 'balance' },
-					},
-				},
-			},
-		};
-		const result = createPicker({ models: [...models, providerFusion, createHydraFusionModel(), createHydraFusionMaxModel()], selectedModelId: models[0].identifier });
-		const rowBadge = () => Array.from(result.popup.querySelectorAll('.chat-model-picker-model'))
-			.find(row => row.querySelector('.title')?.textContent === copilotFusionName)?.querySelector('.action-item-badge')?.textContent;
-		const cardBadge = () => result.popup.querySelector('.chat-model-card-badge:not([hidden])')?.textContent;
-		const badges = { row: rowBadge(), card: '' };
-		openDetails(result.popup, copilotFusionName);
-		badges.card = cardBadge() ?? '';
-		const tiers = autoTiers(result.popup);
-		chooseOption(result.popup, 'Max');
-		const cardOnClick = cardBadge();
-		await timeout(0);
-		const description = Array.from(result.popup.querySelectorAll<HTMLElement>('.chat-model-card-tier-description, .chat-model-card-discount-description')).find(element => !element.hidden)?.textContent;
-		const promotion = result.popup.querySelector('.chat-model-card-tier-promotion')?.textContent;
-		goBack(result.popup);
-		assert.deepStrictEqual({ badges, cardOnClick, rowAfter: rowBadge(), tiers, description, promotion, selections: result.selections, tier: result.values.get(providerFusion.identifier)?.tier }, {
-			badges: { row: 'Recommended', card: '' },
-			cardOnClick: '30% discount',
-			rowAfter: '30% discount',
-			tiers: ['Standard', 'High', 'Max'],
-			description: 'Max from the service.',
-			promotion: 'Get 30% off Fusion Max.',
-			selections: ['copilot/auto'],
-			tier: 'hydrafusion-max',
-		});
-	});
-
-	test('Copilot Fusion leads on a row twice the height of the others, with a line saying what it does, its discount, or else Recommended, badge in Fusion\'s style', () => {
-		const rowOf = (popup: HTMLElement, label: string) => Array.from(popup.querySelectorAll<HTMLElement>('.chat-model-picker-model')).find(row => row.querySelector('.title')?.textContent === label)!;
-		const describe = (row: HTMLElement) => ({
-			height: dom.getWindow(row).getComputedStyle(row).height,
-			featured: row.classList.contains('chat-model-picker-featured'),
-			detail: row.querySelector('.detail')?.textContent,
-			badge: row.querySelector('.action-item-badge')?.textContent,
-			badgeStyle: ['fusion', 'preview'].find(style => row.classList.contains(`chat-model-picker-badge-${style}`)),
-		});
-		const fusion = createPicker({ models: [...models, createFusionModel()], selectedModelId: models[0].identifier });
-		const fusionRows = { fusion: describe(rowOf(fusion.popup, copilotFusionName)), other: describe(rowOf(fusion.popup, 'First')) };
-		const fullPriceFusion = createFusionModel();
-		const fullPrice = createPicker({ models: [...models, { ...fullPriceFusion, metadata: { ...fullPriceFusion.metadata, autoModelDiscountPercent: undefined } }], selectedModelId: models[0].identifier });
-		const fullPriceRow = rowOf(fullPrice.popup, copilotFusionName);
-		const auto = createPicker({ models: [...models, createAutoModel()], selectedModelId: models[0].identifier });
-		assert.deepStrictEqual({ ...fusionRows, fullPrice: describe(fullPriceRow), fullPriceAriaLabel: fullPriceRow.getAttribute('aria-label'), auto: describe(rowOf(auto.popup, 'Auto')) }, {
-			fusion: { height: '48px', featured: true, detail: 'Picks or combines the best models for your task', badge: '10% discount', badgeStyle: 'fusion' },
-			other: { height: '24px', featured: false, detail: '', badge: '', badgeStyle: undefined },
-			fullPrice: { height: '48px', featured: true, detail: 'Picks or combines the best models for your task', badge: 'Recommended', badgeStyle: 'fusion' },
-			fullPriceAriaLabel: 'Copilot Fusion, Recommended, Picks or combines the best models for your task, Effort Level: Standard',
-			auto: { height: '24px', featured: false, detail: '', badge: '10% discount', badgeStyle: 'preview' },
-		});
-	});
-
-	test('Copilot Fusion as the organization default says so on the line beneath its name, keeping its first line for its discount and effort level', () => {
-		const { popup } = createPicker({ models: [...models, createFusionModel()], policyDefault: 'auto', selectedModelId: models[0].identifier });
-		const row = Array.from(popup.querySelectorAll<HTMLElement>('.chat-model-picker-model')).find(candidate => candidate.querySelector('.title')?.textContent === copilotFusionName)!;
-		const title = element(row, '.title').getBoundingClientRect();
-		const orgDefault = element(row, '.chat-model-picker-org-default-badge').getBoundingClientRect();
-		const detail = element(row, '.detail').getBoundingClientRect();
-		const readout = element(row, '.action-list-item-toolbar .action-label');
-		assert.deepStrictEqual({
-			badges: Array.from(row.querySelectorAll('.action-item-badge'), badge => badge.textContent),
-			detail: row.querySelector('.detail')?.textContent,
-			orgDefaultBeneathName: orgDefault.top >= title.bottom,
-			orgDefaultBeforeDetail: orgDefault.right <= detail.left && orgDefault.top < detail.bottom && detail.top < orgDefault.bottom,
-			readout: readout.textContent,
-			readoutFits: readout.scrollWidth <= readout.clientWidth,
-			hover: row.title,
-		}, {
-			badges: ['10% discount', 'Org default'],
-			detail: 'Picks or combines the best models for your task',
-			orgDefaultBeneathName: true,
-			orgDefaultBeforeDetail: true,
-			readout: 'Standard',
-			readoutFits: true,
-			hover: 'Copilot Fusion selects a single model or orchestrates multiple models to complete your task.\nYour organization sets Copilot Fusion as the default for new chats. You can choose another model for this chat.',
-		});
-	});
-
-	test('the Copilot Fusion row describes Fusion in its tooltip', () => {
-		const rowTitle = (popup: HTMLElement, label: string) => Array.from(popup.querySelectorAll<HTMLElement>('.chat-model-picker-model')).find(row => row.querySelector('.title')?.textContent === label)?.title;
-		const fusion = createPicker({ models: [...models, createFusionModel()], selectedModelId: models[0].identifier });
-		const auto = createPicker({ models: [...models, createAutoModel()], selectedModelId: models[0].identifier });
-		assert.deepStrictEqual({ fusion: rowTitle(fusion.popup, copilotFusionName), auto: rowTitle(auto.popup, 'Auto') }, {
-			fusion: 'Copilot Fusion selects a single model or orchestrates multiple models to complete your task.',
-			auto: 'Auto \u00b7 Balance',
-		});
-	});
-
-	test('Fusion does not offer HydraFusion Max beside provider tiers that hide it', () => {
-		const fusion = createFusionModel();
-		const providerFusion: ILanguageModelChatMetadataAndIdentifier = {
-			...fusion,
-			metadata: {
-				...fusion.metadata,
-				autoModelProviderTiers: true,
-				configurationSchema: {
-					properties: {
-						tier: { type: 'string', group: 'navigation', title: 'Effort Level', enum: ['balance', 'hydrafusion'], enumItemLabels: ['Standard', 'High'], default: 'balance' },
-					},
-				},
-			},
-		};
-		const result = createPicker({ models: [...models, providerFusion, createHydraFusionModel(), createHydraFusionMaxModel()], selectedModelId: models[0].identifier });
-		openDetails(result.popup, copilotFusionName);
-		assert.deepStrictEqual(autoTiers(result.popup), ['Standard', 'High']);
-	});
-
-	test('in inline chat, Fusion shows no effort level and no details, and offers no HydraFusion, whether or not its host pins a tier there', () => {
-		const open = (inlineChatTier: string | undefined) => {
-			const base = createFusionModel();
-			const fusion = { ...base, metadata: { ...base.metadata, autoModelFusionInlineChatTier: inlineChatTier } };
-			const available = [...models, fusion, createHydraFusionModel(), createHydraFusionMaxModel()];
-			const values = new Map<string, IStringDictionary<unknown>>([[fusion.identifier, { tier: 'hydrafusion' }]]);
-			const access = withoutFusionEffortLevel({
-				getModelConfiguration: id => values.get(id),
-				getModelConfigurationActions: () => [],
-				setModelConfiguration: async (id, next) => { values.set(id, { ...values.get(id), ...next }); },
-			}, id => available.find(model => model.identifier === id)?.metadata);
-			const result = createPicker({ models: available, access, selectedModelId: models[0].identifier });
-			const fusionRow = Array.from(result.popup.querySelectorAll<HTMLElement>('.chat-model-picker-model')).find(row => row.querySelector('.title')?.textContent === copilotFusionName)!;
-			const row = { readout: fusionRow.querySelector('.action-label')?.textContent, ariaLabel: fusionRow.getAttribute('aria-label') };
-			return { rows: listRows(result.popup), row, saved: values.get(fusion.identifier) };
-		};
-		const expected = {
-			rows: [copilotFusionName, '--', 'First', 'Fixed', 'Second'],
-			row: { readout: undefined, ariaLabel: 'Copilot Fusion, 10% discount, Picks or combines the best models for your task' },
-			saved: { tier: 'hydrafusion' },
-		};
-		assert.deepStrictEqual({ pinned: open('fast'), notPinned: open(undefined) }, { pinned: expected, notPinned: expected });
-	});
-
-	test('a chat on a HydraFusion model is shown on the provider tier of the same name, which moves it to Fusion', async () => {
-		const fusion = createFusionModel();
-		const providerFusion: ILanguageModelChatMetadataAndIdentifier = {
-			...fusion,
-			metadata: {
-				...fusion.metadata,
-				autoModelProviderTiers: true,
-				configurationSchema: {
-					properties: {
-						tier: { type: 'string', group: 'navigation', title: 'Effort Level', enum: ['balance', 'hydrafusion', 'hydrafusion-max'], enumItemLabels: ['Standard', 'High', 'Max'], default: 'balance' },
-					},
-				},
-			},
-		};
-		const choose = async (hydraFusion: ILanguageModelChatMetadataAndIdentifier, tier: string) => {
-			const result = createPicker({ models: [...models, providerFusion, createHydraFusionModel(), createHydraFusionMaxModel()], selectedModelId: hydraFusion.identifier });
-			openDetails(result.popup, copilotFusionName);
-			const tiers = autoTiers(result.popup);
-			const checked = result.popup.querySelector('.tabbed-action-list-details [role="radio"][aria-checked="true"]')?.textContent;
-			chooseOption(result.popup, tier);
-			await timeout(0);
-			return { tiers, checked, selections: result.selections, tier: result.values.get(providerFusion.identifier)?.tier };
-		};
-		assert.deepStrictEqual({
-			high: await choose(createHydraFusionModel(), 'High'),
-			max: await choose(createHydraFusionMaxModel(), 'Max'),
-		}, {
-			high: { tiers: ['Standard', 'High', 'Max'], checked: 'High', selections: ['copilot/auto'], tier: 'hydrafusion' },
-			max: { tiers: ['Standard', 'High', 'Max'], checked: 'Max', selections: ['copilot/auto'], tier: 'hydrafusion-max' },
-		});
-	});
 
 	test('rapid tier edits save in order and report the actual previous values', async () => {
 		const auto = createAutoModel();
@@ -2299,12 +1838,11 @@ suite('TabbedModelPicker', () => {
 		});
 	}
 
-	test('Auto and HydraFusion lead only the Copilot tab, and search finds HydraFusion', () => {
+	test('Auto leads only the Copilot tab, and search finds it', () => {
 		const auto = createAutoModel();
-		const hydra = createHydraFusionModel();
 		const local = model('Local');
 		const result = createPicker({
-			policyDefault: 'auto', models: [...models, auto, hydra, {
+			policyDefault: 'auto', models: [...models, auto, {
 				...local, identifier: 'ollama/local', metadata: { ...local.metadata, vendor: 'ollama' },
 			}]
 		});
@@ -2319,44 +1857,18 @@ suite('TabbedModelPicker', () => {
 		const otherProvider = listRows(result.popup);
 		element(result.popup, '[data-id="search"]').click();
 		const input = result.popup.querySelector<HTMLInputElement>('input')!;
-		input.value = 'HydraFusion';
+		input.value = 'Auto';
 		input.dispatchEvent(new InputEvent('input', { bubbles: true }));
 		const searchResults = Array.from(result.popup.querySelectorAll('.chat-model-picker-model .title'), title => title.textContent);
-		selectRow(result.popup, 'HydraFusion');
+		selectRow(result.popup, 'Auto');
 		assert.deepStrictEqual({ initial, autoRowA11y, closed, reopened, otherProvider, searchResults, selections: result.selections }, {
-			initial: { rows: ['Auto', 'HydraFusion', '--', 'First', 'Fixed', 'Second'], selected: ['First'], defaults: ['Auto'] },
+			initial: { rows: ['Auto', '--', 'First', 'Fixed', 'Second'], selected: ['First'], defaults: ['Auto'] },
 			autoRowA11y: { hasPopup: 'dialog', badge: '10% discount' },
 			closed: true,
 			reopened: ['Auto'],
 			otherProvider: ['Local'],
-			searchResults: ['HydraFusion'],
-			selections: [auto.identifier, hydra.identifier],
-		});
-	});
-
-	test('HydraFusion that needs a newer VS Code is offered as an update rather than a tier', () => {
-		const auto = createAutoModel();
-		const local = model('Local');
-		const gated = model('Gated');
-		const result = createPicker({
-			models: [auto, createHydraFusionModel(), { ...local, identifier: 'ollama/local', metadata: { ...local.metadata, vendor: 'ollama' } }, gated, models[1]],
-			showUnavailable: true,
-			controlModels: {
-				Gated: { label: 'Gated', exists: true, featured: true, minVSCodeVersion: '99.0.0' },
-				hydrafusion: { label: 'HydraFusion', exists: true, featured: true, minVSCodeVersion: '99.0.0' },
-			},
-		});
-		const unavailable = Array.from(result.popup.querySelectorAll<HTMLElement>('.chat-model-picker-unavailable'));
-		unavailable.forEach(row => row.click());
-		openDetails(result.popup, 'Auto');
-		assert.deepStrictEqual({
-			unavailable: unavailable.map(row => row.querySelector('.title')?.textContent),
-			tiers: autoTiers(result.popup),
-			selections: result.selections,
-		}, {
-			unavailable: ['Gated', 'HydraFusion'],
-			tiers: ['Efficiency', 'Balance', 'Intelligence'],
-			selections: [],
+			searchResults: ['Auto'],
+			selections: [auto.identifier, auto.identifier],
 		});
 	});
 
@@ -2395,102 +1907,6 @@ suite('TabbedModelPicker', () => {
 		});
 	}
 
-	for (const entitlement of [ChatEntitlement.Free, ChatEntitlement.EDU]) {
-		test(`${ChatEntitlement[entitlement]} plans show HydraFusion as an unavailable upgrade instead of a tier`, () => {
-			const auto = createAutoModel();
-			const hydra = createHydraFusionModel();
-			// Listed first, so the upsell must not take its name.
-			const max = createHydraFusionMaxModel();
-			const result = createPicker({
-				models: [auto, max, hydra, ...models],
-				selectedModelId: auto.identifier,
-				entitlement,
-				showUnavailable: false,
-				controlModels: {},
-			});
-			result.picker.refresh([auto, max, hydra, ...models]);
-			const unavailableHydra = element(result.popup, '.chat-model-picker-unavailable');
-			unavailableHydra.click();
-			const state = {
-				label: unavailableHydra.querySelector('.title')?.textContent,
-				upgrade: unavailableHydra.textContent?.includes('Upgrade'),
-				selected: selectedModels(result.popup),
-			};
-			openDetails(result.popup, 'Auto');
-			assert.deepStrictEqual({ ...state, tiers: autoTiers(result.popup), selections: result.selections }, {
-				label: 'HydraFusion',
-				upgrade: true,
-				selected: ['Auto'],
-				tiers: ['Efficiency', 'Balance', 'Intelligence'],
-				selections: [],
-			});
-		});
-	}
-
-	test('Free plans do not upsell HydraFusion while Fusion presents it', () => {
-		const fusion = createFusionModel();
-		const hydra = createHydraFusionModel();
-		const result = createPicker({
-			models: [fusion, hydra, ...models],
-			selectedModelId: fusion.identifier,
-			entitlement: ChatEntitlement.Free,
-			showUnavailable: false,
-			controlModels: {
-				hydrafusion: { label: 'HydraFusion', exists: true, featured: true },
-			},
-		});
-		assert.strictEqual(result.popup.querySelector('.chat-model-picker-unavailable'), null);
-	});
-
-	test('Free plans remove the synthesized HydraFusion upgrade when the live model is removed', () => {
-		const auto = createAutoModel();
-		const hydra = createHydraFusionModel();
-		const result = createPicker({
-			models: [auto, hydra, ...models],
-			selectedModelId: auto.identifier,
-			entitlement: ChatEntitlement.Free,
-			showUnavailable: false,
-			controlModels: {},
-		});
-		assert.ok(result.popup.querySelector('.chat-model-picker-unavailable'));
-		result.picker.refresh([auto, ...models]);
-		assert.strictEqual(result.popup.querySelector('.chat-model-picker-unavailable'), null);
-	});
-
-	test('resolving an open picker to Free replaces HydraFusion with an unavailable upgrade', () => {
-		const auto = createAutoModel();
-		const hydra = createHydraFusionModel();
-		const result = createPicker({
-			models: [auto, hydra, ...models],
-			selectedModelId: auto.identifier,
-			entitlement: ChatEntitlement.Unknown,
-			showUnavailable: true,
-			controlModels: {
-				hydrafusion: { label: 'HydraFusion', exists: true, featured: true },
-			},
-			controlManifest: {
-				free: { hydrafusion: { label: 'HydraFusion', exists: true, featured: true } },
-				paid: { hydrafusion: { label: 'HydraFusion', exists: true, featured: true } },
-			},
-		});
-		const before = listRows(result.popup);
-		result.setEntitlement(ChatEntitlement.Free);
-		const unavailableHydra = element(result.popup, '.chat-model-picker-unavailable');
-		assert.deepStrictEqual({
-			before,
-			label: unavailableHydra.querySelector('.title')?.textContent,
-			upgrade: unavailableHydra.textContent?.includes('Upgrade'),
-			selected: selectedModels(result.popup),
-			selections: result.selections,
-		}, {
-			before: ['Auto', 'HydraFusion', '--', 'First', 'Fixed', 'Second'],
-			label: 'HydraFusion',
-			upgrade: true,
-			selected: ['Auto'],
-			selections: [],
-		});
-	});
-
 	test('an admin-locked model links Contact Admin to the organization help page when one is set, else to GitHub settings', () => {
 		const adminLink = (organizationSupport?: IModelPickerOrganizationSupport, manageSettingsUrl?: string) => {
 			const result = createPicker({
@@ -2515,39 +1931,6 @@ suite('TabbedModelPicker', () => {
 			noLink: { text: 'Contact Admin', href: undefined, title: undefined },
 			githubFallback: { text: 'Contact Admin', href: 'https://github.com/settings/copilot/features', title: 'https://github.com/settings/copilot/features' },
 			withSupport: { text: 'Contact Admin', href: 'https://example.com/help%28copilot%29?topic=foo%5C_bar', title: 'Opens your organization\'s help page (example.com)' },
-		});
-	});
-
-	test('resolving an open picker to Free replaces a selected HydraFusion with Auto', () => {
-		const auto = createAutoModel();
-		const hydra = createHydraFusionModel();
-		const result = createPicker({
-			models: [auto, hydra, ...models],
-			selectedModelId: hydra.identifier,
-			entitlement: ChatEntitlement.Unknown,
-			showUnavailable: true,
-			controlModels: {
-				hydrafusion: { label: 'HydraFusion', exists: true, featured: true },
-			},
-			controlManifest: {
-				free: { hydrafusion: { label: 'HydraFusion', exists: true, featured: true } },
-				paid: { hydrafusion: { label: 'HydraFusion', exists: true, featured: true } },
-			},
-		});
-		const before = selectedModels(result.popup);
-		result.setEntitlement(ChatEntitlement.Free);
-		assert.deepStrictEqual({
-			before,
-			upgrade: element(result.popup, '.chat-model-picker-unavailable').textContent?.includes('Upgrade'),
-			selected: selectedModels(result.popup),
-			after: element(result.popup, '[aria-label^="Auto Details"]').textContent,
-			selections: result.selections,
-		}, {
-			before: ['HydraFusion'],
-			upgrade: true,
-			selected: ['Auto'],
-			after: 'Balance',
-			selections: [auto.identifier],
 		});
 	});
 
@@ -2634,334 +2017,11 @@ suite('TabbedModelPicker', () => {
 		});
 	});
 
-	test('HydraFusion alone keeps its own row in the Copilot tab, without Details', () => {
-		const hydra = createHydraFusionModel();
-		const { popup, selections } = createPicker({ models: [hydra], selectedModelId: hydra.identifier });
-		assert.deepStrictEqual({
-			tabs: Array.from(popup.querySelectorAll('.chat-model-picker-tabbar [role="radio"]'), tab => tab.getAttribute('aria-label')),
-			rows: listRows(popup),
-			selected: selectedModels(popup),
-			actions: popup.querySelectorAll('.chat-model-picker-model .action-label').length,
-			selections,
-		}, {
-			tabs: ['Copilot'],
-			rows: ['HydraFusion'],
-			selected: ['HydraFusion'],
-			actions: 0,
-			selections: [],
-		});
-	});
-
-	/** The direct-selection model the Copilot agent host publishes for an installed on-device model, with its thinking level when it has one. */
-	function onDeviceModel(alias: string, name: string, thinkingLevel?: IModelConfigPropertySchema): ILanguageModelChatMetadataAndIdentifier {
-		return {
-			identifier: `${SessionType.AgentHostCopilot}:vscode-on-device/${alias}`,
-			metadata: upcastPartial<ILanguageModelChatMetadata>({
-				id: `vscode-on-device/${alias}`, name, family: alias, vendor: SessionType.AgentHostCopilot, version: '1',
-				targetChatSessionType: SessionType.AgentHostCopilot, modelGroup: { id: 'vscode-on-device' },
-				configurationSchema: thinkingLevel && { properties: { thinkingLevel } },
-			}),
-		};
-	}
-
-	function onDeviceFamily(familyId: string, displayName: string, overrides: Partial<ILocalModelFamilyV1>): ILocalModelFamilyV1 {
-		return { familyId, capiId: familyId, autoCapable: true, displayName, usage: { runningStreams: 0, boundDirectChats: 0, liveAutoRoutes: 0 }, consentGiven: true, ...overrides };
-	}
-
-	function onDeviceInstall(model: ILanguageModelChatMetadataAndIdentifier): ILocalModelFamilyV1['install'] {
-		return { contentId: model.metadata.id, adopted: false, owned: true, modelId: model.metadata.id };
-	}
-
-	const exampleFlash = onDeviceModel('Example-Flash', 'Example Flash 1.0', { type: 'string', group: 'navigation', enum: ['low', 'medium', 'high'], enumItemLabels: ['Low', 'Medium', 'High'], default: 'medium' });
-	const qwen = onDeviceModel('Qwen-Coder', 'Qwen Coder');
-	const onDeviceOffer = { fit: 'full', requiredGpuBytes: 60e9, downloadBytes: 56.7e9, peakDiskBytes: 60e9 } as const;
-	/** Example Flash is loaded and ready with its context sizes and a thinking level, Qwen is installed but not loaded, one model downloads and one is offered. */
-	function onDeviceStatus(overrides: Partial<ILocalModelStatusV1> = {}): ILocalModelStatusV1 {
-		return {
-			schemaVersion: 1,
-			device: { confidence: 'measured' },
-			runtime: { version: 'b11459' },
-			catalog: { state: 'ready', registries: { azureml: 'ready' } },
-			families: [
-				onDeviceFamily('example-flash', exampleFlash.metadata.name, { install: onDeviceInstall(exampleFlash), context: { tokens: 131072, options: [{ tokens: 65536, gpuBytes: 56e9 }, { tokens: 131072, gpuBytes: 58e9 }] } }),
-				onDeviceFamily('qwen', qwen.metadata.name, { install: onDeviceInstall(qwen) }),
-				onDeviceFamily('vision', 'Example Vision 7B', { offer: onDeviceOffer, operation: { id: 'op1', kind: 'setup', state: 'running', resumeOnStartup: true, phase: 'downloading', completedBytes: 42, totalBytes: 100 } }),
-				onDeviceFamily('mini', 'Example Mini 3B', { offer: onDeviceOffer }),
-			],
-			active: { familyId: 'example-flash', contentId: exampleFlash.metadata.id, servingGeneration: 1, server: 'ready', autoEligible: true },
-			useInAuto: true,
-			...overrides,
-		};
-	}
-
-	function onDevicePresentation(status = onDeviceStatus()): IModelPickerLocalModels {
-		const presentation = createLocalModelPickerPresentation(status, { run: () => { } });
-		assert.ok(presentation);
-		return presentation;
-	}
-
-	const ollamaModel: ILanguageModelChatMetadataAndIdentifier = { ...model('Local'), identifier: 'ollama/local', metadata: { ...model('Local').metadata, vendor: 'ollama' } };
-	/** Copilot's Auto and models, which size the popup tall enough to show every on-device row. */
-	const copilotModels = [createAutoModel(), ...models];
-	const copilotRows = ['Auto', '--', 'First', 'Fixed', 'Second'];
-
-	function tabState(popup: HTMLElement) {
-		return {
-			tabs: Array.from(popup.querySelectorAll('.chat-model-picker-tabbar [role="radio"]'), tab => tab.getAttribute('aria-label')),
-			active: popup.querySelector('.chat-model-picker-tabbar [role="radio"][aria-checked="true"]')?.getAttribute('aria-label'),
-			// A focused row with a hover shows its panel, whose menu is a list of its own.
-			rows: listRows(popup).filter((_, index) => !popup.querySelectorAll('.chat-model-picker-tabbed .monaco-list-row')[index].closest('.action-list-submenu-panel')),
-		};
-	}
-
-	test('on-device models get a tab of their own after Copilot, which lists none of them, and only once a user has opted in; until then they stay out of the cloud tabs', () => {
-		const [auto, copilot] = copilotModels;
-		const shown = (selectedModelId: string, localModels: IModelPickerLocalModels | undefined) => {
-			const { popup, dismiss } = createPicker({ models: [...copilotModels, ollamaModel, exampleFlash, qwen], selectedModelId, localModels });
-			const result = tabState(popup);
-			dismiss();
-			return result;
-		};
-		const tabs = ['Copilot', 'On This Device', 'Ollama'];
-		assert.deepStrictEqual({
-			auto: shown(auto.identifier, onDevicePresentation()),
-			manual: shown(copilot.identifier, onDevicePresentation()),
-			onDevice: shown(qwen.identifier, onDevicePresentation()),
-			notOptedIn: shown(copilot.identifier, undefined),
-		}, {
-			auto: { tabs, active: 'Copilot', rows: copilotRows },
-			manual: { tabs, active: 'Copilot', rows: copilotRows },
-			onDevice: { tabs, active: 'On This Device', rows: ['Example Flash 1.0', 'Qwen Coder', 'Example Vision 7B', 'Example Mini 3B'] },
-			notOptedIn: { tabs: ['Copilot', 'Ollama'], active: 'Copilot', rows: copilotRows },
-		});
-	});
-
-	test('the On This Device tab lists each family once on a single line, and an installed one selects its model', () => {
-		const { popup, selections, picker } = createPicker({ models: [...copilotModels, exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels: onDevicePresentation() });
-		const rows = () => Array.from(popup.querySelectorAll<HTMLElement>('.chat-model-picker-tabbed .monaco-list-row.action'));
-		const snapshot = rows().map(row => ({
-			title: row.querySelector('.title')?.textContent,
-			badge: row.querySelector('.action-item-badge')?.textContent,
-			// The state is only read out: the row shows no text beside the name.
-			label: row.getAttribute('aria-label'),
-			text: [row.querySelector('.description')?.textContent, row.querySelector('.detail')?.textContent].join(''),
-			check: !!row.querySelector('.codicon-check'),
-			checked: row.getAttribute('aria-checked'),
-			popup: row.getAttribute('aria-haspopup'),
-			actions: Array.from(row.querySelectorAll('.action-list-item-toolbar .action-label'), action => action.getAttribute('aria-label')),
-			toggle: row.querySelector('.action-list-item-inline-toggle-label')?.textContent,
-		}));
-		rows().find(row => row.querySelector('.title')?.textContent === 'Qwen Coder')?.click();
-		assert.deepStrictEqual({ rows: snapshot, selections, visible: picker.isVisible }, {
-			rows: [
-				{ title: 'Example Flash 1.0', badge: 'Active', label: 'Example Flash 1.0, Active, Effort Level: Medium, Context: 128K, No usage limit', text: '', check: true, checked: 'true', popup: 'dialog', actions: ['Example Flash 1.0 Details, Medium \u00b7 128K'], toggle: undefined },
-				{ title: 'Qwen Coder', badge: '', label: 'Qwen Coder, Not loaded', text: '', check: false, checked: 'false', popup: 'dialog', actions: ['Qwen Coder Details'], toggle: undefined },
-				{ title: 'Example Vision 7B', badge: '', label: 'Example Vision 7B, Not downloaded, Downloading 42%', text: '', check: false, checked: 'false', popup: 'dialog', actions: ['Example Vision 7B Details, Downloading 42%'], toggle: undefined },
-				{ title: 'Example Mini 3B', badge: '', label: 'Example Mini 3B, Not downloaded, 52.8 GB download', text: '', check: false, checked: 'false', popup: 'dialog', actions: ['Download Example Mini 3B'], toggle: undefined },
-			],
-			selections: [qwen.identifier],
-			visible: false,
-		});
-	});
-
-	test('an on-device row too slow for Auto names Copilot Fusion when Auto is presented that way', () => {
-		const status = onDeviceStatus();
-		const localModels = onDevicePresentation({ ...status, active: { ...status.active!, autoEligible: false } });
-		const label = (auto: ILanguageModelChatMetadataAndIdentifier) => {
-			const { popup, dismiss } = createPicker({ models: [auto, ...models, exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels });
-			const row = Array.from(popup.querySelectorAll<HTMLElement>('.chat-model-picker-tabbed .monaco-list-row.action')).find(candidate => candidate.querySelector('.title')?.textContent === exampleFlash.metadata.name);
-			dismiss();
-			return row?.getAttribute('aria-label');
-		};
-		assert.deepStrictEqual({ auto: label(createAutoModel()), fusion: label(createFusionModel()) }, {
-			auto: 'Example Flash 1.0, Active, Effort Level: Medium, Context: 128K, Too slow for Auto',
-			fusion: 'Example Flash 1.0, Active, Effort Level: Medium, Context: 128K, Too slow for Copilot Fusion',
-		});
-	});
-
-	test('Right Arrow on an on-device row opens its detail page, and Back returns to the row', async () => {
-		const { popup } = createPicker({ models: [...copilotModels, exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels: onDevicePresentation() });
-		const list = element(popup, '.chat-model-picker-tabbed .monaco-list');
-		const detailsButton = element(popup, `[role="button"][aria-label^="${exampleFlash.metadata.name} Details"]`);
-		const right = new KeyboardEvent('keydown', { key: 'ArrowRight', keyCode: 39, bubbles: true, cancelable: true });
-		list.dispatchEvent(right);
-		const opened = { prevented: right.defaultPrevented, page: localModelPage(popup)?.name };
-		goBack(popup);
-		await timeout(0);
-		assert.deepStrictEqual({
-			buttonPopup: detailsButton.getAttribute('aria-haspopup'),
-			opened,
-			listFocused: document.activeElement === list,
-			focusedRow: popup.querySelector('.monaco-list-row.focused .title')?.textContent,
-		}, {
-			buttonPopup: 'dialog',
-			opened: { prevented: true, page: exampleFlash.metadata.name },
-			listFocused: true,
-			focusedRow: exampleFlash.metadata.name,
-		});
-	});
-
-	test('search finds on-device models under the name of their tab', () => {
-		const { popup } = createPicker({ models: [...copilotModels, ollamaModel, exampleFlash, qwen], localModels: onDevicePresentation() });
-		element(popup, '[data-id="search"]').click();
-		// Each query narrows the results to rows that fit beside one another in the popup.
-		const search = (query: string) => {
-			const input = popup.querySelector<HTMLInputElement>('input')!;
-			input.value = query;
-			input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-			return Array.from(popup.querySelectorAll('.chat-model-picker-tabbed .monaco-list-row.action'), row => ({
-				title: row.querySelector('.title')?.textContent,
-				badge: row.querySelector('.action-item-badge')?.textContent,
-				details: !!row.querySelector('.action-list-item-toolbar .action-label'),
-			}));
-		};
-		assert.deepStrictEqual(['Auto', 'Example Flash', 'Qwen', 'Local'].map(search), [
-			[{ title: 'Auto', badge: 'Copilot', details: true }],
-			[{ title: 'Example Flash 1.0', badge: 'On This Device', details: true }],
-			[{ title: 'Qwen Coder', badge: 'On This Device', details: true }],
-			[{ title: 'Local', badge: 'Ollama', details: true }],
-		]);
-	});
-
-	test('a comparison leaves out the On This Device tab', () => {
-		const state = observableValue<IModelPickerComparisonState | undefined>('comparison', undefined);
-		const comparison: IModelPickerComparison = {
-			available: constObservable(true), summary: constObservable(undefined), state, label: 'Compare Models',
-			start: () => state.set({ title: 'Attempts', description: 'Select models.', summary: '2 Attempts', selectedModelIds: [], multiple: true, maxSelections: 10, canGoBack: false, canGoNext: false, canFinish: false }, undefined),
-			cancel: () => state.set(undefined, undefined),
-			reset: () => state.set(undefined, undefined),
-			select: () => { }, setCount: () => { }, back: () => { }, next: () => { }, finish: () => { },
-			getVariants: () => [], addVariant: () => { }, removeVariant: () => { },
-		};
-		const { popup } = createPicker({ models: [...copilotModels, ollamaModel, exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels: onDevicePresentation(), comparison });
-		const before = tabState(popup);
-		element(popup, '[aria-label="Compare Models"]').click();
-		const { tabs, active } = tabState(popup);
-		// Counted from the set size, since the comparison footer may scroll some choices out of view.
-		const offered = Number(popup.querySelector('[role="menuitemcheckbox"]')?.getAttribute('aria-setsize') ?? 0);
-		assert.deepStrictEqual({ before, comparing: { tabs, active, offered } }, {
-			before: { tabs: ['Copilot', 'On This Device', 'Ollama'], active: 'On This Device', rows: ['Example Flash 1.0', 'Qwen Coder', 'Example Vision 7B', 'Example Mini 3B'] },
-			comparing: { tabs: ['Copilot', 'Ollama'], active: 'Copilot', offered: 3 },
-		});
-	});
-
-	test('status updates refresh the On This Device tab in place, and the picker returns to Copilot when the tab goes away', () => {
-		const { popup, picker } = createPicker({ models: [...copilotModels, exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels: onDevicePresentation() });
-		const list = element(popup, '.chat-model-picker-tabbed .monaco-list');
-		list.focus();
-		list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true }));
-		const focusedRow = () => popup.querySelector('.chat-model-picker-tabbed .monaco-list-row.focused')?.querySelector('.title')?.textContent;
-		// On-device rows have no hover or menu beside the list.
-		const panels = () => Array.from(popup.querySelectorAll('.action-list-submenu-panel'), panel => panel.textContent).join('');
-		const before = { ...tabState(popup), focused: focusedRow(), panels: panels() };
-		// Qwen is being swapped in, and the download moved on.
-		const swapping = onDeviceStatus();
-		picker.setLocalModels(onDevicePresentation({
-			...swapping,
-			active: { ...swapping.active!, swapTo: 'qwen' },
-			families: swapping.families.map(family => family.operation ? { ...family, operation: { ...family.operation, completedBytes: 80 } } : family),
-		}));
-		const updated = { ...tabState(popup), focused: focusedRow(), panels: panels(), states: Array.from(popup.querySelectorAll('.chat-model-picker-tabbed .monaco-list-row.action'), row => row.getAttribute('aria-label')) };
-		picker.setLocalModels(undefined);
-		const gone = tabState(popup);
-		assert.deepStrictEqual({ before, updated, gone: { tabs: gone.tabs.includes('On This Device'), active: gone.active } }, {
-			before: { tabs: ['Copilot', 'On This Device'], active: 'On This Device', rows: ['Example Flash 1.0', 'Qwen Coder', 'Example Vision 7B', 'Example Mini 3B'], focused: 'Qwen Coder', panels: '' },
-			updated: {
-				tabs: ['Copilot', 'On This Device'], active: 'On This Device', rows: ['Example Flash 1.0', 'Qwen Coder', 'Example Vision 7B', 'Example Mini 3B'], focused: 'Qwen Coder', panels: '',
-				states: ['Example Flash 1.0, Active, Effort Level: Medium, Context: 128K, No usage limit', 'Qwen Coder, Loading model…', 'Example Vision 7B, Not downloaded, Downloading 80%', 'Example Mini 3B, Not downloaded, 52.8 GB download'],
-			},
-			gone: { tabs: false, active: 'Copilot' },
-		});
-	});
-
-	/** The detail page shown over the list: its heading, the state it gives screen readers, header icons and buttons. */
-	function localModelPage(popup: HTMLElement) {
-		const page = popup.querySelector<HTMLElement>('.tabbed-action-list-details');
-		return page ? {
-			label: page.getAttribute('aria-label'),
-			name: page.querySelector('.chat-model-card-name')?.textContent,
-			state: page.querySelector('.chat-model-card-name')?.getAttribute('aria-description'),
-			choices: Array.from(page.querySelectorAll('.chat-local-model-card [role="radiogroup"]'), group => group.getAttribute('aria-label')),
-			icons: Array.from(page.querySelectorAll('.chat-model-card-actions .action-label'), action => action.getAttribute('aria-label')),
-			buttons: Array.from(page.querySelectorAll('.chat-local-model-card .monaco-button:not([role="radio"])'), button => button.textContent),
-			focused: document.activeElement === page,
-		} : undefined;
-	}
-
-	test('the readout of a selected on-device model opens its family\'s detail page, and Back returns to its row', () => {
-		const { popup } = createPicker({ models: [createAutoModel(), model('First'), exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels: onDevicePresentation(), details: exampleFlash.identifier });
-		const page = localModelPage(popup);
-		goBack(popup);
-		assert.deepStrictEqual({ page, tab: tabState(popup).active, focused: document.activeElement?.getAttribute('aria-label') }, {
-			page: { label: 'Example Flash 1.0 Details', name: 'Example Flash 1.0', state: 'Ready', choices: ['Effort Level', 'Context'], icons: ['Stop Example Flash 1.0', 'Remove Example Flash 1.0...'], buttons: [], focused: true },
-			tab: 'On This Device',
-			focused: 'Example Flash 1.0 Details, Medium \u00b7 128K',
-		});
-	});
-
-	test('the detail page sets an on-device model\'s thinking level for the chat, reports it, and its row shows it', async () => {
-		const { popup, values, configurationChanges } = createPicker({ models: [createAutoModel(), model('First'), exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels: onDevicePresentation(), details: exampleFlash.identifier });
-		Array.from(popup.querySelectorAll<HTMLElement>('[aria-label="Effort Level"] [role="radio"]')).find(option => option.textContent === 'High')!.click();
-		await timeout(0);
-		goBack(popup);
-		await timeout(0);
-		const row = Array.from(popup.querySelectorAll<HTMLElement>('.chat-model-picker-tabbed .monaco-list-row.action')).find(candidate => candidate.querySelector('.title')?.textContent === exampleFlash.metadata.name);
-		assert.deepStrictEqual({
-			saved: values.get(exampleFlash.identifier),
-			changes: configurationChanges.map(([changed, group, key, from, to]) => [changed.identifier, group, key, from, to]),
-			summary: row?.querySelector('.action-list-item-toolbar .action-label')?.textContent,
-		}, {
-			saved: { thinkingLevel: 'high' },
-			changes: [[exampleFlash.identifier, 'navigation', 'thinkingLevel', 'medium', 'high']],
-			summary: 'High \u00b7 128K',
-		});
-	});
-
-	test('a family that needs setup opens its detail page from its row, its Download button or by id, and the picker stays open', () => {
-		const { popup, picker, selections } = createPicker({ models: [createAutoModel(), model('First'), exampleFlash, qwen], selectedModelId: model('First').identifier, localModels: onDevicePresentation() });
-		picker.openWithFilter({ localModelFamilyId: 'mini' });
-		const byId = { tab: tabState(popup).active, page: localModelPage(popup) };
-		goBack(popup);
-		const row = () => Array.from(popup.querySelectorAll<HTMLElement>('.chat-model-picker-tabbed .monaco-list-row.action')).find(candidate => candidate.querySelector('.title')?.textContent === 'Example Mini 3B')!;
-		row().click();
-		const byRow = localModelPage(popup)?.name;
-		goBack(popup);
-		element(row(), '[role="button"][aria-label="Download Example Mini 3B"]').click();
-		const byDetails = localModelPage(popup)?.name;
-		assert.deepStrictEqual({ byId, byRow, byDetails, visible: picker.isVisible, selections }, {
-			byId: { tab: 'On This Device', page: { label: 'Example Mini 3B Details', name: 'Example Mini 3B', state: 'Not set up', choices: [], icons: [], buttons: ['Download'], focused: true } },
-			byRow: 'Example Mini 3B',
-			byDetails: 'Example Mini 3B',
-			visible: true,
-			selections: [],
-		});
-	});
-
-	test('a shown detail page follows its family\'s status and returns to the list when the family is gone', () => {
-		const { popup, picker } = createPicker({ models: [...copilotModels, exampleFlash, qwen], selectedModelId: exampleFlash.identifier, localModels: onDevicePresentation() });
-		// A model that isn't downloaded: its Download button opens the page.
-		element(popup, '[role="button"][aria-label="Download Example Mini 3B"]').click();
-		const status = onDeviceStatus();
-		const downloading = { ...status, families: status.families.map(family => family.familyId === 'mini' ? { ...family, operation: { id: 'op3', kind: 'setup', state: 'running', resumeOnStartup: true, phase: 'downloading', completedBytes: 10, totalBytes: 100 } as const } : family) };
-		picker.setLocalModels(onDevicePresentation(downloading));
-		const updated = localModelPage(popup);
-		picker.setLocalModels(onDevicePresentation({ ...status, families: status.families.filter(family => family.familyId !== 'mini') }));
-		assert.deepStrictEqual({ updated: { state: updated?.state, icons: updated?.icons, buttons: updated?.buttons }, gone: localModelPage(popup), rows: tabState(popup).rows }, {
-			updated: { state: 'Downloading 10%', icons: ['Downloading Example Mini 3B 10%, Pause'], buttons: [] },
-			gone: undefined,
-			rows: ['Example Flash 1.0', 'Qwen Coder', 'Example Vision 7B'],
-		});
-	});
-
 	for (const { name, routing, requested, expected } of [
-		{ name: 'Auto with tiers', routing: [createAutoModel()], requested: 'auto', expected: { model: 'Auto', groups: ['Optimize for'] } },
+		{ name: 'Auto with configuration', routing: [createAutoModel()], requested: 'auto', expected: { model: 'Auto', groups: ['Optimize for'] } },
 		{ name: 'Auto without a schema', routing: [model('auto', false)], requested: 'auto', expected: { model: 'auto', groups: [] } },
-		{ name: 'HydraFusion as Fusion\'s tier', routing: [createFusionModel(), createHydraFusionModel()], requested: 'hydrafusion', expected: { model: copilotFusionName, groups: ['Effort Level'] } },
-		{ name: 'HydraFusion with Default and Max', routing: [createAutoModel(), createHydraFusionModel(), createHydraFusionMaxModel()], requested: 'hydrafusion-max', expected: { model: 'HydraFusion', groups: ['Copilot Fusion effort level'] } },
-		{ name: 'HydraFusion without HydraFusion Max', routing: [createAutoModel(), createHydraFusionModel()], requested: 'hydrafusion', expected: undefined },
-		{ name: 'HydraFusion without an Auto to join', routing: [createHydraFusionModel()], requested: 'hydrafusion', expected: undefined },
 	]) {
-		test(`${name} ${expected ? `opens ${expected.model}'s Details` : 'has no Details'} from the chat input, the list, and search`, () => {
+		test(`${name} opens ${expected.model}'s Details from the chat input, the list, and search`, () => {
 			const { picker, popup, anchor, context, selections } = createPicker({ models: [...routing, ...models], details: `copilot/${requested}` });
 			const details = () => {
 				const page = popup.querySelector('.tabbed-action-list-details');
@@ -2975,7 +2035,7 @@ suite('TabbedModelPicker', () => {
 			if (direct) {
 				goBack(popup);
 			}
-			const label = expected?.model ?? 'HydraFusion';
+			const label = expected.model;
 			const listAction = !!popup.querySelector(`[aria-label^="${label} Details"]`);
 			element(popup, '[data-id="search"]').click();
 			const input = popup.querySelector<HTMLInputElement>('input')!;
@@ -2984,121 +2044,12 @@ suite('TabbedModelPicker', () => {
 			const searchAction = !!popup.querySelector(`[aria-label^="${label} Details"]`);
 			picker.hide();
 			picker.show(anchor, context, `copilot/${requested}`, true);
-			const expectedDetails = expected && { dialog: `${expected.model} Details`, ...expected };
+			const expectedDetails = { dialog: `${expected.model} Details`, ...expected };
 			assert.deepStrictEqual({ direct, listAction, searchAction, reopened: details(), selections }, {
-				direct: expectedDetails, listAction: !!expected, searchAction: !!expected, reopened: expectedDetails, selections: [],
+				direct: expectedDetails, listAction: true, searchAction: true, reopened: expectedDetails, selections: [],
 			});
 		});
 	}
-
-	/** A model router as the Copilot agent host lists it, with what it is for. */
-	function routerModel(name: string, description: string): ILanguageModelChatMetadataAndIdentifier {
-		const id = `model-router:${name.toLowerCase()}`;
-		return {
-			identifier: `copilot/${id}`,
-			metadata: {
-				...model(name, false).metadata, id, detail: 'Model router', tooltip: description,
-				detailsResource: URI.file(`/routers/${name.toLowerCase()}.model-router.yaml`), modelRouterRoutes: [{ model: 'First' }, { model: 'Second' }],
-			},
-		};
-	}
-
-	test('model routers get a tab of their own after every provider, none of which lists them; each says what it is for, and the last row starts a new one', () => {
-		const daily = routerModel('Daily', 'First to build, Second for quick questions.');
-		const review = routerModel('Review', 'A second opinion.');
-		let created = 0;
-		// Copilot's models size the popup, here tall enough to show every router row.
-		const result = createPicker({ models: [...copilotModels, model('Third'), model('Fourth'), daily, review, ollamaModel], selectedModelId: daily.identifier, pinnedModelIds: [review.identifier], onCreateModelRouter: () => created++ });
-		const routers = {
-			...tabState(result.popup),
-			descriptions: Array.from(result.popup.querySelectorAll('.chat-model-picker-tabbed .monaco-list-row .detail'), detail => detail.textContent).filter(Boolean),
-		};
-		const newRouter = Array.from(result.popup.querySelectorAll<HTMLElement>('.chat-model-picker-tabbed .monaco-list-row')).find(row => row.querySelector('.title')?.textContent === 'New Router...');
-		// It runs a command, so it is not announced as one of the choices around it.
-		const newRouterRole = newRouter?.getAttribute('role');
-		newRouter?.click();
-		const afterNewRouter = { role: newRouterRole, created, visible: result.picker.isVisible };
-		reopen(result);
-		element(result.popup, '.chat-model-picker-tabbar [aria-label="Copilot"]').click();
-		const copilot = listRows(result.popup);
-		element(result.popup, '[data-id="search"]').click();
-		const input = result.popup.querySelector<HTMLInputElement>('input')!;
-		input.value = 'Daily';
-		input.dispatchEvent(new InputEvent('input', { bubbles: true }));
-		const found = Array.from(result.popup.querySelectorAll('.chat-model-picker-tabbed .monaco-list-row.action'), row => ({
-			title: row.querySelector('.title')?.textContent,
-			badge: row.querySelector('.action-item-badge')?.textContent,
-			description: row.querySelector('.detail')?.textContent,
-		}));
-		assert.deepStrictEqual({ routers, afterNewRouter, copilot, found }, {
-			routers: {
-				tabs: ['Copilot', 'Ollama', 'Routers'],
-				active: 'Routers',
-				rows: ['--Pinned', 'Review', 'Daily', '--', 'New Router...'],
-				descriptions: ['A second opinion.', 'First to build, Second for quick questions.'],
-			},
-			afterNewRouter: { role: 'menuitem', created: 1, visible: false },
-			copilot: ['Auto', '--', 'First', 'Fixed', 'Fourth', 'Second', 'Third'],
-			found: [{ title: 'Daily', badge: 'Routers', description: '' }],
-		});
-	});
-
-	test('a model router with a warning shows it on its row, and beside its description in its Details', () => {
-		const daily = routerModel('Daily', 'First to build, Second for quick questions.');
-		const warning = 'Route 2 (gone) is skipped.';
-		const warned: ILanguageModelChatMetadataAndIdentifier = { ...daily, metadata: { ...daily.metadata, statusIcon: Codicon.warning, warningText: { modelRouter: warning } } };
-		const { popup } = createPicker({ models: [...copilotModels, warned], selectedModelId: warned.identifier });
-		const row = Array.from(popup.querySelectorAll('.chat-model-picker-tabbed .monaco-list-row .detail'), detail => detail.textContent).filter(Boolean);
-		openDetails(popup, 'Daily');
-		assert.deepStrictEqual({
-			row,
-			description: element(popup, '.chat-model-card-description').textContent,
-			warning: element(popup, '.chat-model-card .chat-model-hover-warning-text').textContent,
-		}, {
-			row: [warning],
-			description: 'First to build, Second for quick questions.',
-			warning,
-		});
-	});
-
-	test('with no routers, the Routers tab is shown only to a chat that can write one, and says what a router is', () => {
-		let created = 0;
-		const withoutCreating = createPicker({ models: copilotModels });
-		const tabsWithoutCreating = tabState(withoutCreating.popup).tabs;
-		withoutCreating.dismiss();
-		const result = createPicker({ models: copilotModels, onCreateModelRouter: () => created++ });
-		const { tabs, active } = tabState(result.popup);
-		element(result.popup, '.chat-model-picker-tabbar [aria-label="Routers"]').click();
-		const welcome = element(result.popup, '.chat-model-picker-welcome');
-		const text = Array.from(welcome.querySelectorAll('.chat-model-picker-welcome-title, .chat-model-picker-welcome-message, .monaco-button'), part => part.textContent);
-		element(welcome, '.monaco-button').click();
-		assert.deepStrictEqual({ tabsWithoutCreating, tabs, active, text, created, visible: result.picker.isVisible }, {
-			tabsWithoutCreating: ['Copilot'],
-			tabs: ['Copilot', 'Routers'],
-			active: 'Copilot',
-			text: ['Routers', 'A router picks the model for a chat from routes you write.', 'Create a Router'],
-			created: 1,
-			visible: false,
-		});
-	});
-
-	test('Fusion\'s tiers controlled by a read-only schema cannot be changed, Max included', async () => {
-		const fusion = createFusionModel();
-		const max = createHydraFusionMaxModel();
-		const result = createPicker({
-			models: [{ ...fusion, metadata: { ...fusion.metadata, configurationSchema: { properties: { tier: { ...fusion.metadata.configurationSchema!.properties!.tier, readOnly: true } } } } }, createHydraFusionModel(), max, ...models],
-		});
-		openDetails(result.popup, copilotFusionName);
-		const disabled = Array.from(result.popup.querySelectorAll('.tabbed-action-list-details [role="radio"]'), option => option.getAttribute('aria-disabled') === 'true');
-		chooseOption(result.popup, 'Standard');
-		await timeout(0);
-		const saved = result.values.get(fusion.identifier);
-		chooseOption(result.popup, 'Max');
-		await timeout(0);
-		assert.deepStrictEqual({ disabled, saved, selections: result.selections }, {
-			disabled: [true, true, true], saved: undefined, selections: [],
-		});
-	});
 
 	test('configuration readouts are visible for the current model and keyboard focus, not pointer-only focus', () => {
 		const { popup } = createPicker({ models: models.slice(0, 2) });

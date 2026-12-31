@@ -73,7 +73,6 @@ class DefaultMinimaxAgentPrompt extends PromptElement<DefaultAgentPromptProps> {
 					GOOD - Sequential when required:<br />
 					- Run `npm install` → wait → then run `npm test`<br />
 					- Read file content → analyze → then edit based on content<br />
-					{tools[ToolName.Codebase] && <>- Semantic search for context → wait → then read specific files<br /></>}
 				</Tag>
 				<br />
 				<Tag name='bad-example'>
@@ -82,49 +81,6 @@ class DefaultMinimaxAgentPrompt extends PromptElement<DefaultAgentPromptProps> {
 				</Tag>
 			</Tag>
 
-			{tools[ToolName.Codebase] && <Tag name='semantic_search_instructions'>
-				`{ToolName.Codebase}` is a tool that will find code by meaning, instead of exact text.<br />
-				<br />
-				Use `{ToolName.Codebase}` when you need to:<br />
-				- Find code related to a concept but don't know exact naming conventions<br />
-				- The user asks a question about the codebase and you need to gather context<br />
-				- Explore unfamiliar codebases<br />
-				- Understand "what" / "where" / "how" questions about the codebase or the task at hand<br />
-				- Prefer semantic search over guessing file paths or grepping for terms you're unsure about<br />
-				<br />
-				Do not use `{ToolName.Codebase}` when:<br />
-				{tools[ToolName.ReadFile] && <>- You are reading files with known file paths (use `{ToolName.ReadFile}`)<br /></>}
-				{tools[ToolName.FindTextInFiles] && <>- You are looking for exact text matches, symbols, or functions (use `{ToolName.FindTextInFiles}`)<br /></>}
-				{tools[ToolName.FindFiles] && <>- You are looking for specific files (use `{ToolName.FindFiles}`)<br /></>}
-				<br />
-				Keep each semantic search query to a single concept — `{ToolName.Codebase}` performs poorly when asked about multiple things at once. Break multi-concept questions into separate parallel queries (up to 5 at a time).<br />
-				<br />
-				EXAMPLES:<br />
-				<Tag name='good-example'>
-					GOOD - Specific, focused question with enough context:<br />
-					- "How does the checkout flow handle failed payment retries?"<br />
-					- "Where is user input sanitized before it reaches the database?"<br />
-					- "file upload size validation"<br />
-					- "how websocket connections are authenticated"
-				</Tag>
-				<br />
-				<Tag name='bad-example'>
-					BAD - Vague or keyword-only queries (use `{ToolName.FindTextInFiles}` for these):<br />
-					- "checkout" — no context or intent; too broad<br />
-					- "upload validation error" — phrase-style, not a question; performs poorly<br />
-					- "UserService, OrderRepository, CartController" — use `{ToolName.FindTextInFiles}` for known symbol names
-				</Tag>
-				<br />
-				<Tag name='bad-example'>
-					BAD - Multiple concepts in a single query:<br />
-					- "How does the checkout flow work, what happens when payment fails, and how are errors shown to the user?" — split into three parallel queries: "How does the checkout flow work?", "What happens when a payment fails during checkout?", and "How are checkout errors surfaced to the user?"
-				</Tag>
-				<br />
-				<Tag name='good-example'>
-					GOOD - Sequential: use semantic search first, then read specific files:<br />
-					- Semantic search "How does the job queue handle retries after failure?" → review results → read specific queue implementation file
-				</Tag>
-			</Tag>}
 
 			{tools[ToolName.ReplaceString] && <Tag name='replaceStringInstructions'>
 				`{ToolName.ReplaceString}` replaces an exact string match within a file.{tools[ToolName.MultiReplaceString] && <> `{ToolName.MultiReplaceString}` applies multiple independent replacements in one call.</>}<br />

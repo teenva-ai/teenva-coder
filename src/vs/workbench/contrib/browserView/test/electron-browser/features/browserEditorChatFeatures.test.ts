@@ -14,7 +14,6 @@ import { IBrowserViewCaptureScreenshotOptions, IBrowserViewRect } from '../../..
 import { IDialogService } from '../../../../../../platform/dialogs/common/dialogs.js';
 import { workbenchInstantiationService } from '../../../../../test/browser/workbenchTestServices.js';
 import { IChatWidget, IChatWidgetService } from '../../../../chat/browser/chat.js';
-import { IChatPetService } from '../../../../chat/browser/chatPetService.js';
 import { IChatRequestVariableEntry } from '../../../../chat/common/attachments/chatVariableEntries.js';
 import { IChatService } from '../../../../chat/common/chatService/chatService.js';
 import { IScreenshotToolService } from '../../../../screenshotTool/browser/screenshotTool.js';
@@ -41,7 +40,6 @@ suite('Browser screenshot actions', () => {
 		const widget = upcastPartial<IChatWidget>({ viewModel: upcastPartial<NonNullable<IChatWidget['viewModel']>>({}), attachmentModel: upcastPartial<IChatWidget['attachmentModel']>({ addContext: (...entries: IChatRequestVariableEntry[]) => { attached.push(...entries); } }) });
 		instantiationService.stub(IChatWidgetService, upcastPartial<IChatWidgetService>({ revealWidget: async () => widget }));
 		instantiationService.stub(IChatService, upcastPartial<IChatService>({ onDidSubmitRequest: Event.None }));
-		instantiationService.stub(IChatPetService, upcastPartial<IChatPetService>({}));
 		const warnings: string[] = [];
 		instantiationService.stub(IDialogService, upcastPartial<IDialogService>({
 			confirm: async options => {

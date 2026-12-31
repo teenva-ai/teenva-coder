@@ -28,7 +28,6 @@ import { ILanguageFeaturesService } from '../../languages/common/languageFeature
 import { IAlternativeNotebookContentService } from '../../notebook/common/alternativeContent';
 import { AlternativeNotebookContentEditGenerator, IAlternativeNotebookContentEditGenerator } from '../../notebook/common/alternativeContentEditGenerator';
 import { INotebookService } from '../../notebook/common/notebookService';
-import { IReviewService } from '../../review/common/reviewService';
 import { ISearchService } from '../../search/common/searchService';
 import { ITabsAndEditorsService } from '../../tabs/common/tabsAndEditorsService';
 import { ITerminalService } from '../../terminal/common/terminalService';
@@ -38,7 +37,7 @@ import { ISetupTestsDetector, NullSetupTestsDetector } from '../../testing/node/
 import { ITestDepsResolver, TestDepsResolver } from '../../testing/node/testDepsResolver';
 import { IWorkspaceService } from '../../workspace/common/workspaceService';
 import { TestingServiceCollection } from './services';
-import { SimulationAlternativeNotebookContentService, SimulationFileSystemAdaptor, SimulationLanguageDiagnosticsService, SimulationNotebookService, SimulationReviewService, SimulationWorkspaceService, SnapshotSearchService, TestingDialogService, TestingGitService, TestingLanguageService, TestingTabsAndEditorsService, TestingTerminalService, WORKSPACE_PATH } from './simulationWorkspaceServices';
+import { SimulationAlternativeNotebookContentService, SimulationFileSystemAdaptor, SimulationLanguageDiagnosticsService, SimulationNotebookService, SimulationWorkspaceService, SnapshotSearchService, TestingDialogService, TestingGitService, TestingLanguageService, TestingTabsAndEditorsService, TestingTerminalService, WORKSPACE_PATH } from './simulationWorkspaceServices';
 
 export interface IRelativeFile {
 	readonly kind: 'relativeFile';
@@ -179,7 +178,6 @@ export class SimulationWorkspace extends Disposable {
 		testingServiceCollection.define(ITestDepsResolver, new SyncDescriptor(TestDepsResolver));
 		testingServiceCollection.define(ISetupTestsDetector, new SyncDescriptor(NullSetupTestsDetector));
 		testingServiceCollection.define(IWorkspaceMutationManager, new SyncDescriptor(NullWorkspaceMutationManager));
-		testingServiceCollection.define(IReviewService, new SyncDescriptor(SimulationReviewService));
 		testingServiceCollection.define(IAlternativeNotebookContentService, new SyncDescriptor(SimulationAlternativeNotebookContentService));
 		testingServiceCollection.define(IAlternativeNotebookContentEditGenerator, new SyncDescriptor(AlternativeNotebookContentEditGenerator));
 		testingServiceCollection.define(IDiffService, new SyncDescriptor(DiffServiceImpl));

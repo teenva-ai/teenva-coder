@@ -908,7 +908,7 @@ export class PromptValidator {
 		return toMarker(
 			localize(
 				'promptValidator.missingGithubMcpServer',
-				"Tool alias '{0}' requires the GitHub MCP server. Enable the built-in server with setting 'teenva.agent.chat.githubMcpServer.enabled' or install extension 'io.github.github/github-mcp-server' from Extensions (`@mcp github`).",
+				"Tool alias '{0}' requires the GitHub MCP server. Install extension 'io.github.github/github-mcp-server' from Extensions (`@mcp github`).",
 				toolReferenceName
 			),
 			range,

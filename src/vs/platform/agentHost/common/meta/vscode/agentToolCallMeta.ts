@@ -67,16 +67,13 @@ export interface IToolCallMeta {
 	readonly subagentAgentName?: string;
 	/**
 	 * Chat URI of the subagent this tool call spawns, stamped by the host (see {@link buildSubagentChatUri}); the resource may not be registered yet.
-	 * A `modelRouterDecision` call names the chat that holds its decisions, which the catalog records under the first call that named it.
 	 */
 	readonly subagentChatUri?: string;
-	/** The turn of {@link subagentChatUri}'s chat that holds the decision of a `modelRouterDecision` call. */
-	readonly 'vscode.subagentChatTurnId'?: string;
 	/** Originating MCP server name, when the call came from an MCP server. */
 	readonly mcpServerName?: string;
 	/**
-	 * User-facing label for the originating MCP server (e.g. "Slack" for a
-	 * Connector). Presentation only; {@link mcpServerName} stays the identity.
+	 * User-facing label for the originating MCP server (e.g. "Slack").
+	 * Presentation only; {@link mcpServerName} stays the identity.
 	 * When absent, display {@link mcpServerName}.
 	 */
 	readonly 'vscode.mcpServerDisplayName'?: string;
@@ -94,13 +91,7 @@ export interface IToolCallMeta {
 	readonly toolSearchCandidates?: readonly IToolSearchCandidate[];
 	/** Latest progress message from a running tool; transient, meaningful only while Running. */
 	readonly progressMessage?: string;
-	/** Presentation-only Fusion phase, not an SDK tool call or a separately addressable subagent chat. */
-	readonly fusionPhase?: IFusionPhaseMeta;
 }
-
-const fusionPhaseStatuses = ['running', 'succeeded', 'failed', 'cancelled'] as const;
-export type AgentFusionPhaseStatus = typeof fusionPhaseStatuses[number];
-const knownFusionPhaseStatuses: ReadonlySet<string> = new Set(fusionPhaseStatuses);
 
 const maxMcpServerDisplayNameLength = 256;
 
@@ -117,21 +108,12 @@ const toolCallMetaKeys = [
 	'vscode.terminalWorkingDirectory',
 	'vscode.terminalEnvironment',
 	'vscode.mcpServerDisplayName',
-	'agentHost.sandboxBypass', 'toolKind', 'language', 'subagentDescription', 'subagentAgentName', 'subagentChatUri', 'vscode.subagentChatTurnId',
-	'mcpServerName', 'mcpToolName', 'autoApproveBySetting', 'toolSearchCandidates', 'progressMessage', 'fusionPhase',
+	'agentHost.sandboxBypass', 'toolKind', 'language', 'subagentDescription', 'subagentAgentName', 'subagentChatUri',
+	'mcpServerName', 'mcpToolName', 'autoApproveBySetting', 'toolSearchCandidates', 'progressMessage',
 ] as const;
 
 export function hasVSCodeToolCallMeta(source: IHasToolCallMeta): boolean {
 	return hasAgentMetadata(source, toolCallMetaKeys);
-}
-
-export interface IFusionPhaseMeta {
-	readonly fusionId: string;
-	readonly phaseId: string;
-	readonly model: string;
-	readonly status: AgentFusionPhaseStatus;
-	readonly startedAt: number;
-	readonly duration?: number;
 }
 
 /** The hook that denied a tool call, under {@link IToolCallMeta}'s `vscode.deniedByHook`. */
@@ -166,7 +148,7 @@ export interface IToolSearchCandidate {
  * The set of VS Code-recognized tool-call rendering kinds. Add a new value here
  * (and teach the renderer to handle it) rather than matching on tool name.
  */
-export type ToolKind = 'terminal' | 'subagent' | 'fusionPhase' | 'modelRouterDecision' | 'search' | 'read';
+export type ToolKind = 'terminal' | 'subagent' | 'search' | 'read';
 
 /**
  * MCP App render data carried under {@link IToolCallMeta.ui}. Clients gate
@@ -181,21 +163,7 @@ export interface IToolCallUiMeta {
 }
 
 function isToolKind(value: unknown): value is ToolKind {
-	return value === 'terminal' || value === 'subagent' || value === 'fusionPhase' || value === 'modelRouterDecision' || value === 'search' || value === 'read';
-}
-
-function readFusionPhase(value: unknown): IFusionPhaseMeta | undefined {
-	if (!value || typeof value !== 'object') {
-		return undefined;
-	}
-	const data = value as Partial<IFusionPhaseMeta>;
-	if (typeof data.fusionId !== 'string' || typeof data.phaseId !== 'string' || typeof data.model !== 'string'
-		|| typeof data.status !== 'string' || !knownFusionPhaseStatuses.has(data.status)
-		|| typeof data.startedAt !== 'number' || !Number.isFinite(data.startedAt)
-		|| (data.duration !== undefined && (typeof data.duration !== 'number' || !Number.isFinite(data.duration) || data.duration < 0))) {
-		return undefined;
-	}
-	return data as IFusionPhaseMeta;
+	return value === 'terminal' || value === 'subagent' || value === 'search' || value === 'read';
 }
 
 function readToolCallUiMeta(value: unknown): IToolCallUiMeta | undefined {
@@ -275,7 +243,6 @@ export function readToolCallMeta(source: IHasToolCallMeta): IToolCallMeta {
 	if (typeof meta.subagentDescription === 'string') { result.subagentDescription = meta.subagentDescription; }
 	if (typeof meta.subagentAgentName === 'string') { result.subagentAgentName = meta.subagentAgentName; }
 	if (typeof meta.subagentChatUri === 'string') { result.subagentChatUri = meta.subagentChatUri; }
-	if (typeof meta['vscode.subagentChatTurnId'] === 'string') { result['vscode.subagentChatTurnId'] = meta['vscode.subagentChatTurnId']; }
 	if (typeof meta.mcpServerName === 'string') { result.mcpServerName = meta.mcpServerName; }
 	const rawMcpServerDisplayName = meta['vscode.mcpServerDisplayName'];
 	const mcpServerDisplayName = typeof rawMcpServerDisplayName === 'string' ? rawMcpServerDisplayName.trim() : undefined;
@@ -284,24 +251,12 @@ export function readToolCallMeta(source: IHasToolCallMeta): IToolCallMeta {
 	if (typeof meta.progressMessage === 'string') { result.progressMessage = meta.progressMessage; }
 	const imageGeneration = readImageGenerationToolMetadata(source);
 	if (imageGeneration) { result[imageGenerationToolMetaKey] = imageGeneration; }
-	const fusionPhase = readFusionPhase(meta.fusionPhase);
-	if (fusionPhase) { result.fusionPhase = fusionPhase; }
 	if (typeof meta.autoApproveBySetting === 'boolean') { result.autoApproveBySetting = meta.autoApproveBySetting; }
 	const toolSearchCandidates = readToolSearchCandidates(meta.toolSearchCandidates);
 	if (toolSearchCandidates) { result.toolSearchCandidates = toolSearchCandidates; }
 	const ui = readToolCallUiMeta(meta.ui);
 	if (ui) { result.ui = ui; }
 	return result;
-}
-
-/**
- * Identifies tool calls that the host adds to show what happened, such as a Fusion phase or a
- * model router's decision. No agent ran them as a tool, so none is told when they complete.
- * Producers must stamp `_meta.toolKind` on every lifecycle action.
- */
-export function isPresentationOnlyToolCall(source: IHasToolCallMeta): boolean {
-	const { toolKind } = readToolCallMeta(source);
-	return toolKind === 'fusionPhase' || toolKind === 'modelRouterDecision';
 }
 
 /**

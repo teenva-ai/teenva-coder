@@ -22,16 +22,15 @@ import { ILogService } from '../../../../../platform/log/common/log.js';
 import { IStorageService, StorageScope, StorageTarget } from '../../../../../platform/storage/common/storage.js';
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { defaultSelectBoxStyles } from '../../../../../platform/theme/browser/defaultStyles.js';
-import { AgentsVoiceStorageKeys } from '../../../agentsVoice/common/agentsVoice.js';
-import { CONFIGURE_DICTATION_INSTRUCTIONS_ACTION_ID } from '../actions/configureVoiceInstructionsAction.js';
+import { CONFIGURE_DICTATION_INSTRUCTIONS_ACTION_ID } from '../actions/configureDictationInstructionsAction.js';
+import { DICTATION_MICROPHONE_STORAGE_KEY } from './chatSpeechToTextService.js';
 import { ChatInputOnboarding, IChatInputOnboardingBanner, IChatInputOnboardingHostOptions } from '../widget/input/chatInputOnboarding.js';
 import { ChatInputNoticeVariant, ChatInputNoticeWidget } from '../widget/input/chatInputNoticeWidget.js';
 import './media/dictationOnboarding.css';
 
 /**
- * Marks the introduction as seen. Dictation-scoped and deliberately separate
- * from the Voice Mode introduction, so neither feature's card suppresses the
- * other's.
+ * Marks the introduction as seen. Dictation-scoped so dismissing this card
+ * does not affect other chat onboarding.
  */
 const DICTATION_INTRO_SHOWN_KEY = 'chat.dictation.introShown';
 
@@ -67,9 +66,7 @@ type DictationOnboardingActionEvent = {
 // --- Level meter ---------------------------------------------------------
 
 /**
- * Bar metrics. Voice Mode's waveform - both the toolbar pill and its own
- * introduction card - is a row of hairline strokes with a hairline of air
- * beside each, so this uses the same instrument at a larger size.
+ * Bar metrics. A row of hairline strokes with a hairline of air beside each.
  */
 const BAR_WIDTH = 1;
 const BAR_GAP = 2;
@@ -131,9 +128,7 @@ function readMicrophoneLevel(analyser: AnalyserNode | undefined, waveform: Uint8
 }
 
 /**
- * The waveform's texture. Mirrors the signatures Voice Mode's introduction uses,
- * so the two cards read as the same instrument rather than as two features that
- * happen to both draw bars.
+ * The waveform's texture: overlapping sine traces that read as a voice.
  */
 const WAVES: readonly IWave[] = [
 	{ frequency: 1.0, amplitude: 0.42, speed: 0.42, phase: 0.0 },
@@ -336,8 +331,7 @@ interface IWaveformSource {
  *
  * Deliberately not a spectrum analyser. Per-band bars make neighbours jump
  * independently, which reads as a chart; the shape here is one continuous
- * travelling wave - the same instrument Voice Mode uses - so the row moves like
- * a voice.
+ * travelling wave, so the row moves like a voice.
  */
 class MicrophoneWaveform extends Disposable {
 
@@ -709,7 +703,7 @@ export class DictationOnboardingBanner extends ChatInputNoticeWidget implements 
 	}
 
 	private currentDeviceId(): string {
-		return this.storageService.get(AgentsVoiceStorageKeys.MicrophoneDevice, StorageScope.APPLICATION, SYSTEM_DEFAULT_DEVICE_ID);
+		return this.storageService.get(DICTATION_MICROPHONE_STORAGE_KEY, StorageScope.APPLICATION, SYSTEM_DEFAULT_DEVICE_ID);
 	}
 
 	async refreshMicrophones(analyserNode?: AnalyserNode, switchMicrophone?: SwitchMicrophone): Promise<void> {
@@ -792,12 +786,12 @@ export class DictationOnboardingBanner extends ChatInputNoticeWidget implements 
 		}
 		this.logAction('selectMicrophone');
 
-		// Shared with Voice Mode and with the "Select Microphone" quick pick, so
-		// the choice made here is the one dictation actually records from.
+		// Shared with the "Select Microphone" quick pick, so the choice made here
+		// is the one dictation actually records from.
 		if (option.deviceId) {
-			this.storageService.store(AgentsVoiceStorageKeys.MicrophoneDevice, option.deviceId, StorageScope.APPLICATION, StorageTarget.MACHINE);
+			this.storageService.store(DICTATION_MICROPHONE_STORAGE_KEY, option.deviceId, StorageScope.APPLICATION, StorageTarget.MACHINE);
 		} else {
-			this.storageService.remove(AgentsVoiceStorageKeys.MicrophoneDevice, StorageScope.APPLICATION);
+			this.storageService.remove(DICTATION_MICROPHONE_STORAGE_KEY, StorageScope.APPLICATION);
 		}
 
 		status(localize('dictation.onboarding.microphoneSelected', "{0} selected.", option.label));

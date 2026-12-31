@@ -9,13 +9,12 @@ import { upcastPartial } from '../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { IAgentHostConnectionsService } from '../../../../../platform/agentHost/common/agentHostConnectionsService.js';
 import { IAgentConnection } from '../../../../../platform/agentHost/common/agentService.js';
-import { CommandsRegistry, ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { NullLogService } from '../../../../../platform/log/common/log.js';
-import { chatUserInteractionAttributes, IChatUserInteractionTiming, ReportChatUserInteractionCommand } from '../../../../../platform/otel/common/chatUserInteraction.js';
+import { chatUserInteractionAttributes, IChatUserInteractionTiming } from '../../../../../platform/otel/common/chatUserInteraction.js';
 import { ChatUserInteractionOTelService } from '../../browser/chatUserInteractionOTel.js';
 
 suite('ChatUserInteractionOTel', () => {
-	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
+	ensureNoDisposablesAreLeakedInTestSuite();
 	const timing: IChatUserInteractionTiming = {
 		schemaVersion: 1, rendererId: 'renderer', interactionOrdinal: 1,
 		result: 'hidden', requestPhase: 'unknown', timeToTermination: 0,
@@ -36,7 +35,7 @@ suite('ChatUserInteractionOTel', () => {
 		}
 	});
 
-	test('routes to the owning host or extension and flushes asynchronous deliveries', async () => {
+	test('routes to the owning host and flushes asynchronous deliveries', async () => {
 		const calls: string[] = [];
 		let release: () => void = () => { };
 		const wait = new Promise<void>(resolve => { release = resolve; });
@@ -52,19 +51,15 @@ suite('ChatUserInteractionOTel', () => {
 					return { connection, backendSession: URI.parse('teenva:/session'), connectionAuthority: 'local' };
 				},
 			}),
-			upcastPartial<ICommandService>({
-				executeCommand: async command => { calls.push(command); return undefined; },
-			}),
 			new NullLogService(),
 		);
-		disposables.add(CommandsRegistry.registerCommand(ReportChatUserInteractionCommand, () => { }));
 		service.report({ ...timing, ...service.begin() }, resource, undefined);
 		service.report({ ...timing, ...service.begin() }, undefined, 'local');
 		const flushed = service.flush();
-		assert.deepStrictEqual(calls, [ReportChatUserInteractionCommand]);
+		assert.deepStrictEqual(calls, []);
 		release();
 		assert.deepStrictEqual(await flushed, { schemaVersion: 1, started: 2, completed: 2, failed: 0 });
-		assert.deepStrictEqual(calls, [ReportChatUserInteractionCommand, 'host']);
+		assert.deepStrictEqual(calls, ['host']);
 	});
 
 	test('export failures are logged and surfaced by flush without rejecting the UI timer', async () => {
@@ -75,7 +70,6 @@ suite('ChatUserInteractionOTel', () => {
 					reportUserInteraction: async () => { throw new Error('transport disconnected'); },
 				}),
 			}),
-			upcastPartial<ICommandService>({}),
 			new class extends NullLogService {
 				override warn(message: string, ...args: unknown[]) { warnings.push(message, ...args); }
 			}(),
@@ -85,15 +79,10 @@ suite('ChatUserInteractionOTel', () => {
 		assert.strictEqual(warnings[0], '[ChatTTFP] OTel export failed');
 	});
 
-	test('does not treat missing routing identity as local chat even with an active extension', async () => {
-		const calls: string[] = [];
+	test('does not treat missing routing identity as local chat', async () => {
 		const warnings: string[] = [];
-		disposables.add(CommandsRegistry.registerCommand(ReportChatUserInteractionCommand, () => { }));
 		const service = new ChatUserInteractionOTelService(
 			upcastPartial<IAgentHostConnectionsService>({}),
-			upcastPartial<ICommandService>({
-				executeCommand: async command => { calls.push(command); return undefined; },
-			}),
 			new class extends NullLogService {
 				override warn(message: string) { warnings.push(message); }
 			}(),
@@ -101,9 +90,8 @@ suite('ChatUserInteractionOTel', () => {
 		for (const result of ['notDispatched', 'error', 'cancelled', 'hidden', 'disposed'] as const) {
 			service.report({ ...timing, ...service.begin(), result }, undefined, undefined);
 		}
-		assert.deepStrictEqual({ result: await service.flush(), calls, warnings }, {
+		assert.deepStrictEqual({ result: await service.flush(), warnings }, {
 			result: { schemaVersion: 1, started: 5, completed: 5, failed: 5 },
-			calls: [],
 			warnings: Array(5).fill('[ChatTTFP] OTel export failed'),
 		});
 	});
@@ -122,14 +110,10 @@ suite('ChatUserInteractionOTel', () => {
 					return { connection, backendSession: URI.parse('copilot:/session'), connectionAuthority: 'example' };
 				},
 			}),
-			upcastPartial<ICommandService>({
-				executeCommand: async command => { calls.push(command); return undefined; },
-			}),
 			new class extends NullLogService {
 				override warn(message: string) { warnings.push(message); }
 			}(),
 		);
-		disposables.add(CommandsRegistry.registerCommand(ReportChatUserInteractionCommand, () => { }));
 		service.report({ ...timing, ...service.begin() }, resource, 'remote-agent-host');
 		service.report({ ...timing, ...service.begin() }, undefined, 'remote-agent-host');
 		assert.deepStrictEqual({ result: await service.flush(), calls, warnings }, {

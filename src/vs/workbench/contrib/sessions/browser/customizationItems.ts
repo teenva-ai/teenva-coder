@@ -223,10 +223,4 @@ export const CUSTOMIZATION_ITEMS: ICustomizationItemConfig[] = [
 			enablementContextKey: getEnabledViewContainerContextKey(EXTENSIONS_VIEWLET_ID),
 		},
 	},
-	{
-		id: 'sessions.customization.harnessSettings',
-		label: localize('harnessSettings', "Codex"),
-		icon: Codicon.openai,
-		section: AICustomizationManagementSection.HarnessSettings,
-	},
 ];

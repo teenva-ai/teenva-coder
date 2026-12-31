@@ -91,7 +91,6 @@ const responsePartSchema = Adapt.v<PersistedResponsePart, SerializedChatResponse
 				case 'treeData':
 				case 'workspaceEdit':
 				case 'externalEdit':
-				case 'disabledClaudeHooks':
 					return a.kind === b.kind;
 
 				default: {

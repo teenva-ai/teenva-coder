@@ -236,8 +236,7 @@ export function handleGhostTextPostInsert(
 		cmp.offset,
 		cmp.uri,
 		cmp.telemetry,
-		suggestionStatus,
-		cmp.copilotAnnotations
+		suggestionStatus
 	);
 }
 
@@ -263,7 +262,6 @@ export function handlePartialGhostTextPostInsert(
 		cmp.offset,
 		cmp.uri,
 		cmp.telemetry,
-		suggestionStatus,
-		cmp.copilotAnnotations
+		suggestionStatus
 	);
 }

@@ -512,7 +512,6 @@ interface IRenderWorkspacePickerHarness extends IRenderSessionTypePickerHarness 
 	readonly _workspaceOptOutEnabled: ReturnType<typeof observableValue<boolean>>;
 	readonly _screenReaderOptimized: ReturnType<typeof observableValue<boolean>>;
 	readonly _collapsedSessionOptionsShowIcons: ReturnType<typeof observableValue<boolean>>;
-	readonly _onDidChangeChatPetPlatform: Emitter<void>;
 	readonly telemetryService: ITelemetryService;
 	_markWorktreeSendChoiceTarget(element: HTMLElement): IDisposable;
 }
@@ -2630,7 +2629,6 @@ suite('NewChatWidget', () => {
 				_workspaceSessionOptionsHost: undefined,
 				_workspaceOptOutTarget: target,
 				_workspaceOptOutEnabled: observableValue('optOut', enabled),
-				_onDidChangeChatPetPlatform: disposables.add(new Emitter<void>()),
 				telemetryService,
 			};
 			disposables.add(renderWorkspacePicker.call(harness, container));
@@ -2757,7 +2755,6 @@ suite('NewChatWidget', () => {
 			_workspaceSessionOptionsHost: undefined,
 			_workspaceOptOutTarget: constObservable(undefined),
 			_workspaceOptOutEnabled: observableValue('workspaceOptOutEnabled', false),
-			_onDidChangeChatPetPlatform: disposables.add(new Emitter<void>()),
 			telemetryService,
 		};
 
@@ -6826,13 +6823,6 @@ suite('NewChatWidget', () => {
 			});
 		});
 
-		test('only the main window\'s composers can be the target of Voice Mode; a composer of a host of its own, such as a chat window\'s, tells its input it cannot', () => {
-			const options = (draftHost: boolean) => Reflect.get(NewChatWidget.prototype, '_globalTargetOptions').call(Object.assign(Object.create(NewChatWidget.prototype), { _draftHost: draftHost ? {} : undefined }));
-
-			assert.deepStrictEqual({ main: options(false), hosted: options(true) }, { main: { voiceTarget: true }, hosted: { voiceTarget: false } });
-		});
-
-
 		function host(slot: INewSessionDraftSlot, opened: ISession[] = [], tracked: { send: INewSessionBackgroundSend; cancelled: boolean }[] = []): INewSessionDraftHost {
 			return {
 				slot,
@@ -9502,7 +9492,7 @@ suite('NewChatWidget', () => {
 		});
 	});
 
-	test('retains comparison models from every harness and Fusion, but not legacy routing models, during model refresh', () => {
+	test('retains comparison models from every harness, but not Auto, during model refresh', () => {
 		const model = (identifier: string) => upcastPartial<ILanguageModelChatMetadataAndIdentifier>({
 			identifier,
 			metadata: upcastPartial<ILanguageModelChatMetadata>({ id: identifier, name: identifier }),
@@ -9513,9 +9503,7 @@ suite('NewChatWidget', () => {
 					model('copilot-model'),
 					model('claude-model'),
 					model('codex-model'),
-					{ ...model('fusion'), metadata: { ...model('auto').metadata, autoModelFusion: true } },
 					model('auto'),
-					{ ...model('hydrafusion'), metadata: { ...model('hydrafusion').metadata, modelGroup: { id: 'teenva' } } },
 				],
 			},
 		};
@@ -9524,7 +9512,6 @@ suite('NewChatWidget', () => {
 			'copilot-model',
 			'claude-model',
 			'codex-model',
-			'fusion',
 		]);
 	});
 

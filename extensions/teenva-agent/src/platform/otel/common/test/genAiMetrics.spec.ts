@@ -7,11 +7,11 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import { Event } from '../../../../util/vs/base/common/event';
 import { GenAiAttr, GenAiOperationName, GenAiProviderName, GenAiTokenType, StdAttr } from '../genAiAttributes';
 import { GenAiMetrics } from '../genAiMetrics';
-import { resolveOTelConfig } from '../otelConfig';
+import { createDefaultOTelConfig } from '../otelConfig';
 import type { IOTelService } from '../otelService';
 
 function createMockOTelService(): IOTelService & { recordMetric: Mock; incrementCounter: Mock } {
-	const config = resolveOTelConfig({ env: {}, extensionVersion: '1.0.0', sessionId: 'test' });
+	const config = createDefaultOTelConfig();
 	return {
 		_serviceBrand: undefined!,
 		config,

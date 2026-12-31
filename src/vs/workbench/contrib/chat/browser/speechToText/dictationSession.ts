@@ -522,7 +522,7 @@ async function finalizeDictation(active: IActiveDictation): Promise<void> {
 		// Return focus to the dictation editor so the caret (just un-hidden by
 		// disposing the hide-cursor class) reappears immediately at the end of the
 		// inserted transcript, unless the user has moved into another editor or chat
-		// input, such as one whose microphone or Voice Mode button stopped dictation
+		// input, such as one whose microphone button stopped dictation
 		// (a keyboard-activated toolbar button sits outside the input's editor).
 		const focusedSurface = getActiveElement()?.closest('.monaco-editor, .interactive-input-part');
 		if (!focusedSurface || focusedSurface.contains(active.editor.getDomNode())) {
@@ -603,7 +603,6 @@ function trackDictationAccuracy(active: IActiveDictation, dictatedText: string):
 	if (!model || !range || !dictatedText) {
 		return;
 	}
-	const backend = service.currentBackend;
 	const collection = editor.createDecorationsCollection([{
 		range,
 		options: {
@@ -622,7 +621,7 @@ function trackDictationAccuracy(active: IActiveDictation, dictatedText: string):
 			measured = true;
 			const current = collection.getRange(0);
 			const submittedText = current ? model.getValueInRange(current) : '';
-			service.logDictationAccuracy({ dictatedText, submittedText, backend, surface, submitted });
+			service.logDictationAccuracy({ dictatedText, submittedText, surface, submitted });
 			collection.clear();
 			store.dispose();
 			_accuracyTrackers.delete(tracker);

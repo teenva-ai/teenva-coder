@@ -35,44 +35,24 @@ import { ILanguageModelChatMetadataAndIdentifier, ILanguageModelsService } from 
 import { NullLanguageModelsService } from '../../../../contrib/chat/test/common/languageModels.js';
 import { ChatAgentLocation, ChatConfiguration } from '../../../../contrib/chat/common/constants.js';
 import { AgentSandboxEnabledValue, AgentSandboxSettingId } from '../../../../../platform/sandbox/common/settings.js';
-import { ComponentFixtureContext, createEditorServices, ServiceRegistration, waitForFixtureCondition } from '../fixtureUtils.js';
+import { ComponentFixtureContext, createEditorServices, ServiceRegistration } from '../fixtureUtils.js';
 import { FixtureMenuService, registerChatFixtureServices } from './chatFixtureUtils.js';
-import { IChatPetService } from '../../../../contrib/chat/browser/chatPetService.js';
-import { IChatPetWidgetService } from '../../../../contrib/chat/browser/widget/chatPetWidgetService.js';
-import { configureChatPetFixtureFileRoot, FixtureChatPetService, assertChatPetInScreenshot } from './chatPetFixtureUtils.js';
-import { IVoiceInputModeService, VoiceInputMode } from '../../../../contrib/chat/browser/voiceInputMode/voiceInputMode.js';
-import { ChatVoiceInputModeAction } from '../../../../contrib/chat/browser/voiceInputMode/voiceInputModeActionViewItem.js';
-import { IVoiceSessionController } from '../../../../contrib/chat/browser/voiceClient/voiceSessionController.js';
-import { IMicCaptureService } from '../../../../contrib/chat/browser/voiceClient/micCaptureService.js';
-import { ITtsPlaybackService } from '../../../../contrib/chat/browser/voiceClient/ttsPlaybackService.js';
 import { ChatSpeechToTextState, IChatSpeechToTextService } from '../../../../contrib/chat/browser/speechToText/chatSpeechToTextService.js';
 import { PlaceholderTextContribution } from '../../../../../editor/contrib/placeholderText/browser/placeholderTextContribution.js';
 import '../../../../../editor/contrib/placeholderText/browser/placeholderText.css';
 
-/** Room above the input for the pet, which stands outside it. */
-const PET_HEADROOM = 64;
-
 /**
- * A standalone dictation / Voice Mode control rendered in the execute toolbar,
- * in one of the states its styling varies across. These controls are only shown
- * when the segmented voice pill isn't active, and each state changes some part
- * of the border / color / glow cascade in chat.css, so they are covered
- * individually rather than as a single "voice on" screenshot.
+ * A standalone dictation control rendered in the execute toolbar, in one of the
+ * states its styling varies across. Each state changes some part of the border /
+ * color / glow cascade in chat.css, so they are covered individually.
  */
 export type VoiceControlState =
 	| 'dictationIdle'
 	| 'dictationRecording'
-	| 'dictationPreparing'
-	| 'voiceIdle'
-	| 'voiceConnecting'
-	| 'voiceListening'
-	| 'voiceSpeaking'
-	| 'voiceDisconnect';
+	| 'dictationPreparing';
 
 interface IVoiceControlRendering {
 	readonly icon: ThemeIcon;
-	/** Applied to `.chat-input-container`, mirroring what the voice session controller does. */
-	readonly containerClasses?: readonly string[];
 	/** Applied to the toolbar `.action-item`, mirroring `setupDictationMicGlow`. */
 	readonly itemClasses?: readonly string[];
 }
@@ -81,11 +61,6 @@ const voiceControlRenderings: Record<VoiceControlState, IVoiceControlRendering> 
 	dictationIdle: { icon: Codicon.mic },
 	dictationRecording: { icon: Codicon.micFilled, itemClasses: ['dictation-mic-active'] },
 	dictationPreparing: { icon: Codicon.micDownloadCompact },
-	voiceIdle: { icon: Codicon.voiceModeCompact },
-	voiceConnecting: { icon: Codicon.loadingCompact },
-	voiceListening: { icon: Codicon.voiceModeCompact, containerClasses: ['voice-active', 'voice-listening'] },
-	voiceSpeaking: { icon: Codicon.voiceModeCompact, containerClasses: ['voice-active', 'voice-speaking'] },
-	voiceDisconnect: { icon: Codicon.debugDisconnectCompact, containerClasses: ['voice-active'] },
 };
 
 function createFixtureChatViewModel(sessionResource: URI): IChatViewModel {
@@ -137,35 +112,26 @@ export interface ChatInputFixtureOptions {
 	readonly placeholder?: string;
 	/** Combines the Agent Host mode and permissions controls in the composer. */
 	readonly combinedModePermissionsPicker?: boolean;
-	/** Renders a standalone dictation / Voice Mode control in the given state. */
+	/** Renders a standalone dictation control in the given state. */
 	readonly voiceControl?: VoiceControlState;
-	readonly voiceInputMode?: boolean;
-	/** Gives the matching standalone control or segmented control cell keyboard focus. */
-	readonly focusVoiceControl?: 'dictation' | 'voice';
+	/** Gives the dictation control keyboard focus. */
+	readonly focusVoiceControl?: boolean;
 	/**
 	 * Docks a notification above the input. Drives the real notification service,
 	 * so the seam between the notice and the input is produced by the stack
 	 * rather than staged.
 	 */
 	readonly notification?: IChatInputNotification;
-	/** Stands the pet on the input, wired the way `ChatWidget` wires it. */
-	readonly pet?: boolean;
 	/** Overrides the secondary picker labels for visual states such as Plan / Allow All. */
 	readonly secondaryPickerLabels?: readonly [target: string, permission: string];
 }
 
 export async function renderChatInput(context: ComponentFixtureContext, fixtureOptions: ChatInputFixtureOptions = {}): Promise<void> {
 	const { container, disposableStore } = context;
-	const { artifacts = [], editingSession, todos = [], isSessionsWindow = false, value, selection, sandboxingEnabled = false, width = 500, resizeWidths = [], models = [], agentHostSessionConfig, combinedModePermissionsPicker = false, voiceControl, focusVoiceControl, notification, pet = false, secondaryPickerLabels = ['Local', 'Default permissions'] } = fixtureOptions;
+	const { artifacts = [], editingSession, todos = [], isSessionsWindow = false, value, selection, sandboxingEnabled = false, width = 500, resizeWidths = [], models = [], agentHostSessionConfig, combinedModePermissionsPicker = false, voiceControl, focusVoiceControl = false, notification, secondaryPickerLabels = ['Local', 'Default permissions'] } = fixtureOptions;
 	const artifactGroups: IArtifactSourceGroup[] = artifacts.length > 0 ? [{ source: { kind: 'agent' as const }, artifacts }] : [];
 	const artifactsObs = observableValue<readonly IArtifactSourceGroup[]>('artifactGroups', artifactGroups);
 	const sessionResource = fixtureOptions.sessionResource ?? (agentHostSessionConfig ? getNewChatSessionResource(SessionType.AgentHostCopilot) : undefined);
-
-	// Sprite sheets are resolved against the file root.
-	if (pet) {
-		configureChatPetFixtureFileRoot(disposableStore);
-	}
-	const chatPetService = pet ? disposableStore.add(new FixtureChatPetService({ enabled: true })) : undefined;
 
 	const instantiationService = createEditorServices(disposableStore, {
 		colorTheme: context.theme,
@@ -181,35 +147,7 @@ export async function renderChatInput(context: ComponentFixtureContext, fixtureO
 				override readonly onDidLayoutContainer = Event.None;
 				override getContainer() { return container; }
 			}());
-			if (chatPetService) {
-				reg.defineInstance(IChatPetService, chatPetService);
-			}
-			if (fixtureOptions.voiceInputMode) {
-				reg.defineInstance(IVoiceInputModeService, new class extends mock<IVoiceInputModeService>() {
-					override readonly selectedMode = constObservable<VoiceInputMode>('voice');
-					override readonly voiceAvailable = constObservable(true);
-					override readonly dictationAvailable = constObservable(true);
-					override readonly handsFree = constObservable(true);
-					override readonly simulatedVoiceState = constObservable(undefined);
-					override readonly simulatedHandsFree = constObservable(undefined);
-					override readonly simulatedVersion = constObservable(undefined);
-					override readonly simulatedHover = constObservable(false);
-				}());
-				reg.defineInstance(IVoiceSessionController, new class extends mock<IVoiceSessionController>() {
-					override readonly targetSession = constObservable<URI | undefined>(undefined);
-					override readonly hasDraftTarget = constObservable(false);
-					override readonly isConnected = constObservable(false);
-					override readonly isConnecting = constObservable(false);
-					override readonly isReconnecting = constObservable(false);
-					override readonly isMuted = constObservable(false);
-					override readonly voiceState = constObservable('idle' as const);
-				}());
-				reg.defineInstance(IMicCaptureService, new class extends mock<IMicCaptureService>() {
-					override readonly analyserNode = undefined;
-				}());
-				reg.defineInstance(ITtsPlaybackService, new class extends mock<ITtsPlaybackService>() {
-					override readonly analyserNode = undefined;
-				}());
+			if (voiceControl) {
 				reg.defineInstance(IChatSpeechToTextService, new class extends mock<IChatSpeechToTextService>() {
 					override readonly onDidChangeState = Event.None;
 					override readonly onDidChangePreparingModel = Event.None;
@@ -276,10 +214,6 @@ export async function renderChatInput(context: ComponentFixtureContext, fixtureO
 	container.style.width = `${width}px`;
 	container.style.backgroundColor = 'var(--vscode-sideBar-background, var(--vscode-editor-background))';
 	container.classList.add('monaco-workbench');
-	// Keeps the pet, which stands above the input, inside the screenshot.
-	if (pet) {
-		container.style.paddingTop = `${PET_HEADROOM}px`;
-	}
 
 	const session = document.createElement('div');
 	session.classList.add('interactive-session');
@@ -289,16 +223,10 @@ export async function renderChatInput(context: ComponentFixtureContext, fixtureO
 	menuService.addItem(MenuId.ChatInput, { command: { id: 'workbench.action.chat.attachContext', title: '+', icon: Codicon.addCompact }, group: 'navigation', order: -1 });
 	menuService.addItem(MenuId.ChatInput, { command: { id: 'workbench.action.chat.openModePicker', title: 'Agent' }, group: 'navigation', order: 1 });
 	menuService.addItem(MenuId.ChatInput, { command: { id: 'workbench.action.chat.openModelPicker', title: 'GPT-5.3-Codex' }, group: 'navigation', order: 3 });
-	if (!fixtureOptions.voiceInputMode || !isSessionsWindow) {
-		menuService.addItem(MenuId.ChatInput, { command: { id: 'workbench.action.chat.configureTools', title: '', icon: Codicon.settingsCompact }, group: 'navigation', order: 100 });
-	}
-	if (fixtureOptions.voiceInputMode) {
-		menuService.addItem(MenuId.ChatExecute, { command: { id: ChatVoiceInputModeAction.ID, title: 'Voice Input Mode' }, group: 'navigation', order: 2 });
-	}
+	menuService.addItem(MenuId.ChatInput, { command: { id: 'workbench.action.chat.configureTools', title: '', icon: Codicon.settingsCompact }, group: 'navigation', order: 100 });
 	if (voiceControl) {
-		// Order 2 puts the voice control between the pickers and Send, where the
-		// real dictation / Voice Mode actions are contributed.
-		menuService.addItem(MenuId.ChatExecute, { command: { id: 'fixture.voiceControl', title: 'Voice', icon: voiceControlRenderings[voiceControl].icon }, group: 'navigation', order: 2 });
+		// Order 2 puts the dictation control between the pickers and Send.
+		menuService.addItem(MenuId.ChatExecute, { command: { id: 'fixture.voiceControl', title: 'Dictate', icon: voiceControlRenderings[voiceControl].icon }, group: 'navigation', order: 2 });
 	}
 	menuService.addItem(MenuId.ChatExecute, { command: { id: 'workbench.action.chat.submit', title: 'Send', icon: Codicon.arrowUpCompact, precondition: fixtureOptions.sendEnabled === false ? ContextKeyExpr.false() : undefined }, group: 'navigation', order: 4 });
 	const hasCustomSecondaryPickerLabels = fixtureOptions.secondaryPickerLabels !== undefined;
@@ -353,21 +281,6 @@ export async function renderChatInput(context: ComponentFixtureContext, fixtureO
 		inputPart.inputEditor.updateOptions({ placeholder: fixtureOptions.placeholder });
 	}
 
-	if (pet) {
-		// The same host `ChatWidget` registers, so the platform comes from the input part.
-		disposableStore.add(instantiationService.invokeFunction(accessor => accessor.get(IChatPetWidgetService).register(mockWidget, {
-			parent: inputPart.element,
-			dragBounds: inputPart.inputContainerElement ?? inputPart.element,
-			movementBounds: session,
-			model: constObservable(undefined),
-			hasInput: constObservable(false),
-			inputChanged: inputPart.inputEditor.onDidChangeModelContent,
-			getPlatformTop: petCenterX => inputPart.getChatPetPlatformTop(petCenterX),
-			getPlatforms: () => inputPart.getChatPetPlatforms(),
-			onDidChangePlatform: inputPart.onDidChangeChatPetHorizontalPlatforms,
-		})));
-	}
-
 	inputPart.layout(width);
 	await new Promise(r => setTimeout(r, 100));
 	inputPart.layout(width);
@@ -406,15 +319,11 @@ export async function renderChatInput(context: ComponentFixtureContext, fixtureO
 	}
 
 	if (voiceControl) {
-		// Apply the state classes the voice session controller and the mic-glow
-		// helper set at runtime. They are the contract between those components
-		// and the border / color / glow rules in chat.css, so driving them here
-		// is what lets a screenshot lock that cascade without standing up the
-		// whole speech service stack.
-		const { containerClasses, itemClasses } = voiceControlRenderings[voiceControl];
-		if (containerClasses?.length) {
-			session.querySelector('.chat-input-container')?.classList.add(...containerClasses);
-		}
+		// Apply the state classes the mic-glow helper sets at runtime. They are
+		// the contract between those components and the border / color / glow
+		// rules in chat.css, so driving them here is what lets a screenshot lock
+		// that cascade without standing up the whole speech service stack.
+		const { itemClasses } = voiceControlRenderings[voiceControl];
 		if (itemClasses?.length) {
 			const item = session.querySelector('.chat-execute-toolbar .monaco-action-bar .action-item');
 			item?.classList.add(...itemClasses);
@@ -425,13 +334,9 @@ export async function renderChatInput(context: ComponentFixtureContext, fixtureO
 	}
 
 	if (focusVoiceControl) {
-		const focusTarget = session.querySelector<HTMLElement>(
-			fixtureOptions.voiceInputMode
-				? `.chat-voice-input-mode-cell.${focusVoiceControl}:not(.collapsed)`
-				: '.chat-execute-toolbar .action-item:not(.chat-submit-button) > .action-label'
-		);
+		const focusTarget = session.querySelector<HTMLElement>('.chat-execute-toolbar .action-item:not(.chat-submit-button) > .action-label');
 		if (!focusTarget) {
-			throw new Error('Expected a visible voice control to focus.');
+			throw new Error('Expected a visible dictation control to focus.');
 		}
 		context.focus(focusTarget);
 	}
@@ -442,14 +347,5 @@ export async function renderChatInput(context: ComponentFixtureContext, fixtureO
 			throw new Error('Chat input fixture: no input to focus.');
 		}
 		context.focus(input);
-	}
-
-	if (pet) {
-		// Virtual timers do not wait for the native image load that paints the sprite.
-		await waitForFixtureCondition(() => {
-			const sprite = container.querySelector<HTMLImageElement>('.chat-pet-sprite:not(.hidden) img.chat-pet-spritesheet');
-			return !!sprite?.complete && sprite.naturalWidth > 0;
-		}, 'Chat pet fixture: no pet sprite was painted, so the screenshot would show an empty pet.');
-		assertChatPetInScreenshot(container);
 	}
 }

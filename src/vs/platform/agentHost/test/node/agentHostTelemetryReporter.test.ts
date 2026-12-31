@@ -1275,11 +1275,9 @@ suite('AgentHostTelemetryReporter', () => {
 		]);
 	});
 
-	test('reports a trusted model router as modelRouter, never its name', () => {
+	test('reports a trusted model by its id', () => {
 		assert.deepStrictEqual([
-			toTelemetryModel('model-router:secret', 'trusted'),
 			toTelemetryModel('claude-opus-5', 'trusted'),
-			toTelemetryModel('model-router:secret', 'unknown'),
-		], [new TelemetryTrustedValue('modelRouter'), new TelemetryTrustedValue('claude-opus-5'), 'unknown']);
+		], [new TelemetryTrustedValue('claude-opus-5')]);
 	});
 });

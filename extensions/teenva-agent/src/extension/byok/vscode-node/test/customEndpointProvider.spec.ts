@@ -6,7 +6,6 @@
 import { OpenAI, Raw } from '@vscode/prompt-tsx';
 import * as vscode from 'vscode';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BlockedExtensionService, IBlockedExtensionService } from '../../../../platform/chat/common/blockedExtensionService';
 import { IChatMLFetcher, type IFetchMLOptions } from '../../../../platform/chat/common/chatMLFetcher';
 import { ChatLocation, type ChatResponse, type ChatResponses } from '../../../../platform/chat/common/commonTypes';
 import { MockChatMLFetcher } from '../../../../platform/chat/test/common/mockChatMLFetcher';
@@ -19,7 +18,6 @@ import { ITestingServicesAccessor } from '../../../../platform/test/node/service
 import { TokenizerType } from '../../../../util/common/tokenizer';
 import { Event } from '../../../../util/vs/base/common/event';
 import { DisposableStore } from '../../../../util/vs/base/common/lifecycle';
-import { SyncDescriptor } from '../../../../util/vs/platform/instantiation/common/descriptors';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { createExtensionUnitTestingServices } from '../../../test/node/services';
 import { hasExplicitApiPath, resolveCustomEndpointUrl } from '../../../../util/vs/platform/agentHost/common/customEndpointUrl';
@@ -106,7 +104,6 @@ describe('CustomEndpointBYOKModelProvider', () => {
 
 	beforeEach(() => {
 		const testingServiceCollection = createExtensionUnitTestingServices();
-		testingServiceCollection.define(IBlockedExtensionService, new SyncDescriptor(BlockedExtensionService));
 		chatMLFetcher = new CapturingChatMLFetcher();
 		testingServiceCollection.set(IChatMLFetcher, chatMLFetcher);
 		accessor = disposables.add(testingServiceCollection.createTestingAccessor());

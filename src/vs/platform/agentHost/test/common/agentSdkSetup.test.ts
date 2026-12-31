@@ -15,11 +15,11 @@ suite('Agent SDK setup channel', () => {
 			agents: [],
 			_meta: {
 				[agentSdkSetupStatusKey('claude')]: { download: 'ready', setupDocsUrl: 'https://example.test/claude' },
-				[agentSdkSetupStatusKey('codex')]: { download: 'downloadOnUse', signInProviderName: 'ChatGPT' },
+				[agentSdkSetupStatusKey('codex')]: { download: 'downloadOnUse' },
 			},
 		}), [
-			{ agent: 'claude', download: 'ready', setupDocsUrl: 'https://example.test/claude', signInProviderName: undefined },
-			{ agent: 'codex', download: 'downloadOnUse', setupDocsUrl: undefined, signInProviderName: 'ChatGPT' },
+			{ agent: 'claude', download: 'ready', setupDocsUrl: 'https://example.test/claude' },
+			{ agent: 'codex', download: 'downloadOnUse', setupDocsUrl: undefined },
 		]);
 	});
 
@@ -29,7 +29,7 @@ suite('Agent SDK setup channel', () => {
 			config: { schema: { type: 'object', properties: {} }, values: { [agentSdkSetupStatusKey('claude')]: { download: 'ready' } } },
 			_meta: { [agentSdkSetupStatusKey('claude')]: { download: 'notDownloaded' } },
 		}), [
-			{ agent: 'claude', download: 'ready', setupDocsUrl: undefined, signInProviderName: undefined },
+			{ agent: 'claude', download: 'ready', setupDocsUrl: undefined },
 		]);
 	});
 
@@ -56,10 +56,10 @@ suite('Agent SDK setup channel', () => {
 			_meta: {
 				// An empty provider name would render a "Sign in to " button, so it is
 				// dropped like a wrong type rather than passed through.
-				[agentSdkSetupStatusKey('claude')]: { download: 'ready', setupDocsUrl: 42, signInProviderName: '' },
+				[agentSdkSetupStatusKey('claude')]: { download: 'ready', setupDocsUrl: 42 },
 			},
 		}), [
-			{ agent: 'claude', download: 'ready', setupDocsUrl: undefined, signInProviderName: undefined },
+			{ agent: 'claude', download: 'ready', setupDocsUrl: undefined },
 		]);
 	});
 

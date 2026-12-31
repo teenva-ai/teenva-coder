@@ -72,7 +72,6 @@ import { ILabelService } from '../../../../../platform/label/common/label.js';
 import { ChatSessionArchiveActionWordingSettingId, getChatSessionArchivedSectionLabel, getChatSessionArchiveActionWording } from '../../../../../platform/chat/common/sessionArchiveActions.js';
 import { getChatCapabilities, getGitHubPullRequestRefs, getGitHubRepositoryOfUrl, GITHUB_REMOTE_FILE_SCHEME, IChat, isActiveSessionStatus, ISession, SessionArtifactKind, SessionStatus } from '../../../../services/sessions/common/session.js';
 import { AgentSessionApprovalModel } from '../../../chat/browser/agentSessions/agentSessionApprovalModel.js';
-import { IVoicePlaybackService } from '../../../chat/common/voicePlaybackService.js';
 import { ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
 import { IChatService, IChatToolInvocation, ToolConfirmKind } from '../../../chat/common/chatService/chatService.js';
 import { IChatResponseModel } from '../../../chat/common/model/chatModel.js';
@@ -1035,7 +1034,6 @@ export class SessionsList extends Disposable implements ISessionsList {
 		@IKeybindingService private readonly keybindingService: IKeybindingService,
 		@ICommandService private readonly commandService: ICommandService,
 		@IAutomationService private readonly automationService: IAutomationService,
-		@IVoicePlaybackService private readonly voicePlaybackService: IVoicePlaybackService,
 		@IWorkbenchAssignmentService private readonly assignmentService: IWorkbenchAssignmentService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@IUriIdentityService private readonly uriIdentityService: IUriIdentityService,
@@ -1960,13 +1958,6 @@ export class SessionsList extends Disposable implements ISessionsList {
 				const preserveFocus = isLeftClick ? false : (e.editorOptions.preserveFocus ?? false);
 				if (!await this.beginOpenRequest(element, undefined, preserveFocus, e.sideBySide)) {
 					return;
-				}
-				// If this session has an unheard voice response, opening it may not
-				// change the active-session observable (it can already be the active
-				// session, just not focused), so the voice controller would never
-				// re-activate it. Ask it to narrate the pending item explicitly.
-				if (this.voicePlaybackService.hasPendingResponse(element.resource)) {
-					this.commandService.executeCommand('_chat.voice.activateSession', element.resource.toString());
 				}
 			}
 		}));

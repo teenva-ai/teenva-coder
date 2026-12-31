@@ -26,7 +26,6 @@ export class InlineFixIntentInvocation implements IIntentInvocation {
 		readonly endpoint: IChatEndpoint,
 		private readonly prompt: PromptElementCtor<InlineFixProps, unknown>,
 		private readonly documentContext: IDocumentContext,
-		private readonly features: IInlineFixFeatures,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
 	) { }
 
@@ -38,7 +37,6 @@ export class InlineFixIntentInvocation implements IIntentInvocation {
 		const renderer = PromptRenderer.create(this.instantiationService, this.endpoint, this.prompt, {
 			documentContext: this.documentContext,
 			promptContext,
-			features: this.features,
 		});
 		const result = await renderer.render(progress, token);
 		this.replyInterpreter = result.metadata.get(ReplyInterpreterMetaData)?.replyInterpreter ?? (result.hasIgnoredFiles ? new NoopReplyInterpreter() : null);
@@ -53,13 +51,7 @@ export class InlineFixIntentInvocation implements IIntentInvocation {
 	}
 }
 
-export interface IInlineFixFeatures {
-	readonly useWorkspaceChunksFromSelection: boolean;
-	readonly useWorkspaceChunksFromDiagnostics: boolean;
-}
-
 export interface InlineFixProps extends BasePromptElementProps {
 	readonly documentContext: IDocumentContext;
 	readonly promptContext: IBuildPromptContext;
-	readonly features: IInlineFixFeatures;
 }

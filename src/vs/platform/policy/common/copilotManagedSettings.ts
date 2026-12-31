@@ -204,15 +204,6 @@ export const COPILOT_SANDBOX_ALLOW_DEV_TOOL_ACCESS_KEY = 'sandbox.allowDevToolAc
  */
 export const COPILOT_COMMUNICATION_SUPPORT_URL_KEY = 'communication.support.url';
 
-/** Auto startup default, read as one atomic value across managed delivery channels. */
-export const COPILOT_AUTO_TIER_KEY = 'autoTier';
-
-/**
- * Agent Host Copilot runtime's Fusion tier (`standard`, `high`, `max`, `unmanaged`). Its presence in any channel
- * supersedes {@link COPILOT_AUTO_TIER_KEY} for that runtime, which owns the tier's routing.
- */
-export const COPILOT_FUSION_TIER_KEY = 'fusionTier';
-
 /**
  * Managed-settings controls consumed by the delivery pipeline itself rather than by a
  * configuration policy. Native MDM must watch these even though no setting declares them.
@@ -241,8 +232,6 @@ export const MANAGED_SETTINGS_CONTROL_DEFINITIONS: IManagedSettingsPolicyDefinit
 	[COPILOT_SANDBOX_READONLY_PATHS_KEY]: { type: 'string' },
 	[COPILOT_SANDBOX_DENIED_PATHS_KEY]: { type: 'string' },
 	[COPILOT_SANDBOX_ALLOW_DEV_TOOL_ACCESS_KEY]: { type: 'boolean' },
-	[COPILOT_AUTO_TIER_KEY]: { type: 'string' },
-	[COPILOT_FUSION_TIER_KEY]: { type: 'string' },
 	[COPILOT_COMMUNICATION_SUPPORT_URL_KEY]: { type: 'string' },
 	// Observe these only for whole-block source selection; Local does not implement their capture semantics.
 	'telemetry.capture.prompts': { type: 'boolean' },
@@ -481,21 +470,14 @@ export function requiresCopilotAgentHost(service: IManagedSettingsService, confi
 let managedModelValueCallback: ((policyData: IPolicyData) => ManagedSettingValue | undefined) | undefined;
 
 /**
- * Copilot Fusion is the Copilot runtime's name for the virtual Auto model, so a managed `fusion` default selects
- * Auto (github/copilot-agent-runtime#28619). Other values pass through unchanged.
- */
-const COPILOT_FUSION_MODEL_ALIAS = 'fusion';
-
-/**
- * Normalizes a managed default-model value: trims it, treats a blank or whitespace-only value as unset, and
- * maps the Copilot Fusion alias to `auto`.
+ * Normalizes a managed default-model value: trims it and treats a blank or whitespace-only value as unset.
  */
 export function normalizeManagedModelId(value: string | undefined): string | undefined {
 	const trimmed = value?.trim();
 	if (!trimmed) {
 		return undefined;
 	}
-	return trimmed.toLowerCase() === COPILOT_FUSION_MODEL_ALIAS ? 'auto' : trimmed;
+	return trimmed;
 }
 
 function normalizeModelValue(value: ManagedSettingValue | undefined): string | undefined {
@@ -1003,14 +985,6 @@ const STRUCTURED_MANAGED_SETTINGS: readonly IStructuredManagedSetting[] = [
 	{
 		key: COPILOT_SANDBOX_DENIED_PATHS_KEY,
 		encode: encodeArray,
-	},
-	{
-		key: COPILOT_AUTO_TIER_KEY,
-		encode: value => value,
-	},
-	{
-		key: COPILOT_FUSION_TIER_KEY,
-		encode: value => value,
 	},
 	{
 		key: COPILOT_ENABLED_PLUGINS_KEY,

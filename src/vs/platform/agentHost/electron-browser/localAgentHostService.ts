@@ -29,14 +29,13 @@ import { IEnvironmentService } from '../../environment/common/environment.js';
 import { IInstantiationService } from '../../instantiation/common/instantiation.js';
 import { ILogService } from '../../log/common/log.js';
 import { INotificationService } from '../../notification/common/notification.js';
-import { IWorkspaceContextService } from '../../workspace/common/workspace.js';
 import type { IMcpServerConfiguration } from '../../mcp/common/mcpPlatformTypes.js';
 import { AgentHostIpcChannelTransport } from '../browser/agentHostIpcChannelTransport.js';
 import { AgentHostClientState, AgentHostProtocolClient } from '../browser/agentHostProtocolClient.js';
 import { AhpJsonlLogger } from '../common/ahpJsonlLogger.js';
 import { AGENT_HOST_CLIENT_COMMANDS_CHANNEL, AgentHostClientCommandsChannel } from '../common/agentHostClientCommandsChannel.js';
 import { AGENT_HOST_CLIENT_BYOK_LM_CHANNEL, AgentHostClientByokLmChannel, NullAgentHostClientByokLmChannel } from '../common/agentHostClientByokLmChannel.js';
-import { AgentHostClientType, getAgentHostClientType } from '../common/agentHostClientInfo.js';
+import { getAgentHostClientType } from '../common/agentHostClientInfo.js';
 import { newAgentHostSessionUri } from '../common/agentHostSessionIdentity.js';
 import { AGENT_HOST_CLIENT_PROXY_CHANNEL, AgentHostClientProxyChannel } from '../common/agentHostClientProxyChannel.js';
 import { LOCAL_AGENT_HOST_RESOURCE_IDENTITY } from '../common/agentHostResourceService.js';
@@ -112,7 +111,7 @@ import type { InvokeChangesetOperationParams, InvokeChangesetOperationResult } f
 import type { FetchAutomationRunsParams, FetchAutomationRunsResult, ListAutomationTriggerDefinitionsParams, ListAutomationTriggerDefinitionsResult, RunAutomationParams, RunAutomationResult } from '../common/state/protocol/channels-automation/commands.js';
 import type { CreateResourceWatchParams, CreateResourceWatchResult, ResourceCopyParams, ResourceCopyResult, ResourceDeleteParams, ResourceDeleteResult, ResourceListResult, ResourceMkdirParams, ResourceMkdirResult, ResourceMoveParams, ResourceMoveResult, ResourceReadResult, ResourceResolveParams, ResourceResolveResult, ResourceWriteParams, ResourceWriteResult } from '../common/state/sessionProtocol.js';
 import type { ActionEnvelope, ChatAction, ClientAnnotationsAction, ClientAutomationAction, ClientAutomationRunAction, ClientChangesetAction, ClientModelSourceAction, INotification, IRootConfigChangedAction, SessionAction, TerminalAction } from '../common/state/sessionActions.js';
-import { readSessionMultiRootMetadata, type ComponentToState, type RootState, type StateComponents } from '../common/state/sessionState.js';
+import { type ComponentToState, type RootState, type StateComponents } from '../common/state/sessionState.js';
 
 const LOG_PREFIX = '[AgentHost:renderer]';
 
@@ -304,7 +303,6 @@ export class LocalAgentHostServiceClient extends Disposable implements IAgentHos
 		@IEnvironmentService environmentService: IEnvironmentService,
 		@IInstantiationService private readonly _instantiationService: IInstantiationService,
 		@INotificationService private readonly _notificationService: INotificationService,
-		@IWorkspaceContextService private readonly _workspaceContextService: IWorkspaceContextService,
 	) {
 		super();
 		this._ahpLogger = this._configurationService.getValue<boolean>(AgentHostAhpJsonlLoggingSettingId)
@@ -651,22 +649,6 @@ export class LocalAgentHostServiceClient extends Disposable implements IAgentHos
 	}
 
 	createSession(config?: IAgentCreateSessionConfig): Promise<URI> {
-		if (config?.provider === 'teenva' && !config.workingDirectories?.length) {
-			config = { ...config, sessionSyncWorkspace: { kind: 'workspaceless' } };
-		} else if (config?.provider === 'teenva' && config.workingDirectories?.length === 1 && config.workingDirectories[0].scheme === Schemas.file) {
-			const directory = config.workingDirectories[0];
-			const explicitWorkspace = readSessionMultiRootMetadata(config._meta);
-			const editorFolder = getAgentHostClientType(this._clientInfo) === AgentHostClientType.EditorWindow
-				? this._workspaceContextService.getWorkspaceFolder(directory) : null;
-			const workspaceFile = explicitWorkspace ? URI.parse(explicitWorkspace.workspaceFile)
-				: editorFolder ? this._workspaceContextService.getWorkspace().configuration : undefined;
-			config = {
-				...config,
-				sessionSyncWorkspace: workspaceFile
-					? { kind: 'workspace', uri: workspaceFile }
-					: { kind: 'folder', uri: editorFolder?.uri ?? directory },
-			};
-		}
 		if (config && hasSessionExtensions(config)) {
 			if (!config.provider) {
 				throw new Error('Cannot create local agent host session without a provider.');
@@ -796,10 +778,6 @@ export class LocalAgentHostServiceClient extends Disposable implements IAgentHos
 
 	reconcileDetachedWorktrees(scope: string, activeHandles: readonly string[]): Promise<void> {
 		return this._getManagementService().reconcileDetachedWorktrees(scope, activeHandles);
-	}
-
-	refreshCopilotConnectorSessions(forceConnectorName?: string): Promise<void> {
-		return this._getManagementService().refreshCopilotConnectorSessions(forceConnectorName);
 	}
 
 	willResumeWorkingChatsAfterShutdown(turnIds: readonly string[], restart: boolean): Promise<boolean> {
@@ -1137,7 +1115,10 @@ export class LocalAgentHostServiceClient extends Disposable implements IAgentHos
 }
 
 function hasSessionExtensions(config: IAgentCreateSessionConfig): boolean {
-	return config.model !== undefined || config.agent !== undefined || config.importConversation !== undefined || config.sessionSyncWorkspace !== undefined;
+	const directories = config.workingDirectories ?? [];
+	// Local teenva sessions keep the management channel, which carries the full creation config.
+	const isLocalTeenvaSession = config.provider === 'teenva' && (directories.length === 0 || (directories.length === 1 && directories[0].scheme === Schemas.file));
+	return isLocalTeenvaSession || config.model !== undefined || config.agent !== undefined || config.importConversation !== undefined;
 }
 
 function hasChatExtensions(options: IAgentCreateChatRequestOptions): boolean {

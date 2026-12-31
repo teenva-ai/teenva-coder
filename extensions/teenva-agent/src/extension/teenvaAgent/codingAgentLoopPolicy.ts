@@ -976,7 +976,7 @@ export class CodingAgentTurn {
 		const toolCounts: Record<string, number> = {};
 		for (const name of record.toolNames) {
 			const key = name.slice(0, 64);
-			if (!key || key === 'report_voice_progress') {
+			if (!key) {
 				continue;
 			}
 			toolCounts[key] = (toolCounts[key] ?? 0) + 1;

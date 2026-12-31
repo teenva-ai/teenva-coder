@@ -8,15 +8,10 @@ import { DeferredPromise } from '../../../../util/vs/base/common/async';
 import { URI } from '../../../../util/vs/base/common/uri';
 import { IAuthenticationService } from '../../../authentication/common/authentication';
 import { CopilotToken, createTestExtendedTokenInfo } from '../../../authentication/common/copilotToken';
-import { ICAPIClientService } from '../../../endpoint/common/capiClient';
 import { MockFileSystemService } from '../../../filesystem/node/test/mockFileSystemService';
-import { NullRequestLogger } from '../../../requestLogger/node/nullRequestLogger';
 import { TestLogService } from '../../../testing/common/testLogService';
 import { COPILOT_IGNORE_FILE_NAME, BaseIgnoreService } from '../ignoreServiceImpl';
 import { MockAuthenticationService } from './mockAuthenticationService';
-import { MockCAPIClientService } from './mockCAPIClientService';
-import { MockGitService } from './mockGitService';
-import { MockSearchService } from './mockSearchService';
 import { MockWorkspaceService } from './mockWorkspaceService';
 
 /**
@@ -56,12 +51,9 @@ class ControllableFileSystemService extends MockFileSystemService {
 
 suite('BaseIgnoreService', () => {
 	let ignoreService: BaseIgnoreService;
-	let mockGitService: MockGitService;
 	let mockAuthService: MockAuthenticationService;
-	let mockCAPIClientService: MockCAPIClientService;
 	let mockFileSystemService: ControllableFileSystemService;
 	let mockWorkspaceService: MockWorkspaceService;
-	let mockSearchService: MockSearchService;
 	let now: number;
 
 	const workspaceRoot = URI.file('/workspace');
@@ -76,33 +68,24 @@ suite('BaseIgnoreService', () => {
 
 	function createService(): BaseIgnoreService {
 		return new BaseIgnoreService(
-			mockGitService,
 			new TestLogService(),
 			// These mocks implement all the methods used by BaseIgnoreService, but don't satisfy the
 			// full interface signatures (e.g., overloaded methods).
 			mockAuthService as unknown as IAuthenticationService,
 			mockWorkspaceService,
-			mockCAPIClientService as unknown as ICAPIClientService,
-			mockSearchService,
 			mockFileSystemService,
-			new NullRequestLogger(),
 			() => now
 		);
 	}
 
 	beforeEach(() => {
 		now = Date.UTC(2026, 0, 1);
-		mockGitService = new MockGitService();
 		mockAuthService = new MockAuthenticationService();
-		mockCAPIClientService = new MockCAPIClientService();
 		mockFileSystemService = new ControllableFileSystemService();
 		mockWorkspaceService = new MockWorkspaceService();
-		mockSearchService = new MockSearchService();
 
 		mockWorkspaceService.setWorkspaceFolders([workspaceRoot]);
 		mockFileSystemService.mockFile(ignoreFile, 'secrets/\n');
-		// No repository, so only the local ignore file is in play unless a test says otherwise.
-		mockGitService.setRepositoryFetchUrls(undefined);
 	});
 
 	describe('enablement', () => {
@@ -193,15 +176,6 @@ suite('BaseIgnoreService', () => {
 			]);
 
 			expect(mockFileSystemService.readFileCallCount).toBe(1);
-		});
-
-		test('reads the root ignore file without searching the workspace', async () => {
-			ignoreService = createService();
-
-			// A search enumerates the whole workspace, which is expensive on large or network file systems.
-			const verdict = await ignoreService.isCopilotIgnored(secretFile);
-
-			expect({ verdict, searches: mockSearchService.findFilesCallCount }).toEqual({ verdict: true, searches: 0 });
 		});
 
 		test('treats a folder without an ignore file as scanned rather than failed', async () => {

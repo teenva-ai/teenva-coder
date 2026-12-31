@@ -373,7 +373,6 @@ export class SessionChatInputToolbar extends Disposable {
 
 	readonly element: HTMLElement;
 	readonly backgroundActivityPillSections: IChatBackgroundActivityPillSections;
-	readonly onDidChangeChatPetPlatform: Event<void>;
 	readonly onDidChangeVisibility: Event<boolean>;
 	readonly activityBarActions: IObservable<readonly IAction[]>;
 	private readonly _inputPills: ChatInputPills;
@@ -790,7 +789,6 @@ export class SessionChatInputToolbar extends Disposable {
 		}));
 		this.element = this._inputPills.element;
 		this.element.classList.add('session-chat-input-toolbar');
-		this.onDidChangeChatPetPlatform = this._inputPills.onDidChange;
 		this.onDidChangeVisibility = this._inputPills.onDidChangeVisibility;
 	}
 
@@ -800,10 +798,6 @@ export class SessionChatInputToolbar extends Disposable {
 
 	setInputElement(element: HTMLElement | undefined): void {
 		this._inputElement = element;
-	}
-
-	getChatPetPlatformElements(): readonly HTMLElement[] {
-		return this._inputPills.getPillItemElements();
 	}
 
 	focusFirst(): boolean {

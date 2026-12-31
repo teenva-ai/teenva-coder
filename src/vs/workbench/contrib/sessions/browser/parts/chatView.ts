@@ -77,8 +77,6 @@ export interface IChatViewOptions {
 	readonly preserveCustomView?: boolean;
 	/** Send new-session requests without navigating away from the hosting view. */
 	readonly backgroundSend?: boolean;
-	readonly renderChatPet?: boolean;
-	readonly renderAquarium?: boolean;
 	/** Host only the composer, without transcript content, input interactions, or transcript view-state persistence. */
 	readonly inputOnly?: boolean;
 	/** Options of the chat input of a chat view that hosts a session's chat. */

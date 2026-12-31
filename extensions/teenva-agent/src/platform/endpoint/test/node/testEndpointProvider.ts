@@ -10,21 +10,18 @@ import { CacheableRequest, SQLiteCache } from '../../../../../test/base/cache';
 import { TestingCacheSalts } from '../../../../../test/base/salts';
 // eslint-disable-next-line local/code-no-restricted-zone-imports -- Pre-existing layering violation found when the zone check started resolving extensionless imports.
 import { CurrentTestRunInfo } from '../../../../../test/base/simulationContext';
-import { TokenizerType } from '../../../../util/common/tokenizer';
 import { SequencerByKey } from '../../../../util/vs/base/common/async';
 import { Event } from '../../../../util/vs/base/common/event';
 import { IInstantiationService } from '../../../../util/vs/platform/instantiation/common/instantiation';
 import { IAuthenticationService } from '../../../authentication/common/authentication';
 import { CHAT_MODEL, IConfigurationService } from '../../../configuration/common/configurationService';
-import { LEGACY_EMBEDDING_MODEL_ID } from '../../../embeddings/common/embeddingsComputer';
 import { IEnvService } from '../../../env/common/envService';
 import { IOctoKitService } from '../../../github/common/githubService';
 import { ILogService } from '../../../log/common/logService';
-import { IChatEndpoint, IEmbeddingsEndpoint } from '../../../networking/common/networking';
+import { IChatEndpoint } from '../../../networking/common/networking';
 import { IRequestLogger } from '../../../requestLogger/common/requestLogger';
 import { IExperimentationService } from '../../../telemetry/common/nullExperimentationService';
-import { ChatEndpointFamily, EmbeddingsEndpointFamily, IChatModelInformation, ICompletionModelInformation, IEmbeddingModelInformation, IEndpointProvider } from '../../common/endpointProvider';
-import { EmbeddingEndpoint } from '../../node/embeddingsEndpoint';
+import { ChatEndpointFamily, IChatModelInformation, ICompletionModelInformation, IEndpointProvider } from '../../common/endpointProvider';
 import { ModelMetadataFetcher } from '../../node/modelMetadataFetcher';
 import { AzureTestEndpoint } from './azureEndpoint';
 import { CAPITestEndpoint } from './capiEndpoint';
@@ -119,7 +116,6 @@ export class TestEndpointProvider implements IEndpointProvider {
 
 	readonly onDidModelsRefresh = Event.None;
 
-	private _testEmbeddingEndpoint: IEmbeddingsEndpoint | undefined;
 	private _chatEndpoints: Map<string, IChatEndpoint> = new Map();
 	private _prodChatModelMetadata: Promise<Map<string, IChatModelInformation>>;
 	private _modelLabChatModelMetadata: Promise<Map<string, IChatModelInformation>>;
@@ -201,25 +197,5 @@ export class TestEndpointProvider implements IEndpointProvider {
 		} else {
 			return await this.getChatEndpointInfo(this.gpt4oMiniModelToRunAgainst ?? CHAT_MODEL.GPT4OMINI, await this._modelLabChatModelMetadata, await this._prodChatModelMetadata);
 		}
-	}
-	async getEmbeddingsEndpoint(family?: EmbeddingsEndpointFamily): Promise<IEmbeddingsEndpoint> {
-		const id = LEGACY_EMBEDDING_MODEL_ID.TEXT3SMALL;
-		const modelInformation: IEmbeddingModelInformation = {
-			id: id,
-			vendor: 'Test Provider',
-			name: id,
-			version: '1.0',
-			model_picker_enabled: false,
-			is_chat_default: false,
-			billing: { is_premium: false, multiplier: 0 },
-			is_chat_fallback: false,
-			capabilities: {
-				type: 'embeddings',
-				tokenizer: TokenizerType.O200K,
-				family: 'test'
-			}
-		};
-		this._testEmbeddingEndpoint ??= this._instantiationService.createInstance(EmbeddingEndpoint, modelInformation);
-		return this._testEmbeddingEndpoint;
 	}
 }

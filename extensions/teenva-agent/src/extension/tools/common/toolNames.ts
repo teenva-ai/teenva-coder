@@ -20,8 +20,6 @@ export enum ToolCategory {
 
 export enum ToolName {
 	ApplyPatch = 'apply_patch',
-	Codebase = 'semantic_search',
-	VSCodeAPI = 'get_vscode_api',
 	FindFiles = 'file_search',
 	FindTextInFiles = 'grep_search',
 	ReadFile = 'read_file',
@@ -43,8 +41,6 @@ export enum ToolName {
 	FetchWebPage = 'fetch_webpage',
 	Memory = 'memory',
 	FindTestFiles = 'test_search',
-	GithubSemanticRepoSearch = 'github_repo',
-	GithubTextSearch = 'github_text_search',
 	CreateDirectory = 'create_directory',
 	CoreManageTodoList = 'manage_todo_list',
 	CoreTaskComplete = 'task_complete',
@@ -71,11 +67,9 @@ export enum ToolName {
 	ExploreSubagent = 'explore_subagent',
 	CoreAskQuestions = 'vscode_askQuestions',
 	SwitchAgent = 'switch_agent',
-	ToolSearch = 'tool_search',
 	ResolveMemoryFileUri = 'resolve_memory_file_uri',
 	ExecutionSubagent = 'execution_subagent',
 	Skill = 'skill',
-	SessionStoreSql = 'session_store_sql',
 	CoreOpenBrowserPage = 'open_browser_page',
 	CoreClickElement = 'click_element',
 	CoreScreenshotPage = 'screenshot_page',
@@ -105,9 +99,7 @@ export const agenticBrowserTools = [
 
 export enum ContributedToolName {
 	ApplyPatch = 'copilot_applyPatch',
-	Codebase = 'copilot_searchCodebase',
 	SearchWorkspaceSymbols = 'copilot_searchWorkspaceSymbols',
-	VSCodeAPI = 'copilot_getVSCodeAPI',
 	FindFiles = 'copilot_findFiles',
 	FindTextInFiles = 'copilot_findTextInFiles',
 	ReadFile = 'copilot_readFile',
@@ -128,13 +120,10 @@ export enum ContributedToolName {
 	FetchWebPage = 'copilot_fetchWebPage',
 	Memory = 'copilot_memory',
 	FindTestFiles = 'copilot_findTestFiles',
-	GithubSemanticRepoSearch = 'copilot_githubRepo',
-	GithubTextSearch = 'copilot_githubTextSearch',
 	CreateDirectory = 'copilot_createDirectory',
 	EditFilesPlaceholder = 'copilot_editFiles',
 	SwitchAgent = 'copilot_switchAgent',
 	ResolveMemoryFileUri = 'copilot_resolveMemoryFileUri',
-	SessionStoreSql = 'copilot_sessionStoreSql',
 }
 
 export const byokEditToolNamesToToolNames = {
@@ -181,7 +170,6 @@ export function mapContributedToolNamesInSchema(inputSchema: object): object {
  */
 export const toolCategories: Record<ToolName, ToolCategory> = {
 	// Core tools (not grouped - expanded by default)
-	[ToolName.Codebase]: ToolCategory.Core,
 	[ToolName.FindTextInFiles]: ToolCategory.Core,
 	[ToolName.ReadFile]: ToolCategory.Core,
 	[ToolName.ViewImage]: ToolCategory.Core,
@@ -222,8 +210,6 @@ export const toolCategories: Record<ToolName, ToolCategory> = {
 
 	// Web Interaction
 	[ToolName.FetchWebPage]: ToolCategory.WebInteraction,
-	[ToolName.GithubSemanticRepoSearch]: ToolCategory.WebInteraction,
-	[ToolName.GithubTextSearch]: ToolCategory.WebInteraction,
 	[ToolName.CoreOpenBrowserPage]: ToolCategory.WebInteraction,
 	[ToolName.CoreClickElement]: ToolCategory.WebInteraction,
 	[ToolName.CoreScreenshotPage]: ToolCategory.WebInteraction,
@@ -238,7 +224,6 @@ export const toolCategories: Record<ToolName, ToolCategory> = {
 	// VS Code Interaction
 	[ToolName.SearchWorkspaceSymbols]: ToolCategory.VSCodeInteraction,
 	[ToolName.GetErrors]: ToolCategory.VSCodeInteraction,
-	[ToolName.VSCodeAPI]: ToolCategory.VSCodeInteraction,
 	[ToolName.GetScmChanges]: ToolCategory.VSCodeInteraction,
 	[ToolName.CoreCreateAndRunTask]: ToolCategory.VSCodeInteraction,
 	[ToolName.CoreTerminalSelection]: ToolCategory.VSCodeInteraction,
@@ -257,10 +242,8 @@ export const toolCategories: Record<ToolName, ToolCategory> = {
 	[ToolName.CoreAskQuestions]: ToolCategory.VSCodeInteraction,
 	[ToolName.SwitchAgent]: ToolCategory.VSCodeInteraction,
 	[ToolName.Memory]: ToolCategory.VSCodeInteraction,
-	[ToolName.ToolSearch]: ToolCategory.Core,
 	[ToolName.ResolveMemoryFileUri]: ToolCategory.Core,
 	[ToolName.Skill]: ToolCategory.Core,
-	[ToolName.SessionStoreSql]: ToolCategory.Core,
 } as const;
 
 /**

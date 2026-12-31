@@ -31,7 +31,7 @@ import { IViewsService } from '../../../../services/views/common/viewsService.js
 import { AccessibleViewRegistry } from '../../../../../platform/accessibility/browser/accessibleViewRegistry.js';
 import { registerSessionsListAccessibilityHelp, registerSessionsListActions } from '../../browser/views/sessionsListActions.js';
 import { registerSessionsListConfiguration, sessionsListConfigurationProperties } from '../../browser/sessionsConfiguration.js';
-import { COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING, ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING, ENVIRONMENT_PICKER_SETTING, NEW_SESSION_COMPOSER_OPTIONS_EXPANDED_SETTING, NEW_SESSION_CONNECTOR_RECOMMENDATIONS_SETTING, NEW_SESSION_WELCOME_GRAPHIC_SETTING, NEW_SESSION_WELCOME_MESSAGES_SETTING, NEW_SESSION_WELCOME_NAME_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING, WORKSPACE_OPT_OUT_SETTING } from '../../common/chatConstants.js';
+import { COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING, ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING, ENVIRONMENT_PICKER_SETTING, NEW_SESSION_COMPOSER_OPTIONS_EXPANDED_SETTING, NEW_SESSION_WELCOME_GRAPHIC_SETTING, NEW_SESSION_WELCOME_MESSAGES_SETTING, NEW_SESSION_WELCOME_NAME_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING, WORKSPACE_OPT_OUT_SETTING } from '../../common/chatConstants.js';
 import { ChatContextKeys } from '../../../chat/common/actions/chatContextKeys.js';
 import { SessionWorkspacesEnabledContext } from '../../common/contextkeys.js';
 
@@ -271,7 +271,7 @@ suite('EditorWindowSessionsList', () => {
 
 	test('registering the settings of the sessions list registers those of the New Session composer for an editor window, while held', () => {
 		const configurationRegistry = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration);
-		const keys = [WORKSPACE_OPT_OUT_SETTING, NEW_SESSION_WELCOME_GRAPHIC_SETTING, ENVIRONMENT_PICKER_SETTING, ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING, NEW_SESSION_COMPOSER_OPTIONS_EXPANDED_SETTING, COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING, NEW_SESSION_CONNECTOR_RECOMMENDATIONS_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING, NEW_SESSION_WELCOME_NAME_SETTING, NEW_SESSION_WELCOME_MESSAGES_SETTING];
+		const keys = [WORKSPACE_OPT_OUT_SETTING, NEW_SESSION_WELCOME_GRAPHIC_SETTING, ENVIRONMENT_PICKER_SETTING, ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING, NEW_SESSION_COMPOSER_OPTIONS_EXPANDED_SETTING, COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING, NEW_SESSION_WELCOME_PHRASES_SETTING, NEW_SESSION_WELCOME_NAME_SETTING, NEW_SESSION_WELCOME_MESSAGES_SETTING];
 		const registered = () => Object.fromEntries(keys.map(key => {
 			const property = configurationRegistry.getConfigurationProperties()[key];
 			return [key, property && { default: property.default, experiment: property.experiment?.mode }];
@@ -291,7 +291,6 @@ suite('EditorWindowSessionsList', () => {
 				[ENVIRONMENT_PICKER_MANAGE_REMOTES_SETTING]: { default: true, experiment: 'auto' },
 				[NEW_SESSION_COMPOSER_OPTIONS_EXPANDED_SETTING]: { default: true, experiment: 'auto' },
 				[COLLAPSED_SESSION_OPTIONS_SHOW_ICONS_SETTING]: { default: false, experiment: 'auto' },
-				[NEW_SESSION_CONNECTOR_RECOMMENDATIONS_SETTING]: { default: false, experiment: 'auto' },
 				[NEW_SESSION_WELCOME_PHRASES_SETTING]: { default: true, experiment: 'auto' },
 				[NEW_SESSION_WELCOME_NAME_SETTING]: { default: '', experiment: undefined },
 				[NEW_SESSION_WELCOME_MESSAGES_SETTING]: { default: { mode: 'append', phrases: [] }, experiment: undefined },

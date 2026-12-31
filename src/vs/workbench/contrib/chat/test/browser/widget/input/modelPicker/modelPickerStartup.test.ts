@@ -35,13 +35,13 @@ import { ModelPickerWidget } from '../../../../../browser/widget/input/modelPick
 import { IChatMode } from '../../../../../common/chatModes.js';
 import { ILanguageModelChatMetadataAndIdentifier, ILanguageModelsService } from '../../../../../common/languageModels.js';
 
-function autoModel(fusion = false): ILanguageModelChatMetadataAndIdentifier {
+function autoModel(): ILanguageModelChatMetadataAndIdentifier {
 	return {
 		identifier: 'agent-host-teenva:auto',
 		metadata: {
 			extension: new ExtensionIdentifier('test.extension'),
 			id: 'auto',
-			name: fusion ? 'Copilot Fusion' : 'Auto',
+			name: 'Auto',
 			vendor: 'agent-host-teenva',
 			modelGroup: { id: 'teenva' },
 			version: '1',
@@ -49,19 +49,6 @@ function autoModel(fusion = false): ILanguageModelChatMetadataAndIdentifier {
 			maxInputTokens: 0,
 			maxOutputTokens: 0,
 			isDefaultForLocation: {},
-			autoModelFusion: fusion,
-			configurationSchema: {
-				properties: {
-					tier: {
-						type: 'string',
-						group: 'navigation',
-						title: fusion ? 'Effort Level' : 'Optimize for',
-						enum: fusion ? ['balance', 'hydrafusion'] : ['efficiency', 'balance'],
-						enumItemLabels: fusion ? ['Standard', 'High'] : ['Efficiency', 'Balance'],
-						default: fusion ? 'balance' : 'efficiency',
-					},
-				},
-			},
 		},
 	};
 }
@@ -69,7 +56,7 @@ function autoModel(fusion = false): ILanguageModelChatMetadataAndIdentifier {
 suite('Model picker startup rendering', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();
 
-	function createPickers(initial?: ILanguageModelChatMetadataAndIdentifier, source: 'cache' | 'registered' | 'providerCatalog' = 'cache') {
+	function createPickers(initial?: ILanguageModelChatMetadataAndIdentifier, source: 'cache' | 'registered' = 'cache') {
 		const instantiationService = disposables.add(new TestInstantiationService());
 		const changes = disposables.add(new Emitter<string>());
 		const registered = new Map<string, ILanguageModelChatMetadataAndIdentifier['metadata']>();
@@ -119,7 +106,7 @@ suite('Model picker startup rendering', () => {
 			currentModel: selected,
 			getModels: () => models,
 			setModel: value => selected.set(value, undefined),
-			getPresentationOptions: () => ({ hasLiveModelCatalog: source === 'providerCatalog', showAutoModel: true, showManageModelsAction: false, showUnavailableFeatured: false, showModelIcon: false }),
+			getPresentationOptions: () => ({ showAutoModel: true, showManageModelsAction: false, showUnavailableFeatured: false, showModelIcon: false }),
 		};
 		const container = dom.append(document.body, dom.$('div'));
 		disposables.add(toDisposable(() => container.remove()));
@@ -154,63 +141,27 @@ suite('Model picker startup rendering', () => {
 		};
 	}
 
-	const pending = {
-		desktop: 'Copilot Fusion',
-		desktopAria: 'Models, Copilot Fusion',
+	const auto = {
+		desktop: 'Auto',
+		desktopAria: 'Models, Auto',
 		configuration: undefined,
-		phone: 'Copilot Fusion',
-		phoneAria: 'Pick Mode and Model, Agent, Copilot Fusion',
+		phone: 'Auto',
+		phoneAria: 'Pick Mode and Model, Agent, Auto',
 	};
 
-	test('empty startup names Copilot Fusion without an effort readout', () => {
-		assert.deepStrictEqual(createPickers().read(), pending);
+	test('empty startup names Auto without an effort readout', () => {
+		assert.deepStrictEqual(createPickers().read(), auto);
 	});
 
-	test('cached legacy Auto hides Efficiency until live Fusion metadata arrives', () => {
-		const pickers = createPickers(autoModel());
-		const beforeDiscovery = pickers.read();
-		pickers.publish(autoModel(true));
-		assert.deepStrictEqual({ beforeDiscovery, afterDiscovery: pickers.read() }, {
-			beforeDiscovery: pending,
-			afterDiscovery: { ...pending, configuration: 'Standard' },
-		});
+	test('a published model replaces the startup fallback', () => {
+		const pickers = createPickers();
+		const model = autoModel();
+		pickers.publish({ identifier: 'agent-host-teenva:custom/model', metadata: { ...model.metadata, id: 'custom/model', family: 'custom', name: 'My Model' } });
+		const { desktop, phone } = pickers.read();
+		assert.deepStrictEqual({ desktop, phone }, { desktop: 'My Model', phone: 'My Model' });
 	});
 
-	test('live legacy Auto keeps its provider name and configuration', () => {
-		assert.deepStrictEqual(createPickers(autoModel(), 'registered').read(), {
-			desktop: 'Auto',
-			desktopAria: 'Models, Auto',
-			configuration: 'Efficiency',
-			phone: 'Auto',
-			phoneAria: 'Pick Mode and Model, Agent, Auto',
-		});
-	});
-
-	test('Auto from a live provider catalog needs no language model registration', () => {
-		const auto = autoModel();
-		const catalogAuto = { identifier: 'auto', metadata: { ...auto.metadata, vendor: 'copilot', modelGroup: undefined, configurationSchema: undefined } };
-		assert.deepStrictEqual(createPickers(catalogAuto, 'providerCatalog').read(), {
-			desktop: 'Auto',
-			desktopAria: 'Models, Auto',
-			configuration: undefined,
-			phone: 'Auto',
-			phoneAria: 'Pick Mode and Model, Agent, Auto',
-		});
-	});
-
-	test('a cached user-provided model named auto is not presented as Fusion', () => {
-		const auto = autoModel();
-		const custom = {
-			...auto,
-			identifier: 'custom/auto',
-			metadata: { ...auto.metadata, vendor: 'custom', modelGroup: { id: 'custom' }, name: 'My Auto' },
-		};
-		assert.deepStrictEqual(createPickers(custom).read(), {
-			desktop: 'My Auto',
-			desktopAria: 'Models, My Auto',
-			configuration: 'Efficiency',
-			phone: 'My Auto',
-			phoneAria: 'Pick Mode and Model, Agent, My Auto',
-		});
+	test('registered Auto keeps its provider name', () => {
+		assert.deepStrictEqual(createPickers(autoModel(), 'registered').read(), auto);
 	});
 });
