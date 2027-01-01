@@ -69,7 +69,7 @@ export function runtimeDir(home = os.homedir()): string {
 	return path.join(modelsRoot(home), 'onnxruntime', ONNXRUNTIME_VERSION);
 }
 
-export function platformSupported(platform = process.platform, arch = process.arch): boolean {
+export function platformSupported(platform: string = process.platform, arch: string = process.arch): boolean {
 	return runtimeKey(platform, arch) !== undefined;
 }
 
@@ -77,7 +77,7 @@ export async function modelInstalled(home = os.homedir(), files: readonly Manife
 	return sizesMatch(modelDir(home), files);
 }
 
-export async function runtimeInstalled(home = os.homedir(), platform = process.platform, arch = process.arch, files?: readonly ManifestFile[]): Promise<boolean> {
+export async function runtimeInstalled(home = os.homedir(), platform: string = process.platform, arch: string = process.arch, files?: readonly ManifestFile[]): Promise<boolean> {
 	return sizesMatch(runtimeDir(home), files ?? runtimeFiles(platform, arch));
 }
 

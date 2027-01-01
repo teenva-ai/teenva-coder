@@ -41,7 +41,7 @@ function touch(): void {
 		clearTimeout(idle);
 	}
 	idle = setTimeout(() => process.exit(0), IDLE_MS);
-	idle.unref?.();
+	(idle as unknown as { unref?: () => void }).unref?.();
 }
 
 function socketPath(home?: string): string {

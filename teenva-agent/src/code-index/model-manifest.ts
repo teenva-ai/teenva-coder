@@ -102,17 +102,17 @@ export const SELF_TEST = {
 	minCosine: 0.98,
 };
 
-export function runtimeKey(platform = process.platform, arch = process.arch): string | undefined {
+export function runtimeKey(platform: string = process.platform, arch: string = process.arch): string | undefined {
 	const key = `${platform}-${arch}`;
 	return RUNTIME_NATIVE[key] ? key : undefined;
 }
 
-export function runtimeFiles(platform = process.platform, arch = process.arch): ManifestFile[] {
+export function runtimeFiles(platform: string = process.platform, arch: string = process.arch): ManifestFile[] {
 	const native = RUNTIME_NATIVE[`${platform}-${arch}`];
 	return native ? [...RUNTIME_JS, ...RUNTIME_COMMON, ...native] : [];
 }
 
-export function downloadBytes(platform = process.platform, arch = process.arch): number {
+export function downloadBytes(platform: string = process.platform, arch: string = process.arch): number {
 	return [...MODEL_FILES, ...runtimeFiles(platform, arch)].reduce((sum, file) => sum + file.bytes, 0);
 }
 
